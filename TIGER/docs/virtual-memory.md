@@ -1,0 +1,298 @@
+# TIGER virtual memory (design, 2026-11-02)
+
+Decided with the user, 2026-11-02: swap **files**, not partitions; a Linux-style `free`; swap files on several drives
+pooled as one; sizes in 8K steps; and a virtual address space the memory manager looks after, on the CoCo 2 as well as
+the CoCo 3. Draft for review before code.
+
+## 1. The limit, and the answer to it
+
+The 6809 cannot stop a program when it touches memory that is not there (no page faults, on either machine; the
+CoCo 3's MMU remaps but does not trap). So memory cannot be paged behind a program's back. TIGER uses the PC's EMS
+answer instead: a program owns **virtual pages** that live anywhere (RAM, banked RAM, the CoCo 3's extra RAM, swap
+files) and asks the memory manager to put one in a **window** in its 64K when it needs it. The bookkeeping (where each
+page is, what changed, what to push out) is the memory manager's; the program only says "page N in window W".
+
+Programs must be written for the page calls. To make up for that, the memory manager also gives unmodified GEOS
+programs the parts it can do on its own (section 7).
+
+## 2. Pages and windows
+
+- **Page:** 8K, the CoCo 3 MMU's block size and the swap file's step. A page is identified by a **VM handle** (an
+  object the program allocated) and its page number within it.
+- **Window:** where a mapped page is visible; VMMap returns its address and the program always uses that address
+  (never a fixed one). Placement decided for speed (the user, 2026-11-02: "the fastest"):
+  - CoCo 3: fixed 8K windows on 8K boundaries ($2000, $4000, ...); mapping is one MMU register write.
+  - CoCo 2: **no copy when the page is already in RAM:** the window is simply the RAM frame the page sits in, so
+    VMMap returns that frame's address (a page cached in RAM maps in a few dozen cycles). A page coming from a slower
+    tier is read straight into a free frame, which then is its window; nothing is copied twice. Frames are 8K runs of
+    pages in the free pool (19K, $3400-$7FFF, beside the program's own code); programs that do not need the back
+    screen may give up $1C00-$33FF (6K) for more frames.
+- **Lifetime:** a page is mapped (in a window, locked), cached (in a RAM frame, not mapped), or out (in a slower tier).
+  A page never written is "zero": it takes no space anywhere until first mapped.
+
+## 3. Tiers (fastest first)
+
+| Tier | CoCo 2 | CoCo 3 | Cost to map an 8K page |
+|---|---|---|---|
+| RAM frame | free-pool pages not in use | any of its 512K | CoCo 2: copy, about 40 ms; CoCo 3: MMU write, microseconds |
+| Banked RAM | RAM boards (docket; probed at boot) | (not needed) | bank switch or copy |
+| File-backed | code and overlays: reloaded from their own file, never written to swap | same | a file read |
+| Swap | `.swap` files on the drives | same, rarely needed | about 1 s from a floppy |
+
+A changed page goes down a tier only when the tier above is full (least recently used first). An unchanged
+file-backed page is simply dropped and read again from its file.
+
+## 4. Swap files
+
+- Name `.swap` in the disk's root (TIGER does not show names beginning with "."; RBF has no hidden attribute, every
+  FD.ATT bit is in use). Made in one contiguous segment, so slot N is the file's first LSN + 32*N: as fast as a
+  partition, but an ordinary file to OS-9, Verify Disk and File Copy.
+- Size in 8K steps, any size the disk's free space allows. **Every TIGER disk gets a 0K stub** (the header sector
+  only), so the size can be changed at any time from Settings (memory) without making anything new (the user,
+  2026-11-02). Format offers a size ("swap: 0, 8, 16, 24, 32K ..."), so a developer can ship a runtime disk with a
+  ready swap file for their program. Kept between sessions, emptied (not deleted) at start-up; no writes at boot
+  beyond the header.
+- First sector: a header: "TIGERSWP", version, slot count, the disk's ID. Slots follow.
+- At start-up and when a drive's disk changes, the memory manager looks for `.swap` on every drive and adds what it
+  finds to one pool. Each pooled file is remembered by drive and disk ID; if that disk leaves its drive while pages are
+  on it, TIGER asks for it back before reading ("Put the disk TIGER back in drive B: it holds swapped memory").
+- Swap is best on disks that stay put: the system disk on a one-drive machine, drive B or a RAM disk on larger ones.
+
+## 5. The calls (TIGER jump table)
+
+| Call | In | Out |
+|---|---|---|
+| VMAlloc | A = pages | X = VM handle; carry set: no room |
+| VMFree | X = handle | |
+| VMMap | X = handle, A = page, B = window | Y = the window's address; the page is locked there |
+| VMUnmap | B = window, A = 0 clean / 1 changed | the page may move out later |
+| VMWindow | A = how many windows the program wants | the windows' addresses (allocated from the pool) |
+| VMFarCall | X = code handle, A = segment, Y = offset | calls the routine, loading the segment first if needed |
+| VMLoadCode | r0 = a module file | X = code handle (file-backed segments) |
+| VMInfo | | real RAM total/used/free, extended total/used/free (for `free`) |
+
+The existing handle calls (mm_new, mm_lock, mm_unlock, mm_dispose) stay for small blocks inside real RAM.
+
+## 6. Tables (in $9028-$97FF, the unused 6K)
+
+- **Page table:** 2 bytes per virtual page: tier (3 bits), changed, mapped, and the slot or frame number. 128 pages (1MB
+  of virtual space) = 256 bytes.
+- **Frame table:** one entry per RAM frame: page owned, age (for least recently used).
+- **Swap pool:** per file (up to 4): drive, disk ID, first LSN, slots; a bitmap of free slots (1 bit per 8K slot).
+
+## 7. What unmodified programs get anyway
+
+- **Whole-program swapping:** the deskTop and desk accessories move out to extended memory instead of being thrown
+  away and reloaded; code is dropped and reread from its file, only changed data (the deskTop's file lists, an
+  application's state under a desk accessory) is written. This is C64 GEOS's own "Swap File" (LdDeskAcc), generalised.
+- **The RAM expansion calls:** StashRAM, FetchRAM, SwapRAM, VerifyRAM, DoRAMOp read and write the pooled extended
+  memory, so programs written for a Commodore REU work (slower on floppy swap, fast on a CoCo 3 or a RAM board).
+- **Overlay cache:** VLIR records (geoWrite's and geoPaint's code overlays) are kept in extended memory after the first
+  read.
+- **Idle reloading:** when the user has been idle a few seconds, pages likely to be wanted are brought back one sector
+  per MainLoop pass (on the CoCo 2 disk I/O stops the CPU, so never while the user works).
+
+## 8. `free`
+
+```
+            total    used    free
+RAM           64K     45K     19K
+Extended     232K     40K    192K   (B: 128K, C: 96K, RAM board: 0K)
+```
+
+In TIGER info now, in the shell later.
+
+## 9. Order of work
+
+1. **Done 2026-11-02.** Swap files: the 0K stub on every disk (mkdsk, Format), found and pooled (SwapScan, VMInfo),
+   `.` names hidden, sizes set in geos > Swap Files... (8K steps, one piece), totals in System Info.
+2. **Done 2026-11-02.** Pages and frames (VMAlloc, VMFree, VMMap, VMUnmap), least-recently-used eviction, the VM Test
+   app. "Put the disk back" request: done 2026-11-02 (OK looks again, Cancel fails the call). Still to do: a banked-RAM tier.
+3. Whole-program swapping for the deskTop and desk accessories.
+4. The RAM expansion calls on the pool; the overlay cache.
+5. VMFarCall and file-backed code segments.
+6. Idle reloading. CoCo 3: the MMU tier (with Level 2).
+
+Where the code lives (2026-11-02): the calls are the **VM Manager** module (apps/vmmgr.asm, about 1K) on the system
+disk. The Kernal keeps four stubs and a loader (kernal/vmstub.asm): the first VMAlloc/VMFree/VMMap/VMUnmap loads the
+module into the free pool (letting the resident deskTop go if need be), EnterDeskTop frees it. The module reaches
+Kernal internals through build/coco2/ksyms.inc (tools/ksyms.py). The tables stay at $9028-$91D8.
+
+## 10. Virtual registers and far calls (decided with the user, 2026-11-02)
+
+Agreed in a brainstorm on the hardware's limits. The 6809 cannot restart an instruction, so no hardware (not even a
+cartridge board watching the bus) can make data paging invisible: an access to an absent page would complete with
+garbage before any interrupt or HALT took effect. Calls, however, can be caught. So, in the spirit of GEOS's r0-r15
+(zero-page bytes plus a convention), TIGER adds memory-based registers in the direct page ($70-$7F, free):
+
+| Register | Bytes | What |
+|---|---|---|
+| w0-w3 | 1 each | Window registers: the virtual page in window n ($FF empty). Modelled on the CoCo 3 MMU's registers ($FFA0-$FFAF): write one, then `jsr VMSync`. CoCo 3: copied to the MMU (microseconds); CoCo 2: the page is found or loaded into a frame. |
+| v0-v1 | 3 each | Stream registers: a virtual cursor (handle, page, offset). VGetByte / VPutByte / VSeek advance it and cross page boundaries, so a program like TigerWrite reads and writes its document as a stream and never sees pages. |
+
+Far calls use SWI3 (free on the CoCo; OS-9 takes SWI2): `swi3 / fcb segment / fdb offset`. The handler loads the
+segment if needed and jumps; the return goes through a stub that reloads the caller's segment if it was pushed out
+(Borland VROOMM's answer to the overlay return problem). 6809 position-independent code means a segment runs from any
+frame without relocation.
+
+- The registers are part of a program's state: saved and restored with r0-r15 when a desk accessory opens over an
+  application. C64 GEOS programs never touch them.
+- **Tools (the user: if no consensus, use Claude's recommendations, including custom compilers and linkers):** a TIGER
+  linker splits a program into segments from tags in the source and turns cross-segment calls into SWI3 far calls, so
+  code paging needs no hand work. Data stays explicit (handles, the window registers or the stream registers).
+- **Keep the CoCo 2 lean (the user, on feature creep):** the Kernal holds only the registers, VMSync's stub and the
+  SWI3 handler; the rest stays in the VM Manager module, loaded when used. A 128K CoCo 3 carries everything easily.
+- **Hardware:** no 6309 and no RAM expander (the user's machine, and the target: TIGER must not need them).
+- **Open:** CoCo 2 page size. The 8K size is the CoCo 3 GIME's hardware block; the CoCo 2 has no MMU, so its
+  software pages can be any size (the user, 2026-11-02: as small as 512 bytes or 1K, by performance). Smaller pages:
+  more frames in the 19K pool, less thrashing, less read for a small change; larger: smaller tables (2 bytes per page:
+  1MB of virtual space is 256 bytes at 8K, 2K at 1K) and fewer, longer disk transfers. To be timed in the simulator
+  (512, 1K, 2K, 4K, 8K) when the stream registers are built; the CoCo 3 groups pages into 8K blocks.
+- **Order:** data first (window and stream registers: TigerWrite is large in data, modest in code), then SWI3 far calls
+  and the linker (step 5).
+
+### Stream registers: built 2026-11-02
+
+- **Where:** $71-$73 turned out to be taken (Color BASIC's RSTFLG/RSTVEC, TIGER's reset hook), so the registers sit
+  at **$74-$7F**: v0 $74-$77, v1 $78-$7B, w0-w3 $7C-$7F (include/geosregs.inc). A stream register is **4 bytes**
+  (one more than first planned): the VM handle, then a 24-bit byte position, big endian, so a program seeks by
+  writing the position (no VSeek call needed) and a handle of up to 64 pages (512K) is addressable.
+- **Calls (TIGER jump table, appended):** VGetByte (X = v0 or v1 -> A), VPutByte (X, A), VRead / VWrite (X, r0 =
+  memory, r1 = count; r0 left past the bytes, r1 0), VFlush (X: unmap the stream's page). Errors: carry set, X =
+  INV_RECORD (past the handle's pages, no such handle), INV_PARAM (X not v0/v1), or VMMap's. Like other disk-using GEOS
+  calls they may change r0-r4 (a page coming from swap is read with the disk calls); VRead/VWrite keep their own
+  place and count and leave r0/r1 as described.
+- **How:** in the VM Manager module (apps/vmmgr.asm; the Kernal has five more stubs). Each stream keeps the page its
+  position falls in mapped (state at VM_SS $85EE-$85F7: handle, page, address, written); moving off the page unmaps
+  it (changed if written) and maps the next. Two streams on the same page share it (the second's unmap only passes
+  its written flag on). VMFree forgets a stream's page on that handle; EnterDeskTop (vm_reset) clears both.
+- **Desk accessories:** LdDeskAcc saves $74-$7F with the application's state and RstrAppl puts them back.
+- **Speed:** a byte call goes through the Kernal stub and the module (~150 cycles); VRead/VWrite copy a page's worth
+  per mapping, so bulk data should use them.
+- **Verified:** VM Test now also writes 512 bytes by VPutByte (v0, across the $4000 page boundary) and 33 blocks of
+  256 by VWrite (across $6000), then reads all back through v1 (VGetByte, VRead) and checks every byte, with the
+  pages going through a 64K swap file.
+- **Window registers and far calls: built 2026-11-03** (below).
+- **Kernal space:** the low part is down to 55 bytes free; the module stubs (modstub.asm) should move to the high
+  part (1,493 free) before the next additions there.
+
+## 11. The MOOH cartridge: virtual memory's RAM tier (built 2026-11-02)
+
+The user found Tormod Volden's MOOH (512K, a CoCo 3-style MMU, an SD card; emulated in XRoar as `cart mooh`) and
+asked for it after the stream registers, as GeoBASIC may need it for testing. Registers from XRoar's mooh.c (written
+by Volden): 64 blocks of 8K; task registers $FFA0-$FFA7 / $FFA8-$FFAF (6 bits, readable); $FF90 bit 6 MMU on,
+bit 3 constant RAM; $FF91 bit 0 the task. Block $3F in $0000-$DFFF is the CoCo's own RAM; $E000-$FEFF is always the
+cartridge's while the MMU is on; the VDG shows only the CoCo's RAM.
+
+- **Found at start-up** (kernal/hw.asm mooh_init, before anything else): a task register written and read back
+  ($15, $2A; nothing answers at $FFA0 on a plain CoCo 2). Then every 8K is the CoCo's own ($3F) except $E000-$FEFF,
+  which gets block $3E: on a cold start the Kernal's top part is first copied there (through the empty free pool,
+  MMU off, then on); after a reset (the MOOH turns its MMU off) a warm start maps $3E back as it was, the running
+  Kernal, just as the CoCo's own RAM would keep it. moohN ($85F8) = 62: blocks 0-$3D for virtual memory.
+- **Extra RAM, not swap (the user, 2026-11-03):** the MOOH's 512K is RAM and is reported as such: System Info
+  shows it as "Extra RAM" (its K and how much is free), apart from "Swap", which is only the swap files on storage
+  devices. On a CoCo 3 the internal 128K/512K is plain RAM ("RAM") as well. Internally the VM Manager still numbers
+  the MOOH's blocks with the swap slots:
+- **Slot numbering:** the MOOH's blocks are slots 0-61, before the swap files' (VMInfo counts them; slots are taken
+  lowest first, so the MOOH fills before any disk). VMMap/eviction copy a page between its RAM frame and its block
+  through a window: an 8K segment of $2000-$7FFF that the frame does not touch, mapped to the block 256 bytes at a time
+  with interrupts off (mooh_xfer, in the Kernal's top part: the window can hide the free pool, where the VM Manager
+  runs; found the hard way, a crash on the first try).
+- **Verified (tools/simboot.py --mooh, a model of the MOOH after mooh.c):** boots; VM Test with no swap file passes
+  (pages and both streams; 0 sector writes); a reset with the MOOH comes back to the deskTop (warm start).
+- **Later:** mapping a page straight into a program's 8K window (no copy) once programs reserve aligned windows (the
+  window registers w0-w3); the SD card (65SPI at $FF6C-$FF6F) as a drive; the CoCo 3 driver shares the register model.
+
+## 12. Window registers and far calls (built 2026-11-03)
+
+- **Window registers w0-w3 ($7C-$7F):** each holds a virtual page's number ($FF none), as the CoCo 3 MMU's registers
+  hold block numbers. **VMPage** (A = handle, B = page -> A = its number) gives the numbers; **VMSync** makes the
+  windows hold what the registers say: a window whose register changed lets its old page go (as changed: a window is
+  memory the program may have written) and maps the new one; **wAddr** ($91E5, 2 bytes per window) says where each
+  is. Carry set: X the error, A the window. State: VM_WC ($91ED-$91F0). Two windows on one page share it.
+  On a CoCo 2 without a MOOH a window is a RAM frame in the free pool, and the pool beside a program has room for
+  about one 8K frame: one window at a time in practice (two need 16K free).
+- **Far calls:** `swi3 / fcb segment / fdb offset`. Segments are the pages of the handle in **vmCode** ($91FA), each
+  8K of position-independent code. The SWI3 handler (kernal/modstub.asm fc_swi3, resident) lets the caller's own
+  segment go (kept as segment + offset), maps the callee's, moves the SWI3 frame down 5 bytes and puts under it
+  fc_ret, the caller's segment and its return; RTI runs the routine with the caller's registers. Its RTS reaches
+  fc_ret, which lets the callee's segment go and maps the caller's again (possibly into another frame: the return is
+  recomputed). Calls nest (3 bytes of stack each besides the return). A callee that cannot be mapped: the call is
+  skipped, carry set, X the error; a caller that cannot be mapped back: panic. fc_cur ($91FB) / fc_base ($91FC) are
+  the segment running and where. Code pages are let go as unchanged (no self-modifying segments).
+- **Two bugs found by the tests and fixed:** (1) a page read back from a swap slot kept its "has a copy" flag while
+  its table entry's second byte, shared between slot and frame, now held the frame; dropped unchanged later, it was
+  read back from slot 0. Now a page read from its slot frees the slot and is written out again when it leaves its
+  frame. (2) dc_init cleared $91D9-$91F9, wiping the window state between the cache tags and IDs.
+- **Verified (simboot --mooh, and with a 64K swap file):** VM Test: pages, both streams, window 0 holding page 0 then
+  page 5, and a far call into segment 0 that far-calls segment 1 (A: 40 -> 43), the two segments sharing the one
+  frame, so the return maps segment 0 back from extended memory.
+- **Cost of fix (1):** every page that leaves its frame is written again, even unchanged (the swap file run of VM
+  Test now takes ~650 s simulated instead of ~300). The cure is a slot table of its own (128 bytes) so an unchanged
+  page can be dropped; wanted when there is room.
+- **Later:** the linker that splits a program into segments and writes the SWI3s; the far-call state saved with a
+  desk accessory; MOOH direct mapping (no copy) for windows.
+
+## 13. The CoCo 3's own RAM in Level I (built 2026-11-03)
+
+The user (2026-11-03): "the goal for now is to make sure the programs run on stock 64k even with using swap ... an
+exception for running on coco3 since the coco3 has the ram (maybe create a modded mooh driver that uses the Coco3's
+base ram), but tiger level should only utilize the ram on the coco3 not anything else. Tiger level 2 ... will handle
+all the specialized features."
+
+- The GIME's MMU is the MOOH's (same task registers at $FFA0-$FFAF, $FF90 bit 6, $FF91 task), so the MOOH's RAM
+  tier serves the CoCo 3 too. The Kernal's start-up (cc3_init, from mooh_init) tells them apart by the GIME's
+  palette registers ($FFB0 reads back on a CoCo 3 only), sets $FF90 = $CC (CoCo-compatible video, MMU on, $FExx
+  constant, SCS for the disk controller), maps task 0 as BASIC does (blocks $38-$3F) and sizes the RAM through
+  segment 3: 128K gives blocks $30-$37 (8 x 8K), 512K gives $00-$37 (56 x 8K).
+- memmap: **mmuKind** ($85F9: 0 none, 1 MOOH, 2 CoCo 3) and **moohB0** ($85FA: the first block, $30 on a 128K
+  CoCo 3); moohN is the block count as before. mooh_xfer adds moohB0 and, on a CoCo 3, puts back block $38 + the
+  window's segment (the MOOH's own RAM is block $3F in every segment).
+- Nothing else of the CoCo 3 is used in Level I: same 256 x 192 VDG-compatible screen, 0.89 MHz, no GIME video or
+  interrupts. Those are Level 2's.
+- System Info on a CoCo 3: Computer "Color Computer 3", RAM "512K" (or 128K), Extra RAM "448K internal, n free".
+- Simulator: `simboot.py --coco3 128|512` models the GIME's MMU and palette only (class Gime); the 64K at blocks
+  $38-$3F is the bus's own RAM.
+
+## 14. Decided 2026-11-09: the NX32, parking the deskTop, extended memory in every program
+
+- **The NX32: on hold** (the user, 2026-11-09: more a 32K upgrade for the Dragon 32 than a full expansion like the
+  MOOH; kept for the Dragon build). As found: (Tormod Volden's RAM cartridge, as XRoar emulates it, src/nx32.c): 32K banks (1, 4 or 16 of them:
+  32K to 512K) that replace $8000-$FEFF while the SAM is in map type 0 (ROM mode) and the cartridge's map is on.
+  Writing $FFBF with the bank number in the data turns the map on at that bank; writing $FFBE turns it off. It also
+  carries an SD card interface at $FF6C-$FF6F and can carry a Becker port. TIGER runs in map type 1 (all RAM), with
+  the Kernal at $9500 and up, so it reaches the NX32 the way it reaches the MOOH: as a copy tier. A small
+  routine below $8000, with interrupts off, switches to map type 0, maps the bank, copies a page to or from
+  low RAM, and switches back. It joins the MOOH as a RAM tier for virtual memory and the disk cache, detected at
+  start-up (the user: "should also work with the CoCo 2, providing 32K of additional RAM").
+- **Parking the deskTop:** when a desk accessory needs more room than the pool has beside the deskTop, the
+  deskTop's pages go to the fastest tier there is (the MOOH, the NX32, else the swap file) and come back as they were
+  when it closes: no reload from the disk, no listing or menus read again. Without any of them it is let go as now.
+- **Programs assume extended memory and swap are there** (the user, 2026-11-09: needed when a CoCo 2 program
+  runs on a CoCo 3 under TIGER Level 2): written against VMAlloc/VMMap from the start, never against a fixed
+  amount of RAM; coding rule 13 in the design document.
+- **Every program on TIGER's disks uses extended memory when it needs it** (the user, 2026-11-09: "all the default
+  apps on the disk should have extended memory support, even Tora. The extended RAM isn't used if it can fit into
+  base memory."): what fits in the 64K stays there; only what does not goes to pages (VMAlloc/VMMap). Fonts first
+  (a large size's record), then Notepad (more pages), Tora (its frames), the deskTop (more than 64 files, its icon
+  cache), the Calculator and the rest.
+
+### Parking the deskTop: what the work needs (found 2026-11-09, before starting)
+
+- **Why VM alone cannot help a desk accessory:** VMMap puts a page in an 8K RAM frame of the free pool. Beside the
+  resident deskTop a stock 64K CoCo 2 has about 4 free pages (1K), so no frame exists while the deskTop is there;
+  virtual memory serves applications (which replace the deskTop) but not accessories. Parking the deskTop is what
+  frees frames for them.
+- **Kernal room:** none to spare. The high part's last free bytes are taken by the floppy driver placed after it
+  (mkkimg stops the build past $FEEE); the low part has 12, the memory manager 4. Room to find first: the 22 module
+  call stubs in modstub.asm (VM Manager 12, Video 6, File Selector 4) are 6 bytes each; a 3-byte form (BSR to one
+  dispatcher, then the routine's number as a byte read from the return address, as tk_go does) saves about 56.
+- **Where the code runs:** the VM Manager module cannot do the parking (it would itself need pool room, which is
+  the problem). Park: a small routine kept in the deskTop module, called by LdDeskAcc through a hook, copies the
+  deskTop's pages to the MOOH (mooh_xfer) or the swap file's slots (rbf_write_lsn) and marks its pages free in the
+  page bitmap, keeping its handle. Unpark (RstrAppl, after the accessory's pages and the modules it loaded are let
+  go): a short loop in the Kernal marks the same pages used again and reads them back, then returns into the
+  deskTop as RstrAppl does now; if any page was taken meanwhile, or nothing was parked, EnterDeskTop reloads it
+  as today.
+- With a MOOH the Disk Cache module already makes the reload quicker (the deskTop's file and its folder reads
+  come from extended RAM); parking matters most for the swap-file setups.

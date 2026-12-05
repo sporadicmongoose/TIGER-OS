@@ -1,0 +1,308 @@
+;----------------------------------------------------------------------
+; snd_ssc.asm - the Sound Library's driver for Tandy's Speech/Sound
+; Cartridge (26-3144; 0.599, a driver since 0.605): an AY-3-8913 (three
+; tones and noise) and speech (text to speech, an SP0256-AL2).
+;
+; The cartridge, from its User Guide and Service Manual: $FF7D, 1 then 0:
+; reset. $FF7E written: a byte to it; read: its status, bit 7 set when it
+; has taken the last byte (none may be sent before), bit 6 clear while it
+; speaks, bit 5 clear while it plays a sound of its own. Text (ASCII, bit 7
+; clear) is spoken at a carriage return, 64 characters a buffer. $AF: the
+; sound generator's registers directly, pairs (register, value) until $FF.
+; $00: all sound and speech stopped. The CoCo's sound from the cartridge:
+; PIA0's MUX bits (CA2 clear, CB2 set) and PIA1's sound enable (CB2 set).
+; It answers in any Multi-Pak slot (its address is not the disk's).
+; A note: the tone's period (111860 / Hz), amplitude 13; off: amplitude 0.
+; Registers already holding a value are not written again (each byte
+; waits on the cartridge).
+;----------------------------------------------------------------------
+SSC_RST         equ     $FF7D
+SSC_DATA        equ     $FF7E
+SSC_REGS        equ     $AF             ; the sound generator's registers
+SSC_END         equ     $FF             ;   (to the end of the pairs)
+SSC_STOP        equ     $00             ; all sound and speech stopped
+SAY_CUT         equ     60              ; text sent at most this much at once
+
+ssc_drv         fcb     3
+                fcb     SNF_SPEECH|SNF_NOISE|SNF_BACKGND
+                lbra    ssc_find
+                lbra    ssc_opn         ; (0.642: the sound on only while a
+                lbra    ssc_close       ;   note is set or it speaks; no buzz
+                lbra    ssc_nt          ;   while a program waits with it open)
+                lbra    ssc_qt
+                lbra    hw_run
+                lbra    ssc_sy
+                lbra    ssc_stat
+                lbra    ssc_reg
+
+; ssc_wait: until the cartridge takes a byte (status bit 7 set), then a
+; moment more (its User Guide's programs wait so). Carry set: it never did
+; (about half a second: no cartridge, or it has gone).
+ssc_wait        pshs    x
+                ldx     #0
+ssw_l           lda     SSC_DATA
+                bmi     ssw_ok
+                leax    -1,x
+                cmpx    #0
+                bne     ssw_l
+                orcc    #1
+                puls    x,pc
+ssw_ok          ldx     #24
+ssw_d           leax    -1,x
+                bne     ssw_d
+                andcc   #$FE
+                puls    x,pc
+
+; ssc_put: A sent to the cartridge. Carry set: it did not take it.
+ssc_put         pshs    a
+                bsr     ssc_wait
+                puls    a
+                bcs     ssp_x
+                sta     SSC_DATA
+ssp_x           rts
+
+; DV_FIND: reset, and there? (no cartridge: the bus floats, bit 7 clear:
+; it never answers)
+ssc_find        lda     #1              ; reset: 1, then 0
+                sta     SSC_RST
+                ldx     #200
+ssf_d           leax    -1,x
+                bne     ssf_d
+                clr     SSC_RST
+                clr     ssc_mode,pcr
+                bra     ssc_wait
+
+; DV_OPEN: the CoCo's sound switched to it; the tones on, quiet
+ssc_open        lda     #$08            ; the mux on the cartridge
+                lbsr    sm_mux
+sso_r           leax    ssc_sh,pcr      ; the registers as yet unknown
+                ldb     #14
+                lda     #$FF
+sso_s           sta     ,x+
+                decb
+                bne     sso_s
+                ldd     #7*256+$38      ; the three tones on, no noise
+                lbsr    ssc_sreg
+                lbra    ssc_quiet
+
+; DV_CLOSE
+ssc_close       lbsr    ssc_quiet
+                bsr     ssc_regend
+                lda     #SSC_STOP
+                bsr     ssc_put
+                lbsr    sm_unmux
+ssc_ok          andcc   #$FE
+                rts
+
+; out of the register pairs, if in them
+ssc_regend      tst     ssc_mode,pcr
+                beq     ssc_ok
+                clr     ssc_mode,pcr
+                lda     #SSC_END
+                lbra    ssc_put
+
+; DV_REG: A = register, B = value (written, and kept)
+ssc_reg         anda    #15
+                pshs    d
+                leax    ssc_sh,pcr
+                cmpa    #14
+                bhs     ssr_w
+                stb     a,x
+ssr_w           tst     ssc_mode,pcr
+                bne     ssr_1
+                lda     #SSC_REGS
+                lbsr    ssc_put
+                bcs     ssr_x
+                inc     ssc_mode,pcr
+ssr_1           lda     ,s
+                lbsr    ssc_put
+                bcs     ssr_x
+                lda     1,s
+                lbsr    ssc_put
+ssr_x           puls    d,pc
+
+; ssc_sreg: A = register, B = value, written only if it is not already
+ssc_sreg        pshs    x
+                leax    ssc_sh,pcr
+                cmpb    a,x
+                puls    x
+                bne     ssc_reg
+                rts
+
+; DV_QUIET: the three amplitudes 0
+ssc_quiet       ldd     #8*256+0
+                bsr     ssc_sreg
+                ldd     #9*256+0
+                bsr     ssc_sreg
+                ldd     #10*256+0
+                bsr     ssc_sreg
+                andcc   #$FE
+                rts
+
+; DV_NOTE: A = voice (0-2), B = key (1-88; 0 off)
+ssc_note        cmpa    #3
+                bhs     ssc_ok
+                pshs    a
+                tstb
+                beq     ssn_off
+                decb
+                lslb
+                leax    ssc_per,pcr
+                abx
+                ldd     ,x              ; the period: coarse, fine
+                pshs    a
+                lda     1,s
+                lsla
+                bsr     ssc_sreg        ; fine
+                puls    b
+                lda     ,s
+                lsla
+                inca
+                bsr     ssc_sreg        ; coarse
+                ldb     #13
+ssn_a           puls    a
+                adda    #8
+                bsr     ssc_sreg        ; its amplitude
+                andcc   #$FE
+                rts
+ssn_off         clrb
+                bra     ssn_a
+
+; DV_STAT: A bit 0 set while it speaks
+ssc_stat        clra
+                ldb     SSC_DATA
+                bitb    #$40
+                bne     sst_x
+                inca
+sst_x           andcc   #$FE
+                rts
+
+; DV_SAY: r0 = text. In parts of up to SAY_CUT characters, cut after a
+; space; each part spoken (RETURN) before the next is sent.
+ssc_say         lbsr    ssc_regend
+                ldx     <r0
+sss_part        lda     ,x
+                lbeq    sss_x
+                stx     ssc_beg,pcr
+                tfr     x,u             ; the part's end: SAY_CUT on, or
+                ldb     #SAY_CUT        ;   the text's end
+sss_e           lda     ,u
+                beq     sss_s
+                leau    1,u
+                decb
+                bne     sss_e
+                tfr     u,y             ; too long: after its last space
+sss_b           leay    -1,y            ;   (none: cut where it is)
+                cmpy    ssc_beg,pcr
+                bls     sss_s
+                lda     ,y
+                cmpa    #' '
+                bne     sss_b
+                leau    1,y
+sss_s           stu     ssc_end,pcr
+sss_l           cmpx    ssc_end,pcr     ; the part
+                bhs     sss_r
+                lda     ,x+
+                anda    #$7F
+                cmpa    #' '            ; (control characters: a space)
+                bhs     sss_c
+                lda     #' '
+sss_c           lbsr    ssc_put
+                bcs     sss_x
+                bra     sss_l
+sss_r           lda     #13             ; spoken
+                lbsr    ssc_put
+                bcs     sss_x
+                lda     ,x              ; more: wait while this part is said
+                beq     sss_x
+                lbsr    ssc_wait
+                bcs     sss_x
+                ldd     k_ticks         ; (it starts: bit 6 clear, within a
+                addd    #30             ;   half second; then it ends: set
+                std     ssc_t,pcr       ;   again, within 15 seconds)
+sss_w1          lda     SSC_DATA
+                bita    #$40
+                beq     sss_w2
+                ldd     k_ticks
+                cmpd    ssc_t,pcr
+                bmi     sss_w1
+sss_w2          ldd     k_ticks
+                addd    #900
+                std     ssc_t,pcr
+sss_w3          lda     SSC_DATA
+                bita    #$40
+                lbne    sss_part
+                ldd     k_ticks
+                cmpd    ssc_t,pcr
+                bmi     sss_w3
+                lbra    sss_part
+sss_x           andcc   #$FE
+                rts
+
+; (0.642; the user's recording, 2026-11-15: the cartridge's speech under a
+; 60 Hz buzz) the CoCo's sound switched on only while a note is set or it
+; speaks: the mouse's joystick reads each 60th move the mux off the
+; cartridge onto the DAC's thresholds, heard while the sound is on; and
+; while it speaks the joystick is not read (MouseOff: a key stops it)
+ssc_opn         lbsr    ssc_open
+                lbra    snd_off
+ssc_nt          lbsr    snd_nv          ; (0.660: on while a voice sounds)
+                lbra    ssc_note
+ssc_qt          clr     sm_vm,pcr
+                lbsr    snd_off
+                lbra    ssc_quiet
+ssc_sy          tst     joyPort         ; (0.655; a tester on 0.644: the system
+                beq     syw_r           ;   paused while the cartridge spoke)
+                lbsr    snd_on          ; the mouse on the left port: its reads
+                lbra    ssc_say         ;   keep the cartridge's sound line
+                                        ;   (mux 2) or silence (3): no buzz, so
+                                        ;   the speech goes on in the background
+                                        ;   (the sound left on until quiet or
+                                        ;   close). The right port's reads put
+                                        ;   the DAC on the speaker (the 0.642
+                                        ;   buzz): waited for, the pointer held.
+syw_r           jsr     MouseOff
+                lbsr    snd_on
+                lbsr    ssc_say
+                pshs    cc
+                ldd     k_ticks         ; the last part said: it starts (bit 6
+                addd    #30             ;   clear) within a half second, then
+                std     ssc_t,pcr       ;   ends (set again) within 15 seconds;
+syw_1           lda     SSC_DATA        ;   the sound off after it
+                bita    #$40
+                beq     syw_2
+                ldd     k_ticks
+                cmpd    ssc_t,pcr
+                bmi     syw_1
+                bra     syw_4
+syw_2           ldd     k_ticks
+                addd    #900
+                std     ssc_t,pcr
+syw_3           lda     SSC_DATA
+                bita    #$40
+                bne     syw_4
+                ldd     k_ticks
+                cmpd    ssc_t,pcr
+                bmi     syw_3
+syw_4           lbsr    snd_off
+                jsr     MouseUp
+                puls    cc,pc
+
+; key 1 (A0) .. 88 (C8): the AY-3-8913's period, 111860 / Hz
+ssc_per         fdb     4068,3839,3624,3420,3228,3047,2876,2715
+                fdb     2562,2419,2283,2155,2034,1920,1812,1710
+                fdb     1614,1524,1438,1357,1281,1209,1141,1077
+                fdb     1017,960,906,855,807,762,719,679
+                fdb     641,605,571,539,508,480,453,428
+                fdb     404,381,360,339,320,302,285,269
+                fdb     254,240,226,214,202,190,180,170
+                fdb     160,151,143,135,127,120,113,107
+                fdb     101,95,90,85,80,76,71,67
+                fdb     64,60,57,53,50,48,45,42
+                fdb     40,38,36,34,32,30,28,27
+
+ssc_mode        fcb     0               ; in the register pairs
+ssc_end         fdb     0
+ssc_beg         fdb     0
+ssc_t           fdb     0
+ssc_sh          rmb     14              ; the registers as last written
