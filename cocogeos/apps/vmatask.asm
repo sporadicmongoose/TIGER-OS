@@ -465,7 +465,10 @@ irqh            tst     a_in1,pcr
                 ldd     10,s            ; (interrupted in the stubs, below
                 cmpd    #$2000          ;   $2000: they run alike in either
                 blo     ih_old          ;   map)
-                clr     a_in1,pcr
+                leax    disp,pcr        ; (0.711) or on disp's first
+                cmpx    10,s            ;   instruction: the stub has
+                beq     ih_old          ;   switched to task 0 already, and
+                clr     a_in1,pcr       ;   a_in1 is not cleared yet
                 leax    ih_back,pcr
                 pshs    x
                 pshs    u,y,x,dp,b,a
