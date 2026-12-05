@@ -482,17 +482,105 @@ ekm_a           pshs    a
                 lbsr    ek_0
                 lbra    ks_ext
 
+
+; (0.046, Word's way) options > show marks: a paragraph's end drawn as a
+; small pilcrow, a tab as a short bar at mid-height (not printed or saved)
+gw_marks        jsr     GotoFirstMenu
+                lda     gw_mk,pcr
+                eora    #1
+                sta     gw_mk,pcr
+                ldb     #' 
+                tsta
+                beq     gmk_1
+                ldb     #'*
+gmk_1           stb     mi_marks,pcr
+                lbsr    gw_setview
+                lbra    gw_hmove
+gw_mk           fcb     0
+; pl_mark: a pilcrow at gw_x; pl_mtab: a tab's bar from gw_x to Y (page x)
+pl_mtab         sty     plm_s,pcr
+                lda     #1
+                bra     plm_0
+pl_mark         clra
+plm_0           sta     plm_k,pcr
+                tst     gw_mk,pcr
+                lbeq    plm_x
+                tst     gw_dr,pcr
+                lbeq    plm_x
+                tst     gw_nd,pcr
+                lbne    plm_x
+                pshs    d,x,y
+                ldd     gw_x,pcr
+                subd    gw_xo,pcr
+                lblt    plm_p
+                addd    gw_x0,pcr
+                std     <r3
+                addd    #3
+                cmpd    gw_cl,pcr
+                bhi     plm_p
+                std     <r4
+                lda     gw_y,pcr
+                adda    #AR_TOP
+                adda    gw_asc,pcr
+                tst     plm_k,pcr       ; (a tab: a bar 1 row high, mid-way)
+                bne     plm_t
+                deca
+                sta     <r2H
+                suba    #5
+                sta     <r2L
+                lda     #1
+                jsr     SetPattern
+                ldd     <r3             ; the pilcrow: its head 2 wide, 3
+                addd    #1              ;   high, then its stem
+                std     <r4
+                lda     <r2L
+                adda    #2
+                pshs    a
+                ldb     <r2H
+                stb     ,-s
+                sta     <r2H
+                jsr     Rectangle
+                ldd     <r4
+                addd    #1
+                std     <r3
+                std     <r4
+                puls    b
+                stb     <r2H
+                puls    a
+                jsr     Rectangle
+                bra     plm_p
+plm_t           suba    #3
+                sta     <r2L
+                sta     <r2H
+                ldd     plm_s,pcr       ; to the tab's stop, less a column
+                subd    gw_xo,pcr
+                addd    gw_x0,pcr
+                subd    #2
+                cmpd    gw_cl,pcr
+                bls     plm_t1
+                ldd     gw_cl,pcr
+plm_t1          cmpd    <r3
+                blo     plm_p
+                std     <r4
+                lda     #1
+                jsr     SetPattern
+                jsr     Rectangle
+plm_p           puls    d,x,y
+plm_x           rts
+plm_k           fcb     0
+plm_s           fdb     0
+
 ; A = a key, a document open: the arrows, the delete key, a character
 ed_key          tst     ed_km,pcr       ; (0.045) selecting by keys: an
                 beq     ekm_n           ;   arrow moves the selection's end
                 cmpa    #KEY_LEFT
-                beq     ekm_a
+                lbeq    ekm_a
                 cmpa    #KEY_RIGHT
-                beq     ekm_a
+                lbeq    ekm_a
                 cmpa    #KEY_UP
-                beq     ekm_a
+                lbeq    ekm_a
                 cmpa    #KEY_DOWN
-                beq     ekm_a
+                lbeq    ekm_a
                 clr     ed_km,pcr
 ekm_n           cmpa    #$20            ; (0.035: a word ended - a space or
                 beq     ekw_h           ;   a return - for an add-on such as a
