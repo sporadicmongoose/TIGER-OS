@@ -98,6 +98,15 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.712 (Kernal 0.993, TigerWRITE 0.046)
+
+- **System Info's memory sizes** (the user, 2026-12-05: "only 256k for both the MOOH and 512k+
+  CoCo 3"). It showed moohN, the blocks left for virtual memory, which shrinks as the system takes
+  blocks off the top (fonts, the window libraries, the snapshots, the watchdog's copy, and since
+  0.709 the system's own six). Now the machine's size, from moohB0: a MOOH "Extended RAM: 512K, NK
+  free"; a Color Computer 3 "RAM: 512K" (or 128K) and "Extended RAM: 448K internal, NK free". The
+  free part is unchanged (the blocks holding no page).
+
 ## 0.711 (Kernal 0.993, TigerWRITE 0.046)
 
 - **TigerWRITE 0.046** (the Applications chat's pull request #1, the first through GitHub):

@@ -75,10 +75,10 @@ dp_1            lbsr    cat
                 lda     mmuKind
                 cmpa    #2
                 bne     dr_6
-                clra
-                ldb     moohN
-                addb    #8
-                lbsr    kb8
+                ldb     #64             ; (0.712) all of it: 64 blocks less
+                subb    moohB0          ;   the first (a 128K one: from $30),
+                clra                    ;   not moohN, which shrinks as the
+                lbsr    kb8             ;   system takes blocks off the top
                 bra     dr_7
 dr_6            lbsr    cat
 dr_7            leax    l_work,pcr      ; the program space apart (the user,
@@ -105,9 +105,14 @@ dr_7            leax    l_work,pcr      ; the program space apart (the user,
                 leay    s_none,pcr
                 lbsr    cat
                 bra     dx_x
-dx_m            clra                    ; its K, then the part free: blocks
-                ldb     moohN           ;   not holding a page (their bits
-                lbsr    kb8             ;   in VM_SB: slots 0 to moohN-1)
+dx_m            ldb     #64             ; its K, then the part free: blocks
+                subb    moohB0          ;   not holding a page (their bits
+                lda     mmuKind         ;   in VM_SB: slots 0 to moohN-1).
+                cmpa    #2              ;   (0.712) Its size: all 64 blocks
+                bne     dx_k            ;   (a MOOH's 512K), a Color Computer
+                subb    #8              ;   3's less its own 64K; was moohN,
+dx_k            clra                    ;   after the system's blocks (fonts,
+                lbsr    kb8             ;   libraries, snapshots): "256K"
                 leay    s_sep,pcr
                 lda     mmuKind         ; (a CoCo 3's: its own, past the 64K)
                 cmpa    #2
