@@ -1,0 +1,77 @@
+;----------------------------------------------------------------------
+; toolstub.asm - the Kernal's side of the Toolkit (0.517): Apple II
+; GEOS's calls TIGER adds (docs/research-geowrite-apple2.md), kept in a
+; module on the system disk ("Toolkit", apps/toolkit.asm) so they cost
+; the Kernal only their jump table entries and this.
+;
+; Each Toolkit entry in the jump table is JSR tk_go (tools/mkjt.py); its
+; return address tells which call it is. The first call loads the module
+; (r0-r15 kept, as the caller's parameters are there), and every call
+; then runs the module's one routine with A, B, X, Y and U as the caller
+; left them and tkIx = 3 x the call's number. If the module cannot be
+; loaded: carry set, X = the error (FILE_NOT_FOUND, INSUFF_SPACE).
+; EnterDeskTop lets it go, as the other modules.
+;----------------------------------------------------------------------
+tk_desc         fcb     $FF,1
+                fdb     s_tkmod
+                fdb     0
+s_tkmod         fcn     "Toolkit"
+
+tk_go           pshs    d,x,y,u         ; (8,s: the entry's return address)
+                ldd     8,s
+                subd    #tk_jt0+3
+tkg_ix          ldx     #tk_desc
+tkg_d           stb     tkIx            ; (0.535) X = the module's descriptor
+                stx     tk_cur
+                lda     MD_H,x
+                inca
+                bne     tkg_r           ; loaded already
+                ldy     #r0             ; the caller's r0-r15 onto the stack
+                ldb     #16
+tkg_s           ldu     ,y++
+                pshs    u
+                decb
+                bne     tkg_s
+                ldx     tk_cur
+                stx     mdl_d
+                lbsr    md_load
+                ldy     #r0+32          ; (the carry survives these)
+                ldb     #16
+tkg_b           puls    u
+                stu     ,--y
+                decb
+                bne     tkg_b
+                bcs     tkg_e
+tkg_r           lbra    wl_go           ; (0.600: kernal/fontx.asm, the window)
+tkg_e           leas    10,s
+                rts
+
+; DupFile (TIGER's own call): the Toolkit's routine 18 since 0.518
+k_DupFile       leas    -2,s            ; (as if from a Toolkit entry)
+                pshs    d,x,y,u
+                ldb     #18*3
+                bra     tkg_ix
+
+; GetString (GEOS): the Toolkit's routine 19 from 0.522 to 0.655
+k_GetString     leas    -2,s            ; (0.656: the Text Box module's,
+                pshs    d,x,y,u         ;   its one routine: files.asm
+                ldx     #gs_desc        ;   gs_desc)
+                bra     tkg_d
+
+; SetMsePic (GEOS 128, Apple II GEOS): the Toolkit's routine 20 (0.522)
+k_SetMsePic     leas    -2,s
+                pshs    d,x,y,u
+                ldb     #20*3
+                bra     tkg_ix
+; MoveBData, SwapBData, VerifyBData, DoBOp (GEOS 128's back RAM, on
+; virtual memory: the Toolkit's routine 21, Y = the operation; 0.522)
+k_MoveBData     ldy     #0
+                bra     k_DoBOp
+k_SwapBData     ldy     #2
+                bra     k_DoBOp
+k_VerifyBData   ldy     #3
+k_DoBOp         leas    -2,s
+                pshs    d,x,y,u
+                ldb     #21*3
+                bra     tkg_ix
+

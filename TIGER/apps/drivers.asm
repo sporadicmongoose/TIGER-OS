@@ -1,0 +1,923 @@
+;----------------------------------------------------------------------
+; drivers.asm - "Drivers" (0.544; the user, 2026-11-09: drivers out of the
+; Kernal, loaded as needed from the system disk): run once at start-up by
+; the Kernal (dv_start) when a drive's kind names a driver other than the
+; boot disk's (driveType bits 4-6, Settings > Drives), then let go. For each
+; such drive it loads that driver's file from the System folder (once for
+; all the drives it serves: an OS-9 module, position-independent, in pages
+; of its own that stay), starts it (DV_INIT) and makes it the drive's
+; (the Kernal's dv_tab). A driver that cannot be loaded leaves its drive
+; on the boot disk's driver.
+;   kind 1 "DriveWire" (the bit banger), 2 "Becker", 3 "IDE", 5 "SDC",
+;   6 "MOOH SD" (0.666)
+;   (0.616; kind 4, a hard drive image on the boot driver, has no file)
+; (0.546) The letters as DOS has them: floppies first, a hard drive at C
+; (dr_order). A hard drive with System on it (its DESK TOP) becomes the
+; system drive (sysDrv): TIGER runs from it, its TIGER Prefs read, and the
+; boot floppy is only the launch disk (drive A a floppy like any other).
+; (0.545) A hard drive (the first IDE drive): its swap file is the only one
+; used, at any size, and the floppies' are ignored (the user, 2026-11-09):
+; swOnly names it for the Kernal's SwapScan, and its swap file is looked at
+; now, so virtual memory has it before the hard drive is ever opened.
+;----------------------------------------------------------------------
+                include "geosregs.inc"
+                include "geosconst.inc"
+                include "memmap.inc"
+                include "module.inc"
+                include "ksyms.inc"
+                include "geosapi.inc"
+                include "drvif.inc"
+                include "hw.inc"
+
+MD_H            equ     0               ; (kernal/modstub.asm's descriptor)
+MD_NAME         equ     2
+MD_VEC          equ     4
+KINDS           equ     6               ; (4: no file, its slot unused)
+SWW_PG          equ     6               ; (0.674) Swap Windows' pages
+DR_TOP          equ     3               ; pages kept at the pool's top for a
+                                        ;   driver (DriveWire 3, Becker 2, IDE 3)
+
+                org     0
+mod_start       fdb     M_SYNC
+                fdb     mod_end
+                fdb     mod_name
+                fcb     MT_PRGRM|ML_6809
+                fcb     $81
+                fcb     0
+                fdb     dr_exports
+                fdb     0
+mod_name        fcs     "Drivers"
+dr_exports      fdb     dr_main
+
+dr_main         lbsr    dr_6309         ; (Kernal 0.972) a 6309's patches
+                lbsr    dr_hda          ; (0.695) a hard drive image booted
+                ldx     #driveType      ; (0.972: run on every start-up now:
+                ldb     #4              ;   a drive whose kind names a driver,
+drm_any         lda     ,x+             ;   or nothing more to do; the Kernal
+                bita    #DRV_KIND       ;   looked before)
+                bne     drm_go
+                decb
+                bne     drm_any
+                lbra    dr_wd           ; (0.707) the watchdog, last
+drm_go          leax    dr_desc,pcr     ; the descriptors: none loaded, their
+                leay    dr_names,pcr    ;   names' addresses
+                ldb     #KINDS
+drm_i           lda     #$FF
+                sta     MD_H,x
+                lda     #1
+                sta     MD_H+1,x
+                sty     MD_NAME,x
+drm_n           tst     ,y+             ; (the next name)
+                bne     drm_n
+                leax    6,x
+                decb
+                bne     drm_i
+                ldd     dv_tab          ; the boot driver (drive A's, always)
+                std     dr_boot,pcr
+                clr     dr_fill,pcr     ; the drivers at the pool's top (0.548:
+                clr     dr_t,pcr        ;   below them, this module's pages
+                ldb     #DRK_DW         ;   left free when it goes, a hole the
+drm_k           ldx     #driveType      ;   deskTop and the dialogs' save-under
+                lda     #4              ;   could not use: Settings on a hard
+drm_k2          pshs    a               ;   drive's system broke): DR_TOP
+                lda     ,x+             ;   pages for each kind named
+                anda    #DRV_KIND
+                pshs    a
+                cmpb    ,s+
+                puls    a
+                beq     drm_k3
+                deca
+                bne     drm_k2
+                bra     drm_k4
+drm_k3          lda     dr_t,pcr
+                adda    #DR_TOP
+                sta     dr_t,pcr
+drm_k4          addb    #DRK_DW
+                cmpb    #DRK_HD         ; (no file for kind 4)
+                beq     drm_k4
+                cmpb    #DRK_MSD        ; (0.666: to the MOOH's SD card)
+                bls     drm_k
+                lda     dr_t,pcr        ; (0.674) and Swap Windows' pages, if
+                ldb     mmuKind         ;   it may be wanted (dr_swin: not on
+                bne     drm_kd          ;   a MOOH or CoCo 3, 0.680)
+                adda    #SWW_PG
+drm_kd          sta     dr_t,pcr
+                jsr     mm_free_pages   ; (at most 88: B)
+                subb    dr_t,pcr
+                bls     drm_nf
+                stb     dr_fill,pcr     ; the pool held but those, released
+                jsr     mm_alloc        ;   at the end
+                stx     dr_fx,pcr
+                clr     dr_sx,pcr       ; (0.693) Swap Windows' pages held
+                clr     dr_sx+1,pcr     ;   next, below the drivers: unused,
+                tst     mmuKind         ;   they join the pool beside the rest
+                bne     drm_nf          ;   (above the drivers they were left a
+                ldb     #SWW_PG         ;   hole at the top: Music's file box,
+                jsr     mm_alloc        ;   the user, 2026-11-22)
+                bcs     drm_nf
+                stx     dr_sx,pcr
+drm_nf
+                lbsr    dr_order        ; the letters, as DOS has them
+                lbsr    dr_assign       ; the drivers
+                lbsr    dr_hdm          ; (0.695) the booted image now C
+                lda     swOnly          ; a hard drive: the system on it?
+                bmi     drm_x
+                lbsr    dr_open
+                bcs     drm_sw
+                leax    s_desk,pcr      ; (FindFile: System after the root)
+                stx     <r6
+                jsr     FindFile
+                bcs     drm_sw          ; no System there: drive A stays
+                lda     swOnly
+                sta     sysDrv
+                ldx     #numDrives      ; (0.560) the drives stay the launch
+                leau    dr_sv,pcr       ;   disk's, the machine booted (one
+                lbsr    dr_cp5          ;   image serves IDE and DriveWire:
+                jsr     cf_load         ;   the user, 2026-11-10); its TIGER
+                leax    dr_sv,pcr       ;   Prefs: the other settings from
+                ldu     #numDrives      ;   now on
+                lbsr    dr_cp5
+                lbsr    dr_order        ; (and its drives, lettered and
+                lbsr    dr_assign       ;   driven again)
+                jsr     k_InpApply
+                lda     swOnly          ; (still a hard drive there?)
+                bpl     drm_s
+                clr     sysDrv          ; no: drive A after all
+                bra     drm_x
+drm_s           sta     sysDrv
+drm_sw          lda     swOnly          ; its swap file into the pool now
+                lbsr    dr_open
+                bcs     drm_x
+                jsr     SwapScan
+drm_x           lbsr    dr_swin         ; (0.674) Memory stage 2
+                lda     sysDrv          ; the system drive current, opened
+                beq     drm_a
+                lbsr    dr_open
+                bcs     drm_z
+                leax    s_user,pcr      ; the user's home, as on a boot disk:
+                stx     <r6             ;   the deskTop opens USER
+                jsr     FindFile
+                bcs     drm_z
+                lda     dirEntryBuf+OFF_DE_TR_SC
+                deca
+                ldb     dirEntryBuf+OFF_DE_TR_SC+1
+                jsr     SetCurDir
+                bra     drm_z
+drm_a           lbsr    dr_open
+drm_z           lbsr    dr_sxr          ; (0.693) Swap Windows' unused: back
+                ldb     dr_fill,pcr     ; the pool held for the drivers: back
+                beq     drm_zz
+                ldx     dr_fx,pcr
+                jsr     mm_rel
+drm_zz          lbsr    dr_low          ; (0.691) a MOOH: a driver out of the pool
+                lda     #$FF            ; (0.554) the search path found again
+                sta     sp_drv          ;   (File Tools, with the pool free and
+                lbra    dr_wd           ;   from the system drive now); (0.707)
+                                        ;   the watchdog, last (after every
+                                        ;   patch: 6309, Swap Windows)
+
+;----------------------------------------------------------------------
+; dr_low (0.691; the user's Kernal list, item 2): on a MOOH or CoCo 3 with
+; its four snapshot blocks, the first loaded driver of 3 pages or less (the
+; hard drive's: IDE, the SDC, the MOOH's SD, DriveWire) copied down to
+; DR_LOW ($1D00-$1FFF), out of the pool: a program gets the whole $4000-
+; $7FFF (64 pages, was 61). The save-under area, there below the paging
+; window, ends at DR_LOW instead (its larger saves go to the snapshot
+; blocks; the small part keeps their entries and the menus' small ones):
+; its three limits patched as mw_init patches them. A driver is position-
+; independent and its table is its entry (dv_tab: its address), so it runs
+; where it is put; its pool pages are let go, its descriptor kept ($FE).
+;----------------------------------------------------------------------
+DR_LOW          equ     $1D00
+DR_LOWSZ        equ     $0300
+dr_low          tst     mmuKind
+                lbeq    dlo_x
+                lda     sv_nbk
+                cmpa    #4
+                lblo    dlo_x
+                leau    dr_desc,pcr
+                ldb     #KINDS
+dlo_l           pshs    b
+                lda     MD_H,u          ; loaded, in the pool?
+                cmpa    #$80
+                lbhs    dlo_n
+                ldd     MD_VEC,u        ; its start: the page its table is in,
+                clrb                    ;   or one before (the header)
+                tfr     d,y
+                lda     #3
+dlo_f           ldx     ,y
+                cmpx    #M_SYNC
+                beq     dlo_g
+                leay    -256,y
+                deca
+                bne     dlo_f
+                bra     dlo_n
+dlo_g           ldd     M_SIZE,y
+                addd    M_MEM,y
+                cmpd    #DR_LOWSZ
+                bhi     dlo_n
+                pshs    cc              ; (no interrupt while it moves)
+                orcc    #$50
+                tfr     d,x             ; copied down
+                sty     dlo_st,pcr      ; (its start, kept)
+                pshs    y
+                ldy     #DR_LOW
+dlo_c           lda     [,s]
+                sta     ,y+
+                pshs    x
+                ldx     2,s
+                leax    1,x
+                stx     2,s
+                puls    x
+                leax    -1,x
+                bne     dlo_c
+                leas    2,s
+                ldd     MD_VEC,u        ; its table there: start - DR_LOW off
+                subd    dlo_st,pcr
+                addd    #DR_LOW
+                pshs    d               ; (new)
+                ldx     #dv_tab         ; every drive it served: there
+                lda     #4
+dlo_t           ldy     ,x
+                cmpy    MD_VEC,u
+                bne     dlo_t2
+                ldy     ,s
+                sty     ,x
+dlo_t2          leax    2,x
+                deca
+                bne     dlo_t
+                tfr     u,x             ; its pool pages back
+                jsr     md_free
+                puls    d
+                std     MD_VEC,u
+                lda     #$FE            ; (kept: not the pool's)
+                sta     MD_H,u
+                ldd     #DR_LOW         ; the save-under area ends below it
+                std     svp_1+2
+                std     svp_2+2
+                ldd     #DR_LOW-9
+                std     sv_pool+1
+                puls    cc
+                puls    b,pc
+dlo_n           puls    b
+                leau    6,u
+                decb
+                lbne    dlo_l
+dlo_x           rts
+dlo_st          fdb     0
+
+;----------------------------------------------------------------------
+; dr_swin (0.674, Memory stage 2): the Memory page's "On the hard drive"
+; choices (TIGER Prefs byte 47: 1 a faster disk, 2 more for programs) with
+; the swap file on a hard drive: Swap Windows loaded, beside the drivers,
+; and started (it patches the Kernal; apps/swapwin.asm). Nothing otherwise.
+;----------------------------------------------------------------------
+dr_swin         lda     swOnly          ; a hard drive's swap file
+                lbmi    dsw_x
+                lda     mmuKind         ; (0.680) a MOOH or CoCo 3: the paging
+                lbne    dsw_x           ;   window's blocks keep the windows'
+                                        ;   pictures, faster than the disk
+                lda     sysDrv          ; the choice, from the system drive's
+                lbsr    dr_open         ;   TIGER Prefs
+                lbcs    dsw_x
+                leax    s_pref,pcr
+                stx     <r6
+                jsr     FindFile
+                lbcs    dsw_x
+                ldd     #48
+                std     <r2
+                ldx     #fileHeader
+                stx     <r7
+                jsr     ReadFile
+                lbcs    dsw_x
+                lda     fileHeader
+                cmpa    #'T
+                lbne    dsw_x
+                lda     fileHeader+47
+                lbeq    dsw_x
+                cmpa    #3
+                lbhs    dsw_x
+                sta     dr_mem,pcr
+                ldb     dr_fill,pcr     ; (0.675: it is in System/Drivers: the
+                beq     dsw_p           ;   system drive's search path, which
+                ldx     dr_fx,pcr       ;   File Tools makes, needs room: the
+                jsr     mm_rel          ;   pool held below the drivers let go
+dsw_p           lda     #$FF            ;   while it is made, then held again,
+                sta     sp_drv          ;   the same pages, so Swap Windows
+                leax    s_swin,pcr      ;   still goes beside the drivers)
+                stx     <r6
+                jsr     FindFile
+                pshs    cc
+                ldb     dr_fill,pcr
+                beq     dsw_q
+                jsr     mm_alloc
+                stx     dr_fx,pcr
+dsw_q           puls    cc
+                lbcs    dsw_x
+                lbsr    dr_sxr          ; (0.693) its pages free: it goes there
+                leax    dr_swd,pcr
+                lda     #$FF
+                sta     MD_H,x
+                lda     #1
+                sta     MD_H+1,x
+                leay    s_swin,pcr
+                sty     MD_NAME,x
+                stx     mdl_d
+                jsr     md_load
+                lbcs    dsw_x
+                lda     dr_mem,pcr
+                ldb     swOnly
+                jsr     [dr_swd+MD_VEC,pcr]
+                lbcc    dsw_x
+                leax    dr_swd,pcr      ; not put in: its pages back
+                jsr     md_free
+dsw_x           rts
+dr_mem          fcb     0
+dr_swd          zmb     6
+s_pref          fcn     "TIGER Prefs"
+s_swin          fcn     "Swap Windows"
+
+;----------------------------------------------------------------------
+; dr_hda (0.695; the user, 2026-11-22: the booted .vhd "move the HDD image
+; to drive C"): a boot driver whose DV_FLAGS say DVF_HDA (the CoCo SDC's,
+; TIGER started from the hard drive image in its drive 0) has drive A the
+; hard drive: A becomes kind 4 (a hard drive image on the boot driver), so
+; dr_order letters it C and dr_assign makes it the hard drive (its swap
+; file, the system drive); DVF_MOVED tells the driver (which then serves
+; the kind-4 drive, and gives the floppy letters no disk). A kind-4 drive
+; already in TIGER Prefs (saved after an earlier start) is the same image:
+; dropped first.
+;----------------------------------------------------------------------
+dr_hda          clr     dr_hd,pcr
+                ldu     dv_tab          ; (drive A's: the boot driver's table)
+                lda     DV_FLAGS,u
+                bita    #DVF_HDA
+                beq     dh_x
+                bita    #DVF_MOVED
+                bne     dh_x
+                ldx     #driveType
+                ldb     #1
+dh_l            cmpb    numDrives
+                bhs     dh_a
+                lda     b,x
+                anda    #DRV_KIND
+                cmpa    #DRK_HD
+                bne     dh_n
+                pshs    b               ; dropped: the ones after it moved up
+dh_s            cmpb    #3
+                bhs     dh_z
+                incb
+                lda     b,x
+                decb
+                sta     b,x
+                incb
+                bra     dh_s
+dh_z            clr     3,x
+                dec     numDrives
+                puls    b
+                bra     dh_l
+dh_n            incb
+                bra     dh_l
+dh_a            lda     ,x              ; drive A: kind 4
+                anda    #~DRV_KIND
+                ora     #DRK_HD
+                sta     ,x
+                inc     dr_hd,pcr
+dh_x            rts
+; dr_hdm: the driver told, once the drivers are loaded (they are read from
+; the image while it is still drive A); from now on it is drive C
+dr_hdm          tst     dr_hd,pcr
+                beq     dhm_x
+                ldu     dr_boot,pcr     ; (the boot driver's table)
+                lda     DV_FLAGS,u
+                ora     #DVF_MOVED
+                sta     DV_FLAGS,u
+dhm_x           rts
+dr_hd           fcb     0
+
+dr_cp5          ldb     #5              ; numDrives, driveType: X to U
+dcp_l           lda     ,x+
+                sta     ,u+
+                decb
+                bne     dcp_l
+                rts
+
+dr_open         adda    #8
+                jsr     SetDevice
+                jmp     OpenDisk
+
+;----------------------------------------------------------------------
+; dr_order: the drive letters as DOS has them (the user, 2026-11-09): the
+; floppies first (kind 0, in their order), then the others (a hard drive,
+; DriveWire) from C on, or from the first letter after the floppies; a
+; floppy letter left between is a standard drive (DOS's B). Four letters
+; in all: floppies past them are left out while the others are there.
+;----------------------------------------------------------------------
+dr_order        clrb
+                clr     dr_nf,pcr
+                clr     dr_no,pcr
+dro_l           cmpb    numDrives
+                bhs     dro_d
+                ldx     #driveType
+                lda     b,x
+                beq     dro_n
+                pshs    b
+                bita    #DRV_KIND
+                bne     dro_o
+                leax    dr_flp,pcr      ; a floppy
+                ldb     dr_nf,pcr
+                inc     dr_nf,pcr
+                bra     dro_s
+dro_o           leax    dr_oth,pcr      ; another kind
+                ldb     dr_no,pcr
+                inc     dr_no,pcr
+dro_s           sta     b,x
+                puls    b
+dro_n           incb
+                cmpb    #4
+                blo     dro_l
+dro_d           lda     dr_no,pcr       ; floppies only: as they are
+                beq     dro_x
+                lda     dr_nf,pcr       ; the others' first letter: C, or
+                cmpa    #2              ;   the one after the floppies
+                bhs     dro_h
+                lda     #2
+dro_h           adda    dr_no,pcr       ; (past D: fewer floppy letters)
+                cmpa    #4
+                bls     dro_h2
+                lda     #4
+dro_h2          suba    dr_no,pcr
+                sta     dr_h,pcr
+                ldx     #driveType
+                clrb
+dro_w           cmpb    dr_h,pcr        ; the floppies' letters
+                bhs     dro_wo
+                lda     #DRV_SS35       ;   (one between: a standard drive)
+                cmpb    dr_nf,pcr
+                bhs     dro_ws
+                leay    dr_flp,pcr
+                lda     b,y
+dro_ws          sta     b,x
+                incb
+                bra     dro_w
+dro_wo          leay    dr_oth,pcr      ; then the others'
+                lda     dr_no,pcr
+                sta     dr_t,pcr
+dro_wl          lda     ,y+
+                sta     b,x
+                incb
+                dec     dr_t,pcr
+                bne     dro_wl
+                stb     numDrives
+dro_z           cmpb    #4              ; the rest: none
+                bhs     dro_x
+                clr     b,x
+                incb
+                bra     dro_z
+dro_x           rts
+
+;----------------------------------------------------------------------
+; dr_assign: each drive its driver (dv_tab): its kind's file from System,
+; loaded once for all the drives it serves and started; the boot driver
+; for the floppies (and a driver that could not be loaded). swOnly: the
+; first IDE drive ($FF none).
+;----------------------------------------------------------------------
+dr_assign       lda     #$FF
+                sta     swOnly
+                clr     dr_d,pcr
+dra_l           ldb     dr_d,pcr
+                cmpb    numDrives
+                bhs     dra_b
+                ldx     #driveType
+                lda     b,x
+                anda    #DRV_KIND
+                beq     dra_b
+                cmpa    #DRK_HD         ; (0.560) a hard drive image on the
+                bne     dra_k           ;   boot driver (DriveWire): the hard
+                lda     swOnly          ;   drive, if none came first
+                bpl     dra_b
+                ldb     dr_d,pcr
+                stb     swOnly
+                bra     dra_b
+dra_k           lsra                    ; the kind (1-3): its descriptor
+                lsra
+                lsra
+                lsra
+                cmpa    #KINDS
+                bhi     dra_b
+                deca
+                ldb     #6
+                mul
+                leax    dr_desc,pcr
+                leax    d,x
+                stx     dr_dp,pcr
+                lda     MD_H,x          ; loaded for another drive already?
+                cmpa    #$FF
+                bne     dra_set
+                stx     mdl_d           ; no: its file into pages of its own
+                jsr     md_load
+                bcs     dra_b
+                ldx     dr_dp,pcr       ; started
+                ldx     MD_VEC,x
+                jsr     DV_INIT,x
+dra_set         ldy     dr_dp,pcr
+                ldd     MD_VEC,y
+                bsr     dra_put
+                leax    dr_desc+6*2,pcr ; a hard drive (IDE, or 0.616 an SDC
+                cmpx    dr_dp,pcr       ;   image), the first
+                beq     dra_h
+                leax    dr_desc+6*4,pcr
+                cmpx    dr_dp,pcr
+                beq     dra_h
+                leax    dr_desc+6*5,pcr ; (0.666) or the MOOH's SD card
+                cmpx    dr_dp,pcr
+                bne     dra_n
+dra_h
+                lda     swOnly
+                bpl     dra_n
+                lda     dr_d,pcr
+                sta     swOnly
+                bra     dra_n
+dra_b           ldd     dr_boot,pcr     ; the boot driver
+                bsr     dra_put
+dra_n           inc     dr_d,pcr
+                lda     dr_d,pcr
+                cmpa    #4
+                lblo    dra_l
+                rts
+dra_put         pshs    d
+                ldb     dr_d,pcr
+                lslb
+                ldx     #dv_tab
+                abx
+                puls    d
+                std     ,x
+                rts
+
+s_desk          fcn     "DESK TOP"
+s_user          fcn     "USER"
+dr_names        fcn     "DriveWire"
+                fcn     "Becker"
+                fcn     "IDE"
+                fcn     ""              ; (kind 4: none)
+                fcn     "SDC"
+                fcn     "MOOH SD"       ; (0.666)
+dr_d            fcb     0
+;----------------------------------------------------------------------
+; dr_6309 (Kernal 0.972; the user, 2026-11-18: 6309 support, stage 1): a
+; Hitachi 6309 found (COMD complements both halves of D; on a 6809 the
+; $10 is a prefix it ignores and only A is complemented), the 6309 patches
+; (build/p6309.inc, tools/mk6309.py) put over the Kernal's copy and fill
+; loops: TFM in place of a byte loop. Every patch's old bytes are checked
+; first: if any differ (a Kernal they were not made for), none is put in.
+; Nothing on a 6809. The flag d63_is says what was found.
+;----------------------------------------------------------------------
+dr_6309         clr     d63_is,pcr
+                clrb
+                fdb     $1043           ; COMD (6309) / COMA (6809)
+                tstb
+                beq     d63_x
+                inc     d63_is,pcr
+                leax    p6309_tab,pcr   ; all as the Kernal has them?
+d63_c           ldy     ,x++
+                beq     d63_w
+                ldb     ,x+
+                pshs    b
+d63_cl          lda     ,x+
+                cmpa    ,y+
+                bne     d63_no
+                decb
+                bne     d63_cl
+                puls    b
+                abx                     ; (past the new bytes)
+                bra     d63_c
+d63_no          puls    b,pc
+d63_w           pshs    cc              ; yes: put them in, interrupts off
+                orcc    #$50
+                leax    p6309_tab,pcr
+d63_wl          ldy     ,x++
+                beq     d63_d
+                ldb     ,x+
+                abx                     ; (past the old bytes)
+d63_wb          lda     ,x+
+                sta     ,y+
+                decb
+                bne     d63_wb
+                bra     d63_wl
+d63_d           inc     d63_is,pcr      ; 2: patched
+                puls    cc
+d63_x           rts
+d63_is          fcb     0               ; 0 a 6809, 1 a 6309 not patched, 2 patched
+                include "p6309.inc"
+
+;----------------------------------------------------------------------
+; dr_wd (0.707; docs/separate-maps.md section 10; the user, 2026-11-28:
+; "unless a watchdog can be added to prevent rogue programs from writing
+; directly into the kernel"): the 6809 cannot stop a program writing over
+; the Kernal or the MMU's registers, so TIGER notices instead. Put in last
+; at every start-up, on every machine: WD_PG pool pages at the pool's top
+; (mm_newtop: below the drivers, so the pool stays in one piece; at its
+; bottom, the Drivers module's own pages left a hole under them and VM Test
+; no longer loaded) with the code
+; below, run first in the 60 Hz IRQ (then the Kernal's handler):
+; - on a MOOH or CoCo 3, the system map's segments 4-7 (the Kernal's
+;   blocks) checked against their values at start-up, every tick;
+; - the Kernal's code summed, a 64-byte block a tick, the blocks
+;   tools/mkwdmap.py found to be code only (build/wdmap.inc: about 15K
+;   of the 26K, no data, nothing the Kernal writes); a sum per four blocks,
+;   recorded the first time round (7 s), compared after.
+; Something changed: the program is stopped (vidQuit: the IRQ returns to
+; vid_exit, the deskTop, as CLEAR+BREAK does). On a MOOH or CoCo 3 with
+; 12 blocks or more, the Kernal's $9800-$FEFF is copied into 4 blocks at
+; start-up and the watched code put back from them first, the MMU's
+; registers from their copy; the watchdog stays on. On a stock 64K there
+; is no copy: the program is stopped and the watchdog goes off (the
+; damage stays until TIGER is started again). Not while a disk driver
+; waits for a sector (dk_live: its timing).
+;----------------------------------------------------------------------
+WD_PG           equ     3
+dr_wd           ldb     #WD_PG          ; at the pool's top, below the drivers
+                jsr     mm_newtop       ;   (the pool kept in one piece)
+                lbcs    dwd_x
+                lda     mm_start
+                clrb
+                std     dr_wx,pcr
+                tfr     d,x
+                leau    wd_beg,pcr
+                ldd     #wd_end-wd_beg
+dwd_cp          pshs    d
+                lda     ,u+
+                sta     ,x+
+                puls    d
+                subd    #1
+                bne     dwd_cp
+                ldu     dr_wx,pcr       ; U: the copy
+                ldd     SV_IRQ+1        ; the Kernal's handler, after it
+                std     wd_jmp+1-wd_beg,u
+                clr     wd_mmu-wd_beg,u
+                clr     wd_cp-wd_beg,u
+                lda     mmuKind
+                beq     dwd_go
+                inc     wd_mmu-wd_beg,u ; the Kernal's segments, as now
+                ldx     #MOOH_TR0+4
+                leay    wd_tr-wd_beg,u
+                ldb     #4
+dwd_tr          lda     ,x+
+                anda    #$3F
+                sta     ,y+
+                decb
+                bne     dwd_tr
+                lda     moohN           ; a copy of the Kernal: 4 blocks off
+                cmpa    #12             ;   the top
+                blo     dwd_go
+                suba    #4
+                sta     moohN
+                adda    moohB0
+                sta     wd_rb-wd_beg,u
+                ldx     #$9800
+                clr     dr_wi,pcr
+dwd_cb          orcc    #CC_I|CC_F
+                lda     wd_rb-wd_beg,u
+                adda    dr_wi,pcr
+                sta     WIN_TR
+                ldy     #WIN_ADDR
+dwd_cy          lda     ,x+
+                sta     ,y+
+                cmpx    #$FF00
+                beq     dwd_ce
+                cmpy    #WIN_ADDR+$2000
+                blo     dwd_cy
+                lda     win3
+                sta     WIN_TR
+                andcc   #~(CC_I|CC_F)
+                inc     dr_wi,pcr
+                bra     dwd_cb
+dwd_ce          lda     win3
+                sta     WIN_TR
+                andcc   #~(CC_I|CC_F)
+                inc     wd_cp-wd_beg,u
+dwd_go          lda     #1
+                sta     wd_lrn-wd_beg,u ; the first time round: recorded
+                sta     wd_on-wd_beg,u
+                ldd     #0
+                std     wd_i-wd_beg,u
+                clr     wd_acc-wd_beg,u
+                orcc    #CC_I|CC_F
+                leax    wd_irq-wd_beg,u
+                stx     SV_IRQ+1
+                andcc   #~(CC_I|CC_F)
+dwd_x           andcc   #$FE
+                rts
+dr_wx           fdb     0
+dr_wi           fcb     0
+
+; The watchdog: copied into pool pages, position-independent
+wd_beg
+wd_irq          tst     dk_live         ; (a driver's sector wait: at once)
+                lbne    wd_jmp
+                tst     wd_on,pcr
+                lbeq    wd_jmp
+                tst     wd_mmu,pcr      ; the Kernal's segments
+                beq     wd_c
+                ldx     #MOOH_TR0+4
+                leay    wd_tr,pcr
+                ldb     #4
+wd_m            lda     ,x+
+                anda    #$3F
+                cmpa    ,y+
+                lbne    wd_hit
+                decb
+                bne     wd_m
+wd_c            ldb     wd_i+1,pcr      ; block i watched? (wd_map bit i)
+                andb    #7
+                lda     #$80
+wd_sh           tstb
+                beq     wd_b
+                lsra
+                decb
+                bra     wd_sh
+wd_b            pshs    a
+                ldd     wd_i,pcr
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                leax    wd_map,pcr
+                abx
+                lda     ,x
+                anda    ,s+
+                beq     wd_g
+                ldd     wd_i,pcr        ; its 64 bytes into the group's sum
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                addd    #$9800
+                tfr     d,x
+                lda     wd_acc,pcr
+                ldb     #64
+wd_s            adda    ,x+
+                rola
+                decb
+                bne     wd_s
+                sta     wd_acc,pcr
+wd_g            lda     wd_i+1,pcr      ; a group's last block: its sum
+                anda    #3
+                cmpa    #3
+                bne     wd_nx
+                ldd     wd_i,pcr
+                lsra
+                rorb
+                lsra
+                rorb
+                leax    wd_sum,pcr
+                abx
+                lda     wd_acc,pcr
+                tst     wd_lrn,pcr
+                beq     wd_cmp
+                sta     ,x
+                bra     wd_cl
+wd_cmp          cmpa    ,x
+                bne     wd_hit
+wd_cl           clr     wd_acc,pcr
+wd_nx           ldd     wd_i,pcr
+                addd    #1
+                cmpd    #WD_NB
+                blo     wd_st
+                ldd     #0
+                clr     wd_lrn,pcr
+wd_st           std     wd_i,pcr
+wd_jmp          jmp     $FFFF           ; (the Kernal's handler: set at start)
+; something changed: put back (with the copy), the program stopped
+wd_hit          tst     wd_mmu,pcr      ; the MMU's registers first
+                beq     wh_1
+                ldx     #MOOH_TR0+4
+                leay    wd_tr,pcr
+                ldb     #4
+wh_m            lda     ,y+
+                sta     ,x+
+                decb
+                bne     wh_m
+wh_1            tst     wd_cp,pcr
+                lbeq    wh_off
+                lda     WIN_TR          ; every watched block from the copy
+                anda    #$3F
+                pshs    a
+                ldd     #0
+                std     wd_i,pcr
+wh_l            ldb     wd_i+1,pcr
+                andb    #7
+                lda     #$80
+wh_sh           tstb
+                beq     wh_b
+                lsra
+                decb
+                bra     wh_sh
+wh_b            pshs    a
+                ldd     wd_i,pcr
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                leax    wd_map,pcr
+                abx
+                lda     ,x
+                anda    ,s+
+                beq     wh_n
+                ldd     wd_i,pcr        ; D = its offset from $9800
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                pshs    d
+                lsra                    ; its copy's block: offset / 8K
+                lsra
+                lsra
+                lsra
+                lsra
+                adda    wd_rb,pcr
+                sta     WIN_TR
+                ldd     ,s
+                anda    #$1F
+                addd    #WIN_ADDR
+                tfr     d,y
+                puls    d
+                addd    #$9800
+                tfr     d,x
+                ldb     #64
+wh_c            lda     ,y+
+                sta     ,x+
+                decb
+                bne     wh_c
+wh_n            ldd     wd_i,pcr
+                addd    #1
+                std     wd_i,pcr
+                cmpd    #WD_NB
+                blo     wh_l
+                puls    a
+                sta     WIN_TR
+                ldd     #0              ; the sums go on (recorded again)
+                std     wd_i,pcr
+                clr     wd_acc,pcr
+                inc     wd_lrn,pcr
+                bra     wh_q
+wh_off          clr     wd_on,pcr       ; (no copy: off)
+wh_q            inc     vidQuit         ; the program stopped: the deskTop
+                lbra    wd_jmp
+wd_on           fcb     0
+wd_mmu          fcb     0
+wd_cp           fcb     0
+wd_lrn          fcb     0
+wd_rb           fcb     0               ; the copy's first block (register)
+wd_tr           zmb     4               ; the Kernal's segments 4-7
+wd_i            fdb     0
+wd_acc          fcb     0
+                include "wdmap.inc"
+wd_sum          equ     *               ; (a byte a group of 4: after the copy)
+wd_end          equ     *
+WD_NG           equ     (WD_NB+3)/4
+
+dr_dp           fdb     0
+dr_boot         fdb     0
+; dr_sxr (0.693): Swap Windows' pages, if still held, let go
+dr_sxr          ldx     dr_sx,pcr
+                beq     dsx_x
+                ldb     #SWW_PG
+                jsr     mm_rel
+                clr     dr_sx,pcr
+                clr     dr_sx+1,pcr
+dsx_x           rts
+dr_sx           fdb     0
+dr_fill         fcb     0               ; pages held below the drivers
+dr_fx           fdb     0
+dr_nf           fcb     0               ; floppies, others (dr_order)
+dr_no           fcb     0
+dr_h            fcb     0               ; the others' first letter
+dr_t            fcb     0
+dr_flp          zmb     4
+dr_oth          zmb     4
+dr_desc         zmb     6*KINDS
+dr_sv           zmb     5               ; the launch disk's drives (0.560)
+
+                fcb     0,0,0           ; (the CRC: tools/mkmod.py)
+mod_end         equ     *
