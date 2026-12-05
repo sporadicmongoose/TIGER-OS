@@ -174,7 +174,7 @@ TigerWRITE. The notes below still hold, with "Next" now meaning stage 3.
 ## Update 2026-11-21 (TIGER 0.673, Kernal 0.972, TigerWRITE 0.041) — the older notes below are history
 
 **Where things are.** Source: `tiger-0673-source.bundle` (branch `main`, commit 9e1af4b; `git clone
-tiger-0673-source.bundle tiger`, the tree is `tiger/TIGER`). Last release: `tiger-0673-hdd.zip` (the 156K
+tiger-0673-source.bundle tiger`, the tree is `TIGER-OS/TIGER`). Last release: `tiger-0673-hdd.zip` (the 156K
 launch disks plus the hard drive images; no floppy-only builds). The to-do list is `docs/TODO.md` (in the
 Project as `claude/TIGER-TODO.md`); what each version did is `docs/changelog-0.6-on.md`, newest first.
 The chat "TIGER/GEOS development chat (ORIGINAL/ARCHIVED)" is an archive only; its reference folder is `refs/`.
@@ -277,7 +277,7 @@ same 4.25 tarball and patches) builds a `tiger.dsk` byte-identical to xroar-dev'
 free, floppy driver 13 free). Screenshots get a number appended (`shot x.png` writes `x1.png`). On boot the
 Clock dialog waits; OK is at pointer (168, 139); the deskTop is up by ~140 s.
 
-**Disk images are named TIGER, not GEOS** (the user, 2026-11-09; the `TIGER/` folder keeps its name): the
+**Disk images are named TIGER, not GEOS** (the user, 2026-11-09; the folder was renamed `TIGER/` on 2026-12-05): the
 build makes `tiger.dsk` (720K), `tiger360.dsk`, `tiger156.dsk` (tests), `tigermix.dsk`, `tigeride.dsk`,
 `tigerlaunch.dsk`, `tigerdw.dsk`, `tigerbk.dsk`. `make release` writes the set to hand out into
 `build/coco2/release/`, named as the user's releases (NNN from `include/version.inc`):
