@@ -145,6 +145,7 @@ mnv_loop        lbsr    mn_limit_y
                 tfr     d,x
                 stx     <r0
                 bsr     mn_text
+                lbsr    mn_dim          ; (0.713) a dimmed item greyed
                 lda     mn_y
                 adda    <curHeight
                 adda    #3
@@ -217,6 +218,27 @@ mtd_wx          ldd     menuRight
                 std     <r11
                 puls    x
                 bra     mtd_lp
+
+; (0.713, the CUA rules) a dimmed item (type ITEM_DIM) of a pull-down:
+; TigerDraw's grey script over its row (the box: the row, the menu's width)
+mn_dim          tst     mn_meas
+                bne     mdm_x
+                ldx     mn_item
+                lda     2,x
+                bita    #ITEM_DIM
+                beq     mdm_x
+                ldd     menuLeft
+                std     <r3
+                ldd     menuRight
+                std     <r4
+                lda     mn_y
+                sta     <r2L
+                adda    <curHeight
+                adda    #3
+                sta     <r2H
+                lda     #TDS_GREY
+                jmp     TigerDraw
+mdm_x           rts
 
 ; store limit[mn_i] = mn_x (horizontal, words)
 mn_limit_x      ldb     mn_i
@@ -405,17 +427,14 @@ mc_nobar
                 ldx     #menuOptionTab
                 lda     mn_i
                 sta     b,x
-                ldb     mn_i            ; its entry
-                lda     #M_ITEM
-                mul
-                ldx     mn_cur
-                leax    OFF_ITEMS,x
-                leax    d,x
+                lbsr    mk_type         ; its entry (0.713: as the keyboard's)
                 ldd     3,x             ; target (offset from the app base)
                 lbsr    t_rel
                 pshs    d
                 lda     2,x             ; type
                 puls    x
+                bita    #ITEM_DIM       ; (0.713) dimmed: not chosen
+                bne     mc_dim
                 tsta
                 bmi     mc_sub
                 bita    #DYN_SUB_MENU
@@ -443,6 +462,8 @@ mc_sub          lda     menuNumber      ; open the submenu
                 lbsr    mn_draw
 mc_done         orcc    #CC_C
                 rts
+mc_dim          bsr     mn_invert       ; (its highlight off again)
+                bra     mc_done
 
 ; invert item mn_i of the current menu
 mn_invert       ldb     mn_i
@@ -568,138 +589,31 @@ mf_rect         lda     ,x
 
 ;----------------------------------------------------------------------
 ; The menus from the keyboard (the user, 2026-11-02): CLEAR+0 (KEY_F10)
-; takes the menu bar, the arrows move (LEFT/RIGHT along a bar, UP/DOWN in
+; or (0.713, the CUA rules) CLEAR alone takes the menu bar, the arrows move (LEFT/RIGHT along a bar, UP/DOWN in
 ; a pull-down, LEFT/RIGHT from a pull-down to its neighbour on the bar),
-; ENTER (or DOWN on the bar) opens or chooses, CLEAR+BREAK (or ESC) leaves.
+; ENTER (or DOWN on the bar) opens or chooses, BREAK, CLEAR, CLEAR+BREAK
+; or ESC leaves.
 ; While it is on every key comes here. The item the keyboard is on is
 ; menuOptionTab[menuNumber], shown inverted, as a clicked one is.
 ; mn_key: A = the key; carry set if it was taken (MainLoop)
 ;----------------------------------------------------------------------
 mn_kbd          fcb     0
 
-mn_key          tst     mn_kbd
-                bne     mk_on
-                cmpa    #KEY_F10
+mn_key          tst     mn_kbd          ; (0.713) the work is the Text Box
+                bne     mnk_m           ;   module's (apps/textin.asm, the
+                cmpa    #KEY_CLEAR      ;   GUI Toolset's record 4): loaded
+                beq     mnk_1           ;   only when CLEAR (or CLEAR+0)
+                cmpa    #KEY_F10        ;   takes the menus
                 bne     mk_no
-                ldb     <mouseOn
+mnk_1           ldb     <mouseOn
                 bitb    #SET_MENUON
                 beq     mk_no
-                lbsr    k_GotoFirstMenu
-                clr     menuOptionTab
-                lbsr    mk_inv
-                inc     mn_kbd
-mk_yes          orcc    #CC_C
-                rts
+mnk_m           leas    -2,s            ; (as if from a Toolkit entry)
+                pshs    d,x,y,u
+                ldb     #1              ; (the Text Box module's routine 1)
+                ldx     #gs_desc
+                lbra    tkg_d
 mk_no           andcc   #~CC_C
-                rts
-mk_on           cmpa    #$80+KEY_STOP   ; CLEAR+BREAK or ESC: leave
-                lbeq    mk_quit
-                cmpa    #KEY_ESC
-                lbeq    mk_quit
-                cmpa    #CR
-                beq     mk_enter
-                ldb     menuOptNumber
-                bmi     mk_vert
-                cmpa    #KEY_RIGHT      ; a bar
-                beq     mk_next
-                cmpa    #KEY_LEFT
-                beq     mk_prev
-                cmpa    #KEY_DOWN
-                beq     mk_enter
-                bra     mk_yes
-mk_vert         cmpa    #KEY_DOWN       ; a pull-down
-                beq     mk_next
-                cmpa    #KEY_UP
-                beq     mk_prev
-                cmpa    #KEY_RIGHT
-                beq     mk_side
-                cmpa    #KEY_LEFT
-                bne     mk_yes
-                ldb     #$FF            ; LEFT
-                bra     mk_sd
-mk_side         lbsr    mk_type         ; RIGHT on a submenu item: open it
-                tsta
-                bmi     mk_enter
-                bita    #DYN_SUB_MENU
-                bne     mk_enter
-                ldb     #1
-mk_sd           tst     menuNumber      ; to the bar's neighbour, if the
-                beq     mk_yes          ;   parent is a bar; else back one
-                pshs    b
-                lbsr    k_DoPreviousMenu
-                puls    b
-                tst     menuOptNumber
-                bmi     mk_back
-                tst     menuNumber
-                bne     mk_back
-                bsr     mk_step         ; the neighbour, unhighlighted
-                lbsr    mk_type
-                tsta
-                bmi     mk_open
-                bita    #DYN_SUB_MENU
-                bne     mk_open
-                bsr     mk_inv          ; an action: only show it
-                bra     mk_yes
-mk_back         bsr     mk_inv          ; back one level: its item again
-                bra     mk_yes
-mk_next         ldb     #1
-                bra     mk_mv
-mk_prev         ldb     #$FF
-mk_mv           pshs    b
-                bsr     mk_inv          ; off the old one
-                puls    b
-                bsr     mk_step
-                bsr     mk_inv
-                lbra    mk_yes
-mk_enter        bsr     mk_inv          ; mc_hit inverts it again
-mk_open         lda     menuNumber
-                pshs    a
-                ldb     menuNumber
-                ldx     #menuOptionTab
-                lda     b,x
-                sta     mn_i
-                clr     mn_kbd          ; (an action may never come back: an
-                lbsr    mc_hit          ;   application started from the menu
-                puls    a               ;   kept the keys going to the menus)
-                cmpa    menuNumber
-                bhs     mk_done         ; an action ran: the keyboard is done
-                inc     mn_kbd
-                ldb     menuNumber      ; a submenu: its first item
-                ldx     #menuOptionTab
-                clr     b,x
-                bsr     mk_inv
-                lbra    mk_yes
-mk_quit         tst     menuNumber
-                bne     mk_q1
-                bsr     mk_inv          ; the bar's item off
-mk_q1           lbsr    k_GotoFirstMenu
-mk_done         clr     mn_kbd
-                lbra    mk_yes
-
-; invert the keyboard's item of the current menu
-mk_inv          ldb     menuNumber
-                ldx     #menuOptionTab
-                lda     b,x
-                sta     mn_i
-                lbra    mn_invert
-; move the keyboard's item by B (1 or -1), wrapping
-mk_step         pshs    b
-                ldb     menuNumber
-                ldx     #menuOptionTab
-                abx
-                lda     menuOptNumber
-                anda    #$1F
-                pshs    a
-                lda     ,x
-                adda    1,s
-                bpl     mks_1
-                lda     ,s
-                deca
-mks_1           cmpa    ,s
-                blo     mks_2
-                clra
-mks_2           sta     ,x
-                leas    2,s
                 rts
 ; A = the type of the keyboard's item of the current menu
 mk_type         ldb     menuNumber

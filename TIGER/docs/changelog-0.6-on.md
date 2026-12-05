@@ -98,6 +98,51 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.713 (Kernal 0.994, TigerWRITE 0.046)
+
+M1, first part (claude/TIGER-milestones-1.0.md): the theme, TigerDraw and the CUA rules' system
+part.
+
+- **The theme** (TODO item 10; docs/themes.md, include/theme.inc, tools/mktheme.py): the look's
+  values in one 256-byte record. Start-up loads it into a pool page at every start and points
+  thmPtr ($84B0) at it. TIGER's own theme is built into Start-up, so no disk needs a theme file;
+  a "TIGER Theme" file in System, if there is one, replaces it. TigerWRITE still opens on a stock
+  64K.
+- **TigerDraw** (docs/tigerdraw.md; the user, 2026-12-05): interface parts are drawn from scripts
+  in the theme, not from Kernal code. GraphicsString gets five new commands:
+  - TD_RECTS: filled rectangles;
+  - TD_FRAME: a frame with a line pattern;
+  - TD_GREY: a 50% grey over an area;
+  - TD_IF: skip unless a flag is set;
+  - TD_CALL: run another script.
+
+  Coordinates are measured from the box's edges. The new call TigerDraw (TIGER's jump table)
+  takes A = the script, B = its flags and r2-r4 = the box. RoundBox now runs the box script, so
+  every window, menu, dialog box and button is drawn from the theme. Until the theme is loaded,
+  the Kernal's own scripts draw square boxes.
+- **The CUA rules, the system's part** (claude/TIGER-CUA-rules.md):
+  - **CLEAR alone takes the menu bar** (as CLEAR+0 did). In the menus, BREAK, CLEAR, CLEAR+BREAK
+    or ESC leaves. SHIFT+CLEAR still clears a text field.
+  - **Dimmed menu items:** a type byte with ITEM_DIM ($20, include/geosconst.inc) draws the item
+    grey (the theme's grey script), and neither a click nor ENTER chooses it. The deskTop's
+    file > print is dimmed until printing comes (M2).
+  - **The focus:** a dialog box draws a dotted outline (the theme's focus script) round the
+    button ENTER presses (the first OK or Open). ENTER and BREAK on every box: already so since
+    0.687.
+- **Room in the Kernal** (the GUI Toolset plan, claude/TIGER-toolset-plan.md):
+  - The menus from the keys moved out of the Kernal into the Text Box module, as its routine 1
+    (the Toolset's record 4 in waiting). It is loaded only when CLEAR takes the menus.
+  - The dialog box's icon table (76 bytes) moved to $84B2-$84FD.
+  - RoundBox's 107-byte table went into the theme.
+  - The 720K Kernal's floppy driver now has 110 bytes free (was 7), the Dragon's 139.
+- Checked in XRoar on a stock 64K, a MOOH and a Color Computer 3:
+  - boxes from the theme;
+  - CLEAR, the arrows and ENTER through the menus, onto a dimmed item (not chosen) and out with BREAK;
+  - the focus outline in the TIGER info box and TigerWRITE's file box;
+  - TigerWRITE opening on a stock 64K;
+  - the 156K disk booting;
+  - `make tests`.
+
 ## 0.712 (Kernal 0.993, TigerWRITE 0.046)
 
 - **System Info's memory sizes** (the user, 2026-12-05: "only 256k for both the MOOH and 512k+

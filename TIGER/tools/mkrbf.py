@@ -121,6 +121,8 @@ class RBFImage:
             run = run + 1 if not self.alloc[lsn] else 0
             if run == n:
                 return lsn - n + 1
+        if os.environ.get("MKRBF_DEBUG"):
+            print("mkrbf: no run of %d; %d sectors free" % (n, self.total - sum(self.alloc)), file=sys.stderr)
         return None
 
     # ---- files ------------------------------------------------------

@@ -264,6 +264,7 @@ db_end          ldx     #db_itab
                 stx     <r0
                 jsr     DoIcons
                 bsr     db_labels       ; the system buttons' words
+                bsr     db_focus        ; (0.713) and the focus
                 lbsr    db_union
                 lbsr    ov_set
                 ldd     keyVector       ; no text field: the keys (below)
@@ -271,6 +272,46 @@ db_end          ldx     #db_itab
                 ldd     #db_key
                 std     keyVector
 dbe_x           jmp     MainLoop
+
+; (0.713, the CUA rules) the focus (TigerDraw's script: a dotted outline
+; round it) on the button ENTER presses (the first OK or Open), if any
+db_focus        clrb
+dbf_l           cmpb    db_itab
+                bhs     dbf_x
+                ldx     #db_cmds
+                lda     b,x
+                incb
+                cmpa    #OK
+                beq     dbf_f
+                cmpa    #OPEN
+                bne     dbf_l
+dbf_f           lda     #8              ; (B = its number + 1)
+                mul
+                ldu     #db_itab+4-8
+                leau    d,u
+                lda     3,u             ; the box: the button (TigerDraw's
+                sta     <r2L            ;   focus script draws round it)
+                adda    5,u
+                deca
+                sta     <r2H
+                ldb     4,u
+                addb    2,u
+                bsr     dbf_x8
+                subd    #1
+                std     <r4
+                ldb     2,u
+                bsr     dbf_x8
+                std     <r3
+                lda     #TDS_FOCUS
+                jmp     TigerDraw
+dbf_x8          clra                    ; B = a column (bytes) -> D = pixels
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+dbf_x           rts
 
 ; the system buttons (TIGER's UI, 0.525: one rounded picture, the
 ; words drawn over it, docs/ui-design.md)
@@ -656,7 +697,7 @@ db_sv_isf       fcb     0
 db_sv_vec       zmb     16
 db_sv_font      zmb     16
 db_cmds         zmb     DB_MAXIC
-db_itab         zmb     4+DB_MAXIC*8
+                                        ; (db_itab: include/memmap.inc, 0.713)
 
 ; DBGETFILES state
 db_sv_r5        fdb     0

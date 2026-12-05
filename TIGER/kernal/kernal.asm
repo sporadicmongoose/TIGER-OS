@@ -13,6 +13,7 @@
                 include "hw.inc"
                 include "memmap.inc"
                 include "module.inc"
+                include "theme.inc"
                 include "kvars.inc"
                 include "geosregs.inc"
                 include "geosconst.inc"
@@ -108,6 +109,8 @@ ks_clr          clr     ,x+             ;   and process table ($0130-$027F)
                 blo     ks_clr
                 puls    d,x,y,u
                 clr     daReply         ; (0.606) no accessory's answer yet
+                clr     thmPtr          ; (0.713) no theme until Start-up
+                clr     thmPtr+1        ;   loads one (every start)
                 std     CLK_VARS
                 stx     CLK_VARS+2
                 sty     CLK_VARS+4

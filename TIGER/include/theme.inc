@@ -1,0 +1,51 @@
+;----------------------------------------------------------------------
+; theme.inc - the theme record (0.713; docs/ui-design.md "Themes";
+; docs/themes.md). The look's parts in one record, so a theme is data,
+; not code. thmPtr ($84B0, include/memmap.inc) points to the record in use;
+; 0 means none: the Kernal's own RoundBox shape and the defaults below.
+;
+; Start-up loads the theme file "TIGER Theme" (System; tools/mktheme.py)
+; into a pool page at every start and sets thmPtr. A
+; program reads a field with
+;       ldx     thmPtr
+;       beq     use_default
+;       lda     TH_xxx,x
+; and never writes the record. The UI chat fills in the values and adds
+; fields at the end of the header (TH_VER says which fields a record has).
+;----------------------------------------------------------------------
+TH_VER          equ     0               ; the record's version (1)
+TH_SWIN         equ     1               ; shadow under windows, progress box (0/1)
+TH_SBTN         equ     2               ; shadow under buttons (0/1)
+TH_SPART        equ     3               ; shadow under small parts: close box,
+                                        ;   lists, thumbs, small buttons (0/1)
+TH_DESK         equ     4               ; the desk's pattern ($FF: Display's)
+TH_TITLE        equ     5               ; a window title bar's pattern
+TH_DIM          equ     6               ; laid over a dimmed item or button
+TH_FOCUS        equ     7               ; the focus outline's line ($AA: dotted)
+TH_BARH         equ     8               ; a title bar's height in rows
+TH_ITEMH        equ     9               ; a menu item's height in rows
+TH_BORDER       equ     10              ; a frame's width in pixels
+TH_ACCENT       equ     11              ; the accent (a Color Computer 3
+                                        ;   palette slot; 0 on a Color Computer 2 screen)
+TH_SEL          equ     12              ; selection: 0 inverted
+TH_RES          equ     13              ; 13-15 kept for more fields
+TH_SCR          equ     16              ; (2) TigerDraw's scripts: TD_NS bytes,
+                                        ;   script n's offset in the record (0 =
+                                        ;   none: the Kernal's own), then the
+                                        ;   scripts (docs/tigerdraw.md)
+TH_VERSION      equ     2               ; (1 had RoundBox's rectangles at 16)
+
+; TigerDraw (0.713; kernal/uidraw.asm, docs/tigerdraw.md): the scripts
+TD_NS           equ     8               ; how many a theme may have
+TDS_BOX         equ     0               ; a box (RoundBox); flag 1: its shadow
+TDS_GREY        equ     1               ; a dimmed menu item (the box: the item)
+TDS_FOCUS       equ     2               ; the focus (the box: the control)
+; the commands, after GraphicsString's 1-10 (rectangles: x0, y0, x1, y1,
+; each from an edge of the box: bit 7 the right or bottom, bits 0-6 a
+; signed offset)
+TD_RECTS        equ     11              ; n, n rectangles: filled, the pattern
+TD_FRAME        equ     12              ; a rectangle, a line byte: its frame
+TD_GREY         equ     13              ; a rectangle: a 50% grey over it
+TD_IF           equ     14              ; mask, skip: skip bytes unless a flag
+TD_CALL         equ     15              ; n: script n, then on
+TD_LAST         equ     15
