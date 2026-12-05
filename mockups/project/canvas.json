@@ -1,0 +1,145 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "CoCo2-2line.dc.html": {
+      "h": 576,
+      "title": "CoCo 2 · 256×192, two-line labels and drives A–D, shown at 3×",
+      "w": 768,
+      "x": -848,
+      "y": 0
+    },
+    "CoCo2-4.dc.html": {
+      "h": 592,
+      "title": "CoCo 2 · 256×192, artifact colour, shown at 3×",
+      "w": 777,
+      "x": 21,
+      "y": 636
+    },
+    "CoCo3-16.dc.html": {
+      "h": 600,
+      "title": "CoCo 3 · 320×200, 16 colours (EGA defaults), shown at 3×",
+      "w": 960,
+      "x": 1888,
+      "y": 0
+    },
+    "CoCo3-225.dc.html": {
+      "h": 675,
+      "title": "CoCo 3 · 320×225, 16 colours, shown at 3×",
+      "w": 960,
+      "x": 2928,
+      "y": 0
+    },
+    "CoCo3.dc.html": {
+      "h": 600,
+      "title": "CoCo 3 · 320×200, 4 colours (PMODE 4 palette: black, white, orange, blue), shown at 3×",
+      "w": 960,
+      "x": 848,
+      "y": 0
+    },
+    "GW-640.dc.html": {
+      "h": 675,
+      "title": "geoWrite · CoCo 3 · 640×225, 4 colours (PMODE 4 palette)",
+      "w": 960,
+      "x": 1888,
+      "y": 2000
+    },
+    "GW-CoCo2-4.dc.html": {
+      "h": 576,
+      "title": "geoWrite · CoCo 2 · 256×192, artifact colour",
+      "w": 768,
+      "x": 0,
+      "y": 2696
+    },
+    "GW-CoCo2.dc.html": {
+      "h": 576,
+      "title": "geoWrite · CoCo 2 · 256×192, black and white",
+      "w": 768,
+      "x": 0,
+      "y": 2000
+    },
+    "GW-CoCo3.dc.html": {
+      "h": 600,
+      "title": "geoWrite · CoCo 3 · 320×200, 4 colours (PMODE 4 palette)",
+      "w": 960,
+      "x": 848,
+      "y": 2000
+    },
+    "Hi640-bw.dc.html": {
+      "h": 711,
+      "title": "CoCo 3 · 640×225, black and white, shown at 1.5× across, 3× down",
+      "w": 897,
+      "x": 1951,
+      "y": 964
+    },
+    "Hi640.dc.html": {
+      "h": 675,
+      "title": "CoCo 3 · 640×225, 4 colours (PMODE 4 palette), shown at 1.5× across, 3× down",
+      "w": 960,
+      "x": 848,
+      "y": 1000
+    },
+    "Main.dc.html": {
+      "h": 576,
+      "title": "CoCo 2 · 256×192, black and white, shown at 3×",
+      "w": 768,
+      "x": 0,
+      "y": 0
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-10-27T22:40:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "title",
+    "hires",
+    "gw"
+  ],
+  "notes": {
+    "gw": {
+      "kind": "title1",
+      "maxW": 2848,
+      "text": "geoWrite",
+      "w": 240,
+      "x": 0,
+      "y": 1720
+    },
+    "hires": {
+      "kind": "title1",
+      "maxW": 2000,
+      "text": "640×225 high-resolution modes",
+      "w": 240,
+      "x": 848,
+      "y": 740
+    },
+    "title": {
+      "kind": "title1",
+      "maxW": 3888,
+      "text": "CoCo GEOS deskTop: one look across every mode",
+      "w": 240,
+      "x": 1121,
+      "y": -320
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "CoCo2-2line.dc.html",
+    "CoCo2-4.dc.html",
+    "CoCo3.dc.html",
+    "CoCo3-16.dc.html",
+    "CoCo3-225.dc.html",
+    "Hi640.dc.html",
+    "Hi640-bw.dc.html",
+    "GW-CoCo2.dc.html",
+    "GW-CoCo2-4.dc.html",
+    "GW-CoCo3.dc.html",
+    "GW-640.dc.html"
+  ],
+  "pages": [],
+  "title": "CoCo GEOS deskTop mockup"
+}

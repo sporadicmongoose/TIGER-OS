@@ -1,0 +1,560 @@
+# CoCo GEOS - build
+#   make            CoCo 2 build (default)
+#   make TARGET=3   CoCo 3 build
+
+TARGET  ?= 2
+# the system font; a test build with the 2-pixel-stroke font:
+#   make SYSFONT=fonts/bsw9w.txt BUILD=build/wide
+LWASM   ?= lwasm
+PYTHON  ?= python3
+SYSFONT ?= fonts/tiger8.txt
+BUILD   ?= build/coco$(TARGET)
+ASFLAGS := --6809 --pragma=undefextern,forwardrefmax -I include -I $(BUILD) -DTARGET=$(TARGET)
+# apps: no undefextern, so a name missing from the public API is an error
+APPFLAGS := --6809 --pragma=forwardrefmax -I include -I $(BUILD) -I apps -DTARGET=$(TARGET)
+
+# tiger.dsk is the 720K (80 tracks, double sided) development disk, the only
+# one built by default (the user, 2026-11-01: 720K only for now; 360K and 156K
+# once the system runs). tiger156.dsk (35 tracks) is built for the Kernal
+# tests (make tests); tiger360.dsk (40 x 2, a 32K swap file: the user,
+# 2026-11-03, for testers) with make build/coco2/tiger360.dsk
+all: $(BUILD)/tiger.dsk svcheck
+
+# (0.550) no window bigger than the save-under area (the user, 2026-11-09:
+# the GUI's boxes within the 3K back buffer; DoDlgBox refuses bigger ones)
+SVFIT := 3030
+.PHONY: svcheck
+svcheck: $(MODS) tools/svcheck.py
+	$(PYTHON) tools/svcheck.py $(SVFIT) $(MODS)
+
+WALLP := $(BUILD)/paper/wallpaper1-ripples.scr
+# make release: the disks to hand out, named as the user's releases
+# (tiger-0NNN-..., NNN from TIGER's version in include/version.inc)
+VER := $(shell sed -n 's/.*fcc *"0\.\([0-9]*\)".*/\1/p' include/version.inc | head -1)
+REL := $(BUILD)/release/tiger-0$(VER)
+.PHONY: release
+release: $(BUILD)/tigerlaunch.dsk $(BUILD)/tigerfnlaunch.dsk $(BUILD)/tigerbklaunch.dsk \
+		$(BUILD)/tigerhd.vhd $(BUILD)/tigersdclaunch.dsk $(BUILD)/tigersdc2.dsk \
+		$(BUILD)/tigermsdlaunch.dsk $(BUILD)/tigermoohsd.img svcheck
+	# (the user, 2026-11-17: no floppy-only disks any more; the release is the
+	# 156K launch disks and the hard drive images. The floppies are still made
+	# by name for tests: tiger.dsk, tiger360.dsk, tiger156.dsk, tigertest.dsk ...)
+	rm -rf $(BUILD)/release
+	mkdir -p $(BUILD)/release
+	$(PYTHON) -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED); [z.write(f,n) for f,n in zip(sys.argv[2::2],sys.argv[3::2])]" \
+		$(REL)-hdd.zip $(BUILD)/tigerhd.vhd tiger-0$(VER)-15mb-harddrive.vhd \
+		$(BUILD)/tigerlaunch.dsk tiger-0$(VER)-156k-launch-ide.dsk \
+		$(BUILD)/tigerfnlaunch.dsk tiger-0$(VER)-156k-launch-fujinet-drivewire.dsk \
+		$(BUILD)/tigerbklaunch.dsk tiger-0$(VER)-156k-launch-becker.dsk \
+		$(BUILD)/tigersdclaunch.dsk tiger-0$(VER)-156k-launch-cocosdc.dsk \
+		$(BUILD)/tigersdc2.dsk tiger-0$(VER)-2mb-harddrive-xroar-cocosdc-test.dsk \
+		$(BUILD)/tigermsdlaunch.dsk tiger-0$(VER)-156k-launch-mooh-sd.dsk \
+		$(BUILD)/tigermoohsd.img tiger-0$(VER)-30mb-mooh-sd-card.img
+	@ls -1 $(BUILD)/release
+
+# Phase 0 boot test (obsolete): make build/coco2/boottest.dsk
+
+$(BUILD)/font8.inc: tools/mkfont.py | $(BUILD)
+	$(PYTHON) $< $@
+
+$(BUILD)/boottest.bin: boot/boottest.asm include/*.inc $(BUILD)/font8.inc
+	$(LWASM) $(ASFLAGS) --format=raw --list=$(BUILD)/boottest.lst -o $@ $<
+
+$(BUILD)/boot.bin: boot/boot.asm include/*.inc $(BUILD)/font8.inc | $(BUILD)
+	$(LWASM) $(ASFLAGS) --format=raw --list=$(BUILD)/boot.lst -o $@ $<
+
+# (0.668) every launch disk starts three ways (the user, 2026-11-17/18; the
+# Boot disk of 0.621 retired): DOS, RUN"TIGER" on Disk BASIC 1.0 (BOOT.BIN:
+# boot/bootl.asm) and a Dragon's BOOT (boot/bootdgn.asm); tools/mkdsk.py
+# --threeway
+$(BUILD)/bootl.bin: boot/bootl.asm | $(BUILD)
+	$(LWASM) --6809 --format=raw --list=$(BUILD)/bootl.lst -o $@ $<
+# (0.669) the Dragon's side: boot.asm's loader for the Dragon (the WD2797
+# read directly), loading .KERNALD (kernaldg.img: the Dragon's floppy driver)
+$(BUILD)/bootdgn.bin: boot/boot.asm include/*.inc $(BUILD)/font8.inc | $(BUILD)
+	$(LWASM) $(ASFLAGS) -DDRAGON --format=raw --list=$(BUILD)/bootdgn.lst -o $@ $<
+# (0.694) the hard drive image's loader on the CoCo SDC: sectors read by LSN
+# in the SDC's command mode (tools/mkhdd.py --boot)
+$(BUILD)/bootsdc.bin: boot/boot.asm include/*.inc $(BUILD)/font8.inc | $(BUILD)
+	$(LWASM) $(ASFLAGS) -DSDCBOOT --format=raw --list=$(BUILD)/bootsdc.lst -o $@ $<
+THREEWAY3 := --threeway $(BUILD)/bootl.bin $(BUILD)/bootdgn.bin
+THREEWAY := $(THREEWAY3) --dkernal $(BUILD)/kernaldg.img
+
+$(BUILD)/tiger8.inc: tools/mkbsw.py $(SYSFONT) | $(BUILD)
+	$(PYTHON) tools/mkbsw.py $(SYSFONT) $(BUILD)/tiger8.bin $@ tiger8_rec
+
+$(BUILD)/geosvars.inc: tools/mkvars.py kernal/kvars.inc | $(BUILD)
+	$(PYTHON) tools/mkvars.py kernal/kvars.inc $@
+
+$(BUILD)/geosjt.inc: tools/mkjt.py tools/geos_jumptable.txt tools/tiger_jumptable.txt kernal/*.asm | $(BUILD)
+	$(PYTHON) tools/mkjt.py tools/geos_jumptable.txt kernal/*.asm $@
+
+$(BUILD)/kernal.bin: kernal/*.asm kernal/*.inc include/*.inc $(BUILD)/font8.inc $(BUILD)/geosjt.inc $(BUILD)/tiger8.inc
+	$(LWASM) $(ASFLAGS) -I kernal --format=raw --list=$(BUILD)/kernal.lst -o $@ kernal/kernal.asm
+	@$(PYTHON) tools/kcheck.py $(BUILD)/kernal.lst $(BUILD)/kernal.bin || (rm -f $@; exit 1)
+
+# drive A's kind (driveType bits) for each boot disk: 80 DS 3.5" ($0F), 40 DS 5.25" ($06)
+$(BUILD)/kernal720.bin: kernal/*.asm kernal/*.inc include/*.inc $(BUILD)/font8.inc $(BUILD)/geosjt.inc $(BUILD)/tiger8.inc
+	$(LWASM) $(ASFLAGS) -DDRVA=15 -I kernal --format=raw --list=$(BUILD)/kernal720.lst -o $@ kernal/kernal.asm
+	@$(PYTHON) tools/kcheck.py $(BUILD)/kernal720.lst $(BUILD)/kernal720.bin || (rm -f $@; exit 1)
+
+$(BUILD)/kernal360.bin: kernal/*.asm kernal/*.inc include/*.inc $(BUILD)/font8.inc $(BUILD)/geosjt.inc $(BUILD)/tiger8.inc
+	$(LWASM) $(ASFLAGS) -DDRVA=6 -I kernal --format=raw --list=$(BUILD)/kernal360.lst -o $@ kernal/kernal.asm
+	@$(PYTHON) tools/kcheck.py $(BUILD)/kernal360.lst $(BUILD)/kernal360.bin || (rm -f $@; exit 1)
+
+MODS := $(BUILD)/desktop.mod $(BUILD)/filemgr.mod $(BUILD)/hello.mod $(BUILD)/calc.mod $(BUILD)/mines.mod $(BUILD)/notepad.mod $(BUILD)/drives.mod $(BUILD)/diskcopy.mod \
+	$(BUILD)/rename.mod $(BUILD)/verify.mod $(BUILD)/format.mod $(BUILD)/filecopy.mod $(BUILD)/sysinfo.mod $(BUILD)/swapset.mod $(BUILD)/vmtest.mod $(BUILD)/finfo.mod $(BUILD)/vmmgr.mod $(BUILD)/maps.mod $(BUILD)/clock.mod $(BUILD)/video.mod $(BUILD)/display.mod $(BUILD)/fstest.mod $(BUILD)/input.mod $(BUILD)/fsel.mod $(BUILD)/fonts.mod \
+	$(BUILD)/clockinfo.mod $(BUILD)/settings.mod $(BUILD)/diskutil.mod $(BUILD)/tigerinfo.mod $(BUILD)/trash.mod $(BUILD)/joystick.mod $(BUILD)/mpiset.mod $(BUILD)/fname.mod $(BUILD)/tora.da $(BUILD)/toolkit.mod $(BUILD)/textin.mod $(BUILD)/filetools.mod $(BUILD)/uilib.mod $(BUILD)/iolib.mod $(BUILD)/fontlib.mod $(BUILD)/soundlib.mod $(BUILD)/speech.mod $(BUILD)/sndset.mod $(BUILD)/sayplay.mod $(BUILD)/music.mod $(BUILD)/panels.mod $(BUILD)/sprites.mod $(BUILD)/drivers.mod $(BUILD)/dwdrv.mod $(BUILD)/bkdrv.mod $(BUILD)/idedrv.mod $(BUILD)/sdcdrv.mod $(BUILD)/moohsd.mod $(BUILD)/xcache.mod $(BUILD)/swapwin.mod $(BUILD)/startup.mod $(BUILD)/rsdos.mod $(BUILD)/programs.mod
+# TESTAPPS: extra files for a one-off test build of the 720K disk (never set for a release)
+TESTAPPS ?=
+DSKFILES := $(TESTAPPS) --app "DESK TOP=$(BUILD)/desktop.mod" --util "File Manager=$(BUILD)/filemgr.mod" --da Calculator=$(BUILD)/calc.mod --da Minesweeper=$(BUILD)/mines.mod --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr" --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr" \
+	--da Notepad=$(BUILD)/notepad.mod --da "Say & Play=$(BUILD)/sayplay.mod" --da Music=$(BUILD)/music.mod --file USER:BACH.SNG=songs/BACH.SNG --panel Drives=$(BUILD)/drives.mod --util "Disk Copy=$(BUILD)/diskcopy.mod" \
+	--panel "Rename Disk=$(BUILD)/rename.mod" --panel "Verify Disk=$(BUILD)/verify.mod" --util Format=$(BUILD)/format.mod --util "File Copy=$(BUILD)/filecopy.mod" --da "System Info=$(BUILD)/sysinfo.mod" --da Fonts=$(BUILD)/fonts.mod --da Tora=$(BUILD)/tora.da --panel "Swap Files=$(BUILD)/swapset.mod" --panel "File Info=$(BUILD)/finfo.mod" --util "VM Manager=$(BUILD)/vmmgr.mod" --util "Maps=$(BUILD)/maps.mod" --panel "Clock=$(BUILD)/clock.mod" --util "Video=$(BUILD)/video.mod" --panel "Display=$(BUILD)/display.mod" --panel "Keyboard Mouse=$(BUILD)/input.mod" --util "File Selector=$(BUILD)/fsel.mod" \
+	--panel "Clock Info=$(BUILD)/clockinfo.mod" --panel "Settings=$(BUILD)/settings.mod" --panel "Disk Utilities=$(BUILD)/diskutil.mod" --panel "TIGER Info=$(BUILD)/tigerinfo.mod" --panel "Trash=$(BUILD)/trash.mod" --panel "Joystick=$(BUILD)/joystick.mod" --panel "Multi-Pak=$(BUILD)/mpiset.mod" --panel "File Name=$(BUILD)/fname.mod" --util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Font Library=$(BUILD)/fontlib.mod" --util "Sound Library=$(BUILD)/soundlib.mod" --util "Speech=$(BUILD)/speech.mod" --panel "Sound=$(BUILD)/sndset.mod" --util "Panels=$(BUILD)/panels.mod" --util "Sprites=$(BUILD)/sprites.mod" --util "Drivers=$(BUILD)/drivers.mod" --util "DriveWire=$(BUILD)/dwdrv.mod" --util "Becker=$(BUILD)/bkdrv.mod" --util "IDE=$(BUILD)/idedrv.mod" --util "SDC=$(BUILD)/sdcdrv.mod" --util "MOOH SD=$(BUILD)/moohsd.mod" --util "Disk Cache=$(BUILD)/xcache.mod" --util "Swap Windows=$(BUILD)/swapwin.mod" --util "Start-up=$(BUILD)/startup.mod" --panel "RS-DOS Disk=$(BUILD)/rsdos.mod" --panel "Programs=$(BUILD)/programs.mod"
+
+
+# The 156K set (a 35-track disk, a FujiNet slot; the user, 2026-11-09): no
+# Tora, VM Test, Swap Files, VM Manager or Disk Cache (no room to swap, no
+# extended RAM to cache in), and no Format on DriveWire (no tracks to write)
+DSKSLIM := --app "DESK TOP=$(BUILD)/desktop.mod" --util "File Manager=$(BUILD)/filemgr.mod" --da Calculator=$(BUILD)/calc.mod \
+	--da Notepad=$(BUILD)/notepad.mod --panel Drives=$(BUILD)/drives.mod --util "Disk Copy=$(BUILD)/diskcopy.mod" \
+	--panel "Rename Disk=$(BUILD)/rename.mod" --panel "Verify Disk=$(BUILD)/verify.mod" --util "File Copy=$(BUILD)/filecopy.mod" --da "System Info=$(BUILD)/sysinfo.mod" --da Fonts=$(BUILD)/fonts.mod --panel "File Info=$(BUILD)/finfo.mod" --panel "Clock=$(BUILD)/clock.mod" --util "Video=$(BUILD)/video.mod" --panel "Display=$(BUILD)/display.mod" --panel "Keyboard Mouse=$(BUILD)/input.mod" --util "File Selector=$(BUILD)/fsel.mod" \
+	--panel "Clock Info=$(BUILD)/clockinfo.mod" --panel "Settings=$(BUILD)/settings.mod" --panel "Disk Utilities=$(BUILD)/diskutil.mod" --panel "TIGER Info=$(BUILD)/tigerinfo.mod" --panel "Trash=$(BUILD)/trash.mod" --panel "Joystick=$(BUILD)/joystick.mod" --panel "File Name=$(BUILD)/fname.mod" --util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Panels=$(BUILD)/panels.mod" --da Tora=$(BUILD)/tora.da --util "Sprites=$(BUILD)/sprites.mod"
+
+# (0.578; the user, 2026-11-11) TigerWRITE and its sample document on the
+# 720K and 360K system disks too: started from the deskTop, it quits to it
+TWOV := $(BUILD)/twovl.bin $(BUILD)/twov_a.bin $(BUILD)/twov_b.bin $(BUILD)/twov_c.bin $(BUILD)/twov_d.bin $(BUILD)/twov_e.bin $(BUILD)/twov_f.bin $(BUILD)/twov_g.bin $(BUILD)/twov_h.bin $(BUILD)/twov_i.bin $(BUILD)/twov_j.bin $(BUILD)/twov_k.bin $(BUILD)/twov_l.bin
+TWOVF := --file "SYSTEM:TW Ov A=$(BUILD)/twov_a.bin" --file "SYSTEM:TW Ov B=$(BUILD)/twov_b.bin" \
+	--file "SYSTEM:TW Ov C=$(BUILD)/twov_c.bin" --file "SYSTEM:TW Ov D=$(BUILD)/twov_d.bin" --file "SYSTEM:TW Ov E=$(BUILD)/twov_e.bin" --file "SYSTEM:TW Ov F=$(BUILD)/twov_f.bin" --file "SYSTEM:TW Ov G=$(BUILD)/twov_g.bin" --file "SYSTEM:TW Ov H=$(BUILD)/twov_h.bin" --file "SYSTEM:TW Ov I=$(BUILD)/twov_i.bin" --file "SYSTEM:TW Ov J=$(BUILD)/twov_j.bin" --file "SYSTEM:TW Ov K=$(BUILD)/twov_k.bin" --file "SYSTEM:TW Ov L=$(BUILD)/twov_l.bin"
+TWOVLF := --file "SYSTEM:TW Overlays=$(BUILD)/twovl.bin"
+TWAPP := --app TigerWRITE=$(BUILD)/tigerwrite.mod --file "SYSTEM:TW Code=$(BUILD)/twcode.bin" $(TWOVF) $(TWOVLF) --gwdoc
+$(BUILD)/tiger.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) tools/gwdoc.py $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal720.img --notes 64 $(DSKFILES) $(TWAPP) $@
+
+# (0.614; the user, 2026-11-14: "the test files (like VM Test) are not to
+# place on distributed disks, but you can put them on their own test DSK")
+# the test disk: the 720K set and the test programs, VM Test (virtual memory,
+# apps/vmtest.asm) and Font Test (the Font Library, apps/fntest.asm, 0.597)
+TESTAPPS := --app "A Test=$(BUILD)/atest.aprog" --app "VM Test=$(BUILD)/vmtest.mod" --app "Font Test=$(BUILD)/fntest.mod" \
+	--file "USER:VLIR Test=$(BUILD)/vlirtest.bin"
+$(BUILD)/vlirtest.bin: tools/mkvlirt.py tools/geosfonts.py
+	$(PYTHON) tools/mkvlirt.py $@
+# (0.708) an A program: its starter and image joined
+$(BUILD)/atest.aprog: $(BUILD)/atest.mod apps/atest_img.asm tools/mkaprog.py
+	$(LWASM) $(APPFLAGS) --format=raw -o $(BUILD)/atest_img.raw apps/atest_img.asm
+	$(PYTHON) tools/mkaprog.py $(BUILD)/atest.mod $(BUILD)/atest_img.raw $@
+$(BUILD)/atest.mod: apps/astart.inc $(BUILD)/aksyms.inc
+$(BUILD)/tigertest.dsk: $(BUILD)/tiger.dsk $(BUILD)/atest.aprog $(BUILD)/fntest.mod $(BUILD)/vmtest.mod $(BUILD)/vlirtest.bin
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal720.img --notes 64 $(DSKFILES) $(TWAPP) $(TESTAPPS) $@
+# the apps from the Gemini handoff (2026-11-21), an in-house test disk only
+# (not for release): the 720K set and the six programs
+GAPPS := --app TigerBASIC=$(BUILD)/tigerbasic.mod --app Solitaire=$(BUILD)/solitaire.mod \
+	--app Commander=$(BUILD)/commander.mod --app TigerPAINT=$(BUILD)/tigerpaint.mod \
+	--app Zork=$(BUILD)/zmachine.mod --da "DAF Player=$(BUILD)/dafplayer.mod" \
+	--file USER:DAGGORAT.DAF=$(BUILD)/DAGGORAT.DAF --file USER:INVENTIO.DAF=$(BUILD)/INVENTIO.DAF \
+	--file USER:STARFGHT.DAF=$(BUILD)/STARFGHT.DAF $(if $(wildcard stories/zork1.z3),--file USER:ZORK1.Z3=stories/zork1.z3)
+$(BUILD)/DAGGORAT.DAF: tools/mkdaf.py | $(BUILD)
+	$(PYTHON) tools/mkdaf.py $(BUILD)
+$(BUILD)/tigerapps.dsk: $(BUILD)/tiger.dsk $(BUILD)/tigerbasic.mod $(BUILD)/solitaire.mod $(BUILD)/commander.mod \
+		$(BUILD)/tigerpaint.mod $(BUILD)/zmachine.mod $(BUILD)/dafplayer.mod $(BUILD)/DAGGORAT.DAF
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal720.img --notes 64 $(DSKFILES) $(TWAPP) $(GAPPS) $@
+
+$(BUILD)/fntest.dsk: $(BUILD)/tigertest.dsk
+	cp $< $@
+
+# (0.544) a test of a driver per drive: the 720K disk and a DriveWire
+# server's drives 0 and 1 by the Becker port (its driver loaded from System;
+# 0.546: lettered C and D as DOS would, B a standard floppy; the test opens
+# D, server drive 1, a 35-track image: drive 0 is this disk, JVC header)
+$(BUILD)/tigermix.dsk: $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal720.img --drives 3,0x21,0x21,0 $(DSKFILES) $@
+# (0.545) a hard drive: the 720K disk with drive C an IDE drive (its driver
+# loaded from System), and a 15MB hard drive image for it (XRoar: the IDE
+# cartridge, -load-hd0 tigerhd.vhd; tools/xrdev.py: IDEHD)
+$(BUILD)/tigeride.dsk: $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal720.img --drives 3,0x01,0x33,0 $(DSKFILES) $@
+# (0.694) bootable on the CoCo SDC as well (the user, 2026-11-22): drive A
+# then the image itself, its TIGER Prefs one drive (launched from a floppy,
+# the launch disk's drives are kept: apps/drivers.asm)
+SDCBOOT := --boot $(BUILD)/bootsdc.bin --kernal $(BUILD)/kernalsdc.img
+$(BUILD)/tigerhd.vhd: $(BUILD)/tiger.dsk $(BUILD)/bootsdc.bin $(BUILD)/kernalsdc.img tools/mkhdd.py tools/mkdsk.py tools/mkrbf.py tools/rbf.py
+	$(PYTHON) tools/mkhdd.py --system $(BUILD)/tiger.dsk --drives 1,0,0,0 $(SDCBOOT) $@
+
+$(BUILD)/tiger360.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal360.img $(MODS) $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) tools/gwdoc.py $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal360.img --swap 32 --notes 32 $(DSK360) $(TWAPP) $@
+
+# (0.646) the 360K disk: two wallpapers of the five (Horizon, Tora), room
+# kept for its swap file; the others fall back to the tiles
+DSK360 := $(subst --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr",,$(subst --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr",,$(subst --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr",,$(subst --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr",,$(subst --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr",,$(DSKFILES))))))
+# (0.563) the full set less VM Test: a 156K disk has no swap file for it to
+# use, and the disk was full (the VM Manager grew in 0.561)
+# (0.567) and less the Fonts accessory: the 156K disk has no fonts for it to show
+# (0.607, the user, 2026-11-12: "create a separate non-bootable disk for Tora,
+# the music players and similar productivity, and call the disk Productivity")
+# Tora, Music, Say & Play and their libraries (Sprites, the Sound
+# Library) are on the Productivity disk, not here (0.609: the Calculator is
+# back here, the user, 2026-11-12); the Sound panel stays (Settings
+# looks on the system drive), and the Kernal finds a library on a program's own
+# drive when the system drive has none (kernal.asm mdl_find)
+DSK156 := $(subst --util "VM Manager=$(BUILD)/vmmgr.mod" --util "Maps=$(BUILD)/maps.mod",,$(subst --panel "Programs=$(BUILD)/programs.mod",,$(subst --panel "RS-DOS Disk=$(BUILD)/rsdos.mod",,$(subst --util "Swap Windows=$(BUILD)/swapwin.mod",,$(subst --panel "Swap Files=$(BUILD)/swapset.mod",,$(subst --da Minesweeper=$(BUILD)/mines.mod,,$(subst --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr",,$(subst --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr",,$(subst --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr",,$(subst --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr",,$(subst --util "Speech=$(BUILD)/speech.mod",,$(subst --da Tora=$(BUILD)/tora.da,,$(subst --util "Sprites=$(BUILD)/sprites.mod",,$(subst --file USER:BACH.SNG=songs/BACH.SNG,,$(subst --da Music=$(BUILD)/music.mod,,$(subst --da "Say & Play=$(BUILD)/sayplay.mod",,$(subst --util "Sound Library=$(BUILD)/soundlib.mod",,$(subst --util "Font Library=$(BUILD)/fontlib.mod",,$(subst --da Fonts=$(BUILD)/fonts.mod,,$(subst --app "VM Test=$(BUILD)/vmtest.mod",,$(DSKFILES)))))))))))))))))))))
+PRODFILES := --da Tora=$(BUILD)/tora.da --da Music=$(BUILD)/music.mod \
+	--da "Say & Play=$(BUILD)/sayplay.mod" --util "Sprites=$(BUILD)/sprites.mod" \
+	--util "Sound Library=$(BUILD)/soundlib.mod" --util "Speech=$(BUILD)/speech.mod" --file USER:BACH.SNG=songs/BACH.SNG
+$(BUILD)/tigerprod.dsk: $(BUILD)/boot.bin $(BUILD)/tora.da $(BUILD)/music.mod $(BUILD)/sayplay.mod $(BUILD)/sprites.mod $(BUILD)/soundlib.mod $(BUILD)/speech.mod tools/mkdsk.py tools/mkrbf.py
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin \
+		--name Productivity --runtime --swap -1 $(PRODFILES) $@
+$(BUILD)/tiger156.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(MODS) $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.img \
+		--swap -1 $(DSK156) $@
+
+# (0.546) a launch disk for a hard drive (the user, 2026-11-09: TIGER runs
+# from the hard drive, the floppy only starts it): the boot track, the
+# Kernal, TIGER Prefs (drive C the hard drive), Drivers and IDE; everything
+# else is read from the hard drive's System (tigerhd.vhd)
+$(BUILD)/tigerlaunch.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/drivers.mod $(BUILD)/idedrv.mod tools/mkdsk.py tools/mkrbf.py $(BUILD)/bootl.bin $(BUILD)/bootdgn.bin $(BUILD)/kernaldg.img
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py $(THREEWAY) --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.img \
+		--runtime --drives 3,0x01,0x33,0 --util "Drivers=$(BUILD)/drivers.mod" --util "IDE=$(BUILD)/idedrv.mod" $@
+
+# (0.616) the CoCo SDC (the user, 2026-11-14): a launch disk for the SD
+# card's drive 0 (booted and read as a floppy, the SDC's own side), drive C
+# the SDC's drive 1 (kind 5: the SDC driver, its command mode)
+$(BUILD)/tigersdclaunch.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/drivers.mod $(BUILD)/sdcdrv.mod tools/mkdsk.py tools/mkrbf.py $(BUILD)/bootl.bin $(BUILD)/bootdgn.bin $(BUILD)/kernaldg.img
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py $(THREEWAY) --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.img \
+		--runtime --drives 3,0x01,0x53,0 --util "Drivers=$(BUILD)/drivers.mod" --util "SDC=$(BUILD)/sdcdrv.mod" $@
+# (0.666) the MOOH's SD card (the user, 2026-11-18): a launch disk with drive
+# C the card (kind 6: the MOOH SD driver); the card holds the hard drive image
+# a sector a block (tools/mksdimg.py: tigermoohsd.img from tigerhd.vhd)
+$(BUILD)/tigermsdlaunch.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/drivers.mod $(BUILD)/moohsd.mod tools/mkdsk.py tools/mkrbf.py $(BUILD)/bootl.bin $(BUILD)/bootdgn.bin $(BUILD)/kernaldg.img
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py $(THREEWAY) --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.img \
+		--runtime --drives 3,0x01,0x63,0 --util "Drivers=$(BUILD)/drivers.mod" --util "MOOH SD=$(BUILD)/moohsd.mod" $@
+$(BUILD)/tigermoohsd.img: $(BUILD)/tigerhd.vhd tools/mksdimg.py
+	$(PYTHON) tools/mksdimg.py $< $@
+# The hard drive image is tigerhd.vhd, the one for IDE and DriveWire too
+# (the user, 2026-11-14: one image for all; the drive kinds are the launch
+# disk's, and the real SDC mounts a .VHD as it is). A 2MB copy for XRoar
+# only: its CoCo SDC reads an image as a floppy, at most 256 tracks of two
+# sides (2.3MB), and by a floppy's name (.dsk)
+$(BUILD)/tigersdc2.dsk: $(BUILD)/tiger.dsk $(BUILD)/bootsdc.bin $(BUILD)/kernalsdc.img tools/mkhdd.py tools/mkdsk.py tools/mkrbf.py tools/rbf.py
+	$(PYTHON) tools/mkhdd.py --mb 2 --swap 256 --system $(BUILD)/tiger.dsk --drives 1,0,0,0 $(SDCBOOT) $@
+
+# Disk drivers (0.543: out of the Kernal, drivers/*.asm, assembled at its end
+# against its symbols) and boot images: the Kernal with the disk's own
+# driver after it (tools/mkkimg.py). floppy.drv: the CoCo's controller;
+# dw.drv: DriveWire's bit banger (FujiNet, a cable); becker.drv: the Becker
+# port (XRoar, FPGA CoCos). The DriveWire disks are 35-track images.
+DVSYMS := DRV_AREA dk_live dk_wr dk_side dk_dstep dv_lsn dk_stx xc_wdk xc_inval rs_fs kb_mscan kb_cur
+# (0.707) the watchdog's map of the Kernal's code blocks
+$(BUILD)/wdmap.inc: $(BUILD)/kernal720.bin $(BUILD)/kernal.bin $(BUILD)/kernal360.bin tools/mkwdmap.py
+	$(PYTHON) tools/mkwdmap.py $@ $(BUILD)/kernal.lst $(BUILD)/kernal720.lst $(BUILD)/kernal360.lst
+$(BUILD)/drivers.mod: $(BUILD)/wdmap.inc
+$(BUILD)/p6309.inc: $(BUILD)/kernal720.bin tools/mk6309.py
+	$(PYTHON) tools/mk6309.py $(BUILD)/kernal720.lst $@
+$(BUILD)/drivers.mod: $(BUILD)/p6309.inc
+$(BUILD)/pswsu.inc: $(BUILD)/kernal720.bin tools/mkswsu.py
+	$(PYTHON) tools/mkswsu.py $(BUILD)/kernal720.lst $@
+$(BUILD)/swapwin.mod: $(BUILD)/pswsu.inc
+SUSYMS := xc_start k_InpApply art_phase as_go as_rt as_name s_desktop_nm rbf_read_lsn k_GetCurDir k_SetCurDir k_FindFile k_SetPattern k_Rectangle k_StartMouseMode k_LdDeskAcc k_howstart RBF_FD_SEG
+$(BUILD)/susyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
+	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(SUSYMS) > $@
+$(BUILD)/startup.mod: $(BUILD)/susyms.inc
+$(BUILD)/dvsyms.inc: $(BUILD)/kernal.bin tools/ksyms.py
+	$(PYTHON) tools/ksyms.py $(BUILD)/kernal.lst $(DVSYMS) > $@
+$(BUILD)/floppy.drv: drivers/floppy.asm include/*.inc $(BUILD)/dvsyms.inc $(BUILD)/geosvars.inc
+	$(LWASM) $(ASFLAGS) -I drivers --format=raw --list=$(BUILD)/floppy.lst -o $@ $<
+# (0.669) the Dragon's: DragonDOS's controller and the Dragon's keyboard, in
+# the floppy driver's place; the Kernal is the CoCo's, byte for byte
+$(BUILD)/floppydg.drv: drivers/floppy.asm drivers/dgkbd.inc include/*.inc $(BUILD)/dvsyms.inc $(BUILD)/geosvars.inc
+	$(LWASM) $(ASFLAGS) -DDRAGON -I drivers --format=raw --list=$(BUILD)/floppydg.lst -o $@ $<
+$(BUILD)/kernaldg.img: $(BUILD)/kernal.bin $(BUILD)/floppydg.drv $(BUILD)/dvsyms.inc tools/mkkimg.py
+	$(PYTHON) tools/mkkimg.py $(BUILD)/kernal.bin $(BUILD)/floppydg.drv $(BUILD)/dvsyms.inc $@
+$(BUILD)/beckerdg.drv: drivers/dw.asm drivers/dgkbd.inc include/*.inc $(BUILD)/dvsyms.inc $(BUILD)/geosvars.inc
+	$(LWASM) $(ASFLAGS) -DDW=2 -DDRAGON -I drivers --format=raw -o $@ $<
+$(BUILD)/kernalbkdg.img: $(BUILD)/kernal.bin $(BUILD)/beckerdg.drv $(BUILD)/dvsyms.inc tools/mkkimg.py
+	$(PYTHON) tools/mkkimg.py $(BUILD)/kernal.bin $(BUILD)/beckerdg.drv $(BUILD)/dvsyms.inc $@
+$(BUILD)/dwdg.drv: drivers/dw.asm drivers/dgkbd.inc include/*.inc $(BUILD)/dvsyms.inc $(BUILD)/geosvars.inc
+	$(LWASM) $(ASFLAGS) -DDW=1 -DDRAGON -I drivers --format=raw -o $@ $<
+$(BUILD)/kernaldwdg.img: $(BUILD)/kernal.bin $(BUILD)/dwdg.drv $(BUILD)/dvsyms.inc tools/mkkimg.py
+	$(PYTHON) tools/mkkimg.py $(BUILD)/kernal.bin $(BUILD)/dwdg.drv $(BUILD)/dvsyms.inc $@
+$(BUILD)/dw.drv: drivers/dw.asm include/*.inc $(BUILD)/dvsyms.inc $(BUILD)/geosvars.inc
+	$(LWASM) $(ASFLAGS) -DDW=1 -I drivers --format=raw --list=$(BUILD)/dw.lst -o $@ $<
+$(BUILD)/becker.drv: drivers/dw.asm include/*.inc $(BUILD)/dvsyms.inc $(BUILD)/geosvars.inc
+	$(LWASM) $(ASFLAGS) -DDW=2 -I drivers --format=raw -o $@ $<
+# (0.544) the same drivers as files in System, loaded at start-up for the
+# drives whose kind names them (apps/drivers.asm): position-independent
+# OS-9 modules (the floppy driver stays a boot driver only: its timing
+# loops use absolute addresses)
+$(BUILD)/dwdrv.mod: drivers/dw.asm include/*.inc $(BUILD)/dvsyms.inc tools/mkmod.py tools/piccheck.py
+	$(LWASM) $(ASFLAGS) -DDW=1 -DDVMOD -I drivers --format=raw -o $(BUILD)/dwdrv.raw $<
+	$(LWASM) $(ASFLAGS) -DDW=1 -DDVMOD -DDVORG=256 -I drivers --format=raw -o $(BUILD)/dwdrv.r2 $<
+	$(PYTHON) tools/piccheck.py $(BUILD)/dwdrv.raw $(BUILD)/dwdrv.r2 DriveWire
+	$(PYTHON) tools/mkmod.py $(BUILD)/dwdrv.raw $@
+$(BUILD)/bkdrv.mod: drivers/dw.asm include/*.inc $(BUILD)/dvsyms.inc tools/mkmod.py tools/piccheck.py
+	$(LWASM) $(ASFLAGS) -DDW=2 -DDVMOD -I drivers --format=raw -o $(BUILD)/bkdrv.raw $<
+	$(LWASM) $(ASFLAGS) -DDW=2 -DDVMOD -DDVORG=256 -I drivers --format=raw -o $(BUILD)/bkdrv.r2 $<
+	$(PYTHON) tools/piccheck.py $(BUILD)/bkdrv.raw $(BUILD)/bkdrv.r2 Becker
+	$(PYTHON) tools/mkmod.py $(BUILD)/bkdrv.raw $@
+# (0.545) the IDE driver: a file in System only (a hard drive is not booted
+# from: the floppy or DriveWire boots, the hard drive is drive C or D)
+# (0.666) the MOOH's SD card: a file in System only, as IDE
+$(BUILD)/moohsd.mod: drivers/moohsd.asm include/*.inc $(BUILD)/dvsyms.inc tools/mkmod.py tools/piccheck.py
+	$(LWASM) $(ASFLAGS) -I drivers --format=raw --list=$(BUILD)/moohsd.lst -o $(BUILD)/moohsd.raw $<
+	$(LWASM) $(ASFLAGS) -DDVORG=256 -I drivers --format=raw -o $(BUILD)/moohsd.r2 $<
+	$(PYTHON) tools/piccheck.py $(BUILD)/moohsd.raw $(BUILD)/moohsd.r2 "MOOH SD"
+	$(PYTHON) tools/mkmod.py $(BUILD)/moohsd.raw $@
+
+# (0.616) the CoCo SDC driver: a file in System only, as IDE
+$(BUILD)/sdcdrv.mod: drivers/sdc.asm include/*.inc $(BUILD)/dvsyms.inc tools/mkmod.py tools/piccheck.py
+	$(LWASM) $(ASFLAGS) -I drivers --format=raw --list=$(BUILD)/sdc.lst -o $(BUILD)/sdcdrv.raw $<
+	$(LWASM) $(ASFLAGS) -DDVORG=256 -I drivers --format=raw -o $(BUILD)/sdcdrv.r2 $<
+	$(PYTHON) tools/piccheck.py $(BUILD)/sdcdrv.raw $(BUILD)/sdcdrv.r2 SDC
+	$(PYTHON) tools/mkmod.py $(BUILD)/sdcdrv.raw $@
+
+$(BUILD)/idedrv.mod: drivers/ide.asm include/*.inc $(BUILD)/dvsyms.inc tools/mkmod.py tools/piccheck.py
+	$(LWASM) $(ASFLAGS) -I drivers --format=raw --list=$(BUILD)/ide.lst -o $(BUILD)/idedrv.raw $<
+	$(LWASM) $(ASFLAGS) -DDVORG=256 -I drivers --format=raw -o $(BUILD)/idedrv.r2 $<
+	$(PYTHON) tools/piccheck.py $(BUILD)/idedrv.raw $(BUILD)/idedrv.r2 IDE
+	$(PYTHON) tools/mkmod.py $(BUILD)/idedrv.raw $@
+$(BUILD)/kernal.img: $(BUILD)/kernal.bin $(BUILD)/floppy.drv tools/mkkimg.py
+	$(PYTHON) tools/mkkimg.py $(BUILD)/kernal.bin $(BUILD)/floppy.drv $(BUILD)/dvsyms.inc $@
+$(BUILD)/kernal720.img: $(BUILD)/kernal720.bin $(BUILD)/floppy.drv tools/mkkimg.py
+	$(PYTHON) tools/mkkimg.py $(BUILD)/kernal720.bin $(BUILD)/floppy.drv $(BUILD)/dvsyms.inc $@
+$(BUILD)/kernal360.img: $(BUILD)/kernal360.bin $(BUILD)/floppy.drv tools/mkkimg.py
+	$(PYTHON) tools/mkkimg.py $(BUILD)/kernal360.bin $(BUILD)/floppy.drv $(BUILD)/dvsyms.inc $@
+$(BUILD)/kernaldw.img: $(BUILD)/kernal.bin $(BUILD)/dw.drv tools/mkkimg.py
+	$(PYTHON) tools/mkkimg.py $(BUILD)/kernal.bin $(BUILD)/dw.drv $(BUILD)/dvsyms.inc $@
+# (0.694) the CoCo SDC's boot driver (drive A its drive 0: tigerhd.vhd booted)
+$(BUILD)/sdcboot.drv: drivers/sdc.asm include/*.inc $(BUILD)/dvsyms.inc $(BUILD)/geosvars.inc
+	$(LWASM) $(ASFLAGS) -DSDCBOOT -I drivers --format=raw --list=$(BUILD)/sdcboot.lst -o $@ $<
+$(BUILD)/kernalsdc.img: $(BUILD)/kernal.bin $(BUILD)/sdcboot.drv tools/mkkimg.py
+	$(PYTHON) tools/mkkimg.py $(BUILD)/kernal.bin $(BUILD)/sdcboot.drv $(BUILD)/dvsyms.inc $@
+$(BUILD)/kernalbk.img: $(BUILD)/kernal.bin $(BUILD)/becker.drv tools/mkkimg.py
+	$(PYTHON) tools/mkkimg.py $(BUILD)/kernal.bin $(BUILD)/becker.drv $(BUILD)/dvsyms.inc $@
+
+# (0.560) The hard drive image (tigerhd.vhd, made for IDE) served by
+# DriveWire (a FujiNet, the user, 2026-11-10: the same image, no second
+# copy): a launch disk with the DriveWire driver, TIGER Prefs' drive C kind
+# 4 (DRK_HD: the boot driver, the server's drive 2) and Drivers. The launch
+# disk's drives are kept over the hard drive's own (apps/drivers.asm).
+# tigerfnlaunch: the bit banger (FujiNet); tigerbklaunch: the Becker port.
+$(BUILD)/tigerfnlaunch.dsk: $(BUILD)/boot.bin $(BUILD)/kernaldw.img $(BUILD)/drivers.mod tools/mkdsk.py tools/mkrbf.py $(BUILD)/bootl.bin $(BUILD)/bootdgn.bin $(BUILD)/kernaldwdg.img
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py $(THREEWAY3) --dkernal $(BUILD)/kernaldwdg.img --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernaldw.img \
+		--runtime --drives 3,0x01,0x43,0 --util "Drivers=$(BUILD)/drivers.mod" $@
+$(BUILD)/tigerbklaunch.dsk: $(BUILD)/boot.bin $(BUILD)/kernalbk.img $(BUILD)/drivers.mod tools/mkdsk.py tools/mkrbf.py $(BUILD)/bootl.bin $(BUILD)/bootdgn.bin $(BUILD)/kernalbkdg.img
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py $(THREEWAY3) --dkernal $(BUILD)/kernalbkdg.img --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernalbk.img \
+		--runtime --drives 3,0x01,0x43,0 --util "Drivers=$(BUILD)/drivers.mod" $@
+
+$(BUILD)/tigerdw.dsk: $(BUILD)/boot.bin $(BUILD)/kernaldw.img $(MODS) $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernaldw.img \
+		$(DSKSLIM) $@
+
+$(BUILD)/tigerbk.dsk: $(BUILD)/boot.bin $(BUILD)/kernalbk.img $(MODS) $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernalbk.img \
+		$(DSKSLIM) $@
+
+# TigerWRITE's own runtime disk (the user, 2026-11-08): the Kernal, the
+# parts a program needs (the Clock panel at a cold start, the Toolkit, the
+# disk cache, virtual memory, the file selector, the video driver), the
+# fonts, TigerWRITE, and an Autostart naming it; no deskTop. Quitting goes
+# back to Disk BASIC.
+GWFILES := --util "Start-up=$(BUILD)/startup.mod" --app TigerWRITE=$(BUILD)/tigerwrite.mod --file "SYSTEM:TW Code=$(BUILD)/twcode.bin" $(TWOVF) $(TWOVLF) --panel "Clock=$(BUILD)/clock.mod" \
+	--util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" --util "Disk Cache=$(BUILD)/xcache.mod" \
+	--util "VM Manager=$(BUILD)/vmmgr.mod" --util "Maps=$(BUILD)/maps.mod" --util "File Selector=$(BUILD)/fsel.mod" \
+	--util "Video=$(BUILD)/video.mod" --panel "Swap Files=$(BUILD)/swapset.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Font Library=$(BUILD)/fontlib.mod" --util "Panels=$(BUILD)/panels.mod"
+GWMODS := $(BUILD)/startup.mod $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) $(BUILD)/clock.mod $(BUILD)/toolkit.mod $(BUILD)/textin.mod $(BUILD)/filetools.mod $(BUILD)/xcache.mod \
+	$(BUILD)/vmmgr.mod $(BUILD)/maps.mod $(BUILD)/fsel.mod $(BUILD)/video.mod $(BUILD)/swapset.mod $(BUILD)/uilib.mod $(BUILD)/fontlib.mod
+$(BUILD)/tigerwrite720.dsk: $(BUILD)/boot.bin $(BUILD)/kernal720.img $(GWMODS) tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py tools/gwdoc.py
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal720.img --name TIGERWRITE --runtime --gwdoc --autostart TigerWRITE $(GWFILES) $@
+$(BUILD)/tigerwrite360.dsk: $(BUILD)/boot.bin $(BUILD)/kernal360.img $(GWMODS) tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py tools/gwdoc.py
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal360.img --name TIGERWRITE --runtime --gwdoc --autostart TigerWRITE $(GWFILES) $@
+# (the user, 2026-11-11) TigerWRITE's standard disk: 156K, 35 tracks, one side.
+# (0.592, the user: "only the essentials... not even desktop": what TigerWRITE
+# and the start-up need - the clock's box (Clock, Panels), the boxes' text
+# field (Toolkit), saving (File Tools), the File Selector, the UI and I/O
+# libraries, Video; no VM Manager, Swap Files or Disk Cache, no swap file:
+# nothing on it swaps)
+GW156FILES := --util "Start-up=$(BUILD)/startup.mod" --app TigerWRITE=$(BUILD)/tigerwrite.mod --file "SYSTEM:TW Code=$(BUILD)/twcode.bin" $(TWOVF) --panel "Clock=$(BUILD)/clock.mod" \
+	--util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" \
+	--util "File Selector=$(BUILD)/fsel.mod" --util "Video=$(BUILD)/video.mod" \
+	--util "UI Library=$(BUILD)/uilib.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Font Library=$(BUILD)/fontlib.mod" --util "Panels=$(BUILD)/panels.mod"
+$(BUILD)/tigerwrite156.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(GWMODS) tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py tools/gwdoc.py
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal.img --name TigerWRITE --runtime --gwdoc --fonts California,Roma,University --autostart TigerWRITE --swap -1 $(GW156FILES) $@
+# (the user, 2026-11-11) no swap file on TigerWRITE's disks: one on another
+# drive's disk is used. For the tests: a documents disk for drive B, the
+# sample and a 32K swap file (TIGER files, no system)
+$(BUILD)/tigerdocs.dsk: $(BUILD)/boot.bin tools/mkdsk.py tools/gwdoc.py
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin \
+		--name DOCS --runtime --gwdoc --swap 32 $@
+$(BUILD)/tiger4.inc: tools/mkbsw.py fonts/tiger4.txt | $(BUILD)
+	$(PYTHON) tools/mkbsw.py fonts/tiger4.txt $(BUILD)/tiger4.bin $@ tiger4_rec
+fonts/tiger4.txt: tools/tiger4.py
+	$(PYTHON) tools/tiger4.py
+$(BUILD)/swapset.mod: $(BUILD)/tiger4.inc apps/uitabs.inc
+$(BUILD)/tigerwrite.mod: apps/tigerwrite/*.asm apps/tigerwrite/twmenus.inc $(BUILD)/tiger4.inc $(BUILD)/aksyms.inc
+	$(LWASM) $(APPFLAGS) -I apps/tigerwrite --format=raw -o $(BUILD)/tigerwrite.raw apps/tigerwrite/tigerwrite.asm
+	$(PYTHON) tools/mkmod.py $(BUILD)/tigerwrite.raw $@
+apps/tigerwrite/twmenus.inc: tools/twmenus.py fonts/tiger8.txt
+	$(PYTHON) tools/twmenus.py
+
+# TIGER applications: position-independent OS-9 program modules, assembled
+# at org 0 against the app API (geosapi.inc), finished by mkmod.py
+$(BUILD)/desktop.mod: apps/desktop/*.asm apps/desktop/*.inc $(BUILD)/geosvars.inc apps/desktop/dtmenus.inc apps/desktop/dticons.inc apps/desktop/dtbutton.inc
+	$(LWASM) $(APPFLAGS) --format=raw -o $(BUILD)/desktop.raw apps/desktop.asm
+	$(PYTHON) tools/mkmod.py $(BUILD)/desktop.raw $@
+	@# (0.608) a size limit, as the Kernal's: on a MOOH the program area is
+	@# $$2800-$$5FFF, 56 pages (the library window above it); a page over
+	@# and the deskTop no longer fits beside the window; (0.638) 55 in fact:
+	@# at 56 the UI Library had no room on a MOOH (no title bar, no clock);
+	@# (0.646) 53: a 3-page module loads below it at start-up, and the deskTop
+	@# must end below $$6000, the window libraries' pages
+	@$(PYTHON) -c "import sys; d=open('$@','rb').read(); p=((d[2]<<8|d[3])+(d[11]<<8|d[12])+255)//256; print('deskTop: %d of 53 pages' % p); sys.exit(p > 53)"
+
+# the Kernal's own labels for the manager modules outside it
+KSYMS := f_cur_fd dk_live mm_newtop mm_start xc_start sp_drv dv_tab md_load md_free vm_desc mdl_d cf_load k_InpApply mm_alloc mm_rel mm_free_pages dt_evict dt_h app_h k_VMInfo k_SetDevice rbf_mount rbf_read_lsn rbf_write_lsn mooh_xfer vr_ent vr_map vr_rel vr_len f_vlir_open svp_1 svp_2 sv_pool sv_nbk \
+	sw_tab curDrive RBF_DD_DSK SW_ENT SW_DRV SW_DSK SW_LSN SW_SLOTS
+# and the Toolkit's (it has the GEOS variables too, so not curDrive)
+TKSYMS := rbf_mount sp_get GEO_MAGIC_0 GEO_MAGIC_1 GEO_MAGIC_2 vr_ent vr_map vr_ep vr_tl vr_rel vr_len vr_lsn vr_l0 vr_n vr_ob vr_nb vr_rn vr_rk vr_rs rbf_scratch rbf_mapb rbf_mapw rbf_msec rbf_total rbf_write_lsn f_vlir_fd f_lsn_to_geos GEO_HDR_OFF rbf_mount rbf_read_lsn rbf_dir rbf_root_fd rs_fs ff_dir RBF_FD_SEG RBF_DIR_FD RBF_DIR_ENT \
+	f_cur_fd f_is_geos rbf_scratch RBF_FD_SIZ ov_on db_on gs_x gs_y \
+	RBF_DD_DSK RBF_FD_ATT RBF_FD_DAT RBF_FD_LNK cd_ent f_cur_dir_lsn f_cur_dir_off f_put_ent \
+	k_FindFile k_SetNextFree md_clr md_date md_fd md_l md_name mv_cd mv_from mv_off mv_org mv_sec \
+	mv_t mv_to rbf_write_lsn ff_in sp_tab f_vlir_open
+$(BUILD)/tksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
+	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(TKSYMS) > $@
+$(BUILD)/ksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
+	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(KSYMS) > $@
+# and the programs' few (0.554: Fonts borrows pool pages; it has the GEOS
+# variables, so only these)
+AKSYMS := am_set rs_fs appBase tkg_d f_cur_fd fx_n fx_b0 fx_load fx_put fn_buf fn_pg f_vlir_open tk_unload ftg_ix mm_alloc mm_rel mm_free_pages md_free ui_desc ft_desc mm_pg_test mm_pg_use wl_reserve fn_desc sw_tab SW_ENT SW_DRV SW_SLOTS dt_h app_h da_h da_evdt dt_evict md_load mdl_d tk_desc
+$(BUILD)/aksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
+	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(AKSYMS) > $@
+$(BUILD)/fonts.mod $(BUILD)/diskcopy.mod $(BUILD)/filecopy.mod $(BUILD)/iolib.mod $(BUILD)/fontlib.mod $(BUILD)/tigerwrite.mod $(BUILD)/desktop.mod $(BUILD)/filemgr.mod: $(BUILD)/aksyms.inc
+$(BUILD)/vmmgr.mod: $(BUILD)/ksyms.inc
+$(BUILD)/drivers.mod: $(BUILD)/ksyms.inc
+$(BUILD)/toolkit.mod $(BUILD)/textin.mod: $(BUILD)/tksyms.inc
+$(BUILD)/filetools.mod: $(BUILD)/tksyms.inc
+
+# the deskTop's generated tables
+apps/desktop/dtmenus.inc: tools/mkmenus.py fonts/tiger8.txt
+	$(PYTHON) tools/mkmenus.py
+apps/desktop/dticons.inc: art/icons.py
+	$(PYTHON) art/icons.py
+apps/desktop/dtbutton.inc: art/button.py fonts/tiger8.txt
+	( $(PYTHON) art/button.py "System Info" db_sysinfo; $(PYTHON) art/button.py "Set Clock" db_setclk ) > $@
+
+$(BUILD)/display.mod $(BUILD)/input.mod $(BUILD)/joystick.mod $(BUILD)/mpiset.mod $(BUILD)/panels.mod $(BUILD)/sndset.mod: apps/panel.inc apps/uitabs.inc
+$(BUILD)/sysinfo.mod: apps/uitabs.inc
+# (TigerWRITE 0.032) its drawing and editing code as "TW Code" too
+$(BUILD)/twov_a.bin: $(BUILD)/tigerwrite.mod tools/twov.py
+	$(PYTHON) tools/twov.py "$(LWASM) $(APPFLAGS)" apps/tigerwrite/tigerwrite.asm $(BUILD)
+$(BUILD)/twov_b.bin $(BUILD)/twov_c.bin $(BUILD)/twov_d.bin $(BUILD)/twov_e.bin $(BUILD)/twov_f.bin $(BUILD)/twov_g.bin $(BUILD)/twov_h.bin $(BUILD)/twov_i.bin $(BUILD)/twov_j.bin $(BUILD)/twov_k.bin $(BUILD)/twov_l.bin: $(BUILD)/twov_a.bin
+$(BUILD)/twovl.bin: $(BUILD)/twov_a.bin tools/twovl.py tools/geosfonts.py
+	$(PYTHON) tools/twovl.py "$(LWASM)" $(BUILD)
+$(BUILD)/twcode.bin: $(BUILD)/tigerwrite.mod tools/twtail.py
+	$(LWASM) $(APPFLAGS) --format=raw --list=$(BUILD)/tigerwrite.lst -o /dev/null apps/tigerwrite/tigerwrite.asm
+	$(PYTHON) tools/twtail.py $(BUILD)/tigerwrite.mod $(BUILD)/tigerwrite.lst $@
+$(BUILD)/joystick.mod: apps/portask.inc $(BUILD)/pa_btn.inc
+$(BUILD)/pa_btn.inc: art/button.py fonts/tiger8.txt
+	$(PYTHON) art/button.py "Settings" pa_set > $@
+$(BUILD)/clockinfo.mod $(BUILD)/tigerinfo.mod: apps/desktop/dtbutton.inc apps/desktop/dtclock.inc
+$(BUILD)/sayplay.mod: $(BUILD)/sayplay_btn.inc include/soundlib.inc
+$(BUILD)/music.mod: $(BUILD)/music_btn.inc include/soundlib.inc
+# (0.703, 0.704) files the modules include
+$(BUILD)/iolib.mod: apps/iolreg.asm
+$(BUILD)/maps.mod: apps/vmupper.asm apps/vmatask.asm $(BUILD)/ksyms.inc
+$(BUILD)/soundlib.mod: $(BUILD)/aksyms.inc apps/snd_ssc.asm apps/snd_soft.asm apps/snd_gmc.asm apps/snd_c3.asm $(BUILD)/snd_tab.inc
+$(BUILD)/speech.mod: $(BUILD)/speech_tab.inc $(BUILD)/aksyms.inc
+$(BUILD)/speech_tab.inc: tools/mkspeech.py speech/rules.txt
+	$(PYTHON) tools/mkspeech.py $@
+$(BUILD)/snd_tab.inc: tools/mksndtab.py
+	$(PYTHON) tools/mksndtab.py $@
+$(BUILD)/music_btn.inc: art/button.py fonts/tiger8.txt
+	( $(PYTHON) art/button.py "Play" mu_play; $(PYTHON) art/button.py "Slower" mu_slower; $(PYTHON) art/button.py "Faster" mu_faster; $(PYTHON) art/button.py "Open" mu_open ) > $@
+$(BUILD)/sayplay_btn.inc: art/button.py fonts/tiger8.txt
+	( $(PYTHON) art/button.py "Say" sp_say; $(PYTHON) art/button.py "Tune" sp_tune ) > $@
+$(BUILD)/settings.mod: apps/seticons.inc
+$(BUILD)/diskutil.mod: apps/duicons.inc
+# (0.559) Tora's frames, a sector each, after its module in the same file:
+# read from there as the cat needs them (art/tora.py, tools/moddata.py)
+$(BUILD)/toraframes.bin: art/tora.py | $(BUILD)
+	$(PYTHON) art/tora.py $@
+$(BUILD)/tora.da: $(BUILD)/tora.mod $(BUILD)/toraframes.bin tools/moddata.py
+	$(PYTHON) tools/moddata.py $(BUILD)/tora.mod $(BUILD)/toraframes.bin $@
+
+apps/seticons.inc apps/duicons.inc: art/icons.py
+	$(PYTHON) art/icons.py
+
+# (0.646) the desk's wallpapers (art/wallpapers.py)
+$(WALLP): art/wallpapers.py art/photowall.py art/photos/parrot.jpg art/oneko/bitmaps-tora/mati2_tora.xbm
+	$(PYTHON) art/wallpapers.py $(BUILD)/paper
+	PYTHONPATH=art $(PYTHON) art/photowall.py art/photos/parrot.jpg $(BUILD)/paper parrot 40
+# (0.643) the File Manager: the deskTop's symbols, then linked to them at
+# run time (tools/fmsyms.py, tools/fmlink.py; docs/desktop-split.md)
+$(BUILD)/fmsyms.inc: $(BUILD)/desktop.mod tools/fmsyms.py apps/filemgr.asm apps/fm/*.asm
+	$(LWASM) $(APPFLAGS) -I apps/desktop --format=raw --symbol-dump=$(BUILD)/desktop.sym -o $(BUILD)/desktop.sym.raw apps/desktop.asm
+	$(PYTHON) tools/fmsyms.py $(BUILD)/desktop.sym apps/desktop.asm apps/desktop/*.asm apps/desktop/*.inc $(foreach f,apps/filemgr.asm $(wildcard apps/fm/*.asm),-x $(f)) > $@
+$(BUILD)/filemgr.mod: apps/filemgr.asm apps/fm/*.asm $(BUILD)/fmsyms.inc $(BUILD)/aksyms.inc $(BUILD)/geosjt.inc tools/fmlink.py tools/mkmod.py
+	$(PYTHON) tools/fmlink.py $(APPFLAGS) -- $(BUILD)/filemgr.raw $(BUILD)/fmrel.inc
+	$(PYTHON) tools/mkmod.py $(BUILD)/filemgr.raw $@
+
+$(BUILD)/%.mod: apps/%.asm $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
+	$(LWASM) $(APPFLAGS) --format=raw -o $(BUILD)/$*.raw $<
+	$(PYTHON) tools/mkmod.py $(BUILD)/$*.raw $@
+
+tests: $(BUILD)/tiger156.dsk $(BUILD)/tiger.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin
+	@for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_speech test_synth test_snap test_kbd test_sndclose test_ambient test_registry test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr; do \
+		printf "%s: " $$t; $(PYTHON) tools/$$t.py 2>&1 | tail -1; done
+
+$(BUILD)/test_fdc.bin: tools/test_fdc.asm include/*.inc | $(BUILD)
+	$(LWASM) $(ASFLAGS) --format=raw --list=$(BUILD)/test_fdc.lst -o $@ $<
+
+$(BUILD)/boottest.dsk: $(BUILD)/boottest.bin tools/mkdsk.py
+	$(PYTHON) tools/mkdsk.py --boot $< $@
+
+$(BUILD):
+	mkdir -p $@
+
+SIM := $(PYTHON) tools/simboot.py $(BUILD)/tiger.dsk
+
+# boottest is not built here: it encodes the Phase 0 hypothesis of RAM
+# vectors at $BFF2, which Phase 0 disproved (see include/hw.inc), so it no
+# longer assembles. Build it explicitly if you want it for the record.
+test: $(BUILD)/tiger.dsk $(BUILD)/test_fdc.bin $(BUILD)/tiger156.dsk
+	$(PYTHON) tools/test_sim6809.py
+	$(PYTHON) tools/test_util.py
+	$(PYTHON) tools/test_memory.py
+	$(PYTHON) tools/test_module.py
+	$(PYTHON) tools/test_math.py
+	$(PYTHON) tools/test_toolkit.py
+	$(PYTHON) tools/test_mooh.py
+	$(PYTHON) tools/test_fdc.py
+	$(PYTHON) tools/test_disk.py
+	$(PYTHON) tools/test_vcc.py
+	$(PYTHON) tools/test_files.py
+# Input is scheduled after 8.5 s. The Kernal starts at about 3.9 s (sim6809
+# is cycle-exact) and the deskTop then loads from disk, so keys before
+# 8.5 s are dropped; after a reset it takes about 5 s to be ready again.
+	@echo "== Phase 2: boot and type"
+	$(SIM) --seconds 14 --keys '8.5:Hello, CoCo! 123{ENTER}abc{LEFT}{LEFT}XY{RIGHT}z' \
+	       --text-dump --png $(BUILD)/typing.png
+	@echo "== Phase 2: reset button, SAM reset by the reset line"
+	$(SIM) --seconds 16 --keys '8.5:before' --reset-at 10.0 --reset-at 11.0 --keys '15.0:after' \
+	       --text-dump --png $(BUILD)/reset.png
+	@echo '== Phase 2: reset button, SAM keeps all-RAM mode (lands on the $$A027 pad)'
+# 9.0 s lands mid sector transfer, so the run ends with HALT legitimately
+# asserted and prints a controller-halt warning that is not a fault; 9.5 s
+# stops after the transfer settles.
+	$(SIM) --seconds 9.5 --reset-at 4.5 --no-sam-reset
+
+clean:
+	rm -rf build
+
+.PHONY: all test clean
+$(BUILD)/panels.mod $(BUILD)/rsdos.mod: $(BUILD)/aksyms.inc

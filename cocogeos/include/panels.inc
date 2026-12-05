@@ -1,0 +1,37 @@
+;----------------------------------------------------------------------
+; panels.inc - a settings panel's table and window (0.541): what a panel
+; module (Display, Keyboard Mouse, Joystick) shares with the Panels module
+; (apps/panels.asm, the engine that draws and runs it: apps/panel.inc).
+;
+; A panel module gives its window ("TW", WX0-WX1, WY0-WY1), then calls
+;     X = its table (0: none could be had), U = its PN_PAR block
+;     JSR UICall / FCB PE_RUN
+; and returns: the Panels module draws it, takes the clicks and keys, puts
+; each setting into effect through the panel's routine (A = the setting's
+; index), saves TIGER Prefs on OK, and ends it with RstrAppl.
+; The PN_PAR block: four offsets from itself (FDB x-block): the routine,
+; the title, and two lines said when there is no table.
+;----------------------------------------------------------------------
+PE_RUN          equ     $80
+ST_ONOFF        equ     1
+ST_CHOICE       equ     2
+ST_SWATCH       equ     5               ; a pattern box, then choices
+ST_SCALE        equ     3               ; a row of levels on the label's line:
+                                        ;   count (value: the level)
+ST_KEYS         equ     4               ; key boxes: count, names (values:
+                                        ;   matrix indexes, one byte each)
+ST_CAPTION      equ     7               ; words over the scales: left (as the
+                                        ;   label), right
+ST_TILES        equ     6               ; a row of pattern tiles: count,
+                                        ;   the GEOS pattern numbers
+ST_PICTURE      equ     8               ; (0.653) a picture and its name, < > to
+                                        ;   step: the file prefix (value n: the
+                                        ;   prefix and the digit n; 0 none),
+                                        ;   count, names. One a panel.
+ST_IF           equ     $80             ; + kind: shown only if setting
+                                        ;   (fcb index) = (fcb value)
+
+WX0             equ     40
+WX1             equ     215
+WY0             equ     40              ; (0.550: the window within the save-under area, 3K)
+WY1             equ     169

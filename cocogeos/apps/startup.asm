@@ -1,0 +1,228 @@
+;----------------------------------------------------------------------
+; startup.asm - "Start-up" (TIGER 0.675; the user, 2026-11-21: "the startup
+; clock should be pulled from the HD instead of the kernel, k_start should
+; be pulled from the disk once the main kernal is loaded. that's what the
+; SYSTEM folder is for").
+;
+; The Kernal starts the machine, opens the boot disk, reads TIGER Prefs and
+; starts the other drives' drivers (a hard drive then becomes the system
+; drive); then it reads this module from the system drive's System folder,
+; runs it once and lets it go. What it does is what k_start did after
+; that: the disk cache in extended RAM, the Display's green and the Input
+; settings, Autostart (a runtime disk's program), and at a cold start the
+; Clock panel on the empty desk. Without it TIGER still starts: straight
+; to the deskTop, no Clock panel.
+;----------------------------------------------------------------------
+                include "hw.inc"
+                include "geosregs.inc"
+                include "geosconst.inc"
+                include "memmap.inc"
+                include "module.inc"
+                include "geosvars.inc"
+                include "susyms.inc"
+                include "geosapi.inc"
+                include "iolib.inc"
+
+                org     0
+mod_start       fdb     M_SYNC
+                fdb     mod_end
+                fdb     mod_name
+                fcb     MT_PRGRM|ML_6809
+                fcb     $81
+                fcb     0
+                fdb     su_exports
+                fdb     0
+mod_name        fcs     "Start-up"
+su_exports      fdb     su_main
+
+su_main         jsr     xc_start        ; (a MOOH, a CoCo 3: the disk cache)
+                lda     vidCfg          ; Green (Display): the VDG's other
+                beq     su_g            ;   colour set (1; older TIGER Prefs
+                lda     #1              ;   said 1 colour, 2 green: both now
+                sta     vidCfg          ;   green)
+                lda     PIA1_DB
+                anda    #~VDG_CSS
+                sta     PIA1_DB
+su_g            jsr     k_InpApply      ; the Input settings into effect
+                lda     #$FF            ; the artifact phase: not known after
+                sta     art_phase       ;   a power-up or reset (the deskTop
+                                        ;   asks in color mode)
+                bsr     as_boot         ; Autostart (a runtime disk: no deskTop)
+                lbsr    rg_sync         ; (0.703) the registry, a hard drive's
+                lbra    ks_clock        ; a cold start: the Clock panel first
+
+;----------------------------------------------------------------------
+; as_boot (from kernal/autostart.asm, 0.523): the file "Autostart" in the
+; system drive's top folder names the program to start instead of the
+; deskTop; a disk with it and no "DESK TOP" is a runtime disk (TigerWRITE's)
+;----------------------------------------------------------------------
+as_boot         clr     as_go
+                clr     as_rt
+                jsr     k_GetCurDir     ; (the top folder for this, the
+                bcs     asb_r           ;   folder as it was after)
+                pshs    d
+                ldd     #0
+                jsr     k_SetCurDir
+                bsr     asb_1
+                puls    d
+                jmp     k_SetCurDir
+asb_1           leax    as_file,pcr
+                stx     <r6
+                jsr     k_FindFile
+                bcs     asb_x
+                lda     dirEntryBuf+OFF_DE_TR_SC ; its descriptor (plain RBF:
+                deca                    ;   track/sector = its FD LSN)
+                ldb     dirEntryBuf+OFF_DE_TR_SC+1
+                ldx     #diskBlkBuf
+                jsr     rbf_read_lsn
+                bcs     asb_x
+                ldd     diskBlkBuf+RBF_FD_SEG+1 ; its first sector: the name
+                ldx     #diskBlkBuf
+                jsr     rbf_read_lsn
+                bcs     asb_x
+                ldx     #diskBlkBuf
+                ldu     #as_name
+                ldb     #16
+asb_c           lda     ,x+             ; up to the end of the line
+                cmpa    #' '
+                blo     asb_e
+                sta     ,u+
+                decb
+                bne     asb_c
+asb_e           clr     ,u
+                tst     as_name
+                beq     asb_x
+                inc     as_go
+                ldx     #s_desktop_nm   ; no deskTop on the disk: a runtime
+                stx     <r6             ;   disk
+                jsr     k_FindFile
+                bcc     asb_x
+                inc     as_rt
+asb_x
+asb_r           rts
+as_file         fcn     "Autostart"
+
+;----------------------------------------------------------------------
+; rg_sync (0.703; the user, 2026-11-13: "TIGER.pref might need to become a
+; registry when a Harddrive is involved. save the TIGER.pref for removable
+; media"): with a system drive that is not a floppy, its registry ("TIGER
+; Registry", the I/O Library's IO_R* calls, apps/iolreg.asm) is made if it
+; has none, and TIGER Prefs' settings, as the Kernal read them, are put in
+; it by name, so programs and drivers can read them there. Until the
+; panels save into the registry themselves, TIGER Prefs is where they are
+; set: copied at every start (a key that has not changed is not written).
+; A floppy system: nothing (the I/O Library is not even read).
+;----------------------------------------------------------------------
+rg_sync         lda     sysDrv
+                ldx     #driveType
+                ldb     a,x
+                andb    #DRV_KIND
+                beq     rgy_x
+                IO      IO_RMAKE
+                bcs     rgy_x
+                IO      IO_RSYNC        ; (0.705: the table in iolreg.asm)
+rgy_x           rts
+
+;----------------------------------------------------------------------
+; ks_clock (from kernal/start.asm, 0.518): after a cold start the Clock
+; panel is offered on the empty desk, before the deskTop loads (the user,
+; 2026-11-08: "the only thing on the grey screen"); the CoCo has no clock,
+; so the time starts from the one last set. The deskTop then does not
+; offer it again (clkAsked). Not after a warm start. The panel and Swap
+; Files come from the system drive (a hard drive's, with one).
+;----------------------------------------------------------------------
+ks_clock        tst     <k_howstart
+                bne     kc_x
+                lda     #$C0            ; the desk on both screens (the panel
+                sta     <dispBufferOn   ;   puts back the back screen's)
+                ldb     vidCfg+2        ; the desk's pattern (Display; the
+                cmpb    #8              ;   deskTop's own list)
+                blo     kc_p
+                clrb
+kc_p            leax    kc_pats,pcr
+                lda     b,x
+                jsr     k_SetPattern
+                clr     <r2L
+                lda     #191
+                sta     <r2H
+                ldd     #0
+                std     <r3
+                ldd     #255
+                std     <r4
+                jsr     k_Rectangle
+                lbsr    kc_paper        ; (0.687) the wallpaper, if one is set
+                ldd     #128            ; the pointer in the middle
+                std     <r11
+                ldy     #96
+                orcc    #CC_C
+                jsr     k_StartMouseMode
+                andcc   #~CC_I
+                inc     clkAsked
+                tst     as_rt           ; (0.582; the user, 2026-11-11: no
+                bne     kc_c            ;   swap file on a program's own disk,
+                                        ;   TigerWRITE's: one on another
+                                        ;   drive's disk is used)
+                tst     mmuKind         ; no extended RAM: the boot disk's
+                bne     kc_c            ;   swap file made as big as its
+                lda     #2              ;   kind allows (Swap Files, without
+                leax    kc_swap,pcr     ;   showing itself; the user,
+                bsr     kc_run          ;   2026-11-08)
+kc_c            clr     dataFileName    ; (0.950: no document named at start-
+                                        ;   up: a program started by Autostart
+                                        ;   took what was in memory for one)
+                lda     #1              ; (the panel: offered at start-up)
+                leax    kc_name,pcr
+; kc_run: X = a panel's name (a SYSTEM file), A = utilCmd: run as a desk
+; accessory, as the deskTop runs it (not there: nothing to do)
+kc_run          sta     utilCmd
+                ldb     sysDrv          ; (the system drive's: 0.546)
+                stb     utilDrive
+                stx     <r6
+                jsr     k_FindFile
+                bcs     kc_x
+                ldx     #dirEntryBuf
+                stx     <r9
+                jsr     k_LdDeskAcc     ; (comes back when it closes)
+kc_x            rts
+; kc_paper (0.687, the fixes list: "show the wallpaper before the start-up
+; clock"): Display's wallpaper (vidCfg+5: n, "Wallpaper n" in System, the
+; raw 6144-byte screen in its first 24 sectors) read straight onto the
+; screen. The artifact phase is not asked yet: as it is (the deskTop paints
+; it again after the colour question). Not there, too short: the pattern.
+kc_paper        lda     vidCfg+5
+                beq     kp_x
+                cmpa    #8
+                bhi     kp_x
+                adda    #'0
+                sta     kp_nm+10,pcr
+                leax    kp_nm,pcr
+                stx     <r6
+                jsr     k_FindFile
+                bcs     kp_x
+                lda     dirEntryBuf+OFF_DE_TR_SC ; its descriptor
+                deca
+                ldb     dirEntryBuf+OFF_DE_TR_SC+1
+                ldx     #diskBlkBuf
+                jsr     rbf_read_lsn
+                bcs     kp_x
+                ldd     diskBlkBuf+RBF_FD_SEG+3 ; the first run: 24 sectors
+                cmpd    #24
+                blo     kp_x
+                ldd     diskBlkBuf+RBF_FD_SEG+1
+                ldx     #SCREEN
+kp_l            pshs    d,x
+                jsr     rbf_read_lsn
+                puls    d,x
+                bcs     kp_x
+                addd    #1
+                leax    256,x
+                cmpx    #SCREEN+6144
+                blo     kp_l
+kp_x            rts
+kp_nm           fcn     "Wallpaper n"
+kc_swap         fcn     "Swap Files"
+kc_pats         fcb     7,2,5,3,15,17,19,0  ; (the deskTop's dt_bg_bw)
+kc_name         fcn     "Clock"
+
+                fcb     0,0,0           ; (the CRC: tools/mkmod.py)
+mod_end         equ     *

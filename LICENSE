@@ -1,0 +1,25 @@
+TIGER (code name GS-09): a GEOS-compatible graphical environment for the
+Tandy Color Computer 1, 2 and 3.
+
+TIGER's own work (its 6809 Kernal, deskTop and applications, tools, drawings
+and documents) is in the public domain. The authors request to be credited.
+
+This follows the terms of the reverse-engineered GEOS source TIGER studies
+(https://github.com/mist64/geos): "For the underlying work on GEOS, please
+respect its license. The intellectual property added by the reverse-
+engineering and the subsequent improvements is in the public domain, but the
+authors request to be credited."
+
+TIGER implements the GEOS application programming interface (the names and
+behaviour of its calls, variables, and file and font formats) so that GEOS
+software and documents can be brought to the CoCo. It contains no GEOS code.
+GEOS itself, its name, code and fonts belong to their owners (originally
+Berkeley Softworks; later GeoWorks and Breadbox); please respect their terms.
+For that reason the GEOS fonts in fonts/ (BSW 9 and the GEOS 128 640-wide
+BSW 9) and anything derived from them, and the reference material in refs/,
+are not covered by the dedication above.
+
+Credits:
+- GEOS: Berkeley Softworks, 1985-1988.
+- The reverse-engineered GEOS source: Maciej 'YTM/Elysium' Witkowiak
+  (GEOS 2000, 1999-2002) and Michael Steil (cc65 port and layout, 2015-2016).
