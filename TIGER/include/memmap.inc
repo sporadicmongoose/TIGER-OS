@@ -197,6 +197,14 @@ DT_APNM         equ     $8B66           ; $8B66-$8BFE    the applications' names
                                         ;   user, 2026-11-03: they live in folders)
 m_image         equ     $8C00           ; $8C00-$8D3F  the pointer: 8 shifts x 10 rows x halo,
                                         ;   arrow words (0.525: out of the Kernal; SetMsePic)
+gde_tab         equ     $8D40           ; $8D40-$8E7F  (0.714) GetDirEntries' table: 64 x (FD,
+                                        ;   directory sector, offset), out of the
+                                        ;   Kernal's code for room (kernal/files.asm)
+db_sv_vec       equ     $8E80           ; $8E80-$8ECB  (0.714) out of the Kernal's code for
+db_sv_font      equ     $8E90           ;   room: what a dialog box (kernal/dlgbox.asm)
+da_sv_vec       equ     $8EA0           ;   and a desk accessory (kernal/files.asm) keep
+da_sv_font      equ     $8EB0           ;   of the program's vectors, font and
+da_sv_vreg      equ     $8EC0           ;   registers while they run
 DT_TITLE        equ     $8F00           ; $8F00-$8F9F    module so the accessories fit beside
 DT_PATH         equ     $8FA0           ; $8FA0-$9027    it: header icons (32), title, folders
 VM_PT           equ     $9028           ; $9028-$9127  virtual memory: page table (128 x 2)

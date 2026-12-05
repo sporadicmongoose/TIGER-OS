@@ -83,7 +83,7 @@ k_i_GraphicsString
 ;   9 PEN_Y_DELTA dy(w)      10 PEN_XY_DELTA dx(w) dy(w)       0 end
 ;   (0.713) TigerDraw's, for scripts run by TigerDraw (kernal/uidraw.asm,
 ;   docs/tigerdraw.md): 11 TD_RECTS  12 TD_FRAME  13 TD_GREY  14 TD_IF
-;   15 TD_CALL
+;   15 TD_CALL  (0.714) 16 TD_INVERT  17 TD_BITMAP  18 TD_BOX
 ;----------------------------------------------------------------------
 k_GraphicsString
 gs_loop         ldx     <r0
@@ -107,6 +107,7 @@ gs_table        fdb     gs_move-gs_table,gs_line-gs_table,gs_rect-gs_table
                 fdb     gs_dxy-gs_table
                 fdb     td_rects-gs_table,td_frame-gs_table,td_grey-gs_table
                 fdb     td_if-gs_table,td_call-gs_table
+                fdb     td_inv-gs_table,td_bitmap-gs_table,td_box-gs_table
 
 ; read x (word) and y (byte) from the stream: D = x, gs_ny = y
 gs_coord        ldx     <r0
