@@ -225,17 +225,17 @@ mi_under         fcc     "underline"
 
 ; CLEAR+key shortcuts: the key's code + $80, then its action
 gw_keys
-                fcb     $80+KEY_UP      ; (0.045) CLEAR+arrows: the page's
-                fdb     ed_pgtop        ;   start and end, the line's
+                fcb     $80+KEY_UP
+                fdb     ed_pgtop
                 fcb     $80+KEY_DOWN
                 fdb     ed_pgend
                 fcb     $80+KEY_LEFT
                 fdb     ed_lnbeg
                 fcb     $80+KEY_RIGHT
                 fdb     ed_lnend
-                fcb     $ED             ; CLEAR+M: select by keys
+                fcb     $ED
                 fdb     ed_kmark
-                fcb     $E9             ; CLEAR+I: insert or overstrike
+                fcb     $E9
                 fdb     ed_ovtog
                 fcb     $EE
                 fdb     gw_new
