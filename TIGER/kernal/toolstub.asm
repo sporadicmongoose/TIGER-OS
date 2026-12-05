@@ -54,8 +54,9 @@ k_DupFile       leas    -2,s            ; (as if from a Toolkit entry)
 
 ; GetString (GEOS): the Toolkit's routine 19 from 0.522 to 0.655
 k_GetString     leas    -2,s            ; (0.656: the Text Box module's,
-                pshs    d,x,y,u         ;   its one routine: files.asm
-                ldx     #gs_desc        ;   gs_desc)
+                pshs    d,x,y,u         ;   its routine 0: files.asm
+                clrb                    ;   gs_desc)
+                ldx     #gs_desc
                 bra     tkg_d
 
 ; SetMsePic (GEOS 128, Apple II GEOS): the Toolkit's routine 20 (0.522)

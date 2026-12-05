@@ -80,6 +80,12 @@ FM_SB           equ     $84AC           ; $84AC-$84AD  (0.643) the deskTop's add
 DT_WOPEN        equ     $84AE           ; $84AE        (0.652) the File Manager window open (not 0),
                                         ;   kept while programs run; a fresh start: closed
                                         ;   (the user, 2026-11-15: a bare desk at start-up)
+thmPtr          equ     $84B0           ; $84B0-$84B1  (0.713) the theme in use: its record
+                                        ;   (include/theme.inc), 0 none: the Kernal's own
+                                        ;   shape and the defaults
+db_itab         equ     $84B2           ; $84B2-$84FD  (0.713) the dialog box's icons (count,
+                                        ;   3 bytes, then 9 of 8): out of the Kernal's
+                                        ;   code for room (kernal/dlgbox.asm)
 win3            equ     $84A0           ; $84A0        (0.600) what the window (0.680: $2000-$3FFF)
                                         ;   shows between uses: the CoCo's own RAM, or a
                                         ;   window library's block while it runs (kernal/

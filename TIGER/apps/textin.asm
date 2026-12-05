@@ -1,4 +1,5 @@
-; textin.asm - the Text Box module (TIGER 0.656): GetString alone, out
+; textin.asm - the Text Box module (TIGER 0.656): GetString (and, 0.713,
+; the menus from the keys), out
 ; of the Toolkit (the user's tester, 2026-11-17: TigerWRITE on a MOOH could
 ; not name a document - the Toolkit's 12 pages found no room beside it;
 ; this is 2). The Kernal's k_GetString calls it through gs_desc
@@ -23,7 +24,13 @@ mod_start       fdb     M_SYNC
                 fdb     gs_exports
                 fdb     0
 mod_name        fcs     "Text Box"
-gs_exports      fdb     tk_getstr
+gs_exports      fdb     tb_main
+
+; (0.713) two routines: 0 GetString, 1 the menus from the keys (moved out
+; of the Kernal for room: the GUI Toolset's record 4, claude/TIGER-
+; toolset-plan.md; with GetString so the 156K disk keeps one file)
+tb_main         tst     tkIx
+                lbne    mk_main
 
 ; GetString (GEOS; moved here from the Kernal in 0.522 to make room): as
 ; GEOS's. It stays usable while the line is typed: the module is let go
@@ -188,5 +195,143 @@ gs_flag         fcb     0
 gs_ret          fdb     0
 gs_svdbo        fcb     0
 gs_svov         fcb     0
+
+;----------------------------------------------------------------------
+; The menus from the keyboard (0.713: out of the Kernal; kernal/menu.asm
+; mn_key calls here only when the keys have the menus or CLEAR, or
+; CLEAR+0, takes them, so a program that never uses them never loads it).
+; CLEAR or CLEAR+0 takes the menu bar, the arrows move (LEFT/RIGHT along a
+; bar, UP/DOWN in a pull-down, LEFT/RIGHT from a pull-down to its neighbour
+; on the bar), ENTER (or DOWN on the bar) opens or chooses, BREAK, CLEAR,
+; CLEAR+BREAK or ESC leaves. A dimmed item (ITEM_DIM) is not chosen.
+; mk_main: A = the key; carry set if it was taken.
+;----------------------------------------------------------------------
+mk_main         tst     mn_kbd
+                bne     mk_on
+mk_go
+                jsr     GotoFirstMenu
+                clr     menuOptionTab
+                lbsr    mk_inv
+                inc     mn_kbd
+mk_yes          orcc    #CC_C
+                rts
+mk_no           andcc   #~CC_C
+                rts
+mk_on           anda    #$7F            ; (0.713) BREAK, CLEAR+BREAK, ESC or
+                cmpa    #KEY_STOP       ;   CLEAR again: leave
+                lbeq    mk_quit
+                cmpa    #KEY_ESC
+                lbeq    mk_quit
+                cmpa    #KEY_CLEAR
+                lbeq    mk_quit
+                cmpa    #CR
+                beq     mk_enter
+                ldb     menuOptNumber
+                bmi     mk_vert
+                cmpa    #KEY_RIGHT      ; a bar
+                beq     mk_next
+                cmpa    #KEY_LEFT
+                beq     mk_prev
+                cmpa    #KEY_DOWN
+                beq     mk_enter
+                bra     mk_yes
+mk_vert         cmpa    #KEY_DOWN       ; a pull-down
+                beq     mk_next
+                cmpa    #KEY_UP
+                beq     mk_prev
+                cmpa    #KEY_RIGHT
+                beq     mk_side
+                cmpa    #KEY_LEFT
+                bne     mk_yes
+                ldb     #$FF            ; LEFT
+                bra     mk_sd
+mk_side         jsr     mk_type         ; RIGHT on a submenu item: open it
+                tsta
+                bmi     mk_enter
+                bita    #DYN_SUB_MENU
+                bne     mk_enter
+                ldb     #1
+mk_sd           tst     menuNumber      ; to the bar's neighbour, if the
+                beq     mk_yes          ;   parent is a bar; else back one
+                pshs    b
+                jsr     DoPreviousMenu
+                puls    b
+                tst     menuOptNumber
+                bmi     mk_back
+                tst     menuNumber
+                bne     mk_back
+                bsr     mk_step         ; the neighbour, unhighlighted
+                jsr     mk_type
+                tsta
+                bmi     mk_open
+                bita    #DYN_SUB_MENU
+                bne     mk_open
+                bsr     mk_inv          ; an action: only show it
+                bra     mk_yes
+mk_back         bsr     mk_inv          ; back one level: its item again
+                bra     mk_yes
+mk_next         ldb     #1
+                bra     mk_mv
+mk_prev         ldb     #$FF
+mk_mv           pshs    b
+                bsr     mk_inv          ; off the old one
+                puls    b
+                bsr     mk_step
+                bsr     mk_inv
+                lbra    mk_yes
+mk_enter        jsr     mk_type         ; (0.713) a dimmed item: nothing
+                bita    #ITEM_DIM
+                lbne    mk_yes
+                bsr     mk_inv          ; mc_hit inverts it again
+mk_open         lda     menuNumber
+                pshs    a
+                ldb     menuNumber
+                ldx     #menuOptionTab
+                lda     b,x
+                sta     mn_i
+                clr     mn_kbd          ; (an action may never come back: an
+                jsr     mc_hit          ;   application started from the menu
+                puls    a               ;   kept the keys going to the menus)
+                cmpa    menuNumber
+                bhs     mk_done         ; an action ran: the keyboard is done
+                inc     mn_kbd
+                ldb     menuNumber      ; a submenu: its first item
+                ldx     #menuOptionTab
+                clr     b,x
+                bsr     mk_inv
+                lbra    mk_yes
+mk_quit         tst     menuNumber
+                bne     mk_q1
+                bsr     mk_inv          ; the bar's item off
+mk_q1           jsr     GotoFirstMenu
+mk_done         clr     mn_kbd
+                lbra    mk_yes
+
+; invert the keyboard's item of the current menu
+mk_inv          ldb     menuNumber
+                ldx     #menuOptionTab
+                lda     b,x
+                sta     mn_i
+                jmp     mn_invert
+; move the keyboard's item by B (1 or -1), wrapping
+mk_step         pshs    b
+                ldb     menuNumber
+                ldx     #menuOptionTab
+                abx
+                lda     menuOptNumber
+                anda    #$1F
+                pshs    a
+                lda     ,x
+                adda    1,s
+                bpl     mks_1
+                lda     ,s
+                deca
+mks_1           cmpa    ,s
+                blo     mks_2
+                clra
+mks_2           sta     ,x
+                leas    2,s
+                rts
+
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

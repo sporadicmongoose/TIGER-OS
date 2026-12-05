@@ -22,6 +22,7 @@
                 include "susyms.inc"
                 include "geosapi.inc"
                 include "iolib.inc"
+                include "theme.inc"
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -47,6 +48,7 @@ su_g            jsr     k_InpApply      ; the Input settings into effect
                 lda     #$FF            ; the artifact phase: not known after
                 sta     art_phase       ;   a power-up or reset (the deskTop
                                         ;   asks in color mode)
+                lbsr    th_load         ; (0.713) the theme
                 bsr     as_boot         ; Autostart (a runtime disk: no deskTop)
                 lbsr    rg_sync         ; (0.703) the registry, a hard drive's
                 lbra    ks_clock        ; a cold start: the Clock panel first
@@ -101,6 +103,55 @@ asb_e           clr     ,u
 asb_x
 asb_r           rts
 as_file         fcn     "Autostart"
+
+;----------------------------------------------------------------------
+; th_load (0.713; include/theme.inc, docs/themes.md): the theme file
+; (or TIGER's own, built into Start-up, when there is none)
+; ("TIGER Theme", found as any file is: the current folder, then System)
+; into a pool page at the pool's top, kept, and thmPtr set to it. No file
+; or a bad one: thmPtr stays 0 (the Kernal's shape and the defaults). Every
+; start (the Kernal clears thmPtr, as the pool is built anew).
+;----------------------------------------------------------------------
+th_load         leax    th_file,pcr
+                stx     <r6
+                jsr     k_FindFile
+                bcs     thl_own         ; (none: TIGER's own, below)
+                lda     dirEntryBuf+OFF_DE_TR_SC ; its descriptor (as above)
+                deca
+                ldb     dirEntryBuf+OFF_DE_TR_SC+1
+                ldx     #diskBlkBuf
+                jsr     rbf_read_lsn
+                bcs     thl_own
+                ldd     diskBlkBuf+RBF_FD_SEG+1 ; its first (only) sector
+                ldx     #diskBlkBuf
+                jsr     rbf_read_lsn
+                bcs     thl_own
+                ldx     #diskBlkBuf
+                lda     TH_VER,x
+                cmpa    #TH_VERSION     ; (an older layout: not used; a newer
+                blo     thl_own         ;   one kept, if it only adds fields)
+                cmpa    #TH_VERSION+8
+                blo     thl_put
+thl_own         leax    th_own,pcr      ; (0.713) TIGER's own, built in, so a
+thl_put         pshs    x               ;   disk needs no theme file
+                ldb     #1
+                jsr     mm_newtop
+                puls    x
+                bcs     thl_x
+                lda     mm_start
+                clrb
+                tfr     d,y
+thl_c           lda     ,x+
+                sta     ,y+
+                decb
+                bne     thl_c
+                lda     mm_start
+                clrb
+                std     thmPtr
+thl_x           rts
+th_file         fcn     "TIGER Theme"
+th_own          includebin "theme.bin"  ; (tools/mktheme.py: 256 bytes, the
+                                        ;   rest after the scripts zero)
 
 ;----------------------------------------------------------------------
 ; rg_sync (0.703; the user, 2026-11-13: "TIGER.pref might need to become a

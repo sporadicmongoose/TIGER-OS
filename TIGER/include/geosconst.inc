@@ -99,6 +99,9 @@ UN_CONSTRAINED  equ     %00000000
 MENU_ACTION     equ     $00
 SUB_MENU        equ     $80
 DYN_SUB_MENU    equ     $40
+ITEM_DIM        equ     $20             ; (0.713, TIGER's; the CUA rules) with the
+                                        ;   type: the item dimmed (drawn grey, not
+                                        ;   chosen); a program sets and clears it
 
 ; dialog boxes (DoDlgBox)
 DEF_DB_POS      equ     %10000000       ; type byte: default position

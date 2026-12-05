@@ -1538,28 +1538,24 @@ upa_bx          fdb     0               ; the box's right
 upa_gx          fdb     0
 upa_gy          fcb     0
 
-; the theme (0.542; docs/ui-design.md "Themes"): the look's parts in one
-; table, one row a theme, uiTheme (Display) choosing; 0 is TIGER's, the only
-; one so far (the CoCo 3's colour themes add rows). B = a field: RoundBox
-; with that theme's value (its shadow: 1 the 1-pixel shadow, 0 none)
+; the theme (0.542; 0.713: the theme record, include/theme.inc, which
+; Start-up loads from "TIGER Theme" and thmPtr points to). B = a field
+; (TH_WIN, TH_BTN, TH_PART): RoundBox with that theme's shadow (1 the
+; 1-pixel shadow, 0 none)
 TH_WIN          equ     0               ; windows, the progress box
 TH_BTN          equ     1               ; buttons (the calculator's keys)
 TH_PART         equ     2               ; small parts: the close box, lists,
                                         ;   thumbs, small buttons, the path box
-TH_SZ           equ     3
-TH_N            equ     1
-uw_rbx          pshs    b
-                lda     uiTheme
-                cmpa    #TH_N
-                blo     urx_1
-                clra
-urx_1           ldb     #TH_SZ
-                mul
-                addb    ,s+
-                leax    th_tab,pcr
+uw_rbx          ldx     thmPtr          ; (0.713) the theme record's
+                beq     urx_0           ;   shadows (TH_SWIN, TH_SBTN,
+                incb                    ;   TH_SPART: B + 1)
                 lda     b,x
                 jmp     RoundBox
-th_tab          fcb     1,1,0           ; TIGER's
+urx_0           clra                    ; no theme loaded: windows and
+                cmpb    #TH_PART        ;   buttons with their shadow, small
+                bhs     urx_1           ;   parts without (as TIGER's)
+                inca
+urx_1           jmp     RoundBox
 
 
 ; the caller's record while a call runs (UR_ order: include/uilib.inc)

@@ -1,6 +1,6 @@
 # TIGER — to-do list for the hand-over
 
-State: TIGER 0.709, Kernal 0.993, TigerWRITE 0.042 (2026-11-28). Changes: `docs/changelog-0.6-on.md`.
+State: TIGER 0.713, Kernal 0.994, TigerWRITE 0.046 (2026-12-05). Changes: `docs/changelog-0.6-on.md`.
 Details: `handoff-new-session.md` in the project. Credit is limited, so work in small, tested steps.
 
 ## In order
@@ -647,7 +647,8 @@ E. **TigerWRITE, under way (the user, 2026-11-11: open and save first).** Order:
 2. **Item 9 — windows described as tables.** A program lists its window and controls (title, text,
    rules, radio buttons, spinners, the button pair); the UI Library draws them and says which was
    clicked. Keep the UI Library no bigger: Fonts sits on a page boundary, so check 18 and 24 point still show.
-3. **Item 10 — the theme table.** The look in one place, used by the Kernal's dialogs and menus too,
+3. **Item 10 — the theme table.** **Done in 0.713** (docs/themes.md, docs/tigerdraw.md): the record,
+   loaded at every start, and TigerDraw's scripts in it. The look in one place, used by the Kernal's dialogs and menus too,
    ready for the CoCo 3's colour themes.
    **The user may change the colours and the theme (the user, 2026-11-13)**: a Theme page in
    Settings (the desktop's colour, pattern or later a picture; the accent, orange by default;

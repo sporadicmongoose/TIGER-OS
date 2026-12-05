@@ -1,54 +1,152 @@
 ;----------------------------------------------------------------------
 ; uidraw.asm - TIGER's UI (0.525; docs/ui-design.md): the shapes every
-; box is drawn with.
+; box is drawn with. (0.713) TigerDraw (docs/tigerdraw.md): the shapes are
+; scripts - GraphicsString with TIGER's commands - in the theme (thmPtr),
+; else the Kernal's own (td_k*, plain and square, before Start-up loads
+; the theme).
 ;
 ; RoundBox (TIGER): r2L/r2H rows, r3/r4 columns: a white box with a black
-; frame and 3-pixel rounded corners; A bit 0 set: a 1-pixel shadow of the
-; same shape, right and below. Outside the curves nothing is drawn, so
-; what lies under shows. r2-r4 and the pattern are kept. The shape is a
-; table of rectangles (tools/mkroundbox.py).
+; frame; A bit 0 set: its shadow, right and below. Script TDS_BOX with
+; flags A. r2-r4 and the pattern are kept.
 ;----------------------------------------------------------------------
 k_RoundBox      pshs    a
-                ldd     <r3
-                std     rb_l
-                ldd     <r4
-                std     rb_r
-                ldd     <r2             ; (r2H, r2L)
-                std     rb_b
-                ldd     <curPattern
-                pshs    d
-                clra                    ; inside: white
-                jsr     k_SetPattern
-                leax    rb_fill,pcr
-                ldb     #1
-                bsr     rb_run
-                lda     #1              ; the frame and the shadow: black
-                jsr     k_SetPattern
-                leax    rb_frame,pcr
-                ldb     #RB_NFRAME
-                bsr     rb_run
-                lda     2,s
-                bita    #1
-                beq     rb_x0
-                leax    rb_shad,pcr
-                ldb     #RB_NSHAD
-                bsr     rb_run
-rb_x0           puls    d
-                std     <curPattern
+                tfr     a,b
+                lda     #TDS_BOX
+                bsr     k_TigerDraw
+                puls    a,pc
+
+;----------------------------------------------------------------------
+; TigerDraw (TIGER, 0.713): A = a script (TDS_*), B = its flags (what its
+; TD_IF commands test), r2L/r2H rows, r3/r4 columns = the box its
+; coordinates are measured from. r0, r2-r4 and the pattern are kept.
+;----------------------------------------------------------------------
+k_TigerDraw     stb     td_fl
+                ldx     <r0
+                pshs    x
+                ldx     <curPattern
+                pshs    x
+                ldx     <r3
+                stx     rb_l
+                ldx     <r4
+                stx     rb_r
+                ldx     <r2             ; (r2H, r2L)
+                stx     rb_b
+                bsr     td_run
                 ldd     rb_l
                 std     <r3
                 ldd     rb_r
                 std     <r4
                 ldd     rb_b
                 std     <r2
-                puls    a,pc
+                puls    x
+                stx     <curPattern
+                puls    x
+                stx     <r0
+                rts
 
-; X = rectangles, B = how many: each drawn (cut off at the screen's edge)
-rb_run          stb     rb_n
-rbr_l           ldb     2,x
+; A = a script: run it (as GraphicsString; r0 after it)
+td_run          ldx     thmPtr          ; the theme's, if it has that one
+                beq     tdr_k
+                leax    TH_SCR,x
+                cmpa    #TD_NS-1
+                bhi     tdr_k
+                ldb     a,x
+                beq     tdr_k
+                ldx     thmPtr
+                bra     tdr_go
+tdr_k           cmpa    #TDS_FOCUS      ; else the Kernal's (none past these)
+                bls     tdr_k1
+                lda     #TDS_FOCUS+1
+tdr_k1          leax    td_kt,pcr
+                ldb     a,x
+tdr_go          abx
+                stx     <r0
+                jmp     k_GraphicsString
+
+; TD_CALL n: script n, then on
+td_call         ldx     <r0
+                lda     ,x+
+                pshs    x
+                bsr     td_run
+                puls    x
+                stx     <r0
+                rts
+
+; TD_IF mask, skip: past the next skip bytes unless a flag in mask is set
+td_if           ldx     <r0
+                ldd     ,x++
+                anda    td_fl
+                bne     tdi_x
+                abx
+tdi_x           stx     <r0
+                rts
+
+; TD_RECTS n, n rectangles: filled with the pattern
+td_rects        ldx     <r0
+                ldb     ,x+
+                stx     <r0
+                stb     rb_n
+                beq     tdr_x
+tdr_l           bsr     td_r4
+                bcs     tdr_n
+                jsr     k_Rectangle
+tdr_n           dec     rb_n
+                bne     tdr_l
+tdr_x           rts
+
+; TD_FRAME a rectangle, a line byte: its frame ($AA dotted)
+td_frame        bsr     td_r4
+                ldx     <r0
+                lda     ,x+
+                stx     <r0
+                bcs     tdr_x
+                jmp     k_FrameRectangle
+
+; TD_GREY a rectangle: every other pixel in it made white (a 50% grey
+; over what is there: a dimmed item; the screen's 1 is white)
+td_grey         bsr     td_r4
+                bcs     tdr_x
+                lbsr    g_setbuf        ; (the screen drawn on)
+                lda     <r2L            ; the pointer off those rows, held
+                sta     <r11L           ;   until the main loop is idle
+                ldb     <r2H
+                lbsr    m_hide
+tdg_row         lbsr    g_hsetup        ; X = the first byte, the edge masks
+                lda     <r11L
+                lsra
+                lda     #$55
+                bcc     tdg_1
+                lda     #$AA
+tdg_1           sta     <g_tmp
+                ldb     <g_cnt
+                lda     <g_lm
+tdg_b           anda    <g_tmp
+                ora     ,x
+                sta     ,x+
+                decb
+                bmi     tdg_n
+                lda     #$FF
+                tstb
+                bne     tdg_b
+                lda     <g_rm
+                bra     tdg_b
+tdg_n           lda     <r11L
+                inc     <r11L
+                cmpa    <r2H
+                blo     tdg_row
+                rts
+
+; the next rectangle in the script (x0, y0, x1, y1, each from an edge of
+; the box: bit 7 the right or bottom, bits 0-6 a signed offset) -> r3,
+; r2L, r4, r2H; C set when it is past the screen's right or bottom
+td_r4           ldx     <r0
+                ldd     <r0
+                addd    #4
+                std     <r0
+                ldb     2,x
                 bsr     rb_cx
                 cmpd    #SCR_WIDTH-1
-                bhi     rbr_n
+                bhi     td4_o
                 std     <r4
                 ldb     ,x
                 bsr     rb_cx
@@ -56,17 +154,14 @@ rbr_l           ldb     2,x
                 ldb     3,x
                 bsr     rb_cy
                 cmpb    #SCR_HEIGHT-1
-                bhi     rbr_n
+                bhi     td4_o
                 stb     <r2H
                 ldb     1,x
                 bsr     rb_cy
                 stb     <r2L
-                pshs    x
-                jsr     k_Rectangle
-                puls    x
-rbr_n           leax    4,x
-                dec     rb_n
-                bne     rbr_l
+                andcc   #~CC_C
+                rts
+td4_o           orcc    #CC_C
                 rts
 
 ; B = a coded x -> D; a coded y -> B
@@ -95,7 +190,8 @@ rb_r            fdb     0
 rb_b            fcb     0               ; (r2H, then r2L: as ldd <r2)
 rb_t            fcb     0
 rb_n            fcb     0
-                include "roundbox.inc"
+td_fl           fcb     0
+                include "tdkernal.inc"  ; the Kernal's own scripts (tools/mkroundbox.py)
 
 ; db_shrink (0.533; the user, 2026-11-08: no wasted space in a dialog box
 ; on the CoCo 2): a default box that fits 160 wide is shrink-wrapped. Its

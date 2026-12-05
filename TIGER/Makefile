@@ -104,7 +104,7 @@ $(BUILD)/kernal360.bin: kernal/*.asm kernal/*.inc include/*.inc $(BUILD)/font8.i
 
 MODS := $(BUILD)/desktop.mod $(BUILD)/filemgr.mod $(BUILD)/hello.mod $(BUILD)/calc.mod $(BUILD)/mines.mod $(BUILD)/notepad.mod $(BUILD)/drives.mod $(BUILD)/diskcopy.mod \
 	$(BUILD)/rename.mod $(BUILD)/verify.mod $(BUILD)/format.mod $(BUILD)/filecopy.mod $(BUILD)/sysinfo.mod $(BUILD)/swapset.mod $(BUILD)/vmtest.mod $(BUILD)/finfo.mod $(BUILD)/vmmgr.mod $(BUILD)/maps.mod $(BUILD)/clock.mod $(BUILD)/video.mod $(BUILD)/display.mod $(BUILD)/fstest.mod $(BUILD)/input.mod $(BUILD)/fsel.mod $(BUILD)/fonts.mod \
-	$(BUILD)/clockinfo.mod $(BUILD)/settings.mod $(BUILD)/diskutil.mod $(BUILD)/tigerinfo.mod $(BUILD)/trash.mod $(BUILD)/joystick.mod $(BUILD)/mpiset.mod $(BUILD)/fname.mod $(BUILD)/tora.da $(BUILD)/toolkit.mod $(BUILD)/textin.mod $(BUILD)/filetools.mod $(BUILD)/uilib.mod $(BUILD)/iolib.mod $(BUILD)/fontlib.mod $(BUILD)/soundlib.mod $(BUILD)/speech.mod $(BUILD)/sndset.mod $(BUILD)/sayplay.mod $(BUILD)/music.mod $(BUILD)/panels.mod $(BUILD)/sprites.mod $(BUILD)/drivers.mod $(BUILD)/dwdrv.mod $(BUILD)/bkdrv.mod $(BUILD)/idedrv.mod $(BUILD)/sdcdrv.mod $(BUILD)/moohsd.mod $(BUILD)/xcache.mod $(BUILD)/swapwin.mod $(BUILD)/startup.mod $(BUILD)/rsdos.mod $(BUILD)/programs.mod
+	$(BUILD)/clockinfo.mod $(BUILD)/settings.mod $(BUILD)/diskutil.mod $(BUILD)/tigerinfo.mod $(BUILD)/trash.mod $(BUILD)/joystick.mod $(BUILD)/mpiset.mod $(BUILD)/fname.mod $(BUILD)/tora.da $(BUILD)/toolkit.mod $(BUILD)/textin.mod $(BUILD)/filetools.mod $(BUILD)/uilib.mod $(BUILD)/iolib.mod $(BUILD)/fontlib.mod $(BUILD)/soundlib.mod $(BUILD)/speech.mod $(BUILD)/sndset.mod $(BUILD)/sayplay.mod $(BUILD)/music.mod $(BUILD)/panels.mod $(BUILD)/sprites.mod $(BUILD)/drivers.mod $(BUILD)/dwdrv.mod $(BUILD)/bkdrv.mod $(BUILD)/idedrv.mod $(BUILD)/sdcdrv.mod $(BUILD)/moohsd.mod $(BUILD)/xcache.mod $(BUILD)/swapwin.mod $(BUILD)/startup.mod $(BUILD)/theme.bin $(BUILD)/rsdos.mod $(BUILD)/programs.mod
 # TESTAPPS: extra files for a one-off test build of the 720K disk (never set for a release)
 TESTAPPS ?=
 DSKFILES := $(TESTAPPS) --app "DESK TOP=$(BUILD)/desktop.mod" --util "File Manager=$(BUILD)/filemgr.mod" --da Calculator=$(BUILD)/calc.mod --da Minesweeper=$(BUILD)/mines.mod --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr" --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr" \
@@ -259,10 +259,12 @@ $(BUILD)/drivers.mod: $(BUILD)/p6309.inc
 $(BUILD)/pswsu.inc: $(BUILD)/kernal720.bin tools/mkswsu.py
 	$(PYTHON) tools/mkswsu.py $(BUILD)/kernal720.lst $@
 $(BUILD)/swapwin.mod: $(BUILD)/pswsu.inc
-SUSYMS := xc_start k_InpApply art_phase as_go as_rt as_name s_desktop_nm rbf_read_lsn k_GetCurDir k_SetCurDir k_FindFile k_SetPattern k_Rectangle k_StartMouseMode k_LdDeskAcc k_howstart RBF_FD_SEG
+SUSYMS := mm_newtop mm_start xc_start k_InpApply art_phase as_go as_rt as_name s_desktop_nm rbf_read_lsn k_GetCurDir k_SetCurDir k_FindFile k_SetPattern k_Rectangle k_StartMouseMode k_LdDeskAcc k_howstart RBF_FD_SEG
 $(BUILD)/susyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(SUSYMS) > $@
-$(BUILD)/startup.mod: $(BUILD)/susyms.inc
+$(BUILD)/startup.mod: $(BUILD)/susyms.inc $(BUILD)/theme.bin
+$(BUILD)/theme.bin: tools/mktheme.py tools/mkroundbox.py
+	$(PYTHON) tools/mktheme.py $@
 $(BUILD)/dvsyms.inc: $(BUILD)/kernal.bin tools/ksyms.py
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal.lst $(DVSYMS) > $@
 $(BUILD)/floppy.drv: drivers/floppy.asm include/*.inc $(BUILD)/dvsyms.inc $(BUILD)/geosvars.inc
@@ -366,7 +368,7 @@ GWFILES := --util "Start-up=$(BUILD)/startup.mod" --app TigerWRITE=$(BUILD)/tige
 	--util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" --util "Disk Cache=$(BUILD)/xcache.mod" \
 	--util "VM Manager=$(BUILD)/vmmgr.mod" --util "Maps=$(BUILD)/maps.mod" --util "File Selector=$(BUILD)/fsel.mod" \
 	--util "Video=$(BUILD)/video.mod" --panel "Swap Files=$(BUILD)/swapset.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Font Library=$(BUILD)/fontlib.mod" --util "Panels=$(BUILD)/panels.mod"
-GWMODS := $(BUILD)/startup.mod $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) $(BUILD)/clock.mod $(BUILD)/toolkit.mod $(BUILD)/textin.mod $(BUILD)/filetools.mod $(BUILD)/xcache.mod \
+GWMODS := $(BUILD)/startup.mod $(BUILD)/theme.bin $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) $(BUILD)/clock.mod $(BUILD)/toolkit.mod $(BUILD)/textin.mod $(BUILD)/filetools.mod $(BUILD)/xcache.mod \
 	$(BUILD)/vmmgr.mod $(BUILD)/maps.mod $(BUILD)/fsel.mod $(BUILD)/video.mod $(BUILD)/swapset.mod $(BUILD)/uilib.mod $(BUILD)/fontlib.mod
 $(BUILD)/tigerwrite720.dsk: $(BUILD)/boot.bin $(BUILD)/kernal720.img $(GWMODS) tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py tools/gwdoc.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
@@ -421,7 +423,7 @@ $(BUILD)/desktop.mod: apps/desktop/*.asm apps/desktop/*.inc $(BUILD)/geosvars.in
 KSYMS := f_cur_fd dk_live mm_newtop mm_start xc_start sp_drv dv_tab md_load md_free vm_desc mdl_d cf_load k_InpApply mm_alloc mm_rel mm_free_pages dt_evict dt_h app_h k_VMInfo k_SetDevice rbf_mount rbf_read_lsn rbf_write_lsn mooh_xfer vr_ent vr_map vr_rel vr_len f_vlir_open svp_1 svp_2 sv_pool sv_nbk \
 	sw_tab curDrive RBF_DD_DSK SW_ENT SW_DRV SW_DSK SW_LSN SW_SLOTS
 # and the Toolkit's (it has the GEOS variables too, so not curDrive)
-TKSYMS := rbf_mount sp_get GEO_MAGIC_0 GEO_MAGIC_1 GEO_MAGIC_2 vr_ent vr_map vr_ep vr_tl vr_rel vr_len vr_lsn vr_l0 vr_n vr_ob vr_nb vr_rn vr_rk vr_rs rbf_scratch rbf_mapb rbf_mapw rbf_msec rbf_total rbf_write_lsn f_vlir_fd f_lsn_to_geos GEO_HDR_OFF rbf_mount rbf_read_lsn rbf_dir rbf_root_fd rs_fs ff_dir RBF_FD_SEG RBF_DIR_FD RBF_DIR_ENT \
+TKSYMS := mn_kbd mk_type mc_hit mn_invert mn_i menuOptionTab menuOptNumber rbf_mount sp_get GEO_MAGIC_0 GEO_MAGIC_1 GEO_MAGIC_2 vr_ent vr_map vr_ep vr_tl vr_rel vr_len vr_lsn vr_l0 vr_n vr_ob vr_nb vr_rn vr_rk vr_rs rbf_scratch rbf_mapb rbf_mapw rbf_msec rbf_total rbf_write_lsn f_vlir_fd f_lsn_to_geos GEO_HDR_OFF rbf_mount rbf_read_lsn rbf_dir rbf_root_fd rs_fs ff_dir RBF_FD_SEG RBF_DIR_FD RBF_DIR_ENT \
 	f_cur_fd f_is_geos rbf_scratch RBF_FD_SIZ ov_on db_on gs_x gs_y \
 	RBF_DD_DSK RBF_FD_ATT RBF_FD_DAT RBF_FD_LNK cd_ent f_cur_dir_lsn f_cur_dir_off f_put_ent \
 	k_FindFile k_SetNextFree md_clr md_date md_fd md_l md_name mv_cd mv_from mv_off mv_org mv_sec \

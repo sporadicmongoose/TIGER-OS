@@ -86,3 +86,6 @@ UpperMap
 ATask
 # (0.708) X = an A program's file, B = its image's sector: loaded, run
 ARun
+# (0.713) TigerDraw (kernal/uidraw.asm, docs/tigerdraw.md): A = a script, B = its
+# flags, r2-r4 = the box
+TigerDraw
