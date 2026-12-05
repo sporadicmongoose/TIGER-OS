@@ -1107,6 +1107,7 @@ pll_1           lda     ,x
                 lbeq    pll_endpg
                 cmpa    #$0D
                 bne     pll_2
+                lbsr    pl_mark         ; (0.046) its mark, if shown
                 leax    1,x             ; the paragraph's end
                 lda     #1
                 sta     gw_pcr,pcr
@@ -1131,7 +1132,7 @@ pll_f           ldx     gw_p,pcr
 pll_3           cmpa    #$10
                 bne     pll_4
                 leax    5,x             ; a picture: not shown yet
-                bra     pll
+                lbra    pll
 pll_4           cmpa    #$09
                 lbeq    pll_tab
                 cmpa    #$20
@@ -1216,6 +1217,7 @@ plt_l           ldy     ,u++
                 bra     plt_n
 plt_c           cmpy    gw_right,pcr
                 bhs     plt_n
+                lbsr    pl_mtab         ; (0.046) its mark, if shown
                 sty     gw_x,pcr
                 ldx     gw_p,pcr
                 lbra    pll
