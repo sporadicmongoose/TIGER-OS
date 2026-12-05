@@ -106,7 +106,9 @@ for lab, title, items in MENUS_ALL:
             "                fdb     %d,%d" % (left, right),
             "                fcb     VERTICAL|%d" % len(items)]
     for il, t, s, act in items:
-        out += ["                fdb     mi_%s" % il, "                fcb     MENU_ACTION",
+        # (0.713, the CUA rules) an item not there yet is dimmed, not hidden
+        typ = "MENU_ACTION|ITEM_DIM" if act == "act_notyet" else "MENU_ACTION"
+        out += ["                fdb     mi_%s" % il, "                fcb     %s" % typ,
                 "                fdb     %s" % act]
         if s:
             keys.append((s, act))

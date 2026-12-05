@@ -1,4 +1,4 @@
-# TigerDraw (0.713)
+# TigerDraw (0.713; 0.714: the UI chat's commands)
 
 TigerDraw draws TIGER's interface parts from **scripts**, not from code.
 A script is a GEOS GraphicsString with TIGER's own commands added. The
@@ -31,7 +31,8 @@ r0, r2-r4 and the pattern come back as they went in. RoundBox is now
 | 1 | TDS_GREY | a dimmed menu item (ITEM_DIM) | the item's row, the menu's width |
 | 2 | TDS_FOCUS | the focus (the button ENTER presses) | the control |
 
-A theme may hold up to 8 (TD_NS); 3-7 are free for the UI chat's next parts.
+A theme may hold up to 8 (TD_NS); 3-7 are free for the UI chat's next parts
+(3: the title bar, the UI chat's).
 Script n is found through the theme's table at TH_SCR (16): one byte each,
 the script's offset in the record, 0 = none (the Kernal's own is used).
 Until Start-up loads the theme the Kernal's own scripts draw: square boxes,
@@ -54,26 +55,33 @@ ESC_PUTSTRING, FRAME_RECTO, the pen deltas), in screen coordinates. TIGER's:
 |---|---|---|---|
 | 11 | TD_RECTS | n, n rectangles | fills each with the pattern (NEWPATTERN) |
 | 12 | TD_FRAME | a rectangle, a line byte | its frame, the line byte's dots ($FF solid, $AA dotted) |
-| 13 | TD_GREY | a rectangle | every other pixel in it made white: a 50% grey over what is there |
+| 13 | TD_GREY | a rectangle, 2 masks | (0.714: the masks added) the dots of each mask's 1 bits made white, the first mask on even screen rows, the second on odd: a grey over what is there. $55,$AA is a checkerboard |
 | 14 | TD_IF | mask, skip | skips the next `skip` bytes unless a flag in `mask` is set |
 | 15 | TD_CALL | n | runs script n, then goes on |
+| 16 | TD_INVERT | a rectangle | (0.714) inverted: a selection, a solid default button |
+| 17 | TD_BITMAP | x, y, w, h, w x h bytes | (0.714) a 1-bit picture: its top left at x, y (each from an edge of the box, as above), w bytes wide, h rows; a 1 bit black, a 0 bit left as it is |
+| 18 | TD_BOX | a rectangle, radius, fill, frame | (0.714) a box in one pass down its rows: corners of that radius in rows ($FF: half the height, a pill; at most 15, and at most half the height); the fill a pattern number ($FF none; bit 7: the pattern's rows counted from the box's top, not the screen's; across, the screen's 8-dot columns); the frame a line byte for its edges (0 none). A shadow is a TD_BOX one down and right, filled black (pattern 1), frame 0, drawn first |
 | 0 | | | the script's end |
 
 ## TIGER's own scripts (tools/mkroundbox.py)
 
-- **Box:** pattern 0, the fill (1 rectangle); pattern 1, the frame (4 lines
-  and 12 corner dots: 3-pixel rounded corners); TD_IF 1, the shadow (2 lines
-  and 7 dots). 118 bytes.
-- **Grey:** TD_GREY 1 inside the item's row. 6 bytes.
+- **Box** (0.714): TD_IF 1, then the shadow (TD_BOX one down and right,
+  radius 3, filled black); then TD_BOX, radius 3, filled white, framed solid.
+  20 bytes (it was 118 as 27 rectangles; the picture is the same, pixel for
+  pixel). A pill: radius $FF.
+- **Grey:** TD_GREY 1 inside the item's row, masks $55,$AA (the theme's
+  `grey`: the UI chat's choice to come). 8 bytes.
 - **Focus:** TD_FRAME 2 outside the control, $AA (dotted; the theme's
   TH_FOCUS). 7 bytes.
 
 ## Coming
 
 Planned and not built yet (claude/TIGER-toolset-plan.md):
-- a one-pass box command, drawing the fill, frame, corners and shadow in a single pass down the box;
 - a number stack, parameters, text and loops;
-- more scripts: title bars, check marks, scroll bars and the controls.
+- more scripts (the UI chat's): title bars, check marks, scroll bars and the
+  controls;
+- a faster TD_BOX: today each row is up to three HorizontalLine calls, and a
+  shadow means a second pass under the box.
 
 The UI chat says what it needs; the command list grows by appending codes,
 never by changing one.

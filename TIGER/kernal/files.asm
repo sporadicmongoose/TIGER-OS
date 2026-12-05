@@ -1616,8 +1616,6 @@ da_h            fcb     $FF             ; the accessory's pages, $FF none
 da_evdt         fcb     0               ; the deskTop was evicted for it
 da_base         fdb     0
 da_entry        fdb     0
-da_sv_vec       zmb     16
-da_sv_font      zmb     16
 da_sv_mon       fcb     0
 da_sv_itab      fdb     0
 da_sv_dbo       fcb     0
@@ -1625,7 +1623,6 @@ da_sv_pat       fdb     0
 da_sv_isf       fcb     0
 da_sv_nt        fcb     0
 da_sv_base      fdb     0
-da_sv_vreg      zmb     12
 
 ; k_EnterDeskTop (1-355): Returns to DeskTop application. Also how the
 ; Kernal starts: the deskTop is an ordinary application module, the file
@@ -2085,7 +2082,7 @@ gde_b0          fdb     0
 gde_k           fdb     0               ; an OS-9 file: CBM type, module type
 gde_ty          fcb     0
 gde_p           fdb     0
-gde_tab         zmb     5*GDE_MAX               ; FD, directory sector, offset
+                                        ; (gde_tab: include/memmap.inc, 0.714)
 gde_more        fcb     0               ; (0.569) the scan stopped short
 gde_ry          fcb     0               ;   at this entry offset,
 gde_sl          fdb     0               ;   this sector,

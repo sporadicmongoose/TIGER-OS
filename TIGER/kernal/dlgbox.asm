@@ -694,8 +694,7 @@ db_sv_itab      fdb     0
 db_sv_dbo       fcb     0
 db_sv_pat       fdb     0
 db_sv_isf       fcb     0
-db_sv_vec       zmb     16
-db_sv_font      zmb     16
+                                        ; (db_sv_vec, db_sv_font: memmap.inc, 0.714)
 db_cmds         zmb     DB_MAXIC
                                         ; (db_itab: include/memmap.inc, 0.713)
 

@@ -98,6 +98,38 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.714 (Kernal 0.995, TigerWRITE 0.046)
+
+TigerDraw gets the commands the UI chat asked for (claude/NOTE-for-phase2-ui-tigerdraw-answers.md,
+agreed with the user). docs/tigerdraw.md has the details.
+
+- **TD_BOX (18): a box in one pass down its rows.** It draws a rounded box with any corner radius
+  up to 15 rows; $FF means half the height, so a pill stays a pill. The fill pattern can be lined
+  up with the box's top instead of the screen, and the frame takes a line byte. TIGER's box script
+  is now two TD_BOX commands, the shadow and the box: 20 bytes instead of 27 rectangles in 118. It
+  draws the same picture, pixel for pixel (checked against 0.713's screenshots).
+- **TD_INVERT (16):** inverts a rectangle, for selections and the solid default button.
+- **TD_BITMAP (17):** an inline 1-bit picture placed from the box's edges, for close buttons, check
+  marks, scroll arrows and the slider knob.
+- **TD_GREY (13) takes two masks**, the dots made white on even and odd rows. The theme keeps the
+  checkerboard until the UI chat picks a lighter pattern. This changes the format of a command
+  added in 0.713; only the system's own scripts used it.
+- **The theme record is version 3.** TH_TITLE and TH_DIM are retired, because the title bar and
+  the grey are scripts now; TH_BARH and TH_ITEMH stay. TIGER's theme is 59 bytes, which leaves
+  about 200 for the UI chat's scripts.
+- **Room in the Kernal:** GetDirEntries' 320-byte table and the dialog box's and desk accessory's
+  saved vectors, fonts and registers (76 bytes) moved out of the Kernal's code into unused RAM at
+  $8D40-$8ECB. The 720K Kernal's floppy driver has 35 bytes free, the Dragon's 64.
+- The deskTop's dimmed print item now comes from tools/mkmenus.py, which dims every
+  not-yet-there item, so it survives the menus being generated again.
+- Checked in XRoar:
+  - a stock 64K, a MOOH and a Color Computer 3: the menus and dialog boxes as in 0.713, the
+    keys, the dimmed item and the focus outline;
+  - a test theme with pill boxes, an inverted OK button, a check-mark picture and a lighter grey;
+  - TigerWRITE opening on a stock 64K;
+  - the 156K disk booting;
+  - `make tests`.
+
 ## 0.713 (Kernal 0.994, TigerWRITE 0.046)
 
 M1, first part (claude/TIGER-milestones-1.0.md): the theme, TigerDraw and the CUA rules' system

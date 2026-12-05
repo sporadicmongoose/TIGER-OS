@@ -19,8 +19,8 @@ TH_SBTN         equ     2               ; shadow under buttons (0/1)
 TH_SPART        equ     3               ; shadow under small parts: close box,
                                         ;   lists, thumbs, small buttons (0/1)
 TH_DESK         equ     4               ; the desk's pattern ($FF: Display's)
-TH_TITLE        equ     5               ; a window title bar's pattern
-TH_DIM          equ     6               ; laid over a dimmed item or button
+TH_TITLE        equ     5               ; (0.714: retired, free: the title bar is a script)
+TH_DIM          equ     6               ; (0.714: retired, free: the grey script)
 TH_FOCUS        equ     7               ; the focus outline's line ($AA: dotted)
 TH_BARH         equ     8               ; a title bar's height in rows
 TH_ITEMH        equ     9               ; a menu item's height in rows
@@ -33,7 +33,7 @@ TH_SCR          equ     16              ; (2) TigerDraw's scripts: TD_NS bytes,
                                         ;   script n's offset in the record (0 =
                                         ;   none: the Kernal's own), then the
                                         ;   scripts (docs/tigerdraw.md)
-TH_VERSION      equ     2               ; (1 had RoundBox's rectangles at 16)
+TH_VERSION      equ     3               ; (1 had RoundBox's rectangles at 16; 2 a TD_GREY with no masks)
 
 ; TigerDraw (0.713; kernal/uidraw.asm, docs/tigerdraw.md): the scripts
 TD_NS           equ     8               ; how many a theme may have
@@ -45,7 +45,11 @@ TDS_FOCUS       equ     2               ; the focus (the box: the control)
 ; signed offset)
 TD_RECTS        equ     11              ; n, n rectangles: filled, the pattern
 TD_FRAME        equ     12              ; a rectangle, a line byte: its frame
-TD_GREY         equ     13              ; a rectangle: a 50% grey over it
+TD_GREY         equ     13              ; a rectangle, 2 masks: grey over it
 TD_IF           equ     14              ; mask, skip: skip bytes unless a flag
 TD_CALL         equ     15              ; n: script n, then on
-TD_LAST         equ     15
+TD_INVERT       equ     16              ; (0.714) a rectangle: inverted
+TD_BITMAP       equ     17              ; (0.714) x, y, w, h, bytes: a picture
+TD_BOX          equ     18              ; (0.714) a rectangle, radius, fill,
+                                        ;   frame: a rounded box, one pass
+TD_LAST         equ     18

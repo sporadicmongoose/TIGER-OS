@@ -13,25 +13,26 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mkroundbox  # noqa: E402
 
-TH_VERSION = 2
+TH_VERSION = 3
 TD_NS = 8
 THEMES = {
     "TIGER": dict(
         swin=1, sbtn=1, spart=0,   # shadows: windows, buttons, small parts
         desk=0xFF,                 # the desk: Display's own choice
-        title=1,                   # title bars solid
-        dim=2,                     # dimmed items: 50% dots (pattern 2)
         focus=0xAA,                # the focus outline: dotted
+        grey=(0x55, 0xAA),         # dimmed items: the dots made white, even
+                                   #   and odd rows (0.714; the UI chat picks)
+        radius=3,                  # boxes' corners
         barh=11, itemh=12, border=1,
         accent=0, sel=0),
 }
 
 
 def record(t):
-    hdr = bytes([TH_VERSION, t["swin"], t["sbtn"], t["spart"], t["desk"], t["title"],
-                 t["dim"], t["focus"], t["barh"], t["itemh"], t["border"], t["accent"],
+    hdr = bytes([TH_VERSION, t["swin"], t["sbtn"], t["spart"], t["desk"], 0,
+                 0, t["focus"], t["barh"], t["itemh"], t["border"], t["accent"],
                  t["sel"], 0, 0, 0])
-    ss = mkroundbox.scripts(t["focus"])
+    ss = mkroundbox.scripts(t["focus"], t["grey"], t["radius"])
     tab, body, o = [0] * TD_NS, b"", 16 + TD_NS
     for i, x in enumerate(ss):
         tab[i] = o + len(body)

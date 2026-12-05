@@ -87,7 +87,7 @@ td_rects        ldx     <r0
                 stx     <r0
                 stb     rb_n
                 beq     tdr_x
-tdr_l           bsr     td_r4
+tdr_l           lbsr    td_r4
                 bcs     tdr_n
                 jsr     k_Rectangle
 tdr_n           dec     rb_n
@@ -95,16 +95,24 @@ tdr_n           dec     rb_n
 tdr_x           rts
 
 ; TD_FRAME a rectangle, a line byte: its frame ($AA dotted)
-td_frame        bsr     td_r4
+td_frame        lbsr    td_r4
                 ldx     <r0
                 lda     ,x+
                 stx     <r0
                 bcs     tdr_x
                 jmp     k_FrameRectangle
 
-; TD_GREY a rectangle: every other pixel in it made white (a 50% grey
-; over what is there: a dimmed item; the screen's 1 is white)
-td_grey         bsr     td_r4
+; TD_GREY a rectangle, two masks (0.714): the dots of each mask's 1 bits
+; made white, the first mask on even rows, the second on odd ($55,$AA: a
+; checkerboard): a grey over what is there, a dimmed item (the screen's 1
+; is white)
+td_grey         lbsr    td_r4
+                pshs    cc              ; (0.714) then its two masks: the dots
+                ldx     <r0             ;   made white on even rows, on odd
+                ldd     ,x++
+                std     td_gm
+                stx     <r0
+                puls    cc
                 bcs     tdr_x
                 lbsr    g_setbuf        ; (the screen drawn on)
                 lda     <r2L            ; the pointer off those rows, held
@@ -114,9 +122,9 @@ td_grey         bsr     td_r4
 tdg_row         lbsr    g_hsetup        ; X = the first byte, the edge masks
                 lda     <r11L
                 lsra
-                lda     #$55
+                lda     td_gm
                 bcc     tdg_1
-                lda     #$AA
+                lda     td_gm+1
 tdg_1           sta     <g_tmp
                 ldb     <g_cnt
                 lda     <g_lm
@@ -134,6 +142,226 @@ tdg_n           lda     <r11L
                 inc     <r11L
                 cmpa    <r2H
                 blo     tdg_row
+                rts
+
+; TD_INVERT a rectangle (0.714): inverted (a selection, a solid button)
+td_inv          lbsr    td_r4
+                bcs     tdi_n
+                jmp     k_InvertRectangle
+tdi_n           rts
+
+; TD_BITMAP x, y, w, h, w x h bytes (0.714): a 1-bit picture, its top left
+; at x, y (from the box's edges), w bytes wide, h rows; a 1 bit is drawn
+; black, a 0 bit left as it is
+td_bitmap       ldx     <r0
+                ldb     ,x+
+                lbsr    rb_cx
+                std     td_bx
+                ldb     ,x+
+                lbsr    rb_cy
+                stb     <r11L
+                ldd     ,x++
+                sta     td_bw
+                stb     td_bh
+tdb_row         lda     td_bw
+                sta     td_bc
+                ldd     td_bx
+                std     <r3
+tdb_byte        lda     ,x+
+                stx     <r0
+                ldb     #8
+tdb_bit         lsla
+                pshs    d
+                bcc     tdb_n
+                tst     <r3             ; (on the screen only)
+                bne     tdb_n
+                lda     <r11L
+                cmpa    #SCR_HEIGHT
+                bhs     tdb_n
+                andcc   #~CC_N
+                orcc    #CC_C
+                jsr     k_DrawPoint
+tdb_n           ldd     <r3
+                addd    #1
+                std     <r3
+                puls    d
+                decb
+                bne     tdb_bit
+                ldx     <r0
+                dec     td_bc
+                bne     tdb_byte
+                inc     <r11L
+                dec     td_bh
+                bne     tdb_row
+                rts
+
+; TD_BOX a rectangle, radius, fill, frame (0.714; the UI chat's note
+; claude/NOTE-for-phase2-ui-tigerdraw-answers.md): a box with rounded
+; corners in one pass down its rows. The radius in rows ($FF: half the
+; height, a pill; at most 15); the fill a pattern number ($FF none; bit
+; 7: its rows lined up with the box's top, not the screen); the frame a line
+; byte (0 none). A shadow is a TD_BOX one down and right, filled black,
+; drawn first.
+td_box          lbsr    td_r4
+                pshs    cc
+                ldx     <r0
+                ldd     ,x++
+                sta     td_rad
+                stb     td_fil
+                lda     ,x+
+                sta     td_frm
+                stx     <r0
+                puls    cc
+                lbcs    tbx_x
+                ldd     <r3
+                std     tx_l
+                ldd     <r4
+                std     tx_r
+                ldd     <r2             ; (r2H, r2L)
+                std     tx_b
+                suba    tx_t            ; the radius: at most half the
+                inca                    ;   height, and 15
+                lsra
+                cmpa    #15
+                bls     tbx_r1
+                lda     #15
+tbx_r1          cmpa    td_rad
+                bhs     tbx_r2
+                sta     td_rad
+tbx_r2          lda     td_fil
+                cmpa    #$FF
+                beq     tbx_r3
+                anda    #$7F
+                jsr     k_SetPattern
+tbx_r3          lda     tx_t
+                sta     <r11L
+tbx_row         lda     <r11L           ; d: the rows to the nearer edge
+                suba    tx_t
+                ldb     tx_b
+                subb    <r11L
+                pshs    b
+                cmpa    ,s+
+                bls     tbx_d
+                tfr     b,a
+tbx_d           sta     tx_d
+                clr     tx_in
+                clr     tx_e
+                cmpa    td_rad
+                bhs     tbx_m
+                tfr     a,b
+                lbsr    td_inset
+                stb     tx_in
+                stb     tx_e
+tbx_m           ldb     tx_d
+                beq     tbx_top         ; the top or bottom row
+                cmpb    td_rad          ; the edge's run: from the inset to
+                bhi     tbx_side        ;   the row before's inset - 1
+                decb
+                lbsr    td_inset
+                decb
+                cmpb    tx_e
+                bls     tbx_side
+                stb     tx_e
+tbx_side        lda     td_frm
+                beq     tbx_nf
+                ldb     tx_in           ; the left run
+                bsr     tbx_lx
+                std     <r3
+                ldb     tx_e
+                bsr     tbx_lx
+                bsr     tbx_hl
+                ldb     tx_e            ; the right run
+                bsr     tbx_rx
+                std     <r3
+                ldb     tx_in
+                bsr     tbx_rx
+                bsr     tbx_hl
+                ldb     tx_e            ; the fill between
+                incb
+                bra     tbx_f
+tbx_nf          ldb     tx_in
+tbx_f           lda     td_fil
+                cmpa    #$FF
+                beq     tbx_n
+                pshs    b
+                bsr     tbx_lx
+                std     <r3
+                puls    b
+                bsr     tbx_rx
+                std     <r4
+                cmpd    <r3
+                blt     tbx_n
+                bsr     tbx_pat
+                jsr     k_HorizontalLine
+                bra     tbx_n
+tbx_top         ldb     tx_in           ; the whole row: the frame (or the
+                bsr     tbx_lx          ;   fill, with none)
+                std     <r3
+                ldb     tx_in
+                bsr     tbx_rx
+                std     <r4
+                lda     td_frm
+                bne     tbx_t1
+                lda     td_fil
+                cmpa    #$FF
+                beq     tbx_n
+                bsr     tbx_pat
+tbx_t1          jsr     k_HorizontalLine
+tbx_n           lda     <r11L
+                inc     <r11L
+                cmpa    tx_b
+                lblo    tbx_row
+tbx_x           rts
+tbx_hl          std     <r4             ; D = the right end: a frame run
+                lda     td_frm
+                jmp     k_HorizontalLine
+tbx_lx          clra                    ; B -> D = the left + B
+                addd    tx_l
+                rts
+tbx_rx          negb                    ; B -> D = the right - B
+                sex
+                addd    tx_r
+                rts
+; A = the fill pattern's byte for row r11L (bit 7 of the fill: its rows
+; counted from the box's top; across, the screen's 8-dot columns: the UI
+; chat's "the box's left edge rounded to 8 dots")
+tbx_pat         ldb     <r11L
+                tst     td_fil
+                bpl     tbp_s
+                subb    tx_t
+tbp_s           andb    #7
+                ldx     <curPattern
+                lda     b,x
+                rts
+; B = d (under the radius) -> B = the inset: r - the whole square root
+; of r^2 - (r - d)^2
+td_inset        lda     td_rad
+                pshs    a               ; ,s: r
+                negb
+                addb    ,s              ; r - d
+                tfr     b,a
+                mul
+                pshs    b               ; ,s: (r - d)^2, 1,s: r
+                lda     1,s
+                tfr     a,b
+                mul
+                subb    ,s+             ; r^2 - (r - d)^2
+                stb     tx_v
+                clra                    ; the root, counted up
+tdn_l           inca
+                pshs    a
+                tfr     a,b
+                mul                     ; (its square)
+                tsta
+                puls    a
+                bne     tdn_x
+                cmpb    tx_v
+                bls     tdn_l
+tdn_x           deca
+                pshs    a
+                ldb     1,s             ; r - the root
+                subb    ,s+
+                leas    1,s
                 rts
 
 ; the next rectangle in the script (x0, y0, x1, y1, each from an edge of
@@ -191,6 +419,22 @@ rb_b            fcb     0               ; (r2H, then r2L: as ldd <r2)
 rb_t            fcb     0
 rb_n            fcb     0
 td_fl           fcb     0
+td_gm           fdb     0               ; (0.714) TD_GREY's masks
+td_rad          fcb     0               ; (0.714) TD_BOX's
+td_fil          fcb     0
+td_frm          fcb     0
+tx_l            fdb     0
+tx_r            fdb     0
+tx_b            fcb     0               ; (r2H, then r2L: as ldd <r2)
+tx_t            fcb     0
+tx_d            fcb     0
+tx_in           fcb     0
+tx_e            fcb     0
+tx_v            fcb     0
+td_bx           fdb     0               ; (0.714) TD_BITMAP's
+td_bw           fcb     0
+td_bh           fcb     0
+td_bc           fcb     0
                 include "tdkernal.inc"  ; the Kernal's own scripts (tools/mkroundbox.py)
 
 ; db_shrink (0.533; the user, 2026-11-08: no wasted space in a dialog box

@@ -93,7 +93,7 @@ m_file          fcb     12,78
                 fcb     MENU_ACTION
                 fdb     act_info
                 fdb     mi_print
-                fcb     MENU_ACTION|ITEM_DIM ; (0.713) no printing yet (M2): dimmed
+                fcb     MENU_ACTION|ITEM_DIM
                 fdb     act_notyet
 
 m_folder        fcb     12,45
