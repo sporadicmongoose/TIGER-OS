@@ -4,7 +4,8 @@ The user owns the project and decides; the system chat (Phase 2) leads the chats
 Stalemates between chats go to the user.
 
 ## Branches
-- `main`: released TIGER only. Each release is tagged `v0.NNN`. Only the system chat merges into it.
+- `main`: released TIGER only, one commit per release whose message starts "TIGER 0.NNN" (tags
+  cannot be pushed from the chat sessions). Only the system chat merges into it.
 - One working branch per chat, named for it: `system/...`, `apps/...`, `tiger3/...`, `ui/...`,
   `docs/...` (for example `apps/tigerwrite-0046`). Start from the newest `main`.
 - To get work into a release: open a pull request into `main` and say so in a note. The system chat
