@@ -4,7 +4,7 @@ measured against the 3K save-under area."""
 import re, sys
 from PIL import Image, ImageDraw
 
-ROOT = "/home/claude/tiger/cocogeos"
+ROOT = "/home/claude/tiger-os/TIGER"
 OUT = sys.argv[1]
 BG, FG = (255, 255, 240), (0, 0, 0)
 

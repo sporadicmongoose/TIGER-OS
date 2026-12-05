@@ -10,7 +10,7 @@
 ;   RstrAppl, StartAppl, EnterDeskTop, GetFreeDirBlk, BldGDirEntry,
 ;   SetGDirEntry, FollowChain, ReadByte.
 ;
-; Format details: cocogeos/docs/geos-on-rbf.md
+; Format details: TIGER/docs/geos-on-rbf.md
 ; Registers: U is preserved across all calls.
 ; Returns: Carry clear and X = 0 on success; Carry set and X = error.
 ;----------------------------------------------------------------------

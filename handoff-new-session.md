@@ -10,11 +10,11 @@ compatibility is for *data* only, never applications. No 6502 GEOS binary will e
 ## Where everything is
 Everything is local, in `/home/stormdog/bin/claude/TIGER`. The cloud workspace the earlier sessions used is
 gone and nothing needs extracting; the two `tiger-*-2026-10-29.tar.gz` archives are the historical drop and
-are already unpacked into `cocogeos/` and `refs/`.
+are already unpacked into `TIGER/` and `refs/`.
 
 | Path | What |
 | --- | --- |
-| `cocogeos/` | the source tree: Makefile, boot/, kernal/, include/, fonts/, tools/, build/coco2/ |
+| `TIGER/` | the source tree: Makefile, boot/, kernal/, include/, fonts/, tools/, build/coco2/ |
 | `CoCo-GEOS-Design-Document.md` | the specification |
 | `phase2-start-here.md` | the working brief — read after this file |
 | `coco-geos-progress.md` | long reference notes |
@@ -28,7 +28,7 @@ The system `lwasm` is 4.24 and produces a Kernal three bytes larger, which shift
 Builds must point at the 4.13 binary:
 
 ```sh
-cd cocogeos
+cd TIGER
 make      LWASM=/home/stormdog/bin/claude/TIGER/lwtools-4.13/bin/lwasm
 make test LWASM=/home/stormdog/bin/claude/TIGER/lwtools-4.13/bin/lwasm
 ```
@@ -38,7 +38,7 @@ matches the one delivered on 2026-10-29 — the Kernal has grown a great deal si
 `Lwtools 4.13.src.tar`; rebuild with `make CC="gcc -fcommon"`. Also needed: Python 3 with Pillow (numpy for
 some checks). A full `make test` takes under a minute (2026-10-31: the assembler now runs with `--pragma=forwardrefmax`, which took a clean Kernal build from 4+ minutes to 0.3 s for 21 bytes; lwasm was spending the time re-simplifying a chain of unresolved forward-reference sizes in pass 1).
 
-On the user's machine: XRoar (`cocogeos/tools/launch/run-tiger.sh`), MAME, VICE x64.
+On the user's machine: XRoar (`TIGER/tools/launch/run-tiger.sh`), MAME, VICE x64.
 
 ## Testing
 Eight suites, all green, run in dependency order by `make test`:

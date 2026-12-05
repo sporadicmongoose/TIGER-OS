@@ -1,4 +1,4 @@
-cocogeos/build/
+TIGER/build/
 *.pyc
 __pycache__/
 refs/mist64_geos/
