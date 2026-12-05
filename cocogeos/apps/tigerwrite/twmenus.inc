@@ -79,9 +79,9 @@ m_options       fcb     12,89
                 fdb     mi_change
                 fcb     MENU_ACTION
                 fdb     gw_change
-                fdb     mi_hidepic
+                fdb     mi_marks
                 fcb     MENU_ACTION
-                fdb     gw_notyet
+                fdb     gw_marks
                 fdb     mi_wide
                 fcb     MENU_ACTION
                 fdb     gw_notyet
@@ -181,7 +181,7 @@ mi_search        fcc     "search"
 mi_change        fcc     "change"
                 fcb     9,128,$52
                 fcb     0
-mi_hidepic       fcc     "hide pictures"
+mi_marks         fcc     " show marks"
                 fcb     0
 mi_wide          fcc     "make full page wide"
                 fcb     0
@@ -225,6 +225,18 @@ mi_under         fcc     "underline"
 
 ; CLEAR+key shortcuts: the key's code + $80, then its action
 gw_keys
+                fcb     $80+KEY_UP      ; (0.045) CLEAR+arrows: the page's
+                fdb     ed_pgtop        ;   start and end, the line's
+                fcb     $80+KEY_DOWN
+                fdb     ed_pgend
+                fcb     $80+KEY_LEFT
+                fdb     ed_lnbeg
+                fcb     $80+KEY_RIGHT
+                fdb     ed_lnend
+                fcb     $ED             ; CLEAR+M: select by keys
+                fdb     ed_kmark
+                fcb     $E9             ; CLEAR+I: insert or overstrike
+                fdb     ed_ovtog
                 fcb     $EE
                 fdb     gw_new
                 fcb     $EF

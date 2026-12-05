@@ -146,7 +146,7 @@ s_ab1           fcb     BOLDON
 s_ab2           fcc     "for TIGER "
                 VER_TIGER
                 fcb     0
-s_ab3           fcn     "Written anew for the CoCo."
+s_ab3           fcn     "For the Color Computer."
 
 
 o_gw_new          jsr     GotoFirstMenu
