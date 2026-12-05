@@ -57,7 +57,7 @@ The page costs 256 bytes of the pool. TigerWRITE still opens on a stock
 ```
         ldx     thmPtr
         beq     use_default     ; no theme: your own default
-        lda     TH_DIM,x
+        lda     TH_BARH,x
 ```
 
 Never write the record. A program that wants its own look draws its own.
