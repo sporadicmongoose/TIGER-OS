@@ -98,6 +98,21 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.711 (Kernal 0.993, TigerWRITE 0.046)
+
+- **TigerWRITE 0.046** (the Applications chat's pull request #1, the first through GitHub):
+  options > show marks (a pilcrow at each paragraph's end, a bar for each tab; not saved or
+  printed); the 0.045 keys back (CLEAR+arrows, CLEAR+M to select by keys, CLEAR+I for insert or
+  overstrike: their table entries were lost in the 0.710 merge); the about box "For the Color
+  Computer.".
+- **A programs: an interrupt on the dispatcher's first instruction** (vmatask.asm irqh). The SWI2
+  stub switches to task 0 and jumps to the dispatcher, which then clears a_in1 ("the program is
+  running"); an IRQ between the two saw a_in1 set and a PC above $2000, took it for the program,
+  and returned into task 1 at the dispatcher's address: a crash. Since 0.706; seen when 0.046's
+  bigger files moved the test disk's layout and so the timing (VM Test's A-program step on a
+  MOOH). The handler now treats that one address as task 0.
+- Source on GitHub (sporaticmongoose/TIGER-OS), team rules in docs/CONTRIBUTING.md.
+
 ## 0.710 (Kernal 0.993, TigerWRITE 0.045)
 
 - **The Applications chat's work merged** (tiger-apps-on-0707-files.tar.gz from Drive): TigerWRITE

@@ -5,7 +5,7 @@
 ; Criteria for the major steps: docs/roadmap-1.0.md.
 ;----------------------------------------------------------------------
 VER_TIGER       macro
-                fcc     "0.710"
+                fcc     "0.711"
                 endm
 VER_KERNAL      macro
                 fcc     "0.993"
