@@ -27,7 +27,7 @@ MENUS = [
                       ("paste", "paste", "v", "gw_paste")]),
     ("options", "options", [("search", "search", "f", "gw_find"),
                             ("change", "change", "r", "gw_change"),
-                            ("hidepic", "hide pictures", None, NY),
+                            ("marks", " show marks", None, "gw_marks"),   # (0.046)
                             ("wide", "make full page wide", None, NY),
                             # (0.010) the views: draft, the system font; 64
                             # columns, TIGER 4 (Telewriter-64's way)
@@ -95,6 +95,13 @@ for lab, title, items in MENUS:
             out.append("                fcb     9,128,$%02X" % ord(s.upper()))
         out.append("                fcb     0")
 out += ["", "; CLEAR+key shortcuts: the key's code + $80, then its action", "gw_keys"]
+# (0.045, DeskMate's Text Editor's way) keys with no menu item: CLEAR+arrows
+# to the page's and the line's start and end, CLEAR+M to select by keys,
+# CLEAR+I insert or overstrike
+for code, act in (("$80+KEY_UP", "ed_pgtop"), ("$80+KEY_DOWN", "ed_pgend"),
+                  ("$80+KEY_LEFT", "ed_lnbeg"), ("$80+KEY_RIGHT", "ed_lnend"),
+                  ("$ED", "ed_kmark"), ("$E9", "ed_ovtog")):
+    out += ["                fcb     %s" % code, "                fdb     %s" % act]
 for s, act in keys:
     if s in "1234":     # (0.036) CLEAR+1..4 are the function keys F1..F4
         out += ["                fcb     KEY_F%s" % s, "                fdb     %s" % act]

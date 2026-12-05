@@ -1627,7 +1627,7 @@ gpg_x           rts
 SW_H            equ     0               ; the sliding text's record (VM
 SW_POS          equ     3               ;   Manager, 0.689): handle, position
 SWT             equ     9+3*64          ; the pages' lengths (61 x 2) after it
-OV_MAX          equ     768
+OV_MAX          equ     1024            ; (0.047: was 768)
                 ifndef  OVL
 OVL             equ     1
                 endc
