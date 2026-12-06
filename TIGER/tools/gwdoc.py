@@ -122,6 +122,18 @@ def flowtest2():
     return bytes(h), {0: p1, 1: p2}
 
 
+def flowtest3():
+    """(TigerWRITE 0.049, the cut carried down) three pages, the first two full
+    and ended without a page break: lines typed on page 1 push lines on to
+    page 2, and page 2's overflow on to page 3"""
+    def page(a, b):
+        return ruler() + font(CAL12) + b"".join(b"Line %d\r" % n for n in range(a, b)) + bytes([0])
+    h = bytearray(256)
+    h[0x89:0x8B] = w(1)
+    h[0x90:0x92] = w(752)
+    return bytes(h), {0: page(1, 50), 1: page(50, 99), 2: page(99, 111)}
+
+
 def geos_file(name="Sample Letter", maker=None):
     import geosfonts
     h, recs = (maker or sample)()

@@ -1593,7 +1593,21 @@ gw_turn         cmpa    #61
                 inc     gw_dirty,pcr
                 lbsr    gw_flush
                 lbsr    sw_turn
-gtn_j
+gtn_j           tst     sw_fl,pcr       ; (0.049) text flowed on to the next
+                beq     gtn_k           ;   page: it is cut in turn, and so
+                clr     sw_fl,pcr       ;   on down the pages, before the
+                lda     gw_page,pcr     ;   page wanted is shown
+                inca
+                cmpa    usedRecords
+                bhs     gtn_k
+                sta     gw_page,pcr
+                lbsr    gw_load
+                beq     gtn_k
+                inc     gw_dirty,pcr
+                lbsr    gw_flush
+                lbsr    sw_turn
+                bra     gtn_j
+gtn_k
                 lda     ,s
                 lbsr    gw_load
                 puls    a
@@ -1644,7 +1658,7 @@ gpg_x           rts
 SW_H            equ     0               ; the sliding text's record (VM
 SW_POS          equ     3               ;   Manager, 0.689): handle, position
 SWT             equ     9+3*64          ; the pages' lengths (61 x 2) after it
-OV_MAX          equ     1024            ; (0.047: was 768)
+OV_MAX          equ     768             ; (0.049: 1024 in 0.047-0.048)
                 ifndef  OVL
 OVL             equ     1
                 endc
@@ -1730,6 +1744,10 @@ ov_area         equ     *
                 lbra    o_lnend
                 lbra    o_sw_join       ; (0.047)
                 include "ovl.asm"
+                endc
+                ifeq    OVL-13          ; (0.049) repagination's cut
+                lbra    o_rp_cut
+                include "ovm.asm"
                 endc
 ov_end          equ     *
                 ifgt    OV_MAX-(ov_end-ov_area)

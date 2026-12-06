@@ -23,9 +23,10 @@ OV_I            equ     9               ; save as.. (0.041)
 OV_J            equ     10              ; search (0.043)
 OV_K            equ     11              ; change (0.043)
 OV_L            equ     12              ; the pages in memory (0.044)
+OV_M            equ     13              ; repagination's cut (0.049)
 
 gw_start        ldd     #OV_A*256+0
-                lbra    ov_go
+                bra     ov_go
 gw_fresh        ldd     #OV_A*256+3
                 bra     ov_go
 gw_new          ldd     #OV_A*256+6
@@ -50,8 +51,6 @@ gw_flush        tst     gw_dirty,pcr    ; (0.038: a changed page repaginated
                 beq     ovg_r           ;   before it is written)
                 lbsr    gw_repag
                 ldd     #OV_B*256+15
-                bra     ov_go
-gw_repag        ldd     #OV_H*256+0
                 bra     ov_go
 sel_off         tst     ed_sel,pcr      ; (nothing to do: no overlay read)
                 beq     ovg_r

@@ -467,7 +467,7 @@ ed_ovr          fcb     0               ; 1: overstrike
 ; arrows then making it longer or shorter; any other key ends it (a
 ; character then takes the selection's place, as after a drag)
 ed_kmark        tst     gw_isopen,pcr
-                lbeq    enx
+                beq     enx
                 lbsr    sel_off
                 lda     ed_km,pcr
                 eora    #1
@@ -579,29 +579,27 @@ gw_stat         tst     gw_isopen,pcr
                 tst     gw_cs,pcr       ; (the cursor placed)
                 lbeq    sbr_x
                 ldx     gw_cls,pcr      ; the column: the characters from
-                ldd     #0              ;   the line's start, codes skipped
+                ldy     #0              ;   the line's start, codes skipped
 sbr_c           cmpx    gw_cur,pcr
                 bhs     sbr_cd
-                pshs    d
                 lda     ,x
                 cmpa    #$11            ; (a ruler: 27 bytes, a picture 5, a
                 bne     sbr_c1          ;   font 4)
                 leax    27,x
-                bra     sbr_c3
+                bra     sbr_c
 sbr_c1          cmpa    #$10
                 bne     sbr_c2
                 leax    5,x
-                bra     sbr_c3
+                bra     sbr_c
 sbr_c2          cmpa    #$17
                 bne     sbr_c4
                 leax    4,x
-sbr_c3          puls    d
                 bra     sbr_c
 sbr_c4          leax    1,x
-                puls    d
-                addd    #1
+                leay    1,y
                 bra     sbr_c
-sbr_cd          addd    #1
+sbr_cd          tfr     y,d
+                addd    #1
                 std     sbr_col,pcr
                 lda     gw_page,pcr
                 ldb     gw_cln,pcr
@@ -668,12 +666,26 @@ sbr_num         std     <r0
                 lda     #$C0            ; (left-justified, no leading zeros)
                 jmp     PutDecimal
 sbr_pl          fdb     $FFFF
+; (0.049) repagination's cut, from overlay H to overlay M
+rp_s            fdb     0
+rp_rulp         fdb     0
+rp_fid          fdb     0
+rp_fst          fcb     0
+sw_fl           fcb     0               ; text flowed on: the next page cut too
 gw_cls          fdb     0               ; the cursor line's start (twpage)
 sbr_oc          fdb     0
 sbr_col         fdb     0
 sbr_pg          fcn     "Page "
-sbr_ln          fcn     "   Line "
-sbr_cl          fcn     "   Column "
+sbr_ln          fcn     "  Line "
+sbr_cl          fcn     "  Col "
+
+; (0.049, here in the tail for the resident part's room)
+gw_repag        ldd     #OV_H*256+0     ; (0.049: H measures; a cut wanted,
+                lbsr    ov_go           ;   M makes it)
+                bcs     grp_x
+                ldd     #OV_M*256+0
+                lbra    ov_go
+grp_x           rts
 
 ; A = a key, a document open: the arrows, the delete key, a character
 ed_key          tst     ed_km,pcr       ; (0.045) selecting by keys: an
@@ -745,7 +757,7 @@ ek_2            cmpa    #KEY_UP
                 suba    #AR_TOP
                 bne     eu_1
                 tst     gw_top,pcr      ; on the first line on show: the
-                lbeq    ek_x            ;   window a line up (0.032: the
+                beq     ek_x            ;   window a line up (0.032: the
                 lbsr    ed_uncaret      ;   screen moved down a line, the
                 bcs     eu_o            ;   line above drawn alone)
                 lbsr    gw_scrup
@@ -832,7 +844,7 @@ ei_r            lbsr    ed_eot
 ei_rp           clr     ed_gt,pcr
                 lbsr    gw_repag        ; (0.038: full - the page repaginated,
                 puls    a               ;   what is below the cut on a new
-                lbcc    ed_ins          ;   page, the cursor with it if it
+                bcc     ed_ins          ;   page, the cursor with it if it
                 bra     ei_done         ;   was there; then again)
 ei_m            clr     ed_gt,pcr
                 lda     ,x              ; from the end code down to the
