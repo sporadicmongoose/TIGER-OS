@@ -132,6 +132,23 @@ $(BUILD)/tiger.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $(
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal720.img --notes 64 $(DSKFILES) $(TWAPP) $@
 
+# (0.715; the user, 2026-12-05) the 720K set split in two: the TIGER OS disk
+# (the system, its accessories, panels and drivers; it boots) and the
+# Applications disk (the programs; not bootable: started from the deskTop
+# with the OS disk in another drive, as the Productivity disk is; the OS
+# disk comes set for two 720K drives, A and B). The
+# system chat makes both (the user: it is in charge of the application disks
+# too). Zork (the Z-machine) waits for a story file; the DAF Player is a test.
+APPSET := $(TWAPP) --app TigerBASIC=$(BUILD)/tigerbasic.mod --app Solitaire=$(BUILD)/solitaire.mod \
+	--app Commander=$(BUILD)/commander.mod --app TigerPAINT=$(BUILD)/tigerpaint.mod
+$(BUILD)/tigeros.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal720.img --name "TIGER OS" --drives 2,0x0F,0,0 --notes 64 $(DSKFILES) $@
+$(BUILD)/applications.dsk: $(BUILD)/boot.bin $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) tools/gwdoc.py \
+		$(BUILD)/tigerbasic.mod $(BUILD)/solitaire.mod $(BUILD)/commander.mod $(BUILD)/tigerpaint.mod tools/mkdsk.py tools/mkrbf.py
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
+		--name Applications --runtime --swap -1 $(APPSET) $@
+
 # (0.614; the user, 2026-11-14: "the test files (like VM Test) are not to
 # place on distributed disks, but you can put them on their own test DSK")
 # the test disk: the 720K set and the test programs, VM Test (virtual memory,

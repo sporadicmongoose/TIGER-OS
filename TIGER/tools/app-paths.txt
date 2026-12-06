@@ -39,3 +39,4 @@ tools/test_tbvar.py
 tools/twmenus.py
 tools/twov.py
 tools/twovl.py
+tools/gwdoc.py

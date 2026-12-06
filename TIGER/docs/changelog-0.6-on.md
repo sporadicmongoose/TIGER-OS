@@ -98,6 +98,32 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.715 (Kernal 0.995, TigerWRITE 0.049)
+
+- **TigerWRITE 0.047-0.049**, the Applications chat's pull requests #2-#4, merged as they are:
+  - **The sliding window:** text flows into the next page and back up on a MOOH, a Color Computer 3
+    or with a hard drive's swap.
+  - **Repagination fixed:** it no longer stops after a page's first line.
+  - **A status bar** at the window's foot (Page, Line, Col).
+  - **Repagination split in two:** overlay M is new, and TigerWRITE is back to 54 pages.
+  - **No doubled headers.**
+
+  tools/gwdoc.py is now listed as the Applications chat's (tools/app-paths.txt).
+- **The 720K set split in two** (the user, 2026-12-05). The system chat now also makes the
+  application disks.
+  - **TIGER OS** (`tigeros.dsk`, 720K, it boots): the system, accessories, panels, drivers and
+    wallpapers. It comes set for two 720K drives, A and B.
+  - **Applications** (`applications.dsk`, 720K, not bootable): TigerWRITE (with its overlays and
+    Sample Letter), TigerBASIC, Solitaire, Commander and TigerPAINT. Zork waits for a story file;
+    the DAF Player stays a test.
+  - The old in-house disk keeps its build name, `tigerapps.dsk`; tiger.dsk is kept for the tests.
+- **Checked in XRoar** (a stock 64K Color Computer 2):
+  - TIGER OS in drive A, Applications in drive B;
+  - the deskTop, then drive B opened;
+  - Sample Letter double-clicked: TigerWRITE 0.049 starts from drive B, finds its overlays there
+    and shows the letter with its new status bar;
+  - `make tests`.
+
 ## 0.714 (Kernal 0.995, TigerWRITE 0.046)
 
 TigerDraw gets the commands the UI chat asked for (claude/NOTE-for-phase2-ui-tigerdraw-answers.md,
