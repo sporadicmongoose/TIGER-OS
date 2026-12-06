@@ -133,8 +133,8 @@ logo_tiger
 s_ab1           fcb     BOLDON
                 fcc     "TIGER"
                 fcb     PLAINTEXT
-                fcc     " LEVEL I "     ; (the user, 2026-11-02: no GS-09 tag;
-                VER_TIGER
+                fcc     " "             ; (the user, 2026-11-02: no GS-09 tag;
+                VER_TIGER                       ;   2026-11-18 and 2026-12-06: no "Level I")
                 fcb     0
                                         ;   2026-11-03: the version, docs/roadmap-1.0.md)
 s_ab2           fcn     "TRS-80 Interactive Graphical"

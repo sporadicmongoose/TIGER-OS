@@ -1,6 +1,6 @@
 # TIGER — to-do list for the hand-over
 
-State: TIGER 0.715, Kernal 0.995, TigerWRITE 0.049 (2026-12-06). Changes: `docs/changelog-0.6-on.md`.
+State: TIGER 0.716, Kernal 0.995, TigerWRITE 0.049 (2026-12-06). Changes: `docs/changelog-0.6-on.md`.
 Details: `handoff-new-session.md` in the project. Credit is limited, so work in small, tested steps.
 
 ## In order

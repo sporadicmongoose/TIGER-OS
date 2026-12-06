@@ -98,6 +98,12 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.716 (Kernal 0.995, TigerWRITE 0.049)
+
+- **TIGER Info no longer says "Level I"** (the user, 2026-12-06). The box reads "TIGER 0.716". The
+  "Level" names were dropped on 2026-11-18, and this label was missed. The Kernal's built-in test
+  box (kernal/gtest.asm) had the same tag and lost it too. Checked in XRoar (geos > TIGER info).
+
 ## 0.715 (Kernal 0.995, TigerWRITE 0.049)
 
 - **TigerWRITE 0.047-0.049**, the Applications chat's pull requests #2-#4, merged as they are:
