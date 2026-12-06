@@ -940,7 +940,10 @@ gtk_a           tst     gw_pdr,pcr      ; (0.027) the page-box mark held: it
                 lbsr    gw_pbox
                 puls    x
                 stx     gw_xo,pcr
-gtk_c           lda     minutes
+gtk_c           tst     tw_isout,pcr    ; (0.048: the status bar, while the
+                bne     gtk_s           ;   code it is in is here)
+                lbsr    gw_stat
+gtk_s           lda     minutes
                 cmpa    gw_min,pcr
                 beq     gtk_x
                 lda     ui_desc         ; (0.032: only with the UI Library in:

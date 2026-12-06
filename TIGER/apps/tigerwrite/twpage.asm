@@ -14,8 +14,12 @@
 ; the document's own fonts and styles (the fonts: gf_use, below).
 ;----------------------------------------------------------------------
 AR_TOP          equ     PG_TOP+RL_H+CT_H+2 ; the text's first row (0.016: a row
-AR_BOT          equ     188             ;   clear of the line above, and of
-                                        ;   the frame below - the user)
+AR_BOT          equ     177             ;   clear of the line above, and of
+                                        ;   the frame below - the user;
+                                        ;   0.048: 188 before the status bar)
+ST_LN           equ     179             ; (0.048) the status bar: its line,
+ST_Y            equ     180             ;   its rows (the user, 2026-12-05:
+ST_B            equ     188             ;   "a new status bar at the bottom")
 
 ; (0.022, the user: only what changed drawn again. gw_nd set: nothing is
 ; drawn - the pass finds the cursor, or the place of a click. gw_rfrom not
@@ -99,6 +103,8 @@ rl_c1           lda     gw_aln,pcr      ; (0.028: the boxes show the
                 sta     gw_clead,pcr
                 lda     gw_line,pcr
                 sta     gw_cln,pcr
+                ldx     gw_ls,pcr       ; (0.048: its start, for the status
+                stx     gw_cls,pcr      ;   bar's column)
                 lda     #1
                 sta     gw_clf,pcr
 rl_c0           lda     gw_line,pcr     ; above the window: not drawn
@@ -575,6 +581,8 @@ glr_c           lda     gw_aln,pcr
                 sta     gw_clead,pcr
                 lda     gw_line,pcr
                 sta     gw_cln,pcr
+                ldx     gw_ls,pcr       ; (0.048: its start, for the status
+                stx     gw_cls,pcr      ;   bar's column)
                 lda     #1
                 sta     gw_clf,pcr
                 lbsr    ed_snap

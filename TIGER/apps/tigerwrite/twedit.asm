@@ -570,6 +570,111 @@ plm_x           rts
 plm_k           fcb     0
 plm_s           fdb     0
 
+
+; (0.048) the status bar at the window's foot (the user, 2026-12-05): the
+; page, the cursor's line on it and its column, in TIGER 4; drawn again
+; only when one of them changed (from gw_tick, so after keys and clicks)
+gw_stat         tst     gw_isopen,pcr
+                lbeq    sbr_x
+                tst     gw_cs,pcr       ; (the cursor placed)
+                lbeq    sbr_x
+                ldx     gw_cls,pcr      ; the column: the characters from
+                ldd     #0              ;   the line's start, codes skipped
+sbr_c           cmpx    gw_cur,pcr
+                bhs     sbr_cd
+                pshs    d
+                lda     ,x
+                cmpa    #$11            ; (a ruler: 27 bytes, a picture 5, a
+                bne     sbr_c1          ;   font 4)
+                leax    27,x
+                bra     sbr_c3
+sbr_c1          cmpa    #$10
+                bne     sbr_c2
+                leax    5,x
+                bra     sbr_c3
+sbr_c2          cmpa    #$17
+                bne     sbr_c4
+                leax    4,x
+sbr_c3          puls    d
+                bra     sbr_c
+sbr_c4          leax    1,x
+                puls    d
+                addd    #1
+                bra     sbr_c
+sbr_cd          addd    #1
+                std     sbr_col,pcr
+                lda     gw_page,pcr
+                ldb     gw_cln,pcr
+                cmpd    sbr_pl,pcr
+                bne     sbr_d
+                ldd     sbr_col,pcr
+                cmpd    sbr_oc,pcr
+                beq     sbr_x
+sbr_d           lda     gw_page,pcr
+                ldb     gw_cln,pcr
+                std     sbr_pl,pcr
+                ldd     sbr_col,pcr
+                std     sbr_oc,pcr
+                lbsr    sbr_frame
+                leax    tiger4_rec,pcr
+                stx     <r0
+                jsr     LoadCharSet
+                ldd     #6
+                std     <r11
+                leax    sbr_pg,pcr
+                lbsr    sbr_str
+                ldb     sbr_pl,pcr
+                clra
+                addd    #1
+                lbsr    sbr_num
+                leax    sbr_ln,pcr
+                lbsr    sbr_str
+                ldb     sbr_pl+1,pcr
+                clra
+                addd    #1
+                lbsr    sbr_num
+                leax    sbr_cl,pcr
+                lbsr    sbr_str
+                ldd     sbr_col,pcr
+                lbsr    sbr_num
+                jsr     UseSystemFont
+sbr_x           rts
+; the bar: its line and its rows cleared
+sbr_frame       lda     #1
+                jsr     SetPattern
+                lda     #ST_LN
+                ldb     #ST_LN
+                bsr     sbr_rect
+                clra
+                jsr     SetPattern
+                lda     #ST_Y
+                ldb     #ST_B
+sbr_rect        std     <r2
+                ldd     #1
+                std     <r3
+                ldd     gw_wr,pcr
+                subd    #2
+                std     <r4
+                jmp     Rectangle
+; X a string put at the pen (r11; D = its x when called from the start)
+sbr_str         stx     <r0
+                lda     #ST_B-1
+                sta     <r1H
+                jmp     PutString
+; D a number at the pen
+sbr_num         std     <r0
+                lda     #ST_B-1
+                sta     <r1H
+                lda     #$C0            ; (left-justified, no leading zeros)
+                jmp     PutDecimal
+sbr_pl          fdb     $FFFF
+gw_cls          fdb     0               ; the cursor line's start (twpage)
+sbr_oc          fdb     0
+sbr_col         fdb     0
+sbr_pg          fcn     "Page "
+sbr_ln          fcn     "   Line "
+sbr_cl          fcn     "   Column "
+
 ; A = a key, a document open: the arrows, the delete key, a character
 ed_key          tst     ed_km,pcr       ; (0.045) selecting by keys: an
                 beq     ekm_n           ;   arrow moves the selection's end

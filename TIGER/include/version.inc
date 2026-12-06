@@ -15,5 +15,5 @@ VER_KERNAL      macro
 ; OS, so its disks carry this number, not TIGER's). Each change to it adds
 ; 0.001; it does not move TIGER's number.
 VER_TWRITE      macro
-                fcc     "0.047"
+                fcc     "0.048"
                 endm
