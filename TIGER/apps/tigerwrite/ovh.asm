@@ -66,7 +66,7 @@ rp_2            ldd     gw_fid,pcr      ; the font in force at its start
                 ldd     gw_pe,pcr       ; past the bytes a page may hold?
                 subd    gw_buf,pcr
                 cmpd    #RP_MAX
-                bhi     rp_cut
+                bhi     rp_want
 rp_3            lda     gw_asc,pcr      ; its rows
                 adda    gw_dsc,pcr
                 adda    gw_lead,pcr
@@ -78,7 +78,7 @@ rp_3            lda     gw_asc,pcr      ; its rows
                 cmpx    rp_first,pcr
                 beq     rp_4
                 cmpd    rp_h,pcr        ; below the page's foot?
-                bhi     rp_cut
+                bhi     rp_want
 rp_4            lda     gw_pcr,pcr
                 sta     gw_pf,pcr
                 ldx     gw_pe,pcr
@@ -95,257 +95,23 @@ rp_vl           tst     f_vlir_open
                 bne     rpv_x
                 clr     gw_vl,pcr
 rpv_x           rts
-; cut at gw_ls (S): the page above it written, the rest a new page
-rp_cut          jsr     UseSystemFont
+; (0.049) a cut wanted at gw_ls: its place, its ruler and font kept for
+; overlay M, which cuts (twov.asm's gw_repag calls it next); carry clear
+rp_want         jsr     UseSystemFont
                 bsr     rp_vl
-                ldx     gw_ls,pcr
-                stx     rp_s,pcr
-                ldx     gw_rul,pcr      ; the ruler in force there kept
-                leau    rp_rul,pcr
-                ldb     #27
-rpc_r           lda     ,x+
-                sta     ,u+
-                decb
-                bne     rpc_r
-                lbsr    gf_drop         ; (File Tools' room; the file open)
-                ldx     #fn_desc        ; (0.038: and the idle Font Library
-                jsr     md_free         ;   and UI Library: they are read
-                ldx     #ui_desc        ;   again when next called; on a 64K
-                jsr     md_free         ;   CoCo 2 a long page leaves no room)
-                lbsr    gw_reopen
-                lbcs    rp_no
-                lbsr    ed_eot          ; the page's end code
-                stx     rp_e,pcr
-                lbsr    rp_flow         ; (0.047) into the next page, if the
-                lbcc    rpc_w           ;   pages are in memory
-                lda     gw_page,pcr     ; first the new page, after this one:
-                inca                    ;   the next (if there is one) moved
-                jsr     PointRecord     ;   up, an empty record in its place
-                lbcs    rp_no           ;   (TIGER 0.635's InsertRecord);
-                cmpx    #0              ;   nothing is cut until it is
-                bne     rpc_n           ;   written: no text can be lost
-                jsr     InsertRecord
-                lbcs    rp_no
-rpc_n
-                ldx     rp_s,pcr        ; its start: the 31 bytes before S
-                leax    -31,x           ;   kept, the ruler and the font put
-                leau    rp_sv,pcr       ;   there for the record's start
-                ldb     #31
-rpc_s           lda     ,x+
-                sta     ,u+
-                decb
-                bne     rpc_s
-                ldx     rp_s,pcr
-                leax    -31,x
-                leau    rp_rul,pcr
-                ldb     #27
-rpc_h           lda     ,u+
-                sta     ,x+
-                decb
-                bne     rpc_h
-                lda     #$17
-                sta     ,x+
-                ldd     rp_fid,pcr      ; (the font's number low byte first)
-                stb     ,x+
-                sta     ,x+
-                lda     rp_fst,pcr
-                sta     ,x+
-                ldx     rp_s,pcr
-                leax    -31,x
-                stx     <r7
-                ldd     rp_e,pcr
-                subd    rp_s,pcr
-                addd    #32
-                std     <r2
-                jsr     WriteRecord
-                pshs    cc
-                ldx     rp_s,pcr        ; the 31 bytes back
-                leax    -31,x
-                leau    rp_sv,pcr
-                ldb     #31
-rpc_b           lda     ,u+
-                sta     ,x+
-                decb
-                bne     rpc_b
-                puls    cc
-                lbcs    rp_no
-rpc_w           ldx     rp_s,pcr        ; then this page: to S
-                lda     ,x
-                sta     rp_b0,pcr
-                clr     ,x
-                lda     gw_page,pcr
-                jsr     PointRecord
-                bcs     rpc_f
-                ldx     gw_buf,pcr
-                stx     <r7
-                ldd     rp_s,pcr
-                subd    gw_buf,pcr
-                addd    #1
-                std     <r2
-                jsr     WriteRecord
-rpc_f           ldx     rp_s,pcr
-                lda     rp_b0,pcr
-                sta     ,x
-                lbcs    rp_no
-                jsr     UpdateRecordFile
-                tst     rp_fl,pcr       ; (0.047: flowed: this page put in
-                beq     rpc_ad          ;   the pages in memory at the turn,
-                lda     gw_page,pcr     ;   as a page written is)
-                inca
-                sta     sw_pend,pcr
-                bra     rpc_dn
-rpc_ad          lda     #1              ; (0.044: pages added: the pages in
-                sta     sw_need,pcr     ;   memory built again at the turn)
-rpc_dn
-                clr     gw_dirty,pcr    ; (written)
-                inc     gw_chg,pcr
-                clr     gl_n,pcr
-                clr     pc_n,pcr
-                clr     ed_qv,pcr
-                ldd     gw_cur,pcr      ; the cursor in what moved: it goes
-                cmpd    rp_s,pcr        ;   to the new page
-                bhs     rpc_m
-                ldx     rp_s,pcr        ; (else: this page ends at S)
-                clr     ,x
+                ldx     gw_ls,pcr       ; (a line that starts a paragraph
+                lda     -27,x           ;   with a ruler starts after it: the
+                cmpa    #$11            ;   cut goes before the ruler, which
+                bne     rpw_s           ;   then leads the next page instead
+                lda     -28,x           ;   of being left at this one's end)
+                cmpa    #$0D
+                bne     rpw_s
+                leax    -27,x
+rpw_s           stx     rp_s,pcr
+                ldx     gw_rul,pcr
+                stx     rp_rulp,pcr
                 andcc   #$FE
                 rts
-rpc_m           subd    rp_s,pcr
-                addd    #31
-                std     rp_s,pcr        ; (its place on the new page)
-                lda     gw_page,pcr
-                inca
-                sta     gw_page,pcr
-                lbsr    gw_load
-                ldd     rp_s,pcr
-                addd    gw_buf,pcr
-                tfr     d,x
-                lbsr    ed_norm
-                stx     gw_cur,pcr
-                clr     gw_top,pcr
-                lbsr    gw_show
-                andcc   #$FE
-                rts
-
-; (0.047, the sliding window's flow) the pages in memory and a page after
-; this one: what is cut off is put at the next page's start in the sliding
-; text, with the ruler and font in force before it (a mid-page ruler there
-; is geoWrite's own), and that page's record written from the sliding text
-; (WriteRecord, r7 = $FFFF); it is gone over in turn when it is next shown.
-; Carry set: not done (no pages in memory, the last page, or the next one
-; would pass RP_MAX), the new page put in as before.
-rp_flow         clr     rp_fl,pcr
-                tst     sw_on,pcr
-                lbeq    rpf_no
-                tst     sw_need,pcr
-                lbne    rpf_no
-                lda     gw_page,pcr
-                inca
-                cmpa    usedRecords
-                lbhs    rpf_no
-                cmpa    #61
-                lbhs    rpf_no
-                lbsr    sw_at           ; (D the next page's length)
-                std     rp_nl,pcr
-                ldx     rp_e,pcr        ; (a page break at the end: a page of
-                lda     -1,x            ;   its own, put in as before - the
-                cmpa    #$0C            ;   next page starts after a hard
-                lbeq    rpf_no          ;   break, so nothing flows into it)
-                ldd     rp_e,pcr        ; what moves: S to the end code,
-                subd    rp_s,pcr        ;   and 31 bytes of ruler and font
-                addd    #31
-                std     rp_ml,pcr
-                addd    rp_nl,pcr
-                cmpd    #RP_MAX
-                lbhi    rpf_no
-                ldx     rp_s,pcr        ; the ruler and font put before S,
-                leax    -31,x           ;   the 31 bytes there kept
-                leau    rp_sv,pcr
-                ldb     #31
-rpf_s           lda     ,x+
-                sta     ,u+
-                decb
-                bne     rpf_s
-                ldx     rp_s,pcr
-                leax    -31,x
-                leau    rp_rul,pcr
-                ldb     #27
-rpf_h           lda     ,u+
-                sta     ,x+
-                decb
-                bne     rpf_h
-                lda     #$17
-                sta     ,x+
-                ldd     rp_fid,pcr
-                stb     ,x+
-                sta     ,x+
-                lda     rp_fst,pcr
-                sta     ,x+
-                lda     gw_page,pcr     ; put in at the next page's start
-                inca
-                lbsr    sw_at
-                ldd     rp_s,pcr
-                subd    #31
-                std     <r0
-                ldd     rp_ml,pcr
-                std     <r1
-                jsr     SWInsert
-                pshs    cc
-                ldx     rp_s,pcr        ; the 31 bytes back
-                leax    -31,x
-                leau    rp_sv,pcr
-                ldb     #31
-rpf_b           lda     ,u+
-                sta     ,x+
-                decb
-                bne     rpf_b
-                puls    cc
-                bcs     rpf_bad
-                ldx     sw_p,pcr        ; its length
-                leax    SWT,x
-                ldb     gw_page,pcr
-                incb
-                lslb
-                abx
-                ldd     rp_nl,pcr
-                addd    rp_ml,pcr
-                std     ,x
-                std     <r2
-                lda     gw_page,pcr     ; its record written from it
-                inca
-                jsr     PointRecord
-                bcs     rpf_bad
-                lda     gw_page,pcr
-                inca
-                lbsr    sw_at
-                ldd     rp_nl,pcr
-                addd    rp_ml,pcr
-                std     <r2
-                ldd     #$FFFF
-                std     <r7
-                ldd     sw_p,pcr
-                std     <r6
-                addd    #256
-                std     <r5
-                jsr     WriteRecord
-                bcs     rpf_bad
-                inc     rp_fl,pcr
-                andcc   #$FE
-                rts
-rpf_bad         lbsr    sw_free         ; (the pages in memory dropped: read
-                lda     #1              ;   from their records again)
-                sta     sw_need,pcr
-rpf_no          orcc    #1
-                rts
-rp_fl           fcb     0
-rp_nl           fdb     0
-rp_ml           fdb     0
 rp_h            fdb     0
 rp_y            fdb     0
 rp_first        fdb     0
-rp_fid          fdb     0
-rp_fst          fcb     0
-rp_s            fdb     0
-rp_e            fdb     0
-rp_b0           fcb     0
-rp_rul          rmb     27
-rp_sv           rmb     31

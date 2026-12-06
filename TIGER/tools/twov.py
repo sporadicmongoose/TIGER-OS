@@ -10,7 +10,7 @@ import sys
 
 lw, src, out = sys.argv[1:4]
 base = None
-for n in range(1, 13):
+for n in range(1, 14):
     raw, lst = "%s/twov%d.raw" % (out, n), "%s/twov%d.lst" % (out, n)
     subprocess.check_call(lw.split() + ["-DOVL=%d" % n, "--format=raw",
                            "--list=" + lst, "-o", raw, src])
@@ -27,6 +27,6 @@ for n in range(1, 13):
         base = data[:a]
     elif data[:a] != base:
         sys.exit("twov: overlay %d's build differs before ov_area" % n)
-    name = "%s/twov_%s.bin" % (out, "abcdefghijkl"[n - 1])
+    name = "%s/twov_%s.bin" % (out, "abcdefghijklm"[n - 1])
     open(name, "wb").write(data[a:e])
     print("%s: %d bytes of %d" % (name, e - a, sym["OV_MAX"]))

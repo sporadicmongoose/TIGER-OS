@@ -15,7 +15,7 @@ import tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import geosfonts                                               # noqa: E402
 
-OV_MAX = 1024
+OV_MAX = 768
 COPIER = f"""
         org     {OV_MAX}
 cpy     pshs    u               ; Y = where to; the record's bytes from 0
@@ -37,7 +37,7 @@ with tempfile.TemporaryDirectory() as t:
     subprocess.check_call(lw.split() + ["--format=raw", "-o", raw, src])
     copier = open(raw, "rb").read()
 recs = {}
-for n, c in enumerate("abcdefghijkl"):
+for n, c in enumerate("abcdefghijklm"):
     body = open(os.path.join(out, f"twov_{c}.bin"), "rb").read()
     assert len(body) <= OV_MAX, (c, len(body))
     recs[n] = body.ljust(OV_MAX, b"\0") + copier

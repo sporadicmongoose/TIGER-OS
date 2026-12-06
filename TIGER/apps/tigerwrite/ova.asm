@@ -6,10 +6,10 @@ o_gw_start        jsr     dt_evict        ; (0.022: all the room there is: the
                                         ;   a document's fonts)
                 leax    s_ovv,pcr       ; (0.042) the overlays into memory
                 stx     <r0             ;   once if there is virtual memory
-                leas    -24,s           ;   (a MOOH, a CoCo 3, a swap file);
+                leas    -26,s           ;   (a MOOH, a CoCo 3, a swap file);
                 sts     <r1             ;   else read from the disk as needed
                 jsr     VMLoadVLIR      ;   (the lengths: on the stack)
-                leas    24,s
+                leas    26,s
                 bcs     ogs_nv
                 sta     ov_vh,pcr
                 inc     ov_vok,pcr
