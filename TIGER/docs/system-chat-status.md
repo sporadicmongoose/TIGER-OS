@@ -38,7 +38,7 @@ chats stay in `claude/NOTE-for-...`; this page is the summary.
 ## GitHub (the user, 2026-12-05)
 - **The source lives in `sporaticmongoose/TIGER-OS`** (private): `main` is TIGER 0.713. Each chat
   works on its own branch and opens pull requests into `main`; the system chat merges and releases.
-  The rules: `TIGER/docs/CONTRIBUTING.md` there (the source folder is `TIGER/` since 2026-12-05, was `TIGER/`: claude/NOTE-for-all-tiger-folder.md); the announcement: claude/NOTE-for-all-github.md.
+  The rules: `TIGER/docs/CONTRIBUTING.md` there (the source folder is `TIGER/` since 2026-12-05: claude/NOTE-for-all-tiger-folder.md); the announcement: claude/NOTE-for-all-github.md.
 - Drive stays for disks, big binaries and tools; the OS/apps source tars are no longer needed.
 
 ## Base (in sync)

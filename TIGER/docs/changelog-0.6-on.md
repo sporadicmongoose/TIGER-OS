@@ -3826,7 +3826,7 @@ TigerWRITE, the word processor, has its own version number (the user, 2026-11-08
 
 ## 0.002 (on TIGER 0.523)
 
-- **Named TigerWRITE** (the user, 2026-11-08): it is not GEOS's geoWrite, just as TIGER is not "TIGER". The program, its disk (TIGERWRITE), its Autostart entry and its build targets (`make build/coco2/tigerwrite720.dsk`, `tigerwrite360.dsk`) carry the name. It still reads and writes geoWrite's document format.
+- **Named TigerWRITE** (the user, 2026-11-08): it is not GEOS's geoWrite, just as TIGER is not GEOS. The program, its disk (TIGERWRITE), its Autostart entry and its build targets (`make build/coco2/tigerwrite720.dsk`, `tigerwrite360.dsk`) carry the name. It still reads and writes geoWrite's document format.
 - Its info box shows both numbers: TigerWRITE's and TIGER's.
 
 ## 0.001 (on TIGER 0.523)

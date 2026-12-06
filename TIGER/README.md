@@ -2,7 +2,7 @@
 
 A GEOS-compatible graphical system for the Tandy Color Computer 2 and 3,
 written natively in 6809 assembly. (Release name: TIGER; development
-code name GS-09. During development the source uses the TIGER name.)
+code name GS-09.)
 
 The design lives in the "TIGER Design Document". This tree follows
 its roadmap; Phase 0 (setup) passed, and we are at **Phase 1: boot loader
