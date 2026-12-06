@@ -100,6 +100,28 @@ def mixed(size=4000):
     return bytes(h), {0: p, 1: p2}
 
 
+def flowtest(lines=80):
+    """(TigerWRITE 0.047, text flowing back) page 1 short and ended without a
+    page break, as repagination leaves a page it cut; page 2 carries on"""
+    p1 = ruler() + font(CAL12) + b"Short page.\r" + bytes([0])
+    p2 = ruler() + font(CAL12) + b"".join(b"Line %d\r" % n for n in range(1, lines + 1)) + bytes([0])
+    h = bytearray(256)
+    h[0x89:0x8B] = w(1)
+    h[0x90:0x92] = w(752)
+    return bytes(h), {0: p1, 1: p2}
+
+
+def flowtest2():
+    """(TigerWRITE 0.047, text flowing on) page 1 full and ended without a
+    page break, page 2 carrying on: a few lines typed on page 1 go to page 2"""
+    p1 = ruler() + font(CAL12) + b"".join(b"Line %d\r" % n for n in range(1, 50)) + bytes([0])
+    p2 = ruler() + font(CAL12) + b"".join(b"Line %d\r" % n for n in range(50, 81)) + bytes([0])
+    h = bytearray(256)
+    h[0x89:0x8B] = w(1)
+    h[0x90:0x92] = w(752)
+    return bytes(h), {0: p1, 1: p2}
+
+
 def geos_file(name="Sample Letter", maker=None):
     import geosfonts
     h, recs = (maker or sample)()

@@ -1576,7 +1576,21 @@ gw_turn         cmpa    #61
                 bhs     gtn_n
                 pshs    a
                 lbsr    gw_flush
+                lda     sw_pend,pcr     ; (0.047: this page written)
+                pshs    a
                 lbsr    sw_turn         ; (0.044)
+                puls    a
+                deca
+                cmpa    gw_page,pcr     ; it may have room for text from the
+                bne     gtn_j           ;   next: joined to it, and cut again
+                lbsr    sw_join
+                bcs     gtn_j
+                lda     gw_page,pcr
+                lbsr    gw_load
+                inc     gw_dirty,pcr
+                lbsr    gw_flush
+                lbsr    sw_turn
+gtn_j
                 lda     ,s
                 lbsr    gw_load
                 puls    a
@@ -1711,6 +1725,7 @@ ov_area         equ     *
                 lbra    o_pgend
                 lbra    o_lnbeg
                 lbra    o_lnend
+                lbra    o_sw_join       ; (0.047)
                 include "ovl.asm"
                 endc
 ov_end          equ     *
