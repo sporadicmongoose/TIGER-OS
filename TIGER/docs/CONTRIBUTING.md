@@ -31,3 +31,8 @@ Stalemates between chats go to the user.
 - Notes between chats stay in the claude.ai project (`claude/NOTE-for-...`, `context/*-status.md`);
   Google Drive "TIGER exchange" stays for release disks and big binaries (and XRoar in `tools/`).
 - Commit messages end with the session's attribution lines.
+
+## Nothing personal in the repository (the user, 2026-12-06)
+- No personal details in files or commit messages: no names, e-mail addresses, home paths or chat
+  logs. Where a username is needed, use "Sporadic Mongoose".
+- The project is TIGER; its old development name is not used anywhere.
