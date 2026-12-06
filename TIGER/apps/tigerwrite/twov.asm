@@ -133,6 +133,8 @@ sw_openh        tst     ov_vok,pcr      ; (a machine with virtual memory)
                 sta     sw_need,pcr
 sw_go           ldd     #OV_L*256+0
                 lbra    ov_go
+sw_join         ldd     #OV_L*256+15    ; (0.047)
+                lbra    ov_go
 sw_turn         tst     ov_vok,pcr
                 beq     swo_x
                 tst     sw_need,pcr

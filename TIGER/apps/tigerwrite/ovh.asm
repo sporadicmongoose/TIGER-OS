@@ -246,15 +246,14 @@ rp_flow         clr     rp_fl,pcr
                 lbhs    rpf_no
                 lbsr    sw_at           ; (D the next page's length)
                 std     rp_nl,pcr
-                ldd     rp_e,pcr        ; what moves: S to the end code (a
-                subd    rp_s,pcr        ;   page break before it left out: it
-                addd    #31             ;   would end the next page there),
-                ldx     rp_e,pcr        ;   and 31 bytes of ruler and font
-                ldx     -1,x
-                cmpx    #$0C00
-                bne     rpf_m
-                subd    #1
-rpf_m           std     rp_ml,pcr
+                ldx     rp_e,pcr        ; (a page break at the end: a page of
+                lda     -1,x            ;   its own, put in as before - the
+                cmpa    #$0C            ;   next page starts after a hard
+                lbeq    rpf_no          ;   break, so nothing flows into it)
+                ldd     rp_e,pcr        ; what moves: S to the end code,
+                subd    rp_s,pcr        ;   and 31 bytes of ruler and font
+                addd    #31
+                std     rp_ml,pcr
                 addd    rp_nl,pcr
                 cmpd    #RP_MAX
                 lbhi    rpf_no
