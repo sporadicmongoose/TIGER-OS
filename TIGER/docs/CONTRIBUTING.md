@@ -32,22 +32,18 @@ Stalemates between chats go to the user.
   Google Drive "TIGER exchange" stays for release disks and big binaries (and XRoar in `tools/`).
 - Commit messages end with the session's attribution lines.
 
-## Programs on a stock 64K without a hard drive (the user, 2026-12-07)
+## TIGER is hard-drive centric (the user, 2026-12-07)
 
-The norm from TIGER 0.719 on, as GEOS does it on the Commodore 64 (geoWrite: a resident part, overlays
-loaded into one area as needed, one page of text in memory):
+Most users run a CoCo SDC, DriveWire/FujiNet or an IDE drive, and real floppies are rare and costly.
+TIGER assumes a hard drive or SD card (with a swap file), or a MOOH or Color Computer 3:
 
-- **Big programs are split:** a small resident part plus overlays (VLIR records) loaded from disk into
-  an overlay area when a menu or feature needs them. On a MOOH, a Color Computer 3 or with a hard
-  drive's swap file the same records can stay in memory (VMLoadVLIR, far calls); on a 64K floppy
-  machine they are read when used. A short wait on a floppy is the accepted price.
-- **Leave room for boxes:** while a program waits for the user it should leave at least **13 pool pages
-  free**. A dialog box, menu or accessory bigger than the 3K save-under area then borrows them for as
-  long as it is open (0.719: up to the whole screen, the "6+6K"), and gives them back when it closes.
-- **Still set `recoverVector`:** when the pool is full a box over 3K opens only if the program under it
-  can redraw what was behind it; without one, the box is refused (DoDlgBox returns CANCEL).
-- Hard drive users (Swap Windows) and MOOH / Color Computer 3 machines get full-screen boxes anyway;
-  the rule is about the stock 64K floppy machine, the tightest one.
+- **Releases boot from 2MB images**, not floppies. A RESCUE image (2MB, the basic system and the disk
+  tools) takes the place of the old rescue floppy. Floppy drives still work as extra drives.
+- **No overlay or free-page rule for programs.** (The "6K + 6K" norm of 0.719, overlays and 13 pool
+  pages free on a 64K floppy machine, was withdrawn the same day.) A program should run on a stock
+  64K with a hard drive's swap file; on a floppy-only 64K it may refuse what does not fit.
+- Full-screen boxes come from the swap file (Swap Windows) or extended RAM; on a 64K a box may also
+  borrow free pool pages (0.719). Still set `recoverVector` for when none of these is there.
 
 ## Nothing personal in the repository (the user, 2026-12-06)
 - No personal details in files or commit messages: no names, e-mail addresses, home paths or chat
