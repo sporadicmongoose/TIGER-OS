@@ -98,6 +98,22 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.719 (Kernal 0.997, TigerWRITE 0.049)
+
+- **Full-screen boxes on a stock 64K, borrowed from the pool** (the user, 2026-12-07: "so we get the
+  6+6k?"). A dialog box bigger than the 3K save-under area, on a machine with no extended RAM, used
+  to open only if the program under it could redraw (recoverVector). Now (kernal/uidraw.asm sv_try,
+  called from db_fits in place of that test) it opens when free pages of the program pool can hold
+  what the area cannot: a trial taken and given back at once; the box's rows that fit go in the area,
+  the rest in the pages (sv_pool, 0.535), which return to the pool when it closes. A whole-screen box
+  borrows 13 pages. Pool full: the old rule (recoverVector, else refused). Nothing is kept for good:
+  programs keep all 85 pages when no box is open. New test: tools/test_bigbox.py (in make tests).
+- **The norm for programs on a 64K without a hard drive** (the user, 2026-12-07): big programs split
+  into a resident part and overlays, as geoWrite on the Commodore 64, leaving at least 13 pool pages
+  free while they wait for the user (docs/CONTRIBUTING.md). TigerWRITE (52 pages resident) is the
+  first to be split, by the Applications chat.
+- Kernal: one routine in the high part (31 bytes); the floppy boot driver has 10 bytes free.
+
 ## 0.718 (Kernal 0.996, TigerWRITE 0.049)
 
 - **The boot drivers are files of their own** (the user, 2026-12-07: "the hdd and floppy drivers

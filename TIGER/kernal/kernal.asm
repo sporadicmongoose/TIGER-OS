@@ -621,8 +621,9 @@ db_fits         lbsr    sv_size
                 lda     sv_xon          ; (0.682) a MOOH or CoCo 3 with a
                 cmpa    sv_nbk          ;   snapshot block free: any size
                 blo     dbf_ok
-                ldx     recoverVector   ; (0.568) bigger: only if the program
-                beq     dbf_no          ;   under it can redraw what is lost
+                lbsr    sv_try          ; (0.719) bigger: pool pages free for
+                bcs     dbf_no          ;   it, else (0.568) the program under
+                                        ;   it can redraw what is lost
 dbf_ok          lda     #$40            ;   (the deskTop can: the user,
                 rts                     ;   2026-11-10)
 dbf_no          lda     #CANCEL         ; refused

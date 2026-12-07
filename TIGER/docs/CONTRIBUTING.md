@@ -32,6 +32,23 @@ Stalemates between chats go to the user.
   Google Drive "TIGER exchange" stays for release disks and big binaries (and XRoar in `tools/`).
 - Commit messages end with the session's attribution lines.
 
+## Programs on a stock 64K without a hard drive (the user, 2026-12-07)
+
+The norm from TIGER 0.719 on, as GEOS does it on the Commodore 64 (geoWrite: a resident part, overlays
+loaded into one area as needed, one page of text in memory):
+
+- **Big programs are split:** a small resident part plus overlays (VLIR records) loaded from disk into
+  an overlay area when a menu or feature needs them. On a MOOH, a Color Computer 3 or with a hard
+  drive's swap file the same records can stay in memory (VMLoadVLIR, far calls); on a 64K floppy
+  machine they are read when used. A short wait on a floppy is the accepted price.
+- **Leave room for boxes:** while a program waits for the user it should leave at least **13 pool pages
+  free**. A dialog box, menu or accessory bigger than the 3K save-under area then borrows them for as
+  long as it is open (0.719: up to the whole screen, the "6+6K"), and gives them back when it closes.
+- **Still set `recoverVector`:** when the pool is full a box over 3K opens only if the program under it
+  can redraw what was behind it; without one, the box is refused (DoDlgBox returns CANCEL).
+- Hard drive users (Swap Windows) and MOOH / Color Computer 3 machines get full-screen boxes anyway;
+  the rule is about the stock 64K floppy machine, the tightest one.
+
 ## Nothing personal in the repository (the user, 2026-12-06)
 - No personal details in files or commit messages: no names, e-mail addresses, home paths or chat
   logs. Where a username is needed, use "Sporadic Mongoose".

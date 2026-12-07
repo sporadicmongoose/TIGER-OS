@@ -519,6 +519,32 @@ dsk_h           addb    #6              ; B = the height: centred
 dsk_no          leas    3,s
 dsk_r           rts
 
+; sv_try (0.719; the user, 2026-12-07: a full 6K box on a stock 64K, as
+; GEOS's 6+6K; borrowed, not kept): db_fits, a box bigger than the 3K area
+; and no extended RAM block free. Carry clear: it may open - what the area
+; cannot hold (its rows that fit go there first) fits in free pages of the
+; program pool now (a trial: taken and given back; sv_pool takes them for
+; real as the box opens), or the program under it can redraw (recoverVector).
+; Carry set: refused.
+sv_try          ldd     sv_nb           ; the box's bytes
+                subd    #SV_END-9       ;   less what the area has left
+                addd    sv_sp
+                addd    #255+32         ;   (a page's rounding, a row's slack)
+                tfr     a,b             ; B: the pages
+                pshs    b               ; (mm_alloc changes B)
+                lbsr    mm_alloc
+                puls    b               ;   (CC as mm_alloc left it)
+                bcs     svt_rv
+                lbsr    mm_rel
+                andcc   #$FE
+                rts
+svt_rv          ldx     recoverVector
+                bne     svt_ok
+                orcc    #1
+                rts
+svt_ok          andcc   #$FE
+                rts
+
 ; sv_pool (0.535; saveunder.asm's sv_push): an area too big for the 3K
 ; area and no extended RAM free: the rows that fit go there, the others
 ; into pages of the program pool, if they are free (Notepad and the panels

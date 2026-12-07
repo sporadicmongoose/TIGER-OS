@@ -530,7 +530,7 @@ $(BUILD)/%.mod: apps/%.asm $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.i
 	$(PYTHON) tools/mkmod.py $(BUILD)/$*.raw $@
 
 tests: $(BUILD)/tiger156.dsk $(BUILD)/tiger.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin
-	@for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_speech test_synth test_snap test_kbd test_sndclose test_ambient test_registry test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr; do \
+	@for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr; do \
 		printf "%s: " $$t; $(PYTHON) tools/$$t.py 2>&1 | tail -1; done
 
 $(BUILD)/test_fdc.bin: tools/test_fdc.asm include/*.inc | $(BUILD)
