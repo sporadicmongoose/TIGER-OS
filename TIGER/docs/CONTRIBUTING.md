@@ -42,6 +42,10 @@ TIGER assumes a hard drive or SD card (with a swap file), or a MOOH or Color Com
 - **No overlay or free-page rule for programs.** (The "6K + 6K" norm of 0.719, overlays and 13 pool
   pages free on a 64K floppy machine, was withdrawn the same day.) A program should run on a stock
   64K with a hard drive's swap file; on a floppy-only 64K it may refuse what does not fit.
+- **The one memory rule left** (the user, 2026-12-07): the code running at any moment must fit the
+  pool (85 pages on a stock 64K, 64 on a MOOH or Color Computer 3). Everything else goes to virtual
+  memory: data through the VM Manager, bigger programs as VLIR records called in with VMLoadVLIR
+  and far calls. The 2MB system image has a 256K swap file; the 2MB RESCUE image a 128K one.
 - Full-screen boxes come from the swap file (Swap Windows) or extended RAM; on a 64K a box may also
   borrow free pool pages (0.719). Still set `recoverVector` for when none of these is there.
 
