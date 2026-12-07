@@ -1,6 +1,6 @@
 
 # TIGER Design Document
-2026-10-27 · @Darrell
+2026-10-27, updated 2026-12-07
 TIGER brings a GEOS-compatible desktop to the Tandy Color Computer 2 and 3, built as a native 6809 reimplementation of the GEOS API rather than a port of the 6502 code.
 
 ## Overview and goals
@@ -567,6 +567,19 @@ These rules keep the CoCo 2 code base ready to become the CoCo 3 version without
     pages in RAM while there is room and says so (the call fails, the program carries on with less) when there is
     not. The memory manager, not the program, decides where a page lives. One build of each program serves a
     bare 64K CoCo 2, one with a MOOH or swap file, and a CoCo 3: no separate builds for each (the user).
+
+## Hard-drive centric (decided 2026-12-07)
+Floppy disks are now rare and costly, and most users run a CoCo SDC, an IDE or SCSI drive or DriveWire, as NitrOS-9 EOU does. TIGER follows suit; see also CONTRIBUTING.md.
+- **Boot disks are 2MB images.** One universal image (TIGER2MB, 8.3 names) boots on every interface: the loader reads it through the ROM's DSKCON, detects the interface and loads its driver from System/Drivers. It carries a 256K swap file. RESCUE.DSK is a 2MB repair image with 128K of swap. A floppy remains a fallback for testing and emergency repairs.
+- **The 0.719 overlay norm for a 64K machine without a hard drive is withdrawn.** The 6K + 6K rule no longer applies.
+- **The one memory rule left:** the code running at any moment must fit the pool; everything else lives in virtual memory. A program that runs within the 2MB minimum need not otherwise worry about RAM.
+- **RAM cache:** free pool pages act as a cache in front of the swap file and the disk, so a stock 64K uses its spare RAM as a swap buffer.
+- **The whole screen behind every box is kept.** A MOOH or a Color Computer 3 keeps it in extended RAM. A stock 64K keeps it in the swap file: Swap Windows (TIGER Prefs byte 47) is on by default whenever the swap file is on a hard drive. With no swap file, the 3K save-under area and pages borrowed from the pool are used (0.719).
+- **Themes:** the full-size layouts are the normal records on every machine; the 3K layouts are the fallback for a machine with no swap file, checked through the `fit=3k` / `fit=redraws` marks (see themes.md and the theme plan).
+- **Overlay linker (planned):** the linker splits a program into VLIR records automatically and turns calls between records into far calls, so developers do not manage overlays by hand.
+- **Two tiers (planned):** Full (hard drive, SD, MOOH or Color Computer 3) gives the deskTop free rein; Basic (a 64K booted from a floppy) locks the deskTop to its fixed layout.
+- **deskTop as a full icon system (planned), in four stages:** desk icons anywhere and remembered, with Clean up; files placed freely inside a window; files and folders on the desk; several windows at once with dragging between them.
+- **Also planned:** up to 8 drives (A-H, floppies first, then hard drives and SD cards, changeable in the drive manager) and Format for an unformatted hard drive or image.
 
 ## Memory and swapping
 The Kernal, drivers, pointer, screen and the current app's main module stay resident; everything else swaps in fixed 8K chunks, on both bare metal and NitrOS-9.
