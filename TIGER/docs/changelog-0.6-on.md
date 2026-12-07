@@ -98,6 +98,29 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.718 (Kernal 0.996, TigerWRITE 0.049)
+
+- **The boot drivers are files of their own** (the user, 2026-12-07: "the hdd and floppy drivers
+  should have been out of the kernal or in the system and/or driver folder"). `.KERNAL` is the
+  Kernal only, the same file for every disk; the disk's boot driver is a file in System/Drivers
+  (on a launch disk, which has no Drivers folder, in System): "Floppy", "Floppy Dragon",
+  "DriveWire Boot", "DriveWire Boot Dragon", "Becker Boot", "Becker Boot Dragon", "SDC Boot".
+  The boot loader (boot/boot.asm) loads `.KERNAL`, then finds System, Drivers (a folder: a launch
+  disk's System holds the Drivers module, a file, by that name) and the driver named in its
+  descriptor (bytes 12-37: DRV_AREA and the name), and loads it into the driver area, its own
+  bytes only (FD.SIZ). One checksum covers the Kernal with the driver in place. "DRIVER NOT ON
+  DISK" if it is missing.
+- The Dragon's `.KERNALD` (a second 27K Kernal on every three-way disk) is gone: the Dragon's
+  loader loads the same `.KERNAL` and its own driver.
+- tools/mkdsk.py `--bootdrv NAME=FILE` and `--dbootdrv` (the Dragon's), tools/mkhdd.py
+  `--bootdrv`; on a double-sided disk System, Drivers and the boot driver are kept on side 0
+  (tools/mkrbf.py side0_names), where Disk BASIC's DSKCON reaches. The 156K test disk's Notepad
+  notes went to 8 pages for the driver file's room.
+- Checked in XRoar: CoCo 2 and CoCo 3 from the 156K disk; the 720K OS disk with Applications in
+  B; the 2MB image on its own on SDC-DOS 1.75; the SDC, IDE and Becker (HDB-DOS) launch disks;
+  RUN"TIGER" on Disk BASIC 1.0; the Dragon 64 from DragonDOS; TigerWRITE's 156K disk. make tests
+  passes.
+
 ## 0.717 (Kernal 0.996, TigerWRITE 0.049)
 
 - **CoCo SDC: sectors read too early** (testers saw parts of the screen load wrongly). After a

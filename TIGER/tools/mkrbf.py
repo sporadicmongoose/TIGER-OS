@@ -170,19 +170,34 @@ class RBFImage:
         self.entries.append((name, fd))
         return fd, start, nsec
 
+    def free_run_side0(self, n):
+        """(0.718) first run of n free sectors all on side 0"""
+        run = 0
+        for lsn in range(self.total):
+            run = run + 1 if not self.alloc[lsn] and self.side0(lsn) else 0
+            if run == n:
+                return lsn - n + 1
+        raise SystemExit('no run of %d sectors on side 0' % n)
+
     def add_dir(self, name, items, parent=None, dir_sectors=4):
         """A folder: items are (name, data) files or (name, [items])
-        folders inside it; '..' is the parent's descriptor (the root's)."""
+        folders inside it; '..' is the parent's descriptor (the root's).
+        (0.718) Names in side0_names (a double-sided disk: what the boot
+        loader walks to the boot driver) are kept on side 0."""
         dir_sectors = max(dir_sectors, -(-(len(items) + 2 + 4) * 32 // SEC))  # (room for 4 more)
-        fd = self.free_run(1)
+        s0 = self.sides == 2 and name in getattr(self, "side0_names", ())
+        run = self.free_run_side0 if s0 else self.free_run
+        fd = run(1)
         self._take(fd)
-        start = self.free_run(dir_sectors)
+        start = run(dir_sectors)
         for i in range(dir_sectors):
             self._take(start + i)
         saved, self.entries = self.entries, []
         for nm, it in items:
             if isinstance(it, list):
                 self.add_dir(nm, it, parent=fd)
+            elif self.sides == 2 and nm in getattr(self, "side0_names", ()):
+                self.add_file_side0(nm, it)
             else:
                 self.add_file(nm, it)
         sub, self.entries = self.entries, saved

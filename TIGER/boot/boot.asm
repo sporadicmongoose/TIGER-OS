@@ -64,11 +64,17 @@ d_count         fdb     0               ; number of 256-byte sectors
 d_load          fdb     0               ; load address
 d_entry         fdb     0               ; cold-start entry
 d_csum          fdb     0               ; 16-bit sum of all count*256 bytes
+                                        ;   (0.718: with the boot driver in place)
+d_dload         fdb     0               ; (0.718) the boot driver: where it goes
+d_dname         zmb     24              ;   (DRV_AREA) and its file's name in
+                                        ;   System/Drivers (or System); none: the
+                                        ;   Kernal carries its own (older disks)
 
 ; RBF structure offsets (refs/nitros9/rbf.d)
 DD_DIR          equ     $08             ; sector 0: root directory's descriptor
 DD_FMT          equ     $10             ; sector 0: format, bit 0 double sided
 DD_SPT          equ     $11             ; sector 0: sectors a track
+FD_SIZ          equ     $09             ; (0.718) descriptor: the file's size (4 bytes)
 FD_SEG          equ     $10             ; descriptor: start of the segment list
 SEG_SZ          equ     5               ;   3-byte starting LSN + 2-byte count
 DIR_SZ          equ     32              ; directory entry: 29-byte name ...
@@ -90,6 +96,9 @@ v_tries         fcb     0
 v_col           fcb     0
 v_dcnt          fcb     0               ; sectors since the last dot
 v_ds            fcb     0               ; double sided (DD.FMT bit 0)
+v_root          fdb     0               ; (0.718) a folder's descriptor, kept
+v_name          fdb     0               ; the name lookup wants
+v_fend          fdb     0               ; where the file being read ends
 
 ;----------------------------------------------------------------------
 start           sta     SAM_V0C         ; make sure we are in text mode
@@ -144,88 +153,134 @@ dcount          deca
                 sta     v_ds,pcr
                 ldx     #SECBUF+DD_DIR  ; the root directory's descriptor
                 lbsr    lsn3
-                lbsr    rdlsn
-                ldx     #SECBUF+FD_SEG  ; its first segment is the directory
-                lbsr    lsn3            ;   itself (a boot loader does not
-                ldd     SECBUF+FD_SEG+3 ;   need to follow a second one)
-                std     v_dirn,pcr
+                ldd     v_lsn,pcr
+                std     v_root,pcr
+                leay    f_name,pcr      ; the Kernal, by name
+                lbsr    lookup
+                lbne    nofile
+                ldd     d_load,pcr
+                std     v_dest,pcr
+                lbsr    ldfile
+                tst     d_dname,pcr     ; (0.718; the user, 2026-12-07: the
+                lbeq    loaded         ;   drivers out of the Kernal) the boot
+                ldd     v_root,pcr      ;   driver, a file of its own in
+                std     v_lsn,pcr       ;   System/Drivers (a launch disk:
+                leay    s_sys,pcr       ;   System)
+                lbsr    lookup
+                bne     nodrv
+                ldd     v_lsn,pcr
+                std     v_root,pcr
+                leay    s_drv,pcr
+                lbsr    lookup
+                bne     ld_sy
+                ldx     #SECBUF         ; a folder? (a launch disk's System has
+                stx     v_buf,pcr       ;   the Drivers module, a file, by that
+                lbsr    rdlsn           ;   name: then System itself)
+                tst     SECBUF          ; (FD.ATT bit 7: a folder)
+                bmi     ld_dv
+ld_sy           ldd     v_root,pcr
+                std     v_lsn,pcr
+ld_dv           leay    d_dname,pcr
+                lbsr    lookup
+                bne     nodrv
+                ldd     d_dload,pcr
+                std     v_dest,pcr
+                lbsr    ldfile
+                lbra    loaded
+nodrv           leax    s_nodrv,pcr
+                lbra    fail
+nofile          leax    s_nofile,pcr
+                lbra    fail
 
 ;----------------------------------------------------------------------
-; Find the Kernal by name in the root directory
+; lookup (0.718): v_lsn = a folder's descriptor, Y = a name. Its first
+; segment is scanned (a boot loader need not follow a second). A = 0 and
+; v_lsn = the file's descriptor: found; A not 0: not there.
 ;----------------------------------------------------------------------
-scan            ldd     v_dirn,pcr
-                lbeq    nofile
+lookup          sty     v_name,pcr
+                ldx     #SECBUF
+                stx     v_buf,pcr
+                lbsr    rdlsn
+                ldx     #SECBUF+FD_SEG
+                lbsr    lsn3
+                ldd     SECBUF+FD_SEG+3
+                std     v_dirn,pcr
+lk_sec          ldd     v_dirn,pcr
+                beq     lk_no
                 ldx     #SECBUF
                 stx     v_buf,pcr
                 lbsr    rdlsn
                 ldx     #SECBUF
                 ldb     #256/DIR_SZ
-sc_ent          pshs    b,x
+lk_ent          pshs    b,x
                 lbsr    cmpnam
                 puls    b,x
                 tsta
-                beq     found
+                beq     lk_yes
                 leax    DIR_SZ,x
                 decb
-                bne     sc_ent
-                ldd     v_dirn,pcr      ; on to the next directory sector
+                bne     lk_ent
+                ldd     v_dirn,pcr
                 subd    #1
                 std     v_dirn,pcr
                 ldd     v_lsn,pcr
                 addd    #1
                 std     v_lsn,pcr
-                bra     scan
-
-nofile          leax    s_nofile,pcr
-                lbra    fail
-
-;----------------------------------------------------------------------
-; Read it in, segment by segment
-;----------------------------------------------------------------------
-found           leax    DIR_FD,x        ; its descriptor ...
+                bra     lk_sec
+lk_yes          leax    DIR_FD,x
                 lbsr    lsn3
+                clra
+                rts
+lk_no           lda     #1
+                rts
+
+;----------------------------------------------------------------------
+; ldfile: v_lsn = a file's descriptor, v_dest = where it goes. Read in
+; segment by segment, its own bytes only (FD.SIZ: a driver's last sector
+; would run past the driver area), with ROMs out for the copy.
+;----------------------------------------------------------------------
+ldfile          ldx     #SECBUF
+                stx     v_buf,pcr
                 lbsr    rdlsn
-                ldx     #SECBUF+FD_SEG  ; ... whose segment list has to be
-                ldy     #FDBUF          ;     copied out before SECBUF is
-                ldb     #256-FD_SEG     ;     used for the data
+                ldd     SECBUF+FD_SIZ+2 ; its size (under 64K)
+                addd    v_dest,pcr
+                std     v_fend,pcr
+                ldx     #SECBUF+FD_SEG  ; the segment list, copied out before
+                ldy     #FDBUF          ;   SECBUF is used for the data
+                ldb     #256-FD_SEG
 fd_cp           lda     ,x+
                 sta     ,y+
                 decb
                 bne     fd_cp
                 ldx     #FDBUF
                 stx     v_seg,pcr
-                ldd     d_load,pcr
-                std     v_dest,pcr
-                clr     v_dcnt,pcr
-
 seg             ldx     v_seg,pcr
                 ldd     SEG_SZ-2,x      ; the segment's sector count
-                lbeq    loaded          ; a zero entry ends the list
+                beq     lf_x            ; a zero entry ends the list
                 std     v_left,pcr
                 lbsr    lsn3            ; X still points at its starting LSN
                 ldx     v_seg,pcr
                 leax    SEG_SZ,x
                 stx     v_seg,pcr
-
 sg_sec          ldd     v_left,pcr
                 beq     seg
                 ldx     #SECBUF
                 stx     v_buf,pcr
                 lbsr    rdlsn
-
                 pshs    cc              ; copy into place with ROMs out
                 orcc    #CC_I|CC_F
                 sta     SAM_TYS
                 ldx     #SECBUF
                 ldy     v_dest,pcr
-copy            ldd     ,x++
-                std     ,y++
+copy            cmpy    v_fend,pcr      ; (its own bytes only)
+                bhs     copy_x
+                lda     ,x+
+                sta     ,y+
                 cmpx    #SECBUF+256
                 blo     copy
-                sty     v_dest,pcr
+copy_x          sty     v_dest,pcr
                 sta     SAM_TYC
                 puls    cc
-
                 ldd     v_lsn,pcr       ; next sector of the segment
                 addd    #1
                 std     v_lsn,pcr
@@ -239,6 +294,7 @@ copy            ldd     ,x++
                 clr     v_dcnt,pcr
                 lbsr    dot
                 bra     sg_sec
+lf_x            rts
 
 ;----------------------------------------------------------------------
 ; rdlsn: read the sector at v_lsn into v_buf.
@@ -318,7 +374,7 @@ ls_big          leax    s_toobig,pcr
 ; is zero is an empty slot.
 ;----------------------------------------------------------------------
 cmpnam          pshs    x,y
-                leay    f_name,pcr
+                ldy     v_name,pcr
 cn_l            lda     ,x+
                 beq     cn_no           ; empty slot
                 tfr     a,b
@@ -402,16 +458,16 @@ s_bootbad       fcn     "BOOT TRACK DAMAGED"
 s_readerr       fcn     "DISK READ ERROR"
 s_kernbad       fcn     "KERNAL CHECKSUM BAD"
 s_nofile        fcn     "KERNAL NOT ON DISK"
+s_nodrv         fcn     "DRIVER NOT ON DISK"
+s_sys           fcn     "System"
+s_drv           fcn     "Drivers"
 s_toobig        fcn     "DISK TOO LARGE"
 s_side1         fcn     "KERNAL ON SIDE 1"
 
 ; The file the loader looks for, in the root directory. tools/mkdsk.py
 ; must add the Kernal under this name.
-        ifdef   DRAGON
-f_name          fcn     ".KERNALD"       ; (0.669: the Dragon's floppy driver)
-        else
-f_name          fcn     ".KERNAL"        ; (hidden: a dot name)
-        endc
+f_name          fcn     ".KERNAL"        ; (hidden: a dot name; 0.718: the
+                                        ;   Dragon's too, its driver apart)
 
 
         ifdef   SDCBOOT

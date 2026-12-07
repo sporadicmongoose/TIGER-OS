@@ -67,14 +67,15 @@ BOOT_TRACKS = (34, 68)          # (0.694) LSN 612 (the SDC), 1224 (XRoar)
 
 
 def build(mb=15, swap_k=1024, name="HARD DISK", system=None, drives=None,
-          boot=None, kernal=None):
+          boot=None, kernal=None, bootdrv=None):
     total = min(mb * 4096, 65536)                       # 256-byte sectors
     tracks = total // SPT                               # (RBF's tracks: the
     img = mkrbf.RBFImage(tracks, SPT, name, 0x4844,     #   Kernal reads LSNs)
                          when=datetime.datetime(2026, 1, 1), dir_sectors=8,
                          reserve_tracks=BOOT_TRACKS if boot else ())
     if boot:                            # (0.694) a boot disk on the CoCo SDC
-        track, _ = mkdsk.boot_track(boot, kernal, load=0x9500, entry=0x9800)  # (as mkdsk.py)
+        track, _ = mkdsk.boot_track(bytearray(boot), kernal, load=0x9500, entry=0x9800,
+                                    drv=bootdrv)   # (as mkdsk.py; 0.718: the driver apart)
         for t in BOOT_TRACKS:
             img.put(t * SPT, bytes(track))
         img.boot = (BOOT_TRACKS[0] * SPT, len(boot))
@@ -101,6 +102,14 @@ def build(mb=15, swap_k=1024, name="HARD DISK", system=None, drives=None,
                     data[o + 2] = drives[0]
                     data[o + 4:o + 7] = bytes(drives[1:4])  # (A: the copy's)
                     sys_items[i] = (nm, bytes(data))
+        if bootdrv:                     # (0.718) the boot driver in System/Drivers
+            for i, (nm, it) in enumerate(sys_items):
+                if nm == "Drivers" and isinstance(it, list):
+                    sys_items[i] = (nm, [x for x in it if x[0] != bootdrv[0]]
+                                    + [(bootdrv[0], bytes(bootdrv[1]))])
+                    break
+            else:
+                sys_items.append(bootdrv)
         img.add_dir("System", sys_items)
         img.add_dir("Applications", tree(d, d.lookup("Applications")))
         user += [it for it in tree(d, d.lookup("USER"))     # (0.667) the system
@@ -121,7 +130,8 @@ def main():
     ap.add_argument("--system", help="a TIGER disk whose System and Applications to copy")
     ap.add_argument("--drives", help="TIGER Prefs' drives for the copy: N,B,C,D (as mkdsk.py)")
     ap.add_argument("--boot", help="(0.694) the SDC's loader: boot/boot.asm -DSDCBOOT")
-    ap.add_argument("--kernal", help="the Kernal with the SDC's boot driver")
+    ap.add_argument("--kernal", help="the Kernal")
+    ap.add_argument("--bootdrv", help="(0.718) NAME=FILE: the boot driver (System/Drivers)")
     ap.add_argument("out")
     a = ap.parse_args()
     drv = [int(v, 0) for v in a.drives.split(",")] if a.drives else None
@@ -129,7 +139,9 @@ def main():
         sys.exit("mkhdd: --boot and --kernal go together")
     data, n = build(a.mb, a.swap, a.name, a.system, drv,
                     open(a.boot, "rb").read() if a.boot else None,
-                    open(a.kernal, "rb").read() if a.kernal else None)
+                    open(a.kernal, "rb").read() if a.kernal else None,
+                    (a.bootdrv.split("=", 1)[0], open(a.bootdrv.split("=", 1)[1], "rb").read())
+                    if a.bootdrv else None)
     open(a.out, "wb").write(data)
     print("%s: %d sectors (%dK), swap %dK" % (a.out, n, n // 4, a.swap))
 

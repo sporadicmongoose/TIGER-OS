@@ -38,6 +38,8 @@ import mkrbf                                            # noqa: E402
 SECTOR = 256
 SPT = 18
 BOOT_TRACK = 34
+BOOT_DRIVERS = ("Floppy", "Floppy Dragon", "DriveWire Boot", "DriveWire Boot Dragon",
+                "Becker Boot", "Becker Boot Dragon", "SDC Boot")   # (0.718)
 KERNAL_NAME = ".KERNAL"                 # must match f_name in boot/boot.asm (hidden:
                                         #   a dot name; the user, 2026-11-03)
 
@@ -232,7 +234,47 @@ def put_threeway(img, bootl, dgn):
     put(17, 1, bytes(t17))
 
 
-def boot_track(boot, kernal=None, load=0x9800, entry=None):
+def drv_area():
+    """(0.718) DRV_AREA, where a boot driver goes: from dvsyms.inc"""
+    import re
+    inc = os.path.join(os.environ.get("TIGER_INC", "build/coco2"), "dvsyms.inc")
+    for line in open(inc):
+        m = re.match(r"DRV_AREA\s+equ\s+\$([0-9A-Fa-f]+)", line)
+        if m:
+            return int(m.group(1), 16)
+    sys.exit("mkdsk: no DRV_AREA in " + inc)
+
+
+def describe(boot, kernal, load, entry, drv=None):
+    """(0.718) the loader's descriptor (bytes 4-37): the Kernal's sectors,
+    load address, entry, the sum of the Kernal as it will stand in memory
+    (with the boot driver in its area), and the boot driver's address and
+    file name (drv: (name, bytes); the user, 2026-12-07: drivers out of
+    the Kernal file, in System/Drivers)"""
+    count = (len(kernal) + SECTOR - 1) // SECTOR
+    kdata = bytearray(kernal) + bytearray(count * SECTOR - len(kernal))
+    mem = bytearray(kdata)
+    dload, dname = 0, b""
+    if drv is not None:
+        dname, dbytes = drv[0].encode(), drv[1]
+        dload = drv_area()
+        o = dload - load
+        if dload + len(dbytes) > 0xFEEE or o < 0 or o + len(dbytes) > len(mem):
+            sys.exit("mkdsk: boot driver %s does not fit $%04X-$FEED" % (drv[0], dload))
+        mem[o:o + len(dbytes)] = dbytes
+        if len(dname) > 23:
+            sys.exit("mkdsk: boot driver name too long: " + drv[0])
+    hole = range(0xBFE0 - load, 0xC000 - load)     # not readable RAM
+    kcsum = sum(b for i, b in enumerate(mem) if i not in hole) & 0xFFFF
+    e = load if entry is None else entry
+    boot[4:12] = bytes([count >> 8, count & 0xFF, load >> 8, load & 0xFF,
+                        e >> 8, e & 0xFF, kcsum >> 8, kcsum & 0xFF])
+    boot[12:14] = bytes([dload >> 8, dload & 0xFF])
+    boot[14:38] = dname + bytes(24 - len(dname))
+    return count, kcsum, kdata
+
+
+def boot_track(boot, kernal=None, load=0x9800, entry=None, drv=None):
     """(0.694) the start-up track (18 sectors, its sum in the last two bytes)
     with the Kernal's descriptor filled in; and the Kernal padded to whole
     sectors (None without one). mkhdd.py makes a hard drive's the same way."""
@@ -241,17 +283,11 @@ def boot_track(boot, kernal=None, load=0x9800, entry=None):
         sys.exit("boot image has no descriptor")
     kdata = None
     if kernal is not None:
-        count = (len(kernal) + SECTOR - 1) // SECTOR
-        kdata = bytearray(kernal) + bytearray(count * SECTOR - len(kernal))
-        hole = range(0xBFE0 - load, 0xC000 - load)     # not readable RAM
-        kcsum = sum(b for i, b in enumerate(kdata) if i not in hole) & 0xFFFF
-        e = load if entry is None else entry
-        boot[4:12] = bytes([count >> 8, count & 0xFF,
-                            load >> 8, load & 0xFF,
-                            e >> 8, e & 0xFF,
-                            kcsum >> 8, kcsum & 0xFF])
+        count, kcsum, kdata = describe(boot, kernal, load, entry, drv)
         print("kernal: %d bytes, %d sectors, load $%04X, entry $%04X, "
-              "checksum $%04X" % (len(kernal), count, load, e, kcsum))
+              "checksum $%04X%s" % (len(kernal), count, load,
+                                    load if entry is None else entry, kcsum,
+                                    ", boot driver \"%s\"" % drv[0] if drv else ""))
 
     size = SPT * SECTOR                                 # pad to a whole track
     if len(boot) > size - 2:
@@ -268,14 +304,15 @@ def boot_track(boot, kernal=None, load=0x9800, entry=None):
 
 def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
           apps=(), sides=1, swap_k=0, autostart=None, runtime=False, drives=None,
-          notes=16, gwdoc=False, fonts=None, files=(), threeway=None):
+          notes=16, gwdoc=False, fonts=None, files=(), threeway=None, bootdrv=None,
+          dbootdrv=None):
     if boot is None:
         sys.exit("a boot image is required")
     boot = bytearray(boot)
     if boot[:2] != b"OS" or len(boot) < 12:
         sys.exit("boot image has no descriptor")
 
-    track, kdata = boot_track(boot, kernal, load, entry)
+    track, kdata = boot_track(boot, kernal, load, entry, bootdrv)
 
     # A build must be reproducible: two `make -B` runs have to give the same
     # image, or "is this the disk I think it is?" cannot be answered by a
@@ -284,27 +321,24 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
     # artifact, so both are derived from the content here instead.
     digest = hashlib.sha256(bytes(track) + bytes(kdata or b"")).digest()
     disk_id = (digest[0] << 8 | digest[1]) or 1
-    if threeway and len(threeway) > 2 and threeway[2] is not None:
+    if threeway and (dbootdrv or (len(threeway) > 2 and threeway[2] is not None)):
         # (0.669) the Dragon's loader (boot/boot.asm -DDRAGON) and its Kernal
         # (.KERNALD: the Kernal with the Dragon's floppy driver): the same
         # descriptor as track 34's, the loader's 16 sectors summed as the
         # track is
         dk = threeway[2]
-        dcount = -(-len(dk) // SECTOR)
-        ddata = bytearray(dk) + bytearray(dcount * SECTOR - len(dk))
-        hole = range(0xBFE0 - load, 0xC000 - load)
-        dsum = sum(b for i, b in enumerate(ddata) if i not in hole) & 0xFFFF
-        e = load if entry is None else entry
         dg = bytearray(threeway[1])
-        dg[4:12] = bytes([dcount >> 8, dcount & 0xFF, load >> 8, load & 0xFF,
-                          e >> 8, e & 0xFF, dsum >> 8, dsum & 0xFF])
+        if dbootdrv:                    # (0.718) the same .KERNAL, the Dragon's
+            dcount, dsum, _ = describe(dg, kernal, load, entry, dbootdrv)  # driver
+        else:                           #   apart (older: its own .KERNALD)
+            dcount, dsum, _ = describe(dg, dk, load, entry)
         dsize = 16 * SECTOR
         assert len(dg) <= dsize - 2
         dg += bytearray(dsize - len(dg))
         c = sum(dg[:dsize - 2]) & 0xFFFF
         dg[dsize - 2], dg[dsize - 1] = c >> 8, c & 0xFF
-        threeway = (threeway[0], bytes(dg), bytes(dk))
-        print("Dragon loader: %d sectors of .KERNALD, checksum $%04X" % (dcount, dsum))
+        threeway = (threeway[0], bytes(dg), bytes(dk) if dk is not None else None)
+        print("Dragon loader: %d sectors, checksum $%04X" % (dcount, dsum))
     if threeway:                        # (0.668) RS-DOS's track 17 and the
         assert tracks == 35 and sides == 1  #   granules on track 16; the
         img = mkrbf.RBFImage(tracks, SPT, name, disk_id,    # Dragon's track 0,
@@ -328,7 +362,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             nseg = 1
         print("%s: %d sectors from LSN %d in %d segment(s), descriptor at LSN %d"
               % (KERNAL_NAME, n, start, nseg, fd))
-    if threeway and len(threeway) > 2 and threeway[2] is not None:
+    if threeway and len(threeway) > 2 and threeway[2] is not None and not dbootdrv:
         fd, start, n = img.add_file(KERNAL_NAME + "D", threeway[2])
         print("%sD: %d sectors from LSN %d, descriptor at LSN %d"
               % (KERNAL_NAME, n, start, fd))
@@ -446,8 +480,12 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
         # Prefs and the panels. The Kernal's FindFile looks in each (kernal/
         # files.asm sp_get), so nothing that finds a file by name changes.
         libs = ("UI Library", "Panels", "Toolkit", "Text Box", "File Selector", "Sprites")  # (File Tools in System: it finds the path)
+        img.side0_names = {"System", "Drivers"} | {bd[0] for bd in (bootdrv, dbootdrv) if bd}
+        for bd in (bootdrv, dbootdrv):      # (0.718) the boot drivers, files of
+            if bd and all(nm != bd[0] for nm, f in system):   # their own
+                system.append((bd[0], bytes(bd[1])))
         drvs = ("Video", "Disk Cache", "VM Manager", "Drivers", "DriveWire", "Becker", "IDE",
-                "SDC", "MOOH SD", "Swap Windows", "Start-up")   # (0.675: the Kernal's parts
+                "SDC", "MOOH SD", "Swap Windows", "Start-up") + BOOT_DRIVERS   # (0.675: the Kernal's parts
         # it reads at start-up: its drivers and modules, the user, 2026-11-21)
         sub = {"Fonts": [], "Libraries": [], "Drivers": []}
         rest = []
@@ -535,8 +573,16 @@ def main():
                     help="(0.668) RUN\"TIGER\" and a Dragon's BOOT too: BOOT.BIN's code, the Dragon's")
     ap.add_argument("--dkernal", help="(0.669) the Dragon's Kernal image (.KERNALD), for "
                     "--threeway's Dragon loader (boot/boot.asm -DDRAGON)")
+    ap.add_argument("--bootdrv", help="(0.718) NAME=FILE: the boot driver, a file in "
+                    "System/Drivers, loaded by the boot loader into the driver area")
+    ap.add_argument("--dbootdrv", help="(0.718) NAME=FILE: the Dragon loader's (--threeway)")
     ap.add_argument("out")
     a = ap.parse_args()
+    def nf(spec):
+        if not spec:
+            return None
+        nm, path = spec.split("=", 1)
+        return (nm, open(path, "rb").read())
     boot = open(a.boot, "rb").read() if a.boot else None
     kernal = open(a.kernal, "rb").read() if a.kernal else None
     apps = []
@@ -563,7 +609,8 @@ def main():
                        for sp in a.file],
                 threeway=([open(f, "rb").read() for f in a.threeway]
                           + [open(a.dkernal, "rb").read() if a.dkernal else None])
-                if a.threeway else None)
+                if a.threeway else None,
+                bootdrv=nf(a.bootdrv), dbootdrv=nf(a.dbootdrv))
     if a.sides == 2:            # JVC header: sectors a track, sides (emulators
         img = bytes([SPT, 2]) + img     # do not have to guess the geometry)
     open(a.out, "wb").write(img)
