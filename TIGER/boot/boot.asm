@@ -440,6 +440,9 @@ sb_rd           pshs    cc
                 stb     SB_P3
                 lda     #$80            ; read a sector, drive 0
                 sta     SB_ST
+                lda     #10             ; (0.717) 20 us before the status
+sbr_d           deca                    ;   is read (the SDC's guide): a
+                bne     sbr_d           ;   status too soon read a stale READY
                 ldx     #0
 sbr_w           lda     SB_ST           ; the sector there (or a failure)
                 bmi     sb_bad

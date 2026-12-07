@@ -402,8 +402,9 @@ k_InpApply      pshs    d,x,y
                 ldb     inpCfg+8
                 bsr     ia_lvl
                 sta     dblClkTime
-                lda     inpCfg+13       ; (0.618) the joystick's port
-                sta     joyPort
+                lda     inpCfg+13       ; (0.618) the joystick's port (0.717:
+                anda    #1              ;   bit 1 the hi-res interface, which
+                sta     joyPort         ;   Start-up sets up)
                 puls    d,x,y,pc
 ia_set          cmpb    #4              ; B = a level -> its start, acceleration
                 bls     ias_1           ;   and top speed at Y

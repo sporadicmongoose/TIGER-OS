@@ -467,7 +467,10 @@ mr_b            cmpa    <mouseData
                 lda     <pressFlag
                 ora     #MOUSE_BIT
                 sta     <pressFlag
-mr_axes         lda     PIA0_CA         ; (0.602) the mux lines kept: they are
+mr_axes         ldx     msDrvV          ; (0.717) a reader of its own (the
+                beq     mr_ax0          ;   hi-res interface: Start-up's); it
+                jmp     ,x              ;   places the pointer, sets m_moved
+mr_ax0          lda     PIA0_CA         ; (0.602) the mux lines kept: they are
                 ldb     PIA0_CB         ;   the sound's source too (the Speech/
                 pshs    d               ;   Sound Cartridge's: Sound Library)
                 lda     joyPort         ; X: mux 0 (right), 2 (left); Y: 1, 3

@@ -41,15 +41,17 @@ release: $(BUILD)/tigerlaunch.dsk $(BUILD)/tigerfnlaunch.dsk $(BUILD)/tigerbklau
 	# by name for tests: tiger.dsk, tiger360.dsk, tiger156.dsk, tigertest.dsk ...)
 	rm -rf $(BUILD)/release
 	mkdir -p $(BUILD)/release
-	$(PYTHON) -c "import zipfile,sys; z=zipfile.ZipFile(sys.argv[1],'w',zipfile.ZIP_DEFLATED); [z.write(f,n) for f,n in zip(sys.argv[2::2],sys.argv[3::2])]" \
-		$(REL)-hdd.zip $(BUILD)/tigerhd.vhd tiger-0$(VER)-15mb-harddrive.vhd \
-		$(BUILD)/tigerlaunch.dsk tiger-0$(VER)-156k-launch-ide.dsk \
-		$(BUILD)/tigerfnlaunch.dsk tiger-0$(VER)-156k-launch-fujinet-drivewire.dsk \
-		$(BUILD)/tigerbklaunch.dsk tiger-0$(VER)-156k-launch-becker.dsk \
-		$(BUILD)/tigersdclaunch.dsk tiger-0$(VER)-156k-launch-cocosdc.dsk \
-		$(BUILD)/tigersdc2.dsk tiger-0$(VER)-2mb-harddrive-xroar-cocosdc-test.dsk \
-		$(BUILD)/tigermsdlaunch.dsk tiger-0$(VER)-156k-launch-mooh-sd.dsk \
-		$(BUILD)/tigermoohsd.img tiger-0$(VER)-30mb-mooh-sd-card.img
+	# (0.717; the user, 2026-12-07: the CoCo SDC takes 8.3 names only) the
+	# files inside are named 8.3; the zip and README.TXT say which is which
+	$(PYTHON) tools/mkrelzip.py $(REL)-hdd.zip 0.$(VER) \
+		$(BUILD)/tigerhd.vhd TIGERHD.VHD "15MB hard drive image (IDE, DriveWire, CoCo SDC; boots on its own on the SDC)" \
+		$(BUILD)/tigersdc2.dsk TIGER2MB.DSK "2MB hard drive image, boots on its own on the CoCo SDC (and XRoar's)" \
+		$(BUILD)/tigerlaunch.dsk LNCHIDE.DSK "156K launch disk: IDE" \
+		$(BUILD)/tigerfnlaunch.dsk LNCHFN.DSK "156K launch disk: FujiNet / DriveWire (bit banger)" \
+		$(BUILD)/tigerbklaunch.dsk LNCHBK.DSK "156K launch disk: Becker port" \
+		$(BUILD)/tigersdclaunch.dsk LNCHSDC.DSK "156K launch disk: CoCo SDC (hard drive image in SDC drive 1)" \
+		$(BUILD)/tigermsdlaunch.dsk LNCHMSD.DSK "156K launch disk: MOOH SD card" \
+		$(BUILD)/tigermoohsd.img MOOHSD.IMG "30MB MOOH SD card image"
 	@ls -1 $(BUILD)/release
 
 # Phase 0 boot test (obsolete): make build/coco2/boottest.dsk
@@ -276,7 +278,7 @@ $(BUILD)/drivers.mod: $(BUILD)/p6309.inc
 $(BUILD)/pswsu.inc: $(BUILD)/kernal720.bin tools/mkswsu.py
 	$(PYTHON) tools/mkswsu.py $(BUILD)/kernal720.lst $@
 $(BUILD)/swapwin.mod: $(BUILD)/pswsu.inc
-SUSYMS := mm_newtop mm_start xc_start k_InpApply art_phase as_go as_rt as_name s_desktop_nm rbf_read_lsn k_GetCurDir k_SetCurDir k_FindFile k_SetPattern k_Rectangle k_StartMouseMode k_LdDeskAcc k_howstart RBF_FD_SEG
+SUSYMS := m_moved mm_newtop mm_start xc_start k_InpApply art_phase as_go as_rt as_name s_desktop_nm rbf_read_lsn k_GetCurDir k_SetCurDir k_FindFile k_SetPattern k_Rectangle k_StartMouseMode k_LdDeskAcc k_howstart RBF_FD_SEG
 $(BUILD)/susyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(SUSYMS) > $@
 $(BUILD)/startup.mod: $(BUILD)/susyms.inc $(BUILD)/theme.bin

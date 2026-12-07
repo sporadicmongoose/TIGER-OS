@@ -9,6 +9,10 @@ RESET_STUB      equ     $0112           ; $0112-$011F  reset hook stub (must be 
 KEYBUF          equ     $0120           ; $0120-$012F  keyboard ring buffer, 16 bytes
 SYS_TABLES      equ     $0130           ; $0130-$01FF  allocator bitmap, handles, swap tables
 M_SAVE          equ     $01E0           ; $01E0-$01F3  pointer save-under (10 rows x 2)
+msDrvV          equ     $01F4           ; $01F4-$01F5  (0.717) the pointing device's own
+                                        ;   reader (0: the Kernal's joystick zones): a
+                                        ;   hi-res interface's, set up by Start-up. In
+                                        ;   SYS_TABLES: k_start clears it
 PROC_TAB        equ     $0200           ; $0200-$026F  GEOS process table (14 x 8 bytes)
 A_STUB          equ     $0270           ; $0270-$027F  (0.706) the A programs' stubs: the
                                         ;   same in every map (apps/vmatask.asm)

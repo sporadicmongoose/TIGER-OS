@@ -153,7 +153,18 @@ dksp_l          leay    -1,y
                 include "dgkbd.inc"
         endc
 
-dk_wait         pshs    x,b
+; dk_settle: (0.717) the status is good only a while after a command is
+; written: up to 32 us on a WD1773 (the FD-502's) and on the CoCo SDC's
+; emulated controller, whose busy bit may not be up yet. 12 rounds: 60
+; cycles, 34 us on a CoCo 3 at double speed, 67 us on a CoCo 2
+dk_settle       pshs    a
+                lda     #12
+dks_d           deca
+                bne     dks_d
+                puls    a,pc
+
+dk_wait         bsr     dk_settle       ; (0.717: a Type I command just given)
+                pshs    x,b
                 ldb     #DK_WOUTER
 dkw_o           ldx     #0
 dkw_l           lda     FDC_CMD
@@ -401,109 +412,101 @@ wt_e            leas    2,s             ; (X: the error)
         else
 ;----------------------------------------------------------------------
 ; dk_xfer: issue the command for r1H on the current track and move the
-; 256 bytes to or from r4. The wait for the sector to come round (up to a
-; revolution, 0.2 s) runs with interrupts ON, polling for the first byte:
-; the clock keeps counting and the pointer keeps moving (the user,
-; 2026-11-02: the clock's catch-up during disk I/O). From the first byte
-; on, interrupts are masked and HALT paces the rest, about 8 ms, under one
-; frame, which the PIA's VSYNC flag holds until interrupts are back: no tick
-; is lost. The first byte is taken 23 cycles at most after DRQ (of the 28
-; a byte allows). If the frame interrupt lands just as it arrives, the byte
-; is lost: the status says so at the end and dk_rw tries again, the old
-; way (dkx_safe: masked and halted from the command on).
+; 256 bytes to or from r4. (0.717; the user, 2026-12-07: CoCo SDC testers
+; saw parts of the screen load wrongly) STATUS POLLING, no HALT: each byte
+; is taken when the status shows DRQ, as SDC-DOS 1.75 does. A CPU held by
+; HALT lets go of its address and R/W lines, which a CoCo 1 or 2 has no
+; pull-ups on: a long hold (the SDC's emulated controller can take its
+; time between bytes) may write a stray byte anywhere. The controller's
+; registers are read by their full address (the direct page stays the
+; Kernal's: the frame interrupt, live while the sector is waited for, uses
+; it): 26 cycles a byte to read; writes two bytes a round, 25 a byte; of
+; the 28 a double-density byte allows. DRQ is answered 25 cycles after it
+; rises at the latest. The first try waits for the sector with interrupts
+; on (the clock and pointer go on: the user, 2026-11-02) and masks them
+; after the first byte; a retry masks them from the command on.
 ;----------------------------------------------------------------------
+FDP_CMD         equ     FDC_CMD&$FF     ; (WriteTrack: the direct page $FF)
+FDP_DAT         equ     FDC_DAT&$FF
 dk_xfer         lda     <r1H
                 sta     FDC_SEC
                 ldx     <r4
-                ldy     #256
-                lda     dk_reg          ; the value that arms HALT
-                ora     #DK_HALT
-                sta     dk_hv
                 pshs    cc
-                lda     dk_try          ; a retry: the old way, masked from
-                cmpa    #DK_TRIES       ;   the command on (the first byte
-                bne     dkx_safe        ;   cannot be missed; a lost first byte
-                leay    -1,y            ;   repeats each turn, a turn being
-                inc     dk_live         ;   about 12 frames); the frame
-                andcc   #~CC_I          ;   interrupt does only the clock
-                tst     dk_wr
+                inc     dk_live
+                lda     dk_try          ; a retry: masked from the command on
+                cmpa    #DK_TRIES
+                beq     dkx_1
+                orcc    #CC_I|CC_F
+dkx_1           tst     dk_wr
                 bne     dkx_write
+                ldb     #255            ; the bytes after the first (B counts)
                 lda     #FDC_READ
                 sta     FDC_CMD
-                bsr     dkx_settle
-dkx_rp          lda     FDC_CMD         ; 5  busy, no byte yet: wait (27 cycles
-                anda    #3              ; 2    at most from DRQ to the LDB
-                cmpa    #1              ; 2    below; 28 allowed)
-                beq     dkx_rp          ; 3
-                blo     dkx_end         ; 3  (0.613) neither busy nor a byte:
-                                        ;    the command is over (a sector
-                                        ;    not found): no HALT. The status
-                                        ;    read above cleared INTRQ, so
-                                        ;    HALT armed now would never be
-                                        ;    let go (it froze tools/
-                                        ;    test_disk.py, and would a CoCo)
-                ldb     FDC_DAT         ; 5  the first byte at once, HALT
-                orcc    #CC_I|CC_F      ; 3    armed 19 cycles later, before
-                stb     ,x+             ; 6    the second is due
-                ldb     dk_hv           ; 5
-                stb     DSKREG          ; 5
-dkx_rd          lda     FDC_DAT         ; 5
+                lbsr    dk_settle
+dkx_rf          lda     FDC_CMD         ; 5  the first byte
+                bita    #FDS_DRQ        ; 2
+                bne     dkx_r1          ; 3
+                lsra                    ; 2  busy: wait; neither: over
+                bcs     dkx_rf          ; 3
+                bra     dkx_end
+dkx_r1          lda     FDC_DAT         ; 5
+                orcc    #CC_I|CC_F      ; 3  (the second byte read 24 cycles
+                sta     ,x+             ; 6    after the first: it must be,
+dkx_rl          lda     FDC_CMD         ; 5    before the third, due 56 after
+                                        ;      the first's DRQ)
+                bita    #FDS_DRQ        ; 2
+                beq     dkx_rn          ; 3
+                lda     FDC_DAT         ; 5
                 sta     ,x+             ; 6
-                leay    -1,y            ; 5
-                bne     dkx_rd          ; 3  19 of the 28 cycles a byte takes
+                decb                    ; 2
+                bne     dkx_rl          ; 3  26
+                bra     dkx_end
+dkx_rn          lsra                    ; busy: wait for DRQ; else over
+                bcs     dkx_rl
                 bra     dkx_end
 dkx_write       lda     #FDC_WRITE
                 sta     FDC_CMD
-                ldb     ,x+             ; (the first byte ready in B)
-                bsr     dkx_settle
-dkx_wp          lda     FDC_CMD         ; 5  (DRQ: the first byte; busy: wait;
-                bita    #2              ; 2    neither: the command is over,
-                bne     dkx_wg          ; 3    a protected disk - no HALT, it
-                bita    #1              ; 2    would never be let go: the user
-                bne     dkx_wp          ; 3    saw a freeze, 0.6. 25 cycles at
-                bra     dkx_end         ;      most from DRQ to the STB)
-dkx_wg          stb     FDC_DAT         ; the first byte at once
-                orcc    #CC_I|CC_F
-                ldb     dk_hv
-                stb     DSKREG
-dkx_wr          lda     ,x+             ; 6
-                sta     FDC_DAT         ; 5
-                leay    -1,y            ; 5
-                bne     dkx_wr          ; 3
+                ldy     #256            ; (counted in pairs)
+                ldb     ,x+             ; (the byte ready in B)
+                lbsr    dk_settle
+dkx_wf          lda     FDC_CMD         ; the first byte (none: a protected
+                bita    #FDS_DRQ        ;   disk, over at once)
+                bne     dkx_w1
+                lsra
+                bcs     dkx_wf
                 bra     dkx_end
-dk_hv           fcb     0
-dkx_safe        ldb     dk_hv
+dkx_w1          stb     FDC_DAT
                 orcc    #CC_I|CC_F
-                tst     dk_wr
-                bne     dks_w
-                lda     #FDC_READ
-                sta     FDC_CMD
-                stb     DSKREG          ; arm HALT only now (ARMING HALT)
-                bra     dkx_rd
-dks_w           lda     #FDC_WRITE
-                sta     FDC_CMD
-                lbsr    dkx_settle      ; (a protected disk: over at once,
-                lda     FDC_CMD         ;   no HALT)
-                bita    #FDS_WPROT
-                bne     dkx_end
-                stb     DSKREG
-                bra     dkx_wr
-dkx_settle      lda     #6              ; the status is valid a little after
-dks_d           deca                    ;   the command is written
-                bne     dks_d
-                rts
+                ldb     ,x+
+                bra     dkx_w2          ; (the first of its pair)
+dkx_wl          lda     FDC_CMD         ; 5
+                bita    #FDS_DRQ        ; 2
+                beq     dkx_wn1         ; 3
+                stb     FDC_DAT         ; 5
+                ldb     ,x+             ; 6
+dkx_w2          lda     FDC_CMD         ; 5
+                bita    #FDS_DRQ        ; 2
+                beq     dkx_wn2         ; 3
+                stb     FDC_DAT         ; 5
+                ldb     ,x+             ; 6
+                leay    -2,y            ; 5
+                bne     dkx_wl          ; 3  50 a pair
+                bra     dkx_end
+dkx_wn1         lsra
+                bcs     dkx_wl
+                bra     dkx_end
+dkx_wn2         lsra
+                bcs     dkx_w2
 dkx_end         clr     dk_live
-                lda     dk_reg          ; drop HALT before the status read
-                sta     DSKREG          ;   below, which clears INTRQ
                 lda     FDC_CMD         ; (0.654; the user, 2026-11-17: VCC's
                 bita    #FDS_DRQ        ;   FD-502 never booted) a byte still
                 beq     dkx_n           ;   asked for after the 256th: VCC's
                 ldx     #FDC_DAT        ;   model ends a sector only on one
                 tst     dk_wr           ;   more read or write (Disk BASIC's
                 beq     dkx_r           ;   loop makes one), else Lost Data.
-                sta     ,x              ;   A WD1793 asks for none: it is
-                fcb     $8C             ;   checking the CRC by now. (cmpx #:
-dkx_r           lda     ,x              ;   skips the read after a write)
+                sta     ,x              ;   A WD1793 asks for none. (cmpx #:
+                fcb     $8C             ;   skips the read after a write)
+dkx_r           lda     ,x
 dkx_n           lbsr    dk_wait
                 sta     dk_st
                 puls    cc              ; interrupts back on
@@ -516,7 +519,8 @@ dkx_n           lbsr    dk_wait
 ; (WD1793 Write Track bytes: $F5 writes an A1 sync, $F7 the 2-byte CRC),
 ; Y = its length, more than a track holds: the controller starts at the
 ; index pulse and stops at the next; what is left is fed to nothing.
-; Carry set, X = the error (WR_PR_ON for a protected disk).
+; Carry set, X = the error (WR_PR_ON for a protected disk). (0.717) Polled
+; as dk_xfer, no HALT.
 ;----------------------------------------------------------------------
 k_WriteTrack    pshs    x,y,u
                 clr     rs_fs           ; (Format: whatever was there goes)
@@ -534,23 +538,27 @@ k_WriteTrack    pshs    x,y,u
                 sta     dk_wr
                 ldx     ,s
                 ldy     2,s
-                ldb     dk_reg
-                orb     #DK_HALT
-                pshs    cc
+                pshs    cc,dp
                 orcc    #CC_I|CC_F
+                lda     #$FF
+                tfr     a,dp
                 lda     #FDC_WRTRACK
-                sta     FDC_CMD
-                stb     DSKREG          ; HALT only after the command
-wt_l            lda     ,x+             ; 6  held at STA until DRQ, until the
-                sta     FDC_DAT         ; 5    index pulse ends the command
-                leay    -1,y            ; 5    (INTRQ: no more holding)
+                sta     <FDP_CMD
+                ldb     ,x+
+                lbsr    dk_settle
+wt_l            lda     <FDP_CMD        ; 4  until the index pulse ends it
+                bita    #FDS_DRQ        ; 2
+                beq     wt_n            ; 3
+                stb     <FDP_DAT        ; 4
+                ldb     ,x+             ; 6
+                leay    -1,y            ; 5
                 bne     wt_l            ; 3
-                lda     dk_reg
-                sta     DSKREG
+                bra     wt_d
+wt_n            lsra
+                bcs     wt_l
+wt_d            puls    cc,dp
                 lbsr    dk_wait
                 sta     dk_st
-                puls    cc
-                lda     dk_st
                 lbsr    dk_status
 wt_x            bcs     wt_e
                 puls    x,y,u

@@ -216,7 +216,7 @@ Music & Sound disk, the nine copyrighted songs, or the MAME/XRoar/Dragon ROMs; k
 
 **Testing (XRoar).** `tools/xrdev.py DISK SCRIPT`: pointer pokes need repeats at 0.3/0.15/0 s before a click;
 `jmove X Y`; `XRTYPE` sets the typed prompt (`|` = ENTER); `DISKROM=disk10`; `XRCART`/`XRCARTROM` for a cartridge
-(dragondos, ddos10); SDC tests need `XRDEV=/tmp/xroar-sdcdbg` (the stock xroar-dev's SDC never enters command mode). (0.694) The 15MB `.vhd` boots on the SDC (drive 0, DOS): test with `tigersdc2.dsk` as the DISK and `-- -cart cocosdc -cart-rom disk11`. Dragon + Multi-Pak: `-cart mpi -mpi-load-cart
+(dragondos, ddos10); SDC tests need `XRDEV=/tmp/xroar-sdcdbg` (the stock xroar-dev's SDC never enters command mode). (0.717) SDC-DOS 1.75 itself: `sdc-dos.rom` in the ROM folder has a 5-byte LOADM header; strip it to `sdcdos175.rom` (bytes 5 to 16388) and use `-cart-rom sdcdos175` / `SDCROM=sdcdos175`. HDB-DOS DriveWire launch: `HDBROM=hdbdw3bck DWMORE="ANY.dsk tigerhd.vhd"` (the hard drive is server drive 2). The hi-res mouse: `--machine coco3 -- -hires-joystick right` (XRoar emulates it on the CoCo 3 only), the Prefs' Input block with inpCfg+13 = 2. (0.694) The 15MB `.vhd` boots on the SDC (drive 0, DOS): test with `tigersdc2.dsk` as the DISK and `-- -cart cocosdc -cart-rom disk11`. Dragon + Multi-Pak: `-cart mpi -mpi-load-cart
 2=ide -mpi-load-cart 0=dragondos -mpi-slot 0 -load-hd0 FILE`; Dragon Becker: `dwserve.py` and `-cart-becker`.
 TIGER Prefs data starts at the file's third sector.
 

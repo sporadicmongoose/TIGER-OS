@@ -253,6 +253,7 @@ sr_again        lda     sdc_mpi,pcr     ; (0.670) SCS on the SDC's slot
                 lda     ,s              ; a read
                 ora     #SDC_RD
                 sta     SDC_ST
+                bsr     sdc_wait        ; (0.717) 20 us before any register
                 bsr     sdc_ready
                 bcs     sr_fail
                 ldb     #128            ; the sector, two bytes at a time
@@ -267,6 +268,7 @@ sr_rl           ldd     SDC_P2
 sr_w            lda     ,s              ; a write
                 ora     #SDC_WR
                 sta     SDC_ST
+                bsr     sdc_wait        ; (0.717) 20 us before any register
                 bsr     sdc_ready
                 bcs     sr_fail
                 ldb     #128
@@ -310,6 +312,17 @@ sdc_off0        pshs    a
                 lda     dskReg
                 anda    #$7F
                 sta     SDC_LATCH
+                puls    a,pc
+
+; sdc_wait (0.717; the user, 2026-12-07: SDC testers saw parts of the
+; screen load wrongly): the SDC's guide asks for 20 us after a command is
+; written before any of its registers is touched; a status read sooner
+; can show the last command's READY, and the sector was read before the
+; SDC had it. 10 rounds: 50 cycles, 28 us on a CoCo 3 at double speed
+sdc_wait        pshs    a
+                lda     #10
+sdw_l           deca
+                bne     sdw_l
                 puls    a,pc
 
 ; sdc_ready: after a command, waits for the SDC to have the sector (a

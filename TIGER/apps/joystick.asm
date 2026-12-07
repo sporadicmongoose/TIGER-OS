@@ -63,6 +63,7 @@ j_note          ldu     #0              ; (0.623; 0.631 the user's question with
                 lbsr    pa_off
                 bcs     jn_no
                 lda     inpCfg+13       ; the right port chosen,
+                bita    #1              ;   (0.717: hi-res or not)
                 bne     jn_no
                 lda     joyPort         ;   the left in use until now,
                 beq     jn_no
@@ -84,9 +85,11 @@ j_tab           fdb     inpCfg
                 fcb     8,16
                 fcb     ST_CHOICE,13
                 fcn     "Port:"
-                fcb     2
-                fcn     "Right"
-                fcn     "Left"
+                fcb     4               ; (0.717) bit 1: the hi-res interface
+                fcn     "Right"         ;   (from the next start-up: Start-up
+                fcn     "Left"          ;   sets its reader up)
+                fcn     "Right hi-res"
+                fcn     "Left hi-res"
                 fcb     ST_CAPTION,0
                 fcn     "Slow"
                 fcn     "Fast"

@@ -98,6 +98,34 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.717 (Kernal 0.996, TigerWRITE 0.049)
+
+- **CoCo SDC: sectors read too early** (testers saw parts of the screen load wrongly). After a
+  command the SDC's guide asks for 20 us before any of its registers is touched; the SDC driver
+  and the SDC boot loader read the status at once, and a stale READY let them take a sector
+  before the SDC had it. Both now wait (drivers/sdc.asm sdc_wait, boot/boot.asm sb_rd).
+- **The floppy driver polls the status, no HALT** (drivers/floppy.asm), as SDC-DOS 1.75 does: a
+  CPU held by HALT lets go of its address and R/W lines, which a CoCo 1 or 2 has no pull-ups on,
+  and the SDC's emulated controller can hold it a long time. Reads 26 cycles a byte, writes 25
+  (two a round), Write Track (Format) polled too; the direct page is never moved while
+  interrupts are on. The first try still waits for the sector with interrupts on.
+- **WD1773 and the SDC's controller: a settle after each command** (dk_settle, 34-67 us) before
+  the status is read: a 1773 (the FD-502's) or the SDC may not show Busy at once, and a seek
+  was taken as done before it began. All three controllers (WD1793, WD1773, the Dragon's WD2797).
+- **Preliminary hi-res mouse** (the Tandy Hi-Res Joystick Interface; CoCo Max's is alike): the
+  Joystick panel's port has "Right hi-res" and "Left hi-res". From the next start-up the pointer
+  follows the stick's position (absolute), X and Y read on alternate frames. The reader is set
+  up by Start-up in a page of its own only when chosen (msDrvV $01F4, the Kernal's hook in
+  m_read). Not yet: the keyboard mouse while hi-res is on; CoCo 3 sound may click while it times.
+- **Release names 8.3** (the user, 2026-12-07: the CoCo SDC reads no longer names): the zip's
+  files are TIGERHD.VHD, TIGER2MB.DSK (the 2MB image, bootable on its own on the SDC, now a
+  release disk: the user's tester asked), LNCHIDE/LNCHFN/LNCHBK/LNCHSDC/LNCHMSD.DSK, MOOHSD.IMG,
+  with README.TXT; the 720K pair TIGEROS.DSK and TGRAPPS.DSK.
+- Checked in XRoar: CoCo 2 and CoCo 3 floppy boots, a Prefs write; the 2MB image booted on its
+  own with SDC-DOS 1.75 and the SDC launch disk with it in drive 1 (LBA); HDB-DOS 1.4 Becker
+  with the .vhd as server drive 2; the 720K OS disk with the Applications disk in B; the Dragon
+  64 from DragonDOS; hi-res on a CoCo 3 (XRoar -hires-joystick right). make tests passes.
+
 ## 0.716 (Kernal 0.995, TigerWRITE 0.049)
 
 - **TIGER Info no longer says "Level I"** (the user, 2026-12-06). The box reads "TIGER 0.716". The

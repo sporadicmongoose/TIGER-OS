@@ -49,6 +49,7 @@ su_g            jsr     k_InpApply      ; the Input settings into effect
                 sta     art_phase       ;   a power-up or reset (the deskTop
                                         ;   asks in color mode)
                 lbsr    th_load         ; (0.713) the theme
+                lbsr    hr_load         ; (0.717) a hi-res interface's reader
                 bsr     as_boot         ; Autostart (a runtime disk: no deskTop)
                 lbsr    rg_sync         ; (0.703) the registry, a hard drive's
                 lbra    ks_clock        ; a cold start: the Clock panel first
@@ -150,6 +151,132 @@ thl_c           lda     ,x+
                 std     thmPtr
 thl_x           rts
 th_file         fcn     "TIGER Theme"
+
+;----------------------------------------------------------------------
+; hr_load (0.717; the user, 2026-12-07: "preleminary high-res mouse
+; support"): the Joystick panel's port a hi-res one (inpCfg+13 bit 1): the
+; reader below into a pool page at the top, kept, and msDrvV pointed at
+; it; the Kernal's m_read then calls it each frame instead of reading the
+; joystick's zones. Only for those who chose it: no page, no Kernal room.
+;----------------------------------------------------------------------
+hr_load         lda     inpCfg+13
+                bita    #2
+                beq     hrl_x
+                ldb     #1
+                jsr     mm_newtop
+                bcs     hrl_x
+                lda     mm_start
+                clrb
+                tfr     d,y
+                leax    hr_code,pcr
+                ldb     #hr_end-hr_code
+hrl_c           lda     ,x+
+                sta     ,y+
+                decb
+                bne     hrl_c
+                lda     mm_start
+                clrb
+                std     msDrvV
+hrl_x           rts
+
+; hr_code: position-independent, copied to its page; run from the frame
+; interrupt (IRQ masked), FIRQ masked too while it times. The Tandy Hi-Res
+; Joystick Interface (26-3028; CoCo Max's is alike): a falling edge on
+; the DAC's top bit (PIA1 PA7) starts a timer for each axis, its length
+; the stick's position, 0.5 to 6.4 ms; the comparator (PIA0 PA7) reads low
+; until it runs out. One axis a frame (X, then Y: 30 times a second each,
+; at most 6.4 ms of a 16.7 ms frame). A count every 24 cycles (a CoCo 2:
+; 26.8 us) or 49 (a CoCo 3 at double speed: 27.4 us): about 20 counts at
+; the left or top, 236 at the right or bottom.
+HR_MOVED        equ     m_moved         ; (the Kernal's: tools/ksyms.py)
+HR_OFF          equ     20              ; the counts before position 0
+hr_code         pshs    cc
+                orcc    #CC_I|CC_F
+                lda     PIA0_CA         ; the mux and DAC kept (the sound's
+                ldb     PIA0_CB         ;   source too)
+                pshs    d
+                lda     PIA1_DA
+                pshs    a
+                com     hr_ax,pcr       ; the other axis this frame ($FF: Y)
+                ldb     PIA0_CA         ; CA2: the axis
+                andb    #$F7
+                tst     hr_ax,pcr
+                beq     hr_1
+                orb     #8
+hr_1            stb     PIA0_CA
+                ldb     PIA0_CB         ; CB2: the port (0 right, 1 left)
+                andb    #$F7
+                lda     joyPort
+                lsra
+                bcc     hr_2
+                orb     #8
+hr_2            stb     PIA0_CB
+                lda     ,s              ; the strobe: the DAC's top bit up,
+                ora     #$80            ;   then down (the timers start)
+                sta     PIA1_DA
+                anda    #$03
+                sta     PIA1_DA
+                leax    hr_dly,pcr      ; the pace: a CoCo 3 at double speed
+                lda     mmuKind         ;   (mmuKind 2) waits longer
+                lsra
+                beq     hr_3
+                leax    1,x
+hr_3            clrb
+hr_l            lda     PIA0_DA         ; 5  the timer still running?
+                bmi     hr_d            ; 3
+                incb                    ; 2
+                beq     hr_ov           ; 3
+                nop                     ; 2
+                lda     ,x              ; 4
+hr_w            deca                    ; 2
+                bne     hr_w            ; 3  19 + 5 a round
+                bra     hr_l            ; (3: 24 with 1 round, 49 with 6)
+hr_ov           decb                    ; (never ran out: 255)
+hr_d            pshs    b
+                lda     1,s             ; the DAC and mux back
+                sta     PIA1_DA
+                ldd     2,s
+                sta     PIA0_CA
+                stb     PIA0_CB
+                puls    b
+                leas    3,s
+                puls    cc
+                subb    #HR_OFF
+                bcc     hr_4
+                clrb
+hr_4            tst     hr_ax,pcr
+                bne     hr_y
+                pshs    b               ; X: x 256/216 (B + B*47/256)
+                lda     #47
+                mul
+                adda    ,s+
+                bcc     hr_5
+                lda     #SCR_WIDTH-1
+hr_5            bne     hr_6
+                inca                    ; (1 at least, as the Kernal keeps it)
+hr_6            tfr     a,b
+                clra
+                cmpd    <mouseXPos
+                beq     hr_x
+                std     <mouseXPos
+                bra     hr_mv
+hr_y            lda     #228            ; Y: x 192/216
+                mul
+                cmpa    #SCR_HEIGHT-1
+                bls     hr_7
+                lda     #SCR_HEIGHT-1
+hr_7            tsta
+                bne     hr_8
+                inca
+hr_8            cmpa    <mouseYPos
+                beq     hr_x
+                sta     <mouseYPos
+hr_mv           lda     #1
+                sta     <HR_MOVED
+hr_x            rts
+hr_ax           fcb     0
+hr_dly          fcb     1,6             ; the wait's rounds: CoCo 2, CoCo 3
+hr_end          equ     *
 th_own          includebin "theme.bin"  ; (tools/mktheme.py: 256 bytes, the
                                         ;   rest after the scripts zero)
 
