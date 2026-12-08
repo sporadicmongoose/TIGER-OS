@@ -166,6 +166,9 @@ File Selector, the panels, the VM Manager) stay in the pool. A stock 64K keeps l
   transfers, the DriveWire/Becker bit-banger, the software sound and voice. To check on real
   hardware (the 6309 CoCo 2 testers): stability in all-RAM mode, cartridges at the fast I/O rate.
   Not on a CoCo 3 (it has its own double speed) or a Dragon until tried.
+  Confirmed again (the user, 2026-12-08): off by default, since not every CoCo 2 supports it. Also
+  scaled to the speed while it is on: the short delay loops (the floppy's settle loop, the SDC wait
+  after a command, the hi-res joystick's pacing, already read from mmuKind).
 - **Accessories and programs alike (the user, 2026-11-18: "merge the accessory and main UI libraries
   so that the accessories can access the same libraries as the main programs and even their window
   features ... allow the accessories be moved around and treated no different than programs"):**
