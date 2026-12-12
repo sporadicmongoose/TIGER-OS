@@ -20,6 +20,8 @@
                 include "geosapi.inc"
                 include "iolib.inc"
                 include "theme.inc"
+                include "drvif.inc"
+                include "devtab.inc"
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -33,7 +35,8 @@ mod_start       fdb     M_SYNC
 mod_name        fcs     "Start-up"
 su_exports      fdb     su_main
 
-su_main         jsr     xc_start        ; (a MOOH, a CoCo 3: the disk cache)
+su_main         lbsr    sd_build        ; (0.722) the I/O manager's device table
+                jsr     xc_start        ; (a MOOH, a CoCo 3: the disk cache)
                 lda     vidCfg          ; Green (Display): the VDG's other
                 beq     su_g            ;   colour set (1; older TIGER Prefs
                 lda     #1              ;   said 1 colour, 2 green: both now
@@ -395,6 +398,8 @@ kp_nm           fcn     "Wallpaper n"
 kc_swap         fcn     "Swap Files"
 kc_pats         fcb     7,2,5,3,15,17,19,0  ; (the deskTop's dt_bg_bw)
 kc_name         fcn     "Clock"
+
+                include "sudev.asm"     ; (0.722)
 
                 fcb     0,0,0           ; (the CRC: tools/mkmod.py)
 mod_end         equ     *

@@ -45,7 +45,11 @@ DK_WOUTER       equ     4               ; dk_wait timeout, ~3.8 s in all
                 DRV_HEAD
                 fcb     0               ; DV_LIVE (the Kernal's dk_live)
                 fcb     DVF_RBACK       ; DV_FLAGS
-                fcn     "Floppy"        ; DV_NAME
+        ifdef   DRAGON                  ; DV_NAME (0.722: the Dragon's its own,
+                fcn     "Floppy Dragon" ;   so Format loads "Floppy Dragon
+        else                            ;   Format", not the CoCo's module)
+                fcn     "Floppy"
+        endc
 
 ;----------------------------------------------------------------------
 ; dk_init: called from k_start. The variables below are assembled as zero

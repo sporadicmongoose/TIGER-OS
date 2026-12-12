@@ -14,6 +14,11 @@ hard drive), (3) character devices, (4) sound, (5) the file-system layer, (6) th
 once opens it, twice back to the deskTop, seven times in two seconds restarts TIGER) right after (1), growing
 with each manager. Floppies are legacy: kept working, no longer a goal for memory savings. Then up to eight volumes known by name (letters A-D a legacy alias), Format for a blank hard
 drive, the RAM cache for swap, and the 2MB universal and RESCUE images on top.
+Step (1) so far: (0.721: DONE) the floppy's WriteTrack loaded on demand ("Floppy Format",
+"Floppy Dragon Format"; the boot driver 109 bytes free). (0.722: DONE) the device table and
+descriptors (include/devtab.inc, made by Start-up) and IO_DEVLIST, IO_DEVINFO, IO_DEVFIND (in the
+I/O Library for now). Left in (1): routing through the table, the block layer out of the Kernal,
+the calls in the jump table, the scheduler.
 
 **Next, the order (2026-11-28):** (1) (0.705: DONE) the registry finished (the panels save into it
 and the Kernal reads it on a hard drive system; it moves into System, protected); (2) (0.706: DONE) separate

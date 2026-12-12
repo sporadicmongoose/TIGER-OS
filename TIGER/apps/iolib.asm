@@ -17,11 +17,13 @@
                 include "geosapi.inc"
                 include "geosvars.inc"
                 include "aksyms.inc"
+                include "devtab.inc"
 
 MARGIN          equ     6               ; base pages left to the system
-IO_DATA         equ     1024            ; its data: a sector on its way
+IO_DATA         equ     1314            ; its data: a sector on its way
                                         ;   to or from VM; (0.703) the
-                                        ;   registry's three (iolreg.asm)
+                                        ;   registry's three (iolreg.asm); (0.722) a disk's sector 0 and
+                                        ;   its volume name (ioldev.asm)
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -55,6 +57,9 @@ io_tab          lbra    io_getmem       ; 0
                 lbra    io_rlist        ; 24
                 lbra    io_rmake        ; 27
                 lbra    io_rsync        ; 30 (0.705)
+                lbra    io_devfind      ; 33 (0.722) the device table:
+                lbra    io_devinfo      ; 36   ioldev.asm
+                lbra    io_devlist      ; 39
 
 ;----------------------------------------------------------------------
 ; IO_GETMEM (from Disk Copy's and File Copy's getmem, 0.567)
@@ -280,6 +285,7 @@ i_sum           fcb     0
 i_slot          fdb     0
 
                 include "iolreg.asm"
+                include "ioldev.asm"    ; (0.722)
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

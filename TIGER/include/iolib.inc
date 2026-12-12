@@ -49,6 +49,16 @@
 ;              by name (Start-up, and the Settings panels after a save).
 ; (0.705) The registry is "TIGER Registry" in the System folder, protected:
 ; DeleteFile, RenameFile and MoveFile refuse it (WR_PR_ON).
+;   IO_DEVFIND (0.722) B = 0: X = a name ended by 0 or ":" (a legacy letter,
+;              a short name such as "HD0", or a volume's name); B = 1: X = a
+;              disk ID -> A = the device number, X = its descriptor
+;              (include/devtab.inc). Carry set: X = DEV_NOT_FOUND.
+;   IO_DEVINFO A = a device number -> X = its descriptor brought up to date
+;              (a disk's sector 0 read), Y = its volume name (0-ended).
+;   IO_DEVLIST A = where to start -> A = the next device in use, X = its
+;              descriptor. Carry set: no more.
+;   (The device table is the I/O manager's, apps/ioldev.asm; Start-up makes
+;   it. Carry set and X = DEV_NOT_FOUND also when there is none.)
 ;
 ; If the library cannot be loaded, a call returns with the carry set and
 ; X = the error.
@@ -64,6 +74,9 @@ IO_RDEL         equ     21
 IO_RLIST        equ     24
 IO_RMAKE        equ     27
 IO_RSYNC        equ     30
+IO_DEVFIND      equ     33
+IO_DEVINFO      equ     36
+IO_DEVLIST      equ     39
 
 IO              macro
                 jsr     IOCall
