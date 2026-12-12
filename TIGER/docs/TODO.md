@@ -1262,6 +1262,18 @@ as the apps menu was a precursor to the start menu"). Next after in-memory VLIR.
 
 ## On hold / later
 
+- **Commodore 1541/1571 drives on the Color Computer (2026-12-12; for future reference only, no
+  D64 support wanted for now).** The 1541 talks IEC serial (ATN, CLK, DATA, RESET; CLK and DATA
+  open-collector, both ways), so it needs an interface: one 6821 PIA in a cartridge, port B to the
+  IEC lines through a 7406, port A as an 8-bit parallel link in the manner of the XP1541 cable
+  (sta.c64.org/xp1541.html: a parallel link beside an X1541-style serial cable, the drive given a
+  parallel port, the handshake in software over the serial lines, about three times the speed).
+  The LAST PAK's FPGA could provide both connectors instead. Software, if it is ever done: a
+  1541/1571 driver under the storage manager (a stock drive: serial with a transfer routine of
+  TIGER's own uploaded to the drive; a modified drive: the parallel link when found) and a D64
+  file-system plug-in for the file manager. Written from the public protocol descriptions, not
+  from OpenCBM's (GPL) code. Needs real hardware to test: no emulator has both ends.
+
 - The Kernal stays one build, its save-under area as it is (3K; a MOOH's one snapshot) (
   2026-11-11). Looked at and left: a small 3K-only Kernal by a build switch (about 300 bytes back
   in the low part; it is also the runtime Kernal of boot-and-drivers.md section 15), several
