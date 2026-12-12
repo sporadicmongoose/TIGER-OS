@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; floppywt.asm - "Floppy Format" and (-DDRAGON) "Floppy Dragon Format"
+; floppywt.asm - "Floppy Format" and (-DDRAGON) "Dragon Floppy Format"
 ; (0.721): the floppy driver's WriteTrack, out of the driver to give it
 ; room (the driver area had 10 bytes left), loaded by Format only while
 ; it formats (apps/format.asm: the driver's name + " Format", from
@@ -38,7 +38,7 @@ mod_start       fdb     M_SYNC
                 fdb     wt_exports
                 fdb     0
         ifdef   DRAGON
-mod_name        fcs     "Floppy Dragon Format"
+mod_name        fcs     "Dragon Floppy Format"
         else
 mod_name        fcs     "Floppy Format"
         endc

@@ -15,7 +15,7 @@ once opens it, twice back to the deskTop, seven times in two seconds restarts TI
 with each manager. Floppies are legacy: kept working, no longer a goal for memory savings. Then up to eight volumes known by name (letters A-D a legacy alias), Format for a blank hard
 drive, the RAM cache for swap, and the 2MB universal and RESCUE images on top.
 Step (1) so far: (0.721: DONE) the floppy's WriteTrack loaded on demand ("Floppy Format",
-"Floppy Dragon Format"; the boot driver 109 bytes free). (0.722: DONE) the device table and
+"Dragon Floppy Format"; the boot driver 109 bytes free). (0.722: DONE) the device table and
 descriptors (include/devtab.inc, made by Start-up) and IO_DEVLIST, IO_DEVINFO, IO_DEVFIND (in the
 I/O Library for now). Left in (1): routing through the table, the block layer out of the Kernal,
 the calls in the jump table, the scheduler.

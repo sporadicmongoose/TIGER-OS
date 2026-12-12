@@ -156,7 +156,7 @@ e_any           stx     <a2
 
 ;----------------------------------------------------------------------
 ; (0.721) wt_load: the drive's driver's WriteTrack module ("Floppy Format",
-; "Floppy Dragon Format": its name + " Format", in System/Drivers), loaded
+; "Dragon Floppy Format": its name + " Format", in System/Drivers), loaded
 ; while the system disk is still in; f_wt -> its routine. No module: the
 ; Kernal's WriteTrack (a driver that keeps its own, or none: INCOMPATIBLE).
 ; wt_free lets it go.

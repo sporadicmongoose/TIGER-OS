@@ -35,7 +35,8 @@ REL := $(BUILD)/release/tiger-0$(VER)
 .PHONY: release
 release: $(BUILD)/tigerlaunch.dsk $(BUILD)/tigerfnlaunch.dsk $(BUILD)/tigerbklaunch.dsk \
 		$(BUILD)/tigerhd.vhd $(BUILD)/tigersdclaunch.dsk $(BUILD)/tigersdc2.dsk \
-		$(BUILD)/tigermsdlaunch.dsk $(BUILD)/tigermoohsd.img $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk svcheck
+		$(BUILD)/tigermsdlaunch.dsk $(BUILD)/tigermoohsd.img $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk \
+		$(BUILD)/tiger360.dsk $(BUILD)/apps360.dsk svcheck
 	# (2026-11-17: no floppy-only disks any more; the release is the
 	# 156K launch disks and the hard drive images. The floppies are still made
 	# by name for tests: tiger.dsk, tiger360.dsk, tiger156.dsk, tigertest.dsk ...)
@@ -57,8 +58,13 @@ release: $(BUILD)/tigerlaunch.dsk $(BUILD)/tigerfnlaunch.dsk $(BUILD)/tigerbklau
 	$(PYTHON) tools/mkrelzip.py $(REL)-720k.zip 0.$(VER) \
 		$(BUILD)/tigeros.dsk TIGEROS.DSK "720K TIGER OS disk (drive A; boots)" \
 		$(BUILD)/applications.dsk APPS.DSK "720K Applications disk (drive B)"
+	# (0.723) the 360K pair (40 tracks, two sides): smaller floppy systems
+	# and CoCo SDC-type devices; the 156K images are no longer made for it
+	$(PYTHON) tools/mkrelzip.py $(REL)-360k.zip 0.$(VER) \
+		$(BUILD)/tiger360.dsk OS360.DSK "360K TIGER OS disk (drive A; boots; 40 tracks, two sides)" \
+		$(BUILD)/apps360.dsk APPS360.DSK "360K Applications disk (drive B)"
 	mkdir -p ../releases/0.$(VER)
-	cp $(REL)-hdd.zip $(REL)-720k.zip ../releases/0.$(VER)/
+	cp $(REL)-hdd.zip $(REL)-720k.zip $(REL)-360k.zip ../releases/0.$(VER)/
 	@ls -1 $(BUILD)/release
 
 # Phase 0 boot test (obsolete): make build/coco2/boottest.dsk
@@ -87,7 +93,7 @@ $(BUILD)/bootdgn.bin: boot/boot.asm include/*.inc $(BUILD)/font8.inc | $(BUILD)
 $(BUILD)/bootsdc.bin: boot/boot.asm include/*.inc $(BUILD)/font8.inc | $(BUILD)
 	$(LWASM) $(ASFLAGS) -DSDCBOOT --format=raw --list=$(BUILD)/bootsdc.lst -o $@ $<
 THREEWAY3 := --threeway $(BUILD)/bootl.bin $(BUILD)/bootdgn.bin
-THREEWAY := $(THREEWAY3) --dbootdrv "Floppy Dragon=$(BUILD)/floppydg.drv"
+THREEWAY := $(THREEWAY3) --dbootdrv "Dragon Floppy=$(BUILD)/floppydg.drv"
 
 $(BUILD)/tiger8.inc: tools/mkbsw.py $(SYSFONT) | $(BUILD)
 	$(PYTHON) tools/mkbsw.py $(SYSFONT) $(BUILD)/tiger8.bin $@ tiger8_rec
@@ -119,7 +125,7 @@ TESTAPPS ?=
 DSKFILES := $(TESTAPPS) --app "DESK TOP=$(BUILD)/desktop.mod" --util "File Manager=$(BUILD)/filemgr.mod" --da Calculator=$(BUILD)/calc.mod --da Minesweeper=$(BUILD)/mines.mod --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr" --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr" \
 	--da Notepad=$(BUILD)/notepad.mod --da "Say & Play=$(BUILD)/sayplay.mod" --da Music=$(BUILD)/music.mod --file USER:BACH.SNG=songs/BACH.SNG --panel Drives=$(BUILD)/drives.mod --util "Disk Copy=$(BUILD)/diskcopy.mod" \
 	--panel "Rename Disk=$(BUILD)/rename.mod" --panel "Verify Disk=$(BUILD)/verify.mod" --util Format=$(BUILD)/format.mod --util "File Copy=$(BUILD)/filecopy.mod" --da "System Info=$(BUILD)/sysinfo.mod" --da Fonts=$(BUILD)/fonts.mod --da Tora=$(BUILD)/tora.da --panel "Swap Files=$(BUILD)/swapset.mod" --panel "File Info=$(BUILD)/finfo.mod" --util "VM Manager=$(BUILD)/vmmgr.mod" --util "Maps=$(BUILD)/maps.mod" --panel "Clock=$(BUILD)/clock.mod" --util "Video=$(BUILD)/video.mod" --panel "Display=$(BUILD)/display.mod" --panel "Keyboard Mouse=$(BUILD)/input.mod" --util "File Selector=$(BUILD)/fsel.mod" \
-	--panel "Clock Info=$(BUILD)/clockinfo.mod" --panel "Settings=$(BUILD)/settings.mod" --panel "Disk Utilities=$(BUILD)/diskutil.mod" --panel "TIGER Info=$(BUILD)/tigerinfo.mod" --panel "Trash=$(BUILD)/trash.mod" --panel "Joystick=$(BUILD)/joystick.mod" --panel "Multi-Pak=$(BUILD)/mpiset.mod" --panel "File Name=$(BUILD)/fname.mod" --util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Font Library=$(BUILD)/fontlib.mod" --util "Sound Library=$(BUILD)/soundlib.mod" --util "Speech=$(BUILD)/speech.mod" --panel "Sound=$(BUILD)/sndset.mod" --util "Panels=$(BUILD)/panels.mod" --util "Sprites=$(BUILD)/sprites.mod" --util "Drivers=$(BUILD)/drivers.mod" --util "DriveWire=$(BUILD)/dwdrv.mod" --util "Becker=$(BUILD)/bkdrv.mod" --util "IDE=$(BUILD)/idedrv.mod" --util "SDC=$(BUILD)/sdcdrv.mod" --util "MOOH SD=$(BUILD)/moohsd.mod" --util "Disk Cache=$(BUILD)/xcache.mod" --util "Swap Windows=$(BUILD)/swapwin.mod" --util "Start-up=$(BUILD)/startup.mod" --util "Floppy Format=$(BUILD)/fmtflp.mod" --util "Floppy Dragon Format=$(BUILD)/fmtflpdg.mod" --panel "RS-DOS Disk=$(BUILD)/rsdos.mod" --panel "Programs=$(BUILD)/programs.mod"
+	--panel "Clock Info=$(BUILD)/clockinfo.mod" --panel "Settings=$(BUILD)/settings.mod" --panel "Disk Utilities=$(BUILD)/diskutil.mod" --panel "TIGER Info=$(BUILD)/tigerinfo.mod" --panel "Trash=$(BUILD)/trash.mod" --panel "Joystick=$(BUILD)/joystick.mod" --panel "Multi-Pak=$(BUILD)/mpiset.mod" --panel "File Name=$(BUILD)/fname.mod" --util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Font Library=$(BUILD)/fontlib.mod" --util "Sound Library=$(BUILD)/soundlib.mod" --util "Speech=$(BUILD)/speech.mod" --panel "Sound=$(BUILD)/sndset.mod" --util "Panels=$(BUILD)/panels.mod" --util "Sprites=$(BUILD)/sprites.mod" --util "Drivers=$(BUILD)/drivers.mod" --util "DriveWire=$(BUILD)/dwdrv.mod" --util "Becker=$(BUILD)/bkdrv.mod" --util "IDE=$(BUILD)/idedrv.mod" --util "SDC=$(BUILD)/sdcdrv.mod" --util "MOOH SD=$(BUILD)/moohsd.mod" --util "Disk Cache=$(BUILD)/xcache.mod" --util "Swap Windows=$(BUILD)/swapwin.mod" --util "Start-up=$(BUILD)/startup.mod" --util "Floppy Format=$(BUILD)/fmtflp.mod" --util "Dragon Floppy Format=$(BUILD)/fmtflpdg.mod" --panel "RS-DOS Disk=$(BUILD)/rsdos.mod" --panel "Programs=$(BUILD)/programs.mod"
 
 
 # The 156K set (a 35-track disk, a FujiNet slot; 2026-11-09): no
@@ -210,9 +216,14 @@ SDCBOOT := --boot $(BUILD)/bootsdc.bin --kernal $(BUILD)/kernal.bin --bootdrv "S
 $(BUILD)/tigerhd.vhd: $(BUILD)/tiger.dsk $(BUILD)/bootsdc.bin $(BUILD)/kernalsdc.img tools/mkhdd.py tools/mkdsk.py tools/mkrbf.py tools/rbf.py
 	$(PYTHON) tools/mkhdd.py --system $(BUILD)/tiger.dsk --drives 1,0,0,0 $(SDCBOOT) $@
 
-$(BUILD)/tiger360.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal360.img $(MODS) $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) tools/gwdoc.py $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
+$(BUILD)/tiger360.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal360.img $(MODS) $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
-		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --swap 32 --notes 32 $(DSK360) $(TWAPP) $@
+		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x06,0x06,0 \
+		--swap 32 --notes 16 --fonts California,University $(DSKFILES) $@
+$(BUILD)/apps360.dsk: $(BUILD)/boot.bin $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) tools/gwdoc.py \
+		$(BUILD)/tigerbasic.mod $(BUILD)/solitaire.mod $(BUILD)/commander.mod $(BUILD)/tigerpaint.mod tools/mkdsk.py tools/mkrbf.py
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
+		--name Applications --runtime --swap -1 $(APPSET) $@
 
 # (0.646) the 360K disk: two wallpapers of the five (Horizon, Tora), room
 # kept for its swap file; the others fall back to the tiles
@@ -226,7 +237,10 @@ DSK360 := $(subst --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --
 # back here, 2026-11-12); the Sound panel stays (Settings
 # looks on the system drive), and the Kernal finds a library on a program's own
 # drive when the system drive has none (kernal.asm mdl_find)
-DSK156 := $(subst --util "Becker=$(BUILD)/bkdrv.mod",,$(subst --util "Floppy Dragon Format=$(BUILD)/fmtflpdg.mod",,$(subst --util "VM Manager=$(BUILD)/vmmgr.mod" --util "Maps=$(BUILD)/maps.mod",,$(subst --panel "Programs=$(BUILD)/programs.mod",,$(subst --panel "RS-DOS Disk=$(BUILD)/rsdos.mod",,$(subst --util "Swap Windows=$(BUILD)/swapwin.mod",,$(subst --panel "Swap Files=$(BUILD)/swapset.mod",,$(subst --da Minesweeper=$(BUILD)/mines.mod,,$(subst --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr",,$(subst --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr",,$(subst --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr",,$(subst --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr",,$(subst --util "Speech=$(BUILD)/speech.mod",,$(subst --da Tora=$(BUILD)/tora.da,,$(subst --util "Sprites=$(BUILD)/sprites.mod",,$(subst --file USER:BACH.SNG=songs/BACH.SNG,,$(subst --da Music=$(BUILD)/music.mod,,$(subst --da "Say & Play=$(BUILD)/sayplay.mod",,$(subst --util "Sound Library=$(BUILD)/soundlib.mod",,$(subst --util "Font Library=$(BUILD)/fontlib.mod",,$(subst --da Fonts=$(BUILD)/fonts.mod,,$(subst --app "VM Test=$(BUILD)/vmtest.mod",,$(DSKFILES)))))))))))))))))))))))
+# (0.723) the 156K disk is only the Kernal tests' now (make tests; not
+# released): when it is full, modules leave it. Small floppy systems use the
+# 360K disk (40 tracks, two sides), which also serves the CoCo SDC.
+DSK156 := $(subst --util "Becker=$(BUILD)/bkdrv.mod",,$(subst --util "Dragon Floppy Format=$(BUILD)/fmtflpdg.mod",,$(subst --util "VM Manager=$(BUILD)/vmmgr.mod" --util "Maps=$(BUILD)/maps.mod",,$(subst --panel "Programs=$(BUILD)/programs.mod",,$(subst --panel "RS-DOS Disk=$(BUILD)/rsdos.mod",,$(subst --util "Swap Windows=$(BUILD)/swapwin.mod",,$(subst --panel "Swap Files=$(BUILD)/swapset.mod",,$(subst --da Minesweeper=$(BUILD)/mines.mod,,$(subst --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr",,$(subst --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr",,$(subst --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr",,$(subst --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr",,$(subst --util "Speech=$(BUILD)/speech.mod",,$(subst --da Tora=$(BUILD)/tora.da,,$(subst --util "Sprites=$(BUILD)/sprites.mod",,$(subst --file USER:BACH.SNG=songs/BACH.SNG,,$(subst --da Music=$(BUILD)/music.mod,,$(subst --da "Say & Play=$(BUILD)/sayplay.mod",,$(subst --util "Sound Library=$(BUILD)/soundlib.mod",,$(subst --util "Font Library=$(BUILD)/fontlib.mod",,$(subst --da Fonts=$(BUILD)/fonts.mod,,$(subst --app "VM Test=$(BUILD)/vmtest.mod",,$(DSKFILES)))))))))))))))))))))))
 PRODFILES := --da Tora=$(BUILD)/tora.da --da Music=$(BUILD)/music.mod \
 	--da "Say & Play=$(BUILD)/sayplay.mod" --util "Sprites=$(BUILD)/sprites.mod" \
 	--util "Sound Library=$(BUILD)/soundlib.mod" --util "Speech=$(BUILD)/speech.mod" --file USER:BACH.SNG=songs/BACH.SNG
@@ -295,7 +309,7 @@ $(BUILD)/dvsyms.inc: $(BUILD)/kernal.bin tools/ksyms.py
 $(BUILD)/floppy.drv: drivers/floppy.asm include/*.inc $(BUILD)/dvsyms.inc $(BUILD)/geosvars.inc
 	$(LWASM) $(ASFLAGS) -I drivers --format=raw --list=$(BUILD)/floppy.lst -o $@ $<
 # (0.721) the floppy drivers' WriteTrack, a module Format loads ("Floppy
-# Format", "Floppy Dragon Format"), against the driver's listing
+# Format", "Dragon Floppy Format"), against the driver's listing
 FWSYMS := dk_on dk_seek dk_turns dk_settle dk_wait dk_status dk_st
 $(BUILD)/fwsyms.inc: $(BUILD)/floppy.drv tools/ksyms.py
 	$(PYTHON) tools/ksyms.py $(BUILD)/floppy.lst $(FWSYMS) > $@

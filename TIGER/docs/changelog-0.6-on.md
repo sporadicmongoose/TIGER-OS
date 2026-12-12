@@ -98,6 +98,18 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.723 (Kernal 0.997, TigerWRITE 0.049)
+
+- **A 360K pair in the release** (2026-12-12): OS360.DSK and APPS360.DSK (`tiger-0723-360k.zip`),
+  40 tracks, two sides, for smaller floppy systems and CoCo SDC-type devices; the 720K pair
+  split the same way. The 360K TIGER OS disk carries two of the fonts (California, University),
+  a 16-page notes file and a 32K swap file; 72 sectors stay free. The old one-disk 360K build had
+  not fitted for some time. Checked in XRoar: booted, drive B opened, Solitaire started from it.
+- **156K images:** no longer kept up. The 156K disk is the Kernal tests' only (make tests, not
+  released); when it is full, modules leave it.
+- **The Dragon's floppy driver is "Dragon Floppy"** (was "Floppy Dragon", 0.722) and its format
+  module "Dragon Floppy Format".
+
 ## 0.722 (Kernal 0.997, TigerWRITE 0.049)
 
 - **The I/O manager's device table** (2026-12-12; step 1 of the manager plan, the descriptors
@@ -113,8 +125,8 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
   as it was) and `IO_DEVFIND` (a device by legacy letter "B:", short name "HD0", volume name "Work:"
   in any case, or disk ID). They move to the resident I/O manager and the jump table when there is
   room; programs call them the same way. New test: tools/test_devtab.py (in make tests).
-- **Fix (0.721):** the Dragon's floppy driver is named "Floppy Dragon", so Format loads "Floppy
-  Dragon Format" there and not the CoCo's module.
+- **Fix (0.721):** the Dragon's floppy driver has a name of its own, so Format loads the Dragon's
+  module there and not the CoCo's (0.723: "Dragon Floppy", "Dragon Floppy Format").
 - The 156K system disk: the Becker driver left it for room (a Becker port means an emulator or an
   FPGA machine, which use the bigger disks); Notepad's notes are 8 pages again.
 - Checked in XRoar: the 720K pair (FD0, FD1; the boot drive the system volume) and the IDE hard

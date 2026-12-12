@@ -46,7 +46,7 @@ DK_WOUTER       equ     4               ; dk_wait timeout, ~3.8 s in all
                 fcb     0               ; DV_LIVE (the Kernal's dk_live)
                 fcb     DVF_RBACK       ; DV_FLAGS
         ifdef   DRAGON                  ; DV_NAME (0.722: the Dragon's its own,
-                fcn     "Floppy Dragon" ;   so Format loads "Floppy Dragon
+                fcn     "Dragon Floppy" ;   so Format loads "Dragon Floppy
         else                            ;   Format", not the CoCo's module)
                 fcn     "Floppy"
         endc
@@ -381,7 +381,7 @@ dx_p            fcb     0,0
 dx_v            fdb     0
 dx_sp           fdb     0
 
-; WriteTrack (the Dragon's): (0.721) in the "Floppy Dragon Format" module
+; WriteTrack (the Dragon's): (0.721) in the "Dragon Floppy Format" module
 ; (drivers/floppywt.asm), loaded by Format; here only the answer for a
 ; program that calls it without
 k_WriteTrack    ldx     #INCOMPATIBLE

@@ -38,7 +38,7 @@ import mkrbf                                            # noqa: E402
 SECTOR = 256
 SPT = 18
 BOOT_TRACK = 34
-BOOT_DRIVERS = ("Floppy", "Floppy Dragon", "DriveWire Boot", "DriveWire Boot Dragon",
+BOOT_DRIVERS = ("Floppy", "Dragon Floppy", "DriveWire Boot", "DriveWire Boot Dragon",
                 "Becker Boot", "Becker Boot Dragon", "SDC Boot")   # (0.718)
 KERNAL_NAME = ".KERNAL"                 # must match f_name in boot/boot.asm (hidden:
                                         #   a dot name; 2026-11-03)
@@ -485,7 +485,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             if bd and all(nm != bd[0] for nm, f in system):   # their own
                 system.append((bd[0], bytes(bd[1])))
         drvs = ("Video", "Disk Cache", "VM Manager", "Drivers", "DriveWire", "Becker", "IDE",
-                "SDC", "MOOH SD", "Swap Windows", "Start-up", "Floppy Format", "Floppy Dragon Format") + BOOT_DRIVERS   # (0.675: the Kernal's parts
+                "SDC", "MOOH SD", "Swap Windows", "Start-up", "Floppy Format", "Dragon Floppy Format") + BOOT_DRIVERS   # (0.675: the Kernal's parts
         # it reads at start-up: its drivers and modules, 2026-11-21)
         sub = {"Fonts": [], "Libraries": [], "Drivers": []}
         rest = []
