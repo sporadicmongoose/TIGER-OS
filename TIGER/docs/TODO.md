@@ -19,6 +19,11 @@ Step (1) so far: (0.721: DONE) the floppy's WriteTrack loaded on demand ("Floppy
 descriptors (include/devtab.inc, made by Start-up) and IO_DEVLIST, IO_DEVINFO, IO_DEVFIND (in the
 I/O Library for now). Left in (1): routing through the table, the block layer out of the Kernal,
 the calls in the jump table, the scheduler.
+File systems (2026-12-12; design document, "File systems and big drives"): the block layer with
+32-bit sector numbers, 512-byte sectors and partition tables (step 1); one floppy track writer for
+the CoCo and the Dragon (next release); in step 5 TIGER32 beside TIGER24, Format's "Type" choice
+(TIGER24, TIGER32, NitrOS-9, RS-DOS, DragonDOS after checking its layout), then FAT12/16 with VFAT,
+FAT32, exFAT; ext2/ext4 and NTFS reading only, if at all.
 
 **Next, the order (2026-11-28):** (1) (0.705: DONE) the registry finished (the panels save into it
 and the Kernal reads it on a hard drive system; it moves into System, protected); (2) (0.706: DONE) separate
