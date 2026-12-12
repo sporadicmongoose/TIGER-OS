@@ -203,11 +203,12 @@ file with no GEOS type) by its name's extension, then "unknown". The drawings ar
 Look Book's style, so one drawing gives the 16-colour, 4-colour and one-bit icons; `apps/desktop/dtdefault.inc` is
 the one-bit set, generated. Until the deskTop chooses this way it guesses from the name's first letter.
 
-**A program's own icons come first (2026-12-12).** An icon in a file's GEOS header (a program's, and the
-documents a program makes with its own icon) is always the one shown; the theme's icons never replace it. The
-theme's default icons are for files with no icon of their own, and for a program that asks for them: a header
-may say "use the system's icon" (an empty or marked icon), and then the theme's icon for its type is drawn, so it
-follows the theme like TIGER's own.
+**Programs' own icons and the system's (2026-12-12).** A program's private icons (in its GEOS header, and on
+the documents it makes) are its own: shown for its files only, and it may change them freely. A program cannot
+change the system's icons (the theme's: drives, folders, the default icons, TIGER's own programs) or the icons of
+other programs' files. Changing the system's icons, by a program or by installing a theme for everyone, needs an
+admin's approval (user 0, or a user flagged admin after confirming the password, as for any admin work); a user's
+own theme changes the icons for that user only.
 
 | GEOS type (include/geosconst.inc) | Icon |
 |---|---|
