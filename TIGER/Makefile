@@ -35,7 +35,7 @@ REL := $(BUILD)/release/tiger-0$(VER)
 .PHONY: release
 release: $(BUILD)/tigerlaunch.dsk $(BUILD)/tigerfnlaunch.dsk $(BUILD)/tigerbklaunch.dsk \
 		$(BUILD)/tigerhd.vhd $(BUILD)/tigersdclaunch.dsk $(BUILD)/tigersdc2.dsk \
-		$(BUILD)/tigermsdlaunch.dsk $(BUILD)/tigermoohsd.img svcheck
+		$(BUILD)/tigermsdlaunch.dsk $(BUILD)/tigermoohsd.img $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk svcheck
 	# (the user, 2026-11-17: no floppy-only disks any more; the release is the
 	# 156K launch disks and the hard drive images. The floppies are still made
 	# by name for tests: tiger.dsk, tiger360.dsk, tiger156.dsk, tigertest.dsk ...)
@@ -52,6 +52,13 @@ release: $(BUILD)/tigerlaunch.dsk $(BUILD)/tigerfnlaunch.dsk $(BUILD)/tigerbklau
 		$(BUILD)/tigersdclaunch.dsk LNCHSDC.DSK "156K launch disk: CoCo SDC (hard drive image in SDC drive 1)" \
 		$(BUILD)/tigermsdlaunch.dsk LNCHMSD.DSK "156K launch disk: MOOH SD card" \
 		$(BUILD)/tigermoohsd.img MOOHSD.IMG "30MB MOOH SD card image"
+	# (0.720; the user, 2026-12-12: the images go on GitHub, not Drive) a copy
+	# for the repository's releases/ folder, committed with the release
+	$(PYTHON) tools/mkrelzip.py $(REL)-720k.zip 0.$(VER) \
+		$(BUILD)/tigeros.dsk TIGEROS.DSK "720K TIGER OS disk (drive A; boots)" \
+		$(BUILD)/applications.dsk APPS.DSK "720K Applications disk (drive B)"
+	mkdir -p ../releases/0.$(VER)
+	cp $(REL)-hdd.zip $(REL)-720k.zip ../releases/0.$(VER)/
 	@ls -1 $(BUILD)/release
 
 # Phase 0 boot test (obsolete): make build/coco2/boottest.dsk
