@@ -5,10 +5,10 @@
 ; Criteria for the major steps: docs/roadmap-1.0.md.
 ;----------------------------------------------------------------------
 VER_TIGER       macro
-                fcc     "0.725"
+                fcc     "0.726"
                 endm
 VER_KERNAL      macro
-                fcc     "0.997"
+                fcc     "0.998"
                 endm
 
 ; TigerWRITE's own version (2026-11-08: it is independent of the

@@ -17,7 +17,8 @@
 ; (0.544) a driver per drive: dv_tab holds each drive's driver (its table);
 ; all are the boot driver until the Drivers module (apps/drivers.asm) loads
 ; others at start-up (a drive's kind: driveType bits 4-6)
-dk_init         ldx     #DRV_AREA       ; start-up, warm start: every drive the
+dk_init         lbsr    bv_reset        ; (0.726) the plain block layer
+                ldx     #DRV_AREA       ; start-up, warm start: every drive the
                 stx     dv_tab          ;   boot driver's (others are loaded
                 stx     dv_tab+2        ;   again: their pages are gone)
                 stx     dv_tab+4
@@ -63,7 +64,36 @@ dv_base         ldx     #dv_tab
 ; names another (driveType bits 4-6) need, and (Kernal 0.972) on a 6309
 ; puts its patches over the Kernal's busiest loops (tools/mk6309.py); it
 ; looks at the kinds itself, so it is run on every start-up
-dv_start        ldx     #dl_desc
+dv_start        ldx     #im_desc        ; (0.726) the I/O Manager first: the
+                stx     mdl_d           ;   block layer (drivers/iomgr.asm),
+                lbsr    md_load         ;   copied to pages of its own at the
+                bcs     dvs_d           ;   pool's top (as the drivers'), its
+                ldd     la_hdr+M_SIZE   ;   load pages given back, started
+                addd    #255            ;   (it sets bk_vec)
+                tfr     a,b
+                lbsr    mm_newtop
+                bcs     dvs_f
+                lda     mm_start
+                clrb
+                std     im_new
+                tfr     d,u
+                ldx     mdl_base
+                ldy     la_hdr+M_SIZE
+dvs_c           lda     ,x+
+                sta     ,u+
+                leay    -1,y
+                bne     dvs_c
+                ldd     im_desc+MD_VEC
+                subd    mdl_base
+                addd    im_new
+                std     im_new
+                ldx     #im_desc
+                lbsr    md_free
+                jsr     [im_new]
+                bra     dvs_d
+dvs_f           ldx     #im_desc
+                lbsr    md_free
+dvs_d           ldx     #dl_desc
                 stx     mdl_d
                 lbsr    md_load
                 bcs     dvs_x
@@ -75,6 +105,11 @@ dl_desc         fcb     $FF,1
                 fdb     s_dlmod
                 fdb     0
 s_dlmod         fcn     "Drivers"
+im_desc         fcb     $FF,1
+                fdb     s_immod
+                fdb     0
+s_immod         fcn     "I/O Manager"
+im_new          fdb     0
 dv_tab          fdb     DRV_AREA,DRV_AREA,DRV_AREA,DRV_AREA
 dv_jmp          fdb     0
 dk_live         fcb     0               ; a driver waiting for a sector with
@@ -205,172 +240,12 @@ g2p_bad         ldx     #INV_TRACK
 ; curDrive, laid out as OpenDisk last found it (sides, double stepping),
 ; X = a 256-byte buffer. Carry set, X = the error, when it failed. Y and U
 ; are kept (the transfer loop uses both).
-;----------------------------------------------------------------------
-; The disk cache (2026-11-02: the spare RAM at $9200): the
-; sectors read most recently by LSN (directories, descriptors, the map),
-; per drive (3 since the memory manager took half the room). LSN 0 is
-; always read from the disk: when its disk ID differs from the one the
-; drive had, that drive's sectors are forgotten (another disk is in it;
-; the CoCo cannot tell otherwise). Any write to a drive forgets its
-; sectors. It is a plain sector buffer: every LSN read goes through it,
-; swap I/O included (2026-11-02).
-;----------------------------------------------------------------------
-DC_N            equ     3
-dc_init         ldx     #DC_TAG         ; nothing cached, no IDs seen (the
-dci_l           clr     ,x+             ;   tags and the IDs only: the
-                cmpx    #DC_TAG+12      ;   window registers' state lies
-                blo     dci_l           ;   between them, 2026-11-03)
-                ldx     #DC_ID
-dci_i           clr     ,x+
-                cmpx    #DC_CLK+1
-                blo     dci_i
-                ldx     #DC_TAG
-                ldb     #DC_N
-dci_t           lda     #$FF
-                sta     ,x
-                leax    4,x
-                decb
-                bne     dci_t
-                rts
-
-; forget the current drive's sectors
-dc_inval        pshs    d,x
-                lda     curDrive
-                anda    #3
-                ldx     #DC_TAG
-                ldb     #DC_N
-dcv_l           cmpa    ,x
-                bne     dcv_n
-                clr     1,x             ; (and its drive below)
-                pshs    a
-                lda     #$FF
-                sta     ,x
-                puls    a
-dcv_n           leax    4,x
-                decb
-                bne     dcv_l
-                puls    d,x,pc
-
-; D = LSN -> U = its tag, Y = its sector, carry clear; carry set: none
-dc_find         std     dc_lsn
-                lda     curDrive
-                anda    #3
-                ldu     #DC_TAG
-                ldy     #DC_DATA
-                ldb     #DC_N
-dcf_l           cmpa    ,u
-                bne     dcf_n
-                pshs    d
-                ldd     1,u
-                cmpd    dc_lsn
-                puls    d
-                beq     dcf_y
-dcf_n           leau    4,u
-                leay    256,y
-                decb
-                bne     dcf_l
-                orcc    #CC_C
-                rts
-dcf_y           andcc   #~CC_C
-                rts
-
-; -> U = a tag to fill (an empty one, else the one used longest ago), Y
-; its sector
-dc_slot         ldu     #DC_TAG
-                ldy     #DC_DATA
-                clr     dc_best
-                ldb     #DC_N
-dcs_l           lda     ,u
-                cmpa    #$FF
-                beq     dcs_x
-                lda     DC_CLK          ; age = now - when
-                suba    3,u
-                cmpa    dc_best
-                blo     dcs_n
-                sta     dc_best
-                stu     dc_bu
-                sty     dc_by
-dcs_n           leau    4,u
-                leay    256,y
-                decb
-                bne     dcs_l
-                ldu     dc_bu
-                ldy     dc_by
-dcs_x           rts
-
-; copy 256 bytes from Y to X
-dc_copy         ldb     #128
-dcc_l           ldu     ,y++
-                stu     ,x++
-                decb
-                bne     dcc_l
-                rts
-
-k_ReadLSN
-rbf_read_lsn    pshs    y,u
-                bsr     rrl_c
-                puls    y,u,pc
-rrl_c           cmpd    #0
-                beq     rrl_0
-                tst     xc_on           ; (0.683) the extended-RAM cache runs:
-                lbne    xc_rrl          ;   this one's room holds its code
-                pshs    d,x
-                lbsr    dc_find
-                bcs     rrc_miss
-                ldx     2,s             ; cached: a copy, no disk
-                pshs    u
-                bsr     dc_copy
-                puls    u
-                inc     DC_CLK
-                lda     DC_CLK
-                sta     3,u
-                puls    d,x
-                ldx     #0
-                andcc   #~CC_C
-                rts
-rrc_miss        ldd     ,s
-                ldx     2,s
-                lbsr    xc_rrl
-                bcs     rrc_err
-                bsr     dc_slot         ; kept for next time
-                ldd     ,s
-                std     1,u
-                lda     curDrive
-                anda    #3
-                sta     ,u
-                inc     DC_CLK
-                lda     DC_CLK
-                sta     3,u
-                tfr     y,x             ; buffer -> the cache
-                ldy     2,s
-                bsr     dc_copy
-                puls    d,x
-                ldx     #0
-                andcc   #~CC_C
-                rts
-rrc_err         leas    4,s
-                rts
-rrl_0           pshs    x               ; LSN 0: from the disk, and its ID
-                bsr     rrl_1           ;   tells whether the drive's disk
-                puls    y               ;   is the one cached
-                bcs     rr0_x
-                lda     curDrive
-                anda    #3
-                lsla
-                ldx     #DC_ID
-                leax    a,x
-                ldd     RBF_DD_DSK,y
-                cmpd    ,x
-                beq     rr0_ok
-                std     ,x
-                lbsr    xc_inval
-rr0_ok          ldx     #0
-                andcc   #~CC_C
-rr0_x           rts
-dc_lsn          fdb     0
-dc_best         fcb     0
-dc_bu           fdb     0
-dc_by           fdb     0
+; (0.726) the disk cache, the cached ReadLSN and WriteLSN, the writes'
+; checks and the GEOS write calls are the I/O Manager's (drivers/
+; iomgr.asm), a module loaded at start-up (dv_start) into pages of its own
+; at the pool's top; the Kernal reaches them through bk_vec (below). Until
+; it is loaded (start-up's first reads) ReadLSN and WriteLSN go straight to
+; the driver, uncached.
 
 rrl_1           pshs    d
                 ldd     <r1
@@ -391,11 +266,6 @@ rrl_1           pshs    d
                 leas    2,s
                 rts
 
-k_WriteLSN
-rbf_write_lsn   clr     gde_ok          ; (0.573: a folder may change)
-                pshs    y,u
-                lbsr    xc_rwl
-                puls    y,u,pc
 rwl_1           pshs    d
                 ldd     dk_wgen         ; one more write (DiskStamp)
                 addd    #1
@@ -413,7 +283,7 @@ rwl_1           pshs    d
                 sta     dk_wr
                 lbsr    dk_rw
                 bcs     rwl_err
-                bsr     dk_ver_write
+                jsr     [bv_ver]        ; (0.726) the I/O Manager's check
 rwl_err         puls    d
                 std     <r4
                 puls    d
@@ -440,78 +310,6 @@ krb_err         puls    d
                 orcc    #CC_C
                 rts
 
-k_WriteBlock    ldd     <r1
-                pshs    d
-                lbsr    geos_to_phys
-                bcs     kwb_err
-                lda     #1
-                sta     dk_wr
-                lbsr    dk_rw
-                puls    d
-                std     <r1
-                rts
-kwb_err         puls    d
-                std     <r1
-                orcc    #CC_C
-                rts
-
-;----------------------------------------------------------------------
-; VerWriteBlock (1-314): read the sector back and compare it with the
-; buffer, and write it again if it differs. Five rounds, then WR_VER_ERR.
-; r4 and r1 are inputs, preserved on return.
-;----------------------------------------------------------------------
-k_VerWriteBlock ldd     <r1
-                pshs    d
-                lbsr    geos_to_phys
-                bcs     kvwb_err
-                bsr     dk_ver_write
-                puls    d
-                std     <r1
-                rts
-kvwb_err        puls    d
-                std     <r1
-                orcc    #CC_C
-                rts
-
-dk_ver_write    lbsr    dv_flags        ; (0.543) a driver whose transfers
-                bita    #DVF_RBACK      ;   are checked (DriveWire's sum):
-                bne     dkv_go          ;   nothing to read back
-                ldx     #0
-                andcc   #~CC_C
-                rts
-dkv_go          pshs    u
-                lda     #DK_VTRIES
-                sta     dk_vtry
-dkv_round       clr     dk_wr
-                ldu     <r4             ; the caller's buffer
-                ldx     #diskBlkBuf
-                stx     <r4
-                lbsr    dk_rw
-                stu     <r4             ; r4 back as GEOS leaves it
-                bcs     dkv_again
-                ldx     #diskBlkBuf
-                ldy     #256
-dkv_cmp         lda     ,x+
-                cmpa    ,u+
-                bne     dkv_again
-                leay    -1,y
-                bne     dkv_cmp
-                puls    u
-                ldx     #0
-                andcc   #~CC_C
-                rts
-dkv_again       ldu     <r4             ; restore caller's buffer pointer
-                lda     #1              ; it differs, or would not read:
-                sta     dk_wr           ;   put it back out and look again
-                lbsr    dk_rw
-                bcs     dkv_out
-                dec     dk_vtry
-                bne     dkv_round
-                ldx     #WR_VER_ERR
-dkv_out         puls    u
-                orcc    #CC_C
-                rts
-
 ;----------------------------------------------------------------------
 ; GetBlock / PutBlock (1-310, 1-311): the same with the drive set up
 ; first, which is how most GEOS code reads and writes a sector. PutBlock
@@ -522,28 +320,6 @@ k_GetBlock      lbsr    k_EnterTurbo
                 lbra    k_ReadBlock
 dkgb_x          rts
 
-k_PutBlock      lbsr    k_EnterTurbo
-                bcs     dkpb_x
-                ldd     <r1
-                pshs    d
-                lbsr    geos_to_phys
-                bcs     dkpb_err
-                lda     #1
-                sta     dk_wr
-                lbsr    dk_rw
-                bcs     dkpb_err2
-                bsr     dk_ver_write
-                puls    d
-                std     <r1
-                rts
-dkpb_err2       puls    d
-                std     <r1
-                rts
-dkpb_err        puls    d
-                std     <r1
-                orcc    #CC_C
-dkpb_x          rts
-
 ;----------------------------------------------------------------------
 ; Driver state. The GEOS-visible curDrive and driveStatus live in the
 ; cleared table area (kvars.inc); these are the driver's own.
@@ -551,10 +327,58 @@ dkpb_x          rts
 dk_wr           fcb     0               ; nonzero: this command writes
 dv_lsn          fdb     0               ; (0.543) the sector's LSN, for drivers
                                         ;   that take it (DriveWire, IDE)
-dk_vtry         fcb     0               ; VerWriteBlock rounds left
 dk_side         fcb     0               ; the side of the next sector (0, 1)
 dk_dstep        fcb     0               ; nonzero: step twice a track
 
+
+;----------------------------------------------------------------------
+; (0.726) bk_vec: the block layer's routines, the I/O Manager's once it is
+; loaded (drivers/iomgr.asm sets them); until then, and on a disk without
+; it, the plain ones here. dk_init puts the plain ones back at every start.
+; The Kernal's own names stay (the drivers and the jump tables call them).
+;----------------------------------------------------------------------
+bk_vec
+bv_rd           fdb     rd_raw          ; ReadLSN
+bv_wr           fdb     wr_raw          ; WriteLSN
+bv_ver          fdb     dk_noerr        ; a written sector checked (rwl_1)
+bv_dcin         fdb     bv_rts          ; dc_inval: the small cache forgets
+bv_xcin         fdb     bv_rts          ; xc_inval: both caches forget
+bv_wdk          fdb     bv_rts          ; xc_wdk: a driver wrote a sector
+bv_dci          fdb     bv_rts          ; dc_init: the small cache emptied
+bv_wb           fdb     bv_no           ; WriteBlock
+bv_vwb          fdb     bv_no           ; VerWriteBlock
+bv_pb           fdb     bv_no           ; PutBlock
+BV_N            equ     *-bk_vec
+bv_dflt         fdb     rd_raw,wr_raw,dk_noerr,bv_rts,bv_rts,bv_rts,bv_rts,bv_no,bv_no,bv_no
+bv_reset        ldx     #bv_dflt
+                ldu     #bk_vec
+                ldb     #BV_N
+bvr_l           lda     ,x+
+                sta     ,u+
+                decb
+                bne     bvr_l
+bv_rts          rts
+k_ReadLSN
+rbf_read_lsn    jmp     [bv_rd]
+k_WriteLSN
+rbf_write_lsn   jmp     [bv_wr]
+dc_inval        jmp     [bv_dcin]
+xc_inval        jmp     [bv_xcin]
+xc_wdk          jmp     [bv_wdk]
+dc_init         jmp     [bv_dci]
+k_WriteBlock    jmp     [bv_wb]
+k_VerWriteBlock jmp     [bv_vwb]
+k_PutBlock      jmp     [bv_pb]
+bv_no           ldx     #DEV_NOT_FOUND  ; (no I/O Manager: no GEOS writes)
+                orcc    #CC_C
+                rts
+rd_raw          pshs    y,u             ; plain: straight to the driver
+                lbsr    rrl_1
+                puls    y,u,pc
+wr_raw          clr     gde_ok          ; (0.573: a folder may change)
+                pshs    y,u
+                lbsr    rwl_1
+                puls    y,u,pc
 
 ;----------------------------------------------------------------------
 ; DiskStamp (TIGER): D = how many sectors have been written since start-up

@@ -10,17 +10,19 @@ display core and GUI stay resident); a cooperative scheduler with four levels (K
 application, background). Four managers: display, I/O (as OS-9's IOMan: every input and output operation, with storage and files in
 two layers and the character devices under it), memory, sound. Order: (1) the I/O manager with the
 block layer, and the scheduler, (2) the RAM cache in front of swap (full-screen boxes on a stock 64K with a
-hard drive), (3) character devices, (4) sound, (5) the file-system layer, (6) the font loader, (7) memory. The Task Manager (CLEAR+SHIFT+BREAK:
+hard drive), (3) character devices, (4) sound, (5) the file-system layer, (6) the font loader, (7) memory. The Task Manager (SHIFT+CLEAR+BREAK:
 once opens it, twice back to the deskTop, seven times in two seconds restarts TIGER) right after (1), growing
 with each manager. Floppies are legacy: kept working, no longer a goal for memory savings. Then up to eight volumes known by name (letters A-D a legacy alias), Format for a blank hard
 drive, the RAM cache for swap, and the 2MB universal and RESCUE images on top.
 Step (1) so far: (0.721: DONE) the floppy's WriteTrack loaded on demand ("Floppy Format",
 "Dragon Floppy Format"; the boot driver 109 bytes free). (0.722: DONE) the device table and
 descriptors (include/devtab.inc, made by Start-up) and IO_DEVLIST, IO_DEVINFO, IO_DEVFIND (in the
-I/O Library for now). Left in (1): routing through the table, the block layer out of the Kernal,
-the calls in the jump table, the scheduler.
+I/O Library for now). (0.726: DONE, first part) the block layer's cache, writes and checks out of the
+Kernal into the "I/O Manager" module (about 390 bytes of Kernal room). Left in (1): routing through
+the table, the rest of the block layer (32-bit sectors, 512-byte sectors, partitions), the calls in
+the jump table, the scheduler, SHIFT+CLEAR+BREAK.
 Task Manager (0.725: DONE, first version: Tasks, Performance with memory and swap, Devices by name,
-Modules). Left: CPU and disk graphs (the scheduler, the block layer), CLEAR+SHIFT+BREAK, End task,
+Modules). Left: CPU and disk graphs (the scheduler, the block layer), SHIFT+CLEAR+BREAK, End task,
 Run new task, update speed, the Users, History and Start-up pages; a place in the TIGER menu beside
 System Info (the deskTop's, the applications chat).
 File systems (2026-12-12; design document, "File systems and big drives"): the block layer with

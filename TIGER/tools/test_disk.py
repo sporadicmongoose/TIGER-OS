@@ -67,6 +67,27 @@ class Bus:
         self.m[NMI_HANDLER] = 0x3B                       # RTI
         self.m[0xFFFC], self.m[0xFFFD] = NMI_HANDLER >> 8, NMI_HANDLER & 0xFF
         self.cpu = None
+        self.iomgr()
+
+    def iomgr(self):
+        """(0.726) the I/O Manager, as the Kernal's dv_start loads it: copied
+        in (at $7000 here) and started, which sets the Kernal's bk_vec"""
+        mod = open(os.path.join(BUILD, "iomgr.mod"), "rb").read()
+        base = 0x7000
+        self.m[base:base + len(mod)] = mod
+        exp = (mod[9] << 8) | mod[10]
+        cpu = CPU(self)
+        self.cpu = cpu
+        cpu.dp, cpu.s = 0, STACK_TOP - 2
+        self.m[cpu.s], self.m[cpu.s + 1] = DONE >> 8, DONE & 0xFF
+        cpu.pc = base + ((mod[exp] << 8) | mod[exp + 1])
+        for _ in range(100000):
+            if cpu.pc == DONE:
+                break
+            cpu.step()
+        else:
+            raise RuntimeError("the I/O Manager's start did not return")
+        self.cpu = None
 
     def read(self, a):
         if 0xFF40 <= a <= 0xFF4B:

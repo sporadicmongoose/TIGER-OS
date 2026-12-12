@@ -41,7 +41,7 @@ white first, docs/boot-and-drivers.md section 22), the extended desktop driver f
   file trash: put back, delete for good, empty trash); Put Back and Empty Trash in the Trash accessory. MoveFile
   stamps the folder a file came from in the entry ($1B-$1C). Not yet: the "K in Trash" figure, pages per disk, the
   hard-disk master list.
-- **6309 hang fixed** (TFR X,A). **CLEAR+SHIFT+BREAK** back to the deskTop from anything stuck. **Write-protected
+- **6309 hang fixed** (TFR X,A). **SHIFT+CLEAR+BREAK** back to the deskTop from anything stuck. **Write-protected
   disks** no longer freeze the machine (the write loop armed HALT after the controller had already given up) and
   are named as such. **Clock offered at a cold start** from the time last set (TIGER Prefs 32-36). **disk > eject**
   (CLEAR+E), refused while memory pages are in the disk's swap file. **Drag flicker:** 8-pixel steps, the redraw

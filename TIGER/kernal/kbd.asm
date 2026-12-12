@@ -288,7 +288,7 @@ ke_sc           tst     <kb_shift
 ke_sc1          ldb     a,y
                 beq     ke_x
                 orb     #$80
-                cmpb    #$80+KEY_ESC    ; CLEAR+SHIFT+BREAK: back to the
+                cmpb    #$80+KEY_ESC    ; SHIFT+CLEAR+BREAK: back to the
                 beq     ke_quit         ;   deskTop from a program that is
                                         ;   stuck (0.6: 2026-11-07)
                 cmpb    #$80+KEY_STOP   ; CLEAR+BREAK in a full-screen mode:

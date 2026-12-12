@@ -98,6 +98,26 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.726 (Kernal 0.998, TigerWRITE 0.049)
+
+- **The block layer's first part out of the Kernal: the "I/O Manager"** (2026-12-12; step 1 of the
+  manager plan; drivers/iomgr.asm, 715 bytes, in System/Drivers and on every launch disk). The
+  Kernal loads it at every start-up, before the drivers' module, into pages of its own at the
+  pool's top. It holds the disk cache, the extended-RAM cache's glue, ReadLSN and WriteLSN through
+  them, the check after every written sector, and GEOS's WriteBlock, VerWriteBlock and PutBlock.
+  The Kernal reaches them through a table of vectors (bk_vec, disk.asm); its own names stay, so the
+  drivers and the jump tables are unchanged. Until the module is loaded (start-up's first reads), or
+  on a disk without it, ReadLSN and WriteLSN go straight to the driver.
+- **Kernal room:** about 390 bytes freed (86 in the low part, about 300 in the high part); the
+  driver area grows by as much (the floppy driver now has 409 bytes free on a 720K Kernal). This is
+  the room for the Task Manager's key and the scheduler.
+- **SHIFT+CLEAR+BREAK** is the key's name on screen and in the documents from now on (SHIFT is
+  pressed first on a CoCo 2).
+- Checked in XRoar: the 720K pair (booted; drive B formatted and read back), the IDE hard drive
+  launch disk, and a MOOH (the extended-RAM cache: drive B opened). make tests: all passed
+  (tools/test_disk.py starts the I/O Manager as the Kernal does). The 156K test disk leaves the
+  Disk Cache module off (full).
+
 ## 0.725 (Kernal 0.997, TigerWRITE 0.049)
 
 - **The Task Manager, first version** (2026-12-12; apps/taskmgr.asm, in Applications; modelled on

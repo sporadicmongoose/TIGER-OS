@@ -69,46 +69,8 @@ xs_no           lda     #$FF            ; (not started: the small cache's
                 sta     xc_desc+MD_H    ;   again, emptied)
                 lbra    dc_init
 
-; xc_rrl (rbf_read_lsn, not in the disk cache): D = LSN, X = buffer
-xc_rrl          pshs    d,x
-                tst     xc_on
-                beq     xr_d
-                jsr     [xc_desc+MD_VEC+2]
-                bcc     xr_ok
-xr_d            ldd     ,s
-                ldx     2,s
-                lbsr    rrl_1
-                bcs     xr_e
-xr_put          tst     xc_on
-                beq     xr_ok
-                ldd     ,s
-                ldx     2,s
-                jsr     [xc_desc+MD_VEC+4]
-xr_ok           ldx     #0
-                andcc   #~CC_C
-xr_e            leas    4,s
-                rts
-; xc_rwl (rbf_write_lsn): the same for a write
-xc_rwl          pshs    d,x
-                inc     xc_wl
-                lbsr    rwl_1
-                pshs    cc              ; (0.676: CLR clears the carry: a
-                clr     xc_wl           ;   failed write was reported as
-                puls    cc              ;   done)
-                bcs     xr_e
-                bra     xr_put
-; xc_wdk (any write to a disk): the disk cache's sectors of the drive go;
-; the extended RAM's too unless it is WriteLSN's (kept after it)
-xc_wdk          tst     xc_wl
-                lbne    dc_inval
-; xc_inval (another disk, WriteTrack): both caches forget the drive
-xc_inval        lbsr    dc_inval
-                tst     xc_on
-                beq     xi_x
-                pshs    d,x,y,u
-                jsr     [xc_desc+MD_VEC+6]
-                puls    d,x,y,u
-xi_x            rts
+; (0.726) xc_rrl, xc_rwl, xc_wdk and xc_inval: the I/O Manager's
+; (drivers/iomgr.asm); xc_wdk and xc_inval keep their names (disk.asm)
 
 ;----------------------------------------------------------------------
 ; mooh_xfer (for the VM Manager): 8K between RAM and an extended RAM block

@@ -477,7 +477,7 @@ fc_r            fdb     0
 ; CLEAR+BREAK in a full-screen mode (2026-11-02): the interrupt
 ; returns here instead of to the program: the GUI back, then the deskTop
 vid_exit        clr     vidQuit
-                lda     da_h            ; (CLEAR+SHIFT+BREAK in an accessory:
+                lda     da_h            ; (SHIFT+CLEAR+BREAK in an accessory:
                 cmpa    #$FF            ;   its pages back, for the deskTop
                 beq     vx_1            ;   if it was let go for it; 0.6)
                 lbsr    mm_dispose

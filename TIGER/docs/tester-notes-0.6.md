@@ -23,7 +23,7 @@ To start TIGER, boot the disk with `DOS` from Disk BASIC. NTSC machines are the 
 - **disk > eject** (CLEAR+E) closes the window and stops the drive so the disk can come out. It refuses while memory is kept in that disk's swap file.
 - **The clock is offered at start-up**, starting from the last time you set.
 - **Joystick panel** (geos > Settings): choose the right or left port, the pointer speed and the double-click speed.
-- **CLEAR+SHIFT+BREAK** returns to the deskTop from a program that has stopped responding.
+- **SHIFT+CLEAR+BREAK** returns to the deskTop from a program that has stopped responding.
 - **Write-protected disks** no longer freeze the machine. TIGER says the disk is write-protected.
 - **Fonts.**
   - The system font has been redrawn from scratch for TIGER. Letter widths are unchanged.
