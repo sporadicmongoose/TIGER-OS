@@ -642,7 +642,7 @@ What stays GEOS: the window system is not under the character manager but a mana
 Rules: when the GUI has nothing to do, its time goes to the program, then to the background. Background work comes in small steps (a sector or a buffer at a time) so a click is answered within a frame. The background is guaranteed a small slice every few frames, so it is slowed but never stopped (a long window drag does not hold up disk writes for ever). Sound's sample-by-sample timing runs on the FIRQ, above everything; working out the next notes stays in the background. A floppy sector stops the CPU for about 8 ms, so transfers stay one sector at a time between frames. On the Color Computer 3 real task switching may come later (separate memory maps for each task); the priority order stays the same.
 
 **Order of the work** (each a release, programs untouched, every boot path tested on a stock 64K, a MOOH, a Color Computer 3 and a Dragon):
-1. Storage (also gives the floppy driver room; the base for drives A-H).
+1. Storage (also gives the floppy driver room; the base for volumes by name).
 2. The RAM cache in front of the swap file (moved up 2026-12-12): free pool pages keep the most recent swap pages and the screen saved behind a box, written to the hard drive in background steps, so a full-screen box on a stock 64K with a hard drive appears at once. It becomes part of the memory manager in step 7.
 3. Input and devices.
 4. Sound.
