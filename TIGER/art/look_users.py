@@ -202,6 +202,37 @@ def taskmgr_perf():
     button(c, 192, H - 16, 58, "Pause")
     return c
 
+def taskmgr_devices():
+    """(2026-12-12) every device by its name (0.727), what it is, its volume"""
+    c = C(W, H)
+    y = tm_frame(c, "Devices")
+    cols = [(4, "Device"), (44, "Kind"), (124, "Volume"), (196, "State")]
+    c.fill(1, y, W - 10, y + 10, HALF)
+    for x, t in cols:
+        tw = c.tw(t, bold=True)
+        c.fill(x - 1, y + 1, x + tw, y + 9, 0)
+        c.text(x, y + 8, t, bold=True)
+    rows = [("FD0:", "floppy", "", "empty"), ("FD1:", "floppy", "Music", "ready"),
+            ("HD0:", "hard drive", "TIGER OS", "ready"), ("SD0:", "SD card", "Work", "ready"),
+            ("DW0:", "DriveWire", "Games", "ready"), ("S0:", "serial", "", "idle"),
+            ("P0:", "printer", "", "idle"), ("KBD0:", "keyboard", "", "ready"),
+            ("MS0:", "mouse", "", "ready"), ("SND0:", "sound", "", "playing")]
+    yy = y + 20
+    for r in rows:
+        if yy > H - 24: break
+        sel = r[0] == "HD0:"
+        if sel: c.fill(1, yy - 8, W - 11, yy + 2, 1)
+        for (x, _), t in zip(cols, r):
+            c.text(x, yy, t, v=0 if sel else 1, bold=(x == 4))
+        yy += 11
+    vscroll(c, W - 10, y, H - 20, y + 14, y + 80)
+    c.h(1, W - 2, H - 19)
+    c.text(5, H - 6, "HD0: 12.4M free")
+    button(c, 132, H - 16, 56, "Eject")
+    button(c, 192, H - 16, 58, "Info...")
+    return c
+
+
 def taskmgr_modules():
     """(2026-12-12) the managers, their parts under them (0.727's names)"""
     c = C(W, H)
@@ -247,6 +278,7 @@ if __name__ == "__main__":
     for n, f in (("tiger-signin.png", signin), ("tiger-firststart-admin.png", first_admin),
                  ("tiger-firststart-user.png", first_user), ("tiger-usermanager.png", usermgr),
                  ("tiger-taskmgr-tasks.png", taskmgr_tasks), ("tiger-taskmgr-perf.png", taskmgr_perf),
-                 ("tiger-taskmgr-modules.png", taskmgr_modules)):
+                 ("tiger-taskmgr-modules.png", taskmgr_modules),
+                 ("tiger-taskmgr-devices.png", taskmgr_devices)):
         f().save(os.path.join(out, n))
     print("ok")
