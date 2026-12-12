@@ -200,7 +200,7 @@ TIGER's word processor, and every TIGER program from the CoCo 2 version on, does
 screen's width and height (two values); programs read them and never assume 256x192. One program file: on a CoCo 2
 it lays out for 256x192, on a CoCo 3 for 640x225 (a wider page view, more lines, unscaled). The CoCo 3 version
 supplies fonts drawn for its pixels, chosen by the API, so the program does not change: the system font plan of
-2026-10-28/31 (tiger-progress.md, the design document's font manager): BSW 8 built into the CoCo 2 Kernal; on the
+2026-10-28/31 (the design document's font manager): BSW 8 built into the CoCo 2 Kernal; on the
 CoCo 3, BSW 9 at 320 wide (BSW 8 alongside) and a 640-wide BSW variant at 640, as GEOS 128's 80-column Kernal has
 (its "BSW/9 variant for screens with a 640px width"); the font manager picks by screen mode. Documents keep their
 own font and size on every machine. Programs that ignore the rule run through

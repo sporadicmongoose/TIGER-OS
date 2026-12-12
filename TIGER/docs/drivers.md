@@ -158,7 +158,7 @@ needs those bytes back.
   rightMargin; r1H out = the last line's baseline). DoDlgBox's DBTXTSTR/DBVARSTR now use it at every box's edge
   (continuations 8 pixels in); System Info's lines too, the rows below moving down.
 - The look (the user, 2026-11-03): the Display settings have "Look:" Classic GEOS or TIGER (vidCfg+4, uiTheme; 0 Classic,
-  the default since 2026-11-07 until TIGER's look is finished, 1 TIGER). The Kernal's menus and dialogs, its new **TitleBar** call and the deskTop follow it; see phase2-start-here.md.
+  the default since 2026-11-07 until TIGER's look is finished, 1 TIGER). The Kernal's menus and dialogs, its new **TitleBar** call and the deskTop follow it.
 - The ROMs are read with the SAM in map type 0 for a moment (ROMs in at $8000-$FEFF, the Kernal's part there out):
   interrupts off, the code and its data in the free pool, no Kernal call until map type 1 again; the Multi-Pak's
   CTS bits choose the slot. Named by a scan of $C000-$DFFF for "xxx-DOS" and "BASIC 1.x", "DK" at the start, or 16

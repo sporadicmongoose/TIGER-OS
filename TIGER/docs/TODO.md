@@ -1,7 +1,7 @@
 # TIGER — to-do list for the hand-over
 
 State: TIGER 0.716, Kernal 0.995, TigerWRITE 0.049 (2026-12-06). Changes: `docs/changelog-0.6-on.md`.
-Details: `handoff-new-session.md` in the project. Credit is limited, so work in small, tested steps.
+Credit is limited, so work in small, tested steps.
 
 ## In order
 
@@ -1454,7 +1454,7 @@ as the apps menu was a precursor to the start menu"). Next after in-memory VLIR.
 
 - **The OS and application sources are split (the user, 2026-11-29):** the OS tar from
   `tools/mksrc.sh NNN` leaves out tools/app-paths.txt's paths; the Applications chat ships those.
-  Releases go to Google Drive "TIGER exchange/system" (context/system-chat-status.md).
+  Releases go to Google Drive "TIGER exchange/system".
 
 - **The Applications chat owns the applications (TigerWRITE, TigerBASIC, Zork, the games...).** The
   system chat does not edit their code; what they need goes in a note (claude/NOTE-for-apps-*.md).
@@ -1465,7 +1465,7 @@ as the apps menu was a precursor to the start menu"). Next after in-memory VLIR.
 
 - **The name (the user, 2026-11-18): "Level 1" and "Level 2" are dropped.** It is TIGER; the CoCo
   3 version is **TIGER/3** (the user, 2026-11-18: "Tiger/3 works"). The
-  older design notes (TIGER-Design-Document.md, phase2-start-here.md, boot-and-drivers.md) still
+  older design notes (TIGER-Design-Document.md, boot-and-drivers.md) still
   say Level 1 / Level 2 for the CoCo 2 / CoCo 3 builds: read them that way; nothing new uses the terms.
 
 - Every OS change adds 0.001 to TIGER's version; the Kernal's own number when the Kernal changes
