@@ -20,8 +20,9 @@ THEMES = {
         swin=1, sbtn=1, spart=0,   # shadows: windows, buttons, small parts
         desk=0xFF,                 # the desk: Display's own choice
         focus=0xAA,                # the focus outline: dotted
-        grey=(0x55, 0xAA),         # dimmed items: the dots made white, even
-                                   #   and odd rows (0.714; the UI side picks)
+        grey=(0x44, 0x11),         # dimmed items: one dot in four made white,
+                                   #   so 1-dot text stays readable (UI chat,
+                                   #   2026-12-12; was the $55,$AA checkerboard)
         radius=3,                  # boxes' corners
         barh=11, itemh=12, border=1,
         accent=0, sel=0),
