@@ -196,6 +196,41 @@ uilib.asm th_tab: a row per theme, uiTheme choosing; the shadows of windows, but
 theme is a row of data. The CoCo 3's colour themes add rows and columns (colours) there; the Kernal's dialog boxes and
 menus join when the Kernal has room for the lookup.
 
+## Default icons (UI chat, 2026-12-12)
+
+A file with no icon in its GEOS header gets a default one, chosen in this order: by GEOS file type, then (for a
+file with no GEOS type) by its name's extension, then "unknown". The drawings are `art/look_defaults.py`, in the
+Look Book's style, so one drawing gives the 16-colour, 4-colour and one-bit icons; `apps/desktop/dtdefault.inc` is
+the one-bit set, generated. Until the deskTop chooses this way it guesses from the name's first letter.
+
+| GEOS type (include/geosconst.inc) | Icon |
+|---|---|
+| APPLICATION (6) | `app` (the existing one) |
+| DESK_ACC (5) | `deskacc`: a small window of its own |
+| APPL_DATA (7), DATA (3) | `doc` (the existing one) |
+| FONT (8) | `font` (the existing one) |
+| PRINTER (9) | `prndrv`: a page with a printer badge |
+| INPUT_DEVICE (10) | `inpdrv`: a page with a mouse badge |
+| SYSTEM (4), SYSTEM_BOOT (12), DISK_DEVICE (11) | `sysfile`: a page with a gear badge |
+| AUTO_EXEC (14) | `autoexec`: a page with a lightning badge |
+| BASIC (1) | `rsbas` (the existing one) |
+| ASSEMBLY (2) | `rsbin` (the existing one) |
+| FOLDER | `folder` (the existing one) |
+
+| No GEOS type: the extension | Icon |
+|---|---|
+| .TXT .ASC .DOC .MD | `rstext` |
+| .BAS | `rsbas` |
+| .BIN .CMD .EXE | `rsbin` |
+| .PIC .MGP .PNG .GIF .BMP .VEF | `picture`: a framed landscape |
+| .SNG .DAF .MUS .MID .WAV | `music`: notes on a page |
+| .ZIP .AR .ARC .LZH .TGZ | `archive`: a page with a zip |
+| .DSK .VHD .OS9 .D64 | `diskimg`: a page with a disk badge |
+| .DAT | `rsdata` |
+| anything else | `unknown`: a page with a "?" |
+
+OS-9 files keep `os9file`, `os9prog` and `os9mod`, chosen by their module kind as now.
+
 ## Order of work
 
 1. The 3K save-under area (done, 0.550: the 3K rule, DoDlgBox refuses a bigger box; tools/svcheck.py at build).

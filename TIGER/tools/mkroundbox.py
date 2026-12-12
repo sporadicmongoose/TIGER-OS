@@ -43,9 +43,38 @@ def focus_script(line=0xAA):
     return bytes([TD_FRAME, c(L, -2), c(T, -2), c(R, 2), c(B, 2), line, 0])
 
 
+def stripe_rows(w_bytes=3, h=9, period=5, black=2):
+    """the title bar's tiger stripes: diagonal bands, black where
+    (x + y) mod period < black, as w_bytes x h bytes for TD_BITMAP"""
+    out = b""
+    for y in range(h):
+        for bx in range(w_bytes):
+            v = 0
+            for i in range(8):
+                if (bx * 8 + i + y) % period < black:
+                    v |= 0x80 >> i
+            out += bytes([v])
+    return out
+
+
+def title_script():
+    """(UI chat, 2026-12-12; the Look Book, revision 3) script 3, the title
+    bar. Its box is the bar itself (11 rows): filled black; a 9 x 9 white
+    close box with a dash at its left; tiger stripes at its right end (the
+    area inverted to white, then the stripes drawn black over it). The title's
+    text is drawn after it by the UI Library."""
+    s = bytes([NEWPATTERN, 1]) + rects([(c(L, 0), c(T, 0), c(R, 0), c(B, 0))])
+    s += bytes([TD_BOX, c(L, 3), c(T, 1), c(L, 11), c(T, 9), 2, 0, 0])        # close box
+    s += rects([(c(L, 5), c(T, 5), c(L, 9), c(T, 5))])                         # its dash
+    s += bytes([TD_INVERT, c(R, -28), c(T, 1), c(R, -5), c(T, 9)])            # stripes' ground
+    s += bytes([TD_BITMAP, c(R, -28), c(T, 1), 3, 9]) + stripe_rows()
+    return s + b"\0"
+
+
 def scripts(focus_line=0xAA, grey=(0x55, 0xAA), radius=3):
-    """TIGER's own scripts, as the theme carries them: box, grey, focus"""
-    return [box_script(radius), grey_script(grey), focus_script(focus_line)]
+    """TIGER's own scripts, as the theme carries them: box, grey, focus,
+    title bar (3, the UI chat's: drawn once the UI Library calls it)"""
+    return [box_script(radius), grey_script(grey), focus_script(focus_line), title_script()]
 
 
 # the Kernal's own (0.713), for when no theme is loaded (before Start-up):
