@@ -98,6 +98,21 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.721 (Kernal 0.997, TigerWRITE 0.049)
+
+- **The floppy driver's WriteTrack is a module now** (2026-12-12; the first step of the manager
+  plan: room in the boot driver). Formatting a track is needed only by Format, so it left the
+  resident driver for System/Drivers: "Floppy Format" (CoCo, 133 bytes) and "Floppy Dragon
+  Format" (102 bytes), drivers/floppywt.asm. Format loads the one named after the drive's driver
+  (its name + " Format") when it starts and lets it go when it quits; it calls the driver's own
+  routines (motor, seek, settle, status) at their fixed addresses. A driver that keeps its own
+  WriteTrack still works through the Kernal's call. The driver in the Kernal image now has 109
+  bytes free on the CoCo (was 10) and 72 on the Dragon.
+- The 156K system disk was full: its Notepad notes file has 6 pages (was 8), which makes room for
+  "Floppy Format". It has no Dragon module (it is a CoCo disk).
+- Tested in XRoar, the 720K pair: drive B (a TIGER disk) formatted from Disk Utilities > Format,
+  the new disk read back as an empty volume "TIGER DATA". make tests: all passed.
+
 ## 0.720 (Kernal 0.997, TigerWRITE 0.049)
 
 - **The deskTop comes back to the drive a program was started from** (a tester, 2026-12-08: a program

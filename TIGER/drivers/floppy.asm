@@ -377,35 +377,10 @@ dx_p            fcb     0,0
 dx_v            fdb     0
 dx_sp           fdb     0
 
-; WriteTrack (the Dragon's): as the CoCo's below, by dx_go (Y unused: the
-; index pulse ends the command)
-k_WriteTrack    pshs    x,y,u
-                clr     rs_fs
-                lbsr    xc_inval
-                stb     dk_side
-                clr     dk_dstep
-                pshs    a
-                lbsr    dk_on
-                puls    a
-                lbsr    dk_seek
-                bcs     wt_x
-                lbsr    dk_turns
-                bcs     wt_x
-                lda     #1
-                sta     dk_wr
-                ldx     ,s
-                ldb     #FDC_WRTRACK
-                tst     dk_side
-                beq     wt_s
-                orb     #FDC_SIDE1
-wt_s            lbsr    dx_go
-wt_x            bcs     wt_e
-                puls    x,y,u
-                ldx     #0
-                andcc   #~CC_C
-                rts
-wt_e            leas    2,s             ; (X: the error)
-                puls    y,u
+; WriteTrack (the Dragon's): (0.721) in the "Floppy Dragon Format" module
+; (drivers/floppywt.asm), loaded by Format; here only the answer for a
+; program that calls it without
+k_WriteTrack    ldx     #INCOMPATIBLE
                 orcc    #CC_C
                 rts
 
@@ -514,59 +489,12 @@ dkx_n           lbsr    dk_wait
                 lbra    dk_status
 
 ;----------------------------------------------------------------------
-; WriteTrack (TIGER, 2026-11-01: for Format): A = the drive's own
-; track (cylinder; no double stepping), B = the side, X = the raw track
-; (WD1793 Write Track bytes: $F5 writes an A1 sync, $F7 the 2-byte CRC),
-; Y = its length, more than a track holds: the controller starts at the
-; index pulse and stops at the next; what is left is fed to nothing.
-; Carry set, X = the error (WR_PR_ON for a protected disk). (0.717) Polled
-; as dk_xfer, no HALT.
+; WriteTrack (TIGER, 2026-11-01: for Format): (0.721) in the "Floppy
+; Format" module (drivers/floppywt.asm), loaded by Format only while it
+; formats, to give the driver room; here only the answer for a program
+; that calls it without the module
 ;----------------------------------------------------------------------
-k_WriteTrack    pshs    x,y,u
-                clr     rs_fs           ; (Format: whatever was there goes)
-                lbsr    xc_inval
-                stb     dk_side
-                clr     dk_dstep
-                pshs    a
-                lbsr    dk_on
-                puls    a
-                lbsr    dk_seek
-                bcs     wt_x
-                lbsr    dk_turns
-                bcs     wt_x
-                lda     #1
-                sta     dk_wr
-                ldx     ,s
-                ldy     2,s
-                pshs    cc,dp
-                orcc    #CC_I|CC_F
-                lda     #$FF
-                tfr     a,dp
-                lda     #FDC_WRTRACK
-                sta     <FDP_CMD
-                ldb     ,x+
-                lbsr    dk_settle
-wt_l            lda     <FDP_CMD        ; 4  until the index pulse ends it
-                bita    #FDS_DRQ        ; 2
-                beq     wt_n            ; 3
-                stb     <FDP_DAT        ; 4
-                ldb     ,x+             ; 6
-                leay    -1,y            ; 5
-                bne     wt_l            ; 3
-                bra     wt_d
-wt_n            lsra
-                bcs     wt_l
-wt_d            puls    cc,dp
-                lbsr    dk_wait
-                sta     dk_st
-                lbsr    dk_status
-wt_x            bcs     wt_e
-                puls    x,y,u
-                ldx     #0
-                andcc   #~CC_C
-                rts
-wt_e            leas    2,s             ; (X: the error)
-                puls    y,u
+k_WriteTrack    ldx     #INCOMPATIBLE
                 orcc    #CC_C
                 rts
 

@@ -23,6 +23,8 @@
                 include "uilib.inc"
                 include "geosvars.inc"
                 include "memmap.inc"
+                include "drvif.inc"
+                include "aksyms.inc"
 
 TLEN            equ     6800            ; the track buffer (a track: ~6250)
 SECO            equ     TLEN            ; a sector
@@ -62,6 +64,7 @@ mod_name        fcs     "Format"
 app_start       lda     utilDrive       ; the drive, its letter in the texts
                 anda    #3
                 sta     f_drv,pcr
+                lbsr    wt_load         ; (0.721) its driver's WriteTrack
                 jsr     SetDevice
                 lda     f_drv,pcr
                 adda    #'A
@@ -136,7 +139,8 @@ q_l             lda     sysDrv
 q_ask           leax    dlg_sysback,pcr
                 lbsr    dlg
                 bra     q_l
-q_x             lda     sysDrv
+q_x             lbsr    wt_free         ; (0.721) the WriteTrack module goes
+                lda     sysDrv
                 jsr     SetDevice
                 jmp     EnterDeskTop
 
@@ -151,6 +155,57 @@ e_any           stx     <a2
                 bra     quit
 
 ;----------------------------------------------------------------------
+; (0.721) wt_load: the drive's driver's WriteTrack module ("Floppy Format",
+; "Floppy Dragon Format": its name + " Format", in System/Drivers), loaded
+; while the system disk is still in; f_wt -> its routine. No module: the
+; Kernal's WriteTrack (a driver that keeps its own, or none: INCOMPATIBLE).
+; wt_free lets it go.
+wt_load         ldx     #WriteTrack
+                stx     f_wt,pcr
+                ldx     #dv_tab         ; the driver's name
+                ldb     f_drv,pcr
+                lslb
+                ldx     b,x
+                leax    DV_NAME,x
+                leay    f_wtnm,pcr
+wtl_c           lda     ,x+
+                beq     wtl_s
+                sta     ,y+
+                bra     wtl_c
+wtl_s           leax    s_wtsuf,pcr     ; + " Format"
+wtl_t           lda     ,x+
+                sta     ,y+
+                bne     wtl_t
+                lda     #$FF
+                sta     f_wtd+MD_H,pcr
+                leax    f_wtnm,pcr
+                stx     f_wtd+MD_NAME,pcr
+                leax    f_wtd,pcr
+                stx     mdl_d
+                jsr     md_load
+                bcs     wtl_x           ; (none: the Kernal's)
+                ldx     f_wtd+MD_VEC,pcr
+                stx     f_wt,pcr
+                inc     f_wtin,pcr
+wtl_x           rts
+wt_free         tst     f_wtin,pcr
+                beq     wtf_x
+                clr     f_wtin,pcr
+                leax    f_wtd,pcr
+                jsr     md_free
+wtf_x           rts
+MD_H            equ     0               ; (kernal/modstub.asm's descriptor)
+MD_NAME         equ     2
+MD_VEC          equ     4
+s_wtsuf         fcn     " Format"
+f_wt            fdb     0
+f_wtin          fcb     0
+f_wtd           fcb     $FF,1
+                fdb     0
+                fdb     0
+f_wtnm          zmb     24
+
+;----------------------------------------------------------------------
 ; lowlevel: every track, side by side, with WriteTrack
 lowlevel        lbsr    template
                 clr     f_cyl,pcr
@@ -160,8 +215,8 @@ ll_s            lbsr    ids             ; this track's ID fields
                 ldb     f_side,pcr
                 leax    mod_end,pcr
                 ldy     #TLEN
-                jsr     WriteTrack
-                bcs     ll_x
+                jsr     [f_wt,pcr]      ; (0.721) the module's, else the
+                bcs     ll_x            ;   Kernal's (its driver's own)
                 lbsr    progress
                 inc     f_side,pcr
                 lda     f_side,pcr
