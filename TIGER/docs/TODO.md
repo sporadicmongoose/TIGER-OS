@@ -10,7 +10,9 @@ display core and GUI stay resident); a cooperative scheduler with four levels (K
 application, background). Four managers: display, I/O (as OS-9's IOMan: every input and output operation, with storage and files in
 two layers and the character devices under it), memory, sound. Order: (1) the I/O manager with the
 block layer, and the scheduler, (2) the RAM cache in front of swap (full-screen boxes on a stock 64K with a
-hard drive), (3) character devices, (4) sound, (5) the file-system layer, (6) the font loader, (7) memory. Floppies are legacy: kept working, no longer a goal for memory savings. Then up to eight volumes known by name (letters A-D a legacy alias), Format for a blank hard
+hard drive), (3) character devices, (4) sound, (5) the file-system layer, (6) the font loader, (7) memory. The Task Manager (CLEAR+SHIFT+BREAK:
+once opens it, twice back to the deskTop, seven times in two seconds restarts TIGER) right after (1), growing
+with each manager. Floppies are legacy: kept working, no longer a goal for memory savings. Then up to eight volumes known by name (letters A-D a legacy alias), Format for a blank hard
 drive, the RAM cache for swap, and the 2MB universal and RESCUE images on top.
 
 **Next, the order (2026-11-28):** (1) (0.705: DONE) the registry finished (the panels save into it
