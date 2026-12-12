@@ -20,7 +20,21 @@ k_RoundBox      pshs    a
 ; TD_IF commands test), r2L/r2H rows, r3/r4 columns = the box its
 ; coordinates are measured from. r0, r2-r4 and the pattern are kept.
 ;----------------------------------------------------------------------
-k_TigerDraw     stb     td_fl
+k_TigerDraw     andb    #TDF_CALLER     ; (0.730) the caller's flags, bits 0-4;
+                stb     td_fl           ;   bits 5-7 the screen's (TDF_*):
+                ldb     #TDF_BW         ;   black and white unless the
+                tst     vidCfg          ;   start-up box was answered on the
+                bne     tdf_s           ;   artifact-colour screen
+                ldb     art_phase       ;   ($FF: not answered)
+                bmi     tdf_bw
+                bne     tdf_b
+                ldb     #TDF_ORA        ; phase 0: the $AA dots orange
+                bra     tdf_s
+tdf_b           ldb     #TDF_ORB        ; phase 1: the $55 dots orange
+                bra     tdf_s
+tdf_bw          ldb     #TDF_BW
+tdf_s           orb     td_fl
+                stb     td_fl
                 ldx     <r0
                 pshs    x
                 ldx     <curPattern

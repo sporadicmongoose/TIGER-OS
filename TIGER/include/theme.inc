@@ -40,6 +40,12 @@ TD_NS           equ     8               ; how many a theme may have
 TDS_BOX         equ     0               ; a box (RoundBox); flag 1: its shadow
 TDS_GREY        equ     1               ; a dimmed menu item (the box: the item)
 TDS_FOCUS       equ     2               ; the focus (the box: the control)
+; (0.730) TigerDraw's flags: bits 0-4 the caller's, bits 5-7 the screen's
+; (set by TigerDraw; exactly one): TD_IF can pick a picture for each
+TDF_CALLER      equ     $1F             ; the caller's bits
+TDF_ORB         equ     $20             ; artifact colour: the $55 dots (odd columns) orange
+TDF_ORA         equ     $40             ; artifact colour: the $AA dots (even columns) orange
+TDF_BW          equ     $80             ; black and white (Green, or the box not answered)
 ; the commands, after GraphicsString's 1-10 (rectangles: x0, y0, x1, y1,
 ; each from an edge of the box: bit 7 the right or bottom, bits 0-6 a
 ; signed offset)

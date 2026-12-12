@@ -16,12 +16,27 @@ which runs the commands), `include/theme.inc` (the numbers).
 | In | Meaning |
 |---|---|
 | A | the script (TDS_BOX, TDS_GREY, TDS_FOCUS) |
-| B | its flags: what its TD_IF commands test |
+| B | its flags, bits 0-4: what its TD_IF commands test (bits 5-7 are the screen's, below) |
 | r2L, r2H | the box's top and bottom rows |
 | r3, r4 | the box's left and right columns |
 
 r0, r2-r4 and the pattern come back as they went in. RoundBox is now
 `TigerDraw` with script TDS_BOX and flags = RoundBox's A (bit 0: the shadow).
+
+### The screen's flags (0.730)
+
+TigerDraw sets bits 5-7 of the flags itself, exactly one of them, so a script can carry a picture
+for each screen and pick one with TD_IF:
+
+| Bit | Name | Set when |
+|---|---|---|
+| 7 ($80) | TDF_BW | black and white: Settings > Display's Green screen, or the start-up box ("What color is this box?") not answered |
+| 6 ($40) | TDF_ORA | artifact colour, the box answered Red: the $AA dots (even columns, from 0) show orange, the $55 dots blue |
+| 5 ($20) | TDF_ORB | artifact colour, the box answered Blue: the $55 dots (odd columns) show orange, the $AA dots blue |
+
+A dot pattern keeps its colour down a picture only if each row's lit dots stay on the same column
+phase: a stripe that slants two dots a row, every other dot lit, is one colour; one that slants one
+dot a row changes colour every row. A caller's flags above bit 4 are ignored.
 
 ## The scripts
 
