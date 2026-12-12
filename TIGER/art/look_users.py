@@ -1,4 +1,4 @@
-"""Sign-in, first start, User Manager and Task Manager at 256 x 192 (UI chat, 2026-12-12)."""
+"""Sign-in, first start, User Manager and Task Manager at 256 x 192 (2026-12-12)."""
 import sys, os
 from look_v3 import *
 

@@ -1,4 +1,4 @@
-"""TIGER look, revision 3 for 256 x 192 (UI chat, 2026-12-07): tighter, sized to the screen and the pointer."""
+"""TIGER look, revision 3 for 256 x 192 (2026-12-07): tighter, sized to the screen and the pointer."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from look_mock import *

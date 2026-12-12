@@ -196,7 +196,7 @@ uilib.asm th_tab: a row per theme, uiTheme choosing; the shadows of windows, but
 theme is a row of data. The CoCo 3's colour themes add rows and columns (colours) there; the Kernal's dialog boxes and
 menus join when the Kernal has room for the lookup.
 
-## Default icons (UI chat, 2026-12-12)
+## Default icons (2026-12-12)
 
 A file with no icon in its GEOS header gets a default one, chosen in this order: by GEOS file type, then (for a
 file with no GEOS type) by its name's extension, then "unknown". The drawings are `art/look_defaults.py`, in the

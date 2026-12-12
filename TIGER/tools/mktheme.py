@@ -21,7 +21,7 @@ THEMES = {
         desk=0xFF,                 # the desk: Display's own choice
         focus=0xAA,                # the focus outline: dotted
         grey=(0x44, 0x11),         # dimmed items: one dot in four made white,
-                                   #   so 1-dot text stays readable (UI chat,
+                                   #   so 1-dot text stays readable (
                                    #   2026-12-12; was the $55,$AA checkerboard)
         radius=3,                  # boxes' corners
         barh=11, itemh=12, border=1,

@@ -58,7 +58,7 @@ def stripe_rows(w_bytes=3, h=9, period=5, black=2):
 
 
 def title_script():
-    """(UI chat, 2026-12-12; the Look Book, revision 3) script 3, the title
+    """(2026-12-12; the Look Book, revision 3) script 3, the title
     bar. Its box is the bar itself (11 rows): filled black; a 9 x 9 white
     close box with a dash at its left; tiger stripes at its right end (the
     area inverted to white, then the stripes drawn black over it). The title's
@@ -73,7 +73,7 @@ def title_script():
 
 def scripts(focus_line=0xAA, grey=(0x55, 0xAA), radius=3):
     """TIGER's own scripts, as the theme carries them: box, grey, focus,
-    title bar (3, the UI chat's: drawn once the UI Library calls it)"""
+    title bar (3: drawn once the UI Library calls it)"""
     return [box_script(radius), grey_script(grey), focus_script(focus_line), title_script()]
 
 

@@ -98,6 +98,16 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.728 (Kernal 0.998, TigerWRITE 0.049)
+
+- **Revision 3 theme values** (2026-12-12; pull request #5): dimmed items are drawn with one dot in
+  four made white ($44,$11) in place of the checkerboard, so one-dot text stays readable. The
+  theme carries script 3, the title bar (black bar, close box, stripes at its right end), drawn
+  once the UI Library calls it. Ten default icons (apps/desktop/dtdefault.inc, not yet used), the
+  default-icon table in docs/ui-design.md, and the revision 3 mock-ups (docs/look/, art/look_*.py):
+  sign-in, first start, User Manager, Task Manager.
+- make tests: all passed.
+
 ## 0.727 (Kernal 0.998, TigerWRITE 0.049)
 
 - **The Task Manager by manager** (2026-12-12): its Modules page lists the managers with their

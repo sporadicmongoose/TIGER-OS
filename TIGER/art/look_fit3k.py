@@ -1,4 +1,4 @@
-"""3K-fit versions of the Look Book's Settings and deskTop windows (UI chat, 2026-12-07)."""
+"""3K-fit versions of the Look Book's Settings and deskTop windows (2026-12-07)."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from look_mock import *

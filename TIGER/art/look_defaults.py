@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Default icons for files with no icon of their own (UI chat, 2026-12-12).
+"""Default icons for files with no icon of their own (2026-12-12).
 
 Drawn the Look Book's way (art/look_coco3.py: objects as themselves, lit from
 the top left, thin dark outlines, a badge at a document's lower left for its
