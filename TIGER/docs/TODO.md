@@ -21,8 +21,8 @@ I/O Library for now). Left in (1): routing through the table, the block layer ou
 the calls in the jump table, the scheduler.
 File systems (2026-12-12; design document, "File systems and big drives"): the block layer with
 32-bit sector numbers, 512-byte sectors and partition tables (step 1); one floppy track writer for
-the CoCo and the Dragon (next release); in step 5 TIGER32 beside TIGER24, Format's "Type" choice
-(TIGER24, TIGER32, NitrOS-9, RS-DOS, DragonDOS after checking its layout), then FAT12/16 with VFAT,
+the CoCo and the Dragon (next release); in step 5 ERBF32 beside ERBF24, Format's "Type" choice
+(ERBF24, ERBF32, NitrOS-9, RS-DOS, DragonDOS after checking its layout), then FAT12/16 with VFAT,
 FAT32, exFAT; ext2/ext4 and NTFS reading only, if at all.
 
 **Next, the order (2026-11-28):** (1) (0.705: DONE) the registry finished (the panels save into it
