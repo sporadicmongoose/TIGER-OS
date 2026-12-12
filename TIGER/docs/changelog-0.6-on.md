@@ -98,6 +98,14 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.724 (Kernal 0.997, TigerWRITE 0.049)
+
+- **One "Floppy Format" module for the CoCo and the Dragon** (2026-12-12): the two track writers in
+  one module (180 bytes), the Dragon's code chosen when the boot driver is "Dragon Floppy". Format
+  leaves "Dragon " off a driver's name when it looks for its module, so a Dragon build of a driver
+  shares the CoCo's. "Dragon Floppy Format" is gone from the disks. Checked in XRoar: drive B
+  formatted on the 720K pair, read back as an empty "TIGER DATA" volume; make tests all passed.
+
 ## 0.723 (Kernal 0.997, TigerWRITE 0.049)
 
 - **A 360K pair in the release** (2026-12-12): OS360.DSK and APPS360.DSK (`tiger-0723-360k.zip`),

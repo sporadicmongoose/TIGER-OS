@@ -156,7 +156,8 @@ e_any           stx     <a2
 
 ;----------------------------------------------------------------------
 ; (0.721) wt_load: the drive's driver's WriteTrack module ("Floppy Format",
-; "Dragon Floppy Format": its name + " Format", in System/Drivers), loaded
+; 0.724: one for the CoCo and the Dragon, "Dragon " left off the name of a
+; Dragon build): its name + " Format", in System/Drivers), loaded
 ; while the system disk is still in; f_wt -> its routine. No module: the
 ; Kernal's WriteTrack (a driver that keeps its own, or none: INCOMPATIBLE).
 ; wt_free lets it go.
@@ -167,7 +168,16 @@ wt_load         ldx     #WriteTrack
                 lslb
                 ldx     b,x
                 leax    DV_NAME,x
-                leay    f_wtnm,pcr
+                leay    s_wtdg,pcr      ; (0.724) "Dragon ...": a Dragon build
+                pshs    x               ;   of a driver shares its module
+wtl_d           lda     ,y+
+                beq     wtl_dy
+                cmpa    ,x+
+                beq     wtl_d
+                puls    x
+                bra     wtl_cy
+wtl_dy          leas    2,s             ; (X: past "Dragon ")
+wtl_cy          leay    f_wtnm,pcr
 wtl_c           lda     ,x+
                 beq     wtl_s
                 sta     ,y+
@@ -198,6 +208,7 @@ MD_H            equ     0               ; (kernal/modstub.asm's descriptor)
 MD_NAME         equ     2
 MD_VEC          equ     4
 s_wtsuf         fcn     " Format"
+s_wtdg          fcn     "Dragon "
 f_wt            fdb     0
 f_wtin          fcb     0
 f_wtd           fcb     $FF,1

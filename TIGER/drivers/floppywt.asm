@@ -1,11 +1,13 @@
 ;----------------------------------------------------------------------
-; floppywt.asm - "Floppy Format" and (-DDRAGON) "Dragon Floppy Format"
-; (0.721): the floppy driver's WriteTrack, out of the driver to give it
-; room (the driver area had 10 bytes left), loaded by Format only while
-; it formats (apps/format.asm: the driver's name + " Format", from
-; System/Drivers). A position-independent module; it calls the floppy
-; driver, which is always the boot driver at DRV_AREA, by the addresses
-; in its listing (fwsyms.inc / fwdsyms.inc, tools/ksyms.py).
+; floppywt.asm - "Floppy Format" (0.721; 0.724: one module for the CoCo
+; and the Dragon, the code for each inside, chosen by the boot driver's
+; name): the floppy driver's WriteTrack, out of the driver to give it
+; room, loaded by Format only while it formats (apps/format.asm: the
+; driver's name + " Format", a Dragon build of a driver sharing its
+; module: "Dragon Floppy" -> "Floppy Format"). A position-independent
+; module; it calls the floppy driver, always the boot driver at DRV_AREA,
+; by the addresses in its listing (fwsyms.inc, the CoCo's; fwdsyms.inc,
+; the Dragon's, dg_ before each name; tools/ksyms.py).
 ;
 ; WriteTrack: A = the drive's own track (cylinder; no double stepping),
 ; B = the side, X = the raw track (WD1793 Write Track bytes: $F5 writes an
@@ -18,15 +20,14 @@
                 include "geosregs.inc"
                 include "geosconst.inc"
                 include "module.inc"
+                include "drvif.inc"
                 include "dvsyms.inc"
-        ifdef   DRAGON
-                include "fwdsyms.inc"
-        else
                 include "fwsyms.inc"
-        endc
+                include "fwdsyms.inc"
 
-FDP_CMD         equ     FDC_CMD&$FF     ; (the direct page $FF)
+FDP_CMD         equ     FDC_CMD&$FF     ; (the CoCo's, the direct page $FF)
 FDP_DAT         equ     FDC_DAT&$FF
+DG_SIDE1        equ     %00000010       ; (the Dragon's 2797: side 1, SSO)
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -37,11 +38,7 @@ mod_start       fdb     M_SYNC
                 fcb     0
                 fdb     wt_exports
                 fdb     0
-        ifdef   DRAGON
-mod_name        fcs     "Dragon Floppy Format"
-        else
 mod_name        fcs     "Floppy Format"
-        endc
 wt_exports      fdb     wt_main
 
 wt_main         pshs    x,y,u
@@ -49,6 +46,9 @@ wt_main         pshs    x,y,u
                 jsr     xc_inval
                 stb     dk_side
                 clr     dk_dstep
+                ldb     DRV_AREA+DV_NAME ; "Dragon Floppy" or "Floppy"
+                cmpb    #'D'
+                lbeq    wt_dg
                 pshs    a
                 jsr     dk_on
                 puls    a
@@ -59,13 +59,6 @@ wt_main         pshs    x,y,u
                 lda     #1
                 sta     dk_wr
                 ldx     ,s
-        ifdef   DRAGON
-                ldb     #FDC_WRTRACK    ; by the driver's dx_go (Y unused:
-                tst     dk_side         ;   the index pulse ends the command)
-                beq     wt_s
-                orb     #FDC_SIDE1
-wt_s            jsr     dx_go
-        else
                 ldy     2,s
                 pshs    cc,dp
                 orcc    #CC_I|CC_F
@@ -89,7 +82,6 @@ wt_d            puls    cc,dp
                 jsr     dk_wait
                 sta     dk_st
                 jsr     dk_status
-        endc
 wt_x            bcs     wt_e
                 puls    x,y,u
                 ldx     #0
@@ -99,4 +91,22 @@ wt_e            leas    2,s             ; (X: the error)
                 puls    y,u
                 orcc    #CC_C
                 rts
+
+; the Dragon's: by its driver's dx_go (Y unused: the index pulse ends it)
+wt_dg           pshs    a
+                jsr     dg_dk_on
+                puls    a
+                jsr     dg_dk_seek
+                bcs     wt_x
+                jsr     dg_dk_turns
+                bcs     wt_x
+                lda     #1
+                sta     dk_wr
+                ldx     ,s
+                ldb     #FDC_WRTRACK
+                tst     dk_side
+                beq     wt_s
+                orb     #DG_SIDE1
+wt_s            jsr     dg_dx_go
+                bra     wt_x
 mod_end

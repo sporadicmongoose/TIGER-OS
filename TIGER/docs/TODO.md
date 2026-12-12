@@ -28,6 +28,9 @@ Fonts (2026-12-12; design document, "Character set and font pages"), with the fo
 duo fonts (pages 0 and 1), TIGER's set (symbols 128-159, Latin-1 160-255) with the system font's page 1
 drawn to match it; the Tandy 1000 font as a selectable PC (CP437) duo font; UTF-8 text calls with a
 fallback font; mkbsw.py and geosfonts.py for the new format.
+Pages from two fonts mixed by a TIGER call; an emoji symbol font (a code-point map, one colour).
+ERBF (2026-12-12): when ERBF32 is done, its specification (and ERBF24's) goes to the documentation as an
+open specification, free for anyone to implement (a NitrOS-9 driver, tools on a PC).
 
 **Next, the order (2026-11-28):** (1) (0.705: DONE) the registry finished (the panels save into it
 and the Kernal reads it on a hard drive system; it moves into System, protected); (2) (0.706: DONE) separate
