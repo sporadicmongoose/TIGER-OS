@@ -98,17 +98,20 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
-## 0.730 (Kernal 1.000, TigerWRITE 0.049)
+## 0.730 (Kernal 0.2.0, TigerWRITE 0.049)
 
 - **The screen's flags for themes** (2026-12-12): TigerDraw sets bits 5-7 of a script's flags to
   say which screen it draws on: black and white, or artifact colour with orange on the even or the
   odd dots (from the start-up box's answer). A theme can then draw a picture in orange or blue on
   an NTSC television, and black and white elsewhere: first the title bar's stripes in orange. The
   caller's own flags are bits 0-4 (docs/tigerdraw.md).
+- **The Kernal's number** (2026-12-12) is now three parts, MAJOR.MINOR.REVISION: the series
+  0.001-0.999 is renamed 0.1.1-0.1.999, and this Kernal is 0.2.0. Each Kernal change adds 1 to the
+  revision; TIGER's own number is unchanged.
 - **Mock-ups:** the File Selector with device names and places, the Computer view, and alerts
   (docs/look).
 
-## 0.729 (Kernal 0.999, TigerWRITE 0.049)
+## 0.729 (Kernal 0.1.999, TigerWRITE 0.049)
 
 - **SHIFT+CLEAR+BREAK** (2026-12-12), counted over two seconds: once opens the Task Manager over
   whatever runs (the main loop opens it as soon as it is free); twice goes back to the deskTop
