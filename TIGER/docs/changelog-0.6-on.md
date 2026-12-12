@@ -98,6 +98,26 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.725 (Kernal 0.997, TigerWRITE 0.049)
+
+- **The Task Manager, first version** (2026-12-12; apps/taskmgr.asm, in Applications; modelled on
+  KDE Task Manager and Windows' own). A desk accessory over whatever runs, the whole screen, its
+  pages on the OS's notebook tabs:
+  - **Tasks:** the program running (found by its memory) and this accessory, each with its state
+    and memory; TIGER's own (the Kernal, the device table, the disk cache when it runs).
+  - **Performance:** memory and swap as small live graphs at the left, the one chosen large at the
+    right over 60 seconds (a dotted grid, grey bars), its figures under it (in use, free, the
+    programs' space, the processor; swap pages in use, swap files, extra RAM blocks). Sampled once
+    a second; after the first drawing only the columns and figures that changed are drawn again,
+    so clicks are answered at once. CPU and disk graphs come with the scheduler and the block layer.
+  - **Devices:** each device by its name and the volume in it, no drive letters ("FD0  TIGER OS
+    Floppy", read through IO_DEVINFO; "(no disk)", "(not a TIGER disk)"), its size as set and its
+    flags (system, removable, swap).
+  - **Modules:** the Kernal, each driver (resident or loaded) and the libraries loaded, with sizes.
+- Checked in XRoar on the 720K pair: every page, the tabs, choosing the swap graph, the close box
+  (the deskTop draws itself again: a whole-screen window does not fit the save-under area on a
+  stock 64K). The 156K test disk leaves it off (full). make tests: all passed.
+
 ## 0.724 (Kernal 0.997, TigerWRITE 0.049)
 
 - **One "Floppy Format" module for the CoCo and the Dragon** (2026-12-12): the two track writers in

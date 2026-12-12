@@ -19,6 +19,10 @@ Step (1) so far: (0.721: DONE) the floppy's WriteTrack loaded on demand ("Floppy
 descriptors (include/devtab.inc, made by Start-up) and IO_DEVLIST, IO_DEVINFO, IO_DEVFIND (in the
 I/O Library for now). Left in (1): routing through the table, the block layer out of the Kernal,
 the calls in the jump table, the scheduler.
+Task Manager (0.725: DONE, first version: Tasks, Performance with memory and swap, Devices by name,
+Modules). Left: CPU and disk graphs (the scheduler, the block layer), CLEAR+SHIFT+BREAK, End task,
+Run new task, update speed, the Users, History and Start-up pages; a place in the TIGER menu beside
+System Info (the deskTop's, the applications chat).
 File systems (2026-12-12; design document, "File systems and big drives"): the block layer with
 32-bit sector numbers, 512-byte sectors and partition tables (step 1); one floppy track writer for
 the CoCo and the Dragon (next release); in step 5 ERBF32 beside ERBF24, Format's "Type" choice
