@@ -364,6 +364,8 @@ k_irq           lda     PIA0_CB         ; VSYNC flag?
                 ldd     <k_ticks
                 addd    #1
                 std     <k_ticks
+                ldd     10,s            ; (0.729) a CPU sample: mainloop.asm
+                lbsr    cpu_smp
                 tst     dk_live         ; the disk driver waiting for a sector
                 bne     ki_dk           ;   with interrupts on: only the clock
                 lbsr    kb_scan

@@ -24,6 +24,7 @@ SCRIPT, one step a line, times in emulated seconds from power-on:
   at T mdown / mup        the fire button held down / let go (a drag)
   at T jmove X Y          the joystick held at X Y (0..65535; 32767 the centre)
   at T key NAME           a key down, 0.1 s, up (enter, clear, up, a, 7 ...)
+  at T kdown NAME, kup NAME  a key held and let go (SHIFT+CLEAR+BREAK: three)
   at T ftype TEXT         the same, 0.07 s apart (fast typing; | is ENTER)
   at T type TEXT          typed key by key, 0.2 s apart (letters, digits,
                           space . , / -)
@@ -97,6 +98,10 @@ def main():
         elif cmd == "ckey":             # a key with CLEAR held (TIGER's
             steps += [(t, "key clear down"), (t + 0.05, "key %s down" % args[0]),   # shortcuts)
                       (t + 0.15, "key %s up" % args[0]), (t + 0.2, "key clear up")]
+        elif cmd == "kdown":            # (0.729) a key held down, let go
+            steps += [(t, "key %s down" % args[0])]   # by kup: combinations
+        elif cmd == "kup":
+            steps += [(t, "key %s up" % args[0])]
         elif cmd == "skey":             # a key with SHIFT held
             steps += [(t, "key shift down"), (t + 0.01, "key %s down" % args[0]),
                       (t + 0.1, "key %s up" % args[0]), (t + 0.11, "key shift up")]

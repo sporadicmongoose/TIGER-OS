@@ -110,6 +110,21 @@ click           tst     <mouseData
 ck_pf           lda     page,pcr
                 cmpa    #1
                 bne     ck_x
+                tst     sel,pcr         ; (0.729) CPU: "Show Kernal time"
+                bne     ck_bx
+                ldd     <mouseXPos
+                cmpd    #GX
+                blo     ck_bx
+                cmpd    #GX+110
+                bhi     ck_bx
+                lda     <mouseYPos
+                adda    #8
+                suba    krow,pcr
+                cmpa    #10
+                bhs     ck_bx
+                com     ktime,pcr
+                lbra    pg_draw
+ck_bx
                 ldd     <mouseXPos
                 cmpd    #BXR
                 bhi     ck_x
@@ -122,7 +137,7 @@ ck_b            cmpa    #BYH
                 suba    #BYH
                 incb
                 bra     ck_b
-ck_s            cmpb    #2              ; (two so far: memory, swap)
+ck_s            cmpb    #3              ; (CPU, memory, swap)
                 bhs     ck_x
                 cmpb    sel,pcr
                 beq     ck_x
@@ -287,11 +302,12 @@ heads3          lda     #PT+10
 ; redraw took most of a second on a CoCo 2 and lost clicks)
 pg_perf         lbsr    pf_titles
                 lda     #$FF            ; nothing drawn yet: all of it
-                leax    dg,pcr
-                ldb     #HN*3+2
+                leax    dg,pcr          ; (to the shown copies' end)
+                leau    dg_end,pcr
+                stu     gp,pcr
 pp_f            sta     ,x+
-                decb
-                bne     pp_f
+                cmpx    gp,pcr
+                blo     pp_f
                 ldd     #$FFFF
                 std     lfig,pcr
                 std     lfig+2,pcr
@@ -304,10 +320,9 @@ pf_upd          lbsr    pf_boxes
 
 pf_titles       lda     #PT+11          ; the chosen one's name, the scale
                 sta     row,pcr
-                leax    s_pmem,pcr
-                tst     sel,pcr
-                beq     pft_n
-                leax    s_pswp,pcr
+                lda     sel,pcr
+                lbsr    ser_of
+                ldx     nm_l,pcr        ; (its long name)
 pft_n           ldd     #GX
                 lbsr    puts
                 lda     #GT+5
@@ -350,12 +365,8 @@ pfb_l           lda     bi,pcr
                 mul
                 addb    #BY0
                 stb     by,pcr
-                leay    hm,pcr          ; its series and what shows of it
-                leau    ds0,pcr
-                tst     bi,pcr
-                beq     pfb_y
-                leay    hs,pcr
-                leau    ds1,pcr
+                lda     bi,pcr          ; its series and what shows of it
+                lbsr    ser_of
 pfb_y           sty     gp,pcr
                 stu     gq,pcr
                 lda     ,u              ; (nothing shows: the box whole)
@@ -371,10 +382,9 @@ pfb_y           sty     gp,pcr
                 lda     by,pcr
                 adda    #9
                 sta     row,pcr
-                leax    s_mem,pcr
-                tst     bi,pcr
-                beq     pfb_n
-                leax    s_swp,pcr
+                lda     bi,pcr
+                lbsr    ser_of
+                ldx     nm_s,pcr        ; (its short name)
 pfb_n           ldd     #BXL+3
                 lbsr    puts
                 lbsr    b_sel           ; reversed if chosen
@@ -383,7 +393,8 @@ pfb_n           ldd     #BXL+3
                 sta     HN,u
 pfb_u           ldx     gp,pcr          ; the percent, if it moved
                 ldu     gq,pcr
-                lda     HN-1,x
+                ldb     rp,pcr
+                lda     b,x
                 cmpa    HN,u
                 beq     pfb_s0
                 sta     HN,u
@@ -403,7 +414,7 @@ pfb_u           ldx     gp,pcr          ; the percent, if it moved
                 adda    #9
                 sta     row,pcr
                 ldx     gp,pcr
-                ldb     HN-1,x
+                lbsr    lastv
                 clra
                 pshs    d
                 ldd     #BXL+48
@@ -417,7 +428,7 @@ pfb_s0          clr     gi,pcr          ; the sparkline: a pixel a sample,
 pfb_s           ldx     gp,pcr          ;   14 rows; a column again only
                 ldu     gq,pcr          ;   when its value moved
                 ldb     gi,pcr
-                lda     b,x
+                lbsr    vat
                 cmpa    b,u
                 lbeq    pfb_z
                 sta     b,u
@@ -468,7 +479,7 @@ pfb_z           inc     gi,pcr
                 lblo    pfb_s
                 inc     bi,pcr
                 lda     bi,pcr
-                cmpa    #2
+                cmpa    #3
                 lblo    pfb_l
                 rts
 ; the chosen box: its inside reversed (b_sel), or the percent's place (b_inv)
@@ -511,18 +522,26 @@ b_rect          lda     by,pcr
 
 ; the large graph: the grid dotted, a bar a sample (grey, its top black);
 ; a column drawn again only when its value moved (dg: what shows)
-pf_graph        leax    hm,pcr
-                tst     sel,pcr
-                beq     pfg_s
-                leax    hs,pcr
-pfg_s           stx     gp,pcr
+pf_graph        lda     sel,pcr
+                lbsr    ser_of
+pfg_s           sty     gp,pcr
                 clr     gi,pcr
-pfg_l           ldx     gp,pcr
+pfg_l           lbsr    g_kern          ; (the Kernal's part: kv, 0 if none)
+                ldx     gp,pcr
                 leau    dg,pcr
                 ldb     gi,pcr
-                lda     b,x
+                lbsr    vat
+                cmpa    b,u
+                bne     pfg_ch
+                leau    dgk,pcr         ; (the bar's the same: its Kernal
+                lda     kv,pcr          ;   part?)
                 cmpa    b,u
                 lbeq    pfg_n
+pfg_ch          leau    dgk,pcr
+                lda     kv,pcr
+                sta     b,u
+                leau    dg,pcr
+                lbsr    vat
                 sta     b,u
                 ldb     #205            ; (v x 205 / 256: 100 -> 80)
                 mul
@@ -593,16 +612,107 @@ pfg_b           lda     bh,pcr          ; the bar
                 sta     <r11L
                 lda     #$FF
                 jsr     HorizontalLine
+                lda     kv,pcr          ; (0.729) the Kernal's part, black,
+                ldb     #205            ;   at its foot
+                mul
+                tsta
+                beq     pfg_k
+                pshs    a
+                lda     #1
+                jsr     SetPattern
+                lda     #GB
+                sta     <r2H
+                suba    ,s+
+                inca
+                sta     <r2L
+                ldd     gx,pcr
+                std     <r3
+                addd    #1
+                std     <r4
+                jsr     Rectangle
+pfg_k           lda     #9
+                jsr     SetPattern
 pfg_n           inc     gi,pcr
                 lda     gi,pcr
                 cmpa    #HN
                 lblo    pfg_l
                 rts
 
-; the figures under it
-pf_figs         ldd     usedp,pcr       ; (only when a figure moved)
-                ldx     slu,pcr
+;----------------------------------------------------------------------
+; ser_of (0.729): A = a graph (0 CPU, 1 memory, 2 swap) -> Y = its series,
+; U = what shows of it (the small graph's copy), nm_s and nm_l its names
+ser_of          pshs    a
+                ldb     #HN
+                mul
+                leay    hc,pcr          ; (hc, hm, hs one after the other)
+                leay    d,y
+                lda     ,s
+                ldb     #HN+1
+                mul
+                leau    ds0,pcr         ; (ds0, ds1, ds2 the same)
+                leau    d,u
+                puls    a
+                pshs    y,u
+                leax    s_cpu,pcr
+                leay    s_pcpu,pcr
+                tsta
+                beq     so_x
+                leax    s_mem,pcr
+                leay    s_pmem,pcr
+                deca
+                beq     so_x
+                leax    s_swp,pcr
+                leay    s_pswp,pcr
+so_x            stx     nm_s,pcr
+                sty     nm_l,pcr
+                puls    y,u,pc
+; g_kern: kv = the Kernal's part of column gi (CPU, with Kernal time on);
+; else 0
+g_kern          clr     kv,pcr
                 tst     sel,pcr
+                bne     gk_x
+                tst     ktime,pcr
+                beq     gk_x
+                leax    hk,pcr
+                ldb     gi,pcr
+                lbsr    vat
+                sta     kv,pcr
+gk_x            rts
+; vat (0.729): X = a series (a ring of HN), B = a column -> A = its value:
+; 0 for the gap ahead of the newest (the sweep), the sample there else
+vat             pshs    b
+                lda     rp,pcr
+                inca
+                cmpa    #HN
+                blo     vt_1
+                clra
+vt_1            cmpa    ,s
+                beq     vt_0
+                lda     b,x
+                puls    b,pc
+vt_0            clra
+                puls    b,pc
+; lastv: X = a series -> B = its newest sample
+lastv           ldb     rp,pcr
+                ldb     b,x
+                rts
+
+; the figures under it
+pf_figs         lda     sel,pcr         ; (only when a figure moved)
+                bne     pff_m
+                leax    hk,pcr          ; CPU: its use, the Kernal's part,
+                lbsr    lastv           ;   the option
+                pshs    b
+                leax    hc,pcr
+                lbsr    lastv
+                puls    a
+                tfr     d,x
+                lda     ktime,pcr
+                clrb
+                bra     pff_q
+pff_m           ldd     usedp,pcr
+                ldx     slu,pcr
+                deca
                 beq     pff_q
                 ldd     slu,pcr
                 ldx     slt,pcr
@@ -626,7 +736,9 @@ pff_g           std     lfig,pcr
                 jsr     Rectangle
                 lda     #GB+26
                 sta     row,pcr
-                tst     sel,pcr
+                lda     sel,pcr
+                lbeq    pff_cpu
+                deca
                 lbne    pff_s
                 leax    f_use,pcr       ; memory: in use, free, the space
                 ldd     #GX
@@ -655,6 +767,64 @@ pff_g           std     lfig,pcr
                 bne     pff_c
                 leax    s_6309,pcr
 pff_c           lbra    putsh
+pff_cpu         leax    f_use,pcr       ; (0.729) CPU: in use, the Kernal's
+                ldd     #GX             ;   part, the processor, the option
+                lbsr    puts
+                leax    hc,pcr
+                lbsr    lastv
+                clra
+                lbsr    putn
+                leax    s_pc,pcr
+                lbsr    putsh
+                leax    f_kern,pcr
+                ldd     #GX+84
+                lbsr    puts
+                leax    hk,pcr
+                lbsr    lastv
+                clra
+                lbsr    putn
+                leax    s_pc,pcr
+                lbsr    putsh
+                lbsr    nl
+                leax    f_cpu,pcr
+                ldd     #GX
+                lbsr    puts
+                leax    s_6809,pcr
+                ldd     #$FFFF
+                fcb     $10,$43         ; COMD (6309) / COMA (6809)
+                tstb
+                bne     pfc_c
+                leax    s_6309,pcr
+pfc_c           lbsr    putsh
+                lbsr    nl
+                lda     row,pcr         ; the option: a box, ticked when on
+                sta     krow,pcr
+                suba    #7
+                sta     <r2L
+                adda    #6
+                sta     <r2H
+                ldd     #GX
+                std     <r3
+                ldd     #GX+6
+                std     <r4
+                lda     #$FF
+                jsr     FrameRectangle
+                tst     ktime,pcr
+                beq     pfc_t
+                lda     #1
+                jsr     SetPattern
+                inc     <r2L
+                inc     <r2L
+                dec     <r2H
+                dec     <r2H
+                ldd     #GX+2
+                std     <r3
+                ldd     #GX+4
+                std     <r4
+                jsr     Rectangle
+pfc_t           leax    f_ktime,pcr
+                ldd     #GX+10
+                lbra    puts
 pff_s           leax    f_use,pcr       ; swap: in use, of all, areas
                 ldd     #GX
                 lbsr    puts
@@ -967,7 +1137,42 @@ s_notl          fcn     "Not loaded"
 ;----------------------------------------------------------------------
 ; the numbers: VMInfo once a second, into the histories (percent)
 ;----------------------------------------------------------------------
-sample          jsr     VMInfo          ; r0 pool free, r1 pool size, r2 VM
+sample          lda     rp,pcr          ; (0.729) the next place in the rings
+                inca
+                cmpa    #HN
+                blo     sm_r
+                clra
+sm_r            sta     rp,pcr
+                pshs    cc              ; the CPU: the Kernal's
+                orcc    #CC_I           ;   samples since the last, taken
+                ldx     #cpu_s          ;   and cleared together
+                ldd     ,x
+                std     cpu_c,pcr
+                ldd     2,x
+                std     cpu_c+2,pcr
+                ldd     4,x
+                std     cpu_c+4,pcr
+                ldd     #0
+                std     ,x
+                std     2,x
+                std     4,x
+                puls    cc
+                ldd     cpu_c+2,pcr     ; all: idle + Kernal + programs
+                addd    cpu_c+4,pcr
+                std     pu,pcr
+                addd    cpu_c,pcr
+                tfr     d,x
+                pshs    x
+                ldd     pu,pcr          ; in use: Kernal + programs
+                lbsr    pct
+                leax    hc,pcr
+                lbsr    push
+                puls    x
+                ldd     cpu_c+2,pcr     ; the Kernal's
+                lbsr    pct
+                leax    hk,pcr
+                lbsr    push
+                jsr     VMInfo          ; r0 pool free, r1 pool size, r2 VM
                 ldd     <r1             ;   slots, r3 slots free
                 std     totp,pcr
                 ldd     <r0
@@ -987,15 +1192,9 @@ sample          jsr     VMInfo          ; r0 pool free, r1 pool size, r2 VM
                 lbsr    pct
                 leax    hs,pcr
 ; push: A into history X (the oldest goes)
-push            pshs    a
-                ldb     #HN-1
-ps_l            lda     1,x
-                sta     ,x+
-                decb
-                bne     ps_l
-                puls    a
-                sta     ,x
-                rts
+push            ldb     rp,pcr          ; (0.729: a ring, the newest at rp;
+                sta     b,x             ;   the graphs sweep across, one
+                rts                     ;   column a second to draw)
 
 ; pct: D = used, X = all -> A = used as a percent (0-100)
 pct             std     pu,pcr
@@ -1133,6 +1332,8 @@ s_k             fcn     "K"
 s_colon         fcn     ":"
 s_pc            fcn     "%"
 s_mem           fcn     "Memory"
+s_cpu           fcn     "CPU"
+s_pcpu          fcn     "CPU use"
 s_swp           fcn     "Swap"
 s_pmem          fcn     "Memory use"
 s_pswp          fcn     "Swap use"
@@ -1141,6 +1342,8 @@ s_50            fcn     "50%"
 s_0p            fcn     "0%"
 s_60s           fcn     "60 seconds"
 f_use           fcn     "In use: "
+f_kern          fcn     "Kernal: "
+f_ktime         fcn     "Show Kernal time"
 f_free          fcn     "Free: "
 f_space         fcn     "Programs' space: "
 f_cpu           fcn     "Processor: "
@@ -1176,6 +1379,14 @@ bi              fcb     0
 by              fcb     0
 gi              fcb     0
 dfl             fcb     0
+kv              fcb     0
+rp              fcb     HN-1            ; the rings' newest place
+krow            fcb     0               ; the option's row (its click)
+ktime           fcb     0               ; Kernal time shown (an option)
+nm_s            fdb     0
+nm_l            fdb     0
+cpu_c           fdb     0,0,0           ; the samples taken: idle, Kernal,
+                                        ;   programs
 bh              fcb     0
 gx              fdb     0
 gq              fdb     0
@@ -1193,11 +1404,16 @@ pa              fdb     0
 pacc            fdb     0
 pcnt            fcb     0
 nmbuf           zmb     26
+hc              zmb     HN              ; (0.729) the CPU in use, a minute
 hm              zmb     HN              ; memory, a minute of it
 hs              zmb     HN              ; swap
 dg              zmb     HN              ; what shows: the large graph,
 ds0             zmb     HN+1            ;   the small ones (and their
 ds1             zmb     HN+1            ;   percents), $FF: not drawn
+ds2             zmb     HN+1
+dgk             zmb     HN              ; the CPU bars' Kernal parts shown
+dg_end
+hk              zmb     HN              ; the Kernal's share of the CPU
 ui_rec          zmb     UR_SIZE
 
                 fcb     0,0,0           ; (the CRC: tools/mkmod.py)

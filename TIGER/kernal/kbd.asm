@@ -288,15 +288,37 @@ ke_sc           tst     <kb_shift
 ke_sc1          ldb     a,y
                 beq     ke_x
                 orb     #$80
-                cmpb    #$80+KEY_ESC    ; SHIFT+CLEAR+BREAK: back to the
-                beq     ke_quit         ;   deskTop from a program that is
-                                        ;   stuck (0.6: 2026-11-07)
+                cmpb    #$80+KEY_ESC    ; SHIFT+CLEAR+BREAK (0.729): the
+                lbeq    ke_tmk          ;   Task Manager, the deskTop, a restart
                 cmpb    #$80+KEY_STOP   ; CLEAR+BREAK in a full-screen mode:
                 bne     ke_q            ;   back to GEOS (
                 tst     vidFull         ;   2026-11-02), whatever the
                 beq     ke_q            ;   program does
 ke_quit         inc     vidQuit
                 rts
+; SHIFT+CLEAR+BREAK (0.729), counted over two seconds: once, the Task
+; Manager (the main loop opens it when it is free: tmReq); twice, back to
+; the deskTop whatever the program does (as before, 0.6); seven times,
+; TIGER starts again (a warm start)
+ke_tmk          ldd     <k_ticks
+                subd    tm_t0
+                cmpd    #120
+                blo     ket_1
+                ldd     <k_ticks
+                std     tm_t0
+                clr     tm_n
+ket_1           inc     tm_n
+                lda     tm_n
+                cmpa    #7
+                bhs     ket_rst
+                cmpa    #2
+                bhs     ke_quit
+                inc     tmReq
+                rts
+ket_rst         clr     tm_n
+                jmp     k_warm
+tm_t0           fdb     0
+tm_n            fcb     0
 ke_pl           tst     <kb_shift
                 beq     ke_get
                 cmpa    #KB_ZERO_INDEX  ; SHIFT+0: toggle caps lock

@@ -28,6 +28,7 @@ P_SIZE          equ     8
 ; back screen and came back when the box closed: 2026-11-01).
 ml_call         cmpx    #0
                 beq     mlc_x
+                clr     ml_idle         ; (0.729) a program's routine runs
                 tst     db_on
                 beq     mlc_j
                 lda     ov_on
@@ -36,11 +37,16 @@ ml_call         cmpx    #0
                 jsr     ,x
                 puls    a
                 sta     ov_on
+                bra     mlc_i
+mlc_j           jsr     ,x              ; (0.729: called, not jumped to, so
+mlc_i           lda     #1              ;   the main loop is idle again after
+                sta     ml_idle         ;   it: the CPU samples)
 mlc_x           rts
-mlc_j           jmp     ,x
 
 k_MainLoop
-ml_loop         lbsr    m_release       ; (pointer bookkeeping)
+ml_loop         lda     #1              ; (0.729) waiting: the CPU samples
+                sta     ml_idle         ;   count this as idle (kernal.asm)
+                lbsr    m_release       ; (pointer bookkeeping)
                 lda     <pressFlag      ; mouse button changed?
                 bita    #MOUSE_BIT
                 beq     ml_key
@@ -63,7 +69,11 @@ ml_key          lbsr    mn_fault        ; pointer left a submenu?
 ml_proc         lbsr    k_ExecuteProcesses
                 lbsr    sl_run          ; sleepers whose time is up
                 lbsr    pr_tick         ; blink the text prompt
-                ldx     appMain
+                tst     tmReq           ; (0.729) SHIFT+CLEAR+BREAK once: the
+                beq     ml_am           ;   Task Manager, now the main loop
+                clr     tmReq           ;   is free (kbd.asm)
+                lbsr    tm_open
+ml_am           ldx     appMain
                 bsr     ml_call
                 bra     ml_loop
 
@@ -82,7 +92,7 @@ mlc_icons       lda     <mouseOn
                 lbsr    ic_click
                 bcs     mlc_used
 mlc_app         ldx     otherPressVec
-                bra     ml_call
+                lbra    ml_call
 mlc_used        rts
 
 ;----------------------------------------------------------------------
@@ -210,3 +220,46 @@ k_IsMseInRegion lda     <mouseYPos
                 rts
 imr_no          clra
                 rts
+
+;----------------------------------------------------------------------
+; tm_open (0.729): the Task Manager over whatever runs (SHIFT+CLEAR+BREAK
+; pressed once), from the system drive, as the deskTop's TIGER menu opens
+; it (a SYSTEM accessory); not while an accessory is already open
+;----------------------------------------------------------------------
+tm_open         lda     da_h
+                cmpa    #$FF
+                bne     tmo_x
+                lda     curDrive
+                pshs    a
+                lda     sysDrv
+                lbsr    k_SetDevice
+                ldx     #s_tmgr
+                stx     <r6
+                lbsr    k_FindFile
+                bcs     tmo_r
+                ldx     #dirEntryBuf
+                stx     <r9
+                lbsr    k_LdDeskAcc     ; (back when it closes)
+tmo_r           puls    a
+                lbsr    k_SetDevice
+tmo_x           rts
+s_tmgr          fcn     "Task Manager"
+; cpu_smp (0.729, k_irq at each 60 Hz tick): D = where the CPU was
+; interrupted: counted as idle (the main loop waiting), the Kernal's code,
+; or a program's, for the Task Manager's CPU graph
+cpu_smp         ldx     #cpu_s
+                tst     ml_idle
+                bne     cps_c
+                leax    2,x
+                cmpd    #MM_BASE
+                bhs     cps_c
+                leax    2,x
+cps_c           inc     1,x
+                bne     cps_x
+                inc     ,x
+cps_x           rts
+ml_idle         fcb     0               ; the main loop waiting
+cpu_s           fdb     0,0,0           ; CPU samples (kernal.asm's k_irq):
+                                        ;   idle, Kernal, programs (the Task
+                                        ;   Manager reads and clears them)
+tmReq           fcb     0               ; SHIFT+CLEAR+BREAK asks for it

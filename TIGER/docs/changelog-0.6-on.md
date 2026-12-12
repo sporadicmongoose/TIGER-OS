@@ -98,6 +98,28 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.729 (Kernal 0.999, TigerWRITE 0.049)
+
+- **SHIFT+CLEAR+BREAK** (2026-12-12), counted over two seconds: once opens the Task Manager over
+  whatever runs (the main loop opens it as soon as it is free); twice goes back to the deskTop
+  whatever the program does (as before); seven times starts TIGER again (a warm start).
+- **The Task Manager in the TIGER menu** (a fixed item, after Settings) and in System as a system
+  tool (no longer among the accessories, which the menu lists six of).
+- **The CPU graph:** at each 60 Hz tick the Kernal counts where the CPU was: the main loop waiting
+  (idle), the Kernal's code, or a program's (kernal.asm k_irq, mainloop.asm cpu_smp; a few cycles a
+  tick). The main loop now calls a program's routines rather than jumping to them, so it is idle
+  again after each. The Task Manager shows CPU use first among its graphs, its figures (in use,
+  the Kernal's part, the processor), and "Show Kernal time": the Kernal's part of each bar in black.
+- **The graphs sweep:** the newest sample is drawn at a place that moves across, a gap ahead of it,
+  so one column a second is drawn (a scrolling graph redrew all 60 columns whenever the values
+  moved, most of a second on a CoCo 2).
+- tools/xrdev.py: kdown and kup (keys held together).
+- Merged: pull requests #6 and #7 (mock-ups: device and volume names, the Task Manager's Modules
+  and Devices pages). Device names confirmed for the rest: KBD0:, MS0:, JOY0:, JOY1:, SND0:, CLK0:,
+  SCR0:.
+- Checked in XRoar on the 720K pair: SHIFT+CLEAR+BREAK once (the Task Manager) and twice (the
+  deskTop), the CPU graph and Kernal time, the TIGER menu's item. make tests: all passed.
+
 ## 0.728 (Kernal 0.998, TigerWRITE 0.049)
 
 - **Revision 3 theme values** (2026-12-12; pull request #5): dimmed items are drawn with one dot in

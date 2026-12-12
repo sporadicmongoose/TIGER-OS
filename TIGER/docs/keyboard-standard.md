@@ -15,7 +15,7 @@ GEOS 2.0 / Wheels Kernal sources (dialog keys).
 | CLEAR + 9, CLEAR + 0 | KEY_F9 (12), KEY_F10 (7) | TIGER's own |
 | BREAK | KEY_STOP (22) | |
 | SHIFT + BREAK | KEY_ESC (27) | GEOS 128's ESC |
-| SHIFT + CLEAR + BREAK | (the Kernal's) | (written so on screen and in documents: SHIFT is pressed first on a CoCo 2) once: the Task Manager; twice quickly: back to the deskTop; seven times in two seconds: restart TIGER (planned 2026-12-12; today it goes back to the deskTop) |
+| SHIFT + CLEAR + BREAK | (the Kernal's) | (written so on screen and in documents: SHIFT is pressed first on a CoCo 2) once: the Task Manager; twice within two seconds: back to the deskTop, whatever the program does; seven times within two seconds: TIGER starts again (0.729) |
 | CLEAR alone / SHIFT + CLEAR alone | KEY_CLEAR (19) / KEY_HOME (18) | on release |
 | LEFT, RIGHT, UP, DOWN | 8, 30, 16, 17 | arrows are arrows |
 | SHIFT + LEFT / SHIFT + RIGHT | KEY_DELETE (29) / KEY_TAB (9) | editing |
