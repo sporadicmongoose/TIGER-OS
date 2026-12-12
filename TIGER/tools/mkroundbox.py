@@ -15,6 +15,9 @@ def c(base, off):
 # TigerDraw (0.713; docs/tigerdraw.md, include/theme.inc): the commands
 NEWPATTERN, TD_RECTS, TD_FRAME, TD_GREY, TD_IF, TD_CALL = 5, 11, 12, 13, 14, 15
 TD_INVERT, TD_BITMAP, TD_BOX = 16, 17, 18                    # (0.714)
+TD_PATTERN = 19                 # (proposed, 2026-12-12) 8 bytes: the pattern, inline,
+                                #   on the screen's own 8 x 8 grid, as NEWPATTERN's
+TDF_BW, TDF_ORA, TDF_ORB = 0x80, 0x40, 0x20                  # (0.730) set by TigerDraw
 PILL = 0xFF                                                 # radius: half the height
 TDS_BOX, TDS_GREY, TDS_FOCUS = 0, 1, 2
 
@@ -57,17 +60,42 @@ def stripe_rows(w_bytes=3, h=9, period=5, black=2):
     return out
 
 
+def stripe_pattern(lit_col):
+    """(2026-12-12) orange stripes for artifact colour: an 8 x 8 pattern on the
+    screen's grid, so the phase is right wherever the bar is. Diagonal bands
+    6 dots wide that move 2 dots a row (2 dots is one colour cycle, so a band
+    keeps its colour down the bar); inside a band only the dots of lit_col
+    (0: even columns, 1: odd) are white, the rest black: those dots alone
+    make the orange. A set bit is black."""
+    out = []
+    for r in range(8):
+        v = 0
+        for col in range(8):
+            band = (col + 2 * r) % 8 < 6
+            white = band and col % 2 == lit_col
+            if not white:
+                v |= 0x80 >> col
+        out.append(v)
+    return bytes(out)
+
+
 def title_script():
-    """(2026-12-12; the Look Book, revision 3) script 3, the title
-    bar. Its box is the bar itself (11 rows): filled black; a 9 x 9 white
-    close box with a dash at its left; tiger stripes at its right end (the
-    area inverted to white, then the stripes drawn black over it). The title's
-    text is drawn after it by the UI Library."""
+    """(2026-12-12) script 3, the title bar. Its box is the bar itself
+    (11 rows): filled black; a 9 x 9 white close box with a dash at its
+    left; tiger stripes at its right end, one of three by TigerDraw's own
+    flags (0.730): black and white, hatching (the area inverted to white,
+    the stripes drawn black over it); artifact colour, orange stripes on the
+    phase the start-up box says is orange (TDF_ORA: even columns, TDF_ORB:
+    odd). The title's text is drawn after it by the UI Library."""
     s = bytes([NEWPATTERN, 1]) + rects([(c(L, 0), c(T, 0), c(R, 0), c(B, 0))])
     s += bytes([TD_BOX, c(L, 3), c(T, 1), c(L, 11), c(T, 9), 2, 0, 0])        # close box
     s += rects([(c(L, 5), c(T, 5), c(L, 9), c(T, 5))])                         # its dash
-    s += bytes([TD_INVERT, c(R, -28), c(T, 1), c(R, -5), c(T, 9)])            # stripes' ground
-    s += bytes([TD_BITMAP, c(R, -28), c(T, 1), 3, 9]) + stripe_rows()
+    area = (c(R, -28), c(T, 1), c(R, -5), c(T, 9))
+    bw = bytes([TD_INVERT]) + bytes(area) + bytes([TD_BITMAP, c(R, -28), c(T, 1), 3, 9]) + stripe_rows()
+    s += bytes([TD_IF, TDF_BW, len(bw)]) + bw
+    for flag, col in ((TDF_ORA, 0), (TDF_ORB, 1)):
+        part = bytes([TD_PATTERN]) + stripe_pattern(col) + rects([area])
+        s += bytes([TD_IF, flag, len(part)]) + part
     return s + b"\0"
 
 
