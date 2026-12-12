@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
 ; dw.asm - the DriveWire driver (0.537; a driver file since 0.543): sectors from a
-; DriveWire server instead of the floppy controller (the user, 2026-11-09:
+; DriveWire server instead of the floppy controller (2026-11-09:
 ; a tester's FujiNet; "that way we have a headstart on drivewire").
 ;
 ; Put after the Kernal in place of the floppy driver (tools/mkkimg.py): a

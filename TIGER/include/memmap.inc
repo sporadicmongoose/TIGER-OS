@@ -45,7 +45,7 @@ SV_BUF          equ     $1C1A           ; $1C1A-$27FF  the entries
 SV_END          equ     $2800
 FREE_POOL       equ     $2800           ; $2800-$7CFF  app, overlays, data, RAM cache (21K)
 FREE_POOL_END   equ     $7D00
-SYSFONT         equ     $7D00           ; $7D00-$7FFF  the system font (0.565, the user,
+SYSFONT         equ     $7D00           ; $7D00-$7FFF  the system font (0.565,
 SYSFONT_SZ      equ     $8000-SYSFONT   ;   2026-11-10: out of the Kernal, so a new font
                                         ;   needs no new Kernal): System's "System Font",
                                         ;   read at start-up after TIGER Prefs (cf_boot)
@@ -83,7 +83,7 @@ FM_SB           equ     $84AC           ; $84AC-$84AD  (0.643) the deskTop's add
                                         ;   Manager's relocations (set by fm_call)
 DT_WOPEN        equ     $84AE           ; $84AE        (0.652) the File Manager window open (not 0),
                                         ;   kept while programs run; a fresh start: closed
-                                        ;   (the user, 2026-11-15: a bare desk at start-up)
+                                        ;   (2026-11-15: a bare desk at start-up)
 DT_CURDRV       equ     $84AF           ; $84AF        (0.720) the deskTop's current drive (0 = A), kept
                                         ;   while programs run, so it comes back to the drive
                                         ;   a program was opened from; $FF: the system drive
@@ -149,7 +149,7 @@ sysDrv          equ     $85BA           ; $85BA        the system drive (0-3): w
                                         ;   boot disk, until a hard drive with a System folder
                                         ;   takes over; cleared by cf_boot; apps/drivers.asm)
 swOnly          equ     $8489           ; $8489        the only drive whose swap file is used
-                                        ;   ($FF: every drive's; 0.545, the user, 2026-11-09:
+                                        ;   ($FF: every drive's; 0.545, 2026-11-09:
                                         ;   with a hard drive, its swap file alone, at any
                                         ;   size: apps/drivers.asm sets it)
 VM_VARS         equ     $85BB           ; $85BB-$85D2  the VM Manager's variables (it is a
@@ -184,15 +184,15 @@ VM_SS           equ     $85EE           ; $85EE-$85F7  the stream registers' sta
 moohN           equ     $85F8           ; $85F8  MOOH cartridge: its 8K blocks virtual memory
                                         ;   uses (0: no MOOH; blocks 0 to moohN-1)
 mmuKind         equ     $85F9           ; $85F9  the RAM behind an MMU: 0 none, 1 a MOOH
-                                        ;   cartridge, 2 a CoCo 3's own (the user,
+                                        ;   cartridge, 2 a CoCo 3's own (
                                         ;   2026-11-03: Level I uses only its RAM)
 moohB0          equ     $85FA           ; $85FA  the first of moohN blocks ($30: a 128K CoCo 3)
-scrWidth        equ     $85FB           ; $85FB-$85FC  the screen's width in pixels (the user,
+scrWidth        equ     $85FB           ; $85FB-$85FC  the screen's width in pixels (
                                         ;   2026-11-07: programs read the screen's size, as
                                         ;   geoWrite 128 reads graphMode, and never assume it)
 scrHeight       equ     $85FD           ; $85FD  its height (256 x 192 on a CoCo 2)
 tickRate        equ     $85FE           ; $85FE  vertical syncs a second: 60 NTSC, 50 PAL (measured
-                                        ;   at start-up; the user, 2026-11-07: NTSC first, PAL too)
+                                        ;   at start-up; 2026-11-07: NTSC first, PAL too)
 daReply         equ     $85FF           ; $85FF  a deskTop accessory's answer (TIGER Info, Clock Info,
                                         ;   Settings): nonzero = run the panel named in utilName next
 MAPBUF          equ     $8600           ; $8600-$86FF  a sector of the allocation map
@@ -233,10 +233,10 @@ tkIx            equ     $91FE           ; $91FE  the Toolkit call being made (3 
 uiNoAsk         equ     $91FF           ; $91FF  (0.631) questions not to ask again:
                                         ;   bit 0 the joystick-port one (TIGER Prefs 46;
                                         ;   apps/portask.inc)
-DC_DATA         equ     $9200           ; $9200-$94FF  disk cache: 3 sectors (the user,
+DC_DATA         equ     $9200           ; $9200-$94FF  disk cache: 3 sectors (
                                         ;              2026-11-02; the I/O manager's)
 MM_BASE         equ     $9500           ; $9500-$97FF  the memory manager (out of the
-                                        ;              Kernal, the user 2026-11-02); the
+                                        ;              Kernal, 2026-11-02); the
                                         ;              Kernal image is loaded from here
 
 KERNAL          equ     $9800           ; $9800-$FEFF  Kernal, drivers, system font, jump table

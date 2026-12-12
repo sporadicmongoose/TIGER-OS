@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; calc.asm - Calculator, TIGER's first desk accessory (the user,
+; calc.asm - Calculator, TIGER's first desk accessory (
 ; 2026-11-01). An OS-9 program module like any TIGER app; the Kernal's
 ; LdDeskAcc runs it over the application, RstrAppl puts the application
 ; back (screen, vectors, everything).

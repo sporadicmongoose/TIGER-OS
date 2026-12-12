@@ -1,6 +1,5 @@
 ;----------------------------------------------------------------------
-; mines.asm - Minesweeper, a desk accessory (the user, 2026-11-17: "for
-; productivity ... minesweeper, solitare ... and a chess game"; this one
+; mines.asm - Minesweeper, a desk accessory (2026-11-17; this one
 ; first). TIGER's own: the game's rules are common knowledge, the drawing
 ; and code are ours.
 ;
@@ -12,9 +11,7 @@
 ; a mine (the mines are laid after it, away from it). The counter at the
 ; left: mines less flags; at the right: seconds. The face starts a new game;
 ; so does N. BREAK or the close box: back to the program.
-; (0.665; the user, 2026-11-18: "for the smiley face can graphical emojis
-; be created ... also can a tiny help menu be added so the user knows how
-; to play it. I found I had to hold the button in order to plant a flag")
+; (0.665; 2026-11-18)
 ; the face drawn (smiling, sad, sunglasses), and a Help button under the
 ; field (H or ? too): the rules shown in the field's place, the clock
 ; paused, until the next click or key; beside it the hint "Hold: flag".
@@ -636,9 +633,9 @@ h_hide          clr     g_help,pcr
 ; the row above the field: the counter, the face, the clock
 s_draw          bsr     s_count
                 bsr     s_clock
-s_face          clra                    ; (0.665, the user: "you don't have to
-                jsr     SetPattern      ;   put the face inside of a button
-                bsr     f_rect          ;   box": the face alone, on white;
+s_face          clra                    ; (0.665,
+                jsr     SetPattern
+                bsr     f_rect          ;: the face alone, on white;
                 jsr     Rectangle       ;   pressed, it shows inverted)
                 lda     g_over,pcr      ; smiling playing, sad lost, sunglasses
                 leax    fc_smile,pcr    ;   won (16 x 11, 23 bytes each)

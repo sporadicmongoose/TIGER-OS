@@ -1,8 +1,6 @@
 #!/usr/bin/env python3
-"""games_mock.py OUTDIR - mock-ups of Solitaire and Chess on TIGER (the user,
-2026-11-17: "a mock-up of how the solitaire game and chess (3d board
-configuration) might look like on tiger? Using pmode 4 artifact and pure black
-and white"). Each a real PMODE 4 screen (256 x 192, one bit), drawn here, in
+"""games_mock.py OUTDIR - mock-ups of Solitaire and Chess on TIGER (
+2026-11-17). Each a real PMODE 4 screen (256 x 192, one bit), drawn here, in
 two forms: artifact colour (pixel pairs: 10 orange, 01 blue, 00 black, 11
 white, as the Kernal's phase 0 has them) and plain black and white; PNG
 previews as a composite CoCo (colour) or a monochrome monitor shows them.

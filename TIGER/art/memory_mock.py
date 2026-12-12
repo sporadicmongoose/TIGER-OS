@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """memory_mock.py OUTDIR - mock-ups of the planned Memory page in Settings
-(the user, 2026-11-18: "Draw me a mock-up so I can see what you're trying to
-tell me"): three tabs (This computer, Swap files, Windows) and the Details
+(2026-11-18): three tabs (This computer, Swap files, Windows) and the Details
 box, in today's TIGER look (the title bar, the slanted tabs, the buttons as
 System Info and the Clock have them), the window within the 3K save-under
 (224 x 106). Each a PMODE 4 screen, previewed in artifact colour and in black

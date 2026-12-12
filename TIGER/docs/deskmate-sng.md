@@ -1,6 +1,6 @@
 # Tandy DeskMate songs (.SNG)
 
-First read from the user's BACH.SNG (2026-11-12), then checked against the 22 songs of the
+First read from the BACH.SNG (2026-11-12), then checked against the 22 songs of the
 user's Personal DeskMate 2 (Tandy 1000HX), used for analysis only (not shipped; several are
 still-copyrighted popular songs). The Tandy 1000's SN76496 and the Speech/Sound Cartridge's
 AY-3-8913 are near cousins (three square tones and noise), so a song's voices map one to one.

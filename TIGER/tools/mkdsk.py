@@ -41,7 +41,7 @@ BOOT_TRACK = 34
 BOOT_DRIVERS = ("Floppy", "Floppy Dragon", "DriveWire Boot", "DriveWire Boot Dragon",
                 "Becker Boot", "Becker Boot Dragon", "SDC Boot")   # (0.718)
 KERNAL_NAME = ".KERNAL"                 # must match f_name in boot/boot.asm (hidden:
-                                        #   a dot name; the user, 2026-11-03)
+                                        #   a dot name; 2026-11-03)
 
 # The stamp written into the volume's and the files' dates. Fixed, so the
 # image does not change just because the clock did; a disk formatted on a
@@ -197,7 +197,7 @@ def swap_file(kbytes):
 
 
 def put_threeway(img, bootl, dgn):
-    """(0.668; the user, 2026-11-17/18) a 35-track TIGER disk that starts three
+    """(0.668; 2026-11-17/18) a 35-track TIGER disk that starts three
     ways: DOS (track 34, as every TIGER disk), RUN"TIGER" on Disk BASIC 1.0
     (an RS-DOS directory on track 17: TIGER.BAS, LOADM"BOOT":EXEC, and
     BOOT.BIN, boot/bootl.asm, which reads track 34 as DOS does) and a
@@ -249,7 +249,7 @@ def describe(boot, kernal, load, entry, drv=None):
     """(0.718) the loader's descriptor (bytes 4-37): the Kernal's sectors,
     load address, entry, the sum of the Kernal as it will stand in memory
     (with the boot driver in its area), and the boot driver's address and
-    file name (drv: (name, bytes); the user, 2026-12-07: drivers out of
+    file name (drv: (name, bytes); 2026-12-07: drivers out of
     the Kernal file, in System/Drivers)"""
     count = (len(kernal) + SECTOR - 1) // SECTOR
     kdata = bytearray(kernal) + bytearray(count * SECTOR - len(kernal))
@@ -368,11 +368,11 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
               % (KERNAL_NAME, n, start, fd))
     if True:                            # (0.607) the folders on every disk, a
         # disk with no Kernal too (the Productivity disk: not bootable)
-        # The folders (the user, 2026-11-03): System (the deskTop, modules,
+        # The folders (2026-11-03): System (the deskTop, modules,
         # drivers, panels, utilities, TIGER Prefs, fonts), Storage (drivers
         # kept dormant, turned on from Settings), Applications (programs and
-        # accessories; optional), USER (the user's home: documents).
-        # The Trash is /.Trash, one per disk, hidden (the user, 2026-11-07: a
+        # accessories; optional), USER (the home: documents).
+        # The Trash is /.Trash, one per disk, hidden (2026-11-07: a
         # universal Trash; no Trash folder in USER). The Kernal's FindFile
         # looks in System and USER after the current folder; FindFTypes in System and Applications too. The
         # stub sample files are gone; VM Test is on the test disk only (0.614).
@@ -396,7 +396,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
         if kdata is not None:           # (0.607: a disk with no Kernal has no
             system.append(("TIGER Prefs", make_geos_file("TIGER Prefs", gtype=4, gstruct=0,
                            class_name=b"TIGER Prefs V1.0", data=prefs, icon="doc")))
-        # (0.565; the user, 2026-11-10) the system font, out of the Kernal: the
+        # (0.565; 2026-11-10) the system font, out of the Kernal: the
         # Kernal reads it into $7D00 at start-up (tools/mkbsw.py's tiger8.bin)
         sf = os.path.join(os.environ.get('TIGER_INC', os.path.join(
             os.path.dirname(os.path.abspath(__file__)), '..', 'build', 'coco2')), 'tiger8.bin')
@@ -412,7 +412,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
                          b"Welcome to TIGER's Notepad.\r\rType on this page; turn the pages with the "
                          b"scroll bar at the right, or the up and down arrow keys. Your notes are saved when you close it."),
                      icon="notepad")))
-        # (the user, 2026-11-11: TigerWRITE opens and saves first) a sample
+        # (2026-11-11: TigerWRITE opens and saves first) a sample
         # geoWrite document (tools/gwdoc.py)
         if gwdoc:
             import gwdoc as _gw
@@ -463,7 +463,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
         mod_icons = {"DESK TOP": "desk", "Calculator": "calc", "Notepad": "notepad", "Drives": "drives", "Disk Copy": "diskcopy",
                      "Rename Disk": "rename", "Verify Disk": "verify", "Format": "format", "File Copy": "filecopy", "System Info": "sysinfo", "Swap Files": "swapset", "Clock": "clockset", "Display": "display", "Video": "display", "Keyboard Mouse": "kbdmouse",
                      "Clock Info": "clockset", "TIGER Info": "sysinfo", "Settings": "display", "Joystick": "joystick", "File Name": "rename", "Tora": "tora",
-                     # TIGER's own system modules (0.534; the user: TIGER has its own
+                     # TIGER's own system modules (0.534; TIGER has its own
                      # system icons; "OS9" is for genuine OS-9 files)
                      "Toolkit": "system", "Text Box": "system", "File Tools": "system", "VM Manager": "system", "Disk Cache": "system",
                      "File Selector": "system", "Video": "system", "File Info": "system", "Trash": "system"}
@@ -475,7 +475,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             (system if to_sys else applications).append((a_nm, f))
             print("%s: %s module, %d bytes, in %s" % (a_nm, {5: "desk accessory", 4: "system module"}.get(a_t, "application"),
                                               len(a_mod), "System" if to_sys else "Applications"))
-        # (0.554; the user, 2026-11-09) System's subfolders: Fonts, Libraries
+        # (0.554; 2026-11-09) System's subfolders: Fonts, Libraries
         # (the shared code modules), Drivers; System keeps the deskTop, TIGER
         # Prefs and the panels. The Kernal's FindFile looks in each (kernal/
         # files.asm sp_get), so nothing that finds a file by name changes.
@@ -486,7 +486,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
                 system.append((bd[0], bytes(bd[1])))
         drvs = ("Video", "Disk Cache", "VM Manager", "Drivers", "DriveWire", "Becker", "IDE",
                 "SDC", "MOOH SD", "Swap Windows", "Start-up") + BOOT_DRIVERS   # (0.675: the Kernal's parts
-        # it reads at start-up: its drivers and modules, the user, 2026-11-21)
+        # it reads at start-up: its drivers and modules, 2026-11-21)
         sub = {"Fonts": [], "Libraries": [], "Drivers": []}
         rest = []
         for nm, f in system:

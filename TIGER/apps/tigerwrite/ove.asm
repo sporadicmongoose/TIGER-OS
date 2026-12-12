@@ -123,7 +123,7 @@ ep_cl           lda     ,u+
 ; the page's width, the tabs there too, left, single spacing
 
 ;----------------------------------------------------------------------
-; (TigerWRITE 0.037; item 5 of the user's list) the ruler's marks, taken
+; (TigerWRITE 0.037; item 5) the ruler's marks, taken
 ; and moved: a press on the ruler near the left or right margin's mark
 ; (the top rows), the paragraph's indent (the bar), a tab (the foot rows),
 ; or on the foot where there is none - a new tab; let go where the mark is

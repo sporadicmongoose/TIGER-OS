@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; saveunder.asm - the save-under area (0.525; the user, 2026-11-08: no
+; saveunder.asm - the save-under area (0.525; 2026-11-08: no
 ; second screen; programs get its memory).
 ;
 ; TIGER had a 6K back screen, a copy of the screen that menus, dialog

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """logo_svg.py - the TIGER logo as a vector master (logo B, tiger print in a
-circle; the user, 2026-11-01), and every screen version rasterized from it,
+circle; 2026-11-01), and every screen version rasterized from it,
 so the logo stays the same everywhere (screen modes, web pages, print).
 
 Usage: logo_svg.py OUTDIR

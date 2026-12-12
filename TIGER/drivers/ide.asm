@@ -1,6 +1,5 @@
 ;----------------------------------------------------------------------
-; ide.asm - the IDE driver (0.545; the user, 2026-11-09: "how much trouble
-; to add HDD support (IDE/SCSI)"; drivers out of the Kernal, loaded as
+; ide.asm - the IDE driver (0.545; 2026-11-09; drivers out of the Kernal, loaded as
 ; needed from System). A driver file in System ("IDE", kind 3), loaded at
 ; start-up by apps/drivers.asm for the drives whose kind is IDE: an OS-9
 ; module, position-independent (tools/piccheck.py checks it).

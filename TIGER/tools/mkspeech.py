@@ -5,8 +5,7 @@
   mkspeech.py --say "TEXT" [--wav F] [--female] [--speed N]
                                       the model: the samples the 6809 makes
 
-TIGER's software voice (the user, 2026-11-13: "ok go with formant
-synthesis"): text to phonemes by speech/rules.txt; each phoneme one to three
+TIGER's software voice (2026-11-13): text to phonemes by speech/rules.txt; each phoneme one to three
 segments (three formant frequencies, three loudness levels, a length, how
 it is excited); frames of 10 ms glide between them; three sine oscillators
 at the formants, reset at each pitch period (a buzz) or at random

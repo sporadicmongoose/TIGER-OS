@@ -1,6 +1,5 @@
 ;----------------------------------------------------------------------
-; moohsd.asm - the MOOH's SD card (0.666; the user, 2026-11-18: "did the
-; mooh had its own SD card reader and can that be taken advantage of?" ...
+; moohsd.asm - the MOOH's SD card (0.666; 2026-11-18 ...
 ; "let's do it before the boot disk"). A driver file in System ("MOOH SD",
 ; kind 6), loaded at start-up by apps/drivers.asm for the drives whose kind
 ; is MOOH SD: an OS-9 module, position-independent (tools/piccheck.py).

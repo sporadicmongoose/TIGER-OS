@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; drives.asm - the Drives control panel (the user, 2026-11-01: as GEOS's
+; drives.asm - the Drives control panel (2026-11-01: as GEOS's
 ; CONFIGURE, before the OS utilities; it joins one Settings panel later).
 ; A desk accessory, opened by geos > Settings...: how many drives the
 ; CoCo has and of which kind, for the Kernal (numDrives, driveType) and
@@ -52,7 +52,7 @@ mod_name        fcs     "Drives"
                 fcb     WY1+1,WY0
                 fdb     WX0,WX1+1
 da_start        clr     c_n,pcr         ; a copy to change: the floppies (0.548:
-                clr     o_n,pcr         ;   the user, 2026-11-09: the hard
+                clr     o_n,pcr         ;   2026-11-09: the hard
                 ldd     #0              ;   drive was not listed, and fewer
                 std     c_t,pcr         ;   floppies took it away), apart
                 std     c_t+2,pcr       ;   from the drives of other kinds (a
@@ -432,7 +432,7 @@ dc_b            cmpa    #BY             ; OK, Cancel
                 lbeq    d_ok
                 rts
 
-; (0.554; the user, 2026-11-09: Settings > Drives chooses the kinds) a
+; (0.554; 2026-11-09: Settings > Drives chooses the kinds) a
 ; press on a row after the floppies: its kind, in turn DriveWire, Becker,
 ; IDE, the CoCo SDC (0.616), the MOOH's SD card (0.666) and, for the last one, none; the first empty row adds a DriveWire
 ; drive (four letters in all). Their drivers load at the next start-up.

@@ -201,8 +201,7 @@ ov_vh           fcb     0               ;   their VM handle
 s_ovn           fcn     "TW Ov A"
 
 ;----------------------------------------------------------------------
-; add-ons (hooks, 0.035; the user, 2026-11-15: "add hooks for possible word
-; processor upgrades like a spell checker"): docs/tigerwrite-addons.md.
+; add-ons (hooks, 0.035; 2026-11-15): docs/tigerwrite-addons.md.
 ; ao_event, A = an event (AO_WORD a word ended, AO_SAVE before a page is
 ; written, AO_OPEN a document opened, AO_TOOL its Tools entry chosen, B =
 ; which add-on), called where TigerWRITE has one; nothing happens while

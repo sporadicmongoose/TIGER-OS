@@ -76,7 +76,7 @@ class Mooh:
 
 class Gime(Mooh):
     """A CoCo 3's GIME, its MMU and palette only (TIGER Level I uses only
-    the CoCo 3's RAM; the user, 2026-11-03): 128K (blocks $30-$3F, the top
+    the CoCo 3's RAM; 2026-11-03): 128K (blocks $30-$3F, the top
     bits ignored) or 512K ($00-$3F); the CPU's 64K at reset is $38-$3F,
     which here is the bus's own RAM (the VDG-compatible screen reads it).
     where() gives a physical offset; $70000 up is the bus's RAM."""

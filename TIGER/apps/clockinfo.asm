@@ -1,8 +1,8 @@
 ; ---------------------------------------------------------------------
 ; clockinfo.asm - Clock Info: the full date and time, with an analog
-; clock, in a box (the deskTop's clock box clicked; the user, 2026-11-01,
+; clock, in a box (the deskTop's clock box clicked; 2026-11-01,
 ; the analog clock "a flex against the C64 and C128"). Out of the deskTop
-; since 0.6 (the user, 2026-11-07: the deskTop split, so programs fit
+; since 0.6 (2026-11-07: the deskTop split, so programs fit
 ; beside it on a 64K machine): a desk accessory kept as a SYSTEM file.
 ; Set Clock: daReply set and "Clock" in utilName, for the deskTop to run.
 ;----------------------------------------------------------------------
@@ -26,7 +26,7 @@ mod_name        fcs     "Clock Info"
 
 ; (0.549) "TW" with one byte: nothing of the screen kept for it but its
 ; dialog boxes' own (the whole screen does not fit the save-under area on a
-; 64K CoCo, so the deskTop redrew it when this closed: the user, 2026-11-09)
+; 64K CoCo, so the deskTop redrew it when this closed: 2026-11-09)
                 fcc     "TW"
                 fcb     191,191
                 fdb     0,7
@@ -209,7 +209,7 @@ s_months        fcn     "January"
                 fcn     "December"
 dt_dow_buf      zmb     10
 
-; The analog clock in the clock window (the user, 2026-11-01): a 60-sided
+; The analog clock in the clock window (2026-11-01): a 60-sided
 ; circle, hour ticks and two hands, drawn with DrawLine from a quarter-sine
 ; table (no stored picture). The hands are two pixels wide.
 DT_CK_X         equ     184             ; the face's centre (its radii:
@@ -270,8 +270,8 @@ dcf_t           lda     dt_ckm,pcr
                 bsr     dt_ck_draw
                 lda     seconds         ; the second hand, then kept moving
                 sta     dt_ck_sp,pcr    ;   by appMain while the window is
-                bsr     dt_ck_sec       ;   open (the user, 2026-11-01: "a
-                leax    dt_ck_tick,pcr  ;   flex against the C64 and C128")
+                bsr     dt_ck_sec       ;   open (2026-11-01)
+                leax    dt_ck_tick,pcr
                 stx     appMain
                 rts
 

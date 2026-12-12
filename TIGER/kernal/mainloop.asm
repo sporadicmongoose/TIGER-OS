@@ -25,7 +25,7 @@ P_SIZE          equ     8
 ; While a dialog is up, every vector is the dialog's own (DoDlgBox clears
 ; the application's), so it draws as the dialog, not under it: the box's
 ; protection is off for the call (a clock window's second hand went to the
-; back screen and came back when the box closed: the user, 2026-11-01).
+; back screen and came back when the box closed: 2026-11-01).
 ml_call         cmpx    #0
                 beq     mlc_x
                 tst     db_on

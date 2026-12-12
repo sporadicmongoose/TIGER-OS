@@ -1,6 +1,6 @@
 # TIGER drivers and their settings (2026-11-02; first driver built: CoCo 2 video)
 
-Agreed with the user: the Display and Input panels show only what the loaded driver offers, so no RAM is spent on
+Agreed: the Display and Input panels show only what the loaded driver offers, so no RAM is spent on
 settings a platform does not need (the CoCo 2 never carries the CoCo 3's). The keyboard mouse and the pointer engine
 stay universal in the Kernal (the rescue path); pointing devices, video and, later, the disk are drivers.
 
@@ -45,21 +45,21 @@ block, and calls `apply`; OK saves the block to TIGER Prefs, Cancel restores the
 The Kernal's own part of a panel uses the same table form (the Input panel's keyboard-mouse keys, key repeat,
 pointer speed), so the panel code is one routine for every driver.
 
-## 3. The video driver (decided with the user, 2026-11-02)
+## 3. The video driver (decided with 2026-11-02)
 
 **CoCo 2 driver (built, apps/video.asm, file "Video"):**
 - **GUI modes (256 x 192, PMODE 4):** "Black and white", "Green" (the VDG's other colour set, CSS 0: black and
   green, as DeskMate's green screen) or "Color mode" (artifact colour: black, white, orange,
-  blue). The phase is not a setting with a "normal" value (the user, 2026-11-02: it changes at every power-up and
+  blue). The phase is not a setting with a "normal" value (2026-11-02: it changes at every power-up and
   reset): in color mode the Display panel shows a box in pattern $55 and asks "This box looks: Blue / Red", and
   the deskTop asks the same once after every power-up or reset (as Cave Walker's "Is the sky blue or red?", the
   user's example); 30 s unanswered: blue. In black and white nothing is asked. Only the mode is kept in TIGER Prefs.
   The phase also belongs to the running program (VidPhase; it carries to the CoCo 3).
   The CoCo 2 has no palette: colour is which pixels are lit. So "swapping" means drawing with the patterns that
-  make the right colour for the phase (the Kernal's pattern 10 follows ArtPhase) and redrawing (the user's report,
+  make the right colour for the phase (the Kernal's pattern 10 follows ArtPhase) and redrawing (the report,
   2026-11-02: choosing Red changed nothing, as nothing on screen used phase colour). In color mode the deskTop's
   desk is solid blue (pattern 10); it redraws itself whenever the mode or the phase changes (dt_vseen).
-  DeskMate (the user's screenshots) offers color, green, inverse and color-swapped; inverse: later.
+  DeskMate (the screenshots) offers color, green, inverse and color-swapped; inverse: later.
 - **Full-screen modes (PMODE 0-3):** for games and the like only, never under the GUI: the program asks for one,
   the driver switches the VDG and SAM, and nothing of GEOS shows (no menus, no dialogs, no pointer) except a way out
   back to GEOS. All fit the 6K screen buffer; the GUI screen is kept in the back screen and copied back on the way
@@ -76,7 +76,7 @@ pointer speed), so the panel code is one routine for every driver.
 | VidPalette | (CoCo 3) | later |
 
 Leaving a full-screen program: the program calls VidGUI; and, whatever the program does, a fixed key always gets
-back to GEOS (**CLEAR+BREAK**, decided with the user 2026-11-02; free while full-screen since there are no menus), which calls VidGUI and then
+back to GEOS (**CLEAR+BREAK**, decided 2026-11-02; free while full-screen since there are no menus), which calls VidGUI and then
 the program's exit (or EnterDeskTop).
 
 **CoCo 3 driver (later):** the same calls; GUI modes at 200 lines and more, CoCo 2 programs letterboxed in
@@ -84,7 +84,7 @@ the program's exit (or EnterDeskTop).
 
 ## 4. The input driver
 
-Panels (the user, 2026-11-02): **Keyboard Mouse** (the Kernal's: its keys, its own speed, the key repeat) stands
+Panels (2026-11-02): **Keyboard Mouse** (the Kernal's: its keys, its own speed, the key repeat) stands
 apart from the pointing device's own panel, which the input driver's settings table will fill: the joystick's or
 mouse's port, speed (m_min, m_acc, m_max) and the double-click speed, independent of the keyboard mouse.
 
@@ -93,7 +93,7 @@ Classes: joystick (right or left port; hi-res adapter later), CoCo Max, serial m
 and what the device needs. The Kernal part: keyboard-mouse keys (KEYS, 5), key repeat delay and rate (NUMBER),
 pointer speed and acceleration (NUMBER).
 
-### Keyboard drivers (0.614; the user, 2026-11-13: "in case someone has an XT adaptor")
+### Keyboard drivers (0.614; 2026-11-13)
 
 The keyboard is a driver of its own. Each 60th the Kernal calls the routine in `kbDrvV`
 (interrupt time, DP = 0, interrupts off): it fills `kb_cur`, eight bytes, one a column, bit r set
@@ -115,7 +115,7 @@ keyboard mouse's keys, repeat, the buffer. So a driver only translates:
 Still to do: drivers for real adapters, chosen in Settings or from the boot disk (when one is in
 hand to test).
 
-## 5. Fill patterns (decided with the user, 2026-11-02)
+## 5. Fill patterns (decided with 2026-11-02)
 
 GEOS's 1-bit patterns 0-33 (SetPattern; 8 bytes each, 272 in all) stay in the Kernal: they are part of the GEOS
 API, and every program's fills read them, so they must always be in memory (a driver loaded on demand cannot hold
@@ -124,13 +124,13 @@ the video driver's own, loaded with it: the CoCo 3's colour fills (32 bytes each
 the artifact pair (TIGER's pattern 34 and the phase-dependent 10) may move into the CoCo 2 driver if the Kernal
 needs those bytes back.
 
-## 6. Hardware list and the extended desktop (the user, 2026-11-03)
+## 6. Hardware list and the extended desktop (2026-11-03)
 
 - **System Info lists the hardware attached:** the floppy disk controller, a Multi-Pak (and the slot selected), a
   MOOH cartridge; later the printer and every other driver's device. Built 2026-11-03 with three lines; when there
   are more (the printer will be the fourth) the list scrolls (there is room with extra RAM). Multi-Pak: found by
   reading its slot register $FF7F (two 2-bit slot numbers; with nothing there the bus gives $FF or $7F, which have
-  other bits set). With a Multi-Pak (the user, 2026-11-03) it is its own line and the cartridges are listed under
+  other bits set). With a Multi-Pak (2026-11-03) it is its own line and the cartridges are listed under
   it ("  - Slot 4: Floppy controller"): the disk controller's slot is found by choosing each slot for $FF40-$FF5F in
   turn (interrupts off) and writing and reading back the WD1793's track register (put back after), then the
   Multi-Pak's register as it was. A MOOH is listed under it without a slot: it answers whichever slot is chosen, so
@@ -142,7 +142,7 @@ needs those bytes back.
   turns it on in Settings): desk accessories and other windows that can be moved, or minimised to the desktop. An
   additional driver: it never appears on a 64K CoCo.
 
-### System Info's pages (built 2026-11-03, the user: dog-eared pages, the Multi-Pak on a page of its own)
+### System Info's pages (built 2026-11-03, dog-eared pages, the Multi-Pak on a page of its own)
 
 - Page 1, the system (Kernal, computer, CPU, RAM, Extra RAM, swap, drives, screen); page 2, the hardware. A dog-ear
   in the box's bottom-left corner turns the page (above its fold: the next, below: the one before); "1 of 2" under
@@ -150,14 +150,14 @@ needs those bytes back.
   changes in place.
 - Page 2 with a Multi-Pak: "Multi-Pak Interface:", then each slot with what is in it: its ROM ("HDB-DOS 1.1D DW3",
   "SDC-DOS 1.75", "Disk BASIC 1.1", "Disk ROM", "ROM", "empty") and ", floppy" where a floppy controller answers;
-  then the MOOH in the Multi-Pak's list as "Slot ?: MOOH memory cartridge, 512K" (the user, 2026-11-03: every
+  then the MOOH in the Multi-Pak's list as "Slot ?: MOOH memory cartridge, 512K" (2026-11-03: every
   cartridge in a Multi-Pak is listed as one of its slots; the MOOH answers whichever slot is chosen, so its own
   cannot be read). Without a Multi-Pak: "Cartridge: Disk BASIC 1.1, floppy".
-- Long lines wrap (the user, 2026-11-03: text reaching a box's edge flows onto another line, indented): the Kernal's
+- Long lines wrap (2026-11-03: text reaching a box's edge flows onto another line, indented): the Kernal's
   new **PutWrap** (TIGER jump table; r0 string, r11 x, r1H baseline, r12 the continuation's x; wraps at
   rightMargin; r1H out = the last line's baseline). DoDlgBox's DBTXTSTR/DBVARSTR now use it at every box's edge
   (continuations 8 pixels in); System Info's lines too, the rows below moving down.
-- The look (the user, 2026-11-03): the Display settings have "Look:" Classic GEOS or TIGER (vidCfg+4, uiTheme; 0 Classic,
+- The look (2026-11-03): the Display settings have "Look:" Classic GEOS or TIGER (vidCfg+4, uiTheme; 0 Classic,
   the default since 2026-11-07 until TIGER's look is finished, 1 TIGER). The Kernal's menus and dialogs, its new **TitleBar** call and the deskTop follow it.
 - The ROMs are read with the SAM in map type 0 for a moment (ROMs in at $8000-$FEFF, the Kernal's part there out):
   interrupts off, the code and its data in the free pool, no Kernal call until map type 1 again; the Multi-Pak's
@@ -169,7 +169,7 @@ needs those bytes back.
   the name's first byte; a folder is entered by FindFile on its name) and it is 12 pages exactly: 2 bytes to spare.
   The deskTop should lose a page or two before either grows.
 
-### Cartridges whose slot cannot be read (the user, 2026-11-03, for later)
+### Cartridges whose slot cannot be read (2026-11-03, for later)
 A cartridge whose slot TIGER cannot detect (the MOOH: it answers in every slot) can be placed by the user into one of
 the remaining slots in Settings, and changed later; the choice is kept in TIGER Prefs and System Info shows it in
 that slot instead of "Slot ?".

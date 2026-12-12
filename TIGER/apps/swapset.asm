@@ -1,6 +1,5 @@
 ;----------------------------------------------------------------------
-; swapset.asm - the Memory page of Settings (0.672; the user, 2026-11-18:
-; "put it in a new Memory settings and merge the swap settings into it",
+; swapset.asm - the Memory page of Settings (0.672; 2026-11-18,
 ; the wording "into something that a user who don't know what 3k means
 ; will understand"; the mock-ups agreed, "Build it as drawn":
 ; art/memory_mock.py). Three tabs: This computer (what memory there is),
@@ -954,7 +953,7 @@ dlg_err         fcb     DEF_DB_POS|1
                 fcb     0
 
 ;----------------------------------------------------------------------
-; p_auto (start-up, no extended RAM; the user, 2026-11-08): the boot
+; p_auto (start-up, no extended RAM; 2026-11-08): the boot
 ; disk's swap file made the largest its kind allows, 32K on a 360K disk
 ; or smaller, 64K on a larger one, if there is room; never made smaller.
 ; A write-protected or full disk: left as it is. Nothing is drawn.
@@ -1230,8 +1229,7 @@ m_sec           fcb     $FF
 m_dty           fcb     0
 
 ;----------------------------------------------------------------------
-; p_new (0.702; the user, 2026-11-28: "On a system without a swap file. The
-; system will not allow you to create one even if the disk is available"):
+; p_new (0.702; 2026-11-28):
 ; drive p_i gets an empty swap file (".swap" in its root: a descriptor and
 ; a header sector, 0 slots, as tools/mkhdd.py makes the 0K one), so resize
 ; can then make it the size asked for. Carry set: p_why says why.

@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; trash.asm - the Trash (the user, 2026-11-07; docs/boot-and-drivers.md
+; trash.asm - the Trash (2026-11-07; docs/boot-and-drivers.md
 ; section 10): one hidden /.Trash in each disk's root. Delete moves a file
 ; there (MoveFile, which stamps the folder it came from in the entry, for
 ; Put Back); the waste basket shows full or empty and opens the Trash

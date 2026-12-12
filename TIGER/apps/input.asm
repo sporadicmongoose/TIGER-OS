@@ -1,13 +1,12 @@
 ;----------------------------------------------------------------------
-; input.asm - the Keyboard Mouse panel of System Settings (the user,
+; input.asm - the Keyboard Mouse panel of System Settings (
 ; 2026-11-02: the keyboard mouse is the Kernal's, so its panel stands apart
 ; from the joystick and mouse controls, which come with the input driver;
-; first named Input) (the user, 2026-11-02:
-; "adjustment and speed settings akin to GS/OS or Mac"): the keyboard
+; first named Input) (2026-11-02): the keyboard
 ; mouse's keys (CLEAR+@ turns it on), the pointer's speed, the delay until
 ; a key repeats and the repeat speed. The speed is the keyboard mouse's
 ; alone; the joystick's and the double-click speed belong to the pointing
-; device's panel (the user, 2026-11-02). The values
+; device's panel (2026-11-02). The values
 ; live in the Kernal (inpCfg; InpApply puts them into effect) and in TIGER
 ; Prefs (8-23). The pointing device's own settings (the joystick port...)
 ; will come from its input driver. A desk accessory kept as a SYSTEM file;

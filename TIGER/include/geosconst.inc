@@ -7,7 +7,7 @@ SET_OUTLINE     equ     %00001000
 BACKSPACE       equ     8
 ; GEOS key codes (const.inc). TIGER's CoCo keys: LEFT = KEY_LEFT (8, the
 ; same code as BACKSPACE: GEOS moves left with it), SHIFT-LEFT = KEY_DELETE
-; (delete the character before), SHIFT-RIGHT = KEY_TAB (the user,
+; (delete the character before), SHIFT-RIGHT = KEY_TAB (
 ; 2026-11-01: the arrows as arrows, SHIFT for deleting and the rest)
 KEY_LEFT        equ     8
 KEY_TAB         equ     9
@@ -31,7 +31,7 @@ KEY_F9          equ     12              ; CLEAR+9, CLEAR+0: TIGER's own
 KEY_F10         equ     7               ;   (codes no GEOS key uses on the CoCo)
 KEY_RIGHT       equ     30
 ; TIGER drive types (driveType, numDrives: memmap.inc), set by the Drives
-; control panel and kept in the file "TIGER Prefs" (the user, 2026-11-01,
+; control panel and kept in the file "TIGER Prefs" (2026-11-01,
 ; as GEOS's CONFIGURE). Three things a drive is, as bits (0 = no drive):
 ; its tracks (bits 0-1), its sides (bit 2) and its size (bit 3: 3 1/2"
 ; drives with 40 tracks and 5 1/4" ones with 80 existed too). 18 sectors of
@@ -168,7 +168,7 @@ TEMPORARY       equ     13
 AUTO_EXEC       equ     14
 FOLDER          equ     $FE             ; TIGER: an RBF directory in a listing
                                         ;   (Get1stDirEntry), as Apple II GEOS has
-                                        ;   folders (the user, 2026-11-01)
+                                        ;   folders (2026-11-01)
 
 ; File structure
 SEQUENTIAL      equ     0

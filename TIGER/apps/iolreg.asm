@@ -1,7 +1,5 @@
 ;----------------------------------------------------------------------
-; iolreg.asm - the registry (TIGER 0.703; the user, 2026-11-13: "TIGER.pref
-; might need to become a registry when a Harddrive is involved. save the
-; TIGER.pref for removable media"). Part of the I/O Library (iolib.asm):
+; iolreg.asm - the registry (TIGER 0.703; 2026-11-13). Part of the I/O Library (iolib.asm):
 ; called through IOCall like its other calls, include/iolib.inc.
 ;
 ; On a system whose system drive is not a floppy (a hard drive, an SD card,
@@ -573,7 +571,7 @@ rgcl_l          clr     ,x+
                 rts
 
 ;----------------------------------------------------------------------
-; rg_find (0.705: in System; the user, 2026-11-28, on "should be in the
+; rg_find (0.705: in System; 2026-11-28, on "should be in the
 ; System folder as it's very critical for the system": "yes"): "TIGER
 ; Registry" in the system drive's System folder (its top folder if it has
 ; none): rg_lsn its sectors' first, rg_n how many (its first segment, RG_N

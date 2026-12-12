@@ -1,7 +1,7 @@
 ;----------------------------------------------------------------------
 ; fonts.asm - "Fonts", a desk accessory: the GEOS font files on the disk,
 ; one page each ("< 1/3 >" turns them, as in the deskTop), every point
-; size shown in its own face. Proves that GEOS font files load (the user,
+; size shown in its own face. Proves that GEOS font files load (
 ; 2026-11-03: GEOS font files first, then the modernised look).
 ;
 ; How a GEOS program uses a font file, as done here: FindFTypes (type
@@ -51,11 +51,11 @@ mod_name        fcs     "Fonts"
 
 ; (0.549) "TW" with one byte: nothing of the screen kept for it but its
 ; dialog boxes' own (the whole screen does not fit the save-under area on a
-; 64K CoCo, so the deskTop redrew it when this closed: the user, 2026-11-09)
+; 64K CoCo, so the deskTop redrew it when this closed: 2026-11-09)
                 fcc     "TW"
                 fcb     191,191
                 fdb     0,7
-da_start        jsr     GetCurDir       ; (0.551, quicker: the user, 2026-11-09)
+da_start        jsr     GetCurDir       ; (0.551, quicker: 2026-11-09)
                 std     cdir,pcr        ; the folder it was opened from, kept
                 ldd     #0              ; System, made the current folder, so
                 jsr     SetCurDir       ;   FindFile (each header, each page)
@@ -115,7 +115,7 @@ dlg             fcb     1
 ; the page: the font's name and ID, then each size in its own face
 pg_draw         jsr     UseSystemFont
                 ldd     #(BY+BH-1)*256+BY ; the title bar and close box, as a
-                std     ui_rec+UR_B,pcr ;   window's (0.553: the user, 2026-
+                std     ui_rec+UR_B,pcr ;   window's (0.553, 2026-
                 ldd     #BX             ;   11-09: no OK, the close box as
                 std     ui_rec+UR_L,pcr ;   everything else)
                 ldd     #BX+BW-1
@@ -269,7 +269,7 @@ pd_rl           ldx     rbuf,pcr        ; its room back
                 jsr     mm_rel
 pd_nx           inc     ix,pcr
                 lbra    pd_sz
-; pd_sub (0.556; the user, 2026-11-09: "a drawing board": nothing is
+; pd_sub (0.556; 2026-11-09 : nothing is
 ; edited, so only what the line shows is needed): the size does not fit
 ; the pool whole, so a font of just the characters of its sample line is
 ; made from it, the record read a sector at a time (the index from the
@@ -642,7 +642,7 @@ nbit            fdb     0
 tmp             fcb     0
 
 ; (0.562) mm_alloc, and if the pool is short the UI Library let go and
-; asked again (the user, 2026-11-10: as a module load does since 0.559; it
+; asked again (2026-11-10: as a module load does since 0.559; it
 ; holds nothing of Fonts' and is read again when next used): Fonts beside
 ; the deskTop and the Disk Cache module on a MOOH
 fa_alloc        pshs    b

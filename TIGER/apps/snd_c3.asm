@@ -1,8 +1,6 @@
 ;----------------------------------------------------------------------
 ; snd_c3.asm - the Sound Library's driver for a CoCo 3's own sound (0.606;
-; the user, 2026-11-12: "The Coco 3 will have to have its own software
-; driver since it interrupts are handled by the gimme. Three voice sound
-; with mouse movement is doable on the Coco 3"): the same three square
+; 2026-11-12): the same three square
 ; voices as snd_soft.asm, made in the background. The GIME's timer counts
 ; its 3.58 MHz clock (INIT1's TINS set) and raises a FIRQ every 404 counts
 ; (8860 a second, snd_soft.asm's rate, so its steps serve unchanged); the

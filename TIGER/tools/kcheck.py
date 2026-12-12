@@ -28,10 +28,10 @@ for line in open(sys.argv[1]):
     m = re.match(r"\s+([0-9A-F]{4})\s.*\bmm_code_end\s+equ", line)
     if m: mm = int(m.group(1), 16)
 if mm is not None and mm > 0x9800: sys.exit(f"the memory manager ends at ${mm:04X}: past $9800")
-# The workspace budget (the user, 2026-11-07): applications never get less
+# The workspace budget (2026-11-07): applications never get less
 # than 19K; 22K since 0.525 (the back screen gave way to the 3K save-under
 # area); the thin core's target is 24K or more (docs/boot-and-drivers.md);
-# 21.25K since 0.565 (the user, 2026-11-10: the system font out of the
+# 21.25K since 0.565 (2026-11-10: the system font out of the
 # Kernal, at the pool's top, 3 pages)
 WORKSPACE_MIN = 85 * 256
 pool = {}

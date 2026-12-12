@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """test_vcc.py - TIGER's floppy driver against VCC's FD-502 model
-(tools/vccfdc.py; 0.654, the user, 2026-11-17: TIGER never booted in VCC).
+(tools/vccfdc.py; 0.654, 2026-11-17: TIGER never booted in VCC).
 Reads and writes through the Kernal's jump table, as tools/test_disk.py
 does with the WD1793 model, with test_disk's harness and VCC's controller.
 

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Needs XRoar built with SDL2 at /tmp/xroar-src (SDL2 from GitHub in /opt/sdl2: the
 # package servers are unreachable here), Xvfb and ImageMagick, and the ROMs in ~/.xroar/roms
-# (the user's, 2026-11-01; never in git). Shows what a composite TV shows: artifact colour.
+# (2026-11-01; never in git). Shows what a composite TV shows: artifact colour.
 # xr_shot.sh DISK SECONDS OUT.png [TVINPUT]: real XRoar (SDL) on a virtual
 # screen, composite by default; photographs the window after SECONDS
 DISK=$1; T=$2; OUT=$3; TV=${4:-cmp-br}

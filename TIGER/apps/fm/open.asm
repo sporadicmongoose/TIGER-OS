@@ -174,7 +174,7 @@ aof_x           rts
 
 ; only what runs is run: an application, a desk accessory, an auto-exec.
 ; GetFile on anything else loads it at its header's address (GEOS's
-; LdFile), which on the deskTop's memory took the system down (the user,
+; LdFile), which on the deskTop's memory took the system down (
 ; 2026-11-01: a data file of type 9 double-clicked, then a page turned)
 ao_direct       cmpa    #APPLICATION
                 beq     ao_run

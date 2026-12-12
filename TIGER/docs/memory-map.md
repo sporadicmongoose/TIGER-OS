@@ -1,6 +1,6 @@
 # TIGER on a 64K CoCo 2: where the memory goes
 
-Assessment, 2026-11-02 (the user asked: video, I/O, buffers, user space). Figures from include/memmap.inc and the
+Assessment, 2026-11-02 (asked: video, I/O, buffers, user space). Figures from include/memmap.inc and the
 Kernal listing of this build (kernal 720K, deskTop 13.8K).
 
 **Since 0.525 (2026-11-08):** the 6K back screen is gone. $1C00-$27FF is the 3K save-under area and the program
@@ -76,7 +76,7 @@ virtual memory).
 2. **Managers out of the Kernal (done 2026-11-02):** the memory manager sits at $9500; virtual memory's calls are
    the "VM Manager" module on the system disk, loaded into the free pool on the first VM call and let go when the
    deskTop returns. Kernal free space went from 546 to about 1,650 bytes. The disk driver (I/O manager) is next.
-3. **The back screen (6K)**: done in 0.525. A 3K save-under area replaces it (the user, 2026-11-08), so programs
+3. **The back screen (6K)**: done in 0.525. A 3K save-under area replaces it (2026-11-08), so programs
    have 22K; docs/ui-design.md.
 4. **The deskTop (15.7K)** is the biggest single user of program space. Its rarely used parts (settings box, info
    boxes, folder handling, disk commands) could become small modules loaded on demand, as File Info and the panels
@@ -84,9 +84,9 @@ virtual memory).
 5. **The CoCo 3** removes the squeeze: 128K/512K, the MMU maps 8K blocks, and the screen and back screen can live
    outside the program's 64K.
 
-## A stock 64K CoCo: slimming plan (the user, 2026-11-03)
+## A stock 64K CoCo: slimming plan (2026-11-03)
 
-The user asked whether RAM can be cleared on a stock 64K machine: drivers that are not needed moved out, saner
+Asked whether RAM can be cleared on a stock 64K machine: drivers that are not needed moved out, saner
 defaults for 64K, features kept on disk and loaded when used. Measured 2026-11-03: the deskTop module is 16,166 bytes
 (64 of the pool's 76 pages), so System Info shows "0K free of 19K" while it is open beside the deskTop. Plan, in
 order of gain:

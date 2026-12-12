@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
-; sysinfo.asm - System Info (the user, 2026-11-02: a panel of its own,
-; reached from geos > TIGER info). A desk accessory of its own (the user,
+; sysinfo.asm - System Info (2026-11-02: a panel of its own,
+; reached from geos > TIGER info). A desk accessory of its own (
 ; 2026-11-03: it grows; listed in the geos menu, once a SYSTEM file):
 ; the computer, the CPU and its speed, the RAM and what is free of it, the
 ; extended memory (swap; none until the swap files arrive), the drives and
@@ -41,7 +41,7 @@ mod_name        fcs     "System Info"
 ; (0.549) "TW": a window of 8 pixels in the box's corner, kept by the
 ; Kernal while it is open, in place of the whole screen, which does not fit
 ; the save-under area on a 64K CoCo and so was redrawn by the deskTop when
-; this closed (the user, 2026-11-09: the screen redrew several times). The
+; this closed (2026-11-09: the screen redrew several times). The
 ; box keeps what it covers itself (DoDlgBox), so nothing is redrawn.
                 fcc     "TW"
                 fcb     191,191
@@ -81,8 +81,8 @@ dp_1            lbsr    cat
                 lbsr    kb8             ;   system takes blocks off the top
                 bra     dr_7
 dr_6            lbsr    cat
-dr_7            leax    l_work,pcr      ; the program space apart (the user,
-                lbsr    freepg          ;   2026-11-03: "64K, 0K free of 19K"
+dr_7            leax    l_work,pcr      ; the program space apart (
+                lbsr    freepg          ;   2026-11-03
                                         ;   did not add up at a glance)
                 lsra
                 lsra                    ; in K
@@ -99,7 +99,7 @@ dr_7            leax    l_work,pcr      ; the program space apart (the user,
                 leay    s_k,pcr
                 lbsr    cat
 
-                leax    l_xram,pcr      ; extra RAM (the user, 2026-11-03: a
+                leax    l_xram,pcr      ; extra RAM (2026-11-03: a
                 lda     moohN           ;   MOOH's RAM is RAM, apart from the
                 bne     dx_m            ;   swap files on the disks)
                 leay    s_none,pcr
@@ -159,7 +159,7 @@ dx_x
                 ldd     <r2
                 subb    moohN           ; (VMInfo counts the MOOH's too)
                 sbca    #0
-                cmpd    #0              ; (0.574; the user, 2026-11-11) no
+                cmpd    #0              ; (0.574; 2026-11-11) no
                 bne     de_some         ;   swap file: no "Swap:" line
                 clr     ,x
                 bra     de_none
@@ -188,7 +188,7 @@ de_n            ldd     <r4
                 bne     de_l
 de_none
 
-                leax    l_free,pcr      ; free in all (the user, 2026-11-03:
+                leax    l_free,pcr      ; free in all (2026-11-03:
                 lbsr    freepg          ;   as OS-9 Level 2 counts its pools
                 lsra                    ;   together): the pool's K, plus 8K
                 lsra                    ;   for each free extended-RAM block
@@ -274,7 +274,7 @@ dh_mn           leay    s_mooh,pcr
                 lbsr    hw_add
 dh_x
                 lda     #P2N            ; (0.549) the box as tall as the most
-                suba    <r7L            ;   lines a page has (the user,
+                suba    <r7L            ;   lines a page has (
                 cmpa    numDrives       ;   2026-11-09: not one size)
                 bhs     dz_1
                 lda     numDrives
@@ -376,7 +376,7 @@ fi_no           lbsr    mpi_back
                 orcc    #1
                 rts
 
-; the drives' page (0.546; the user, 2026-11-09: the drives on a page of
+; the drives' page (0.546; 2026-11-09: the drives on a page of
 ; their own): a line a drive, its letter, what it is, the system drive
 drv_page        leax    l_pd,pcr
                 stx     <r6
@@ -619,12 +619,12 @@ dv_i            fcb     0
 dv_t            fcb     0
 
 ;----------------------------------------------------------------------
-; The pages (the user, 2026-11-03: paged as the deskTop's window, "< 1/2 >"):
+; The pages (2026-11-03: paged as the deskTop's window, "< 1/2 >"):
 ; 1 the system, 2 the hardware. The box's text is drawn here, not by the
 ; dialog's own strings, so a page can be changed in place.
 ;----------------------------------------------------------------------
-BX              equ     16              ; the box (0.629, the user, 2026-11-14: "increase
-BW              equ     224             ;   the box ... as long as it fits in the 3k":
+BX              equ     16              ; the box (0.629, 2026-11-14 :
+BW              equ     224
 BHMAX           equ     102             ;   224 wide, centred (was 192), so the drives'
                                         ;   lines do not wrap; (102+2) rows x 29 byte
                                         ;   columns = 3016, within SV_FIT's 3030)
@@ -632,14 +632,14 @@ VX              equ     79              ; the values' column (labels end
                                         ;   before it, right-aligned)
 BY              equ     32              ; (0.549: lower, the box shorter)
 NPAGES          equ     4               ; (0.546: the system, memory, the
-P2N             equ     6               ;   drives, the hardware; the user,
+P2N             equ     6               ;   drives, the hardware;
 P2W             equ     48              ;   2026-11-09: text was cut off)
 PDN             equ     6               ; the drives' page: lines
 
 pg_draw         leax    s_title,pcr     ; the title bar (0.530: as a window's;
                                         ;   0.626: the pages are tabs)
 pgd_t           lda     #BY             ; (0.554) the title bar and close box,
-                adda    bh,pcr          ;   as a window's: no OK (the user,
+                adda    bh,pcr          ;   as a window's: no OK (
                 ldb     #BY             ;   2026-11-09)
                 std     ui_rec+UR_B,pcr
                 ldd     #BX
@@ -653,7 +653,7 @@ pgd_t           lda     #BY             ; (0.554) the title bar and close box,
                 sta     <r2L
                 lda     #BY-3           ; (0.554: to the bottom; a longer
                 adda    bh,pcr          ;   page's last line was left below
-                sta     <r2H            ;   it: the user, 2026-11-09)
+                sta     <r2H            ;   it: 2026-11-09)
                 ldd     #BX+2
                 std     <r3
                 ldd     #BX+BW-3        ; (0.626: no scroll bar)
@@ -966,7 +966,7 @@ s_tmem          fcn     "System Info: Memory"
 s_tdrv          fcn     "System Info: Drives"
 s_thw           fcn     "System Info: Hardware"
 s_thwm          fcn     "Hardware: Multi-Pak Interface"
-s_sys           fcc     "TIGER "        ; (0.671: no "Level I", the user)
+s_sys           fcc     "TIGER "        ; (0.671: no "Level I")
                 VER_TIGER
                 fcb     0
 s_kern          VER_KERNAL

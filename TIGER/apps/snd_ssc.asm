@@ -239,7 +239,7 @@ sss_w3          lda     SSC_DATA
 sss_x           andcc   #$FE
                 rts
 
-; (0.642; the user's recording, 2026-11-15: the cartridge's speech under a
+; (0.642; the recording, 2026-11-15: the cartridge's speech under a
 ; 60 Hz buzz) the CoCo's sound switched on only while a note is set or it
 ; speaks: the mouse's joystick reads each 60th move the mux off the
 ; cartridge onto the DAC's thresholds, heard while the sound is on; and

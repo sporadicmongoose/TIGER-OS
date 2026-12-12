@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""geosfonts.py - TIGER's fonts as GEOS font files (the user, 2026-11-03:
+"""geosfonts.py - TIGER's fonts as GEOS font files (2026-11-03:
 fonts first; freely licensed bitmap fonts converted, plus an importer for
-GEOS fonts from the user's own disks, kept off the TIGER disk).
+GEOS fonts from the own disks, kept off the TIGER disk).
 
 GEOS font file (GEOS Technical Reference, "Font File Format"): a VLIR file
 of GEOS type FONT (8). Record n is the font at point size n, a standard font
@@ -12,7 +12,7 @@ words from $82, and each size's record length as words from $61.
 
 TIGER's fonts come from X11 bitmap fonts in the Cronyx Cyrillic set (their
 ASCII half is the classic 100 dpi Helvetica, Times and Courier bitmaps). The
-GEOS fonts they stand in for keep GEOS's names and IDs (the user,
+GEOS fonts they stand in for keep GEOS's names and IDs (
 2026-11-03: the originals recreated, so documents find them):
 
     California (ID 2, sans)   from cronyx-helvetica  sizes 10 12 14 18 24
@@ -40,7 +40,7 @@ Usage:
     geosfonts.py show FONT SIZE [TEXT]      ASCII preview of one of TIGER's
     geosfonts.py import IMAGE... OUT.DSK    the GEOS fonts on C64 disk images
                                             (.d64/.d81) onto a new TIGER
-                                            data disk (for the user's own
+                                            data disk (for the own
                                             fonts; never part of the build)
 """
 import gzip
@@ -50,7 +50,7 @@ import sys
 
 PCF_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "fonts", "cronyx")
 FONTS = [
-    # GEOS's own fonts, recreated under their names and IDs (the user,
+    # GEOS's own fonts, recreated under their names and IDs (
     # 2026-11-03: documents and publishing refer to fonts by ID and size, so
     # a geoWrite document set in California 12 shows in TIGER's California
     # 12); the record numbers are GEOS point sizes

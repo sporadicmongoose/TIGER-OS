@@ -1,6 +1,6 @@
 #!/bin/sh
-# mksrc.sh NNN: the OS source tar, tiger-0NNN-os-source.tar.gz, without the Applications chat's
-# paths (tools/app-paths.txt), the build folder or the user's reference disks.
+# mksrc.sh NNN: the OS source tar, tiger-0NNN-os-source.tar.gz, without the applications'
+# paths (tools/app-paths.txt), the build folder or the reference disks.
 set -e
 v=$1
 cd "$(dirname "$0")/.."

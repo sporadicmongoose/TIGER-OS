@@ -1,6 +1,5 @@
 ;----------------------------------------------------------------------
-; music.asm - "Music" (0.601; the user, 2026-11-12: "a simple music
-; player that can play the Tandy deskmate music files"): a desk accessory
+; music.asm - "Music" (0.601; 2026-11-12): a desk accessory
 ; that plays Tandy DeskMate's songs (.SNG, DeskMate's Music on the Tandy
 ; 1000) through the Sound Library, the sound manager (0.605: the song is
 ; read and played there, on whatever sound device there is; repeats,
@@ -10,12 +9,12 @@
 ; OS-9 tool), picked in the File Selector (its plain files) and read
 ; whole into the buffer after the module (BUFSZ).
 ;
-; (TIGER 0.689, the user, 2026-11-22: on a stock 64K the file box showed
+; (TIGER 0.689, 2026-11-22: on a stock 64K the file box showed
 ; no list.) The file box's list is the UI Library's (15 pages) and the
 ; Sound Library takes 32 (0.679), so on a stock 64K, with a hard drive's
 ; driver beside them, both do not fit with Music and the File Selector.
 ; So the file box comes first and the Sound Library after (the system
-; chat's note, claude/NOTE-for-apps-music-file-selector.md): Music opens
+; note: Music opens
 ; the Sound Library only once a song is picked, and closes it before the
 ; box is shown again.
 ;

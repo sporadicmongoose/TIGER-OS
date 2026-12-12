@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """test_sndclose.py - (0.696) SN_CLOSE lets the Sound Library go.
 
-The Applications chat's note (2026-11-22): after a song, Music's file box
+The applications' note (2026-11-22): after a song, Music's file box
 had the Sound Library's 32 pages still beside it on a stock CoCo 2.
 IOCall $C3 (SN_CLOSE) with the library in pool pages now runs its close and
 then frees the pages (kernal/files.asm ioc_c); in its own block (MD_H WL_H

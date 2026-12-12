@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """xrdev.py - drive TIGER in XRoar 1.12.1 with milliluk's xroar-dev patches
-(github.com/milliluk/xroar-dev; the user, 2026-11-08: "if it helps you go
-ahead"). Headless and cycle-exact, so a run is repeatable, and the pointer is
+(github.com/milliluk/xroar-dev; 2026-11-08). Headless and cycle-exact, so a run is repeatable, and the pointer is
 put exactly where it is wanted (TIGER's joystick driver is zone-based, so a
 real joystick can only steer it).
 
@@ -10,7 +9,7 @@ real joystick can only steer it).
   (--dw: the disk is also DriveWire drive 0 (tools/dwserve.py) on the Becker
   port, for a DriveWire Kernal; Disk BASIC boots it from the floppy, or with
   --hdb, HDB-DOS from the server (HDBROM names its ROM, default hdbbck2:
-  HDB-DOS 1.4 BECKER COCO 2, from the user, 2026-11-09); DWLOG: the log)
+  HDB-DOS 1.4 BECKER COCO 2, from 2026-11-09); DWLOG: the log)
   (the disk is copied first, so every run starts the same; --keep writes to it)
   (MOOHSD: the MOOH's SD card image, tools/mksdimg.py, with --mooh)
   (IDEHD: a hard drive image, .vhd (tools/mkhdd.py), on XRoar's IDE cartridge

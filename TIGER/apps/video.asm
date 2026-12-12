@@ -1,11 +1,11 @@
 ;----------------------------------------------------------------------
-; video.asm - the CoCo 2 video driver ("Video", docs/drivers.md; the user,
+; video.asm - the CoCo 2 video driver ("Video", docs/drivers.md;
 ; 2026-11-02). Loaded from the system disk on first use (Kernal modstub:
 ; VidSettings, VidApply, VidModes, VidFull, VidGUI, VidPhase); the CoCo 3
 ; gets its own driver with the same calls.
 ;
 ; GUI: PMODE 4, 256 x 192, black and buff or black and green (the colour
-; set bit); no artifact colour (the user, 2026-11-07: PAL and NTSC alike).
+; set bit); no artifact colour (2026-11-07: PAL and NTSC alike).
 ; Full screen: PMODE 0-3, for games and the like only: nothing of GEOS
 ; shows; the program calls VidGUI to come back, and CLEAR+BREAK always does
 ; (the Kernal). The GUI screen is kept in the back screen and copied back.
@@ -48,21 +48,21 @@ v_tab           fdb     vidCfg
                 fcb     24,8
                 fcb     ST_CHOICE,0
                 fcn     "Screen:"
-                fcb     2               ; (the user, 2026-11-07: no artifact
+                fcb     2               ; (2026-11-07: no artifact
                 fcn     "Black and white" ;   colour; buff or green on black)
                 fcn     "Green"
 ; (the look, vidCfg+4: gone in 0.527: TIGER's UI is the only one)
-; the desk's background (the user, 2026-11-02: tiles that wrap endlessly):
+; the desk's background (2026-11-02: tiles that wrap endlessly):
 ; GEOS patterns, 8 bytes each, already in the Kernal; the list must match the
 ; deskTop's (dt_bg_bw); its index in vidCfg+2
                 fcb     ST_TILES,2
                 fcn     "Background:"
                 fcb     8
                 fcb     7,2,5,3,15,17,19,0 ; (0.527: the light dots first)
-; (0.646; the user, 2026-11-15: wallpapers, the tiles kept) a picture over
+; (0.646; 2026-11-15: wallpapers, the tiles kept) a picture over
 ; the tiles: "Wallpaper n" in System (art/wallpapers.py); its index in
 ; vidCfg+5 (0 none; the deskTop's dt_drect)
-                fcb     ST_PICTURE,5    ; (0.653; the user, 2026-11-15: a
+                fcb     ST_PICTURE,5    ; (0.653; 2026-11-15: a
                 fcn     "Wallpaper:"    ;   sample, its name under it, < >)
                 fcn     "Wallpaper "    ; (its file: "Wallpaper n")
                 fcb     9
@@ -73,7 +73,7 @@ v_tab           fdb     vidCfg
                 fcn     "Stripes"
                 fcn     "Tora"
                 fcn     "Lake"
-                fcn     "Parrot"        ; (0.662; the user's picture, 2026-11-17:
+                fcn     "Parrot"        ; (0.662; the picture, 2026-11-17:
                 fcn     "Parrot B&W"    ;   art/photowall.py)
                 fcb     0
 
@@ -87,7 +87,7 @@ v_apply         tsta                    ; the screen: Green is the VDG's other
                 beq     va_c
                 anda    #~VDG_CSS
 va_c            sta     PIA1_DB
-va_1            cmpa    #2              ; (0.673; the user, 2026-11-21: the
+va_1            cmpa    #2              ; (0.673; 2026-11-21: the
                 bne     va_2            ;   background "shouldn't be both, but
                 ldb     vidCfg+2        ;   one or the other") a pattern
                 cmpb    #8              ;   chosen: no wallpaper

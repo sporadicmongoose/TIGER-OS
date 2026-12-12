@@ -26,7 +26,7 @@
 BASIC_RESET     equ     $A027
 
 ; The memory manager sits below the Kernal proper, in the spare RAM above
-; the system buffers (the user, 2026-11-02: out of Kernal space); the
+; the system buffers (2026-11-02: out of Kernal space); the
 ; image starts here and the boot loader loads it from MM_BASE.
                 org     MM_BASE
                 include "memory.asm"
@@ -168,8 +168,8 @@ cfv_0           clr     ,x+
                                         ;   then "TIGER Prefs" (util.asm)
                 lbsr    dv_start        ; (0.544) other drives' drivers: a hard
                                         ;   drive becomes the system drive
-                ldx     #su_desc        ; (0.675, the user, 2026-11-21: "that's
-                stx     mdl_d           ;   what the SYSTEM folder is for") the
+                ldx     #su_desc        ; (0.675, 2026-11-21) the
+                stx     mdl_d
                 lbsr    md_load         ;   rest of start-up from the system
                 bcs     ks_ed           ;   drive's System: "Start-up" (apps/
                 jsr     [su_desc+MD_VEC] ;  startup.asm: the disk cache, the
@@ -182,7 +182,7 @@ su_desc         fcb     $FF,1           ; (0.675) Start-up's descriptor (modstub
 su_name         fcn     "Start-up"
 
 ;----------------------------------------------------------------------
-; The drive configuration (the user, 2026-11-01: as GEOS's CONFIGURE):
+; The drive configuration (2026-11-01: as GEOS's CONFIGURE):
 ; numDrives and driveType (GEOS's variables, memmap.inc). The Drives
 ; control panel sets them and saves them in "TIGER Prefs": "T", version
 ; 2, numDrives, driveType x 4 (DRV_* bits), clkFmt (the Clock panel; 0 =
@@ -203,7 +203,7 @@ cf_valid        ldx     #driveType
                 beq     cfv_1
                 cmpa    #4
                 bls     cfv_2
-cfv_1           lda     #1              ; (the user, 2026-11-03: one drive
+cfv_1           lda     #1              ; (2026-11-03: one drive
                 sta     numDrives       ;   unless set otherwise)
 cfv_2           clrb
 cfv_l           cmpb    numDrives       ; unused: none; used: a type
@@ -301,9 +301,9 @@ cf_dflt         fcb     1,DRV_SS35,DRV_NONE,DRV_NONE,DRV_NONE ; 156K
 cf_file         fcn     "TIGER Prefs"
 
 ;----------------------------------------------------------------------
-; The software clock (the user, 2026-10-31): GEOS's date and time
+; The software clock (2026-10-31): GEOS's date and time
 ; variables, counted from the 60 Hz VSYNC as OS-9 does on the CoCo; an RTC
-; driver can set them later. Forgotten at power-off; set by the user.
+; driver can set them later. Forgotten at power-off; set.
 ;----------------------------------------------------------------------
 clk_default     fcb     26,1,1,12,0,0,0,0 ; 1/1/26 12:00:00 until set
 clk_tick        inc     clk_frac
@@ -483,7 +483,7 @@ panic_addr      fcc     "0000"
 ;----------------------------------------------------------------------
 ; The start-up screen: the desk's grey (GEOS pattern 2: even rows $55, odd
 ; rows $AA, as the deskTop draws it), as C64 GEOS starts; it was white, which
-; flashed before the deskTop's grey (the user, 2026-11-01)
+; flashed before the deskTop's grey (2026-11-01)
 scr_init        pshs    y
                 ldx     #SCREEN
 si_pr           ldy     #16
@@ -514,7 +514,7 @@ si_b            std     ,x++
 ; runs whatever the Kernal has there. This JMP catches it and warm-starts
 ; through k_land instead of executing mid-instruction. The fill fails the
 ; build if the modules above ever grow past the pad.
-; Kept unconditional by the user's decision (2026-10-29). On a standard
+; Kept unconditional by the decision (2026-10-29). On a standard
 ; board the reset circuit clears the SAM control register and releases SAM
 ; reset before the MPU ("The FACTS", SAM External Reset, diode D3), so map
 ; type returns to 0 and $A027 is ROM again; the pad is for modified boards
@@ -602,14 +602,14 @@ rs_fs           fcb     0               ; (0.678) the drive's disk is not a
                 include "autostart.asm"     ; Autostart, runtime disks (0.523; 0.612: back in the low part, the 720K driver's room)
                 include "icon.asm"          ; (0.690: moved down, the high part's room: 11 bytes were left)
 ;----------------------------------------------------------------------
-; db_fits (DoDlgBox; the user, 2026-11-09: no box the GUI makes may be
+; db_fits (DoDlgBox; 2026-11-09: no box the GUI makes may be
 ; bigger than the save-under area, "refuse"): r2-r4 = the box with its
 ; shadow. Its bytes (byte columns x rows) within the area: A = $40 for
 ; sv_push (a box over another may borrow pages of the pool for what does
 ; not fit beside it). Bigger: refused - the box is not drawn and DoDlgBox
 ; returns at once, r0L = CANCEL, as if Cancel were pressed (its program,
 ; fixed, makes it smaller or pages it). SV_FIT: the area less an entry's
-; head and the one-byte "TW" of an accessory below it. (0.568, the user,
+; head and the one-byte "TW" of an accessory below it. (0.568,
 ; 2026-11-10) A bigger box is allowed when the program under it has a
 ; recoverVector: what extended RAM or the pool cannot keep, it redraws
 ; (the deskTop redraws itself; let go, it is read again).
@@ -624,7 +624,7 @@ db_fits         lbsr    sv_size
                 lbsr    sv_try          ; (0.719) bigger: pool pages free for
                 bcs     dbf_no          ;   it, else (0.568) the program under
                                         ;   it can redraw what is lost
-dbf_ok          lda     #$40            ;   (the deskTop can: the user,
+dbf_ok          lda     #$40            ;   (the deskTop can:
                 rts                     ;   2026-11-10)
 dbf_no          lda     #CANCEL         ; refused
                 sta     sysDBData

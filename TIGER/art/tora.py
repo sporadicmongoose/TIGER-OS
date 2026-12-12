@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""tora.py - the cat for TIGER's Tora desk accessory (the user, 2026-11-08:
+"""tora.py - the cat for TIGER's Tora desk accessory (2026-11-08:
 oneko's own cat, which is public domain; art/oneko/README.md): its striped
-"tora" cat (tora: tiger, as in TIGER; the user: "fit with the theme").
+"tora" cat (tora: tiger, as in TIGER).
 
 Reads art/oneko/bitmaps-tora/*_tora.xbm (the black lines and stripes) and bitmasks/*_mask.xbm (the
 cat's shape: white inside), 32 x 32 each, and writes OUT.bin: one 256-byte

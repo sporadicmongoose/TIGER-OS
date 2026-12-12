@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A sample geoWrite document for TigerWRITE's disks (the user, 2026-11-11:
+"""A sample geoWrite document for TigerWRITE's disks (2026-11-11:
 open and save first): the format of docs/research-geowrite-apple2.md
 section 1, byte for byte as geoWrite 2.1 writes it (words low byte first,
 as on the C64). Two pages; a ruler and a font at each page's start, a font

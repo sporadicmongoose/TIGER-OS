@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; filecopy.asm - File Copy (the user, 2026-11-01: the OS utilities): a
+; filecopy.asm - File Copy (2026-11-01: the OS utilities): a
 ; file dragged onto another drive's icon on the deskTop is copied there.
 ; An application kept as a SYSTEM file; the deskTop says what with
 ; utilName (the file), utilDrive (from) and utilDest (to).
@@ -71,7 +71,7 @@ app_start       lda     utilDest
                 IO      IO_GETMEM       ;   not counted anyway)
                 lbcs    e_mem
                 std     c_cap,pcr
-                clr     c_dir,pcr       ; (0.557, the user, 2026-11-09) a
+                clr     c_dir,pcr       ; (0.557, 2026-11-09) a
                 lda     utilDrive       ;   folder: made on the destination,
                 lbsr    open            ;   and the files in it copied into
                 lbcs    e_src           ;   it (its own folders not: one
@@ -84,7 +84,7 @@ app_start       lda     utilDest
                 beq     fc_fold
                 lbsr    copy1
                 lbra    quit
-; (0.687, the user's fixes list: "copying a folder copies only one level")
+; (0.687)
 ; a folder: made on the destination and its whole tree copied. A walk by
 ; position, no names kept: a stack of (source folder, destination folder,
 ; entry number), DEPTH levels; each step the source folder read again up

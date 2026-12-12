@@ -14,7 +14,7 @@ act_delete      jsr     GotoFirstMenu
 adt_p           inc     dt_ap_dirty    
 adt_np          tst     dt_in_trash     ; in the Trash: for good, asked first;
                 bne     adt_good        ;   anywhere else: into the Trash
-                jsr     dt_to_trash         ;   (the user, 2026-11-07)
+                jsr     dt_to_trash         ;   (2026-11-07)
                 bra     adt_ok
 adt_good        lbsr    dt_prep_throw_msg ; (before: the box is fitted to it)
                 ldx     #dlg_throw     

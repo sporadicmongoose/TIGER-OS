@@ -1,12 +1,12 @@
 # TIGER's user interface (decided 2026-11-08)
 
-The user, 2026-11-08: TIGER gets a new look, designed for the CoCo 2's 256 x 192 screen, and it replaces the
+2026-11-08: TIGER gets a new look, designed for the CoCo 2's 256 x 192 screen, and it replaces the
 Classic GEOS look for good. It is the default UI, and every existing program and accessory follows it. Programs
 still call the GEOS API (DoMenu, DoDlgBox, DoIcons, ...) exactly as before; only how the Kernal draws changes.
 TigerWRITE is paused while this is built.
 
-Mockups: `mockups/tiger-ui-2026-11-08.png` (the deskTop, a menu, an alert, the file selector) and
-`mockups/tiger-ui-calculator-2026-11-08.png`, drawn with TIGER's own system font, icons and buttons by
+Mockups: `archive/mockups/tiger-ui-2026-11-08.png` (the deskTop, a menu, an alert, the file selector) and
+`archive/mockups/tiger-ui-calculator-2026-11-08.png`, drawn with TIGER's own system font, icons and buttons by
 `tools/mockup/ui_mockup.py` and `calc_mockup.py`.
 
 ## Why
@@ -33,9 +33,9 @@ Mockups: `mockups/tiger-ui-2026-11-08.png` (the deskTop, a menu, an alert, the f
 | Labels | One rule everywhere: plain black text on a small white strip, one line, centred, cut with "..." if too long. Reversed (white on black) means selected |
 | Icons on the desk | Drawn masked: the desk shows through outside the icon's outline; inside, the icon stays white |
 
-Shadows are 1 pixel (the user, 2026-11-08: reduced from 2) and every box has rounded corners.
+Shadows are 1 pixel (2026-11-08: reduced from 2) and every box has rounded corners.
 
-## Rules for buttons (the user, 2026-11-08)
+## Rules for buttons (2026-11-08)
 
 - **OK is drawn the same as Cancel** (done in 0.532). The default button gets no heavier border.
 - **Placement follows the theme, or the UI/API decides it**, at positions corrected for 256 x 192 (at least on the
@@ -49,7 +49,7 @@ Shadows are 1 pixel (the user, 2026-11-08: reduced from 2) and every box has rou
 
 ## The deskTop window
 
-212 x 110, ending at x 216 so the drive icons have room (the user: they were pressed against it). From the top:
+212 x 110, ending at x 216 so the drive icons have room (they were pressed against it). From the top:
 
 1. **Title bar:** the drive and the disk, "B: TIGERWRITE", and the close box (X) at the right.
 2. **Folder line:** an up-arrow button at the left (to the folder above; greyed at the top), then the path within the
@@ -73,7 +73,7 @@ Trash use the same plain labels.
   size.
 - **A dialog that gives its own position is left as it is.**
 - **Fit check (0.526):** before drawing a default box, the Kernal measures its texts at the scaled positions. If one would not fit, or the box draws for itself (DBGRPHSTR, DBGETFILES, DB_USR_ROUTINE: they draw at GEOS's fixed positions), it gets GEOS's 192 x 96, unscaled, in the new style.
-- **Shrink-wrapped (0.533; the user: no wasted space on the CoCo 2):** a default box that fits 160 wide moves its
+- **Shrink-wrapped (0.533; no wasted space on the CoCo 2):** a default box that fits 160 wide moves its
   system buttons up to 10 below its last text and ends 6 below them, centred on the screen (kernal/saveunder.asm's
   db_shrink). A box with a text field, its own icons, a graphics string, a file list or a routine keeps its layout.
 
@@ -84,7 +84,7 @@ Trash use the same plain labels.
 | File selector | 192 x 102 | 2,575 |
 | Calculator | 118 x 114 | 1,840 |
 
-## The 3K rule: no box bigger than the save-under area (the user, 2026-11-09)
+## The 3K rule: no box bigger than the save-under area (2026-11-09)
 
 Every box or window the GUI makes keeps what it covers in the save-under area (the 3K back buffer at $1C00) and puts
 it back when it closes: nothing is redrawn. So none may be bigger than that area: **byte columns x rows, the shadow
@@ -122,7 +122,7 @@ unaffected.
 
 ## The UI Library (0.536)
 
-Decided with the user, 2026-11-09: the OS draws the UI and programs only describe it, as OS-9 shares one re-entrant
+Decided with 2026-11-09: the OS draws the UI and programs only describe it, as OS-9 shares one re-entrant
 BASIC09 among its users. Programs are smaller, and every program follows the look (and later a theme) without being
 rebuilt.
 
@@ -166,7 +166,7 @@ rebuilt.
   kept so layouts do not move. 0.536 gave a few letters TIGER's own look (a pointed A, C and G with terminals, an
   angled D, M and W with longer middle strokes, flat-tailed g and y, a full-height |). The other GEOS fonts follow in
   the font project.
-- **CoCo 3:** colour themes and the wider screens, with the CoCo 3 work (the user: reserved for it).
+- **CoCo 3:** colour themes and the wider screens, with the CoCo 3 work (reserved for it).
 
 - **Scroll bars instead of "< n/m >" (agreed 2026-11-09; done in 0.551):** one UI Library control down
   the right side of every window or box with more than fits: the deskTop's file window, the file selector (file
@@ -176,16 +176,16 @@ rebuilt.
   windowTop/windowBottom) where the machine allows it: with a MOOH or on a CoCo 3 (whose video scrolls by itself);
   page steps on a stock 64K CoCo 2. A Display setting may turn it on or off. Until then the rule: the page control
   at the lower right, as the deskTop's (Fonts and System Info had it at the lower left, clear of OK).
-- **The GUI list (the user, 2026-11-09; 0.551 did the scroll bars, System Info, Fonts, Notes, the view; left: BOOT, Drives kinds, declarative windows, the new drawing, print, the hard drive's label on its icon, a 3 1/2" drive icon):** System Info
+- **The GUI list (2026-11-09; 0.551 did the scroll bars, System Info, Fonts, Notes, the view; left: BOOT, Drives kinds, declarative windows, the new drawing, print, the hard drive's label on its icon, a 3 1/2" drive icon):** System Info
   leaving page 4's last line on page 3 (clear the whole text area per page; check the other paged windows); a menu
   opened in the deskTop's first seconds closing by itself; documents double-clicked on the hard drive and Notepad's
   Notes ("Application not found"); copying files between drives by dragging; view by name, size, type and date;
   file > print and Eject; disk > BOOT; Settings > Drives choosing a drive's kind; declarative windows and the theme
   table; the new drawing for menus, windows and dialog boxes, masked icons, then the Classic code removed; Fonts
   opening faster.
-- **disk > BOOT: removed (0.555; the user, 2026-11-09: the CoCo does not need it, unlike the C64 and C128).**
+- **disk > BOOT: removed (0.555; 2026-11-09: the CoCo does not need it, unlike the C64 and C128).**
 
-- **The new look (item 11), the user, 2026-11-09:** "not everything needs to be rounded, just modernized." Small
+- **The new look (item 11), 2026-11-09:** "not everything needs to be rounded, just modernized." Small
   rounded parts read as circles at 10 rows (the drive label's box, 0.552); round only where it helps.
 
 ## Themes later
@@ -203,5 +203,5 @@ menus join when the Kernal has room for the lookup.
    module, as the Toolkit was done.
 3. The new drawing: menus, windows, dialog boxes (160 x 90 and scaled positions), buttons, labels, masked icons.
 4. The deskTop window, the drive labels and the accessories.
-5. The old look's leftover pieces (the Classic drawing code, dog-ears, old button art) are removed once every element, the icons included, is in the new style (the user, 2026-11-08).
+5. The old look's leftover pieces (the Classic drawing code, dog-ears, old button art) are removed once every element, the icons included, is in the new style (2026-11-08).
 6. Test on the 360K disk with the MOOH, then commit, the change log, and disks.

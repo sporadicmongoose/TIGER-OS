@@ -1,7 +1,5 @@
 ;----------------------------------------------------------------------
-; finfo.asm - File Info (file > info on the deskTop; the user, 2026-11-01:
-; "TIGER ... should be able to utilize and recognize the filesystem's
-; features such as user names, attrs"). A desk accessory kept as a SYSTEM
+; finfo.asm - File Info (file > info on the deskTop; 2026-11-01). A desk accessory kept as a SYSTEM
 ; file; the deskTop leaves the file's name in utilName. Shows the GEOS
 ; kind and class and, from the file's RBF descriptor, its size, the dates
 ; it was made and last changed, its owner (0: TIGER is one user) and its
@@ -117,7 +115,7 @@ fc_c            lda     ,y+
 fc_e            clr     ,x
 fc_x
                 leax    l_size,pcr      ; the size, as every file's: K, MB,
-                leay    s_size,pcr      ;   GB (the user, 2026-11-02)
+                leay    s_size,pcr      ;   GB (2026-11-02)
                 lbsr    cat
                 leau    mod_end+FD_SIZ,pcr
                 lbsr    size

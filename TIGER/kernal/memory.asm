@@ -72,8 +72,7 @@ mm_pg_test      pshs    a,x             ; B = page: Z set when free
 ; Only the free pool ($3400-$7FFF) is ever handed out. Every other page
 ; stays marked in use: the screens, the system buffers and tables, the
 ; Kernal, and the I/O manager's disk cache at $9200-$97FF (DC_DATA, the
-; user 2026-11-02: "give it to the IO manager ... marked off limits by
-; the memory manager").
+; user 2026-11-02).
 mm_init         ldx     #ALLOC_MAP
                 ldd     #$FFFF
 mmi_fill        std     ,x++
@@ -283,7 +282,7 @@ mm_hnd          fcb     0
 mm_entp         fdb     0
 
 ;----------------------------------------------------------------------
-; Swap files (docs/virtual-memory.md, step 1; the user, 2026-11-02).
+; Swap files (docs/virtual-memory.md, step 1; 2026-11-02).
 ; Every TIGER disk carries ".swap" in its root (hidden: a "." name): one
 ; contiguous segment, a header sector ("TIGERSWP", version, slots as a
 ; word) and then 8K slots. The pool is every drive's swap file, each kept
@@ -322,12 +321,12 @@ k_SwapScan      pshs    u
                 lbeq    sws_x
 sws_go          lda     #$FE            ; looked at, none (until found)
                 sta     SW_DRV,x
-                                        ; (0.574; coding rule 13, the user,
+                                        ; (0.574; coding rule 13,
                                         ;   2026-11-11: with extended RAM a
                                         ;   swap file is the overflow past
                                         ;   it; before, it was not looked at)
                 ldb     swOnly          ; a hard drive: its swap file only
-                bmi     sws_ok          ;   (0.545; the user, 2026-11-09)
+                bmi     sws_ok          ;   (0.545; 2026-11-09)
                 cmpb    curDrive
                 beq     sws_ok
 sws_no          lbra    sws_x

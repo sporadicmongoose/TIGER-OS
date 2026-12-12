@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """d64geos.py - GEOS files out of a C64 disk image (.d64), for testing
-TIGER against real GEOS documents and fonts (the user's disks, 2026-11-11).
+TIGER against real GEOS documents and fonts (the disks, 2026-11-11).
 
   d64geos.py DISK.d64                 the GEOS files: name, type, class
   d64geos.py DISK.d64 NAME --dump     a geoWrite document's records, readable

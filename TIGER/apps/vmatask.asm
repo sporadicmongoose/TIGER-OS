@@ -1,7 +1,6 @@
 ;----------------------------------------------------------------------
 ; vmatask.asm - A programs, a map of their own: stage 1 (TIGER 0.706;
-; docs/separate-maps.md section 9; the user, 2026-11-28: "option A and B
-; should be used as that will give programs the largest memory chunk").
+; docs/separate-maps.md section 9; 2026-11-28).
 ; Part of the VM Manager.
 ;
 ; On a MOOH or a CoCo 3, an A program runs in task 1 with only segment 0

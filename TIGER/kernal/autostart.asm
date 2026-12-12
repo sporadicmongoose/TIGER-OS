@@ -1,13 +1,13 @@
 ;----------------------------------------------------------------------
 ; autostart.asm - Autostart and runtime disks (0.523; docs/boot-and-
-; drivers.md section 15, decided with the user 2026-11-08).
+; drivers.md section 15, decided 2026-11-08).
 ;
 ; A plain file "Autostart" (in the boot disk's top folder) holds the name
 ; of the program to start instead of the deskTop, on its first line. At
 ; start-up as_boot reads it; EnterDeskTop then loads that program the
 ; first time. A disk with an Autostart and no "DESK TOP" is a runtime disk
 ; (TigerWRITE's): when its program ends (EnterDeskTop), TIGER goes back to
-; Disk BASIC (the user: "when you quit geowrite, it goes back to DOS").
+; Disk BASIC.
 ;----------------------------------------------------------------------
 as_go           fcb     0               ; the Autostart program still to start
 as_rt           fcb     0               ; a runtime disk: quitting is BASIC

@@ -89,8 +89,8 @@ rbf_m_cd
                 sta     rbf_sides
 rbf_m_ss        clr     rbf_dstep       ; a disk of 42 tracks or fewer in
                 lbsr    dk_lim          ;   an 80-track drive: double step
-                cmpb    #80             ;   (the user, 2026-11-01: "with
-                blo     rbf_m_ok        ;   ease, just like a PC")
+                cmpb    #80             ;   (2026-11-01)
+                blo     rbf_m_ok
                 ldx     #42*18          ; 42 x 18 a side
                 lda     rbf_sides
                 cmpa    #2
@@ -521,7 +521,7 @@ rbf_dir         fdb     2               ; the current directory's FD (FindFile .
 cd_tab          zmb     4*4             ; per drive: disk ID, its folder's FD
 
 ;----------------------------------------------------------------------
-; Folders (the user, 2026-11-01: RBF directories, as Apple II GEOS's
+; Folders (2026-11-01: RBF directories, as Apple II GEOS's
 ; folders). Each drive has a current directory, kept with its disk's ID
 ; so another disk in the drive starts at its root. FindFile, FindFTypes,
 ; Get1stDirEntry and the directory slot calls work in it.

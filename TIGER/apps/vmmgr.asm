@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; vmmgr.asm - the VM Manager: virtual memory, step 2 (docs/virtual-memory.md; the user,
+; vmmgr.asm - the VM Manager: virtual memory, step 2 (docs/virtual-memory.md;
 ; 2026-11-02): 8K pages a program owns beyond its 64K, kept in RAM frames
 ; or in the swap files' slots, and mapped on request (the 6809 has no page
 ; faults, so the program asks).
@@ -20,7 +20,7 @@
 ; Tables in the spare 6K above the GEOS buffers (memmap.inc, VM_*).
 ;----------------------------------------------------------------------
 ;
-; A module on the system disk ("VM Manager"), out of the Kernal (the user,
+; A module on the system disk ("VM Manager"), out of the Kernal (
 ; 2026-11-02): the Kernal loads it the first time a program calls one of
 ; the four VM calls and lets it go when the program ends (EnterDeskTop).
 ; Position-independent; its variables are at VM_VARS (fixed RAM) and the
@@ -590,7 +590,7 @@ vsi_dv          adda    #8
                 bne     vsi_ok
 vsi_chk         jsr     rbf_mount       ; its disk still? If not (another
                 bcs     vsi_ask         ;   disk, none, unreadable): asked
-                ldx     vm_swe          ;   for (the user, 2026-11-02)
+                ldx     vm_swe          ;   for (2026-11-02)
                 ldd     curDirHead+RBF_DD_DSK
                 cmpd    SW_DSK,x
                 bne     vsi_ask
@@ -702,8 +702,7 @@ vbk_no          ldx     #INSUFF_SPACE
 vbk_x           puls    u,pc
 
 ;----------------------------------------------------------------------
-; vm_lvlir (0.684, VMLoadVLIR; the user, 2026-11-21: "can in-memory VLIR
-; work?"): r0 = a VLIR file's name, r1 = a table for its records' lengths
+; vm_lvlir (0.684, VMLoadVLIR; 2026-11-21): r0 = a VLIR file's name, r1 = a table for its records' lengths
 ; (2 bytes a record, high first; 0: none) -> A = a handle, B = its pages:
 ; page i holds record i (up to 8K: a longer one is cut there), each read
 ; once from the disk: straight into its block through the paging window on
@@ -769,7 +768,7 @@ vl_nx           inc     vl_i,pcr
                 ldb     vl_n,pcr
                 andcc   #~CC_C
                 puls    u,pc
-; vl_blk (0.688; the apps chat's note: the VM Manager beside a big program):
+; vl_blk (0.688; the applications' note: the VM Manager beside a big program):
 ; A = the block (absolute) for the record PointRecord chose: its sectors read
 ; into diskBlkBuf and copied in by vm_piece_mx (piece by piece), the
 ; Kernal's VLIR entry for where they are (consecutive sectors, as
@@ -1173,7 +1172,7 @@ vsd_pn          lda     #$FF
                 puls    x,y,pc
 
 ;----------------------------------------------------------------------
-; (0.561) Streams without a frame (the user, 2026-11-10: every program VM
+; (0.561) Streams without a frame (2026-11-10: every program VM
 ; and swap compliant). Beside the deskTop on a CoCo 2 no 8K is free for a
 ; frame, so VMMap fails; the stream then holds one 256-byte piece of the
 ; page in its own buffer (PV_BUF: v0's, then v1's) instead, read from the
@@ -1318,8 +1317,7 @@ vpw_io          ldx     SS_A,u
                 rts
 
 ;----------------------------------------------------------------------
-; Sliding text (0.689; the user, 2026-11-22: "we really need to get that
-; "Sliding" memory windows taken care of so that programs dont need so much
+; Sliding text (0.689; 2026-11-22 Sliding" memory windows taken care of so that programs dont need so much
 ; ram"). A program's data - a document, a BASIC program's text, a story
 ; file - kept in a VM handle's 8K pages, the program holding only a small
 ; window of its own (what it reads with SWRead). The text is chunks in page

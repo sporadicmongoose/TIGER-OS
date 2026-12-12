@@ -1,6 +1,6 @@
 # TigerWRITE add-ons (hooks, TigerWRITE 0.035)
 
-The user, 2026-11-15: "add hooks for possible word processor upgrades like a spell checker", and
+2026-11-15, and
 "the tabs/ribbon could come in handy here". This is the plan the hooks in
 `apps/tigerwrite/twov.asm` are built for. Only the hooks exist so far; loading add-ons, the
 Tools menu and the Tools tab come with TigerWRITE's interface rework.

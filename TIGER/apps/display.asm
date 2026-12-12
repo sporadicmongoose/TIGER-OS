@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; display.asm - the Display panel of System Settings (the user,
+; display.asm - the Display panel of System Settings (
 ; 2026-11-02): the video driver's settings, as its table lists them (the
 ; CoCo 2's: black and white or artifact colour, and the colours' phase).
 ; A desk accessory kept as a SYSTEM file; the panel itself is drawn and

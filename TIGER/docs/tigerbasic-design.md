@@ -1,12 +1,12 @@
 # TigerBASIC: the core's design (2026-11-21)
 
-The user, 2026-11-21: option 2, "start the agreed core now" in place of growing the
-integer-only interpreter from the Gemini handoff (apps/tigerbasic.asm, kept as the reference
+2026-11-21: option 2, "start the agreed core now" in place of growing the
+integer-only interpreter imported 2026-11-21 (apps/tigerbasic.asm, kept as the reference
 for its editor and its TIGER commands). The agreed direction (docs/TODO.md, "Two BASICs"):
 geoBASIC's syntax as the base, built on to make it TIGER's own; compiled to a compact form
-for speed; named procedures and typed variables; the user's program able to sit in virtual
-memory. Sound: TIGER's Sound Library as it is after the Phase 2 work (the user: "basic sound
-should be complete by then").
+for speed; named procedures and typed variables; the program able to sit in virtual
+memory. Sound: TIGER's Sound Library as it is after the Phase 2 work
+.
 
 ## Where it stands against geoBASIC (from the manual, 2026-11-21)
 
@@ -37,7 +37,7 @@ behaviour only, as ever.
 - Events: MAINLOOP waits; MENU, ICON, BUTTON, REDRAW (after a desk accessory), PROCESS /
   DELPROC (8 timed routines, in 60ths), sprites' timeout and trail-end GOSUBs.
 
-**Commands by group** (have = in the Gemini interpreter, in some form; the rest to do):
+**Commands by group** (have = in the first interpreter, in some form; the rest to do):
 - Flow and data: have FOR/NEXT/STEP, GOTO, GOSUB/RETURN, IF/THEN, WHILE/LOOP, REPEAT/UNTIL,
   DATA/READ/RESTORE, END, REM, DIM, INPUT, PRINT, CLS. To do: ON, ONERR, POP, DEF FN/FN, GET,
   TAB(, SPC(, labels.
@@ -77,7 +77,7 @@ behaviour only, as ever.
 - Make Appl: the program as a stand-alone application.
 - 37 numbered error messages (the list in the manual's chapter 9; SYSINFO 6 gives the last).
 
-**Where a CoCo differs (choices made in the design, the user to confirm):**
+**Where a CoCo differs (choices made in the design, to confirm):**
 - The screen: 256 x 192 on a CoCo 2, 320 or 640 x 200/225 on a CoCo 3, against the C64's
   320 x 200. Coordinates are TIGER's own (a program asks SYSINFO 4 and 5 for the edges, as
   the manual already says for portable programs); not scaled.
@@ -122,7 +122,7 @@ Up to 255 characters. A string heap growing down from the top of the workspace, 
 pointing into it; garbage collection (compacting the heap) when it meets the arrays. String
 constants in the program are used where they are, not copied.
 
-## 3a. The editor: a full-screen one, as QuickBASIC's (the user, 2026-11-21)
+## 3a. The editor: a full-screen one, as QuickBASIC's (2026-11-21)
 
 "The TIGER version TigerBASIC should have an interactive editor (akin to QuickBASIC or QBasic
 on DOS)": not geoBASIC's line editor (type a numbered line, LIST it back). Ideas only, TIGER's
@@ -189,7 +189,7 @@ holds the rest); the rule is "small and resident, the rest in overlays", as Tige
 - resident: the runner (byte code steps, integer and float arithmetic, strings), about 8-9K;
 - overlays, loaded when used: the compiler, the editor, the TIGER commands by group (graphics,
   GUI, files, sound), the maths functions, the resource editors.
-The user's program text, its compiled code and its arrays and strings may sit in virtual memory
+The program text, its compiled code and its arrays and strings may sit in virtual memory
 (MOOH or CoCo 3 blocks, a hard drive's swap), through the VM Manager's calls: rule 13.
 
 ## 7. Stages
@@ -216,7 +216,7 @@ The user's program text, its compiled code and its arrays and strings may sit in
    Speed on a CoCo 2: 21-33 ms each (TAN 41), RND 3.4 ms; 1,566 bytes (3,543 with the
    number package). Faster later: a 6309's DIVD and MULD in fp_div and fp_mul.
 3. Variables, strings and arrays: apps/tbvar.asm, tested by tools/test_tbvar.py (in
-   `make tests`). **Done 2026-11-21**, on the four choices as proposed (the user: "resume"):
+   `make tests`). **Done 2026-11-21**, on the four choices as proposed:
    the workspace laid out as variables' slots (temporary descriptors among them), arrays
    growing up, strings growing down; a heap string carries a back-link to its one owner, so
    the garbage collector is one pass from the top down (17 ms for a 480-byte heap full of
@@ -228,13 +228,11 @@ The user's program text, its compiled code and its arrays and strings may sit in
    integer), bounds checked; errors out of memory, bad subscript, redimensioned array,
    string too long, illegal quantity. 819 bytes. The runtime keeps its state block in U, so
    the number and maths routines now keep U too (fp_str used it).
-4. **An interpreter first** (the user, 2026-11-21: "it can work as an interpreter first.
-   and then we can create a seprate compiler that can compile the code outside of
-   TigerBASIC to help ease memory"). Each line is checked and tokenized as it is entered
+4. **An interpreter first** (2026-11-21). Each line is checked and tokenized as it is entered
    (keywords to one byte, numbers to their binary form, names to their variable slot once
    known), and the tokenized program is run directly: no compiled copy in memory. Core
    statements LET, PRINT, INPUT, IF/ELSE, FOR, WHILE, DO/LOOP, GOTO, GOSUB, SUB and FUNCTION,
-   labels; then the full-screen editor (section 3a) with its immediate window; the Gemini
+   labels; then the full-screen editor (section 3a) with its immediate window; the first
    interpreter's TIGER commands carried over. The runtime (tbfloat, tbmath, tbvar and the
    statement routines) is kept separate from the editor and interpreter so the compiler
    can use it unchanged.
@@ -257,7 +255,7 @@ The user's program text, its compiled code and its arrays and strings may sit in
    statement's saved stack. A name's type is in the top two bits of its token. 2.0K; about
    7,000 cycles (8 ms) for an average expression on a CoCo 2. Checked against a Python model
    of QuickBASIC's rules on 400 random expressions, every function, strings, arrays, errors.
-   **Sized for the paging window** (TIGER 0.680, the system chat's note of 2026-11-21): on
+   **Sized for the paging window** (TIGER 0.680, the system's note of 2026-11-21): on
    a MOOH or CoCo 3, $2000-$3FFF is an 8K window onto blocks and programs run in $4000-$7CFF,
    61 pages (58 while the disk cache module is loaded; 64 when it and the system font move
    to blocks); a stock 64K gives the pool's 85 pages (93 with Swap Windows). So the resident

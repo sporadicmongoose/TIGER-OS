@@ -368,7 +368,7 @@ m_hide          pshs    cc,d,x,u
                 clr     <m_drawn
 mh_x            puls    cc,d,x,u,pc
 
-; TempHideMouse (GEOS 128, $C2D7; the user, 2026-11-07): the pointer and
+; TempHideMouse (GEOS 128, $C2D7; 2026-11-07): the pointer and
 ; the dragged icon (sprite 1) off the screen before a program draws there
 ; itself; the pointer comes back when the main loop is idle (m_release),
 ; the icon when it next moves. Keeps A, B, X (GEOS: destroys a, x).
@@ -610,7 +610,7 @@ mz_b            stb     PIA0_CB
                 pshs    cc              ; (0.966) no FIRQ between the DAC set
                 orcc    #CC_F           ;   and the comparator read: a CoCo 3's
                 ldb     PIA1_DA         ;   sound puts its samples in the DAC
-                andb    #3              ;   (the pointer jittered, the user)
+                andb    #3              ;   (the pointer jittered)
                 orb     #JOY_LO*4       ; DAC = low threshold (keep bits 1-0)
                 stb     PIA1_DA
                 nop
@@ -728,7 +728,7 @@ mki_s           ldd     ,x++            ;   pixel further right
 ;----------------------------------------------------------------------
 ; GEOS Sprite compatibility routines (sprites 0-7)
 ;----------------------------------------------------------------------
-; Sprite 1 is drawn (the user, 2026-11-01: the deskTop drags a copy of an
+; Sprite 1 is drawn (2026-11-01: the deskTop drags a copy of an
 ; icon with the pointer, as GEOS's does with sprite 1): a 24 x 21 image,
 ; GEOS's format (63 bytes, 3 a row, 1 = black, 0 = see-through), at any x.
 ; What it covers is saved and put back when it moves or goes; the pointer

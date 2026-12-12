@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""wallpapers.py OUTDIR - TIGER's four desk wallpapers (the user, 2026-11-15:
-"generate maybe 4 sample pmode 4 color wallpapers: 2 color and 2 b/w").
+"""wallpapers.py OUTDIR - TIGER's four desk wallpapers (2026-11-15).
 TIGER's own art, drawn here; nothing copied. Each is a raw PMODE 4 screen:
 256 x 192, 32 bytes a row, 6144 bytes, bit 7 the leftmost pixel. The colour
 ones use artifact colour as the Kernal's phase 0 has it (pattern 34, $AA:
@@ -43,7 +42,7 @@ def save(name, bits, colour):
     img.save(os.path.join(out, name + ".png"))
 
 def thumb(bits, colour):
-    """(0.653; the user, 2026-11-15: a sample in the Display panel) a 64 x 48
+    """(0.653; 2026-11-15: a sample in the Display panel) a 64 x 48
     picture, a quarter the size, after the screen (byte 6144 on): in
     BitmapUp's form, runs of 11 rows (88 bytes, $80+88 then the bytes; the
     Kernal's runs are under 92), each byte inverted (BitmapUp's 1 is black).
@@ -170,8 +169,7 @@ def stripes():
             cells[y][cx] = base
     return pairs(cells)
 
-# 5. Tora (colour; the user, 2026-11-15: "should have added a color picture
-# of TORA"): TIGER's cat (oneko's striped tora cat, public domain: art/
+# 5. Tora (colour; 2026-11-15): TIGER's cat (oneko's striped tora cat, public domain: art/
 # oneko), sitting, four times its size: orange inside, its lines black, on a
 # blue night with stars and a white floor
 def tora():
@@ -202,8 +200,7 @@ def tora():
                     cells[oy + y * 4 + dy][ox + x * 2 + dx] = c
     return pairs(cells)
 
-# 6. Lake (colour; the user, 2026-11-15: "replace it with a nature
-# background"): a mountain lake - blue sky and white clouds, snow-capped
+# 6. Lake (colour; 2026-11-15): a mountain lake - blue sky and white clouds, snow-capped
 # peaks, dark pines on an orange autumn shore, the water mirroring them with
 # white ripples. Drawn smooth at four times the size, a pair's colour taken
 # at its centre.

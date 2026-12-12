@@ -1,6 +1,6 @@
 # TIGER virtual memory (design, 2026-11-02)
 
-Decided with the user, 2026-11-02: swap **files**, not partitions; a Linux-style `free`; swap files on several drives
+Decided with 2026-11-02: swap **files**, not partitions; a Linux-style `free`; swap files on several drives
 pooled as one; sizes in 8K steps; and a virtual address space the memory manager looks after, on the CoCo 2 as well as
 the CoCo 3. Draft for review before code.
 
@@ -20,7 +20,7 @@ programs the parts it can do on its own (section 7).
 - **Page:** 8K, the CoCo 3 MMU's block size and the swap file's step. A page is identified by a **VM handle** (an
   object the program allocated) and its page number within it.
 - **Window:** where a mapped page is visible; VMMap returns its address and the program always uses that address
-  (never a fixed one). Placement decided for speed (the user, 2026-11-02: "the fastest"):
+  (never a fixed one). Placement decided for speed (2026-11-02):
   - CoCo 3: fixed 8K windows on 8K boundaries ($2000, $4000, ...); mapping is one MMU register write.
   - CoCo 2: **no copy when the page is already in RAM:** the window is simply the RAM frame the page sits in, so
     VMMap returns that frame's address (a page cached in RAM maps in a few dozen cycles). A page coming from a slower
@@ -48,7 +48,7 @@ file-backed page is simply dropped and read again from its file.
   FD.ATT bit is in use). Made in one contiguous segment, so slot N is the file's first LSN + 32*N: as fast as a
   partition, but an ordinary file to OS-9, Verify Disk and File Copy.
 - Size in 8K steps, any size the disk's free space allows. **Every TIGER disk gets a 0K stub** (the header sector
-  only), so the size can be changed at any time from Settings (memory) without making anything new (the user,
+  only), so the size can be changed at any time from Settings (memory) without making anything new (
   2026-11-02). Format offers a size ("swap: 0, 8, 16, 24, 32K ..."), so a developer can ship a runtime disk with a
   ready swap file for their program. Kept between sessions, emptied (not deleted) at start-up; no writes at boot
   beyond the header.
@@ -118,7 +118,7 @@ disk. The Kernal keeps four stubs and a loader (kernal/vmstub.asm): the first VM
 module into the free pool (letting the resident deskTop go if need be), EnterDeskTop frees it. The module reaches
 Kernal internals through build/coco2/ksyms.inc (tools/ksyms.py). The tables stay at $9028-$91D8.
 
-## 10. Virtual registers and far calls (decided with the user, 2026-11-02)
+## 10. Virtual registers and far calls (decided with 2026-11-02)
 
 Agreed in a brainstorm on the hardware's limits. The 6809 cannot restart an instruction, so no hardware (not even a
 cartridge board watching the bus) can make data paging invisible: an access to an absent page would complete with
@@ -137,14 +137,14 @@ frame without relocation.
 
 - The registers are part of a program's state: saved and restored with r0-r15 when a desk accessory opens over an
   application. C64 GEOS programs never touch them.
-- **Tools (the user: if no consensus, use Claude's recommendations, including custom compilers and linkers):** a TIGER
+- **Tools (custom compilers and linkers where needed):** a TIGER
   linker splits a program into segments from tags in the source and turns cross-segment calls into SWI3 far calls, so
   code paging needs no hand work. Data stays explicit (handles, the window registers or the stream registers).
-- **Keep the CoCo 2 lean (the user, on feature creep):** the Kernal holds only the registers, VMSync's stub and the
+- **Keep the CoCo 2 lean (on feature creep):** the Kernal holds only the registers, VMSync's stub and the
   SWI3 handler; the rest stays in the VM Manager module, loaded when used. A 128K CoCo 3 carries everything easily.
-- **Hardware:** no 6309 and no RAM expander (the user's machine, and the target: TIGER must not need them).
+- **Hardware:** no 6309 and no RAM expander (the machine, and the target: TIGER must not need them).
 - **Open:** CoCo 2 page size. The 8K size is the CoCo 3 GIME's hardware block; the CoCo 2 has no MMU, so its
-  software pages can be any size (the user, 2026-11-02: as small as 512 bytes or 1K, by performance). Smaller pages:
+  software pages can be any size (2026-11-02: as small as 512 bytes or 1K, by performance). Smaller pages:
   more frames in the 19K pool, less thrashing, less read for a small change; larger: smaller tables (2 bytes per page:
   1MB of virtual space is 256 bytes at 8K, 2K at 1K) and fewer, longer disk transfers. To be timed in the simulator
   (512, 1K, 2K, 4K, 8K) when the stream registers are built; the CoCo 3 groups pages into 8K blocks.
@@ -178,7 +178,7 @@ frame without relocation.
 
 ## 11. The MOOH cartridge: virtual memory's RAM tier (built 2026-11-02)
 
-The user found Tormod Volden's MOOH (512K, a CoCo 3-style MMU, an SD card; emulated in XRoar as `cart mooh`) and
+Tormod Volden's MOOH (512K, a CoCo 3-style MMU, an SD card; emulated in XRoar as `cart mooh`) and
 asked for it after the stream registers, as GeoBASIC may need it for testing. Registers from XRoar's mooh.c (written
 by Volden): 64 blocks of 8K; task registers $FFA0-$FFA7 / $FFA8-$FFAF (6 bits, readable); $FF90 bit 6 MMU on,
 bit 3 constant RAM; $FF91 bit 0 the task. Block $3F in $0000-$DFFF is the CoCo's own RAM; $E000-$FEFF is always the
@@ -189,7 +189,7 @@ cartridge's while the MMU is on; the VDG shows only the CoCo's RAM.
   which gets block $3E: on a cold start the Kernal's top part is first copied there (through the empty free pool,
   MMU off, then on); after a reset (the MOOH turns its MMU off) a warm start maps $3E back as it was, the running
   Kernal, just as the CoCo's own RAM would keep it. moohN ($85F8) = 62: blocks 0-$3D for virtual memory.
-- **Extra RAM, not swap (the user, 2026-11-03):** the MOOH's 512K is RAM and is reported as such: System Info
+- **Extra RAM, not swap (2026-11-03):** the MOOH's 512K is RAM and is reported as such: System Info
   shows it as "Extra RAM" (its K and how much is free), apart from "Swap", which is only the swap files on storage
   devices. On a CoCo 3 the internal 128K/512K is plain RAM ("RAM") as well. Internally the VM Manager still numbers
   the MOOH's blocks with the swap slots:
@@ -235,10 +235,6 @@ cartridge's while the MMU is on; the VDG shows only the CoCo's RAM.
 
 ## 13. The CoCo 3's own RAM in Level I (built 2026-11-03)
 
-The user (2026-11-03): "the goal for now is to make sure the programs run on stock 64k even with using swap ... an
-exception for running on coco3 since the coco3 has the ram (maybe create a modded mooh driver that uses the Coco3's
-base ram), but tiger level should only utilize the ram on the coco3 not anything else. Tiger level 2 ... will handle
-all the specialized features."
 
 - The GIME's MMU is the MOOH's (same task registers at $FFA0-$FFAF, $FF90 bit 6, $FF91 task), so the MOOH's RAM
   tier serves the CoCo 3 too. The Kernal's start-up (cc3_init, from mooh_init) tells them apart by the GIME's
@@ -256,7 +252,7 @@ all the specialized features."
 
 ## 14. Decided 2026-11-09: the NX32, parking the deskTop, extended memory in every program
 
-- **The NX32: on hold** (the user, 2026-11-09: more a 32K upgrade for the Dragon 32 than a full expansion like the
+- **The NX32: on hold** (2026-11-09: more a 32K upgrade for the Dragon 32 than a full expansion like the
   MOOH; kept for the Dragon build). As found: (Tormod Volden's RAM cartridge, as XRoar emulates it, src/nx32.c): 32K banks (1, 4 or 16 of them:
   32K to 512K) that replace $8000-$FEFF while the SAM is in map type 0 (ROM mode) and the cartridge's map is on.
   Writing $FFBF with the bank number in the data turns the map on at that bank; writing $FFBE turns it off. It also
@@ -264,16 +260,14 @@ all the specialized features."
   the Kernal at $9500 and up, so it reaches the NX32 the way it reaches the MOOH: as a copy tier. A small
   routine below $8000, with interrupts off, switches to map type 0, maps the bank, copies a page to or from
   low RAM, and switches back. It joins the MOOH as a RAM tier for virtual memory and the disk cache, detected at
-  start-up (the user: "should also work with the CoCo 2, providing 32K of additional RAM").
+  start-up.
 - **Parking the deskTop:** when a desk accessory needs more room than the pool has beside the deskTop, the
   deskTop's pages go to the fastest tier there is (the MOOH, the NX32, else the swap file) and come back as they were
   when it closes: no reload from the disk, no listing or menus read again. Without any of them it is let go as now.
-- **Programs assume extended memory and swap are there** (the user, 2026-11-09: needed when a CoCo 2 program
+- **Programs assume extended memory and swap are there** (2026-11-09: needed when a CoCo 2 program
   runs on a CoCo 3 under TIGER Level 2): written against VMAlloc/VMMap from the start, never against a fixed
   amount of RAM; coding rule 13 in the design document.
-- **Every program on TIGER's disks uses extended memory when it needs it** (the user, 2026-11-09: "all the default
-  apps on the disk should have extended memory support, even Tora. The extended RAM isn't used if it can fit into
-  base memory."): what fits in the 64K stays there; only what does not goes to pages (VMAlloc/VMMap). Fonts first
+- **Every program on TIGER's disks uses extended memory when it needs it** (2026-11-09): what fits in the 64K stays there; only what does not goes to pages (VMAlloc/VMMap). Fonts first
   (a large size's record), then Notepad (more pages), Tora (its frames), the deskTop (more than 64 files, its icon
   cache), the Calculator and the rest.
 

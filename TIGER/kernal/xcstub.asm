@@ -1,9 +1,9 @@
 ;----------------------------------------------------------------------
 ; xcstub.asm - the Kernal's side of the disk cache in extended RAM (0.519;
-; the user, 2026-11-08: with a MOOH the system kept reading the floppy).
+; 2026-11-08: with a MOOH the system kept reading the floppy).
 ; On a machine with an MMU (a MOOH, a CoCo 3), start-up loads the "Disk
 ; Cache" module (apps/xcache.asm) into pages of the pool it keeps for
-; good (the user chose: the workspace gives 0.5K there, a stock 64K CoCo 2
+; good (chosen: the workspace gives 0.5K there, a stock 64K CoCo 2
 ; keeps its 19K), and the module takes the top blocks of the extended
 ; RAM. Every sector read from a disk is then kept there, and read again
 ; from there; LSN 0 is always read from the disk (it says whether the

@@ -1,6 +1,5 @@
 ;----------------------------------------------------------------------
-; clock.asm - the Clock panel of System Settings (the user, 2026-11-02:
-; "the clock panel along with clock settings"; then: the first one was
+; clock.asm - the Clock panel of System Settings (2026-11-02; then: the first one was
 ; "busy": redrawn after GS/OS's Time panel and the Mac's Date & Time). A
 ; desk accessory kept as a SYSTEM file.
 ;
@@ -88,7 +87,7 @@ da_start        pshs    cc              ; the clock now (one moment; FIRQ
                 clr     utilCmd         ;   utilCmd 1): from the time last
                 sta     st,pcr          ;   (0.641: the colours asked after)
                 deca                    ;   set, kept in TIGER Prefs (bytes
-                bne     ds_now          ;   32-36; the user, 2026-11-07)
+                bne     ds_now          ;   32-36; 2026-11-07)
                 lbsr    rd_prefs
                 pshs    cc
                 lbsr    ok_back         ; (the drive it was on)
@@ -177,7 +176,7 @@ rd_c            lbsr    radio
 
 ; draw_f: number A in its slot (cleared first), inverted if chosen; not
 ; shown (AM/PM on a 24-hour clock): nothing. Only that slot changes on the
-; screen (the user, 2026-11-02: the boxes flickered as a whole).
+; screen (2026-11-02: the boxes flickered as a whole).
 draw_f          sta     d_f,pcr
                 lbsr    f_rect
                 lbcs    dw_x
@@ -438,7 +437,7 @@ p_key           lda     keyData
                 cmpa    #KEY_RIGHT
                 beq     pk_r
                 cmpa    #KEY_TAB        ; Tab (SHIFT+RIGHT): the next field
-                beq     pk_r            ;   (the user, 2026-11-08)
+                beq     pk_r            ;   (2026-11-08)
                 cmpa    #'0             ; a digit: typed into the field
                 blo     pk_ap
                 cmpa    #'9
@@ -480,7 +479,7 @@ pk_s            leax    ord,pcr
                 lbra    sel_to
 
 ;----------------------------------------------------------------------
-; a digit typed (0.522; the user, 2026-11-08: the time and date by
+; a digit typed (0.522; 2026-11-08: the time and date by
 ; keyboard): the first sets the number if it can be one alone, the
 ; second makes the two-digit number and moves on to the next field. A
 ; pair that cannot be one starts again from the second digit. The hour in
@@ -1004,7 +1003,7 @@ d_wt            zmb     4
 ui_rec          zmb     UR_SIZE         ; the UI Library's record (include/uilib.inc)
 
 ;-----------------------------------------------------------------------
-; art_ask (0.641; the user, 2026-11-15, as the CoCo 2's DeskMate): after the
+; art_ask (0.641; 2026-11-15, as the CoCo 2's DeskMate): after the
 ; clock at start-up, "What color is this box?" Red / Blue - PMODE 4's
 ; artifact colours swap from one power-on to the next. Asked after the
 ; start-up clock (0.661: every time; before, once per power-on), on the buff colour set
@@ -1016,17 +1015,15 @@ ui_rec          zmb     UR_SIZE         ; the UI Library's record (include/uilib
 art_ask         lda     st,pcr          ; the start-up's offer only
                 deca
                 bne     aa_no
-                clr     st,pcr          ; (0.661; the user, 2026-11-17: not
+                clr     st,pcr          ; (0.661; 2026-11-17: not
                                         ;   shown after the start-up clock once
                                         ;   a wallpaper was chosen, "green
                                         ;   screen mode should be the only
                                         ;   exception": asked at every start-up
                                         ;   clock, the phase kept from a reset
                                         ;   or not)
-                tst     vidCfg          ; Green: none (0.662; the user,
-                bne     aa_no           ;   2026-11-17: "with the exception of
-                                        ;   green mode ... should always pop
-                                        ;   up": no longer left out on a CoCo
+                tst     vidCfg          ; Green: none (0.662;
+                bne     aa_no           ;   2026-11-17 : no longer left out on a CoCo
                                         ;   3 or a PAL machine)
                 inc     pg2,pcr
                 lda     #WY0            ; the window again, its new title

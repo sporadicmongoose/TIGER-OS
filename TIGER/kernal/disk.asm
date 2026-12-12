@@ -1,7 +1,7 @@
 ;----------------------------------------------------------------------
 ; disk.asm - GEOS's block calls (high part), above the disk driver.
 ;
-; The disk driver (0.543; the user, 2026-11-09: drivers out of the Kernal,
+; The disk driver (0.543; 2026-11-09: drivers out of the Kernal,
 ; loaded as needed) is no longer part of the Kernal: it sits in the driver
 ; area right after it (DRV_AREA = kernal_end), put there with the Kernal by
 ; the boot loader (tools/mkkimg.py adds the disk's own driver to the
@@ -200,20 +200,20 @@ g2p_bad         ldx     #INV_TRACK
 ; rbf_read_lsn / rbf_write_lsn: read or write sector by 16-bit LSN in D,
 ; buffer in X. Preserves U and Y.
 ;----------------------------------------------------------------------
-; ReadLSN / WriteLSN (TIGER, the user, 2026-11-01: for the disk
+; ReadLSN / WriteLSN (TIGER, 2026-11-01: for the disk
 ; utilities): the same as calls - D = a logical sector of the disk in
 ; curDrive, laid out as OpenDisk last found it (sides, double stepping),
 ; X = a 256-byte buffer. Carry set, X = the error, when it failed. Y and U
 ; are kept (the transfer loop uses both).
 ;----------------------------------------------------------------------
-; The disk cache (the user, 2026-11-02: the spare RAM at $9200): the
+; The disk cache (2026-11-02: the spare RAM at $9200): the
 ; sectors read most recently by LSN (directories, descriptors, the map),
 ; per drive (3 since the memory manager took half the room). LSN 0 is
 ; always read from the disk: when its disk ID differs from the one the
 ; drive had, that drive's sectors are forgotten (another disk is in it;
 ; the CoCo cannot tell otherwise). Any write to a drive forgets its
 ; sectors. It is a plain sector buffer: every LSN read goes through it,
-; swap I/O included (the user, 2026-11-02).
+; swap I/O included (2026-11-02).
 ;----------------------------------------------------------------------
 DC_N            equ     3
 dc_init         ldx     #DC_TAG         ; nothing cached, no IDs seen (the
@@ -560,7 +560,7 @@ dk_dstep        fcb     0               ; nonzero: step twice a track
 ; DiskStamp (TIGER): D = how many sectors have been written since start-up
 ; (any drive). Unchanged since you last read a disk: nothing on it changed,
 ; so what you know of it holds (the deskTop keeps its file list when it is
-; started again: the user, 2026-11-01).
+; started again: 2026-11-01).
 ;----------------------------------------------------------------------
 k_DiskStamp     ldd     dk_wgen
                 rts

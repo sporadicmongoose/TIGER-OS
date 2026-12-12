@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; rename.asm - Rename Disk (disk > rename on the deskTop; the user,
+; rename.asm - Rename Disk (disk > rename on the deskTop;
 ; 2026-11-01: the OS utilities). A desk accessory kept as a SYSTEM file:
 ; asks for the new name of the disk in the current drive, with the old one
 ; to edit, and writes it into LSN 0 (DD.NAM: OS-9 name, bit 7 on its last
@@ -28,7 +28,7 @@ mod_name        fcs     "Rename Disk"
 
 ; (0.549) "TW" with one byte: nothing of the screen kept for it but its
 ; dialog boxes' own (the whole screen does not fit the save-under area on a
-; 64K CoCo, so the deskTop redrew it when this closed: the user, 2026-11-09)
+; 64K CoCo, so the deskTop redrew it when this closed: 2026-11-09)
                 fcc     "TW"
                 fcb     191,191
                 fdb     0,7

@@ -94,7 +94,7 @@ o_gw_upd          tst     gw_isopen,pcr
 gup_x           andcc   #$FE
 gup_e           rts
 
-; gw_ask (0.026, the user's TODO: "save changes?" on quit, close and
+; gw_ask (0.026, the TODO: "save changes?" on quit, close and
 ; open): if the document has changed since it was opened or last saved,
 ; "Save the changes to NAME?" Yes: saved (an untitled one asks its name);
 ; No: the page on show is left as it is on the disk (a page turned past

@@ -432,7 +432,7 @@ dlg_disk        fcb     SET_DB_POS|2    ; own position, grey shadow
 s_ab1           fcb     BOLDON
                 fcc     "TIGER"
                 fcb     PLAINTEXT
-                fcn     " (GS-09)"      ; (no "Level 1": the user, 2026-11-18)
+                fcn     " (GS-09)"      ; (no "Level 1": 2026-11-18)
 s_ab2           fcn     "TRS-80 Interactive Graphical"
 s_ab3           fcn     "Environment Reimagined"
 s_ab4           fcn     "GEOS 2.0 API Compatible System"

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The deskTop's drive icon, 24x21, drawn in the style of Apple II GEOS's
-(the user, 2026-11-01: the drives should resemble the Apple II ones): a
+(2026-11-01: the drives should resemble the Apple II ones): a
 drive face with a clipped corner, the hub and the door slot. The selected
 form is the shape filled black with the details white. Writes the two
 bitmaps as BitmapUp literal data to apps/desktop/dtdrive.inc."""
@@ -25,7 +25,7 @@ def _outline(c):
 
 def shadow(rows):
     """TIGER's shadow: the shape moved 2 right and 2 down, dithered (0.610;
-    the user, 2026-11-13: "give all the icons a dithered shadow"; the
+    2026-11-13; the
     shapes are a dot smaller to leave it room)"""
     c = [list(r) for r in rows]
     W, H = 24, 21
@@ -50,7 +50,7 @@ def _circle(c, cx, cy, r):
         c[y][x] = "#"
 
 def _disk525():
-    """a 5 1/4" floppy at 1 px (the user, 2026-11-02: the drive icons in the
+    """a 5 1/4" floppy at 1 px (2026-11-02: the drive icons in the
     detailed 1-px style too): label with two lines of writing, the hub
     hole and its ring, the index hole, the head slot below, and the
     write-protect notch in the right edge"""
@@ -113,7 +113,7 @@ def emit(name, rows, comment):
         out.append("                fcb     $%02X,$%02X,$%02X  ; %s" % (*data[i * 3:i * 3 + 3], r))
     return "\n".join(out) + "\n"
 
-# a 3 1/2" drive (DRV_DS80; the user, 2026-11-01: a 3 1/2" floppy for those,
+# a 3 1/2" drive (DRV_DS80; 2026-11-01: a 3 1/2" floppy for those,
 # the 5 1/4" one above for the rest): the same outline and clipped corner,
 # the metal shutter with its window at the top, the label below
 def _disk35():
@@ -139,7 +139,7 @@ def _disk35():
 
 ART35 = _disk35()
 
-# a hard drive (0.546; the user, 2026-11-09: "can you create a HDD icon?"):
+# a hard drive (0.546; 2026-11-09):
 # a flat drive case seen from above and in front, the top's edge, the
 # front panel's slot and vents, and its busy light
 def _hdd():
@@ -164,8 +164,7 @@ def _hdd():
 
 ARTHD = _hdd()
 
-# the floppy disks again, redrawn (TIGER 0.610; the user, 2026-11-13: "can
-# you just make them a 3 1/2 and 5 1/4 floppy disks?"): each its own shape
+# the floppy disks again, redrawn (TIGER 0.610; 2026-11-13): each its own shape
 # (the 5 1/4" square, the 3 1/2" with its clipped corner)
 def _box(c, x0, y0, x1, y1, fill=None):
     for y in range(y0, y1 + 1):

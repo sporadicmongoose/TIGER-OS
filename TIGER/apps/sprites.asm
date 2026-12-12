@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
 ; sprites.asm - "Sprites" (0.541): moving pictures over the screen, kept
-; flicker-free, what they cover kept and put back (the user, 2026-11-09: a
+; flicker-free, what they cover kept and put back (2026-11-09: a
 ; library of its own, beside the UI Library; made from Tora's cat, 0.518).
 ; A separate module: only programs that move things load it.
 ;

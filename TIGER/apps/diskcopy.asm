@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; diskcopy.asm - Disk Copy, the first of TIGER's OS utilities (the user,
+; diskcopy.asm - Disk Copy, the first of TIGER's OS utilities (
 ; 2026-11-01): disk > copy on the deskTop. An application (it needs the
 ; memory: 48 sectors at a time), kept as a SYSTEM file like the control
 ; panels, so it is not in the appls menu.

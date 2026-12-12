@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
-; fontx.asm - fonts in extended RAM, and the window libraries (0.600) (0.598, Kernal 0.952; the user,
-; 2026-11-12: "library windows first"; TODO item B, its first part).
+; fontx.asm - fonts in extended RAM, and the window libraries (0.600) (0.598, Kernal 0.952;
+; 2026-11-12; TODO item B, its first part).
 ;
 ; With a MOOH or a CoCo 3, two 8K blocks of extended RAM are the Font
 ; Library's (fx_init, at start-up, before the disk cache and virtual
@@ -179,8 +179,7 @@ fxu_x           puls    cc,d,x,y,u,pc
 fx_pb           fcb     0
 
 ;----------------------------------------------------------------------
-; The window libraries (0.600; TODO item B; the user, 2026-11-12: "finish
-; the rest of the libraries first"). With extended RAM, two more 8K blocks
+; The window libraries (0.600; TODO item B; 2026-11-12). With extended RAM, two more 8K blocks
 ; hold libraries that only answer calls: File Tools, the I/O, Font and
 ; Sound Libraries in block A, the UI Library in block B (their descriptors'
 ; MD_N: WL_A, WL_B). One runs from the window $6000-$7FFF: the gate (wl_go)

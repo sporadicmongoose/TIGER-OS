@@ -1,6 +1,6 @@
 # Research: geoWrite and Apple II GEOS (2026-11-08)
 
-The user asked for this while testing 0.6: what TIGER's geoWrite needs to know, and which Apple II GEOS calls could be useful. Everything here comes from public sources (listed at the end). No copyrighted code or text is copied.
+Asked for while testing 0.6: what TIGER's geoWrite needs to know, and which Apple II GEOS calls could be useful. Everything here comes from public sources (listed at the end). No copyrighted code or text is copied.
 
 ## 1. The geoWrite document format
 
@@ -91,14 +91,14 @@ Source: https://www.pagetable.com/?p=1436.
 - **Styles:** bold adds 1 dot to a width, outline 3, as the Kernal's GetRealSize; the faces
   themselves are made by the Kernal when it draws, not kept in the font.
 
-**For TigerWRITE (the user, 2026-11-11: with a swap file the cut-down font may not be needed):**
+**For TigerWRITE (2026-11-11: with a swap file the cut-down font may not be needed):**
 the same scheme. The catalogue and the metrics cache in base memory (about 1.2K). The bitmap
 buffer in virtual memory when there is any (a MOOH, a swap file on any drive): room for many
 fonts, the 8-font limit kept so documents behave as on the C64. On a plain 64K machine with no
 swap: a small buffer in base memory and geoWrite's own rule, a size that does not fit is shown
 in the system font. Fonts' cut-down font (0.556) is then not needed here.
 
-### The rest of the series (the user, 2026-11-11: the whole nine-part write-up; behaviour only)
+### The rest of the series (2026-11-11: the whole nine-part write-up; behaviour only)
 
 The parts: 1 overlays (/236), 2 screen recovery (/237), 3 fonts (/238), 4 zero page (/239), 5 copy
 protection (/240), 6 localization (/241), 7 file format and pagination (/242), 8 copy and paste
@@ -155,7 +155,7 @@ protection (/240), 6 localization (/241), 7 file format and pagination (/242), 8
   box will cover (the largest, a 200 x 104 box: 2,600 bytes) and copies it back, through the
   recover vector. TIGER's save-under area already works this way.
 
-### How geoWrite is split into overlays (Steil, part 1; the user found it, 2026-11-08)
+### How geoWrite is split into overlays (Steil, part 1; 2026-11-08)
 
 Source: https://www.pagetable.com/236. Behaviour only; no code is taken from it.
 
@@ -214,7 +214,7 @@ TIGER already does much the same: the GEOS header in the file, VLIR records on R
 
 ## 3. Apple II GEOS calls TIGER does not have
 
-The list comes from the jump tables in cc65's source (zlib licence; the names and addresses come from *The Hitchhiker's Guide to GEOS*), compared with TIGER's jump tables. The one-line descriptions come from cc65's symbol list. Behaviour beyond that has to be checked in the Hitchhiker's Guide or the user's Apple II GEOS reference before anything is built.
+The list comes from the jump tables in cc65's source (zlib licence; the names and addresses come from *The Hitchhiker's Guide to GEOS*), compared with TIGER's jump tables. The one-line descriptions come from cc65's symbol list. Behaviour beyond that has to be checked in the Hitchhiker's Guide or the Apple II GEOS reference before anything is built.
 
 ### Folders (ProDOS)
 

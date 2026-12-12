@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; mpiset.asm - the Multi-Pak panel of System Settings (0.548; the user,
+; mpiset.asm - the Multi-Pak panel of System Settings (0.548;
 ; 2026-11-03: a cartridge whose slot TIGER cannot read is placed by the
 ; user; 2026-11-09: the Multi-Pak's own settings, there only with the
 ; Multi-Pak's file in System). The MOOH answers whichever slot is chosen,

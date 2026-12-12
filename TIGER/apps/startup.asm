@@ -1,8 +1,5 @@
 ;----------------------------------------------------------------------
-; startup.asm - "Start-up" (TIGER 0.675; the user, 2026-11-21: "the startup
-; clock should be pulled from the HD instead of the kernel, k_start should
-; be pulled from the disk once the main kernal is loaded. that's what the
-; SYSTEM folder is for").
+; startup.asm - "Start-up" (TIGER 0.675; 2026-11-21).
 ;
 ; The Kernal starts the machine, opens the boot disk, reads TIGER Prefs and
 ; starts the other drives' drivers (a hard drive then becomes the system
@@ -153,8 +150,7 @@ thl_x           rts
 th_file         fcn     "TIGER Theme"
 
 ;----------------------------------------------------------------------
-; hr_load (0.717; the user, 2026-12-07: "preleminary high-res mouse
-; support"): the Joystick panel's port a hi-res one (inpCfg+13 bit 1): the
+; hr_load (0.717; 2026-12-07): the Joystick panel's port a hi-res one (inpCfg+13 bit 1): the
 ; reader below into a pool page at the top, kept, and msDrvV pointed at
 ; it; the Kernal's m_read then calls it each frame instead of reading the
 ; joystick's zones. Only for those who chose it: no page, no Kernal room.
@@ -281,9 +277,7 @@ th_own          includebin "theme.bin"  ; (tools/mktheme.py: 256 bytes, the
                                         ;   rest after the scripts zero)
 
 ;----------------------------------------------------------------------
-; rg_sync (0.703; the user, 2026-11-13: "TIGER.pref might need to become a
-; registry when a Harddrive is involved. save the TIGER.pref for removable
-; media"): with a system drive that is not a floppy, its registry ("TIGER
+; rg_sync (0.703; 2026-11-13): with a system drive that is not a floppy, its registry ("TIGER
 ; Registry", the I/O Library's IO_R* calls, apps/iolreg.asm) is made if it
 ; has none, and TIGER Prefs' settings, as the Kernal read them, are put in
 ; it by name, so programs and drivers can read them there. Until the
@@ -303,8 +297,8 @@ rgy_x           rts
 
 ;----------------------------------------------------------------------
 ; ks_clock (from kernal/start.asm, 0.518): after a cold start the Clock
-; panel is offered on the empty desk, before the deskTop loads (the user,
-; 2026-11-08: "the only thing on the grey screen"); the CoCo has no clock,
+; panel is offered on the empty desk, before the deskTop loads (
+; 2026-11-08); the CoCo has no clock,
 ; so the time starts from the one last set. The deskTop then does not
 ; offer it again (clkAsked). Not after a warm start. The panel and Swap
 ; Files come from the system drive (a hard drive's, with one).
@@ -336,14 +330,14 @@ kc_p            leax    kc_pats,pcr
                 jsr     k_StartMouseMode
                 andcc   #~CC_I
                 inc     clkAsked
-                tst     as_rt           ; (0.582; the user, 2026-11-11: no
+                tst     as_rt           ; (0.582; 2026-11-11: no
                 bne     kc_c            ;   swap file on a program's own disk,
                                         ;   TigerWRITE's: one on another
                                         ;   drive's disk is used)
                 tst     mmuKind         ; no extended RAM: the boot disk's
                 bne     kc_c            ;   swap file made as big as its
                 lda     #2              ;   kind allows (Swap Files, without
-                leax    kc_swap,pcr     ;   showing itself; the user,
+                leax    kc_swap,pcr     ;   showing itself;
                 bsr     kc_run          ;   2026-11-08)
 kc_c            clr     dataFileName    ; (0.950: no document named at start-
                                         ;   up: a program started by Autostart

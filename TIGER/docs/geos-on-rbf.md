@@ -1,6 +1,6 @@
 # GEOS files on RBF (TIGER native file format)
 
-Settled by the user on 2026-10-30 (Step 19). TIGER disks are OS-9 RBF volumes
+Settled on 2026-10-30 (Step 19). TIGER disks are OS-9 RBF volumes
 (`tools/mkrbf.py`, read back independently by `tools/rbf.py`); this page says
 how a GEOS file - directory entry, header block, VLIR records - lives inside
 one ordinary RBF file, and how GEOS's track/sector numbers map onto RBF.

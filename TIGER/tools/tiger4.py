@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""tiger4.py - TIGER 4, a fixed 4-dot-wide font (the user, 2026-11-11: "an
-original font based on that": Telewriter-64's 64 characters a row on the
+"""tiger4.py - TIGER 4, a fixed 4-dot-wide font (2026-11-11 : Telewriter-64's 64 characters a row on the
 CoCo 2's 256 dots). Drawn for TIGER from nothing: each letter 3 dots wide
 and a gap, capitals 6 rows, small letters 4, two rows below the line.
 Writes fonts/tiger4.txt (tools/mkbsw.py's text format: 8 rows a letter,

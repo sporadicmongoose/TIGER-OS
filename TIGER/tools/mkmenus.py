@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""mkmenus.py - the deskTop's menus (Apple II GEOS's set, the user 2026-11-01:
+"""mkmenus.py - the deskTop's menus (Apple II GEOS's set, 2026-11-01:
 geos appls file folder view disk options; "about piracy" left out), laid out
 from the system font's widths: each pull-down sits under its title and is as
 wide as its widest item. An item's shortcut follows a TAB (the Kernal puts it
@@ -22,7 +22,7 @@ MENUS = [
     ("geos", "\x7f", [("tinfo", "TIGER info", None, "act_about"),
                        ("dinfo", "deskTop info", None, "act_dtinfo"),
                        ("settings", "Settings...", None, "act_settings")]),
-    ("appls", "apps", None),   # "apps" (the user, 2026-11-02; GEOS: appls)        # built at run time from the disk's applications
+    ("appls", "apps", None),   # "apps" (2026-11-02; GEOS: appls)        # built at run time from the disk's applications
     ("file", "file", [("open", "open", "z", "act_open"),
                       ("dup", "duplicate", "h", "act_dup"),
                       ("rename", "rename", "m", "act_rename"),
@@ -42,20 +42,20 @@ MENUS = [
     ("disk", "disk", [("dopen", "open", "o", "act_dopen"),
                       ("dclose", "close", "j", "act_dclose"),
                       ("deject", "eject", "e", "act_eject"),
-                      # (0.575; the user, 2026-11-11) rename, copy, verify and
+                      # (0.575; 2026-11-11) rename, copy, verify and
                       # format: in Disk Utilities, one program
                       ("dutil", "utilities", "d", "act_dutil")]),
-    # (0.555: disk > BOOT gone, the user, 2026-11-09: the C64 and C128
+    # (0.555: disk > BOOT gone, 2026-11-09: the C64 and C128
     # need it, the CoCo does not; options > RESET restarts TIGER)
-    # the deskTop's own options only (the user, 2026-11-01): printer, input,
+    # the deskTop's own options only (2026-11-01): printer, input,
     # clock and the other system choices live in Settings (geos > Settings...)
-    # artifact colors moved to Settings > Display (the user, 2026-11-02)
+    # artifact colors moved to Settings > Display (2026-11-02)
     ("options", "options", [("oreset", "RESET", "r", "act_reset"),
-                            # GEOS 128's options: RESET, then BASIC (the user,
+                            # GEOS 128's options: RESET, then BASIC (
                             # 2026-11-02): a cold start of Color BASIC
                             ("obasic", "BASIC", None, "act_todos")]),
 ]
-# the Trash window's bar (the user, 2026-11-07: docs/boot-and-drivers.md
+# the Trash window's bar (2026-11-07: docs/boot-and-drivers.md
 # section 11): geos apps file trash; the first three shared with app_menu
 TRASH_BAR = ["geos", "appls", "file", "trash"]
 TRASH = ("trash", "trash", [("tputback", "put back", "b", "act_putback"),

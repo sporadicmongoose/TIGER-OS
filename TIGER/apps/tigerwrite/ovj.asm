@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; ovj.asm (TigerWRITE 0.043; the user's list, 2026-11-15, item 7: "Find and
+; ovj.asm (TigerWRITE 0.043; the list, 2026-11-15, item 7: "Find and
 ; Replace"; on DeskMate's model): options > search finds a text from the
 ; cursor on, turning pages, and shows it selected (the cursor after it, so
 ; searching again finds the next); not found: the page and the cursor as

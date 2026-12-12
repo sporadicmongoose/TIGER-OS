@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
 ; fsel.asm - the File Selector ("File Selector"): DBGETFILES in a dialog
-; box, in the manner of Apple II GEOS's (the user, 2026-11-02: it knows
+; box, in the manner of Apple II GEOS's (2026-11-02: it knows
 ; folders). Loaded by the Kernal when a box with DBGETFILES is drawn, let
 ; go when the box closes (kernal/modstub.asm), so it costs no resident RAM.
 ;
@@ -386,7 +386,7 @@ f_read          clr     ui_lst+UL_CNT,pcr
                 clr     ui_lst+UL_TOP,pcr
                 lda     #$FF
                 sta     ui_lst+UL_SEL,pcr
-                jsr     GetCurDir       ; (0.591, the user: in a folder, ".."
+                jsr     GetCurDir       ; (0.591, in a folder, ".."
                 bcs     fr_top          ;   first, to go up; at the top, the
                 pshs    y               ;   other drives, to go to them)
                 cmpd    ,s++

@@ -1,6 +1,5 @@
 ;----------------------------------------------------------------------
-; sayplay.asm - "Say & Play" (0.599; the user, 2026-11-12: "a simple
-; say/music accessory for the speech sound pak"): a desk accessory for
+; sayplay.asm - "Say & Play" (0.599; 2026-11-12): a desk accessory for
 ; the sound manager, the Sound Library (include/soundlib.inc; 0.605: on
 ; any sound device). Type a line and Say it (or press RETURN; a device that
 ; cannot speak says nothing); click the keys to play notes; Tune plays the
@@ -186,8 +185,7 @@ txt             fcc     "Hello from TIGER. Type here, then press ENTER."
                 zmb     TXMAX+1+txt-*
 
 ;----------------------------------------------------------------------
-; the text: typed, wrapped over three lines (0.612; the user, 2026-11-13:
-; "a sentence or two"). ENTER says it, LEFT (or SHIFT-LEFT) takes the last
+; the text: typed, wrapped over three lines (0.612; 2026-11-13). ENTER says it, LEFT (or SHIFT-LEFT) takes the last
 ; character back, CLEAR empties it.
 ;----------------------------------------------------------------------
 ed_key          lda     keyData

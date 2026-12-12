@@ -1,5 +1,5 @@
 # speech/rules.txt - TIGER's spelling-to-sound rules for English (0.612),
-# written for TIGER (the user, 2026-11-13: formant synthesis; nothing from
+# written for TIGER (2026-11-13: formant synthesis; nothing from
 # any commercial speech program or the SP0256's ROM). tools/mkspeech.py
 # packs them for the Speech Library (apps/speech.asm).
 #

@@ -1,8 +1,6 @@
 ;----------------------------------------------------------------------
 ; programs.asm - "Programs" (TIGER 0.685): the launcher, the start menu
-; (the user, 2026-11-21: "DT_APPL_MAX = 8 is limiting the amount of
-; programs ... replaced with a more robust system like how windows's start
-; menu or KDE does it ... so it can handle as many as the system allows";
+; (2026-11-21;
 ; "this needs to be done anyways as the apps menu was a precursor to the
 ; start menu").
 ;

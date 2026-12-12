@@ -1,7 +1,5 @@
 ;----------------------------------------------------------------------
-; sdc.asm - the CoCo SDC driver (0.616; the user, 2026-11-14: "work on the
-; cocoSDC support first as that's been people was asking for. this will
-; let them add their own virtual HDDs as well like with becker"). A driver
+; sdc.asm - the CoCo SDC driver (0.616; 2026-11-14). A driver
 ; file in System ("SDC", kind 5), loaded at start-up by apps/drivers.asm
 ; for the drives whose kind is SDC: an OS-9 module, position-independent
 ; (tools/piccheck.py checks it).
@@ -12,7 +10,7 @@
 ; SDC's drive 0 boots and runs as it does from a real drive. This driver
 ; is its other side, the command mode, which reads and writes an image's
 ; sectors by their number, so an image of any size (to 16MB, TIGER's
-; LSNs) is a drive, a hard drive of the user's own:
+; LSNs) is a drive, a hard drive of the own:
 ;   $FF40 the latch: $43 enters command mode, any other value leaves it
 ;         (the floppy side's DSKREG then: the floppy driver's value is put
 ;         back, dskReg, so a floppy on the same cartridge goes on as it was)
@@ -30,7 +28,7 @@
 ; a second is its drive 0 (TIGER started from somewhere else). The SDC is
 ; the disk cartridge: with a Multi-Pak, the slot selected at start-up
 ; (SCS). (0.670) Or another slot: on a Dragon the SDC sits in a Multi-Pak
-; beside DragonDOS's controller (the user, 2026-11-18: the Dragon's hard
+; beside DragonDOS's controller (2026-11-18: the Dragon's hard
 ; drive, "why not both"), whose slot is the one selected; the SDC's slot is
 ; found at start-up (the other slots first, as the IDE driver finds its
 ; own) and SCS switched to it for each sector and back after.
@@ -60,7 +58,7 @@ ST_READY        equ     $02
 ST_FAIL         equ     $80
 SDC_TMO         equ     4               ; x 65,536 rounds (~1 s each)
 
-        ifdef   SDCBOOT                 ; (0.694; the user, 2026-11-22: the
+        ifdef   SDCBOOT                 ; (0.694; 2026-11-22: the
                 org     DRV_AREA        ;   hard drive image bootable from the
 dv_head         DRV_HEAD                ;   SDC) the boot driver: drive A the
                 fcb     0               ;   SDC's drive 0, the image TIGER
@@ -314,7 +312,7 @@ sdc_off0        pshs    a
                 sta     SDC_LATCH
                 puls    a,pc
 
-; sdc_wait (0.717; the user, 2026-12-07: SDC testers saw parts of the
+; sdc_wait (0.717; 2026-12-07: SDC testers saw parts of the
 ; screen load wrongly): the SDC's guide asks for 20 us after a command is
 ; written before any of its registers is touched; a status read sooner
 ; can show the last command's READY, and the sector was read before the

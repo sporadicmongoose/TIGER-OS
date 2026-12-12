@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; drvif.inc - a disk driver's interface (0.543; the user, 2026-11-09: the
+; drvif.inc - a disk driver's interface (0.543; 2026-11-09: the
 ; drivers out of the Kernal, in System/Drivers, loaded as needed).
 ;
 ; A driver is assembled at DRV_AREA (the Kernal's end, build/coco2/

@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
 ; panel.inc - a settings panel drawn from a settings table (docs/drivers.md
-; section 2; the user, 2026-11-02: the panels show only what the loaded
+; section 2; 2026-11-02: the panels show only what the loaded
 ; driver offers). Since 0.541 the Panels module's engine (apps/panels.asm),
 ; shared by Display, Keyboard Mouse and Joystick, which keep only their
 ; tables (include/panels.inc). In the Clock panel's style.
@@ -107,7 +107,7 @@ pd_s            tst     ,x              ; a setting
                 beq     pd_sh
                 lbsr    e_body          ; (past it)
                 bra     pd_s
-pd_sh           lbsr    e_size          ; (the user, 2026-11-03: settings that
+pd_sh           lbsr    e_size          ; (2026-11-03: settings that
                 adda    pn_y,pcr        ;   would pass the buttons go on
                 bcs     pd_pg           ;   another page, "< 1/2 >" turns
                 cmpa    #BY-4           ;   them)
@@ -215,7 +215,7 @@ pdc_r           tst     ,x+
 pd_x            lda     pn_cp,pcr       ; the pages
                 inca
                 sta     pn_np,pcr
-                cmpa    #1              ; (0.625; the user, 2026-11-14: pages
+                cmpa    #1              ; (0.625; 2026-11-14: pages
                 beq     pd_1            ;   as tabs, as OS/2's notebooks: the
                 tst     pn_tb,pcr       ;   first time there are two or more,
                 bne     pd_1            ;   laid out again under a row of
@@ -408,7 +408,7 @@ tl_l            lda     pn_c,pcr        ; its x: TX + 18 c
                 sta     pn_y,pcr
                 rts
 
-; (0.653; the user, 2026-11-15: the wallpapers' list ran over the buttons,
+; (0.653; 2026-11-15: the wallpapers' list ran over the buttons,
 ; and no sample) X -> a picture setting past its label: its file prefix,
 ; count, names. The picture (64 x 48, BitmapUp's form, from byte 6144 of
 ; "prefix n": art/wallpapers.py) in a frame, < and > beside it, the name
@@ -762,7 +762,7 @@ ky_box
 kb_x            rts
 
 ; h_redo: A = a setting: only its own buttons, frames or boxes drawn again
-; (the user, 2026-11-02: a click redrew the whole panel)
+; (2026-11-02: a click redrew the whole panel)
 h_redo          sta     pn_t,pcr
                 clr     pn_j,pcr
 hr_l            lda     pn_j,pcr

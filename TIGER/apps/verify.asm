@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
 ; verify.asm - Verify Disk (disk > verify on the deskTop; GEOS calls it
-; validate; the user, 2026-11-01: the OS utilities). A desk accessory
+; validate; 2026-11-01: the OS utilities). A desk accessory
 ; kept as a SYSTEM file.
 ;
 ; Builds the allocation map the disk should have, from what is on it:
@@ -49,7 +49,7 @@ mod_name        fcs     "Verify Disk"
 ;----------------------------------------------------------------------
 ; (0.549) "TW" with one byte: nothing of the screen kept for it but its
 ; dialog boxes' own (the whole screen does not fit the save-under area on a
-; 64K CoCo, so the deskTop redrew it when this closed: the user, 2026-11-09)
+; 64K CoCo, so the deskTop redrew it when this closed: 2026-11-09)
                 fcc     "TW"
                 fcb     191,191
                 fdb     0,7

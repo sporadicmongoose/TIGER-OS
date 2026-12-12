@@ -8,14 +8,14 @@
                 include "dtdrive.inc"
                 include "dtclock.inc"
 
-; Patterns: black and white first (the user, 2026-10-31: 2-colour PMODE 4 is
+; Patterns: black and white first (2026-10-31: 2-colour PMODE 4 is
 ; the default; artifact colour is an option). GEOS pattern numbers.
 DT_PAT_DESK     equ     2               ; desk: GEOS's 50% grey (crisp in black and white;
                                         ;   composite turns it to colour: dt_pat_desk)
 DT_PAT_SEL      equ     1               ; selected drive frame, logo: black
 DT_PAT_OWN      equ     $80             ; the deskTop's 2x2 grey (kept for an
                                         ;   artifact-colour option; looked like
-                                        ;   160x192 to the user, 2026-11-01)
+                                        ;   160x192 to 2026-11-01)
 DT_PAT_TITLE    equ     9               ; window title bar: horizontal stripes
 DT_PAT_BAR      equ     2               ; capacity bar, used part
 
@@ -108,7 +108,7 @@ dt_dkptr        fdb     0               ; GetPtrCurDkNm's answer
 
 ; The module's entry (module header in apps/desktop.asm): draw the
 ; deskTop, make it the back screen too, then run (app_start).
-; The deskTop is drawn out of sight (the user, 2026-11-01: the half-drawn
+; The deskTop is drawn out of sight (2026-11-01: the half-drawn
 ; screen showed during start-up, the menu missing): what is on the screen
 ; is copied to the background buffer and shown from there while the
 ; deskTop draws to the screen alone; app_start shows the screen once the
@@ -121,7 +121,7 @@ dt_entry        lda     DTK_V           ; (0.638) a fresh start: no folder
                 sta     FM_H            ; (0.640) no File Manager yet
                 clr     DT_WOPEN        ; (0.652) and no window: a bare desk
                 sta     DT_CURDRV       ; (0.720) and the system drive
-de_k            lda     DT_WOPEN        ;   (the user, 2026-11-15); after a
+de_k            lda     DT_WOPEN        ;   (2026-11-15); after a
                 sta     dt_win_open,pcr ;   program, as it was
                 lda     DT_CURDRV       ; (0.720) the drive it was on (a tester:
                 cmpa    numDrives       ;   a program opened from drive B came
@@ -174,20 +174,20 @@ de_d3           lda     dt_cur_drive,pcr ; its drive again (an application may
                 lbsr    dt_load_files
                 bra     de_dr
 de_ns           lbsr    dt_sysapps      ; (0.659) no window: the menus anyway
-de_dr           inc     dt_nodesk,pcr   ; (0.657; the user, 2026-11-17: at
+de_dr           inc     dt_nodesk,pcr   ; (0.657; 2026-11-17: at
                 lbsr    dt_draw_all     ;   start-up the desk, a wallpaper read
                                         ;   from the disk, was drawn twice)
                 lbsr    dt_menu_on
                 lbra    app_start
 
 ; The whole screen again, menu bar included (the artifact colour choice
-; redrew the desk without the bar: the user, 2026-11-01). It is also the
+; redrew the desk without the bar: 2026-11-01). It is also the
 ; deskTop's recoverVector (0.525): what the save-under area could not
 ; keep, the deskTop draws again
 dt_redraw_all   lbsr    dt_draw_all
                 jmp     ReDoMenu
 
-; Lay out what depends on the system font's widths (the user, 2026-11-01:
+; Lay out what depends on the system font's widths (2026-11-01:
 ; the 2-pixel font is about a quarter wider): the menu bar is as wide as its
 ; titles (the Kernal gives each 4 + width + 3 pixels), and the clock box
 ; takes the rest of the top line
@@ -577,13 +577,13 @@ dt_cat          lda     ,y+
                 leax    -1,x
                 rts
 
-; The folders (the user, 2026-11-01: RBF directories, as Apple II GEOS's
+; The folders (2026-11-01: RBF directories, as Apple II GEOS's
 ; folders): the Kernal keeps each drive's current directory (SetCurDir);
 ; the deskTop keeps the names on the way down, for the title
 DT_PMAX         equ     8
 ; (0.638) the folders' count, drive and folder are kept out of the module,
 ; beside their names (DT_PATH): the deskTop read again after a program
-; started in a folder knows where it was (the user, 2026-11-15: "/USER" over
+; started in a folder knows where it was (2026-11-15 over
 ; the applications' icons). DTK_V not valid: a fresh start, none known.
 
 ; dt_path_push: X = a name (16): one folder deeper
@@ -856,7 +856,7 @@ dsw_loop        lda     ,x+
                 bra     dsw_loop
 dsw_x           puls    d,pc
 
-; The drive column (the user, 2026-11-01: the old one wasted space): only the
+; The drive column (2026-11-01: the old one wasted space): only the
 ; configured drives (dt_ndrives; Settings will set it), 32 px a drive: the
 ; icon with the drive letter inside, one plain line under it - the disk's
 ; name, or "Drive X" while no disk is known - centred, and in reverse for
@@ -881,7 +881,7 @@ ddr_each        lda     dt_drv_ix,pcr
                 cmpa    dt_ndrives,pcr
                 lbhs    ddr_x
                 leax    dt_ic_drive,pcr ; 5 1/4", or 3 1/2" (DRV_35IN)
-                ldy     #driveType      ;   (the user, 2026-11-01: an icon
+                ldy     #driveType      ;   (2026-11-01: an icon
                 ldb     a,y             ;   for each kind of drive)
                 bitb    #DRV_35IN
                 beq     ddr_h
@@ -936,7 +936,7 @@ ddr_cut         clr     ,-y             ; too wide: cut, with "..." (0.527)
                 clr     ,y
                 bra     ddr_dn          ; (0.554: a name cut with "..." went
                                         ;   on into "Drive X": the hard
-                                        ;   drive's "HARD DISK", the user)
+                                        ;   drive's "HARD DISK")
 ddr_nd          leax    s_dt_drv,pcr    ; no disk known: "Drive X"
                 leay    dt_name_buf,pcr
 ddr_cp          lda     ,x+
@@ -1097,7 +1097,7 @@ dt_frame_box
 ; Select drive A (A=0), B (A=1), C (A=2), D (A=3)
 dt_select_drive
                 cmpa    dt_cur_drive,pcr ; another drive: is there a disk in
-                beq     dtd_chk         ;   it? (the user, 2026-11-02: an
+                beq     dtd_chk         ;   it? (2026-11-02: an
                 pshs    a               ;   empty drive B froze TIGER)
                 adda    #8
                 jsr     SetDevice
@@ -1197,7 +1197,7 @@ s_dt_rsacc      fcn     "RS-DOS Disk"
 
 ; dt_tbmp: a 24 x 21 desk icon (r0: its BitmapUp form, $80+63 then the rows;
 ; r1L byte column, r1H top) drawn TRANSPARENT, as GEOS shows icons on the
-; desk (the user, 2026-11-02): on each row only the span from its first
+; desk (2026-11-02): on each row only the span from its first
 ; black pixel to its last is the icon's; the desk's pattern stays round it.
 ; White inside the shape stays white (the drawing's own). Both screens.
 dt_tbmp         pshs    u
@@ -1340,7 +1340,7 @@ dt_load_files   jsr     OpenDisk
                 jsr     SwapScan        ; its swap file, if a new disk
 dlf_ns          lbsr    dt_keep_name    ; (each drive's label: its own disk)
                 lda     DT_PATHD ; the first time: the Kernal opened
-                inca                    ;   the user's home, USER (the user,
+                inca                    ;   the home, USER (
                 bne     dlf_pd          ;   2026-11-03): its name the path's
                 jsr     GetCurDir
                 pshs    y
@@ -1369,7 +1369,7 @@ dlf_pk          jsr     GetCurDir       ; (0.638) the folder the names are
                 std     DT_PATHC        ;   for
                 tst     dt_loaded,pcr   ; the deskTop started again with the
                 beq     dlf_read        ;   list it had (it stays in memory,
-                jsr     DiskStamp       ;   the user, 2026-11-01): nothing
+                jsr     DiskStamp       ;   2026-11-01): nothing
                 cmpd    dt_stamp,pcr    ;   written since and the same disk
                 bne     dlf_read        ;   in the same drive: keep it
                 lda     dt_cur_drive,pcr
@@ -1503,7 +1503,7 @@ dt_blank        pshs    b
                 sta     b,x
                 puls    b,pc
 
-; dt_rows (0.572; the user, 2026-11-11: a few files at a time, as GEOS's
+; dt_rows (0.572; 2026-11-11: a few files at a time, as GEOS's
 ; deskTop reads a disk, on every machine): the two rows on show are in the
 ; 16 places kept (file v of the view in place v & 15, a row of four tagged
 ; with its number in dt_rtag); a row that is not is read now, its files
@@ -1676,7 +1676,7 @@ dgi_cp          lda     ,x+
                 sta     b,x
 dgi_x           puls    b,pc
 
-; Drag and drop (the user, 2026-11-01), as GEOS's deskTop: a press on a
+; Drag and drop (2026-11-01), as GEOS's deskTop: a press on a
 ; file's icon arms a drag (dt_drag_arm); once the pointer has moved 3
 ; pixels with the button held, a copy of the icon follows it as sprite 1
 ; (DrawSprite / PosSprite / EnablSprite: the Kernal draws it in software,
@@ -2037,7 +2037,7 @@ dt_wp           fdb     0
 ; The icon, and its name in a box under it. A selected file shows as Apple
 ; II GEOS shows it: the icon inverted and the name reversed (the bold name
 ; and dashed outline changed the label's width, and in the 2-pixel font a
-; bold name ran into its neighbours: the user, 2026-11-01). A selection
+; bold name ran into its neighbours: 2026-11-01). A selection
 ; update (dt_dmode) redraws the same: icon and box are the same size either
 ; way, so the old state is covered exactly.
 dt_ic_ok        stx     <r0
@@ -2111,7 +2111,7 @@ dt_dg_done      rts
 app_start
                 ; The colour question: in color mode only (Display), once
                 ; after every power-up or reset, when the phase changes
-                ; (the user, 2026-11-02); black and white asks nothing.
+                ; (2026-11-02); black and white asks nothing.
 
                 leax    dt_redraw_all,pcr ; what a closing box or accessory
                 stx     recoverVector   ;   could not keep (0.525)
@@ -2136,7 +2136,7 @@ app_start
                                         ;   the copy: dt_entry)
                 tst     <DT_HOWSTART    ; a cold start: the Clock panel offered
                 bne     as_ml           ;   once, from the time last set (the
-                tst     clkAsked        ;   CoCo has no clock: the user,
+                tst     clkAsked        ;   CoCo has no clock:
                 bne     as_ml           ;   2026-11-07)
                 inc     clkAsked
                 lda     #1
@@ -2333,7 +2333,7 @@ s_dt_drvd_l2    fcn     "D"
 s_dt_drva       fcn     "Drive A"
 s_dt_drvb       fcn     "Drive B"
 ; Each drive's disk name as last read (empty: none read, or no disk), for
-; its label (the user, 2026-11-01: drive A showed drive B's disk's name)
+; its label (2026-11-01: drive A showed drive B's disk's name)
 dt_dnames       zmb     4*17
 
 ; dt_keep_name: after OpenDisk (carry: no disk), the current drive's name
@@ -2361,17 +2361,15 @@ dkn_e           clr     ,y
 dkn_x           rts
 
 ;----------------------------------------------------------------------
-; Wallpapers (0.646; the user, 2026-11-15: "add a Background option to the
-; screen settings ... full screen wallpapers in pmode 4 artifact colors",
+; Wallpapers (0.646; 2026-11-15,
 ; the tiles kept): Settings > Display's Wallpaper (vidCfg+5: 0 none, 1-4)
 ; (1-5) is "Wallpaper n" in System, a raw 256 x 192 screen (6144 bytes, 8 rows a
 ; sector; art/wallpapers.py). dt_drect fills the desk's area r2-r4 with its
 ; tiles, then the picture's rows and columns of that area over them, read a
 ; sector at a time into diskBlkBuf from the disk (no memory kept: on a 64K
-; machine the deskTop is all that runs; the user: "on a 64k the redraw
-; window still is the same since its only keeping one thing running").
+; machine the deskTop is all that runs).
 ;----------------------------------------------------------------------
-dt_drect        lda     vidCfg+5        ; (0.657; the user, 2026-11-17: the
+dt_drect        lda     vidCfg+5        ; (0.657; 2026-11-17: the
                 beq     dtdr_r           ;   desk's pattern flashed before the
                 cmpa    #8              ;   wallpaper) a wallpaper: painted
                 bhi     dtdr_r           ;   straight away; the pattern only if
@@ -2392,11 +2390,11 @@ dtdr_x           rts
 ; A = pattern: a GEOS pattern number, or DT_PAT_DESK for the deskTop's own
 ; grey. GEOS's 50% grey (pattern 2) alternates single pixels, which a
 ; composite CoCo 2 turns into orange and blue artifact colour; 2x2 blocks
-; are too wide for that, so the grey stays grey (the user, 2026-11-01).
+; are too wide for that, so the grey stays grey (2026-11-01).
 dt_setpat       cmpa    #DT_PAT_DESK    ; the desk: the background chosen in
-                bne     dsp_n           ;   Display (the user, 2026-11-02:
+                bne     dsp_n           ;   Display (2026-11-02:
                 pshs    x               ;   tiles that wrap endlessly; artifact
-                leax    dt_bg_bw,pcr    ;   colour gone, the user 2026-11-07)
+                leax    dt_bg_bw,pcr    ;   colour gone, 2026-11-07)
                 ldb     vidCfg+2
                 cmpb    #8
                 blo     dsp_i
@@ -2417,7 +2415,7 @@ dt_pat_desk     fcb     $CC,$CC,$33,$33,$CC,$CC,$33,$33
 
 
 ;----------------------------------------------------------------------
-; The clock (the user, 2026-11-01): GEOS's 40-column deskTop shows the date
+; The clock (2026-11-01): GEOS's 40-column deskTop shows the date
 ; and time; at 256 wide the menu bar leaves the clock box 41 pixels, so it
 ; shows the time ("6:20 PM") and a click on it shows the full date and time.
 ; The Kernal counts the time (year...seconds, geosvars); appMain redraws it
@@ -2434,7 +2432,7 @@ dtk_0           lbsr    dt_drag_tick
                 ldb     vidCfg          ;   the wallpaper changed (Display):
                 cmpd    dt_vseen,pcr    ;   all drawn again, unless already
                 bne     dtk_vr          ;   drawn since (dt_draw_all notes
-                ldd     vidCfg+2        ;   what it drew: 0.673, the user,
+                ldd     vidCfg+2        ;   what it drew: 0.673,
                 cmpd    dt_vseen+2,pcr  ;   2026-11-21: a second redraw after
                 bne     dtk_vr          ;   the panel closed)
                 ldd     vidCfg+4
@@ -2477,7 +2475,7 @@ dtk_d
                 lbra    dt_clock_draw
 dtk_x           rts
 
-dt_clock_draw   lda     minutes         ; (0.580; the user, 2026-11-11: the
+dt_clock_draw   lda     minutes         ; (0.580; 2026-11-11: the
                 sta     dt_last_min,pcr ;   clock's drawing in the UI Library,
                 ldd     dt_clk_l,pcr    ;   for every program's menu bar)
                 UI      UI_CLOCK
@@ -2559,13 +2557,12 @@ dt_abs          pshs    x
 s_dt_trash      fcn     "Trash"
 s_dt_printer    fcn     "Printer"
 
-; The menus: Apple II GEOS's set (the user, 2026-11-01), generated by
+; The menus: Apple II GEOS's set (2026-11-01), generated by
 ; tools/mkmenus.py with their CLEAR+key shortcuts (dt_keys)
                 include "dtmenus.inc"
                 include "trash.asm"
 
-; (0.659; the user, 2026-11-17: "if a HDD is present, the apps menu should
-; always show the apps list from it even if not selected") with no window
+; (0.659; 2026-11-17) with no window
 ; open the appls and geos menus are made from the system drive: read from
 ; it the first time (dtApA 0), from the names kept after that
 dt_sysapps      lda     sysDrv
@@ -2599,7 +2596,7 @@ dt_mk_appls     lbsr    dt_mk_das       ; (and the desk accessories)
 dma_sc          stx     dt_apbuf,pcr
                 tst     dt_cm,pcr       ; (0.558: kept: drive A's as they were)
                 bne     dma_a
-                lda     #APPLICATION    ; (the user, 2026-11-03: programs live
+                lda     #APPLICATION    ; (2026-11-03: programs live
                 ldb     #DT_APPL_MAX+1  ;   in Applications and System:
                 lbsr    dt_ftypes       ;   FindFTypes looks there too)
                 lbsr    dt_apda         ; (and Applications' accessories)
@@ -2688,9 +2685,9 @@ dml_add         ldb     dt_napp,pcr
                 leax    d,x
                 tfr     y,d
                 lda     dml_dv,pcr      ; (0.659) not the system drive's: the
-                cmpa    sysDrv          ;   item reads "A: name" (the user,
-                beq     dml_t           ;   2026-11-17: "an indicator of which
-                pshs    x,y             ;   drive letter it's stored on")
+                cmpa    sysDrv          ;   item reads "A: name" (
+                beq     dml_t           ;   2026-11-17)
+                pshs    x,y
                 ldb     dt_napp,pcr
                 lda     #20
                 mul
@@ -2728,7 +2725,7 @@ dt_apnm2        zmb     (DT_APPL_MAX+1)*17
 
 ; the desk accessories kept in the Applications folders (the top's and
 ; USER's) after the applications in DT_APNM: the apps menu shows what
-; Applications holds (the user, 2026-11-08); the geos menu still lists
+; Applications holds (2026-11-08); the geos menu still lists
 ; every accessory, as GEOS does
 dt_apda         jsr     GetCurDir
                 bcs     dpa_r
@@ -2968,17 +2965,17 @@ dt_appl_dv      zmb     DT_APPL_MAX-1
 dt_aptx         zmb     (DT_APPL_MAX-1)*20 ; (0.659) "A: name" items' texts
 
 ; items still to come: say so
-; geos > Settings...: the Drives control panel for now (the user,
+; geos > Settings...: the Drives control panel for now (
 ; 2026-11-01: the drive setup first, the full Settings later). A desk
 ; accessory kept as a SYSTEM file, so it is not in the accessory list.
-; geos > Settings...: the System Settings box (the user, 2026-11-02: one
+; geos > Settings...: the System Settings box (2026-11-02: one
 ; place for the settings panels), an icon for each panel; the one chosen
 ; is run after the box closes (each a desk accessory kept as a SYSTEM file)
 act_settings    jsr     GotoFirstMenu   ; (Settings: a SYSTEM accessory since
                 leax    s_dt_settings,pcr ; 0.6, the deskTop split; the panel
                 lbra    dt_run_acc      ;   chosen is run after it)
 s_dt_settings   fcn     "Settings"
-; disk > utilities (0.575; the user, 2026-11-11: the disk menu's tools in
+; disk > utilities (0.575; 2026-11-11: the disk menu's tools in
 ; one program): Disk Utilities, a SYSTEM accessory as Settings; the tool
 ; chosen in it is run after it (dt_run_acc)
 act_dutil       leax    s_dt_du,pcr
@@ -3152,7 +3149,7 @@ s_fmmod         fcn     "File Manager"
 
 ; file > info: the selected file's name, type and class (its header)
 ; file > info: the File Info panel (a desk accessory kept as a SYSTEM file;
-; the user, 2026-11-02: RBF's attributes, owner and dates shown), told the
+; 2026-11-02: RBF's attributes, owner and dates shown), told the
 ; file's name in utilName
 act_info        jsr     GotoFirstMenu
                 lda     dt_selected,pcr
@@ -3233,7 +3230,7 @@ s_files_sfx     fcn     " files"
 s_file_sfx      fcn     " file"
 dt_fz           fcb     0
 
-; The view (0.551; the user, 2026-11-09): view > by icon (the folder's
+; The view (0.551; 2026-11-09): view > by icon (the folder's
 ; own order), by size (largest first), by type, by date (newest first), by
 ; name, and only the applications or only the desk accessories. DT_ORD
 ; holds the files shown, in order (dt_vn of them); dt_slot_fidx goes
@@ -3335,7 +3332,7 @@ act_selnone     jsr     GotoFirstMenu
 act_reset       jsr     GotoFirstMenu
                 jmp     JT_WARM         ; the Kernal's fixed warm-start entry ($9803)
 
-; options > BASIC (the user, 2026-11-02: as GEOS 128's, after RESET):
+; options > BASIC (2026-11-02: as GEOS 128's, after RESET):
 ; asked first; then nothing left running on the disks (TIGER's cache only
 ; ever holds what is already on the disk), drive motors off, and a cold
 ; start of Color BASIC / RS-DOS from the ROMs
@@ -3489,7 +3486,7 @@ ak_go           ldd     1,x             ; an offset in this module
                 jmp     ,x
 ak_x            rts
 
-; Apple II GEOS's deskTop keys (the user, 2026-11-01): A-D a drive, LEFT /
+; Apple II GEOS's deskTop keys (2026-11-01): A-D a drive, LEFT /
 ; RIGHT the previous / next page, 1-9 that page, UP the folder above
 ak_plain        cmpa    #'a
                 blo     ak_p1

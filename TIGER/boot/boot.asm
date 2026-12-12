@@ -161,7 +161,7 @@ dcount          deca
                 ldd     d_load,pcr
                 std     v_dest,pcr
                 lbsr    ldfile
-                tst     d_dname,pcr     ; (0.718; the user, 2026-12-07: the
+                tst     d_dname,pcr     ; (0.718; 2026-12-07: the
                 lbeq    loaded         ;   drivers out of the Kernal) the boot
                 ldd     v_root,pcr      ;   driver, a file of its own in
                 std     v_lsn,pcr       ;   System/Drivers (a launch disk:
@@ -472,7 +472,7 @@ f_name          fcn     ".KERNAL"        ; (hidden: a dot name; 0.718: the
 
         ifdef   SDCBOOT
 ;----------------------------------------------------------------------
-; sb_rd (0.694; the user, 2026-11-22: the hard drive image bootable from
+; sb_rd (0.694; 2026-11-22: the hard drive image bootable from
 ; the CoCo SDC): the sector at v_lsn of the SDC's drive 0 into v_buf, by
 ; its number (the SDC's command mode, drivers/sdc.asm), so the image can
 ; be any size and laid out as a hard drive. SDC-DOS's DOS read this track
@@ -539,7 +539,7 @@ sbi_ok          andcc   #~CC_C
 
         ifdef   DRAGON
 ;----------------------------------------------------------------------
-; fd_rd (0.669; the user, 2026-11-18: "preliminary Dragon 64 support"): the
+; fd_rd (0.669; 2026-11-18): the
 ; Dragon has no DSKCON, so the loader reads DragonDOS's WD2797 itself:
 ; drive 0, v_trk, v_sec into v_buf. Each byte waited for by SYNC on the
 ; cartridge line (DRQ, PIA1 CB1), the command's end by NMI (INTRQ, the

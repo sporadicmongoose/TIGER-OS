@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; twsel.asm (TigerWRITE 0.034; the user's list, 2026-11-15, item 3):
+; twsel.asm (TigerWRITE 0.034; the list, 2026-11-15, item 3):
 ; selection, cut, copy and paste.
 ;
 ; A selection is made by dragging in the text (pressed at one place, let

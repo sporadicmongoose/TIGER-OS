@@ -115,7 +115,7 @@ rstub_len       equ     *-rstub
                 endc
 
 ;----------------------------------------------------------------------
-; mooh_init: a MOOH memory cartridge (the user, 2026-11-02; registers from
+; mooh_init: a MOOH memory cartridge (2026-11-02; registers from
 ; XRoar's mooh.c) gives virtual memory 62 blocks of 8K (moohN; 0 without
 ; one). Found by writing a task register and reading it back (nothing
 ; answers there on a plain CoCo 2). With its MMU on, $E000-$FEFF is always

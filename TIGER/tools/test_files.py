@@ -51,7 +51,7 @@ for _i, _n in enumerate(_tn):              # TIGER's own calls, at TIGER_JT
 
 IMAGE = open(os.path.join(BUILD, "kernal720.img"), "rb").read()
 PRISTINE = open(os.path.join(BUILD, "tiger.dsk"), "rb").read()
-PRISTINE = PRISTINE[len(PRISTINE) % 256:]   # (its JVC header off)   # (0.678: the 720K disk, 80 tracks, two sides: the user, 2026-11-21: "the test disk is internal")
+PRISTINE = PRISTINE[len(PRISTINE) % 256:]   # (its JVC header off)   # (0.678: the 720K disk, 80 tracks, two sides: 2026-11-21)
 
 fails = []
 

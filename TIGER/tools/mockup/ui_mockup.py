@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """TIGER's new look for 256x192: a mockup (4 screens). Every popup is
 measured against the 3K save-under area."""
-import re, sys
+import os, re, sys
 from PIL import Image, ImageDraw
 
-ROOT = "/home/claude/tiger-os/TIGER"
+ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..")
 OUT = sys.argv[1]
 BG, FG = (255, 255, 240), (0, 0, 0)
 

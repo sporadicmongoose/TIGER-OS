@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
 ; trash.asm - the Trash accessory: Put Back and Empty Trash for the deskTop
-; (the user, 2026-11-07; docs/boot-and-drivers.md section 10). A desk
+; (2026-11-07; docs/boot-and-drivers.md section 10). A desk
 ; accessory kept as a SYSTEM file (the deskTop split). The deskTop tells it
 ; what to do in utilCmd (1 Put Back, 2 Empty Trash), the file in utilName,
 ; and where the disk's /.Trash is in trashLsn.
@@ -43,7 +43,7 @@ mod_name        fcs     "Trash"
 
 ; (0.549) "TW" with one byte: nothing of the screen kept for it but its
 ; dialog boxes' own (the whole screen does not fit the save-under area on a
-; 64K CoCo, so the deskTop redrew it when this closed: the user, 2026-11-09)
+; 64K CoCo, so the deskTop redrew it when this closed: 2026-11-09)
                 fcc     "TW"
                 fcb     191,191
                 fdb     0,7

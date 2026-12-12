@@ -183,7 +183,7 @@ db_ttl          stx     db_ptr
                 jsr     k_TitleBar
                 lbra    db_loop
 db_put          stx     db_ptr          ; (wrapped at the box's edge, the
-                ldd     <r11            ;   next lines indented 8: the user,
+                ldd     <r11            ;   next lines indented 8:
                 addd    #8              ;   2026-11-03)
                 std     <r12
                 ldd     db_right
@@ -353,7 +353,7 @@ dbl_n           incb
                 bra     dbl_l
 dbl_x           rts
 
-; Keys in a dialog box (the user, 2026-11-01: GEOS's and Apple II GEOS's
+; Keys in a dialog box (2026-11-01: GEOS's and Apple II GEOS's
 ; keyboard controls). RETURN = OK or Open (GEOS; Apple II GEOS); BREAK or
 ; ESC = Cancel or No (Apple II GEOS's esc); Y, N, O, C, D = Yes, No, Open,
 ; Cancel, Disk (Wheels' letters). RETURN never answers Yes: a Yes is
@@ -492,7 +492,7 @@ db_sx           tst     db_scl
                 tfr     a,b
 dsx_x           rts
 
-; db_place (0.532; the user, 2026-11-08: button placement is the UI's,
+; db_place (0.532; 2026-11-08: button placement is the UI's,
 ; for 256 x 192): B = a system button's column as the program gave it ->
 ; its column in the box. By where the program meant it (its centre in
 ; the left, middle or right third of the box it was laid out for, GEOS's

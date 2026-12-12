@@ -1,8 +1,6 @@
 # The deskTop split: a shell and a File Manager (design, 2026-11-15)
 
-The user, 2026-11-15: "split the desktop into chunks. this will also allow icons to be placed on
-the desktop as well and give us a chance to add multi-window support as well. on KDE and windows
-their file managers are independent of their desktops." Also: "can backgrounds be added now?"
+2026-11-15 Also: "can backgrounds be added now?"
 
 ## Why
 
@@ -56,8 +54,7 @@ Each under the 8K rule (docs: "Rules to keep"): one block each on a MOOH or a Co
     hands the UI Library a pointer into its own block (titles, paths and strings it passes are
     copied into the record first).
 
-## Starting to a blank desk (the user, 2026-11-15: "can it be configured so that we go to a
-blank desktop once started (no file manager?)")
+## Starting to a blank desk (2026-11-15)
 
 A setting, "Open a window at start-up" (TIGER Prefs, Settings > Display), off by default: TIGER
 starts to the desk alone - the menu bar, the drive icons, the Trash, the desk's own icons - and
@@ -66,9 +63,7 @@ open, or a desk icon of a folder). With it on, the window on USER as now. The de
 has a closed window (its close box: dt_win_open); the setting chooses that at start-up. The
 memory it saves comes with stage 2, when the window's code is the File Manager's.
 
-## The File Manager on its own (the user, 2026-11-15: "if the file manager was separate, it can be
-moved anywhere in available memory, but it can work as either a module for the desktop or other
-programs or work on its own")
+## The File Manager on its own (2026-11-15)
 
 The aim: one module, three uses. (1) The deskTop's windows. (2) Other programs': a File Manager
 window or a file picker for any program (TigerWRITE's open and save). (3) On its own: a small
@@ -78,13 +73,10 @@ its own 8K block on a MOOH or CoCo 3). For that it must depend on nothing of the
 its state in its window's record (one record per window: multi-window too), its calls only to the
 Kernal and the UI Library. The run-time link to the deskTop (below) is a help while code moves;
 at the end the File Manager has no deskTop relocations at all (fmlink: 0).
-The user, 2026-11-15: "the file manager can work like dolphin on KDE and File explorer in windows.
-this could also allow the file manager to handle tasks with either icons or file picker like
-before": (4) the system's file picker too - a program's DBGETFILES box (today the File Selector
+2026-11-15 : (4) the system's file picker too - a program's DBGETFILES box (today the File Selector
 module, apps/fsel.asm) and TigerWRITE's open and save shown by the File Manager, icons or a list,
 folders and drives; programs call as before.
-Re-entrant (the user, 2026-11-15: "this also can work with re-entrant since it can be run
-multiple times (allowing multiple windows) if the system has the ram"): as OS-9's modules, one
+Re-entrant (2026-11-15): as OS-9's modules, one
 copy of the code, never written to while it runs; each window only its data (its record and its
 names table, a page or two), so as many windows as there is RAM. (The run-time links of 0.643
 patch the code: they go when the move is done.)
@@ -97,9 +89,7 @@ SHB 0 and $1000) and fm_main adds the deskTop's real address (FM_SB) to each. In
 deskTop label is reached absolutely: "lda dt_x" (not ",pcr"), "jsr name" (not lbsr), "ldx #name"
 (not leax ,pcr); the File Manager's own labels stay ",pcr". The deskTop calls a moved routine
 through a stub: "name ldb #FM_n / lbra fm_call". Opening: a File Manager window from a drive
-icon's double-click and a "File Manager" item in the geos menu (the user, 2026-11-15: "the file
-manager no longer has to start with the desktop ... clicking on the drive icons can call the
-file manager or treat it as an app ... and place it in the menu"); a module, not an application
+icon's double-click and a "File Manager" item in the geos menu (2026-11-15); a module, not an application
 (TIGER runs one application at a time: an application would take the desk's place).
 
 ## Progress
@@ -108,7 +98,7 @@ file manager or treat it as an app ... and place it in the menu"); a module, not
 - 0.640 the module and its gate; 0.643 the run-time link; 0.645 the view and its sort moved
   (deskTop 53 pages), the File Manager a window library (block B) on a MOOH or CoCo 3.
 
-Order next (the user, 2026-11-15): 4 the window record, 1 the file operations, 2 the listing,
+Order next (2026-11-15): 4 the window record, 1 the file operations, 2 the listing,
 3 the window's drawing, 5 the start-up setting, the drive icons and menu, the API document.
 
 ## Stages (each tested and released on its own)
@@ -125,46 +115,41 @@ Order next (the user, 2026-11-15): 4 the window record, 1 the file operations, 2
    allows two small ones), the front window, drag between windows (copy or move).
 5. Desk icons: the user places a program, document or folder on the desk; kept in TIGER Prefs
    or a "Desk" file in System.
-6. Backgrounds (the user, 2026-11-15): today the desk is one of the patterns (Settings >
+6. Backgrounds (2026-11-15): today the desk is one of the patterns (Settings >
    Display). A picture as the background: 6K for a 256 x 192 two-colour screen; on a MOOH or
    CoCo 3 kept in an 8K block and copied in where windows close (no room on a 64K CoCo 2 beside
    the shell: patterns there); the CoCo 3's 640-wide screen later. A picture format: a plain
    6K screen dump first (TIGER's own), then perhaps GEOS paint files.
-   **Wallpapers (the user, 2026-11-15: "add a 'Background' option to the screen settings with
-   maybe 2 or 3 full screen wallpapers in pmode 4 artifact colors"):** Settings > Display's
+   **Wallpapers (2026-11-15):** Settings > Display's
    Background: the patterns as now, and 2 or 3 full-screen pictures in artifact colour (256 x
    192, red, blue, black and buff by the phase the start-up asks), TIGER's own art (original:
-   no logos, no copied pictures). 6K each. Where it is kept for redrawing the desk (the user,
-   2026-11-15: "on a 64k the redraw window still is the same since its only keeping one thing
-   running at a time (unless the HDD swap is in place)"): a 64K CoCo 2 on floppies reads it from
+   no logos, no copied pictures). 6K each. Where it is kept for redrawing the desk (
+   2026-11-15): a 64K CoCo 2 on floppies reads it from
    the disk when the desk is drawn (start-up, a program quits, a window closes: the rows
    uncovered only), no memory taken; with a hard drive's swap file, kept in a swap slot (the VM
    Manager); a MOOH or CoCo 3, an 8K block. With Green or a CoCo 3, shown as black and white
    (Green) or the CoCo 3's palette later.
    **(Done in 0.641, in the Clock panel's start-up page: "What color is this box?" Red / Blue.)**
-   **The artifact colours' question at start-up (the user, 2026-11-15: "if someone adds pmode 4
-   artifact colored backgrounds, then a 'is this box red or blue' on boot with the clock would be
-   needed as well like it is on CoCo 2 deskmate"):** a CoCo 2's PMODE 4 artifact colours swap
+   **The artifact colours' question at start-up (2026-11-15):** a CoCo 2's PMODE 4 artifact colours swap
    from one power-on to the next. When the screen is set to artifact colour (Settings > Display)
    or a colour background is chosen, the start-up asks once, beside the clock's question: a box
    in pattern 34, "Is this box red or blue?", Red / Blue; the answer to ArtPhase (the Kernal
    keeps it until power-off: kernal/graph.asm, already made for this; the deskTop never asked).
    Not on a CoCo 3 (its RGB/composite palette is set, no phase) nor in black and white.
-   The user's rule (2026-11-15): after the clock's question at start-up, the colour question
+   The rule (2026-11-15): after the clock's question at start-up, the colour question
    comes only with PMODE 4's buff-and-black colour set (CSS 1); with the green-and-black set
    (CSS 0, the "green screen" setting) it is skipped. (TIGER has it: Settings > Display, "Screen:
-   Black and white / Green", vidCfg 0, apps/video.asm; "buff" is the manual's white; the user,
+   Black and white / Green", vidCfg 0, apps/video.asm; "buff" is the manual's white;
    2026-11-15.) The answer goes to ArtPhase, and the background's
    artifact patterns (10 and 34, and a colour picture's bytes) are drawn the right way round.
    Skipped too on PAL machines (a Dragon, a PAL CoCo: no artifact colours) and the CoCo 3.
-7. Several programs at once with more than 64K (the user, 2026-11-15: "this will also allow the
-   desktop to be possibly patched to allow multiple apps and windows with more than 64k of ram"):
+7. Several programs at once with more than 64K (2026-11-15):
    on a MOOH or CoCo 3, each program in its own 8K blocks; switching saves its screen and its
    system state (vectors, menus, the fixed GEOS variables and buffers at $8000, its direct page)
    to a spare block and brings another's back - cooperative, as the Mac's MultiFinder and GEOS
    128's switcher (one program running, the others waiting). The screen is not the obstacle (the
-   user, 2026-11-15: "we no longer have to worry about the GEOS-style programs since thats covered
-   in the windowing/re-targetable screen calls": a program draws through TIGER's calls into its
+   user, 2026-11-15
+: a program draws through TIGER's calls into its
    window, so no screen to swap); what is swapped is each program's state and blocks. Cooperative
    because the Kernal is not re-entrant (one program in it at a time); true multitasking would
    need that first. The desk and the File Manager's windows the shell around them. A 64K CoCo 2: one

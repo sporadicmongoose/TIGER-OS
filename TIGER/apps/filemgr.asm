@@ -1,8 +1,6 @@
 ;----------------------------------------------------------------------
 ; filemgr.asm - the File Manager: the deskTop's window, files and folders,
-; a module of its own (the user, 2026-11-15: "split the desktop into
-; chunks ... on KDE and windows their file managers are independent of
-; their desktops"; docs/desktop-split.md).
+; a module of its own (2026-11-15; docs/desktop-split.md).
 ;
 ; The deskTop (the shell) loads it from System on first use (its own
 ; descriptor, the Kernal's md_load) and calls its routines through the
@@ -123,7 +121,7 @@ s_dti3          fcn     "GEOS-compatible"
 ; (0.659) nothing: the deskTop calls it first at entry, so the File
 ; Manager's pages follow the deskTop's and the pool's free pages stay in one
 ; run (the UI Library needs 17: a File Manager loaded later, between, split
-; them - the user's window without its frame, 2026-11-17)
+; them - the window without its frame, 2026-11-17)
 fm_nop          rts
 
                 include "fm/sort.asm"   ; (0.645) the view and its sort

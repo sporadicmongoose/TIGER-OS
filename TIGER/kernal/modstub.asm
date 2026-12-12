@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
 ; modstub.asm - what stays in the Kernal of the managers and drivers that
-; live as modules on the system disk (the user, 2026-11-02: the managers
+; live as modules on the system disk (2026-11-02: the managers
 ; out of Kernal space; drivers carry only their own platform's code).
 ;
 ; Each such module has a descriptor here: its pages' handle ($FF: not
@@ -37,7 +37,7 @@ WL_H            equ     $E0             ; MD_H of one in the window: WL_H + bloc
 vm_desc         fcb     $FF,$A0+20      ; (0.688: a window library in a block
                                         ;   of its own, C: on a MOOH or CoCo 3
                                         ;   no pool pages, so it is there beside
-                                        ;   any program; the apps chat's note)
+                                        ;   any program; the applications' note)
                 fdb     s_vmmod
                 zmb     2*20
 ; (0.706: vid_desc, fs_desc, mp_desc in the low part, kernal.asm: room)
@@ -254,11 +254,11 @@ mdl_go          lda     curDrive
                 cmpx    mdl_d           ;   first (read again when next used;
                 bne     mdl_u           ;   it never calls the program, so it
                 ldx     #ft_desc        ;   is not under this call), so the
-mdl_u           lbsr    md_free         ;   deskTop can stay (the user, 2026-
+mdl_u           lbsr    md_free         ;   deskTop can stay (2026-
                 ldb     mdl_pg          ;   11-09: Tora beside it on a MOOH).
                 lbsr    mm_new          ; (0.969) The UI Library itself: File
                 bcc     mdl_got         ;   Tools goes (it calls no UI; it split
-                                        ;   the pool on 64K: the user, 2026-11-15)
+                                        ;   the pool on 64K: 2026-11-15)
 mdl_dt          lda     dt_h
                 cmpa    #$FF
                 beq     mdl_nm
@@ -474,7 +474,7 @@ fc_off          fdb     0
 fc_cs           fcb     0
 fc_r            fdb     0
 
-; CLEAR+BREAK in a full-screen mode (the user, 2026-11-02): the interrupt
+; CLEAR+BREAK in a full-screen mode (2026-11-02): the interrupt
 ; returns here instead of to the program: the GUI back, then the deskTop
 vid_exit        clr     vidQuit
                 lda     da_h            ; (CLEAR+SHIFT+BREAK in an accessory:

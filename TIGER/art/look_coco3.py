@@ -1,7 +1,5 @@
 #!/usr/bin/env python3
-"""TIGER's own look on the CoCo 3 (mock-ups, 2026-11-13; the user: "more
-screens both 320x225 and 640x225 (along with the 4/16 color sprites. Use the
-default RGB colors from the color computer"). The design is the 256 x 192
+"""TIGER's own look on the CoCo 3 (mock-ups, 2026-11-13;). The design is the 256 x 192
 second draft (art/look_mock.py): rounded shapes, solid and dither in equal
 parts, the tiger stripes; here in colour.
 
@@ -27,7 +25,7 @@ def rgb(code):
     return (r * 85, g * 85, b * 85)
 
 
-# 0.2 (the user, 2026-11-13: "the color computer has 16 colors not just 9"):
+# 0.2 (2026-11-13):
 # BASIC's RGB defaults give 9 different colours (registers 8-15 repeat
 # 0-7's), so TIGER sets its own 16 from the 64: 8 of them (teal for the
 # bright cyan), plus two greys, navy, brown, dark green, purple and sky blue.
@@ -60,7 +58,7 @@ SOLID = [False]          # (the 16-colour set: solid colours where the 4 dither)
 
 def mix(a, b):
     """a part's two-tone fill: dithered with 4 colours; with 16, solid a
-    (the user, 2026-11-13: 16 colours need not rely on dither: it is kept for
+    (2026-11-13: 16 colours need not rely on dither: it is kept for
     backgrounds and shadows)"""
     return a if SOLID[0] else (lambda x, y: a if (x + y) & 1 else b)
 
@@ -148,8 +146,7 @@ class Cv:
         its 2-pixel dithered shadow; sel: colours swapped (chosen)"""
         h, w = len(ic), len(ic[0])
         ins = lambda i, j: 0 <= i < w and 0 <= j < h and ic[j][i] is not None
-        # the halo (the user, 2026-11-13: "black on black or white on white
-        # don't work. there should be an inverted halo"): wherever the icon's
+        # the halo (2026-11-13): wherever the icon's
         # edge would meet the same colour, a 1-pixel ring of the opposite
         halo = []
         for j in range(-1, h + 1):
@@ -319,7 +316,7 @@ def disk35(body, shutter, label):
     return rows(c)
 
 
-# ---- the third draft's icons (the user, 2026-11-13: the tiles "a bit
+# ---- the third draft's icons (2026-11-13: the tiles "a bit
 # cartoony"; "OS/2 Warp and even windows did it this way"): objects drawn as
 # themselves, lit from the top left (a light edge, a dark edge), thin dark
 # outlines, real colours; no tiles, no dither inside.
@@ -636,7 +633,7 @@ class Mode:
             s.path = "L"
             s.track = "L"
             s.selbar = "O"
-            s.shadow = None                  # dithered (the user, 2026-11-13: a solid black
+            s.shadow = None                  # dithered (2026-11-13: a solid black
                                              #   shadow makes the icons' lines look bold)
 
     def X(s, x):
@@ -1058,7 +1055,7 @@ def desktop_only(M):
 
 
 def desktop_full(M):
-    """(the user, 2026-11-13) the 640 screen's deskTop with its window as large
+    """(2026-11-13) the 640 screen's deskTop with its window as large
     as the screen: more icons on show"""
     c = Cv(M.W, M.H, M.xs); c.solid_shadow = M.shadow
     c.fill(0, 13, M.W - 1, M.H - 1, M.desk)
@@ -1085,8 +1082,7 @@ def desktop_full(M):
 
 
 def desktop_workplace(M):
-    """(the user, 2026-11-13: "the drives and even other documents can rest
-    independently on the background like OS/2"; a 512K CoCo 3's "fully
+    """(2026-11-13; a 512K CoCo 3's "fully
     realized desktop") objects on the desktop itself, windows over it"""
     c = Cv(M.W, M.H, M.xs); c.solid_shadow = M.shadow
     c.fill(0, 13, M.W - 1, M.H - 1, M.desk)

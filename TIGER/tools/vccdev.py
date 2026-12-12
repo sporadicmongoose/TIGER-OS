@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
-"""vccdev.py - drive the user's VCC (vcc-headless, its agent socket) from
-tests (0.655; the user, 2026-11-17: VCC-DEV with an agent target).
+"""vccdev.py - drive the VCC (vcc-headless, its agent socket) from
+tests (0.655, 2026-11-17: VCC-DEV with an agent target).
 
-Build (no Qt): the user's vcc-kde-vulkan source; a CMakeLists with only the
+Build (no Qt): a vcc-kde-vulkan source; a CMakeLists with only the
 core, vcc-headless and the plugins (fd502, mpi), the archive's broken
 lowercase-header symlinks made relative (windows.h -> Windows.h, ...).
 Set-up: ~/.config/VCC/roms/{coco3,disk11}.rom (XRoar's ROMs, linked, never

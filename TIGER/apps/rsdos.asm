@@ -1,8 +1,5 @@
 ;----------------------------------------------------------------------
-; rsdos.asm - "RS-DOS Disk" (TIGER 0.678; the user, 2026-11-21: "since
-; RS-DOS is only for reading RS-DOS disks (like FAT for MSDOS) it's not
-; critical so it could be moved to its own dedicated driver ... disk
-; utilities CAN utilize RS-DOS instead"; "OS-9 do not have a RS-DOS driver
+; rsdos.asm - "RS-DOS Disk" (TIGER 0.678; 2026-11-21; "OS-9 do not have a RS-DOS driver
 ; at all so it fits").
 ;
 ; The Kernal reads TIGER (RBF) disks only: OpenDisk refuses any other,

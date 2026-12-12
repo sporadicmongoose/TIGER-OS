@@ -1,5 +1,4 @@
-; ovi.asm (TigerWRITE 0.041; the user, 2026-11-17: "update can be called
-; Save and add a Save as.."): file > save as.. An untitled document: as
+; ovi.asm (TigerWRITE 0.041; 2026-11-17): file > save as.. An untitled document: as
 ; save (its name asked). Otherwise the new name asked, a new record file
 ; made (File Tools' 8, the header as a new document's), the page on show
 ; written into it from memory first, then every other page read from the

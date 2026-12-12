@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; sndset.asm - the Sound panel of System Settings (0.606; the user,
+; sndset.asm - the Sound panel of System Settings (0.606;
 ; 2026-11-12: drivers for each sound device, "make sure it's
 ; interchangeable"): which device the Sound Library plays on. The
 ; Speech/Sound Cartridge answers when asked, so TIGER finds it (else the
@@ -43,8 +43,7 @@ da_start        lda     sndCfg          ; (0.623) the device as it was
                 jmp     RstrAppl        ; (Panels could not be loaded)
 ds_x            rts
 m_apply         rts                     ; (read when a program opens sound)
-; (0.661: the user, 2026-11-17: "remove the Warning message for the
-; speech sound pak setting in Sound Settings") no note before OK; the
+; (0.661: 2026-11-17) no note before OK; the
 ; Joystick panel still asks (apps/portask.inc)
 m_note          ldu     #0
                 ldy     #0
@@ -70,7 +69,7 @@ m_tab           fdb     sndCfg
                 fcn     "Slot 2"
                 fcn     "Slot 3"
                 fcn     "Slot 4"
-; (0.612) TIGER's own voice, on the devices that use it (the user,
+; (0.612) TIGER's own voice, on the devices that use it (
 ; 2026-11-14: not for the Speech/Sound Cartridge, whose voice is fixed);
 ; "found by TIGER" may be the cartridge, but the choice is kept for when
 ; it is not

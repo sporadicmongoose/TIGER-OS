@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """logo3.py - TIGER logo candidates: tiger print in a rounded box or a circle
-(the user's idea, 2026-11-01). Each is drawn as a 16-colour master and
+. Each is drawn as a 16-colour master and
 reduced to 4 colours (CoCo 3), CoCo 2 artifact colours (16 across) and black
 and white. Stripes are at least two pixels wide so artifact halving keeps them.
 
@@ -125,7 +125,7 @@ if __name__ == "__main__":
     im.save(sys.argv[1])
 
 
-# ---- the chosen logo: B, circle with vertical stripes (the user, 2026-11-01)
+# ---- the chosen logo: B, circle with vertical stripes (2026-11-01)
 def logo_art():
     """CoCo 2 artifact version drawn at its own resolution (16 colour pixels
     across), not halved from the master: each colour pixel tests the stripe

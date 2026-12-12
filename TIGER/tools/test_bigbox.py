@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""test_bigbox.py - (0.719; the user, 2026-12-07: "so we get the 6+6k?") a
+"""test_bigbox.py - (0.719; 2026-12-07) a
 box bigger than the 3K save-under area on a stock 64K (no extended RAM), in
 sim6809: sv_try lets it open when free pool pages can hold what the area
 cannot, without keeping them (a trial); refuses it when the pool is full,

@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
 ; panels.asm - "Panels" (0.541): the settings panels' engine, one module
-; shared by Display, Keyboard Mouse and Joystick (the user, 2026-11-09: the
+; shared by Display, Keyboard Mouse and Joystick (2026-11-09: the
 ; OS draws the UI, programs only describe it). Each of them was this engine
 ; plus its table; now each is its table, its window and a call:
 ;     X = the table (0: none), U = its block (include/panels.inc)

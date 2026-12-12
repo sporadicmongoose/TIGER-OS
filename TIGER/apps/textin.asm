@@ -1,6 +1,6 @@
 ; textin.asm - the Text Box module (TIGER 0.656): GetString (and, 0.713,
 ; the menus from the keys), out
-; of the Toolkit (the user's tester, 2026-11-17: TigerWRITE on a MOOH could
+; of the Toolkit (the tester, 2026-11-17: TigerWRITE on a MOOH could
 ; not name a document - the Toolkit's 12 pages found no room beside it;
 ; this is 2). The Kernal's k_GetString calls it through gs_desc
 ; (kernal/files.asm); it stays usable while the line is typed (its key
@@ -27,8 +27,7 @@ mod_name        fcs     "Text Box"
 gs_exports      fdb     tb_main
 
 ; (0.713) two routines: 0 GetString, 1 the menus from the keys (moved out
-; of the Kernal for room: the GUI Toolset's record 4, claude/TIGER-
-; toolset-plan.md; with GetString so the 156K disk keeps one file)
+; of the Kernal for room: the GUI Toolset's record 4,; with GetString so the 156K disk keeps one file)
 tb_main         tst     tkIx
                 lbne    mk_main
 

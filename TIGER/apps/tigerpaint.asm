@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
 ; tigerpaint.asm - TigerPAINT, a full-screen paint program for TIGER (from the
-; Gemini handoff, 2026-11-21; renamed 0.674: TIGER names, not GEOS's)
+; imported 2026-11-21; renamed 0.674: TIGER names, not GEOS's)
 ;
 ; Full-screen paint program with both PMODE 4 artifact-color swatches
 ; and classic GEOS B/W pattern swatches:

@@ -635,7 +635,7 @@ svh_x           ldd     #0
                 rts
 
 ;----------------------------------------------------------------------
-; Ambient sound (0.701; the user, 2026-11-21: the three kinds of sound,
+; Ambient sound (0.701; 2026-11-21: the three kinds of sound,
 ; after Dungeons of Daggorath's heartbeat; the Kernal list item 7): the
 ; CoCo's single-bit sound ($FF22 bit 1) turned over in the 60 Hz interrupt
 ; each time a pattern's count of 60ths runs out: each turn a click, so a

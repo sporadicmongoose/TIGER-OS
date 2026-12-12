@@ -48,7 +48,7 @@ t_load          lda     ,x
 
 ; X -> index entry of printable character A (32-126); C set if not printable.
 ; 127 is TIGER's logo character, in the system font only (GEOS fonts stop at
-; 126, so their index table has no entry for it: the user, 2026-11-01)
+; 126, so their index table has no entry for it: 2026-11-01)
 t_index         cmpa    #32
                 blo     ti_no
                 cmpa    #127            ; 127 (the logo), 128 (the CLEAR
@@ -184,7 +184,7 @@ tb_c            ldd     2,s             ; x = the middle less half the width
                 rts
 
 ;----------------------------------------------------------------------
-; PutWrap (TIGER; the user, 2026-11-03: text that reaches a box's edge flows
+; PutWrap (TIGER; 2026-11-03: text that reaches a box's edge flows
 ; onto another line, indented): r0 = a zero-terminated string, r11 = x, r1H
 ; = baseline, as PutString; a word that would pass rightMargin starts a new
 ; line at x = r12, curHeight + 3 lower.

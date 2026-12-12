@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; drivers.asm - "Drivers" (0.544; the user, 2026-11-09: drivers out of the
+; drivers.asm - "Drivers" (0.544; 2026-11-09: drivers out of the
 ; Kernal, loaded as needed from the system disk): run once at start-up by
 ; the Kernal (dv_start) when a drive's kind names a driver other than the
 ; boot disk's (driveType bits 4-6, Settings > Drives), then let go. For each
@@ -16,7 +16,7 @@
 ; system drive (sysDrv): TIGER runs from it, its TIGER Prefs read, and the
 ; boot floppy is only the launch disk (drive A a floppy like any other).
 ; (0.545) A hard drive (the first IDE drive): its swap file is the only one
-; used, at any size, and the floppies' are ignored (the user, 2026-11-09):
+; used, at any size, and the floppies' are ignored (2026-11-09):
 ; swOnly names it for the Kernal's SwapScan, and its swap file is looked at
 ; now, so virtual memory has it before the hard drive is ever opened.
 ;----------------------------------------------------------------------
@@ -113,7 +113,7 @@ drm_kd          sta     dr_t,pcr
                 tst     mmuKind         ;   they join the pool beside the rest
                 bne     drm_nf          ;   (above the drivers they were left a
                 ldb     #SWW_PG         ;   hole at the top: Music's file box,
-                jsr     mm_alloc        ;   the user, 2026-11-22)
+                jsr     mm_alloc        ;   2026-11-22)
                 bcs     drm_nf
                 stx     dr_sx,pcr
 drm_nf
@@ -133,7 +133,7 @@ drm_nf
                 ldx     #numDrives      ; (0.560) the drives stay the launch
                 leau    dr_sv,pcr       ;   disk's, the machine booted (one
                 lbsr    dr_cp5          ;   image serves IDE and DriveWire:
-                jsr     cf_load         ;   the user, 2026-11-10); its TIGER
+                jsr     cf_load         ;   2026-11-10); its TIGER
                 leax    dr_sv,pcr       ;   Prefs: the other settings from
                 ldu     #numDrives      ;   now on
                 lbsr    dr_cp5
@@ -154,7 +154,7 @@ drm_x           lbsr    dr_swin         ; (0.674) Memory stage 2
                 beq     drm_a
                 lbsr    dr_open
                 bcs     drm_z
-                leax    s_user,pcr      ; the user's home, as on a boot disk:
+                leax    s_user,pcr      ; the home, as on a boot disk:
                 stx     <r6             ;   the deskTop opens USER
                 jsr     FindFile
                 bcs     drm_z
@@ -177,7 +177,7 @@ drm_zz          lbsr    dr_low          ; (0.691) a MOOH: a driver out of the po
                                         ;   patch: 6309, Swap Windows)
 
 ;----------------------------------------------------------------------
-; dr_low (0.691; the user's Kernal list, item 2): on a MOOH or CoCo 3 with
+; dr_low (0.691; the Kernal list, item 2): on a MOOH or CoCo 3 with
 ; its four snapshot blocks, the first loaded driver of 3 pages or less (the
 ; hard drive's: IDE, the SDC, the MOOH's SD, DriveWire) copied down to
 ; DR_LOW ($1D00-$1FFF), out of the pool: a program gets the whole $4000-
@@ -338,7 +338,7 @@ s_pref          fcn     "TIGER Prefs"
 s_swin          fcn     "Swap Windows"
 
 ;----------------------------------------------------------------------
-; dr_hda (0.695; the user, 2026-11-22: the booted .vhd "move the HDD image
+; dr_hda (0.695; 2026-11-22: the booted .vhd "move the HDD image
 ; to drive C"): a boot driver whose DV_FLAGS say DVF_HDA (the CoCo SDC's,
 ; TIGER started from the hard drive image in its drive 0) has drive A the
 ; hard drive: A becomes kind 4 (a hard drive image on the boot driver), so
@@ -407,7 +407,7 @@ dr_open         adda    #8
                 jmp     OpenDisk
 
 ;----------------------------------------------------------------------
-; dr_order: the drive letters as DOS has them (the user, 2026-11-09): the
+; dr_order: the drive letters as DOS has them (2026-11-09): the
 ; floppies first (kind 0, in their order), then the others (a hard drive,
 ; DriveWire) from C on, or from the first letter after the floppies; a
 ; floppy letter left between is a standard drive (DOS's B). Four letters
@@ -564,7 +564,7 @@ dr_names        fcn     "DriveWire"
                 fcn     "MOOH SD"       ; (0.666)
 dr_d            fcb     0
 ;----------------------------------------------------------------------
-; dr_6309 (Kernal 0.972; the user, 2026-11-18: 6309 support, stage 1): a
+; dr_6309 (Kernal 0.972; 2026-11-18: 6309 support, stage 1): a
 ; Hitachi 6309 found (COMD complements both halves of D; on a 6809 the
 ; $10 is a prefix it ignores and only A is complemented), the 6309 patches
 ; (build/p6309.inc, tools/mk6309.py) put over the Kernal's copy and fill
@@ -611,9 +611,7 @@ d63_is          fcb     0               ; 0 a 6809, 1 a 6309 not patched, 2 patc
                 include "p6309.inc"
 
 ;----------------------------------------------------------------------
-; dr_wd (0.707; docs/separate-maps.md section 10; the user, 2026-11-28:
-; "unless a watchdog can be added to prevent rogue programs from writing
-; directly into the kernel"): the 6809 cannot stop a program writing over
+; dr_wd (0.707; docs/separate-maps.md section 10; 2026-11-28): the 6809 cannot stop a program writing over
 ; the Kernal or the MMU's registers, so TIGER notices instead. Put in last
 ; at every start-up, on every machine: WD_PG pool pages at the pool's top
 ; (mm_newtop: below the drivers, so the pool stays in one piece; at its

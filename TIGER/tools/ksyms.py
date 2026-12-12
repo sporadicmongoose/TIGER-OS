@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ksyms.py LISTING NAME... - the Kernal's own labels and equates, as an
 include for the manager modules that live outside it (the VM Manager:
-docs/virtual-memory.md; the user 2026-11-02, managers out of Kernal space).
+docs/virtual-memory.md; 2026-11-02, managers out of Kernal space).
 Prints "NAME equ $XXXX" for each name found in the lwasm listing."""
 import re, sys
 want = set(sys.argv[2:])

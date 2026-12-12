@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """vccfdc.py - VCC's FD-502 controller model, for testing TIGER's floppy
-driver against it (0.654; the user, 2026-11-17: TIGER never booted in VCC
+driver against it (0.654; 2026-11-17: TIGER never booted in VCC
 with its FD-502, only with a controller ported from XRoar).
 
 A transcription of the parts of VCC's FD502/wd1793.cpp (github.com/VCCE/VCC)

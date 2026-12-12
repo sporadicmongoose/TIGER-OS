@@ -15,13 +15,13 @@
 ;----------------------------------------------------------------------
 AR_TOP          equ     PG_TOP+RL_H+CT_H+2 ; the text's first row (0.016: a row
 AR_BOT          equ     177             ;   clear of the line above, and of
-                                        ;   the frame below - the user;
+                                        ;   the frame below;
                                         ;   0.048: 188 before the status bar)
 ST_LN           equ     179             ; (0.048) the status bar: its line,
-ST_Y            equ     180             ;   its rows (the user, 2026-12-05:
-ST_B            equ     188             ;   "a new status bar at the bottom")
+ST_Y            equ     180             ;   its rows (2026-12-05)
+ST_B            equ     188
 
-; (0.022, the user: only what changed drawn again. gw_nd set: nothing is
+; (0.022, only what changed drawn again. gw_nd set: nothing is
 ; drawn - the pass finds the cursor, or the place of a click. gw_rfrom not
 ; 0: the lines before that one are left as they are on the screen, the
 ; rest cleared and drawn; it is for one call.)
@@ -335,7 +335,7 @@ rl_prb          ldx     gw_ls,pcr
                 lbra    rl_x
 
 ;----------------------------------------------------------------------
-; (TigerWRITE 0.032; the user, 2026-11-14: "work on these items", the
+; (TigerWRITE 0.032; 2026-11-14, the
 ; first the speed) The page's settings where it starts (gr_defs); where a
 ; draw starts (gr_start): at a line on show kept in gl_tab when it is asked
 ; to draw from one (gw_rfrom), else at the last checkpoint (pc_tab) at or

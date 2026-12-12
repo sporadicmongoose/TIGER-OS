@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """mkrelzip.py ZIP VERSION (FILE NAME83 DESCRIPTION)... - the release zip
-(0.717; the user, 2026-12-07: the CoCo SDC reads 8.3 names only). Each file
+(0.717; 2026-12-07: the CoCo SDC reads 8.3 names only). Each file
 goes in under its 8.3 name; README.TXT lists them with what they are."""
 import sys
 import zipfile

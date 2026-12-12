@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; iolib.asm - TIGER's I/O Library (0.570; the user, 2026-11-11: the disk
+; iolib.asm - TIGER's I/O Library (0.570; 2026-11-11: the disk
 ; programs' shared work in one module, as the UI Library is the windows').
 ; Disk Copy and File Copy each had this code; Format, Verify and the one
 ; Disk Utilities program to come use it too. include/iolib.inc: the calls.

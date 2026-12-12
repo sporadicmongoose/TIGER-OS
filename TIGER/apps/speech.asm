@@ -1,6 +1,5 @@
 ;----------------------------------------------------------------------
-; speech.asm - the Speech Library (0.612; the user, 2026-11-13: "ok go
-; with formant synthesis"): TIGER's own software voice, so that SN_SAY
+; speech.asm - the Speech Library (0.612; 2026-11-13): TIGER's own software voice, so that SN_SAY
 ; speaks on every sound device, not only the Speech/Sound Cartridge. An
 ; as-needed library answering to the Kernal (UICall $E0, kernal/files.asm
 ; ps_desc), called by the Sound Library's software drivers; let go at
@@ -161,7 +160,7 @@ sp_main         tst     tkIx            ; (UICall $E0: SP_SAY)
                 lda     tkIx            ; (0.619, UICall $E1: SP_PREP, the
                 cmpa    #1              ;   library read and its tables made
                 beq     sp_prep         ;   ahead, so the first words wait for
-                orcc    #1              ;   nothing: the user, 2026-11-14)
+                orcc    #1              ;   nothing: 2026-11-14)
                 rts
 sp_prep         ldx     <r0             ; an empty text said: the tables made,
                 pshs    x               ;   nothing heard (the sound is off
@@ -191,11 +190,11 @@ ss_ws           orcc    #CC_I|CC_F
                 sta     sp_cb,pcr       ;   the interrupts are off: before,
                 ora     #$08            ;   the mouse's joystick reads were
                 sta     PIA1_CB         ;   heard as a buzz while the library
-                                        ;   was read from the disk (the user)
+                                        ;   was read from the disk
                 ldx     #11000          ; (0.639) then a pause, about 1/10 s, for
 sp_on           leax    -1,x            ;   the sound to come on before the first
                 bne     sp_on           ;   sample: without it no speech was heard
-                                        ;   (the user, 2026-11-15, XRoar: "working
+                                        ;   (2026-11-15, XRoar: "working
                                         ;   before you removed the delay")
                 ldx     <r0             ; (the caller's r0, before the DP goes)
                 pshs    x

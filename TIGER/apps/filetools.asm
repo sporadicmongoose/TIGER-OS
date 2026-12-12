@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
 ; filetools.asm - "File Tools" (0.535): MakeDir and MoveFile, moved out of
-; the Kernal to make room for the UI (the user, 2026-11-08), in a module of
+; the Kernal to make room for the UI (2026-11-08), in a module of
 ; their own so the Toolkit (GetString's home) does not grow. The Kernal's
 ; jump table entries load it the first time either is called
 ; (kernal/toolstub.asm, ft_desc); EnterDeskTop lets it go, as the others.
@@ -436,7 +436,7 @@ rn_ok           ldx     #0
 rn_err          puls    u,pc
 
 ;----------------------------------------------------------------------
-; the search path (0.554; the user, 2026-11-09), for the Kernal's FindFile
+; the search path (0.554; 2026-11-09), for the Kernal's FindFile
 ; and FindFTypes (kernal/files.asm sp_get: once a disk): sp_tab, the FD
 ; LSNs of System, System/Libraries, System/Drivers, System/Fonts, USER,
 ; Applications, USER/Applications, then (the system drive only) up to
@@ -586,7 +586,7 @@ sp_fd           fdb     0
 sp_left         fdb     0
 sp_nb           zmb     17
 
-; ww_sw (0.697; the apps chat's TigerWRITE saves its sliding text a page
+; ww_sw (0.697; the applications' TigerWRITE saves its sliding text a page
 ; record at a time, 7000 bytes from a 2K program): r7 = $FFFF: the bytes
 ; come from the sliding text whose record is at r6, from its position on
 ; (SWRead, the VM Manager), a sector's worth at a time into the program's
@@ -1140,7 +1140,7 @@ tk_fftypes      pshs    u
                 clr     fft_count,pcr
                 ldd     rbf_dir         ; the current folder, then System
                 bsr     fft_dir         ;   and Applications in the root
-                ldd     sp_tab          ;   (the user, 2026-11-03: programs,
+                ldd     sp_tab          ;   (2026-11-03: programs,
                 bsr     fft_fd          ;   accessories and fonts live
                 ldd     sp_tab+10       ;   there; GEOS's FindFTypes looks
                 bsr     fft_fd          ;   through the whole disk), and

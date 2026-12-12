@@ -1,7 +1,6 @@
 # TIGER release disk images
 
-One folder per release, named by TIGER's version (`0.720/` and on). Earlier releases are in the
-"TIGER exchange" Drive folder.
+One folder per release, named by TIGER's version (`0.720/` and on). Earlier releases were not kept here.
 
 - `tiger-0NNN-hdd.zip`: the hard drive images (TIGERHD.VHD, TIGER2MB.DSK), the 156K launch disks
   and the MOOH SD card image.

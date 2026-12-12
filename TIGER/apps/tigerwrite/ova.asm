@@ -19,7 +19,7 @@ ogs_nv
                 ldd     scrWidth        ; (0.006) the screen's width from the
                 subd    #1              ;   system, not a number here: the
                 std     gw_wr,pcr       ;   same program on a wider screen
-                subd    #2              ;   (the user, 2026-11-11)
+                subd    #2              ;   (2026-11-11)
                 std     gw_cl,pcr
                 ldd     #PGW+8
                 subd    scrWidth
@@ -217,7 +217,7 @@ dlg_notyet      fcb     DEF_DB_POS|1
 s_ny1           fcn     "This is not ready yet."
 s_ny2           fcn     "It comes in a later build."
 
-; (0.040; the user, 2026-11-17: in 63 columns the menu still offered "63
+; (0.040; 2026-11-17: in 63 columns the menu still offered "63
 ; columns", no way back shown) ov_arg = the view chosen (0 draft, 1 the 63
 ; columns, 2 page). In 63 columns the item reads "40 columns" and goes back
 ; to the view marked "*" (the one it came from; the mark stays there).

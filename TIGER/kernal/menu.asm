@@ -20,7 +20,7 @@
 ; Closing a submenu does not redraw its parent: the submenu's area is
 ; recovered, the parent's limits are measured again without drawing
 ; (mn_meas) and only its highlighted item is inverted back. A full redraw
-; of the menu bar on every close was visible on a real CoCo (the user,
+; of the menu bar on every close was visible on a real CoCo (
 ; 2026-10-31). If the submenu overlapped its parent, the parent is
 ; redrawn as before.
 ;----------------------------------------------------------------------
@@ -180,7 +180,7 @@ mt_loop         lda     ,x+
 mt_x            rts
 
 ; draw an item; a TAB ($09) in it puts the rest against the menu's right
-; edge (a shortcut, "open<TAB><CLEAR>Z": the user, 2026-11-01); a CLEAR
+; edge (a shortcut, "open<TAB><CLEAR>Z": 2026-11-01); a CLEAR
 ; symbol after it starts MN_KSLOT from the edge, so the symbols line up
 MN_KSLOT        equ     14              ; the symbol (8) and the widest letter (6)
 mt_draw         ldx     <r0
@@ -383,7 +383,7 @@ mn_click        lbsr    mn_box
                 lbsr    mn_box          ; on another item of the top menu?
                 jsr     IsMseInRegion   ;   then this same click opens it
                 tsta                    ;   (one click switches menus; it
-                bne     mc_in           ;   took two before, the user)
+                bne     mc_in           ;   took two before)
                 orcc    #CC_C           ; elsewhere: the click only closed
                 rts                     ;   the menus
 mc_no           andcc   #~CC_C
@@ -550,7 +550,7 @@ mf_dec          tst     mn_kbd          ; (the keyboard has the menus)
                 cmpa    #1              ;   pointer on the bar but off the
                 bne     mf_par          ;   open item: switch to the item
                 ldx     menuStack       ;   under the pointer, as modern
-                lda     6,x             ;   menus do (the user, 2026-11-01)
+                lda     6,x             ;   menus do (2026-11-01)
                 bmi     mf_par          ; (vertical top menu: not here)
                 bsr     mf_rect
                 jsr     IsMseInRegion
@@ -588,7 +588,7 @@ mf_rect         lda     ,x
                 rts
 
 ;----------------------------------------------------------------------
-; The menus from the keyboard (the user, 2026-11-02): CLEAR+0 (KEY_F10)
+; The menus from the keyboard (2026-11-02): CLEAR+0 (KEY_F10)
 ; or (0.713, the CUA rules) CLEAR alone takes the menu bar, the arrows move (LEFT/RIGHT along a bar, UP/DOWN in
 ; a pull-down, LEFT/RIGHT from a pull-down to its neighbour on the bar),
 ; ENTER (or DOWN on the bar) opens or chooses, BREAK, CLEAR, CLEAR+BREAK

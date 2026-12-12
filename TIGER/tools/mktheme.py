@@ -5,7 +5,7 @@ record Start-up loads into a pool page and points thmPtr at. One sector.
     mktheme.py OUT [--name NAME]
 
 TIGER's own theme today: the values the system draws with, written down.
-The UI chat changes the values (and adds fields after TH_SEL, raising
+The UI side changes the values (and adds fields after TH_SEL, raising
 TH_VERSION) as the new look comes in."""
 import os
 import sys
@@ -21,7 +21,7 @@ THEMES = {
         desk=0xFF,                 # the desk: Display's own choice
         focus=0xAA,                # the focus outline: dotted
         grey=(0x55, 0xAA),         # dimmed items: the dots made white, even
-                                   #   and odd rows (0.714; the UI chat picks)
+                                   #   and odd rows (0.714; the UI side picks)
         radius=3,                  # boxes' corners
         barh=11, itemh=12, border=1,
         accent=0, sel=0),

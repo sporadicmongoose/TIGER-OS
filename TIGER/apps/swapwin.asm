@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
-; swapwin.asm - "Swap Windows" (TIGER 0.674, Memory stage 2; the user,
-; 2026-11-21: "finish point 1"): the Memory page's "On the hard drive"
+; swapwin.asm - "Swap Windows" (TIGER 0.674, Memory stage 2;
+; 2026-11-21): the Memory page's "On the hard drive"
 ; choices made to work.
 ;
 ; Loaded at start-up by the Drivers module when TIGER Prefs byte 47 is 1 or
@@ -268,7 +268,7 @@ sw_i            fcb     0               ;   the one being written
 sw_od           fcb     0               ; the drive before
 sw_cl           fdb     $FFFF           ; the sector in the buffer ($FFFF none)
 ;----------------------------------------------------------------------
-; (0.686, Memory stage 3; the user's Memory page, choice 1: "On the hard
+; (0.686, Memory stage 3; the Memory page, choice 1: "On the hard
 ; drive, and use the memory to speed up the disk") a stock CoCo 2's disk
 ; cache: RC_N sectors, 8 in the save-under area's freed pages $2000-$27FF
 ; and 3 in the Kernal's own small cache's room (DC_DATA, unused while this

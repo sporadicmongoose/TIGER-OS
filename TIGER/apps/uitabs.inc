@@ -1,10 +1,10 @@
 ;----------------------------------------------------------------------
 ; uitabs.inc: a row of tabs under a window's title bar, for the Panels
-; module and System Info (the user, 2026-11-14: pages as tabs, as OS/2's
+; module and System Info (2026-11-14: pages as tabs, as OS/2's
 ; notebooks; meant for the UI Library once it has room - TODO). The
 ; includer has ui_rec (UR_PGT: the title bar's bottom line; UR_L, UR_R).
 ;
-; 0.628 (the user, 2026-11-14, with a picture of OS/2 Warp's notebook:
+; 0.628 (2026-11-14, with a picture of OS/2 Warp's notebook:
 ; "ok integrate it"; ideas only, TIGER's own drawing): each tab has
 ; slanted sides, two rows up for each pixel in, and overlaps the next by
 ; its slant; those behind are drawn right to left, so each covers the

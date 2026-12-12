@@ -4,7 +4,7 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 
 ## TigerWRITE 0.043: Find and Replace (no change to the system, 2026-11-22)
 
-- **options > search (CLEAR+F)** (the user's list, 2026-11-15, item 7; DeskMate's model): a text
+- **options > search (CLEAR+F)** (2026-11-15, item 7; DeskMate's model): a text
   found from the cursor on, turning pages, shown selected with the cursor after it (search again
   finds the next); not found: "Not found.", the page and the cursor as they were. Capitals and
   small letters alike; a code (a ruler, a font change, a picture) breaks a match.
@@ -39,13 +39,13 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 ## TigerWRITE 0.004 (TIGER 0.578, no change to the system)
 
 - A page may be geoWrite's full 7000 bytes (the buffer is 7168; it was 4096). It is in base
-  memory: a swap file would not help here (the user asked, 2026-11-11), since a page being worked
+  memory: a swap file would not help here (asked, 2026-11-11), since a page being worked
   on has to be mapped into base memory anyway. On its own disk there is room; beside the
   deskTop, the deskTop makes way and is read again on quit (checked, the 360K disk, stock).
 
 ## TigerWRITE 0.006 (TIGER 0.579, no change to the system)
 
-- **The document's name in a tab right of the menus** (the user, 2026-11-11: as geoWrite's); a
+- **The document's name in a tab right of the menus** (2026-11-11: as geoWrite's); a
   name too long for it ends in two dots.
 - **The ruler** in the strip under the menus: a mark every 16 dots, a longer one and a number at
   each inch (80 dots); it moves with the page (LEFT, RIGHT). The page's number at its left.
@@ -55,17 +55,17 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 
 ## TigerWRITE 0.007 (TIGER 0.579, no change to the system)
 
-- **The name tab has the deskTop's look** (the user, 2026-11-11: the same theme, the title white
+- **The name tab has the deskTop's look** (2026-11-11: the same theme, the title white
   on black): it is the UI Library's title bar, with its close box; the close box closes the
   document. A theme changed in the UI Library changes it here too.
-- **TIGER 4, a font drawn for TIGER** (the user, 2026-11-11: Telewriter-64's 64 characters a row):
+- **TIGER 4, a font drawn for TIGER** (2026-11-11: Telewriter-64's 64 characters a row):
   `tools/tiger4.py` writes `fonts/tiger4.txt`, every letter 3 dots and a gap, capitals 6 rows,
   small letters 4, two rows below the line; 584 bytes as a font. For TigerWRITE's 64-column
   draft view and the terminal to come; not on a disk or used by a program yet.
 
 ## TigerWRITE 0.008 (TIGER 0.579, no change to the system)
 
-- **The document in a window like the deskTop's** (the user, 2026-11-11, from two layouts shown:
+- **The document in a window like the deskTop's** (2026-11-11, from two layouts shown:
   "the second image works"): the UI Library's window, its title bar across the top with rounded
   corners joined to the frame, the name in it white on black, the close box (it closes the
   document). The ruler under it, then the page: 15 lines of text. The other layout, the name in a
@@ -73,7 +73,7 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 
 ## TigerWRITE 0.010 (TIGER 0.581, no change to the system)
 
-- **The 64-column view** (the user, 2026-11-11: Telewriter-64 had 64 characters a row): options >
+- **The 64-column view** (2026-11-11: Telewriter-64 had 64 characters a row): options >
   64 columns shows the page in TIGER 4, the 4-dot-wide font drawn for TIGER, across the whole
   screen: 64 characters a line, 18 lines, the text fitted to the screen whatever the ruler's
   margins (tabs: every eighth column); the ruler strip counts the columns in tens. options >
@@ -83,7 +83,7 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 
 ## TigerWRITE 0.011 (TIGER 0.581, no change to the system)
 
-- **Tried on a real geoWrite document:** "ReadMe" from the GEOS 2.0 applications disk the user
+- **Tried on a real geoWrite document:** "ReadMe" from the GEOS 2.0 applications disk
   sent (written by geoWrite 2.1, class "Write Image V2.1"), put on a test disk as it is on the
   C64 disk: opens and reads right in the draft view and in 64 columns. `tools/d64geos.py` reads
   GEOS files out of a C64 disk image (lists them; `--dump` a document's records; `--font` a
@@ -109,24 +109,22 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 
 ## 0.719 (Kernal 0.997, TigerWRITE 0.049)
 
-- **Full-screen boxes on a stock 64K, borrowed from the pool** (the user, 2026-12-07: "so we get the
-  6+6k?"). A dialog box bigger than the 3K save-under area, on a machine with no extended RAM, used
+- **Full-screen boxes on a stock 64K, borrowed from the pool** (2026-12-07). A dialog box bigger than the 3K save-under area, on a machine with no extended RAM, used
   to open only if the program under it could redraw (recoverVector). Now (kernal/uidraw.asm sv_try,
   called from db_fits in place of that test) it opens when free pages of the program pool can hold
   what the area cannot: a trial taken and given back at once; the box's rows that fit go in the area,
   the rest in the pages (sv_pool, 0.535), which return to the pool when it closes. A whole-screen box
   borrows 13 pages. Pool full: the old rule (recoverVector, else refused). Nothing is kept for good:
   programs keep all 85 pages when no box is open. New test: tools/test_bigbox.py (in make tests).
-- **The norm for programs on a 64K without a hard drive** (the user, 2026-12-07): big programs split
+- **The norm for programs on a 64K without a hard drive** (2026-12-07): big programs split
   into a resident part and overlays, as geoWrite on the Commodore 64, leaving at least 13 pool pages
   free while they wait for the user (docs/CONTRIBUTING.md). TigerWRITE (52 pages resident) is the
-  first to be split, by the Applications chat.
+  first to be split, by the applications side.
 - Kernal: one routine in the high part (31 bytes); the floppy boot driver has 10 bytes free.
 
 ## 0.718 (Kernal 0.996, TigerWRITE 0.049)
 
-- **The boot drivers are files of their own** (the user, 2026-12-07: "the hdd and floppy drivers
-  should have been out of the kernal or in the system and/or driver folder"). `.KERNAL` is the
+- **The boot drivers are files of their own** (2026-12-07). `.KERNAL` is the
   Kernal only, the same file for every disk; the disk's boot driver is a file in System/Drivers
   (on a launch disk, which has no Drivers folder, in System): "Floppy", "Floppy Dragon",
   "DriveWire Boot", "DriveWire Boot Dragon", "Becker Boot", "Becker Boot Dragon", "SDC Boot".
@@ -165,9 +163,9 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
   follows the stick's position (absolute), X and Y read on alternate frames. The reader is set
   up by Start-up in a page of its own only when chosen (msDrvV $01F4, the Kernal's hook in
   m_read). Not yet: the keyboard mouse while hi-res is on; CoCo 3 sound may click while it times.
-- **Release names 8.3** (the user, 2026-12-07: the CoCo SDC reads no longer names): the zip's
+- **Release names 8.3** (2026-12-07: the CoCo SDC reads no longer names): the zip's
   files are TIGERHD.VHD, TIGER2MB.DSK (the 2MB image, bootable on its own on the SDC, now a
-  release disk: the user's tester asked), LNCHIDE/LNCHFN/LNCHBK/LNCHSDC/LNCHMSD.DSK, MOOHSD.IMG,
+  release disk: the tester asked), LNCHIDE/LNCHFN/LNCHBK/LNCHSDC/LNCHMSD.DSK, MOOHSD.IMG,
   with README.TXT; the 720K pair TIGEROS.DSK and TGRAPPS.DSK.
 - Checked in XRoar: CoCo 2 and CoCo 3 floppy boots, a Prefs write; the 2MB image booted on its
   own with SDC-DOS 1.75 and the SDC launch disk with it in drive 1 (LBA); HDB-DOS 1.4 Becker
@@ -176,13 +174,13 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 
 ## 0.716 (Kernal 0.995, TigerWRITE 0.049)
 
-- **TIGER Info no longer says "Level I"** (the user, 2026-12-06). The box reads "TIGER 0.716". The
+- **TIGER Info no longer says "Level I"** (2026-12-06). The box reads "TIGER 0.716". The
   "Level" names were dropped on 2026-11-18, and this label was missed. The Kernal's built-in test
   box (kernal/gtest.asm) had the same tag and lost it too. Checked in XRoar (geos > TIGER info).
 
 ## 0.715 (Kernal 0.995, TigerWRITE 0.049)
 
-- **TigerWRITE 0.047-0.049**, the Applications chat's pull requests #2-#4, merged as they are:
+- **TigerWRITE 0.047-0.049**, the applications' pull requests #2-#4, merged as they are:
   - **The sliding window:** text flows into the next page and back up on a MOOH, a Color Computer 3
     or with a hard drive's swap.
   - **Repagination fixed:** it no longer stops after a page's first line.
@@ -190,8 +188,8 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
   - **Repagination split in two:** overlay M is new, and TigerWRITE is back to 54 pages.
   - **No doubled headers.**
 
-  tools/gwdoc.py is now listed as the Applications chat's (tools/app-paths.txt).
-- **The 720K set split in two** (the user, 2026-12-05). The system chat now also makes the
+  tools/gwdoc.py is now listed as the applications' (tools/app-paths.txt).
+- **The 720K set split in two** (2026-12-05). The system side now also makes the
   application disks.
   - **TIGER OS** (`tigeros.dsk`, 720K, it boots): the system, accessories, panels, drivers and
     wallpapers. It comes set for two 720K drives, A and B.
@@ -208,8 +206,8 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 
 ## 0.714 (Kernal 0.995, TigerWRITE 0.046)
 
-TigerDraw gets the commands the UI chat asked for (claude/NOTE-for-phase2-ui-tigerdraw-answers.md,
-agreed with the user). docs/tigerdraw.md has the details.
+TigerDraw gets the commands the UI side asked for,
+Agreed). docs/tigerdraw.md has the details.
 
 - **TD_BOX (18): a box in one pass down its rows.** It draws a rounded box with any corner radius
   up to 15 rows; $FF means half the height, so a pill stays a pill. The fill pattern can be lined
@@ -220,11 +218,11 @@ agreed with the user). docs/tigerdraw.md has the details.
 - **TD_BITMAP (17):** an inline 1-bit picture placed from the box's edges, for close buttons, check
   marks, scroll arrows and the slider knob.
 - **TD_GREY (13) takes two masks**, the dots made white on even and odd rows. The theme keeps the
-  checkerboard until the UI chat picks a lighter pattern. This changes the format of a command
+  checkerboard until the UI side picks a lighter pattern. This changes the format of a command
   added in 0.713; only the system's own scripts used it.
 - **The theme record is version 3.** TH_TITLE and TH_DIM are retired, because the title bar and
   the grey are scripts now; TH_BARH and TH_ITEMH stay. TIGER's theme is 59 bytes, which leaves
-  about 200 for the UI chat's scripts.
+  about 200 for the UI side's scripts.
 - **Room in the Kernal:** GetDirEntries' 320-byte table and the dialog box's and desk accessory's
   saved vectors, fonts and registers (76 bytes) moved out of the Kernal's code into unused RAM at
   $8D40-$8ECB. The 720K Kernal's floppy driver has 35 bytes free, the Dragon's 64.
@@ -240,7 +238,7 @@ agreed with the user). docs/tigerdraw.md has the details.
 
 ## 0.713 (Kernal 0.994, TigerWRITE 0.046)
 
-M1, first part (claude/TIGER-milestones-1.0.md): the theme, TigerDraw and the CUA rules' system
+M1, first part: the theme, TigerDraw and the CUA rules' system
 part.
 
 - **The theme** (TODO item 10; docs/themes.md, include/theme.inc, tools/mktheme.py): the look's
@@ -248,7 +246,7 @@ part.
   thmPtr ($84B0) at it. TIGER's own theme is built into Start-up, so no disk needs a theme file;
   a "TIGER Theme" file in System, if there is one, replaces it. TigerWRITE still opens on a stock
   64K.
-- **TigerDraw** (docs/tigerdraw.md; the user, 2026-12-05): interface parts are drawn from scripts
+- **TigerDraw** (docs/tigerdraw.md; 2026-12-05): interface parts are drawn from scripts
   in the theme, not from Kernal code. GraphicsString gets five new commands:
   - TD_RECTS: filled rectangles;
   - TD_FRAME: a frame with a line pattern;
@@ -260,7 +258,7 @@ part.
   takes A = the script, B = its flags and r2-r4 = the box. RoundBox now runs the box script, so
   every window, menu, dialog box and button is drawn from the theme. Until the theme is loaded,
   the Kernal's own scripts draw square boxes.
-- **The CUA rules, the system's part** (claude/TIGER-CUA-rules.md):
+- **The CUA rules, the system's part**:
   - **CLEAR alone takes the menu bar** (as CLEAR+0 did). In the menus, BREAK, CLEAR, CLEAR+BREAK
     or ESC leaves. SHIFT+CLEAR still clears a text field.
   - **Dimmed menu items:** a type byte with ITEM_DIM ($20, include/geosconst.inc) draws the item
@@ -269,7 +267,7 @@ part.
   - **The focus:** a dialog box draws a dotted outline (the theme's focus script) round the
     button ENTER presses (the first OK or Open). ENTER and BREAK on every box: already so since
     0.687.
-- **Room in the Kernal** (the GUI Toolset plan, claude/TIGER-toolset-plan.md):
+- **Room in the Kernal** (the GUI Toolset plan,:
   - The menus from the keys moved out of the Kernal into the Text Box module, as its routine 1
     (the Toolset's record 4 in waiting). It is loaded only when CLEAR takes the menus.
   - The dialog box's icon table (76 bytes) moved to $84B2-$84FD.
@@ -285,8 +283,7 @@ part.
 
 ## 0.712 (Kernal 0.993, TigerWRITE 0.046)
 
-- **System Info's memory sizes** (the user, 2026-12-05: "only 256k for both the MOOH and 512k+
-  CoCo 3"). It showed moohN, the blocks left for virtual memory, which shrinks as the system takes
+- **System Info's memory sizes** (2026-12-05). It showed moohN, the blocks left for virtual memory, which shrinks as the system takes
   blocks off the top (fonts, the window libraries, the snapshots, the watchdog's copy, and since
   0.709 the system's own six). Now the machine's size, from moohB0: a MOOH "Extended RAM: 512K, NK
   free"; a Color Computer 3 "RAM: 512K" (or 128K) and "Extended RAM: 448K internal, NK free". The
@@ -294,7 +291,7 @@ part.
 
 ## 0.711 (Kernal 0.993, TigerWRITE 0.046)
 
-- **TigerWRITE 0.046** (the Applications chat's pull request #1, the first through GitHub):
+- **TigerWRITE 0.046** (the applications' pull request #1, the first through GitHub):
   options > show marks (a pilcrow at each paragraph's end, a bar for each tab; not saved or
   printed); the 0.045 keys back (CLEAR+arrows, CLEAR+M to select by keys, CLEAR+I for insert or
   overstrike: their table entries were lost in the 0.710 merge); the about box "For the Color
@@ -309,7 +306,7 @@ part.
 
 ## 0.710 (Kernal 0.993, TigerWRITE 0.045)
 
-- **The Applications chat's work merged** (tiger-apps-on-0707-files.tar.gz from Drive): TigerWRITE
+- **The applications' work merged** (tiger-apps-on-0707-files.tar.gz from Drive): TigerWRITE
   0.045, TigerBASIC's parts (tbfloat, tbmath, tbvar, tbtok, tbexpr and their tests), Solitaire,
   TigerPaint, Commander, the DAF player, the Z-machine start, their tools and docs. 0.709's
   TigerWRITE line (MOOH_SYS+3) kept; its about box keeps "CoCo" for now (the longer "Color
@@ -350,8 +347,7 @@ part.
 
 ## 0.707 (Kernal 0.991, unchanged)
 
-- **The watchdog** (docs/separate-maps.md section 10; the user, 2026-11-28: "unless a watchdog can
-  be added to prevent rogue programs from writing directly into the kernel"). The 6809 cannot
+- **The watchdog** (docs/separate-maps.md section 10; 2026-11-28). The 6809 cannot
   stop a program writing over the Kernal or the MMU's registers, so TIGER notices instead. The
   Drivers module puts it in at the end of every start-up, on every machine, after every patch
   (6309, Swap Windows): 3 pool pages at the pool's top (mm_newtop, below the drivers, so the pool
@@ -376,8 +372,7 @@ part.
 ## 0.706 (Kernal 0.991)
 
 - **Separate maps, option A, step 1: a program with a map of its own** (docs/separate-maps.md
-  section 9; the user, 2026-11-28: "option A and B should be used as that will give programs the
-  largest memory chunk"). On a MOOH or CoCo 3 an A program runs in task 1 with only $0000-$1FFF
+  section 9; 2026-11-28). On a MOOH or CoCo 3 an A program runs in task 1 with only $0000-$1FFF
   shared (the direct page and r0-r15, the stack, the vectors, the screen); $2000-$FEFF, 56K, is
   its own: seven 8K blocks. The Kernal is not in its map at all.
   - **Calling the Kernal:** `swi2` / `fdb call` (the jump-table entry's address), as OS-9
@@ -411,8 +406,8 @@ part.
 
 ## 0.705 (Kernal 0.990, unchanged)
 
-- **The registry finished (first round)** (the user, 2026-11-28: "the registery finish-up").
-  - **In the System folder** (the user: "yes" to "should be in the System folder as it's very
+- **The registry finished (first round)** (2026-11-28).
+  - **In the System folder** ( to "should be in the System folder as it's very
     critical"): "TIGER Registry" is made in the system drive's System folder (its top folder only
     if it has no System). One made by 0.703-0.704 in the top folder is moved into System the first
     time it is used (its entry moved; the file and its keys stay).
@@ -433,8 +428,8 @@ part.
 
 ## 0.704 (Kernal 0.990)
 
-- **Separate maps, first stage: the upper area** (docs/separate-maps.md, way B; the user,
-  2026-11-28: "Start on one and two"). On a MOOH or CoCo 3 a program can now have 16K more
+- **Separate maps, first stage: the upper area** (docs/separate-maps.md, way B;
+  2026-11-28). On a MOOH or CoCo 3 a program can now have 16K more
   (63 pages, $C000-$FEFF) in the second MMU map (task 1), where task 0 keeps the Kernal's high
   part. New call **UpperMap** (the VM Manager's 21st; jump table $9ADC): A = a VM handle, B = a
   page -> task 1's $C000-$DFFF is that page and $E000-$FEFF the next; X = the gate's ucall.
@@ -448,7 +443,7 @@ part.
   back to task 1 after). Each switch back to task 1 copies task 0's segments 0-5 (the window).
   Taken out at EnterDeskTop (md_unload_all calls vm_reset when the jump table shows the gate:
   2 bytes made in the high part by moving three module names to the low part).
-- Decisions (defaults, to change if the user says): the application only, not accessories;
+- Decisions (defaults, to change if needed): the application only, not accessories;
   the gate only while a program uses it; no bad-pointer check. Rules for upper code: what the
   Kernal is given lies below $C000; no i_ calls, no far calls (SWI3); Kernal calls by JSR.
   Not yet: the CoCo 3's timer sound (INIT1's TINS) while the gate runs.
@@ -461,8 +456,7 @@ part.
 
 ## 0.703 (Kernal 0.989, unchanged)
 
-- **The registry, first part** (the user, 2026-11-13: "TIGER.pref might need to become a registry
-  when a Harddrive is involved. save the TIGER.pref for removable media"; the Kernal list's item
+- **The registry, first part** (2026-11-13; the Kernal list's item
   7). In the I/O Library (apps/iolreg.asm, include/iolib.inc), through IOCall: IO_RGET, IO_RSET,
   IO_RDEL, IO_RLIST, IO_RMAKE. Named keys, "Section/Key" (1-31 characters), values of 0-128
   bytes, in "TIGER Registry" (2K, one run of 8 sectors) in the top folder of a system drive that
@@ -484,9 +478,7 @@ part.
 
 ## 0.702 (Kernal 0.989, unchanged)
 
-- **The Memory page can make a swap file on a disk that has none** (the user, 2026-11-28: "On a
-  system without a swap file. The system will not allow you to create one even if the disk is
-  available"). A drive with no .swap showed "no swap file" with no spinner, so nothing could be
+- **The Memory page can make a swap file on a disk that has none** (2026-11-28). A drive with no .swap showed "no swap file" with no spinner, so nothing could be
   done there. Now it shows the spinner at 0K; a size picked and OK makes ".swap" in the disk's
   root (p_new: a descriptor and a header sector, "TIGERSWP" with 0 slots, as mkhdd.py's stub;
   the name in a free folder entry or one past the folder's size, the folder's size then 32
@@ -502,7 +494,7 @@ part.
 
 ## 0.701 (Kernal 0.989)
 
-- **Ambient sound** (the user, 2026-11-21: the three kinds of sound, after Dungeons of
+- **Ambient sound** (2026-11-21: the three kinds of sound, after Dungeons of
   Daggorath's heartbeat; the Kernal list item 7). SN_AMBIENT ($E4, the Sound Library): X = up to
   8 counts of 60ths, 0 after the last (X = 0: off). The Kernal keeps the pattern (util.asm
   am_set) and, in the 60 Hz interrupt (k_irq: am_tick after sl_tick), turns the single-bit
@@ -513,11 +505,11 @@ part.
 - tools/test_ambient.py (in `make tests`): the turns at the pattern's counts, only bit 1
   changed, off leaves the bit low and no more turns, 8 counts with no 0 after them. Booted in
   XRoar (stock 64K: Music, a song; a MOOH: Say & Play): nothing else changed. Not heard yet: no
-  program uses it (the Applications chat's, through SN_AMBIENT).
+  program uses it (the applications', through SN_AMBIENT).
 
 ## 0.700 (Kernal 0.988, unchanged)
 
-The user's Kernal list, item 7 (the small ones), begun.
+The Kernal list, item 7 (the small ones), begun.
 
 - **File Copy gives back what it took when a copy stops part way** (the to-do: "map sectors
   already written back keep the sectors taken"). The map is read and written a sector at a
@@ -535,7 +527,7 @@ The user's Kernal list, item 7 (the small ones), begun.
 
 ## 0.699 (Kernal 0.988)
 
-- **Desk accessories for a MOOH or CoCo 3 only, any window size** (the user's Kernal list,
+- **Desk accessories for a MOOH or CoCo 3 only, any window size** (the Kernal list,
   item 3: svcheck's 3K limit). An accessory that writes "TM" in place of "TW" before its start
   (the same 6 bytes after: bottom, top, left, right) declares its window for a MOOH or CoCo 3:
   tools/svcheck.py reports it but never fails the build for it; LdDeskAcc keeps its window as
@@ -566,8 +558,8 @@ The user's Kernal list, item 7 (the small ones), begun.
 
 ## 0.697 (Kernal 0.987)
 
-The sliding text finished (to-do "Programs that need less memory", item 2's leftovers; the user,
-2026-11-22: "proceed with 2,3,4,5,6").
+The sliding text finished (to-do "Programs that need less memory", item 2's leftovers;
+2026-11-22).
 
 - **SWPack** (VM Manager export 18, jump table): neighbouring chunks that fit in one 8K page
   merged, the emptied pages back to the text's free ones; the text and the position unchanged.
@@ -591,7 +583,7 @@ The sliding text finished (to-do "Programs that need less memory", item 2's left
 
 ## 0.696 (Kernal 0.986)
 
-- **SN_CLOSE lets the Sound Library go** (the Applications chat's note, 2026-11-22: after a song
+- **SN_CLOSE lets the Sound Library go** (the applications' note, 2026-11-22: after a song
   Music's file box had the library's 32 pages still beside it, 82 of 85 pages on a stock CoCo 2
   with the IDE driver). IOCall $C3 with the library in pool pages runs its close, then frees
   the pages (files.asm ioc_c); the next Sound Library call reads it again. In its own block on a
@@ -615,7 +607,7 @@ The sliding text finished (to-do "Programs that need less memory", item 2's left
 - tbfloat fixes: fp_val kept an exponent past 99 within 99 only for the first digits
   (1E-542 came out as 1E-30) and the power could wrap; fp_p10 returned its counter, not
   the error, on an overflow.
-- The size budget follows the system chat's paging window (0.680): the resident part kept to
+- The size budget follows the system's paging window (0.680): the resident part kept to
   58 pages, the rest as VLIR code records.
 
 ## TigerBASIC: the new core, stage 3 (no change to the system, 2026-11-21)
@@ -631,16 +623,16 @@ The sliding text finished (to-do "Programs that need less memory", item 2's left
 - **The maths functions** (apps/tbmath.asm, 1,566 bytes): SQR, LOG, EXP, SIN, COS, TAN, ATN,
   ^ and RND, tested against mpmath (tools/test_tbmath.py); their polynomials and constants made
   by tools/mktbmath.py. Accuracy and speed in docs/tigerbasic-design.md, stage 2.
-- **The design from geoBASIC's manual** (the user's copy, in the project), command by command,
-  and **the editor after QuickBASIC's** (the user, 2026-11-21): docs/tigerbasic-design.md,
-  "Where it stands against geoBASIC" and section 3a. To confirm with the user: TIGER's own
+- **The design from geoBASIC's manual** (the copy, in the project), command by command,
+  and **the editor after QuickBASIC's** (2026-11-21): docs/tigerbasic-design.md,
+  "Where it stands against geoBASIC" and section 3a. To confirm: TIGER's own
   screen coordinates, the usual string order, all of a name's letters counting, SUB/FUNCTION.
 - fp_neg clears the carry (COM sets it: a caller took it for an error).
 
 ## TigerBASIC: the new core, stage 1 (no change to the system, 2026-11-21)
 
-- **The design** (docs/tigerbasic-design.md; the user, 2026-11-21: "2", the agreed core rather
-  than growing the integer-only Gemini interpreter): geoBASIC's syntax and the gap list against
+- **The design** (docs/tigerbasic-design.md; 2026-11-21, the agreed core rather
+  than growing the integer-only first interpreter): geoBASIC's syntax and the gap list against
   its 128 keywords, Microsoft's 5-byte floating point, typed variables with long names,
   255-character strings, a compiled byte code, PROC procedures, a resident runner with
   overlays to fit a MOOH's 53 pages, the program in virtual memory; seven stages.
@@ -648,9 +640,9 @@ The sliding text finished (to-do "Programs that need less memory", item 2's left
   compare, integer conversions, INT, decimal text in and out; tools/test_tbfloat.py checks
   them against exact fractions (about 2,000 checks a run, in `make tests`).
 
-## Applications: the Gemini programs brought in (no change to the system, 2026-11-21)
+## Applications: the imported programs brought in (no change to the system, 2026-11-21)
 
-- **The Gemini programs (handoff of 2026-11-21) in the tree:** apps/tigerbasic.asm,
+- **The imported programs (imported 2026-11-21) in the tree:** apps/tigerbasic.asm,
   solitaire.asm, commander.asm, tigerpaint.asm (was geopaint.asm), zmachine.asm, dafplayer.asm,
   tools/mkdaf.py, tools/gb2tbas.py; an in-house test disk only, `make
   build/coco2/tigerapps.dsk` (not in the release; the Zork story files from stories/, kept out
@@ -675,7 +667,7 @@ The sliding text finished (to-do "Programs that need less memory", item 2's left
 
 ## 0.695 (Kernal 0.985)
 
-The booted hard drive image is drive C (the user, 2026-11-22: "move the HDD image to drive C?",
+The booted hard drive image is drive C (2026-11-22,
 after asking whether floppy images can still be used).
 
 - **Started from the .vhd on the CoCo SDC, the image is drive C**, the hard drive, as when a
@@ -696,8 +688,7 @@ after asking whether floppy images can still be used).
 
 ## 0.694 (Kernal 0.985)
 
-The hard drive image boots from the CoCo SDC (the user, 2026-11-22: "going forward can you make
-the VHD image bootable? ... bootable from cocoSDC i mean").
+The hard drive image boots from the CoCo SDC (2026-11-22).
 
 - **tiger-0NNN-15mb-harddrive.vhd starts TIGER with no floppy**: on the SD card, mounted in the
   SDC's drive 0, then `DOS`. SDC-DOS reads track 34 of drive 0; an image that is not a floppy's
@@ -724,8 +715,7 @@ the VHD image bootable? ... bootable from cocoSDC i mean").
 
 ## 0.693 (Kernal 0.985)
 
-The pool kept in one piece (the Applications chat's note claude/NOTE-for-phase2-sound-library-
-pool.md: Music's file box; the user, 2026-11-22: "yes do both").
+The pool kept in one piece (the applications' note: Music's file box; 2026-11-22).
 
 - **The Sound Library in a block of its own (D) on a MOOH or CoCo 3**: start-up takes a fourth
   window-library block when 10 or more are left (fontx.asm fx_init); sn_desc's MD_N $E1 (bits 6
@@ -746,27 +736,27 @@ pool.md: Music's file box; the user, 2026-11-22: "yes do both").
   itself not loaded). Answered by the Sound Library's block.
 - Checked in XRoar: stock 64K, the system's Music (SN_OPEN first): the file box lists BACH.SNG
   and the song loads (the pool packed, 2 pages free); the MOOH: the same, a song plays; Say &
-  Play on both; Memory choice 2 (Swap Windows); the Applications chat's new Music (tiger-music-
+  Play on both; Memory choice 2 (Swap Windows); the applications' new Music (tiger-music-
   fix2.dsk's) on stock and MOOH. `make tests`: all passed.
 
 ## 0.692 (Kernal 0.984, unchanged)
 
-- **The File Selector says when it has no room for its list** (the user, 2026-11-22: Music's
+- **The File Selector says when it has no room for its list** (2026-11-22: Music's
   file box did not work). It draws its path line and list through the UI Library (15 pool
   pages); on a stock 64K with Music (22), the Sound Library (32, SN_OPEN before the box) and the
   File Selector (10) beside the IDE driver, 8 were left, and the box came up empty (Open then
   "not a DeskMate song"). Now "Not enough memory / for the list." in the list's place (fsel.asm
   f_nomem). Music's own fix (the file box before SN_OPEN; SN_CLOSE around a new pick) is the
-  Applications chat's: claude/NOTE-for-apps-music-file-selector.md. Checked in XRoar on a stock
+  applications'. Checked in XRoar on a stock
   64K (the message) and a MOOH (the list, as before).
 - The Sound Library measured for loading only its driver: the manager 3,040 bytes, note tables
   336, the DAC synth 1,971 + its 1,519 of tables, the Speech/Sound Cartridge 721, the Games
   Master 305, the CoCo 3's 279: 32 pages now; 27 with the DAC synth alone, about 16 with a
-  cartridge alone (no synth tables). Left for the user to decide (TODO).
+  cartridge alone (no synth tables). Left open (TODO).
 
 ## 0.691 (Kernal 0.984, unchanged)
 
-- **A program gets 64 pages on a MOOH or CoCo 3, was 61** (the user's Kernal list, item 2). The
+- **A program gets 64 pages on a MOOH or CoCo 3, was 61** (the Kernal list, item 2). The
   hard drive's driver (IDE 520 bytes; the SDC, the MOOH's SD card and DriveWire fit too) no
   longer sits in the pool's top 3 pages: the Drivers module copies the first loaded driver of 3
   pages or less down to $1D00-$1FFF (apps/drivers.asm dr_low, after start-up's drives are set),
@@ -784,7 +774,7 @@ pool.md: Music's file box; the user, 2026-11-22: "yes do both").
 
 ## 0.690 (Kernal 0.984)
 
-- **Room in the Kernal** (the user, 2026-11-22: "proceed with 1"): the high part had 11 bytes
+- **Room in the Kernal** (2026-11-22): the high part had 11 bytes
   left before the boot floppy driver after 0.688-0.689. icon.asm (DoIcons, 294 bytes) moved down
   to the low part, after autostart.asm. Now: high part 305 bytes free before the floppy driver
   (DriveWire's Kernal 640, Becker's 789, the Dragon's floppy 334), low part 83, the memory
@@ -794,8 +784,7 @@ pool.md: Music's file box; the user, 2026-11-22: "yes do both").
 
 ## 0.689 (Kernal 0.983)
 
-**The sliding text: programs that need less memory** (the user, 2026-11-22: "we really need to
-get that "Sliding" memory windows taken care of so that programs dont need so much ram").
+**The sliding text: programs that need less memory** (2026-11-22 Sliding" memory windows taken care of so that programs dont need so much ram").
 
 - Four new calls in the VM Manager (exports 14-17, Kernal stubs k_SWOpen..k_SWDelete, TIGER
   jump table SWOpen, SWRead, SWInsert, SWDelete; vm_desc 18 routines): a program's data - a
@@ -821,11 +810,8 @@ get that "Sliding" memory windows taken care of so that programs dont need so mu
 
 ## 0.688 (Kernal 0.982)
 
-In-memory VLIR beside a big program (the Applications chat's note claude/NOTE-for-phase2-vlir-
-room.md: on a MOOH TigerWRITE's 50 pages and the IDE driver's 3 left 8 of 61, and every far call,
-VMLoadVLIR and the stream registers needed the VM Manager's 12 pool pages). The user, 2026-11-22:
-"can we do the same thing like we did with pages. assign it before any other memory is
-assigned?" and "give the block library its own 8k block".
+In-memory VLIR beside a big program (the applications' note: on a MOOH TigerWRITE's 50 pages and the IDE driver's 3 left 8 of 61, and every far call,
+VMLoadVLIR and the stream registers needed the VM Manager's 12 pool pages). 2026-11-22 and "give the block library its own 8k block".
 
 - **The VM Manager in a block of its own (C)** on a MOOH or CoCo 3: start-up takes a third
   window-library block when 9 or more are left (kernal/fontx.asm fx_init; wl_used 3 words);
@@ -852,7 +838,7 @@ assigned?" and "give the block library its own 8k block".
 
 ## 0.687 (Kernal 0.981)
 
-The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, and the fixes list").
+The fixes list (2026-11-21).
 
 - **ENTER and BREAK/ESC on OK and Cancel.** Already so in the Kernal's dialog boxes (RETURN:
   OK/Open; BREAK, ESC: Cancel/No), the panels, the Memory page, Clock and Drives. New: a box
@@ -876,7 +862,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 - **An accessory opened for a document** (its class an accessory's: Notepad Notes) on the
   document's drive is run by the deskTop after the File Manager is let go, as one opened itself
   (0.667): the room the Speech Library needs (fm/open.asm ao_fnd).
-- Left on the list: the right-port pointer during cartridge sound (the user's choice: frozen
+- Left on the list: the right-port pointer during cartridge sound (the choice: frozen
   and clean, or live with a 60 Hz tick); checkbox selection and copying several files (a UI
   Library feature; the deskTop has 6 bytes spare: room first); the 64K Trash footer
   ("1 files5K", not seen again here); VM Test's missing message on the 720K disk.
@@ -888,8 +874,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 ## 0.686 (Kernal 0.980, unchanged)
 
 - **Memory stage 3: the disk cache choice** (the Memory page's choice 1, "On the hard drive, and
-  use the memory to speed up the disk"; the user's order 2026-11-21: "work on the menu, then
-  memory stage 3, and the fixes list"). On a stock CoCo 2 (no MOOH/CoCo 3 RAM) Swap Windows
+  use the memory to speed up the disk"; the order of 2026-11-21). On a stock CoCo 2 (no MOOH/CoCo 3 RAM) Swap Windows
   keeps the save-under area's 8 freed pages ($2000-$27FF) instead of giving them to the pool,
   and with the Kernal's own 3-sector cache's room (DC_DATA, unused while this runs) makes an
   **11-sector (2.75K) sector cache** of them, behind the Kernal's xc_ hook as the MOOH's Disk
@@ -921,9 +906,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.685 (Kernal 0.980, unchanged)
 
-- **The Programs launcher: the start menu** (the user, 2026-11-21: "DT_APPL_MAX = 8 is limiting
-  the amount of programs ... replaced with a more robust system like how windows's start menu
-  or KDE does it ... so it can handle as many as the system allows"; "the apps menu was a
+- **The Programs launcher: the start menu** (2026-11-21; "the apps menu was a
   precursor to the start menu").
   - **apps > All programs...** (always the last item; the menu keeps the first 7 programs as
     before) runs **Programs** (apps/programs.asm), a SYSTEM accessory: the system drive's
@@ -945,8 +928,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.684 (Kernal 0.980)
 
-- **In-memory VLIR (the paging window, stage 4; the user, 2026-11-21: "can in-memory VLIR
-  work?").** Two new VM Manager calls (Kernal stubs after VMPage; jump-table entries at the end
+- **In-memory VLIR (the paging window, stage 4; 2026-11-21).** Two new VM Manager calls (Kernal stubs after VMPage; jump-table entries at the end
   of TIGER's table, so no older address moves):
   - **VMLoadVLIR**: r0 = a VLIR file, r1 = a table for the records' lengths (2 bytes each, 0:
     none) -> A = a handle, B = its pages; page i holds record i (up to 8K), each read once:
@@ -988,9 +970,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.682 (Kernal 0.978)
 
-- **Several back-copies, any size (the paging window, stage 2; the user, 2026-11-21: "you
-  think this will also solve the 3k/6k back-copy issue to where we can have any size
-  backcopy window now?").** On a MOOH or CoCo 3 with 16 or more free blocks, 4 blocks are kept
+- **Several back-copies, any size (the paging window, stage 2; 2026-11-21).** On a MOOH or CoCo 3 with 16 or more free blocks, 4 blocks are kept
   for snapshots (one before): a window, box or menu bigger than the 1K area takes the next free
   one (the whole screen copied there through the window), so four can be open one over another,
   each up to the whole screen. They come and go as the save-under stack does: `sv_xon` is how
@@ -1009,22 +989,21 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.681 (Kernal 0.977)
 
-- **LdApplic lets the UI Library go before giving up** (the Applications chat's fix, merged: the
-  user, 2026-11-21: "fix the ldapplic fix first"). Finding no room for a program, LdApplic
+- **LdApplic lets the UI Library go before giving up** (the applications' fix, merged: the
+  user, 2026-11-21). Finding no room for a program, LdApplic
   let only the resident deskTop go; the UI Library (15 pages, loaded high) stayed and split
   the pool, so on a stock 64K TigerBASIC (66 pages) never started and the deskTop came back
   with no message. Now the UI Library goes first, as for a module (it never calls the program;
   it is read again when next used), then the deskTop if need be. 14 bytes in the high part:
   170 bytes left after the 720K floppy driver.
 - Checked in XRoar, a stock 64K with the IDE launch disk and a test hard drive carrying the
-  Applications chat's TigerBASIC (Makefile TESTAPPS, for one-off test builds of the 720K disk):
+  applications' TigerBASIC (Makefile TESTAPPS, for one-off test builds of the 720K disk):
   the hard drive's window open (the UI Library in), TigerBASIC from the apps menu starts; on
   0.680 it did not. `make tests`: 13 of 13.
 
 ## 0.680 (Kernal 0.976)
 
-- **The paging window (stage 1)** (the user, 2026-11-21: "give an 8k window dedicated for
-  paging", "start with the 8k page memory and a 8k buffer before everything"). On a MOOH or a
+- **The paging window (stage 1)** (2026-11-21, "start with the 8k page memory and a 8k buffer before everything"). On a MOOH or a
   CoCo 3, $2000-$3FFF is now a dedicated 8K window (include/hw.inc `WIN_SEG`, `WIN_ADDR`,
   `WIN_TR`), never the pool's: the window libraries, the fonts' blocks, the save-under
   snapshot, the VM Manager's and the disk cache's blocks are all seen through it. The old
@@ -1052,9 +1031,8 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.679 (Kernal 0.975, unchanged)
 
-- **The software sound's new default: three voices and a noise, each its own wave** (the user,
-  2026-11-21: "3 voice sound and 1 noise where the coco has more granular control of each voice
-  such as sawtooth, triangle, rectangle pulse width modulation, (white) noise", in place of the
+- **The software sound's new default: three voices and a noise, each its own wave** (
+  2026-11-21, in place of the
   DAF wavetable engine; a mock-up heard first: "that sounds great!"). In the Sound Library's
   drivers for the CoCo's DAC and the Orchestra-90 (apps/snd_soft.asm):
   - **SN_VOICE** (IOCall $E1; include/soundlib.inc): A = voice, B = the setting, X = its value:
@@ -1084,9 +1062,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.678 (Kernal 0.975)
 
-- **RS-DOS out of the Kernal** (the user, 2026-11-21: "since RS-DOS is only for reading RS-DOS
-  disks (like FAT for MSDOS) it's not critical so it could be moved to its own dedicated driver
-  ... disk utilities CAN utilize RS-DOS instead"; "OS-9 do not have a RS-DOS driver at all so it
+- **RS-DOS out of the Kernal** (2026-11-21; "OS-9 do not have a RS-DOS driver at all so it
   fits"). The Kernal reads TIGER (RBF) disks only: OpenDisk refuses any other with INCOMPATIBLE,
   leaving the drive set up for RS-DOS's geometry (35 x 18, one side, double step in an 80-track
   drive) and rs_fs set, so a program can still read its sectors. rsdos.asm and every RS-DOS
@@ -1101,8 +1077,8 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 - **The deskTop offers it:** a drive holding an RS-DOS disk, clicked, asks "Drive B holds an
   RS-DOS disk. Show its files (RS-DOS Disk)?"; Yes opens RS-DOS Disk on that drive, and the
   deskTop stays on its own drive.
-- The file tests (test_files) run on the 720K system disk, 80 tracks on two sides (the user:
-  "since the test disk is internal, why not use a 720k 80 track disk?"); the floppy driver's own
+- The file tests (test_files) run on the 720K system disk, 80 tracks on two sides
+; the floppy driver's own
   tests stay on a 156K image (they test the 35-track drive). The 156K test disk leaves RS-DOS
   Disk off, as it does Swap Windows.
 - Checked in XRoar: the hard drive system with tools/mkrsdos.py's disk in drive B: the offer,
@@ -1112,8 +1088,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.677
 
-- **A file dropped on a folder went to the Trash** (the user, 2026-11-21: "i dragged the file from
-  the root folder on the HDD to "Applications" then it's dropped intact in the trash folder").
+- **A file dropped on a folder went to the Trash** (2026-11-21 Applications" then it's dropped intact in the trash folder").
   When the File Manager was split off in 0.650, dt_nm_buf2 (a folder's name copied for FindFile)
   moved without its loop: the File Manager's copy ran two lines and fell into act_delete, which
   put the dragged file in the Trash. Any drop on a folder did it, on any disk; the folder's file
@@ -1138,16 +1113,15 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.675 (Kernal 0.973)
 
-- **The rest of start-up comes from the system drive** (the user, 2026-11-21: "k_start should be
-  pulled from the disk once the main kernal is loaded. that's what the SYSTEM folder is for").
+- **The rest of start-up comes from the system drive** (2026-11-21).
   The Kernal starts the machine, opens the boot disk, reads TIGER Prefs and runs the Drivers
   module (a hard drive becomes the system drive); then it reads **Start-up** (apps/startup.asm)
   from the system drive's System/Drivers, runs it once and lets it go: the disk cache, Display's
   green, the Input settings, Autostart (TigerWRITE's own disk) and, at a cold start, the Clock
   panel, now from the hard drive. Without Start-up TIGER goes straight to the deskTop.
   The Kernal's low part: 258 bytes free (was 1).
-- **System/Drivers holds the Kernal's parts** (the user: "pull from the system folder and its
-  subfolders such as Drivers"): Start-up, Swap Windows and the SDC and MOOH SD drivers are filed
+- **System/Drivers holds the Kernal's parts**
+: Start-up, Swap Windows and the SDC and MOOH SD drivers are filed
   there with the others (the Kernal's search path already looked in System, Libraries, Drivers
   and Fonts). The Drivers module builds the hard drive's search path before it loads Swap Windows
   (the pool it holds below the drivers let go meanwhile, so File Tools has room).
@@ -1157,8 +1131,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.674 (Memory stage 2; the Kernal file unchanged, 0.972)
 
-- **The Memory page's "On the hard drive" choices now work** (the user, 2026-11-21: "work on
-  memory stage 2"). A new module, **Swap Windows** (apps/swapwin.asm, in System), is loaded at
+- **The Memory page's "On the hard drive" choices now work** (2026-11-21). A new module, **Swap Windows** (apps/swapwin.asm, in System), is loaded at
   start-up by the Drivers module when TIGER Prefs byte 47 is 1 or 2 and the swap file is on a
   hard drive (IDE, the CoCo SDC, the MOOH's SD card, a DriveWire hard drive image). It patches
   the Kernal in place, as the 6309's patches are put in (tools/mkswsu.py makes the table from the
@@ -1185,12 +1158,11 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.673
 
-- **The background is a pattern or a picture, not both** (the user, 2026-11-21: "It shouldn't be
-  both, but one or the other"): in Display, choosing a pattern sets the wallpaper to None, and
+- **The background is a pattern or a picture, not both** (2026-11-21): in Display, choosing a pattern sets the wallpaper to None, and
   choosing a wallpaper leaves no pattern chosen (Page 1 shows none framed; if the picture cannot
   be read, the deskTop falls back to the first pattern). The Video driver's VidApply does it
   (A is the setting's place in vidCfg: 2 the pattern, 5 the wallpaper).
-- **No second redraw after Display** (the user, 2026-11-21: "still redraws needlessly"): the
+- **No second redraw after Display** (2026-11-21): the
   deskTop's whole-screen redraw now notes what it drew (the screen, the pattern and the
   wallpaper), so its tick does not draw it all again when the panel's close already did; and a
   wallpaper change alone (vidCfg+5, not watched before) is now seen, drawn once.
@@ -1199,7 +1171,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.672
 
-- **The Memory page** (the user, 2026-11-18: "Build it as drawn"; mock-ups art/memory_mock.py):
+- **The Memory page** (2026-11-18; mock-ups art/memory_mock.py):
   Settings' Swap Files is now Memory, three tabs in the window as drawn:
   - **This computer**: main memory (64K, or a CoCo 3's own), extra memory (a MOOH's), the swap
     file (its size and drive), the room free for programs; a Details... button.
@@ -1216,22 +1188,22 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
     file); Settings' icon says "Memory".
   - Not yet in effect: the two hard drive choices (the save-under on the swap file, the memory
     for a disk cache or for programs) come next; until then TIGER keeps windows in memory
-    whatever the choice. "Several windows at once" left off the page (the user: multi-window
+    whatever the choice. "Several windows at once" left off the page (multi-window
     later).
 - Checked in XRoar (IDE): the page, each tab, the Details box, a choice saved and read back.
 
 ## 0.671
 
-- **No "Level I" on screen** (the user, 2026-11-18: the Level 1 and Level 2 names dropped): System
+- **No "Level I" on screen** (2026-11-18: the Level 1 and Level 2 names dropped): System
   Info says "TIGER 0.671", deskTop info "TIGER 0.671, Kernal ...".
 - **System Info names the Dragon 64** ("Computer: Dragon 64"): found by the keyboard driver in use
   (a Dragon's boot driver puts in the Dragon's matrix, at the Kernal's top; the CoCo's is the
   Kernal's own), as the Kernal is the same on both.
-- The Memory page: mock-ups agreed (the user: "Build it as drawn"; art/memory_mock.py); building.
+- The Memory page: mock-ups agreed (art/memory_mock.py); building.
 
 ## 0.670
 
-- **The Dragon's hard drives, both ways (the user, 2026-11-18: "Why not both?"):**
+- **The Dragon's hard drives, both ways (2026-11-18):**
   - **IDE beside DragonDOS** (a Multi-Pak with the Glenside IDE interface and DragonDOS's
     controller): works. 0.669's failure was not XRoar's: the Dragon floppy driver's transfer
     changed U, which the CoCo's keeps, so a file read through it (the Drivers module) failed and no
@@ -1252,13 +1224,12 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
     Dragon it is found; the images could not be tried: XRoar gives its disk images to one
     controller only (DragonDOS's here).
   - Becker port (0.669) as before, for XRoar.
-- **The name** (the user, 2026-11-18): "Level 1" and "Level 2" dropped; TIGER, and for the CoCo 3
+- **The name** (2026-11-18): "Level 1" and "Level 2" dropped; TIGER, and for the CoCo 3
   "TIGER CC3" or "TIGER/3" (to settle).
 
 ## 0.669
 
-- **TIGER starts on a Dragon 64** (the user, 2026-11-18: "implement preliminary Dragon 64 support
-  ... as long as you can boot on a standard Dragon 64. This will also test the three-way boot";
+- **TIGER starts on a Dragon 64** (2026-11-18;
   "The dragon is in the same situation as the Coco 2. Neither comes with a hard drive interface":
   a launch floppy and a hard drive, as on the CoCo). `BOOT` on a launch disk under DragonDOS:
   - **The Dragon loader** (boot/boot.asm built with DRAGON, in track 0's sectors 3-18 that 0.668
@@ -1286,9 +1257,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.668
 
-- **Every launch disk starts three ways; the Boot disk is retired** (the user, 2026-11-17: "we
-  shouldnt need the dedicated dragon/rsdos boot disk unless the other boot disks can be made the same
-  way"; 2026-11-18: "Yes, you can retire the separate boot disk", "start working on the three-way"):
+- **Every launch disk starts three ways; the Boot disk is retired** (2026-11-17; 2026-11-18, "start working on the three-way"):
   - `DOS` on Disk BASIC 1.1, as before (track 34).
   - `RUN"TIGER"` (or `LOADM"BOOT":EXEC`) on Disk BASIC 1.0: the launch disk is also an RS-DOS disk,
     its directory on track 17, TIGER.BAS and BOOT.BIN on track 16. BOOT.BIN (boot/bootl.asm, 160
@@ -1319,8 +1288,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
   CoCo 2 and a CoCo 3 (0.666: the Speech Library not in memory, nothing said).
 - **The hard drive image has the system disk's samples** (BACH.SNG and Sample Letter in USER;
   only the hard drive's own note was there): Music on a hard drive had no song to open.
-- **Checked on the CoCo 3 (the user, 2026-11-18: "see if the mouse moves while speaking and or
-  playing music"):** Music: the pointer moves the whole time the song plays (the CoCo 3's timer
+- **Checked on the CoCo 3 (2026-11-18):** Music: the pointer moves the whole time the song plays (the CoCo 3's timer
   sound). Speech: the pointer rests while it speaks (about 3 s for the sample sentence) and moves
   again at once after; the voice runs with interrupts off at normal speed, as on the CoCo 2.
 - tools/xrdev.py: `jmove X Y`, the joystick itself held at a position (the pointer moved as a
@@ -1328,8 +1296,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.666
 
-- **The MOOH's SD card as a hard drive** (the user, 2026-11-18: "did the mooh had its own SD card
-  reader and can that be taken advantage of?" ... "Let's do it before the boot disk"): a disk driver,
+- **The MOOH's SD card as a hard drive** (2026-11-18 ... "Let's do it before the boot disk"): a disk driver,
   "MOOH SD" (drivers/moohsd.asm, 619 bytes), a new drive kind in Settings > Drives, Drives and System
   Info. It talks to the MOOH's 65SPI/B ($FF6C-$FF6F): SPI-mode start-up (CMD0, CMD8, ACMD41, CMD58;
   CMD16 on an older SDSC card), then one 512-byte block (CMD17/CMD24) for each 256-byte TIGER sector,
@@ -1345,13 +1312,12 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.665
 
-- **Minesweeper's face on its own** (the user, 2026-11-18: "you don't have to put the face inside of a
-  button box. It made sense with the ASCII but not with a graphical face"): drawn on white, no button
+- **Minesweeper's face on its own** (2026-11-18): drawn on white, no button
   round it; a press still shows it inverted.
 
 ## 0.664 (Kernal 0.972)
 
-- **6309 support, stage 1** (the user, 2026-11-18: "add full 6309 support" with the Kernal pass;
+- **6309 support, stage 1** (2026-11-18 with the Kernal pass;
   "there are users who are using 6309 upgraded coco2s"). At start-up the Drivers module (run on every
   start-up now) looks for a Hitachi 6309 (COMD: a 6809 complements only A) and, on one, puts patches
   over the Kernal's busiest loops: TFM, the 6309's block move, in place of a byte loop: the save-under
@@ -1363,9 +1329,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
   the 6309 only, Minesweeper's window and game alike on both; the save-under's rows take 45% fewer
   cycles on the 6309 (85,112 against 41,682 at XRoar's 14.3 MHz count for the first box). Stage 2,
   native mode, later and on its own.
-- **Minesweeper: a drawn face and Help** (the user, 2026-11-18: "can graphical emojis be created for
-  this instead of using the text emoji? Also can a tiny help menu be added so the user knows how to
-  play it. I found I had to hold the button in order to plant a flag"). The face is a 16 x 11 picture
+- **Minesweeper: a drawn face and Help** (2026-11-18). The face is a 16 x 11 picture
   (smiling while playing, sad after a loss, sunglasses on a win). Under the field a Help button (or H
   or ?) shows the rules in the field's place, the clock paused, until the next click or key; beside it
   the hint "Hold: flag". Checked in XRoar: the faces, the rules, a loss.
@@ -1376,8 +1340,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.663
 
-- **Minesweeper, a desk accessory** (the user, 2026-11-17: "for productivity, can you add the
-  following? minesweeper, solitare (with the bouncing cards when you win), and a chess game?";
+- **Minesweeper, a desk accessory** (2026-11-17;
   Minesweeper first, the others to the TODO). apps/mines.asm, 2K: 9 x 9 squares, 10 mines; a click
   opens a square (an empty one opens the ones around it); holding the button half a second puts a
   flag on or takes it off (one button or a joystick is enough); a click on a number whose flags are
@@ -1388,21 +1351,18 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.662
 
-- **Two wallpapers from the user's picture** (the user, 2026-11-17: "this AI generated image, can it
-  be converted to a background in both pmode 4 color and black and white?"): art/photowall.py makes
+- **Two wallpapers from the picture** (2026-11-17): art/photowall.py makes
   any picture into a wallpaper pair, cut to 4:3: artifact colour (128 x 192 pairs in black, white,
   blue and orange, its colours strengthened, then error diffusion) and black and white (256 x 192,
   Atkinson's dither), each with its sample for Display. "Parrot" and "Parrot B&W" are Wallpapers 7
   and 8 (art/photos/parrot.jpg; on the hard drive and the 720K disk). Checked in XRoar's colour
   screenshots (tools/xroar-patches: the headless screenshot now follows -ccr).
-- **The colour question on every machine but Green** (the user: "with the exception of green mode in
-  the display, the color box should always pop up when the system first boot after the time/date
-  setting"): no longer left out on a CoCo 3 or a PAL machine.
+- **The colour question on every machine but Green**
+: no longer left out on a CoCo 3 or a PAL machine.
 
 ## 0.661 (TigerWRITE 0.041)
 
-- **Software speech works again** (the user, 2026-11-17: "software speech do not work as of 0559.
-  tried in both vcc and xroar"; silent since 0.645, found by building each version and recording
+- **Software speech works again** (2026-11-17; silent since 0.645, found by building each version and recording
   XRoar's audio). The File Manager (a module since 0.645) stayed in the pool's middle; an
   accessory opened from the deskTop was placed above it, and when the deskTop was let go for the
   Speech Library (52 pages in one run) the accessory split the free room (40 + 16 pages). The
@@ -1410,40 +1370,35 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
   the System accessories'); it is read again on next use. Checked: Say & Play speaks (0.659: silent).
   Not yet: an accessory opened by double-clicking it in a window (the File Manager's own open)
   still leaves it in place.
-- **TigerWRITE: file > save and file > save as..** (the user: "update can be called Save and add a
-  Save as.."). Save (CLEAR+S, was "update", CLEAR+U) writes the document under its name; an untitled
+- **TigerWRITE: file > save and file > save as..**
+. Save (CLEAR+S, was "update", CLEAR+U) writes the document under its name; an untitled
   one asks its name. Save as.. asks a new name and makes a new document there: the page on show
   from memory, every other page copied from the document; the document is then the new one (the
   old file keeps its last save). In a new overlay, "TW Ov I"; the page turns moved out of the
   resident part for room. Checked on the hard drive: "one" saved, typed on, saved as "two": the
   title "two", the text there.
-- **The colour question after every start-up clock** (the user: "the red/blue select screen do not
-  show up after the boot clock setting after selecting a wall paper. green screen mode should be
-  the only exception"): no longer only once per power-on (a reset kept the answer, so it was not
+- **The colour question after every start-up clock**
+: no longer only once per power-on (a reset kept the answer, so it was not
   asked). Green, a CoCo 3 and PAL still have none.
-- **Sound Settings: no note about the right joystick port** (the user: "remove the Warning message
-  for the speechsound pak setting"). The Joystick panel still asks.
+- **Sound Settings: no note about the right joystick port**
+. The Joystick panel still asks.
 
 ## 0.660
 
-- **No buzz after the Speech/Sound Cartridge's tune** (the user, 2026-11-17: "it still produces a
-  buzzing sound after you play the tune"). Each note turned the speaker's sound on, and the last
+- **No buzz after the Speech/Sound Cartridge's tune** (2026-11-17). Each note turned the speaker's sound on, and the last
   note's end did not turn it off: the DAC's value stayed on the speaker. A voice mask (snd_nv in
   snd_soft.asm, used by the cartridge and GMC drivers): the sound is on while any voice plays and
   off when the last stops; Quiet clears it. Checked by recording XRoar's audio: after the tune
   0.659 left a steady hum (RMS about 1070), 0.660 silence.
-- **The pointer keeps moving during cartridge sound with the mouse in the left port** (the user:
-  "the mouse freezes when speech/soundpak is used"). The Sound Library's hardware run hid and
+- **The pointer keeps moving during cartridge sound with the mouse in the left port**
+. The Sound Library's hardware run hid and
   froze the pointer always; on the left port the stick reading does not touch the cartridge's
   sound, so it now does that only for the right port. The right port still freezes (its reading
   puts the DAC on the speaker: live pointer means a 60 Hz tick).
 
 ## 0.659
 
-- **The apps menu always lists the hard drive's programs** (the user, 2026-11-17: "if a HDD is
-  present, the apps menu should always show the apps list from it even if not selected. if a
-  floppy has its own apps, they are appended to the hard drive's list with an indicator of which
-  drive letter it's stored on"). With no window open (the bare desk) the deskTop makes its menus
+- **The apps menu always lists the hard drive's programs** (2026-11-17). With no window open (the bare desk) the deskTop makes its menus
   from the system drive: read once (dt_sysapps; the names kept in DT_APNM after that). Another
   drive's programs follow, every one listed (a name the hard drive has too: both), each as "B:
   name" (the item's text in dt_aptx; launching uses the name and that drive). The menu is wider
@@ -1452,15 +1407,14 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 - **The File Manager is loaded first at the deskTop's entry** (FM_NOP): first-fit placed it
   between free runs when it came later (after the new scan), and the UI Library (17 pages) found
   no run: drive B's window drew without its frame. Now its pages follow the deskTop's.
-- **The colour question, the other way round** (the user, 2026-11-17, on a real screen: the box
+- **The colour question, the other way round** (2026-11-17, on a real screen: the box
   blue, "Blue" gave reversed colours; "if the color on the box is the same as selected then
   there's nothing to swap"): the wallpapers are drawn for the machine whose box shows blue, so
   the dot's shift is for "Red" (phase 0). Checked in RAM: "Blue" draws the file as it is.
 
 ## 0.658
 
-- **The colour question now changes the wallpaper's colours** (the user, 2026-11-17: "the red/blue
-  prompt do not reverse the colors"). The answer was kept (ArtPhase) and used by the patterns, but
+- **The colour question now changes the wallpaper's colours** (2026-11-17). The answer was kept (ArtPhase) and used by the patterns, but
   the wallpaper painter never asked for it: the pictures are drawn for phase 0 (pair 10 red), so on
   a machine whose box shows blue they came out red for blue. The painter (apps/fm/paper.asm) now
   asks ArtPhase and, for blue (1), shifts each row of each sector read one dot to the right before
@@ -1470,8 +1424,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.657
 
-- **Start-up draws the desk once** (the user, 2026-11-17: "the screen redraws multiple times ...
-  noticeable if you changed to a wallpaper ... after the clock prompt"). Seen in screenshots
+- **Start-up draws the desk once** (2026-11-17). Seen in screenshots
   every 2 s: the wallpaper half painted, the desk's pattern laid over it, then painted again,
   squares of pattern where the drives and the Trash go, and one by the pointer. Three causes:
   dt_entry painted the desk "alone first" and dt_draw_all painted it again (a wallpaper is 24
@@ -1481,7 +1434,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
   the painter wrote under the pointer, which then put back what it had kept: it calls
   HideOnlyMouse first. Checked in XRoar (64K, Lake): one paint, top to bottom, no squares; the
   tiles and a drive's window as before.
-- (The user asked whether painting the wallpaper before the clock would be easier: the clock is
+- (Asked whether painting the wallpaper before the clock would be easier: the clock is
   shown by the Kernal before the deskTop loads, and the painter is in the File Manager; the
   Kernal would need about 20 bytes to load it itself. Kept for when the Kernal has room.)
 
@@ -1508,7 +1461,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
   and returns (a long text still waits between its parts: the cartridge's buffer). The right
   port: as before (clean speech, the pointer held) until the Kernal has room for a hold on the
   stick's reads alone (about 25 bytes; it has some 11).
-- **Confirmed in VCC itself:** the user's VCC-DEV (headless agent build) here with the stock
+- **Confirmed in VCC itself:** the VCC-DEV (headless agent build) here with the stock
   FD-502 and Disk BASIC 1.1 on a CoCo 3: 0.655's 156K disk boots to the Clock panel; 0.653's
   stops with an unreadable error box (no system font read). tools/vccdev.py drives it.
 - **TigerWRITE 0.039: a new document is saved again on a 64K CoCo** (the tester, on 0.644, a 64K
@@ -1519,8 +1472,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
   no run of free pages, the Toolkit (12, loaded for the name's field) and the Font Library having
   split them into 4, 3 and 9. The Toolkit is let go once the name is given (tk_desc exported to
   programs): the file is made and saved ("abc" in Applications, the title bar "abc").
-- **TigerWRITE 0.040: the views in the options menu say where you are** (the user, 2026-11-17:
-  "even in 63 column mode the '63 column' mode menu option is still there"). A "*" before page or
+- **TigerWRITE 0.040: the views in the options menu say where you are** (2026-11-17). A "*" before page or
   draft view, the one in use; in 63 columns the last item reads "40 columns" and goes back to the
   view marked "*". In overlay A (o_gw_view; ov_arg carries the choice), so the resident part
   stays 50 pages (its code ends exactly at a page's edge: 2 bytes more there cost a page).
@@ -1533,7 +1485,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.654 (Kernal 0.970)
 
-- **Fix: TIGER did not boot in VCC with its FD-502** (the user, 2026-11-17; it booted only with
+- **Fix: TIGER did not boot in VCC with its FD-502** (2026-11-17; it booted only with
   a controller ported from XRoar). VCC's model of the WD1793 ends a sector read or write only
   when the data register is touched once more after the last byte (Disk BASIC's NMI-ended loop
   does that), and otherwise reports Lost Data a few scan lines later. TIGER's driver counts its
@@ -1551,7 +1503,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.653
 
-- **The wallpaper page: a sample and its name, < > to step** (the user, 2026-11-15: the list
+- **The wallpaper page: a sample and its name, < > to step** (2026-11-15: the list
   ran over Cancel and OK, and no sample). A new kind of setting in the Panels engine,
   ST_PICTURE (include/panels.inc): the label, a 64 x 48 picture in a frame with < and > beside
   it (round from the last to None), the name centred under it. The pictures are made with the
@@ -1563,12 +1515,12 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.652 (Kernal 0.969)
 
-- **A bare desk at start-up** (the user, 2026-11-15: "either the file manager is there or not"):
+- **A bare desk at start-up** (2026-11-15):
   no File Manager window and no file icons until a drive is clicked. The window's open state is
   kept in fixed RAM (DT_WOPEN, $84AE), so coming back from a program it is as it was; a fresh
   start begins closed. (The start-up setting to open one is step 5 of the split.)
 - **Fix: the window drawn without its frame, title and white inside on 64K and from a hard
-  drive** (the user's 0.648 screenshot): reading the folder loads File Tools and the File Manager,
+  drive** (a 0.648 screenshot): reading the folder loads File Tools and the File Manager,
   which split the free pool into runs too small for the UI Library; the deskTop then drew its
   plain window. The Kernal's loader (md_load) now lets File Tools go when the UI Library has no
   room (File Tools calls no UI), then tries again. Three bytes; two long branches made short to
@@ -1583,12 +1535,12 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.652 (Kernal 0.969)
 
-- **A bare desk at start-up** (the user, 2026-11-15: "either the file manager is there or not"):
+- **A bare desk at start-up** (2026-11-15):
   no File Manager window and no file icons, only the drives, Printer and Trash; a drive's icon
   opens its window. Whether the window is open is kept outside the deskTop (DT_WOPEN, $84AE), so
   it is as it was when a program or desk accessory ends. (The start-up setting to open one is
   step 5.)
-- **Fix: the window without its frame, title or white** (the user's 0.648 on the hard drive, 64K
+- **Fix: the window without its frame, title or white** (0.648 on the hard drive, 64K
   and the MOOH): reading the folder loads File Tools, which with the File Manager split the pool
   into runs too short for the UI Library, so the deskTop drew its plain window. **Kernal 0.969:**
   when the UI Library itself has no room, File Tools goes (read again when next used; it calls no
@@ -1640,15 +1592,13 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.648
 
-- **Wallpaper 6 is a nature scene, "Lake" (the user, 2026-11-15: "disregard the second tora image
-  and instead replace it with a nature background").** A mountain lake in artifact colour: blue
+- **Wallpaper 6 is a nature scene, "Lake" (2026-11-15).** A mountain lake in artifact colour: blue
   sky and white clouds, blue-grey peaks with snow, dark pines on an orange autumn shore, the water
   mirroring them with white ripples (art/wallpapers.py). Tora 2 is gone; the sitting Tora stays.
 
 ## 0.647
 
-- **Tora 2 redrawn (the user, 2026-11-15: "not what i was looking for ... something more akin to
-  this style", a chibi cartoon cat).** TIGER's own drawing in that manner: Tora sitting, facing
+- **Tora 2 redrawn (2026-11-15, a chibi cartoon cat).** TIGER's own drawing in that manner: Tora sitting, facing
   out - a big round head, thick black outlines, flat orange, a white fluffy muzzle with
   outlined scallops, happy closed eyes, a "w" mouth, forehead and cheek stripes, a white chest
   and paws, its tail curled out with a white tip; on blue (art/wallpapers.py: drawn smooth at four
@@ -1656,7 +1606,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.646
 
-- **Wallpapers (the user, 2026-11-15: a Background option with full-screen PMODE 4 wallpapers, the
+- **Wallpapers (2026-11-15: a Background option with full-screen PMODE 4 wallpapers, the
   tiles kept; then "should have added a color picture of TORA", "a more stylized version").**
   Settings > Display's Wallpaper: None, Ripples, Horizon (black and white), Dusk, Stripes, Tora,
   Tora 2 (artifact colour), vidCfg+5. art/wallpapers.py draws them (TIGER's own art; Tora from
@@ -1687,14 +1637,14 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.644 (Kernal 0.968)
 
-- **The software voice silent after switching sound devices (the user, 2026-11-15, recorded:
+- **The software voice silent after switching sound devices (2026-11-15, recorded:
   booted with the CoCo's own sound, Say spoke; Settings to the cartridge, Say on it; back to the
   CoCo's own: silence).** The Speech Library needs 52 pages in one run; the pool had them, but
   split: a desk accessory loaded above the UI Library and File Tools sat in the pool's middle, so
   when the Kernal let the deskTop and the UI go, the largest run left was 49 (or File Tools, 12
   pages, still held, left 44 in all). LdDeskAcc now lets File Tools and the UI Library go before it
   places an accessory (both read again when next used): it sits low beside the deskTop, the room
-  above it whole. Reproduced and checked in XRoar with the user's set-up and order (tools/xrdev.py
+  above it whole. Reproduced and checked in XRoar with the set-up and order (tools/xrdev.py
   poke for the setting): all three Says speak; 64K and the MOOH: Say, the deskTop, deskTop info.
   The Kernal's high part now leaves the floppy driver 1 byte (TODO: room to make).
 
@@ -1710,8 +1660,8 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.642
 
-- **The Speech/Sound Cartridge's speech under a 60 Hz buzz (the user, 2026-11-15, XRoar with the
-  cartridge in a Multi-Pak: "a quick pffft and that's it"; the user's recording showed the
+- **The Speech/Sound Cartridge's speech under a 60 Hz buzz (2026-11-15, XRoar with the
+  cartridge in a Multi-Pak: "a quick pffft and that's it"; the recording showed the
   cartridge's speech at a tenth of the buzz's level; "HOLY CRAP! you're right it was the Sound
   Pak!!").** With the cartridge in, Settings > Sound's "found by TIGER" chooses it, so Say used
   its speech chip, not TIGER's software voice (that one was never at fault). The cartridge's
@@ -1720,12 +1670,12 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
   drivers, the Speech/Sound Cartridge's and the Games Master Cartridge's): the sound is on only
   while a note is set (open, quiet: off), and while the program waits on it (hw_run: notes and
   songs; the cartridge's speech, now waited for until it ends) the joystick is not read
-  (MouseOff; a key or the button still stops it). Checked in XRoar with the user's set-up: Say &
+  (MouseOff; a key or the button still stops it). Checked in XRoar with the set-up: Say &
   Play open, silent; Say, the cartridge's speech clean; Tune, the notes clean.
 
 ## 0.641
 
-- **The artifact colours' question at start-up (the user, 2026-11-15, as the CoCo 2's DeskMate:
+- **The artifact colours' question at start-up (2026-11-15, as the CoCo 2's DeskMate:
   "what color is the box? followed by RED/BLUE buttons").** After the clock's OK (or Cancel) at
   start-up, the Clock panel's window turns to a second page, "Screen colors": "What color is this
   box?", a box in pattern 34, Red and Blue (R and B on the keyboard). The answer goes to the
@@ -1736,7 +1686,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.640 (Kernal 0.967)
 
-- **The deskTop split begins (the user, 2026-11-15; docs/desktop-split.md), stage 1: the File
+- **The deskTop split begins (2026-11-15; docs/desktop-split.md), stage 1: the File
   Manager module and its gate.** apps/filemgr.asm, "File Manager" in System: read by the deskTop
   on first use with the Kernal's md_load (its own descriptor), called through fm_call (B = the
   routine) and the module's one export, fm_main, which makes appBase the module's own for the
@@ -1748,13 +1698,13 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.639
 
-- **No speech from the software voice (the user, 2026-11-15, XRoar: CoCo 2B NTSC, a Multi-Pak with
+- **No speech from the software voice (2026-11-15, XRoar: CoCo 2B NTSC, a Multi-Pak with
   the Speech/Sound Cartridge in slot 1, the IDE hard drive: "the speech was working before you
   removed the delay a few revisions back").** Before 0.636 the sound was switched on before the
   Speech Library was read and made ready, so it had been on a while when the first sample came;
   0.636 switched it on at the first sample. The Speech Library now switches it on, interrupts off
   (no buzz), then waits about 1/10 s before speaking. (Not reproduced here: in this XRoar it spoke
-  either way, in the user's set-up and every voice and speed.)
+  either way, in the set-up and every voice and speed.)
 - Found while looking: with the Speech/Sound Cartridge as the sound device, a 60 Hz buzz while
   Music or Say & Play is open (the cartridge's driver leaves the sound on from open to close; the
   0.617 fix was the software sound's only). To fix next (TODO, known issues).
@@ -1770,7 +1720,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
   wrong for the files shown). The deskTop 55 pages again; the Makefile's check is 55 now (56 does not
   fit on a MOOH). Checked in XRoar, the MOOH 360K disk and the 64K 720K disk: the start in /USER,
   Applications opened, TigerWRITE started there and quit: "/Applications" and its files.
-- **The pointer jittered while a CoCo 3 played music (the user, 2026-11-15: the three-voice
+- **The pointer jittered while a CoCo 3 played music (2026-11-15: the three-voice
   software sound, "some jitter with the cursor when standing still").** The joystick is read
   through the DAC: a threshold set in it, then the comparator read. The CoCo 3's sound driver
   makes its samples in a FIRQ, 8860 a second, into the same DAC; one landing between the two
@@ -1781,7 +1731,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.637
 
-- **The deskTop's path after a program (the user, 2026-11-15, with a picture: "/USER" over the
+- **The deskTop's path after a program (2026-11-15, with a picture: "/USER" over the
   applications' icons).** The folder names in the path bar are the deskTop's own; when it was let
   go for a program started in a folder and read again, it took any folder but the top to be USER
   (or, its names lost, went to the top). Now it makes the names again from the folders (dt_pwd):
@@ -1791,17 +1741,17 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.636
 
-- **Say & Play: a buzz before speech (the user, 2026-11-15, the software driver).** The DAC
+- **Say & Play: a buzz before speech (2026-11-15, the software driver).** The DAC
   driver switched the CoCo's sound on (PIA1 CB2) before calling the Speech Library, and the
   library may first be read from the disk, interrupts on: the mouse's joystick reads (each 60th,
   the mux on the DAC) were heard as a buzz meanwhile. The Speech Library now switches the sound on
   itself once the interrupts are off and it speaks, and puts it back as it was after. Checked in
   XRoar by recording the audio (-audio-record): speech, no 60 Hz before it, on 64K and the MOOH.
-  Not reproduced here: no speech after the buzz (the user's report): asked.
+  Not reproduced here: no speech after the buzz (the report): asked.
 
 ## 0.635, TigerWRITE 0.038
 
-- **Repagination** (the first of the user's big TigerWRITE items, 2026-11-15; overlay H,
+- **Repagination** (the first of the big TigerWRITE items, 2026-11-15; overlay H,
   apps/tigerwrite/ovh.asm). When a changed page is written (a page turned, update, close), it is
   gone over line by line as it is drawn, not drawing: where a line would end below the page's text
   height (the page's length less the header's and footer's, from the header block) or past 6,900
@@ -1833,7 +1783,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## TigerWRITE 0.037 (on TIGER 0.634)
 
-- **The ruler's marks, and changing them** (item 5 of the user's list, 2026-11-15; the boxes
+- **The ruler's marks, and changing them** (item 5, 2026-11-15; the boxes
   for alignment and spacing were done in 0.028). The ruler shows the cursor's paragraph's left
   and right margins (top rows), its indent (a bar) and its tab stops (the foot), and is drawn
   again when the cursor goes into a paragraph with another ruler (the line table's ruler, kept
@@ -1850,7 +1800,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## TigerWRITE 0.036 (on TIGER 0.634)
 
-- **The font and style menus** (item 4 of the user's list, 2026-11-15). The font menu is built
+- **The font and style menus** (item 4, 2026-11-15). The font menu is built
   as it opens (a dynamic submenu): "system", then the fonts on the disk (FN_LIST); pointing at
   one opens its point sizes, read from its file (FN_SIZES). The style menu and CLEAR+T, 1-4:
   plain, bold, italic, outline, underline. With a selection, it is changed (its font changes
@@ -1879,7 +1829,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
   module assembled once an overlay (OVL=1..5; the bytes before the area checked the same). The
   module carries A. The resident part is 12,301 bytes, 49 pages (0.032: 49). An overlay never
   calls another expecting to come back (the other is read over it); a last jump is fine.
-- **Hooks for add-ons** (the user: "possible word processor upgrades like a spell checker"):
+- **Hooks for add-ons**:
   events (a word ended, before a page is written, a document opened, its Tools entry chosen)
   and a service table; nothing runs until add-ons are loaded. docs/tigerwrite-addons.md; the
   loader, the Tools menu and a Tools tab on the ribbon come with the interface rework.
@@ -1890,7 +1840,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## TigerWRITE 0.034 (on TIGER 0.634)
 
-- **Selection, cut, copy and paste** (item 3 of the user's list, 2026-11-15; apps/tigerwrite/
+- **Selection, cut, copy and paste** (item 3, 2026-11-15; apps/tigerwrite/
   twsel.asm). Drag in the text (press at one place, let go at another) to select; it is shown
   inverted, across lines and fonts. Typing replaces it, the delete key takes it out (a font
   change inside it is kept for the text after it; paragraphs joined take the first one's ruler,
@@ -1914,7 +1864,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## TigerWRITE 0.033 (on TIGER 0.634)
 
-- **The full-page tests (item 2 of the user's list, 2026-11-15)**, on the 6,900-byte page on
+- **The full-page tests (item 2, 2026-11-15)**, on the 6,900-byte page on
   64K: 30 lines down and back up, the cursor taken across a line, the draft and 63-column
   views down and up, paragraphs joined by delete: all as a full redraw draws them.
 - **Fix: moving across emptied the window for seconds.** When the cursor went past the window's
@@ -1961,16 +1911,14 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.633
 
-- **The port question reworded, as the user wrote it** (2026-11-14: "Speech/Sound Pak produces
-  clicking sound when right joystick port is used, would you like to switch ports? (Settings)
-  (No/cancel)"; "Don't show this again" kept): its buttons Settings (a button of its own,
+- **The port question reworded, as wrote it** (2026-11-14
+; "Don't show this again" kept): its buttons Settings (a button of its own,
   art/button.py, answering YES: the Joystick panel opened from Sound, kept open from Joystick)
   and Cancel. The box now fits the smaller default size; the tick box one column in.
 
 ## 0.632
 
-- **The windows' bottom corners round again** (the user, 2026-11-14: "the lower corner of the
-  notepad isn't rounded ... it was like that on some other windows"): UI_STCLR, the status
+- **The windows' bottom corners round again** (2026-11-14): UI_STCLR, the status
   line's clear (the deskTop's window and Notepad), whitened the line from one side of the frame
   to the other down to its last row, wiping RoundBox's curve pixels at both bottom corners; it
   now clears from 3 pixels in on each side (the text starts 4 in). Same size: the UI Library is
@@ -1978,10 +1926,8 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.631
 
-- **The port question in the user's words, with "Don't show this again"** (the user,
-  2026-11-14: "a dialog box with a 'don't show this again' tick box below it that says
-  'Speech/Sound Pak produces sound with Right joystick port connected. Do you want to open the
-  control panel to swap joystick ports' (YES) (NO/CANCEL)"): asked on OK in Sound (a cartridge
+- **The port question in the words, with "Don't show this again"** (
+  2026-11-14): asked on OK in Sound (a cartridge
   newly chosen, the joystick on the Right) and Joystick (the Right port chosen, cartridge sound).
   Yes from Sound: its setting saved, then the Joystick panel opened (as Settings opens a panel:
   utilName, daReply); Yes from Joystick: the panel stays open to swap; No: saved as chosen. The
@@ -1994,14 +1940,13 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.630
 
-- **The dialog-box bug from a Settings panel found and fixed** (found 0.623; the user,
-  2026-11-14: "fix it"): a panel's dialog box gave DBTXTSTR the text's address, but the Kernal
+- **The dialog-box bug from a Settings panel found and fixed** (found 0.623;
+  2026-11-14): a panel's dialog box gave DBTXTSTR the text's address, but the Kernal
   reads DBTXTSTR's pointer as an offset from the running program's base (`t_rel`), so the box
   drew whatever was there, sized itself from it, and the deskTop came back with its labels
   blanked. The Panels module now hands its text through registers (DBVARSTR, a2/a3), which are
   read as they are. Tried: the box's text right, the deskTop's labels whole after No and Yes.
-- **The port note is a Yes/No box** (the user, 2026-11-14: "ask the user do they want to change
-  it or leave it"): Joystick (the Right port chosen with cartridge sound) and Sound (a cartridge
+- **The port note is a Yes/No box** (2026-11-14): Joystick (the Right port chosen with cartridge sound) and Sound (a cartridge
   chosen while the joystick is on the Right) ask "Right port: cartridge sound ticks. / Use the
   Left port for the joystick?" on OK. Yes moves the joystick to the Left port; from Sound, the
   joystick's block is saved in TIGER Prefs as well (the panel's note routine called with A = 1
@@ -2012,8 +1957,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.629
 
-- **System Info's box larger** (the user, 2026-11-14: "increase the box to acomodate the
-  infomation inside also as long as it fits in the 3k back buffer rule"): 224 pixels wide,
+- **System Info's box larger** (2026-11-14): 224 pixels wide,
   centred (was 192), so a drive's line ("A: 3.5" floppy, 80 tracks, 2 sides (system)") no longer
   wraps; 4 rows more below the last line; the values' column 10 pixels further right, clear of
   "Extended RAM:"; the height capped at 102 rows, so the box with its shadow is at most
@@ -2022,7 +1966,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.628
 
-- **Tabs after OS/2 Warp's notebook** (the user, 2026-11-14, with a picture of Warp: "ok
+- **Tabs after OS/2 Warp's notebook** (2026-11-14, with a picture of Warp: "ok
   integrate it"; ideas only, TIGER's own drawing): each tab has slanted sides and overlaps the
   next; those behind are drawn right to left, each covering the one on its right, and the front
   one last, on top, open at its foot. When the tabs do not all fit, two arrows at the row's right
@@ -2031,15 +1975,13 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.627
 
-- **The tabs behind closed at their foot** (the user, 2026-11-14: "a line drawn at the bottom of
-  the tab text except for the one that has focus ... lower the line by 1px"): each tab behind the
+- **The tabs behind closed at their foot** (2026-11-14): each tab behind the
   front one has its foot line drawn again after its name (the name's rows cleared it), and the
   row is a pixel taller, the line a pixel lower, clear of the letters' tails ("y" in System).
 
 ## 0.626
 
-- **System Info pages by tabs** (the user, 2026-11-14: "the system info and the settings panel
-  can both use tabs"): System, Memory, Drives, Devices across under the title bar ("System
+- **System Info pages by tabs** (2026-11-14): System, Memory, Drives, Devices across under the title bar ("System
   Info" alone now); no scroll bar; the text the box's full width. The tabs' code is shared
   with the Panels module (apps/uitabs.inc), until the UI Library has room for it.
 - Checked in XRoar: each of the four tabs clicked and shown; Sound's tabs; the 360K disk with
@@ -2047,8 +1989,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.625
 
-- **Settings panels: pages as tabs** (the user, 2026-11-14: "static pages ... converted to tab
-  pages instead", as OS/2's notebooks). A panel whose settings take two or more pages is laid
+- **Settings panels: pages as tabs** (2026-11-14, as OS/2's notebooks). A panel whose settings take two or more pages is laid
   out again under a row of tabs ("Page 1", "Page 2", ...) under its title bar: the one in front
   white and open at its foot, a click on another shows its page; no scroll bar. One page: no
   tabs, no bar (0.624).
@@ -2059,18 +2000,16 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.624
 
-- **No scroll bar when everything shows** (the user, 2026-11-14: "if there aren't enough
-  stuff ... to fill a box, then scroll bars are not needed (even if the bar itself is empty)").
+- **No scroll bar when everything shows** (2026-11-14).
   UI_PAGER with one page (B = 0) clears its strip, line and all, and UI_PGHIT then answers
   "nothing" ($FF): every user of it at once (the Settings panels, System Info, Fonts, Notepad,
   the deskTop's window). Checked in XRoar: the Joystick panel (one page) has no bar; Sound (two
-  pages) keeps it. Next: pages as tabs (the user: "static pages ... converted to tab pages ...
-  part of the UI api"; "the system info and the settings panel can both use tabs").
+  pages) keeps it. Next: pages as tabs (
+; "the system info and the settings panel can both use tabs").
 
 ## 0.623
 
-- **A note about the joystick port and cartridge sound** (the user, 2026-11-14: "leave a notice
-  for users that a certain port can only be used with certain hardware"). On a CoCo 2, choosing a
+- **A note about the joystick port and cartridge sound** (2026-11-14). On a CoCo 2, choosing a
   cartridge for sound (Speech/Sound, Orchestra-90, Games Master) while the joystick is in the right
   port, or moving the joystick to the right port with such sound chosen, shows "Cartridge sound:
   use the Left port" on the line over the buttons; the next OK goes on as chosen. Not on a CoCo 3
@@ -2078,7 +2017,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
   panel's block (pn_note, 0 for none), asked on OK before the settings are saved.
 - Found: a dialog box (DoDlgBox) opened by a Settings panel, before or after its save, leaves
   the deskTop's drive and Trash labels blank when the deskTop comes back (TODO). So the note is
-  a line in the panel for now; the Yes/No question the user asked for ("ask the user do they
+  a line in the panel for now; the Yes/No question asked for ("ask the user do they
   want to change it or leave it") comes with that fix.
 
 ## 0.622
@@ -2087,7 +2026,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
   file selector before its list was drawn, so Open went with no file. Found on the way: Music cut
   a long title off mid-word ("Two Part Invention in F Ma"); a title or composer longer than 26
   characters now ends in "..." ("Two Part Invention in F...").
-- **The printer and the Trash on one line**, as GEOS sets them along the desk's foot (the user,
+- **The printer and the Trash on one line**, as GEOS sets them along the desk's foot (
   2026-11-11): the printer icon 11 rows lower, y 157 and its label at 186, the Trash's.
 - Tried and left out: the sound switched off ($FF23 bit 3) while the mouse reads a stick in the
   right port. Recorded with the Speech/Sound Cartridge, the tick only changed shape (a clean
@@ -2104,7 +2043,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## TigerWRITE 0.030 (with TIGER 0.621)
 
-- **No key lost to a long draw** (the user's test, 2026-11-12: RETURN in 18-point text). Each
+- **No key lost to a long draw** (2026-11-12: RETURN in 18-point text). Each
   line drawn moves the keys waiting in the Kernal's 16-key buffer into TigerWRITE's own queue
   of 64 (while it handles a key); they are used first, in the order typed, before it gives the
   machine back. Checked in XRoar: 54 keys typed fast (14 a second) at the top of a page, ENTER
@@ -2113,8 +2052,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.621
 
-- **The Boot disk** (the user, 2026-11-13; 2026-11-14: "work on the boot disk (even if there is
-  no drivers for dragon yet)"): tiger-0621-156k-35track-boot.dsk, a 35-track disk that is an
+- **The Boot disk** (2026-11-13; 2026-11-14): tiger-0621-156k-35track-boot.dsk, a 35-track disk that is an
   RS-DOS disk and a DragonDOS disk at once (each file system's own tracks marked used in the
   other's map; tools/mkbootdisk.py, boot/bootdisk.asm, bootstub.asm, bootdgn.asm).
   - **Disk BASIC 1.0** (no `DOS`): `RUN"TIGER"` (TIGER.BAS: `LOADM"BOOT":EXEC`). The loader,
@@ -2147,8 +2085,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.619
 
-- **Speech ready before the first word** (the user, 2026-11-14: "if the speech api is used then
-  it would make sense to load it first"). A new Sound Library call, SN_PREP ($DE): on a device
+- **Speech ready before the first word** (2026-11-14). A new Sound Library call, SN_PREP ($DE): on a device
   that speaks in TIGER's own voice it has the Speech Library read and its tables made now
   (UICall $E1, SP_PREP); on the Speech/Sound Cartridge it does nothing. Say & Play calls it as
   it opens, so the 2-3 s wait comes while its box appears and Say starts at once. Checked in
@@ -2156,9 +2093,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.618 (Kernal 0.964)
 
-- **The Joystick panel's port takes effect on OK** (the user, 2026-11-14: "it's instant when
-  you switch between left and right making the 'ok' button useless, especially if you need to
-  make some changes before committing"). Choosing Left or Right moved the pointer to the other
+- **The Joystick panel's port takes effect on OK** (2026-11-14). Choosing Left or Right moved the pointer to the other
   stick at once, so the stick in hand could no longer reach OK. The Kernal now reads the port
   in use from its own byte (joyPort, $8495), which InpApply sets; the Joystick panel keeps it
   until OK (the Panels module calls a panel's apply routine with A = $FF on OK), and Cancel
@@ -2167,9 +2102,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.617
 
-- **No more buzz while Music or Say & Play is open** (the user, 2026-11-14: "the buzz is
-  there, but it's clear when it actually plays audio. once the audio finishes playing there's a
-  buzz again until the player or say and play closes"). The CoCo's own sound and the
+- **No more buzz while Music or Say & Play is open** (2026-11-14). The CoCo's own sound and the
   Orchestra-90 drivers switched the sound on when the device was opened and left it on until it
   was closed; meanwhile the mouse's joystick reads, 60 a second, set the DAC and were heard as a
   60 Hz buzz. The sound ($FF23 bit 3) is now on only while a note, a song or speech plays (the
@@ -2178,8 +2111,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.616 (Kernal 0.963)
 
-- **CoCo SDC support** (the user, 2026-11-14: "people was asking for ... add their own virtual
-  HDDs as well like with becker"). A new driver, SDC (drivers/sdc.asm, in System, loaded at
+- **CoCo SDC support** (2026-11-14). A new driver, SDC (drivers/sdc.asm, in System, loaded at
   start-up like IDE), reads and writes an SD card image's sectors by number through the SDC's
   command mode ($FF40 = $43, the LSN at $FF49-$FF4B, $80+n read / $A0+n write at $FF48, the
   data two bytes at a time at $FF4A-$FF4B). It waits on the busy and ready bits as real hardware
@@ -2192,7 +2124,7 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
   response, a floppy controller's sector register reads back what was written); without one the
   drive reports "not found", and no command reaches a plain floppy controller.
 - New disk: tiger-0616-156k-launch-cocosdc (boots from the SDC's drive 0, drive C the SDC's
-  drive 1). **One hard drive image for every interface** (the user, 2026-11-14): the 15MB
+  drive 1). **One hard drive image for every interface** (2026-11-14): the 15MB
   tiger-0616-15mb-harddrive.vhd serves IDE, DriveWire/FujiNet and the SDC as it is (the drive
   kinds come from the launch disk; the SDC mounts a .VHD of 256-byte sectors, as NitrOS-9's own
   SDC images are). A 2MB copy is for XRoar only (its CoCo SDC reads an image as a floppy: at
@@ -2212,19 +2144,17 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.614 (Kernal 0.962)
 
-- **The keyboard is a driver** (the user, 2026-11-13: "would moving the keyboard to its own
-  driver (in case someone has an XT adaptor) help?"). Each 60th the Kernal asks the keyboard
+- **The keyboard is a driver** (2026-11-13). Each 60th the Kernal asks the keyboard
   driver for the keys down, in the CoCo's own matrix layout (a "virtual CoCo keyboard"); the
   Kernal does the rest as before (SHIFT, CLEAR's shortcuts, repeat, the keyboard mouse). The
   CoCo's matrix is built in and is the default; a driver for the Dragon's keyboard or an XT/PS/2
   adapter is put in with the new TIGER call KeyDriver, and can also hand in keys the CoCo does
   not have. docs/drivers.md; tools/test_kbd.py (in `make tests`).
-- **VM Test and Font Test are on a test disk of their own** (the user, 2026-11-14: "the test
-  files ... are not to place on distributed disks"): -720k-80track-tests in the release.
+- **VM Test and Font Test are on a test disk of their own** (2026-11-14): -720k-80track-tests in the release.
 
 ## 0.613 (Kernal 0.961)
 
-- **The self-tests all pass again** (`make tests`; the user, 2026-11-14: "those are important").
+- **The self-tests all pass again** (`make tests`; 2026-11-14).
 - **A floppy read that never finds its sector no longer freezes the computer.** On the first
   try the driver waited for the chip, and if the command ended without a byte (a sector not
   found, a bad disk) it still armed HALT; the status read had already cleared INTRQ, so HALT
@@ -2235,8 +2165,8 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.612 (Kernal 0.960)
 
-- **TIGER speaks on every sound device** (the user, 2026-11-13: "ok go with formant synthesis";
-  2026-11-14: "finish up on the voice support ... first"). A new as-needed library, the Speech
+- **TIGER speaks on every sound device** (2026-11-13;
+  2026-11-14). A new as-needed library, the Speech
   Library (`apps/speech.asm`, 9.6K, the file "Speech" in System), is TIGER's own voice: SN_SAY
   now speaks on the CoCo's own sound, the Orchestra-90 and a CoCo 3's sound as well as on the
   Speech/Sound Cartridge (which keeps its own voice). Only the Games Master Cartridge has none.
@@ -2254,43 +2184,41 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
     or a button stops it. A CoCo 3 is slowed to the CoCo 2's speed meanwhile. Nothing is said
     for a moment the first time (the library is read from the disk).
 - **Settings > Sound: TIGER's voice** (male or female) **and its speed** (normal, slower,
-  faster), shown for the devices that use it (the user, 2026-11-14: not the Speech/Sound
+  faster), shown for the devices that use it (2026-11-14: not the Speech/Sound
   Cartridge, whose voice is fixed). The Games Master's slot is shown only when the Games Master
   is chosen. Kept in TIGER Prefs 44-45; `sndCfg` moved to $84A1-$84A4 to make room.
-- **Say & Play's text made bigger** (the user, 2026-11-13): the box is wider and the text is typed
+- **Say & Play's text made bigger** (2026-11-13): the box is wider and the text is typed
   straight into a three-line area, the words wrapped, up to 120 characters; ENTER says it, LEFT
   takes a character back, CLEAR empties it.
 - The Kernal: UICall $E0 up is the Speech Library (the library let go with the others); the
   Toolkit's stub and Autostart moved within the Kernal to make room in its low part.
-- Checked in XRoar (the user's xroar-dev, recorded): the 720K disk on the CoCo's own sound (male
+- Checked in XRoar (the xroar-dev, recorded): the 720K disk on the CoCo's own sound (male
   and female), the Orchestra-90, a CoCo 3, the Speech/Sound Cartridge (its own voice), and the
   360K disk with the MOOH.
 
 ## 0.611
 
-- **The Games Master Cartridge no longer stops the computer** (the user, 2026-11-13: "As for the
-  Game Master cartridge, it simply hangs"). The GMC's chip is at $FF41, which in the floppy
+- **The Games Master Cartridge no longer stops the computer** (2026-11-13). The GMC's chip is at $FF41, which in the floppy
   controller's Multi-Pak slot is the controller's own latch: with the GMC's slot left at "no
   Multi-Pak" (or set to the floppy's slot), the first byte for the chip turned on the
   controller's HALT and the computer stopped as Music opened. The GMC driver now looks first
   (its find): if the floppy controller answers in the slot chosen (its WD1793's track register
   written and read back), the GMC is not used and the Sound Library goes on to the next device
   (the CoCo's own sound).
-- Checked in XRoar (the user's xroar-dev with the Speech/Sound Pak firmware): the GMC in Multi-Pak
+- Checked in XRoar (the xroar-dev with the Speech/Sound Pak firmware): the GMC in Multi-Pak
   slot 2, Settings > Sound set to it and slot 2: BACH played on it to the end. Left at "no
   Multi-Pak": before, the deskTop stopped as Music opened; now BACH plays on the CoCo's own sound.
 
 ## 0.610
 
-- **The drive icons redrawn as floppy disks** (the user, 2026-11-13; drives drawn from the user's
+- **The drive icons redrawn as floppy disks** (2026-11-13; drives drawn from
   mock-ups were tried first, then: "can you just make them a 3 1/2 and 5 1/4 floppy disks?"):
   each disk now has its own shape. The 5 1/4" disk is square, with its label at the top left,
   the hub hole and its ring, the index hole, the head slot and the write-protect notch in its
   right edge (it had the 3 1/2" disk's clipped corner before). The 3 1/2" disk has the clipped
   corner, the metal shutter with the disk showing through its window, and the label. The
   current drive is drawn filled, as the hard drive's is. (art/drive_icon.py)
-- **The drive icons' shadows are dithered** (the user, 2026-11-13: "the black ones should have
-  dithered shadow ... give all the icons a dithered shadow (the rest can follow later)"): two
+- **The drive icons' shadows are dithered** (2026-11-13): two
   dots deep, every other dot, so the black (current) drive stands apart from its shadow. The
   three shapes are a dot smaller to leave it room in the 24 x 21 icon.
 - Checked in XRoar: the 156K disk with two drives (both 5 1/4", the current one filled) and the
@@ -2298,12 +2226,12 @@ The fixes list (the user, 2026-11-21: "work on the menu, then memory stage 3, an
 
 ## 0.609
 
-Disks (the user, 2026-11-12):
+Disks (2026-11-12):
 
 - **The Calculator is back on the 156K OS disk** (it was on the Productivity disk in 0.607); the
   OS disk has 11K free. The Productivity disk keeps Tora, Music, Say & Play, Sprites, the Sound
   Library and BACH.SNG.
-- **A Music and Sound disk, for the user only** (156K, drive B, not bootable; never in the release
+- **A Music and Sound disk, for in-house use only** (156K, drive B, not bootable; never in the release
   set): Music, Say & Play, the Sound Library and 13 DeskMate songs, Tandy's arrangements from the
   user's Personal DeskMate 2: Bach's Minuet (BACH.SNG), Alla Turca, Jesu Joy, Canon in D, Minuet
   in G, Sonatina in D, Polonaise Op. 53, The Entertainer, Maple Leaf Rag, Original Rags,
@@ -2325,7 +2253,7 @@ Disks (the user, 2026-11-12):
 
 ## TigerWRITE 0.028 (TIGER 0.608, no change to the system)
 
-- **The boxes under the ruler can be clicked** (the user's TODO, as geoWrite's): LEFT, CENTER,
+- **The boxes under the ruler can be clicked** (the TODO, as geoWrite's): LEFT, CENTER,
   RIGHT, FULL and the spacing 1, 1.5 and 2 set the cursor's paragraph. A paragraph's settings
   are a ruler at its start, and one ruler holds until the next; a paragraph without its own gets
   a copy of the ruler in force with the change, and the paragraph after it, if it has none, a
@@ -2341,7 +2269,7 @@ Disks (the user, 2026-11-12):
 
 ## TigerWRITE 0.027 (TIGER 0.608, no change to the system)
 
-- **The page box's mark can be dragged** (the user's TODO item, from geoWrite 64): press on the
+- **The page box's mark can be dragged** (the TODO item, from geoWrite 64): press on the
   box right of the menus, and the mark follows the pointer; let go, and the window moves to where
   the mark is on the page. A click on the box moves it there at once. Across only: the box's
   rows show the first 64 lines, and the window's top is still moved with UP and DOWN. In the
@@ -2351,20 +2279,20 @@ Disks (the user, 2026-11-12):
 
 ## TigerWRITE 0.026 (TIGER 0.608, no change to the system)
 
-- **"Save the changes to <name>?"** (the user, 2026-11-12) before quit, close, a new document and
+- **"Save the changes to <name>?"** (2026-11-12) before quit, close, a new document and
   open, when the document has changed since it was last saved: Yes saves it (an untitled one
   asks its name first; cancelling that box cancels the quit), No throws the changes away, Cancel
   goes back to the document as it was. A page written to the pool marks the document changed.
 - Checked in XRoar, the 156K TigerWRITE disk: the box shown; Cancel kept the document; Yes asked
   the name and the file was on the disk afterwards.
 
-Looked at, nothing to do (the user's item 2, 2026-11-12: Format and Verify onto the I/O Library):
+Looked at, nothing to do (the item 2, 2026-11-12: Format and Verify onto the I/O Library):
 Format and Verify already call the Kernal's ReadLSN and WriteLSN themselves; what they would share
 through the library is about 100 bytes, less than the calls to it would cost. They stay as they are.
 
 ## 0.608 (Kernal 0.959)
 
-Memory (the user, 2026-11-12: the TODO's memory items first):
+Memory (2026-11-12: the TODO's memory items first):
 
 - **A desk accessory takes File Tools' and the UI Library's room before the deskTop's**
   (kernal.asm lda_new): on a 64K CoCo 2 the deskTop, File Tools and the UI Library left 4 pages,
@@ -2385,9 +2313,7 @@ Memory (the user, 2026-11-12: the TODO's memory items first):
 
 ## 0.607 (Kernal 0.958)
 
-**The Productivity disk** (the user, 2026-11-12: "to save space on the 156K OS disk, create a
-separate non-bootable disk for Tora, the music players and similar productivity, and call the
-disk Productivity"): a 156K, 35-track, single-sided disk named Productivity, for drive B. It
+**The Productivity disk** (2026-11-12): a 156K, 35-track, single-sided disk named Productivity, for drive B. It
 holds Calculator, Tora, Music and Say & Play (in Applications), the Sound Library and Sprites
 (in System) and BACH.SNG (in USER); 116K is free for songs and documents. It has no Kernal
 (the boot track is there, but there is nothing for it to start), no TIGER Prefs, no fonts.
@@ -2405,8 +2331,7 @@ holds Calculator, Tora, Music and Say & Play (in Applications), the Sound Librar
 
 ## 0.606 (Kernal 0.957)
 
-The sound drivers (the user, 2026-11-12: "make sure it's interchangeable ... the same song can also
-play on the Orchestra 90"; "The Coco 3 will have to have its own software driver"). Every song and
+The sound drivers (2026-11-12; "The Coco 3 will have to have its own software driver"). Every song and
 note now plays on whichever device there is:
 
 - **The CoCo's own sound** (apps/snd_soft.asm): three square voices made in software on the 6-bit
@@ -2436,8 +2361,7 @@ note now plays on whichever device there is:
 
 ## 0.605
 
-The sound manager (the user, 2026-11-12: "a device-independent interface ... the song player
-inside the manager"). The Sound Library (apps/soundlib.asm, include/soundlib.inc) is now the one
+The sound manager (2026-11-12). The Sound Library (apps/soundlib.asm, include/soundlib.inc) is now the one
 way to sound: SN_OPEN tells the voices and what the device can do; SN_NOTE plays a piano key on a
 voice; SN_RUN sounds the notes for a time; SN_SONG and SN_PLAY read and play a DeskMate song. A
 driver is a table of routines; the Speech/Sound Cartridge's is the first (apps/snd_ssc.asm).
@@ -2458,7 +2382,7 @@ seven sprites' 448 bytes were stored and never used). The low part has 454 bytes
 
 ## 0.603
 
-Music plays DeskMate's songs properly (apps/music.asm; the user's Personal DeskMate 2 songs, checked
+Music plays DeskMate's songs properly (apps/music.asm; the Personal DeskMate 2 songs, checked
 against all 22; docs/deskmate-sng.md rewritten):
 
 - Every note: a length byte with bit 7 set, its length in bits 0-4 (bits 5-7 are the score's
@@ -2486,7 +2410,7 @@ key (F3 at 174.5 Hz). A 60 Hz tick stays: the mux is on the DAC for the read's f
 ## 0.601
 
 Music, a desk accessory that plays Tandy DeskMate songs (.SNG) on the Speech/Sound Cartridge
-(apps/music.asm; the user, 2026-11-12, with BACH.SNG from PC DeskMate). The format, decoded from
+(apps/music.asm; 2026-11-12, with BACH.SNG from PC DeskMate). The format, decoded from
 that file, in docs/deskmate-sng.md.
 
 - A song is a plain file picked in the File Selector, read whole (up to 4K). Its title and
@@ -2502,8 +2426,7 @@ with the register writes stubbed: the voices stay together and the piece ends on
 
 ## 0.600 (Kernal 0.954)
 
-The library window (TODO item B, its second part; the user, 2026-11-12: "finish the rest of
-the libraries first"). With a MOOH or a CoCo 3 and 8 or more free blocks, two more 8K blocks
+The library window (TODO item B, its second part; 2026-11-12). With a MOOH or a CoCo 3 and 8 or more free blocks, two more 8K blocks
 hold libraries, run from the window $6000-$7FFF (kernal/fontx.asm `wl_load`, `wl_go`):
 
 - Group A (one block): File Tools, the I/O Library, the Font Library, the Sound Library.
@@ -2526,8 +2449,7 @@ Fonts, Say & Play with the Speech/Sound Pak, TigerWRITE save-as on 156K, 360K an
 
 ## 0.599 (Kernal 0.953)
 
-**Tandy's Speech/Sound Cartridge** (the user, 2026-11-12: "add the speech/sound pak support with
-a simple say/music accessory").
+**Tandy's Speech/Sound Cartridge** (2026-11-12).
 - **The Sound Library** (apps/soundlib.asm, include/soundlib.inc; 491 bytes): an as-needed
   library, IOCall $C0 up (Kernal 0.953: $80-$BF the Font Library's, $C0 up this one's).
   SN_OPEN finds the cartridge (reset, then it must answer within half a second; with none the
@@ -2538,7 +2460,7 @@ a simple say/music accessory").
 - **Say & Play** (apps/sayplay.asm), a desk accessory: type a line and Say it (or RETURN); click
   the eight keys (C to C) to play notes; Tune plays the start of Beethoven's "Ode to Joy". With
   no cartridge it says so. On the 720K and 360K system disks (not the 156K: full).
-- tools/xrdev.py `--ssc`: the cartridge in Multi-Pak slot 1 (the user's patched XRoar).
+- tools/xrdev.py `--ssc`: the cartridge in Multi-Pak slot 1 (the patched XRoar).
 - Tested in XRoar: the cartridge found, and not found without it; every byte sent checked
   (a key: $AF, tone A's period, mixer, amplitude 15, then 0; Say: $FF, the text, RETURN; Tune:
   the 15 notes; OK: amplitudes 0, $FF, $00). Not heard: the patched XRoar fakes the speech (a
@@ -2546,8 +2468,7 @@ a simple say/music accessory").
 
 ## 0.598 (Kernal 0.952)
 
-**Fonts in extended RAM: the library window, its first part** (the user, 2026-11-12: "library
-windows first"; TODO item B). Kernal 0.952, kernal/fontx.asm.
+**Fonts in extended RAM: the library window, its first part** (2026-11-12; TODO item B). Kernal 0.952, kernal/fontx.asm.
 - **With a MOOH (or a CoCo 3's extra RAM) the Font Library keeps its fonts in two 8K blocks of
   extended RAM, not in the pool.** A font there is read through the window $6000-$7FFF: the
   Kernal maps its block in only while it draws or measures a character, interrupts held, and
@@ -2593,8 +2514,7 @@ The Font Library, second step (1168 bytes, 5 pool pages).
 
 ## 0.596 (Kernal 0.951)
 
-**The Font Library** (the user, 2026-11-12: "the font manager is important to all applications
-that rely on fonts so we should do that first"; system-level work goes before an application's).
+**The Font Library** (2026-11-12; system-level work goes before an application's).
 TigerWRITE's own font manager is now a library of the system's, apps/fontlib.asm ("Font Library",
 1075 bytes), beside the UI and I/O libraries; it answers to the Kernal and works beside the
 display driver, not under it.
@@ -2628,8 +2548,8 @@ Checked against a full redraw: the same picture.
 
 ## 0.594
 
-TigerWRITE 0.023, after geoWrite 64 was run in VICE and its redraws measured (the user,
-2026-11-11: "give the c64 version of geowrite a test and test its flicker response"):
+TigerWRITE 0.023, after geoWrite 64 was run in VICE and its redraws measured (
+2026-11-11):
 
 - What geoWrite 64 does (frames taken 20 ms apart, compared with the screen before the key):
   a letter at a line's end: only the letter's cell and the cursor; a letter or DEL inside a
@@ -2645,7 +2565,7 @@ TigerWRITE 0.023, after geoWrite 64 was run in VICE and its redraws measured (th
 
 ## 0.593
 
-TigerWRITE 0.022 (the user, 2026-11-11: the flicker - "mask off the updates up to 2 or 3
+TigerWRITE 0.022 (2026-11-11: the flicker - "mask off the updates up to 2 or 3
 characters if it's a small edit, but a larger one... the area of the screen that only needs
 the edit and not the whole thing", as Tora, the deskTop and some boxes do):
 
@@ -2671,7 +2591,7 @@ the edit and not the whole thing", as Tora, the deskTop and some boxes do):
 
 ## 0.592 (Kernal 0.950)
 
-(The user, 2026-11-11: TigerWRITE is not for the 156K system disk; "a trimmed down self
+(2026-11-11: TigerWRITE is not for the 156K system disk; "a trimmed down self
 booting 156k disk simply called Tigerwrite. only the essentials... no Tora, notepad. not even
 desktop. maybe a 24k swap but that's it".)
 
@@ -2689,7 +2609,7 @@ desktop. maybe a 24k swap but that's it".)
 
 ## 0.591
 
-From the user's first test of the 720K disk (2026-11-11):
+From the first test of the 720K disk (2026-11-11):
 
 - The File Selector (apps/fsel.asm) lists ".." first in any folder but the top one - open it
   (double-click, Open, or RIGHT) for the folder above - and, in the top folder, the other
@@ -2702,13 +2622,13 @@ From the user's first test of the 720K disk (2026-11-11):
   deskTop finds a document's program; TigerWRITE opens the name the deskTop leaves in
   dataFileName. (It said "Application not found for this document".)
 - Known: the 156K system disk (tiger156.dsk) does not build: "no room for .swap" by a sector;
-  File Tools and the File Selector grew. To be settled with the user.
+  File Tools and the File Selector grew. To be settled.
 - Known: the deskTop looks at 4 files of the class at most for the program (ao_find), so a
   folder search that meets 4 documents first does not find it.
 
 ## 0.590
 
-TigerWRITE 0.020 (the user, 2026-11-11: with no document open TigerWRITE looked frozen - no
+TigerWRITE 0.020 (2026-11-11: with no document open TigerWRITE looked frozen - no
 cursor, no page box, keys ignored - and file > new was not built):
 
 - TigerWRITE starts with an empty document, "Untitled", to type on at once; so do file > new
@@ -2729,7 +2649,7 @@ cursor, no page box, keys ignored - and file > new was not built):
 
 ## 0.589
 
-TigerWRITE 0.019 (the user, 2026-11-11: "that'll work"):
+TigerWRITE 0.019 (2026-11-11):
 
 - The page is in pool pages, not in the module: as many as the page needs and 768 bytes or
   more to type in; 4 pages more when typing fills them (new pages, the page copied, the old
@@ -2764,7 +2684,7 @@ TigerWRITE 0.018:
 
 ## 0.587
 
-TigerWRITE 0.017 (the user, 2026-11-11):
+TigerWRITE 0.017 (2026-11-11):
 
 - The row of boxes is above the ruler now, a line between them; the ruler's marks stand on the
   line over the text. (The ruler is 9 rows with its line.)
@@ -2778,7 +2698,7 @@ TigerWRITE 0.017 (the user, 2026-11-11):
 
 ## 0.586
 
-TigerWRITE 0.016 (the user, 2026-11-11):
+TigerWRITE 0.016 (2026-11-11):
 
 - The text starts a row lower, clear of the line under the row of boxes, and ends a row higher,
   clear of the window's bottom frame (every view; checked with a full page in the three views).
@@ -2787,7 +2707,7 @@ TigerWRITE 0.016 (the user, 2026-11-11):
 
 ## 0.585
 
-TigerWRITE 0.015 (the user, 2026-11-11):
+TigerWRITE 0.015 (2026-11-11):
 
 - The TIGER 4 view keeps the window's outline and the line under the row of boxes, as the other
   two views: its text is 63 columns inside the outline on a 256-dot screen (it was 64 with the
@@ -2797,7 +2717,7 @@ TigerWRITE 0.015 (the user, 2026-11-11):
 
 ## 0.584
 
-TigerWRITE 0.014 (the user, 2026-11-11, with a close-up of geoWrite 64's):
+TigerWRITE 0.014 (2026-11-11, with a close-up of geoWrite 64's):
 
 - The page box is the whole page, as geoWrite's: the small mark in it is the window on the page.
   It is as wide as the window is on the page's 480 dots (the whole box's width in the draft and
@@ -2806,7 +2726,7 @@ TigerWRITE 0.014 (the user, 2026-11-11, with a close-up of geoWrite 64's):
 
 ## 0.583
 
-TigerWRITE 0.013 (the user, 2026-11-11, from geoWrite 64's screen):
+TigerWRITE 0.013 (2026-11-11, from geoWrite 64's screen):
 
 - The ruler is 8 rows high, as geoWrite's (it was 14); its numbers are in TIGER 4.
 - Under it, a row of boxes in TIGER 4 (so that it fits 256 dots): LEFT, CENTER, RIGHT, FULL and
@@ -2834,7 +2754,7 @@ TigerWRITE 0.013 (the user, 2026-11-11, from geoWrite 64's screen):
   room.
 - The draft view and the 64-column view are drawn by the same code (one font, the same line
   breaking).
-- **Kernal: no swap file made on a program's own disk** (the user, 2026-11-11). At start-up on a
+- **Kernal: no swap file made on a program's own disk** (2026-11-11). At start-up on a
   machine without extended RAM the boot disk's swap file is made as big as its kind allows (the
   rule of 2026-11-08); on TigerWRITE's disk, once it had room, that took 32K of it. A runtime
   disk (Autostart, no deskTop) is left as it is.
@@ -2851,23 +2771,23 @@ TigerWRITE 0.013 (the user, 2026-11-11, from geoWrite 64's screen):
 
 ## 0.581
 
-- **Fix: the clock's text is on the same line as the menu titles** (the user, 2026-11-11): it sat
+- **Fix: the clock's text is on the same line as the menu titles** (2026-11-11): it sat
   two rows lower (row 9; the menu bar writes at its top + 2 + the font's baseline, row 7). In the
   UI Library, so on the deskTop and in TigerWRITE alike.
 
 ## 0.580
 
 - **The menu bar's clock is the UI Library's** (UI_CLOCK: D = the column its room starts at; the
-  user, 2026-11-11: "move the clock to shared UI"): the date and time centred in the room right
+  user, 2026-11-11): the date and time centred in the room right
   of the menus, the time alone if both do not fit, in the Clock panel's format. It was the
   deskTop's own code; any program has it now, and a theme will change it everywhere. The deskTop
   is 13,515 bytes (from 13,781); the UI Library 3,797.
 - **TigerWRITE 0.009:** the clock right of its menus, as on the deskTop (the room there was
   empty: the user); the menu bar's row white to the screen's edge.
-- **GEOS references from the user (2026-11-11), for behaviour and formats only:** the GEOS 64
+- **GEOS references (2026-11-11), for behaviour and formats only:** the GEOS 64
   v2.0 User's Manual, the Official GEOS Programmer's Reference Guide, the geoBasic manual and
   disk, geoProgrammer 2.1, geoCalc's, geoFile's and geoPublish's manuals, GEOS 128 and its
-  manuals, the GEOS 2.0, geoWrite and font disks (in the chat's uploads; none of it goes into
+  manuals, the GEOS 2.0, geoWrite and font disks (in the reference material; none of it goes into
   TIGER).
 - Checked in XRoar: TigerWRITE's clock (156K disk); the deskTop's clock as before, stock and MOOH.
 
@@ -2901,7 +2821,7 @@ TigerWRITE 0.013 (the user, 2026-11-11, from geoWrite 64's screen):
 
 ## 0.578 (Kernal 0.947)
 
-- **TigerWRITE on the 360K and 720K system disks** (the user, 2026-11-11: there is room), in
+- **TigerWRITE on the 360K and 720K system disks** (2026-11-11: there is room), in
   Applications, with "Sample Letter" in USER. Started from the deskTop's apps menu, file > quit
   goes back to the deskTop; on its own disk, to Disk BASIC (both checked).
 - **Fix, Kernal: a program starts with a clean state** (StartAppl, as GEOS's): the hooks, timers,
@@ -2915,7 +2835,7 @@ TigerWRITE 0.013 (the user, 2026-11-11, from geoWrite 64's screen):
 
 ## 0.577 (Kernal 0.946)
 
-- **TigerWRITE 0.003: file > open** (the user, 2026-11-11: open and save first). A geoWrite document
+- **TigerWRITE 0.003: file > open** (2026-11-11: open and save first). A geoWrite document
   is picked in the File Selector (APPL_DATA files of class "Write Image"); its settings come from
   the header block; page 1 is read and shown. One page is in memory at a time, as it is on the
   disk (4K for now; geoWrite's own limit is 7000 bytes). page > previous and next turn pages;
@@ -2941,7 +2861,7 @@ TigerWRITE 0.013 (the user, 2026-11-11, from geoWrite 64's screen):
 
 ## 0.575
 
-- **Disk Utilities** (the user, 2026-11-11: the disk menu's tools fold into one program): disk >
+- **Disk Utilities** (2026-11-11: the disk menu's tools fold into one program): disk >
   utilities (the D key) opens one box with an icon each for Rename, Copy, Verify and Format, for the
   disk in the deskTop's drive. Each tool is still its own file in System, read when chosen, so a
   64K machine holds one at a time.
@@ -2952,7 +2872,7 @@ TigerWRITE 0.013 (the user, 2026-11-11, from geoWrite 64's screen):
 
 ## 0.574 (Kernal 0.945)
 
-- **System Info's "Swap:" line** (the user, 2026-11-11): with no swap file there is no line; with
+- **System Info's "Swap:" line** (2026-11-11): with no swap file there is no line; with
   one, its real size. It said "Swap: 0K" on a MOOH machine whose disk had a 32K swap file,
   because with extended RAM the Kernal did not look at swap files at all.
 - **Kernal: SwapScan looks at swap files with extended RAM too** (coding rule 13: extended RAM
@@ -2971,7 +2891,7 @@ TigerWRITE 0.013 (the user, 2026-11-11, from geoWrite 64's screen):
 
 ## 0.572 (Kernal 0.943)
 
-The deskTop reads a folder a few files at a time (the user, 2026-11-11: as GEOS's deskTop on the
+The deskTop reads a folder a few files at a time (2026-11-11: as GEOS's deskTop on the
 Commodore, on every machine; a hard drive or the MOOH's disk cache makes it instant anyway).
 
 - **The deskTop keeps 16 files, not 64:** four rows of four, the two on show and the two it showed
@@ -3004,7 +2924,7 @@ Commodore, on every machine; a hard drive or the MOOH's disk cache makes it inst
 
 ## 0.570 (Kernal 0.942)
 
-The I/O Library, first part (the user, 2026-11-11: the disk programs' shared work in one module).
+The I/O Library, first part (2026-11-11: the disk programs' shared work in one module).
 
 - **`I/O Library`** (apps/iolib.asm, 532 bytes, in System; include/iolib.inc): a module loaded on
   demand like the UI Library, called with `IO  IO_xxx` (JSR IOCall / FCB n; the Kernal's `IOCall`
@@ -3040,7 +2960,7 @@ The I/O Library, first part (the user, 2026-11-11: the disk programs' shared wor
 
 ## 0.568 (Kernal 0.940)
 
-VM compliance, step 5, first part: the big-window rule (the user, 2026-11-10).
+VM compliance, step 5, first part: the big-window rule (2026-11-10).
 
 - **A window bigger than the 3K save-under area is allowed over a program that can redraw what it
   covers** (one with a recoverVector: the deskTop). Small windows still use the 3K area. A bigger one
@@ -3099,7 +3019,7 @@ VM compliance, step 4: Disk Copy and File Copy.
 
 ## 0.565 (Kernal 0.939)
 
-- **The system font is out of the Kernal** (the user, 2026-11-10: a new font then needs no new
+- **The system font is out of the Kernal** (2026-11-10: a new font then needs no new
   Kernal). It is the file "System Font" in System (700 bytes, `tools/mkbsw.py`'s tiger8.bin), read at
   start-up right after TIGER Prefs (`sf_load`, util.asm; the launch disks have it too) into a fixed
   place at the top of the pool, $7D00-$7FFF (`SYSFONT`, memmap.inc). The pool now ends at $7D00:
@@ -3141,7 +3061,7 @@ VM compliance, step 3: Notepad.
 - **Why not virtual memory beside the deskTop:** the VM Manager module is 12 pages, and the deskTop (60),
   Notepad (11), the UI Library (14) and it would need 97 of the pool's 88, so using VM would push the
   deskTop out. The file already is Notepad's backing store; a VM cache of its pages comes with the big
-  Notepad window, which (the user's rule) lets the deskTop go anyway.
+  Notepad window, which (the rule) lets the deskTop go anyway.
 - The 156K full disk leaves VM Test off: with no swap file it cannot run there, and the disk was full
   (the VM Manager grew in 0.561).
 - Checked in XRoar, the 720K disk: "Page 1 of 64", back from page 1 to page 64, text typed on page 64
@@ -3164,7 +3084,7 @@ VM compliance, step 2: Fonts.
 
 ## 0.561 (Kernal 0.937)
 
-The user, 2026-11-10: every program, and TIGER itself, VM and swap compliant. Step 1, the foundation.
+2026-11-10: every program, and TIGER itself, VM and swap compliant. Step 1, the foundation.
 
 - **The stream registers work with no frame free.** `VGetByte`, `VPutByte`, `VRead` and `VWrite` mapped
   each page into an 8K frame, and beside the deskTop on a CoCo 2 there is never 8K free, so desk
@@ -3185,7 +3105,7 @@ The user, 2026-11-10: every program, and TIGER itself, VM and swap compliant. St
 
 ## 0.560 (Kernal 0.937)
 
-The user, 2026-11-10: a FujiNet tester found the FujiNet disk worked, but the hard drive did not, and
+2026-11-10: a FujiNet tester found the FujiNet disk worked, but the hard drive did not, and
 Tora did not run from the FujiNet disks. Asked for a FujiNet boot disk for the hard drive, using the
 IDE image itself (no second copy).
 
@@ -3211,14 +3131,14 @@ IDE image itself (no second copy).
 
 ## 0.559 (Kernal 0.937)
 
-The user, 2026-11-09: Tora beside the deskTop instead of letting it go (to-do list item 1, memory).
+2026-11-09: Tora beside the deskTop instead of letting it go (to-do list item 1, memory).
 
 - **Tora reads its frames from its own file:** the 32 frames (7K) follow the module in the same file,
   a sector each (`art/tora.py`, `tools/moddata.py`), and Tora reads the two it is using with `ReadLSN`
   into slots in its data memory. Tora is 9 pages instead of 35, so it opens beside the deskTop, and
   the deskTop stays loaded through it and after it. If the Sprites module cannot be loaded, Tora ends
   instead of asking for it again at every step.
-- **When a module finds no room, the UI Library goes first** (the user's choice): it is read again
+- **When a module finds no room, the UI Library goes first** : it is read again
   when next used. Only if that is not enough, and a desk accessory is running, does the deskTop go,
   read again when the accessory ends (as LdDeskAcc already did). On the 360K disk with the MOOH, where
   the Disk Cache module takes 3 pages, Tora now runs with the deskTop loaded.
@@ -3233,7 +3153,7 @@ The user, 2026-11-09: Tora beside the deskTop instead of letting it go (to-do li
 
 ## 0.558 (Kernal 0.936)
 
-The user, 2026-11-09: a new approach to memory, not the C64's ("we've since gone past that"): the deskTop is not
+2026-11-09: a new approach to memory, not the C64's ("we've since gone past that"): the deskTop is not
 kept resident at any cost; it is let go when room is wanted and comes back quickly.
 
 - **The deskTop comes back in about 14 s instead of 30-40** (the 720K disk, after Tora, which needs its room):
@@ -3245,7 +3165,7 @@ kept resident at any cost; it is let go when room is wanted and comes back quick
 
 ## 0.557 (Kernal 0.935)
 
-- **7. A folder dragged onto another drive is copied** (the user's GUI list): File Copy makes the folder there (or
+- **7. A folder dragged onto another drive is copied** (the GUI list): File Copy makes the folder there (or
   uses the one already there) and copies each file in it into it, one level (folders inside it are not copied).
   Checked in XRoar: Applications (5 files) from the 720K disk onto a blank 156K disk in drive B.
 - **Found, not fixed:** File Copy cannot write to a hard drive (its allocation map is more than the two sectors File
@@ -3253,7 +3173,7 @@ kept resident at any cost; it is let go when room is wanted and comes back quick
 
 ## 0.556 (Kernal 0.935)
 
-- **Fonts shows every size on a stock 64K CoCo 2** (the user, 2026-11-09: "treat it as a drawing board"): a size
+- **Fonts shows every size on a stock 64K CoCo 2** (2026-11-09): a size
   that does not fit the pool whole is drawn from a font of just the characters its line shows, made from the record
   a sector at a time (the index from the first sector; each row of dots, only those characters' columns copied).
   Only as much of the line as the box shows, and the size's own digits: a 24-point line needs about 1K instead of
@@ -3262,12 +3182,11 @@ kept resident at any cost; it is let go when room is wanted and comes back quick
 
 ## 0.555 (Kernal 0.935)
 
-- **disk > BOOT removed** (the user, 2026-11-09: "I can see it needed on the C64 and 128 but the CoCo really
-  doesn't need it at all"); options > RESET restarts TIGER as it did. List item 13 is closed.
+- **disk > BOOT removed** (2026-11-09); options > RESET restarts TIGER as it did. List item 13 is closed.
 
 ## 0.554 (Kernal 0.935)
 
-The user, 2026-11-09: GUI items 1-8 of the list. (Also: the tester reports the FujiNet disks work.)
+2026-11-09: GUI items 1-8 of the list. (Also: the tester reports the FujiNet disks work.)
 
 - **1. Fonts beside the deskTop:** its 4.3K record buffer is gone; each size's record borrows pool pages
   (mm_alloc) only while it is drawn, so Fonts opens and closes without the deskTop being read again. On a stock
@@ -3299,7 +3218,7 @@ The user, 2026-11-09: GUI items 1-8 of the list. (Also: the tester reports the F
 
 ## 0.553 (Kernal 0.934)
 
-- **Fonts: the close box, no OK** (the user, 2026-11-09: "so it's like everything else"): the title bar and close box
+- **Fonts: the close box, no OK** (2026-11-09): the title bar and close box
   drawn by the UI Library (UI_TITLE) on the dialog box, a press on it ends the box (RstrFrmDialogue, CANCEL); the
   samples use the OK row. Its header cache (0.551, 48 bytes a font) is down to a flag per font: the header is read
   again for each page shown, as before 0.551.
@@ -3310,14 +3229,13 @@ The user, 2026-11-09: GUI items 1-8 of the list. (Also: the tester reports the F
 
 ## 0.552 (Kernal 0.934)
 
-- **The drive label on the path line** ("A:" in the file picker) has no outline (the user, 2026-11-09: "no box looks
-  best, and the boxes you're presenting are circles"): 10 rows high, the small rounded box came out a circle, and
+- **The drive label on the path line** ("A:" in the file picker) has no outline (2026-11-09): 10 rows high, the small rounded box came out a circle, and
   the label sat on its bottom edge. The deskTop's up-arrow button keeps its box. To keep in mind for the new look:
   the rounded parts read as circles at that size.
 
 ## 0.551 (Kernal 0.934)
 
-The user, 2026-11-09: the GUI work, as a stepping stone for the CoCo 3: scroll bars in place of "< n/m >" (the file
+2026-11-09: the GUI work, as a stepping stone for the CoCo 3: scroll bars in place of "< n/m >" (the file
 picker too), smooth where the machine allows, the System Info leftover text, Fonts quicker, and the rest of the list.
 
 - **Scroll bars (UI Library, UI_PAGER/UI_PGHIT):** one control down the right of every window or box with pages:
@@ -3343,14 +3261,14 @@ picker too), smooth where the machine allows, the System Info leftover text, Fon
   the file picker); the 360K disk with the MOOH; the launch disk with the hard drive (Notes on C opened Notepad,
   Fonts from C). Simulator tests as before (test_disk and test_files still fail as they did).
 - **Not yet (next):** disk > BOOT (the hand-over to a Disk BASIC with its state set up needs more work); Settings >
-  Drives choosing kinds; declarative windows and the theme table; the new drawing; print. From the user, 2026-11-09:
+  Drives choosing kinds; declarative windows and the theme table; the new drawing; print. From 2026-11-09:
   the hard drive's name is not on its drive icon (the title bar has it), and 5 1/4" and 3 1/2" drives share an icon.
   The menu closing early could not be made to happen on the 720K disk (the first click after the deskTop appears,
   within about a second, is lost while it starts).
 
 ## 0.550 (Kernal 0.933)
 
-The user, 2026-11-09: no box or anything the GUI makes may be bigger than the 3K back buffer; "refuse" one that is,
+2026-11-09: no box or anything the GUI makes may be bigger than the 3K back buffer; "refuse" one that is,
 for every program (the API is intact: whoever has the source fixes it).
 
 - **DoDlgBox refuses a box bigger than the save-under area** (db_fits: byte columns x rows with the shadow, at most
@@ -3376,7 +3294,7 @@ for every program (the API is intact: whoever has the source fixes it).
 
 ## 0.549 (Kernal 0.932)
 
-The user, 2026-11-09: System Info's box should be the size of what is in it; and the screen redrew several times when
+2026-11-09: System Info's box should be the size of what is in it; and the screen redrew several times when
 closing the Settings box or System Info.
 
 - **No more redraws when a box closes.** A desk accessory without a "TW" window had the Kernal keep the whole screen
@@ -3394,7 +3312,7 @@ closing the Settings box or System Info.
 
 ## 0.548 (Kernal 0.932)
 
-The user, 2026-11-09: the cartridge TIGER cannot find a slot for is put in its slot by the user (agreed 2026-11-03);
+2026-11-09: the cartridge TIGER cannot find a slot for is put in its slot by the user (agreed 2026-11-03);
 through the Multi-Pak's own driver file and setting, a setting there only while its driver is; and the Drives panel
 did not list the hard drive, and fewer floppies took it away.
 
@@ -3402,7 +3320,7 @@ did not list the hard drive, and fewer floppies took it away.
   MOOH's slot (or "not here") and the IDE interface's (or "found by TIGER"). Kept in TIGER Prefs (40-41; the Kernal
   reads them into mpiCfg at start-up). The Settings box shows the icon only with a Multi-Pak there (its register reads
   back) and the file in System: take the file away and the setting goes with it.
-- The IDE driver uses the slot the user gave before the one it found by trying. System Info lists a placed cartridge
+- The IDE driver uses the slot gave before the one it found by trying. System Info lists a placed cartridge
   in its slot ("Slot 3: IDE hard drive interface"; the MOOH no longer "Slot ?" once placed).
 - **The Drives panel** sets the floppies only ("Floppy drives:"), and lists the other drives after them as they are
   ("Drive C: Hard drive (IDE)"): no longer lost when a floppy is taken away. With other drives there, A and B are
@@ -3418,7 +3336,7 @@ did not list the hard drive, and fewer floppies took it away.
 
 ## 0.547 (Kernal 0.931)
 
-The user, 2026-11-09: System Info still cut its text off; the drives on a page of their own, the Multi-Pak on another.
+2026-11-09: System Info still cut its text off; the drives on a page of their own, the Multi-Pak on another.
 
 - **System Info has four pages:** the system (TIGER, Kernal, computer, CPU, screen), memory (RAM, workspace, extended
   RAM, swap, free), the drives, the hardware. Page 1 had grown past the box, and its last line was drawn under the
@@ -3432,7 +3350,7 @@ The user, 2026-11-09: System Info still cut its text off; the drives on a page o
 
 ## 0.546 (Kernal 0.931)
 
-The user, 2026-11-09: TIGER should run entirely from the hard drive (System and all), the floppy only a launch disk;
+2026-11-09: TIGER should run entirely from the hard drive (System and all), the floppy only a launch disk;
 the drive letters as in MS-DOS and Windows, the hard drive at C unless floppies hold C and D; and a hard-drive icon.
 
 - **The system drive (sysDrv).** Where System, the deskTop, the modules, TIGER Prefs and the swap file are read: drive
@@ -3467,7 +3385,7 @@ the drive letters as in MS-DOS and Windows, the hard drive at C unless floppies 
 
 ## 0.545 (Kernal 0.930)
 
-The user, 2026-11-09: "get as much done with the list up to the IDE driver", and "how much trouble to add HDD support
+2026-11-09, and "how much trouble to add HDD support
 (IDE/SCSI)". Step 4 of the driver work: an IDE hard drive, its driver a file in System.
 
 - **IDE hard drives** (drivers/ide.asm, the file "IDE" in System, 507 bytes): the interface at $FF50 that Glenside's IDE,
@@ -3482,8 +3400,7 @@ The user, 2026-11-09: "get as much done with the list up to the IDE driver", and
 - **A 15MB hard-drive image** (tools/mkhdd.py, build/coco2/tigerhd.vhd; XRoar: `-load-hd0 tigerhd.vhd`): a TIGER volume
   named HARD DISK with Applications, USER (a Notepad page) and a 1MB swap file. A test disk, geoside.dsk: the 720K disk
   with drive B a floppy and drive C the hard drive.
-- **Swap: with a hard drive, its swap file only** (the user, 2026-11-09: "pooled swap files isn't needed if a HDD was
-  present"). The Drivers module names the first IDE drive (swOnly) and puts its swap file in the pool at start-up,
+- **Swap: with a hard drive, its swap file only** (2026-11-09). The Drivers module names the first IDE drive (swOnly) and puts its swap file in the pool at start-up,
   before the drive is ever opened; the floppies' swap files are then not used (the 720K disk is not grown to 64K of
   swap). With extended RAM there is still no swap.
 - **Fixed on the way:**
@@ -3522,7 +3439,7 @@ Step 2 and 3 of the driver work: a driver for each drive, and DriveWire as a fil
 
 ## 0.543 (Kernal 0.928)
 
-The user, 2026-11-09: drivers out of the Kernal, loaded as needed (as agreed in boot-and-drivers.md sections 4 and
+2026-11-09: drivers out of the Kernal, loaded as needed (as agreed in boot-and-drivers.md sections 4 and
 13), the disk driver first: step 1 of four (then the floppy driver as a file in System/Drivers beside others, DriveWire
 as a file, IDE and a hard-drive image).
 
@@ -3545,7 +3462,7 @@ as a file, IDE and a hard-drive image).
 
 ## 0.542 (Kernal 0.927)
 
-The UI Library's list, continued (the user, 2026-11-09: "carry on with the UI list").
+The UI Library's list, continued (2026-11-09).
 
 - **The path line is one part (UI_PATH)**, shared by the deskTop's window and the file selector: a small rounded box at
   the left (the up button, or the drive "A:"), the folder glyph, then the path, clipped at the right. The deskTop's
@@ -3561,7 +3478,7 @@ The UI Library's list, continued (the user, 2026-11-09: "carry on with the UI li
 
 ## 0.541 (Kernal 0.927)
 
-The user, 2026-11-09: work through the UI Library's list (option groups, the path line, spinners and round buttons,
+2026-11-09: work through the UI Library's list (option groups, the path line, spinners and round buttons,
 the icon view, declarative windows, the theme table), and a sprite library beside it, so that a CoCo 3 build can
 expand on it and stay compatible.
 
@@ -3584,7 +3501,7 @@ expand on it and stay compatible.
 - **Planned for the next update** (docs/boot-and-drivers.md section 6, ui-design.md): disk > BOOT (boot any drive's
   disk as DOS does); System's subfolders (Fonts, Libraries, Drivers) with the search list kept in TIGER Prefs (the
   user, 2026-11-09) and a Folders page in Settings.
-- **Fixed: the deskTop drew itself twice at start-up** (the user saw it; there since at least 0.535): its first
+- **Fixed: the deskTop drew itself twice at start-up** (there since at least 0.535): its first
   clock tick compared the display settings with a stale copy, took them as changed and drew everything again. The
   copy is now taken before the first draw.
 - **The modules only an accessory loads (Panels, Sprites) are let go when it ends** (RstrAppl), so the next one has
@@ -3596,7 +3513,7 @@ expand on it and stay compatible.
 
 ## 0.540 (Kernal 0.926)
 
-- **Tora no longer makes the deskTop redraw when the cat goes away** (the user, 2026-11-09). Tora keeps and puts
+- **Tora no longer makes the deskTop redraw when the cat goes away** (2026-11-09). Tora keeps and puts
   back what the cat covers itself (its own 160-byte buffers, not the 3K area: a sprite moving 12 times a second is
   not a popup), but it gave TIGER no window, so its full-screen push was lost on a stock CoCo 2 and the deskTop was
   redrawn on the click. It now gives a one-byte window ("TW"), as File Info does since 0.539. Checked in XRoar,
@@ -3604,7 +3521,7 @@ expand on it and stay compatible.
 
 ## 0.539 (Kernal 0.926)
 
-The user, 2026-11-09 (a screenshot of File Info): the wasted space under its lines; "as long as it fits in the 3K
+2026-11-09 (a screenshot of File Info): the wasted space under its lines; "as long as it fits in the 3K
 window it's good". It did not: 192 x 152 and the shadow are about 3.8K.
 
 - **File Info compacted:** its lines 12 apart, OK 10 below them, the box 6 below OK, centred (rows 36-154): 119 rows and
@@ -3618,7 +3535,7 @@ window it's good". It did not: 192 x 152 and the shadow are about 3.8K.
 
 ## 0.538 (Kernal 0.925)
 
-The user, 2026-11-09: "lets get the file selector out of the way while we wait" (for the FujiNet tester).
+2026-11-09 (for the FujiNet tester).
 
 - **The file selector's list is the UI Library's list box.** The library now has a list: a rounded frame, rows of
   names (with the folder glyph for folders), the scroll bar with its arrows, grey track and rounded thumb. It draws,
@@ -3627,7 +3544,7 @@ The user, 2026-11-09: "lets get the file selector out of the way while we wait" 
   UI_LROW, UI_LSEL, UI_LHIT and UI_LSCROLL (the UIL macro, include/uilib.inc).
 - The file selector keeps only its own parts (the drive box, the path line, reading folders, keys, double-clicks):
   2,026 bytes to 1,520. The library grew to 2.3K, the list box being the part any program can use now.
-- **The FujiNet's whole path checked in XRoar** (the user sent HDB-DOS 1.4 BECKER COCO 2, 2026-11-09; kept outside git as
+- **The FujiNet's whole path checked in XRoar** (sent HDB-DOS 1.4 BECKER COCO 2, 2026-11-09; kept outside git as
   hdbbck2.rom, tools/xrdev.py's default for --hdb): HDB-DOS booted the Becker disk from tools/dwserve.py with DOS,
   TIGER's own driver then read the rest (674 sectors) and wrote the preferences, and the deskTop came up. The ROM
   named hdbdw3bck.rom before was the CoCo 3 bit-banger build, which is why it had never reached the server.
@@ -3637,7 +3554,7 @@ The user, 2026-11-09: "lets get the file selector out of the way while we wait" 
 
 ## 0.537 (Kernal 0.925)
 
-The user, 2026-11-09: a tester booted TIGER on a FujiNet (HDB-DOS) and reached "insert the TIGER system disk"; "start
+2026-11-09: a tester booted TIGER on a FujiNet (HDB-DOS) and reached "insert the TIGER system disk"; "start
 the driver now ... that way we have a headstart on drivewire".
 
 - **A DriveWire driver** (kernal/dwdisk.asm), built into the Kernal in place of the floppy driver (`-DDW`). Drives A-D
@@ -3664,8 +3581,7 @@ the driver now ... that way we have a headstart on drivewire".
 
 ## 0.536 (Kernal 0.924)
 
-The user, 2026-11-09: "finish the fonts and work on the UI library (see if it can exist outside the kernel) then relink
-all the programs (even neko) to use it."
+2026-11-09
 
 - **The UI Library:** TIGER's window parts are now one shared module, "UI Library" (about 1.2K, in the System
   folder), not code copied into every program. The Kernal holds only one call, UICall, and its loader (about 40
@@ -3693,7 +3609,7 @@ all the programs (even neko) to use it."
 
 ## 0.535 (Kernal 0.923)
 
-The next part of the UI's list (the user, 2026-11-08: "work on 4, 3, 5, 2, 1, 6").
+The next part of the UI's list (2026-11-08).
 
 - **The file selector in the new look:**
   - Its list is rounded. The rows are cleared and inverted inside the corners, so the rounding stays when a file is chosen.
@@ -3715,14 +3631,14 @@ The next part of the UI's list (the user, 2026-11-08: "work on 4, 3, 5, 2, 1, 6"
 
 ## 0.534 (Kernal 0.922)
 
-- **TIGER's own system icon** (the user, 2026-11-08: "TIGER should have its own system icons"): a gear in TIGER's rounded frame, for the system modules (Toolkit, VM Manager, Disk Cache, File Selector, Video, File Info, Trash). Before, they had the generic program icon. "OS9" stays for genuine OS-9 files.
-- **The Trash (empty and full), the printer and the drive icons in the new look** (the user: they had not been redesigned): rounded where they have corners, and TIGER's 1-pixel shadow, made from each icon's own outline (art/icons.py drop_shadow). The floppies are one pixel smaller to make room for it. The selected drive is now filled by its outline's shape, so the rounded corners stay.
-- **Testing in XRoar 1.12.1 with xroar-dev** (the user, 2026-11-08): tools/xrdev.py drives milliluk's xroar-dev (XRoar 1.12.1 plus patches for automation) headless. It puts the pointer exactly where wanted, clicks, presses keys and takes screenshots at set emulated times, with or without the MOOH. 85 emulated seconds take about 6 real ones. The binary is built outside the repository (/tmp/xrdev) and its ROMs are never kept in git.
+- **TIGER's own system icon** (2026-11-08): a gear in TIGER's rounded frame, for the system modules (Toolkit, VM Manager, Disk Cache, File Selector, Video, File Info, Trash). Before, they had the generic program icon. "OS9" stays for genuine OS-9 files.
+- **The Trash (empty and full), the printer and the drive icons in the new look** (they had not been redesigned): rounded where they have corners, and TIGER's 1-pixel shadow, made from each icon's own outline (art/icons.py drop_shadow). The floppies are one pixel smaller to make room for it. The selected drive is now filled by its outline's shape, so the rounded corners stay.
+- **Testing in XRoar 1.12.1 with xroar-dev** (2026-11-08): tools/xrdev.py drives milliluk's xroar-dev (XRoar 1.12.1 plus patches for automation) headless. It puts the pointer exactly where wanted, clicks, presses keys and takes screenshots at set emulated times, with or without the MOOH. 85 emulated seconds take about 6 real ones. The binary is built outside the repository (/tmp/xrdev) and its ROMs are never kept in git.
 - **Opening a folder no longer blanks the window** (seen while checking the icons): the window and its title stay as they are until the folder has been read, then the new contents are drawn.
 
 ## 0.533 (Kernal 0.922)
 
-- **Dialog boxes are shrink-wrapped** (the user, 2026-11-08: the Leave-for-BASIC box "has a lot of wasted space ... this is what we really need to avoid on TIGER for the CoCo 2"). A default box that fits 160 wide now:
+- **Dialog boxes are shrink-wrapped** (2026-11-08: the Leave-for-BASIC box "has a lot of wasted space ... this is what we really need to avoid on TIGER for the CoCo 2"). A default box that fits 160 wide now:
   - moves its system buttons up to 10 pixels below its last line of text;
   - ends 6 pixels below them (or below the text, if it has no buttons);
   - is centred on the screen.
@@ -3733,10 +3649,10 @@ The next part of the UI's list (the user, 2026-11-08: "work on 4, 3, 5, 2, 1, 6"
 
 ## 0.532 (Kernal 0.921)
 
-The rest of the UI's to-do list (docs/ui-design.md; the user, 2026-11-08: "do as much as you can down the line", CoCo 3 work kept for the CoCo 3).
+The rest of the UI's to-do list (docs/ui-design.md; 2026-11-08, CoCo 3 work kept for the CoCo 3).
 
-- **OK is drawn the same as Cancel** (the user): no heavier border on the default button, in dialog boxes and in programs. The Kernal keeps one button picture instead of two.
-- **The UI places the buttons** (the user: "the button placement should follow the design theme, or have the UI/API make the determination"):
+- **OK is drawn the same as Cancel**: no heavier border on the default button, in dialog boxes and in programs. The Kernal keeps one button picture instead of two.
+- **The UI places the buttons**:
   - **Dialog boxes:** the Kernal places every system button (OK, Cancel, Yes, No, Open, Disk) itself, at positions for 256 x 192. One meant for the left goes 1 column in, one meant for the right as far in from the right edge, and one in the middle is centred. Which one was meant comes from where the program put it in the box it was laid out for (GEOS's 192 for a default box). The row stays the program's, and a program's own icons are left where it put them.
   - **Windows:** a new shared call, uw_pair, draws a Cancel/OK pair by the same rule, and uw_pairhit says which one was clicked. Clock, Drives, Swap Files, Display, Keyboard Mouse and Joystick use it.
 - **TIGER's dialogs fit the 160-wide box:** six deskTop and Trash messages were too wide and fell back to 192. Their text now starts 8 in instead of 16, and four lines are reworded shorter ("could not be moved: the name / is in use, or the disk is full.", "Drive A's disk does not have", "This disk cannot be written: / it is write-protected or RS-DOS."). The Throw-away question is set up before the box opens, so it can be fitted too. Clock Info keeps the 192 box for its clock face.
@@ -3746,21 +3662,21 @@ The rest of the UI's to-do list (docs/ui-design.md; the user, 2026-11-08: "do as
 - **System Info:** the labels start 3 pixels further in ("Extended RAM:" touched the box's edge).
 - **Clean-up:** the menus' and text input's switching of dispBufferOn, and the back screen's mirror flag, are gone. The Look byte in the video settings is kept as the theme byte for later.
 - The default dialog box's 160-wide layout and the window parts are in include/uiwin.inc and kernal/dlgbox.asm (db_place).
-- Checked in XRoar 1.12.1 (the user's version) with the MOOH: the 360K disk boots through the Clock panel to the deskTop.
+- Checked in XRoar 1.12.1 (the version) with the MOOH: the 360K disk boots through the Clock panel to the deskTop.
 
 ## 0.531 (Kernal 0.920)
 
-- **Buttons the same everywhere** (the user: OK and Cancel were not centred in Clock, Display, Joystick and others, and Fonts' OK pressed against the box's edge): the accessories and panels now draw the Kernal's own dialog button (the same picture, from tools/mkdbbtn.py --app) with the label centred the way the Kernal centres it.
+- **Buttons the same everywhere** (OK and Cancel were not centred in Clock, Display, Joystick and others, and Fonts' OK pressed against the box's edge): the accessories and panels now draw the Kernal's own dialog button (the same picture, from tools/mkdbbtn.py --app) with the label centred the way the Kernal centres it.
 - The buttons sit on byte columns, as in a dialog box, and each pair is centred in its window (Clock, Drives, Swap Files, Display, Keyboard Mouse, Joystick).
 - Fonts' OK is 16 pixels in from the right edge, as System Info's.
 
 ## 0.530 (Kernal 0.920)
 
-Every accessory and panel in the new look (docs/ui-design.md; the user, 2026-11-08: "finish as much of the UI as you can").
+Every accessory and panel in the new look (docs/ui-design.md; 2026-11-08).
 
 - **One window style everywhere:** Calculator, Notepad, Clock, Drives, Swap Files, Display, Keyboard Mouse and Joystick have the deskTop's window: rounded corners, a 1-pixel shadow, the black title bar and the close box (an X) at the right. In the panels the close box is Cancel. The parts are shared code (include/uiwin.inc).
 - **Buttons:** rounded with the 1-pixel shadow, OK with the default's 2-pixel border, as in the Kernal's dialog boxes. The Calculator's keys are rounded too, and a pressed key is inverted inside its corners. The Clock's time and date boxes and the Calculator's display are rounded.
-- **Paging as the deskTop's "< 1/2 >"** (the user: the dog-ears elsewhere should match): Notepad ("< 1/8 >" at the bottom right of a status line), System Info and Fonts (at the bottom left, beside OK), and the panels when a driver's settings take more than one page (between Cancel and OK). A click on the left half turns back, on the right half forward. The dog-ears are gone.
+- **Paging as the deskTop's "< 1/2 >"** (the dog-ears elsewhere should match): Notepad ("< 1/8 >" at the bottom right of a status line), System Info and Fonts (at the bottom left, beside OK), and the panels when a driver's settings take more than one page (between Cancel and OK). A click on the left half turns back, on the right half forward. The dog-ears are gone.
 - **Titles:** System Info and Fonts have the black title bar. In the Kernal, a dialog box's text placed at y 12 or above is its title, drawn as a black bar across the top (System Settings, deskTop info).
 - **Progress boxes** (Format, Disk Copy, File Copy, Verify) are rounded with the 1-pixel shadow.
 - **The Clock at start-up** is offered on the light dot desk, the default, as the deskTop's (it still used the 50% grey).
@@ -3768,12 +3684,12 @@ Every accessory and panel in the new look (docs/ui-design.md; the user, 2026-11-
 
 ## 0.529 (Kernal 0.919)
 
-- **No licence claim for now** (the user, 2026-11-08): deskTop info says "GEOS-compatible", without "public domain". TIGER's licence will be decided near 1.0.
+- **No licence claim for now** (2026-11-08): deskTop info says "GEOS-compatible", without "public domain". TIGER's licence will be decided near 1.0.
 
 ## 0.528 (Kernal 0.919)
 
-- **No partial drawing at start** (the user): the deskTop shows the plain desk until it has read the disk, then draws the window, the icons and the menus at once.
-- **Program buttons in the new style** (the user: the buttons were mixed): System Info (in TIGER info) and Set Clock (in Clock Info) are rounded with a 1-pixel shadow, like OK and Cancel.
+- **No partial drawing at start**: the deskTop shows the plain desk until it has read the disk, then draws the window, the icons and the menus at once.
+- **Program buttons in the new style** (the buttons were mixed): System Info (in TIGER info) and Set Clock (in Clock Info) are rounded with a 1-pixel shadow, like OK and Cancel.
 
 ## 0.527 (Kernal 0.919)
 
@@ -3802,7 +3718,7 @@ The new look in the Kernal (docs/ui-design.md).
 - **Fix:** a pull-down menu could close as the pointer moved into it. The pointer moves in the frame interrupt, and a move between two of the menu's checks looked like leaving it. The checks are now made with interrupts off (seen in the simulator, about 1 time in 3).
 
 
-The first step of the new UI (docs/ui-design.md; the user, 2026-11-08).
+The first step of the new UI (docs/ui-design.md; 2026-11-08).
 
 - **No more back screen: programs get 22K instead of 19K**, on every machine.
   - The 6K back screen ($1C00-$33FF) is replaced by a **3K save-under area** ($1C00-$27FF, kernal/saveunder.asm). It keeps what each open submenu, dialog box and desk accessory covers, and puts it back when they close.
@@ -3820,11 +3736,11 @@ The first step of the new UI (docs/ui-design.md; the user, 2026-11-08).
 
 ## 0.524 (Kernal 0.917)
 
-- **The apps menu keeps drive A's programs** (the user: opening the TigerWRITE disk in drive B left only TigerWRITE). Another drive's programs follow drive A's, names already listed are skipped, and a program on the other drive is started from its own drive.
+- **The apps menu keeps drive A's programs** (opening the TigerWRITE disk in drive B left only TigerWRITE). Another drive's programs follow drive A's, names already listed are skipped, and a program on the other drive is started from its own drive.
 
 ## 0.523 (Kernal 0.916)
 
-- **The geoWrite runtime disk** (the user, 2026-11-08): a bootable disk with geoWrite as its only program.
+- **The geoWrite runtime disk** (2026-11-08): a bootable disk with geoWrite as its only program.
   - It has no deskTop and no desk accessories. It carries the Kernal, the parts programs call through the API (Clock panel, Toolkit, Disk Cache, VM Manager, File Selector, Video, Swap Files), the fonts and geoWrite.
   - It boots as TIGER does: the Clock panel first, then geoWrite.
   - Quitting geoWrite (CLEAR+Q, or quit in the geos menu) goes back to Disk BASIC with a cold start, at its OK prompt.
@@ -3849,7 +3765,7 @@ The first step of the new UI (docs/ui-design.md; the user, 2026-11-08).
 
 ## 0.521 (Kernal 0.914)
 
-- **Fix: the disk cache froze a CoCo 2 with a MOOH** (the user, in XRoar 1.11).
+- **Fix: the disk cache froze a CoCo 2 with a MOOH** (in XRoar 1.11).
   - **Cause:** on a CoCo 1 or 2, the SAM writes the CoCo's own RAM even when the MOOH supplies the byte. So writing a sector into the MOOH through the cache's window also overwrote the program under the window; here it was the deskTop's code.
   - **Fix:** the cache now writes 8 bytes at a time, keeping the CoCo's own bytes under each piece and putting them back. A CoCo 3's MMU really does redirect writes, which is why it worked there.
   - The module is now 596 bytes, which takes 3 pages: on these machines programs get 18.25K.
@@ -3857,7 +3773,7 @@ The first step of the new UI (docs/ui-design.md; the user, 2026-11-08).
 
 ## 0.520 (Kernal 0.914)
 
-- **Swap files follow the hardware** (the user, 2026-11-08):
+- **Swap files follow the hardware** (2026-11-08):
   - **With extended RAM** (a MOOH or a CoCo 3), the swap file is not used: virtual memory works in the extended RAM alone.
   - **Without it**, a cold start makes the boot disk's swap file as large as its kind allows: 32K on a 360K disk or smaller, 64K on a larger one. It does this only if the disk has room and is not write-protected, and it never makes a swap file smaller.
   - Hard disks will be exempt, when support for them comes.
@@ -3865,12 +3781,12 @@ The first step of the new UI (docs/ui-design.md; the user, 2026-11-08).
 
 ## 0.519 (Kernal 0.913)
 
-- **A disk cache in extended RAM** (MOOH cartridge or CoCo 3). The user reported that with a MOOH, TIGER kept reading the floppy and reloading the deskTop.
+- **A disk cache in extended RAM** (MOOH cartridge or CoCo 3). With a MOOH, TIGER kept reading the floppy and reloading the deskTop.
   - Every sector read from a disk is kept in the extended RAM, and reading it again comes from there.
   - A sector written through WriteLSN goes to both the disk and the cache.
   - A write any other way (WriteBlock, WriteTrack, Format) clears that drive's cached sectors.
   - Sector 0 is still read from the disk each time, since it is how TIGER notices that a disk was changed.
-  - The cache is the "Disk Cache" module in System, loaded at start-up. It keeps 488 bytes (2 pages) of the program pool, as the user chose, so programs get 18.5K instead of 19K on these machines only. A stock 64K CoCo 2 is unchanged.
+  - The cache is the "Disk Cache" module in System, loaded at start-up. It keeps 488 bytes (2 pages) of the program pool (chosen), so programs get 18.5K instead of 19K on these machines only. A stock 64K CoCo 2 is unchanged.
   - **Sizes:** with 48 or more 8K blocks of extended RAM, 256K of sectors (a MOOH or a 512K CoCo 3). With 24 or more, 128K. On a 128K CoCo 3, 32K.
   - Virtual memory keeps the rest of the extended RAM.
 
@@ -3898,11 +3814,11 @@ The first step of the new UI (docs/ui-design.md; the user, 2026-11-08).
 
 # TigerWRITE change log
 
-TigerWRITE, the word processor, has its own version number (the user, 2026-11-08). It is independent of TIGER's, and its disks carry it: `tigerwrite-0002-360k-40track-swap32k.dsk`.
+TigerWRITE, the word processor, has its own version number (2026-11-08). It is independent of TIGER's, and its disks carry it: `tigerwrite-0002-360k-40track-swap32k.dsk`.
 
 ## 0.002 (on TIGER 0.523)
 
-- **Named TigerWRITE** (the user, 2026-11-08): it is not GEOS's geoWrite, just as TIGER is not GEOS. The program, its disk (TIGERWRITE), its Autostart entry and its build targets (`make build/coco2/tigerwrite720.dsk`, `tigerwrite360.dsk`) carry the name. It still reads and writes geoWrite's document format.
+- **Named TigerWRITE** (2026-11-08): it is not GEOS's geoWrite, just as TIGER is not GEOS. The program, its disk (TIGERWRITE), its Autostart entry and its build targets (`make build/coco2/tigerwrite720.dsk`, `tigerwrite360.dsk`) carry the name. It still reads and writes geoWrite's document format.
 - Its info box shows both numbers: TigerWRITE's and TIGER's.
 
 ## 0.001 (on TIGER 0.523)

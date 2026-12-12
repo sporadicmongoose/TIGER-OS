@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The clock window's face, computed (the user, 2026-11-01: the 60-sided face
+"""The clock window's face, computed (2026-11-01: the 60-sided face
 looked hand-drawn and oval). A CoCo pixel on a TV is about 7/6 as tall as it
 is wide (7.16 MHz dots against 6.14 MHz for square pixels), so a round face
 is an ellipse 7/6 as wide in pixels as it is tall. Writes

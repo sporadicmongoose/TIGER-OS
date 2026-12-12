@@ -1,13 +1,11 @@
 ;----------------------------------------------------------------------
-; snd_soft.asm - the Sound Library's software synthesis (0.606; the user,
-; 2026-11-12: "three voices ... a key stops it"): two drivers, one engine.
+; snd_soft.asm - the Sound Library's software synthesis (0.606;
+; 2026-11-12): two drivers, one engine.
 ;   dac_drv  the CoCo's own 6-bit DAC ($FF20, the sound mux on the DAC)
 ;   o90_drv  the Orchestra-90/CC: two 8-bit DACs, left $FF7A, right $FF7B
 ;            (the mux on the cartridge); voice 0 left, 1 right, 2 both
 ;
-; Two loops, picked as DV_RUN starts (0.679; the user, 2026-11-21: "3 voice
-; sound and 1 noise ... sawtooth, triangle, rectangle pulse width
-; modulation, (white) noise", made the default):
+; Two loops, picked as DV_RUN starts (0.679; 2026-11-21, made the default):
 ;
 ; The square loop: three square waves, no volume, exactly 101 cycles a
 ; sample (8860 a second on a CoCo 2). Each voice is a 16-bit phase stepped
@@ -145,7 +143,7 @@ sft_say         ldb     sndCfg+3        ; (0.636: the sound switched on by the
                 bsr     snd_off
                 puls    cc,pc
 
-; (0.617; the user, 2026-11-14: a buzz while Music or Say & Play is open,
+; (0.617; 2026-11-14: a buzz while Music or Say & Play is open,
 ; not while it plays) the CoCo's sound is switched on (PIA1 CB2, $FF23
 ; bit 3) only while a note, a song or speech plays: open, the mux is set
 ; but the sound is off, so the joystick reads the mouse makes on the DAC
@@ -161,7 +159,7 @@ snd_off         pshs    a
                 sta     PIA1_CB
                 puls    a,pc
 
-; (0.660; the user, 2026-11-17: a buzz after Say & Play's Tune) a
+; (0.660; 2026-11-17: a buzz after Say & Play's Tune) a
 ; cartridge's note: A = voice, B = key (0: off). The CoCo's sound on while
 ; any voice sounds and off when the last stops (its "note off" left it on,
 ; and the mouse's joystick reads were heard after the tune). A, B kept.

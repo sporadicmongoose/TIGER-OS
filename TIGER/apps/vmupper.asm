@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
 ; vmupper.asm - the upper area (TIGER 0.704; docs/separate-maps.md, way B;
-; the user, 2026-11-28: "Start on one and two"). Part of the VM Manager.
+; 2026-11-28). Part of the VM Manager.
 ;
 ; On a MOOH or a CoCo 3 the two maps (task 0, task 1) are the same from
 ; $0000 to $BFFF; in task 1, $C000-$FEFF is the program's own: two VM
@@ -13,7 +13,7 @@
 ;
 ; and a Kernal call made from there (a JSR to the jump table) passes the
 ; gate: task 0 for the call, task 1 again after it. The rules (the note
-; for the Applications chat, claude/NOTE-for-apps-upper-area.md): what the
+; for the applications side,: what the
 ; Kernal is given (strings, tables, buffers, names, routines to call back)
 ; lies below $C000; from upper code no inline calls (the i_ calls, far
 ; calls by SWI3) other than UICall and IOCall (their one byte is copied);

@@ -30,7 +30,7 @@ c3_no           puls    a
 ; of its RAM for virtual memory: 128K (block numbers' top bits ignored:
 ; block $00 is block $30) gives $30-$37, 512K gives $00-$37. Tested through
 ; segment 3 ($6000, the free pool) with interrupts off.
-c3_go           sta     SAM_R1S         ; double speed, 1.79 MHz (the user,
+c3_go           sta     SAM_R1S         ; double speed, 1.79 MHz (
                                         ;   2026-11-03: by default on a CoCo 3)
                 lda     #GIME_INIT0
                 sta     MOOH_INIT0
@@ -65,8 +65,7 @@ c3_n            sta     moohN
                 rts
 
 ;----------------------------------------------------------------------
-; mw_init (0.680; the user, 2026-11-21: "start with the 8k page memory
-; ... before everything"): on a MOOH or a CoCo 3, $2000-$3FFF is the
+; mw_init (0.680; 2026-11-21): on a MOOH or a CoCo 3, $2000-$3FFF is the
 ; paging window (hw.inc WIN_), no one's else: the save-under area ends at
 ; $2000 (1K for menus and small boxes; a bigger one to its 8K block
 ; through the window), the pool starts at $4000. Before sv_init and
@@ -138,7 +137,7 @@ sfu_x           rts
 sf_w3           fcb     0
 
 ;----------------------------------------------------------------------
-; cf_boot (start-up): drive A's kind is the boot disk's (the user,
+; cf_boot (start-up): drive A's kind is the boot disk's (
 ; 2026-11-03: a 40-track double-sided disk showed as the 3 1/2" 80-track
 ; kind and did not read): LSN 0 is on track 0, side 0 whatever the kind,
 ; so the disk is opened as the widest kind, its kind worked out from
@@ -194,7 +193,7 @@ cb_go           lda     cb_t
                 sta     driveType
                 clr     curDrive
                 lbsr    k_OpenDisk
-cb_u            ldd     #s_fusr         ; the user's home: the deskTop opens
+cb_u            ldd     #s_fusr         ; the home: the deskTop opens
                 lbsr    ff_sub          ;   USER if the disk has one (the
                 bcs     cb_x            ;   user, 2026-11-03)
                 pshs    d
@@ -212,7 +211,7 @@ cb_t            fcb     0
 ; the CPU cycles between two vertical syncs (the VDG's field sync flag,
 ; PIA0 CB1; only read, nothing written). 13 cycles a turn: NTSC 60 Hz at
 ; 0.895 MHz ~1,147 turns, PAL 50 Hz ~1,367; a CoCo 3 still at double speed
-; (a warm start) twice that, halved. Unsure: NTSC (the user, 2026-11-07:
+; (a warm start) twice that, halved. Unsure: NTSC (2026-11-07:
 ; NTSC first).
 ;----------------------------------------------------------------------
 tick_detect     lda     PIA0_DB         ; (the flag cleared)
@@ -283,7 +282,7 @@ fcu_b
                 rts
 fcu_p           puls    d
 fcu_f           lbra    k_VMUnmap
-; fc_blk (0.688, the apps chat's note: a far call needed the VM Manager, 12
+; fc_blk (0.688, the applications' note: a far call needed the VM Manager, 12
 ; pool pages, which a big program leaves no room for): A = handle, B = page
 ; -> A = the MOOH/CoCo 3 block holding it, carry clear; carry set if it is
 ; anywhere else (a RAM frame, a swap slot past the blocks, never written):

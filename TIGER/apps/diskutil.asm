@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; diskutil.asm - disk > utilities: Disk Utilities (the user, 2026-11-11:
+; diskutil.asm - disk > utilities: Disk Utilities (2026-11-11:
 ; the disk menu's tools fold into one program), an icon for each: rename,
 ; copy, verify, format, for the disk in the deskTop's drive (utilDrive).
 ; A desk accessory kept as a SYSTEM file, as Settings. Each tool is its

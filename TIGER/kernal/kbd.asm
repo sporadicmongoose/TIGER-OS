@@ -1,7 +1,6 @@
 ; kbd.asm - keyboard driver (CoCo 2 matrix)
 ;
-; (0.614; the user, 2026-11-13: "would moving the keyboard to its own
-; driver (in case someone has an XT adaptor) help?") The keyboard is a
+; (0.614; 2026-11-13) The keyboard is a
 ; driver: each 60th the Kernal calls the routine in kbDrvV, which fills
 ; kb_cur (8 bytes, a column each, bit r set while row r's key is down) in
 ; the CoCo's own matrix layout, the "virtual CoCo keyboard", and may queue
@@ -234,7 +233,7 @@ kr_up           lda     #$FF            ; released
                 rts
 
 ; kb_emit: A = matrix index (row * 8 + column); queue its key code.
-; Keys with CLEAR held (the user, 2026-11-01): CLEAR+key the key's code +
+; Keys with CLEAR held (2026-11-01): CLEAR+key the key's code +
 ; $80, a letter lower case (GEOS's Commodore-key shortcuts); SHIFT+CLEAR+key
 ; the shifted code + $80 (a letter upper case: a second set of shortcuts);
 ; CLEAR+1..9, 0 the function keys F1..F10 (GEOS's KEY_F1..KEY_F8, then
@@ -269,7 +268,7 @@ ke_nk           sta     <kb_rkey        ; remember it for key repeat
                 ldb     #$80            ; CLEAR held: a shortcut (CLEAR is
                 stb     kb_clrp         ;   then not a key on its release)
                 tsta                    ; CLEAR+@: the keyboard mouse on/off
-                bne     ke_nat           ;   (the user, 2026-11-02)
+                bne     ke_nat           ;   (2026-11-02)
                 com     kmsOn
                 rts
 ke_nat
@@ -291,9 +290,9 @@ ke_sc1          ldb     a,y
                 orb     #$80
                 cmpb    #$80+KEY_ESC    ; CLEAR+SHIFT+BREAK: back to the
                 beq     ke_quit         ;   deskTop from a program that is
-                                        ;   stuck (0.6: the user, 2026-11-07)
+                                        ;   stuck (0.6: 2026-11-07)
                 cmpb    #$80+KEY_STOP   ; CLEAR+BREAK in a full-screen mode:
-                bne     ke_q            ;   back to GEOS (the user,
+                bne     ke_q            ;   back to GEOS (
                 tst     vidFull         ;   2026-11-02), whatever the
                 beq     ke_q            ;   program does
 ke_quit         inc     vidQuit
@@ -379,8 +378,8 @@ kms_dflt        fcb     3*8+3,3*8+4,3*8+5,3*8+6,3*8+7
 ;----------------------------------------------------------------------
 ; InpApply (TIGER call; the Keyboard Mouse panel, start-up): inpCfg's levels
 ; into effect: the keyboard mouse's start, acceleration and top speed (its
-; own, apart from the joystick's: the user, 2026-11-02), the key repeat
-; delay and speed, the double-click time (the user, 2026-11-02: speed
+; own, apart from the joystick's: 2026-11-02), the key repeat
+; delay and speed, the double-click time (2026-11-02: speed
 ; settings as GS/OS and the Mac have)
 ;----------------------------------------------------------------------
 k_InpApply      pshs    d,x,y

@@ -9,7 +9,7 @@ An LSN is 16 bits in the Kernal, so a volume is at most 65,536 sectors
 (16MB); the default is 15MB.
 
 The volume: the folders a TIGER disk has (Applications, USER, .Trash) and a
-swap file (the user, 2026-11-09: with a hard drive, its swap file is the
+swap file (2026-11-09: with a hard drive, its swap file is the
 only one used, at any size). It is not a boot disk: the floppy (or
 DriveWire) boots, and the hard drive is drive C or D, its driver loaded
 from System (Settings > Drives sets the drive's kind; mkdsk.py --drives
@@ -21,8 +21,7 @@ drive and the floppy only launches it; --drives N,B,C,D sets the copied TIGER
 Prefs' drives as the launch disk's (the hard drive's kind among them, or
 TIGER would find no hard drive in its own settings).
 
-(0.694; the user, 2026-11-22: "going forward can you make the VHD image
-bootable? ... from cocoSDC") --boot BOOT.BIN --kernal KERNAL.IMG make it a
+(0.694; 2026-11-22) --boot BOOT.BIN --kernal KERNAL.IMG make it a
 boot disk too: on the CoCo SDC, the image in drive 0 and DOS typed, TIGER
 starts from it with no floppy. SDC-DOS reads track 34 of drive 0; an image
 not a floppy's size is a hard drive to the SDC, its sectors one after

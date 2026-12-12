@@ -1,6 +1,5 @@
 ;----------------------------------------------------------------------
-; fontlib.asm - TIGER's Font Library (0.596; the user, 2026-11-12: "the
-; font manager is important to all applications that rely on fonts"): an
+; fontlib.asm - TIGER's Font Library (0.596; 2026-11-12): an
 ; as-needed library, answering to the Kernal as the Toolkit and the UI and
 ; I/O libraries do. A program asks for a font by its ID word (or finds
 ; that from its name); the library reads that size from its GEOS font

@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
 ; uilib.asm - "UI Library" (0.536): TIGER's window parts in one shared
-; module, outside the Kernal (the user, 2026-11-09: the OS draws the UI,
+; module, outside the Kernal (2026-11-09: the OS draws the UI,
 ; programs only describe it, so they are smaller and every one follows the
 ; look). It was include/uiwin.inc, assembled into every program.
 ;
@@ -314,7 +314,7 @@ uw_status       lda     #1              ; the rule
                 subd    #1
                 std     <r4
                 jsr     Rectangle
-uw_stclr        clra                    ; the line, white (0.632; the user,
+uw_stclr        clra                    ; the line, white (0.632;
                 jsr     SetPattern      ;   2026-11-14: the windows' bottom
                 lda     uw_b,pcr        ;   corners were square: 3 in from each
                 suba    #10             ;   side, clear of RoundBox's curves;
@@ -329,14 +329,14 @@ uw_stclr        clra                    ; the line, white (0.632; the user,
                 std     <r4
                 jmp     Rectangle
 
-; UI_PAGER (0.551: a scroll bar, no longer "< 1/8 >"; the user, 2026-11-09):
+; UI_PAGER (0.551: a scroll bar, no longer "< 1/8 >"; 2026-11-09):
 ; A = the position (a page, or the first row showing), B = the last: the
 ; bar down the right of the window's content: its line at UR_PGR-12, rows
 ; UR_PGT..UR_PGB (the lines there: the title bar's or a rule), an arrow at
 ; each end, a grey track and a thumb, its size the view's share (one of
 ; last+1) and its place the position's
 uw_pager        std     uw_pg,pcr
-                tstb                    ; (0.624; the user, 2026-11-14: as a
+                tstb                    ; (0.624; 2026-11-14: as a
                 bne     uwp_1           ;   modern UI, no bar when all of it
                 clra                    ;   shows, not even an empty one: the
                 jsr     SetPattern      ;   strip cleared, its line too)
@@ -1261,7 +1261,7 @@ ulb_c           puls    d
 ulb_x           puls    b,x,pc
 ulb_r           zmb     6
 
-; UI_CLOCK (0.580; the user, 2026-11-11: the deskTop's clock for every
+; UI_CLOCK (0.580; 2026-11-11: the deskTop's clock for every
 ; program): D = the column the clock's room starts at, in the menu bar's
 ; row (to the screen's right edge): the date and the time there, centred;
 ; the time alone if both do not fit. Out of the deskTop as it was.
@@ -1288,7 +1288,7 @@ ucdcd_hid
                 jsr     Rectangle
                 leax    uc_buf,pcr ; "MM/DD/YY hh:MM": the full date and
                 lbsr    uc_fmt_date     ;   the time without AM/PM, which the
-                lda     #$20            ;   box a click opens shows (the user,
+                lda     #$20            ;   box a click opens shows (
                 sta     -1,x            ;   2026-11-01; a 24-hour option comes
                 lbsr    uc_fmt_hm       ;   with Settings)
                 jsr     UseSystemFont

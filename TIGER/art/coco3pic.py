@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """coco3pic.py PICTURE OUTDIR NAME - a picture in the CoCo 3's graphics modes
-(the user, 2026-11-17: "coco 3 versions of those images in 320x200/225x16,
-640x200/225x4", kept for the CoCo 3 hand-over):
+(2026-11-17, kept for the CoCo 3 plan):
 
   NAME-320x200x16, NAME-320x225x16   4 bits a pixel, 160 bytes a row
   NAME-640x200x4,  NAME-640x225x4    2 bits a pixel, 160 bytes a row

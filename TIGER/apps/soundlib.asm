@@ -1,7 +1,6 @@
 ;----------------------------------------------------------------------
 ; soundlib.asm - TIGER's Sound Library, the sound manager (0.599; the
-; manager since 0.605, the user, 2026-11-12: "a device-independent
-; interface ... the song player inside the manager"). An as-needed library
+; manager since 0.605, 2026-11-12). An as-needed library
 ; answering to the Kernal (IOCall $C0 up, kernal/files.asm sn_desc);
 ; include/soundlib.inc: the calls.
 ;
@@ -197,8 +196,7 @@ sm_say          bsr     sm_need
                 beq     sm_none
                 jmp     DV_SAY,u
 
-; SN_PREP (0.619; the user, 2026-11-14: "if the speech api is used then it
-; would make sense to load it first"): a device whose speech is TIGER's own
+; SN_PREP (0.619; 2026-11-14): a device whose speech is TIGER's own
 ; voice has the Speech Library read and ready now, not at the first SN_SAY
 sm_prep         lbsr    sm_need
                 bcs     sm_none
@@ -1070,7 +1068,7 @@ mu_2            rts
 ; lengths 0-31 (a length byte's bits 0-4), 192nds of a whole note:
 ; 2 a whole, 6 a half, 10 a quarter ... 4 to a halving; 2 less is dotted;
 ; 4n+1 the triplet's (two thirds of 4n+2's), 4n+3 double-dotted; worked
-; out from the bars' lengths of the user's 22 DeskMate songs (2026-11-12)
+; out from the bars' lengths of 22 DeskMate songs (2026-11-12)
 durw            fdb     288,288,192,168,144,128,96,84
                 fdb     72,64,48,42,36,32,24,21
                 fdb     18,16,12,10,9,8,6,4

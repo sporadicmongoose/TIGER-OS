@@ -1,7 +1,7 @@
 ;----------------------------------------------------------------------
-; settings.asm - geos > Settings...: the System Settings box (the user,
+; settings.asm - geos > Settings...: the System Settings box (
 ; 2026-11-02: one place for the settings panels), an icon for each panel.
-; Out of the deskTop since 0.6 (the user, 2026-11-07: the deskTop split, so
+; Out of the deskTop since 0.6 (2026-11-07: the deskTop split, so
 ; programs fit beside it on a 64K machine): a desk accessory kept as a
 ; SYSTEM file. The panel chosen: its name in utilName and daReply set; the
 ; deskTop runs it when this box has closed (one accessory at a time).
@@ -52,7 +52,7 @@ da_start        clr     daReply
                 inc     ds_nos,pcr
 ds_s            lda     #DBUSRICON      ; (0.548) the Multi-Pak's panel: only
                 sta     dlg_mpi,pcr     ;   with a Multi-Pak and its file in
-                lda     $FF7F           ;   System (the user, 2026-11-09: a
+                lda     $FF7F           ;   System (2026-11-09: a
                 bita    #$CC            ;   driver pulled, its setting goes)
                 bne     ds_nm           ;   (its register reads back)
                 leax    s_mpi,pcr
@@ -124,7 +124,7 @@ dlg_settings    fcb     1               ; shadow; the box (two rows of four)
                 fcb     24,SB_B
                 fdb     32,223
                 fcb     DB_USR_ROUTINE  ; (0.554: the title bar and close box,
-                fdb     st_draw         ;   as a window's: no OK, the user,
+                fdb     st_draw         ;   as a window's: no OK,
                 fcb     DBOPVEC         ;   2026-11-09)
                 fdb     st_click
                 fcb     DBUSRICON,1,18  ; (0.606: System Info is in the geos

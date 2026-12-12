@@ -1,8 +1,8 @@
 ;----------------------------------------------------------------------
-; format.asm - Format (disk > format on the deskTop; the user,
+; format.asm - Format (disk > format on the deskTop;
 ; 2026-11-01: the OS utilities). An application kept as a SYSTEM file (it
 ; needs a track's worth of memory). Acts on the current drive. (Erase was
-; dropped, the user 2026-11-02: two commands confuse, and formatting is
+; dropped, 2026-11-02: two commands confuse, and formatting is
 ; quick enough on the CoCo.)
 ;
 ; Format: every track written with WriteTrack, 18 sectors of 256 bytes,
@@ -414,7 +414,7 @@ vo_st           leax    mod_end+SECO,pcr
                 ldd     f_root,pcr
                 std     32+30,x
                 ; .swap: the 0K stub every TIGER disk
-                leay    mod_end+SECO+64,pcr ;   carries (the user, 2026-11-02:
+                leay    mod_end+SECO+64,pcr ;   carries (2026-11-02:
                 leau    s_swap,pcr      ;   its size changes later)
 vo_sw           lda     ,u+
                 sta     ,y+

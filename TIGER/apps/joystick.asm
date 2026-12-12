@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
 ; joystick.asm - the Joystick panel of System Settings (0.6: the pointing
-; device's own settings, apart from the keyboard mouse's; the user,
+; device's own settings, apart from the keyboard mouse's;
 ; 2026-11-02): which port, the pointer's speed and the double-click speed.
 ; The values live in the Kernal (inpCfg 13, 14 and 8; InpApply puts them
 ; into effect) and in TIGER Prefs (8-23). When the pointing devices become
@@ -40,7 +40,7 @@ da_start        leax    j_tab,pcr
                 bcc     ds_x
                 jmp     RstrAppl        ; (Panels could not be loaded)
 ds_x            rts
-; (0.618; the user, 2026-11-14: the port switched at once "making the OK
+; (0.618; 2026-11-14: the port switched at once "making the OK
 ; button useless": the pointer went to the other stick) the port takes
 ; effect on OK only (A = $FF, the Panels module's OK); the other settings
 ; at once, as before
@@ -54,11 +54,10 @@ ja_1            lda     joyPort         ; the port in use kept
                 sta     joyPort
                 rts
 
-; (0.623; the user, 2026-11-14: "leave a notice for users that a certain
-; port can only be used with certain hardware") the right port newly chosen
+; (0.623; 2026-11-14) the right port newly chosen
 ; with sound from a cartridge: the stick read there puts the mux on the
 ; DAC for a moment each 60th, a tick under the cartridge's sound
-j_note          ldu     #0              ; (0.623; 0.631 the user's question with
+j_note          ldu     #0              ; (0.623; 0.631 the question with
                 ldy     #0              ;   its tick box, apps/portask.inc)
                 lbsr    pa_off
                 bcs     jn_no

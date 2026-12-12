@@ -1,7 +1,7 @@
 ;----------------------------------------------------------------------
 ; xcache.asm - "Disk Cache" (0.519): the disk's sectors kept in extended
 ; RAM (a MOOH cartridge, a CoCo 3's own), so what has been read once is
-; never read from the floppy again (the user, 2026-11-08). Loaded at
+; never read from the floppy again (2026-11-08). Loaded at
 ; start-up by the Kernal (kernal/xcstub.asm) into pages it keeps; the
 ; Kernal calls it on each sector read and write.
 ;
@@ -287,7 +287,7 @@ xcp_l           ldu     ,x++
 ; the block in V_BLK... : X -> the bytes, Y -> where in the window, A = the
 ; block (from 0), the window unmapped: written, and the CoCo's own RAM
 ; under them as it was (a CoCo 2's SAM writes its own RAM even when the
-; MOOH supplies the byte: XRoar's model, as the hardware; the user saw
+; MOOH supplies the byte: XRoar's model, as the hardware; seen
 ; the deskTop's code overwritten, 2026-11-08). X and Y advanced.
 xc_wr0          tfr     a,b             ; (clear: A bytes, block V_B0)
                 lda     V_B0,u

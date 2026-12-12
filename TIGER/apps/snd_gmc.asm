@@ -55,8 +55,7 @@ gmp_x           puls    a,b,cc,pc
 ; written and read back in the slot chosen (or, with no Multi-Pak chosen,
 ; whichever the Multi-Pak has on). There, $FF41 is the controller's own
 ; latch: a byte for the chip would turn on its HALT and stop the computer
-; (the user, 2026-11-13: "As for the Game Master cartridge, it simply
-; hangs"). Carry set: the controller is there.
+; (2026-11-13). Carry set: the controller is there.
 gmc_fdc         pshs    cc
                 orcc    #CC_I|CC_F
                 ldb     sndCfg+1

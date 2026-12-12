@@ -1,6 +1,6 @@
 # TIGER keyboard standard
 
-The user, 2026-11-01: use GEOS 128's and Apple II GEOS's keyboard controls where they exist, and give TIGER a
+2026-11-01: use GEOS 128's and Apple II GEOS's keyboard controls where they exist, and give TIGER a
 standard set of shortcuts every program follows. Sources: Apple II GEOS User's Manual (ch. 2 Tutorial, 4-33 deskTop
 quick reference, 5-39 geoPaint, 6-36 geoWrite), the GEOS 128 User's Manual (ch. 2, keyboard cursor keys), and the
 GEOS 2.0 / Wheels Kernal sources (dialog keys).
@@ -74,12 +74,12 @@ extras.
 
 ## 5. Menus and the pointer from the keyboard (done 2026-11-02)
 
-- **Menus (the user):** CLEAR+0 takes the menu bar (its first item highlighted). On the bar LEFT / RIGHT move,
+- **Menus:** CLEAR+0 takes the menu bar (its first item highlighted). On the bar LEFT / RIGHT move,
   DOWN or ENTER opens the pull-down (or runs a bar action); in a pull-down UP / DOWN move (wrapping), ENTER chooses,
   RIGHT opens a submenu item, LEFT / RIGHT otherwise go to the neighbouring pull-down on the bar. CLEAR+BREAK (or
   ESC) leaves. While the menus have the keyboard every key goes to them; a mouse click gives them back to the mouse.
   Kernal: mn_key (menu.asm), called by MainLoop before keyVector.
-- **Keyboard mouse (the user):** CLEAR+@ turns it on and off. Its keys move the pointer (the joystick's
+- **Keyboard mouse:** CLEAR+@ turns it on and off. Its keys move the pointer (the joystick's
   acceleration) and one is the button; they are kept from programs while it is on. Default: the arrows and SPACE.
   The keys are configurable: kmsKeys ($85B6: up, down, left, right, button, as keyboard matrix indexes row*8 +
   column), e.g. WASD = 2*8+7, 2*8+3, 0*8+1, 0*8+4 and a button key. Settings (input) will set them and keep

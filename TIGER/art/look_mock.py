@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TIGER's own look, the mock-ups (2026-11-13, second draft, the user: "OK NOW you're onto something"): 256 x 192, one bit; rounded shapes, solid black and dither in equal parts, the tiger-stripe motif. Writes docs/look/tiger-look2-*.png. Not shipped: the design the new look is built from."""
+"""TIGER's own look, the mock-ups (2026-11-13, second draft): 256 x 192, one bit; rounded shapes, solid black and dither in equal parts, the tiger-stripe motif. Writes docs/look/tiger-look2-*.png. Not shipped: the design the new look is built from."""
 import os
 from PIL import Image
 
@@ -104,7 +104,7 @@ class C:
         ins = lambda i, j: 0 <= i < o.w and 0 <= j < o.h_ and not ext[j][i]
         if getattr(o, "mask", None) is not None:
             ins = lambda i, j: 0 <= i < o.w and 0 <= j < o.h_ and o.mask[j][i]
-        # the inverted halo (the user, 2026-11-13): where the icon's edge would
+        # the inverted halo (2026-11-13): where the icon's edge would
         # meet the same colour, a 1-pixel ring of the opposite
         halo = []
         for j in range(-1, o.h_ + 1):

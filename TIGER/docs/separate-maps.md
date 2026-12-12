@@ -1,6 +1,6 @@
 # Separate memory maps for programs: a design note
 
-2026-11-28, TIGER 0.701 (Kernal 0.989). The user's request (2026-11-28): "start on the separate maps design
+2026-11-28, TIGER 0.701 (Kernal 0.989). The request (2026-11-28): "start on the separate maps design
 first", after asking how OS-9 would run a program too big for TIGER's pool, and whether separate maps would
 make the "big program" mode (dropped) unnecessary. Nothing here is built yet. This note sizes the work and
 proposes an order.
@@ -15,7 +15,7 @@ proposes an order.
 - **The CoCo 2's VDG shows only the base RAM's low blocks.** So the screen ($0400-$1BFF) must stay at the
   same place in every map. NitrOS-9 for the MOOH works the same way.
 - **A stock 64K CoCo 2 has no maps.** Nothing here applies there: it keeps splitting programs into a core plus
-  records (claude/NOTE-for-apps-tigerbasic-memory.md).
+  records.
 
 ## 2. Today's layout (every machine)
 
@@ -94,7 +94,7 @@ What it takes:
   1. the gate and its start-up patch;
   2. ucall at the callback sites and the interrupt entry;
   3. UpperMap and the loader, with a test program;
-  4. the Applications chat's first user (TigerBASIC).
+  4. the applications' first user (TigerBASIC).
 
 ### C. A bigger shared pool by moving the Kernal (rejected)
 Move more of the Kernal into blocks so the pool grows downward and upward.
@@ -110,7 +110,7 @@ Move more of the Kernal into blocks so the pool grows downward and upward.
 2. **A for TIGER/3 later.** B's gate and ucall are the first half of it: what A adds is the copying.
 3. **The stock 64K keeps the split approach** (a core plus records, the sliding text, VM for data).
 
-## 6. Open questions for the user
+## 6. Open questions
 
 - Should the upper area also be offered to desk accessories (one at a time), or only to the application?
 - Should B's gate be on all the time on a MOOH (a few cycles a call), or only while a program using the upper
@@ -118,9 +118,9 @@ Move more of the Kernal into blocks so the pool grows downward and upward.
 - Is it worth a check in the gate that catches a pointer at $C000 or above (a "bad pointer" box for
   programmers), or is the rule enough?
 
-## 7. Decisions (2026-11-28, the user: "Start on one and two")
+## 7. Decisions (2026-11-28)
 
-Taken as the defaults while building, to be changed if the user says:
+Taken as the defaults while building, to be changed if needed:
 - **The application only.** Desk accessories keep to the pool (one upper area, one owner).
 - **The gate only while it is wanted:** the jump table is patched to the gate when a program first
   calls UpperMap, and put back at EnterDeskTop; every other program runs exactly as now.
@@ -137,7 +137,7 @@ Taken as the defaults while building, to be changed if the user says:
   six segment registers.
 - Inline: only UICall/IOCall (one byte) from upper code.
 
-## 9. Both A and B; accessories as widgets (the user, 2026-11-28)
+## 9. Both A and B; accessories as widgets (2026-11-28)
 
 "for the memory mapper: was option A and B should be used as that will give programs the
 largest memory chunk as memory management is very important. Also I think Accessories should be
@@ -183,7 +183,7 @@ the variable copy; (4) accessories as A programs; (5) widgets: several at once, 
 remembered places (with the windowing work in the UI API). A guess of 8-12 sessions for 1-4,
 the widgets with the windowing items.
 
-## 10. Programs and the hardware (the user, 2026-11-28)
+## 10. Programs and the hardware (2026-11-28)
 
 "programs are not allowed to directly access the hardware and must go through the kernel (like
 OS-9 Levels 1 and 2) unless a watchdog can be added to prevent rogue programs from writing
@@ -245,7 +245,7 @@ Next after that: the table of swi2 calls grown, callbacks (step 3).
 
 ## 14. As built: the system in MOOH blocks (0.709)
 
-The fix from section 13, as the user pointed out it should have been from the start (NitrOS-9
+The fix from section 13, as was pointed out it should have been from the start (NitrOS-9
 Level II on the MOOH): at a cold start segments 2-6 are copied into blocks $39-$3D, and task 0's
 segments 1-6 are blocks $38-$3D (segment 1 is the paging window only on a MOOH: no copy). Segment 0
 stays the Color Computer's own RAM, shared by every map. A Test runs on a MOOH ("every byte right").

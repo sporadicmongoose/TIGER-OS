@@ -571,7 +571,7 @@ plm_k           fcb     0
 plm_s           fdb     0
 
 
-; (0.048) the status bar at the window's foot (the user, 2026-12-05): the
+; (0.048) the status bar at the window's foot (2026-12-05): the
 ; page, the cursor's line on it and its column, in TIGER 4; drawn again
 ; only when one of them changed (from gw_tick, so after keys and clicks)
 gw_stat         tst     gw_isopen,pcr
@@ -893,7 +893,7 @@ ei_q            ldx     ed_if,pcr
 ei_x            lda     ed_pend,pcr
                 lbne    ed_key
                 rts
-; (0.030; the user's test, 2026-11-12: keys typed during a long draw were
+; (0.030; the test, 2026-11-12: keys typed during a long draw were
 ; lost past the Kernal's 16) TigerWRITE's own queue of 64: each line drawn
 ; takes the keys waiting from the Kernal's (tw_drain); they are used first
 ; (tw_getc), and gw_key goes through them all before it returns
@@ -1206,7 +1206,7 @@ eqs_l           lda     ,x+
                 rts
 
 ;----------------------------------------------------------------------
-; The boxes under the menus clicked (0.028; the user's TODO, as geoWrite's):
+; The boxes under the menus clicked (0.028; the TODO, as geoWrite's):
 ; LEFT, CENTER, RIGHT, FULL and the spacing 1, 1.5, 2 set for the cursor's
 ; paragraph. A paragraph's settings are its ruler (27 bytes, code $11, at
 ; its start; one ruler holds until the next): the paragraph without one

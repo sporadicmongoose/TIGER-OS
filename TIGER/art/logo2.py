@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """logo2.py - TIGER logo: the stylized white-tiger mask from the early test
-screen (kernal/gtest.asm logo_tiger, the user's choice 2026-11-01), coloured
+screen (kernal/gtest.asm logo_tiger, chosen 2026-11-01), coloured
 in. The black-and-white version is the original bitmap.
 
 Usage: logo2.py OUT.png
@@ -45,7 +45,7 @@ def components(rows):
 
 
 def colour16(rows):
-    """As the user drew it (2026-11-01): the rounded square is a frame with a
+    """As drawn (2026-11-01): the rounded square is a frame with a
     white inside; the tiger's head is an orange oval in it, with the two U
     shapes on top as black ears and every mark on the face black (forehead
     triangle, eyes on the centre line, stripes, nose, mouth)."""

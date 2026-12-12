@@ -412,7 +412,7 @@ wt_e            leas    2,s             ; (X: the error)
         else
 ;----------------------------------------------------------------------
 ; dk_xfer: issue the command for r1H on the current track and move the
-; 256 bytes to or from r4. (0.717; the user, 2026-12-07: CoCo SDC testers
+; 256 bytes to or from r4. (0.717; 2026-12-07: CoCo SDC testers
 ; saw parts of the screen load wrongly) STATUS POLLING, no HALT: each byte
 ; is taken when the status shows DRQ, as SDC-DOS 1.75 does. A CPU held by
 ; HALT lets go of its address and R/W lines, which a CoCo 1 or 2 has no
@@ -423,7 +423,7 @@ wt_e            leas    2,s             ; (X: the error)
 ; it): 26 cycles a byte to read; writes two bytes a round, 25 a byte; of
 ; the 28 a double-density byte allows. DRQ is answered 25 cycles after it
 ; rises at the latest. The first try waits for the sector with interrupts
-; on (the clock and pointer go on: the user, 2026-11-02) and masks them
+; on (the clock and pointer go on: 2026-11-02) and masks them
 ; after the first byte; a retry masks them from the command on.
 ;----------------------------------------------------------------------
 FDP_CMD         equ     FDC_CMD&$FF     ; (WriteTrack: the direct page $FF)
@@ -498,7 +498,7 @@ dkx_wn1         lsra
 dkx_wn2         lsra
                 bcs     dkx_w2
 dkx_end         clr     dk_live
-                lda     FDC_CMD         ; (0.654; the user, 2026-11-17: VCC's
+                lda     FDC_CMD         ; (0.654; 2026-11-17: VCC's
                 bita    #FDS_DRQ        ;   FD-502 never booted) a byte still
                 beq     dkx_n           ;   asked for after the 256th: VCC's
                 ldx     #FDC_DAT        ;   model ends a sector only on one
@@ -514,7 +514,7 @@ dkx_n           lbsr    dk_wait
                 lbra    dk_status
 
 ;----------------------------------------------------------------------
-; WriteTrack (TIGER, the user, 2026-11-01: for Format): A = the drive's own
+; WriteTrack (TIGER, 2026-11-01: for Format): A = the drive's own
 ; track (cylinder; no double stepping), B = the side, X = the raw track
 ; (WD1793 Write Track bytes: $F5 writes an A1 sync, $F7 the 2-byte CRC),
 ; Y = its length, more than a track holds: the controller starts at the
@@ -628,7 +628,7 @@ dkrw_ok         ldx     #0
 ; dk_index: is there a disk turning in the drive? Its index pulses show in
 ; the Type I status (bit 1); an empty drive gives none, and a sector read
 ; on it never ends: the WD1793 gives up only after 5 index pulses, and the
-; CPU is HALTed meanwhile, so the machine froze (the user, 2026-11-02, Swap
+; CPU is HALTed meanwhile, so the machine froze (2026-11-02, Swap
 ; Files with drive B empty). Up to about 0.7 s (3 turns) for the bit to
 ; change. Carry set, X = DEV_NOT_FOUND: no disk.
 ; dk_turns: dk_index once after the drive starts (dk_on sets dk_chk), so a

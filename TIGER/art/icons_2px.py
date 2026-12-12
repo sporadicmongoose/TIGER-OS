@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """The deskTop's own icons, 24x21 (GEOS's icon size), drawn in the manner of
-Apple II GEOS's (the user, 2026-11-01): applications in a frame, documents
+Apple II GEOS's (2026-11-01): applications in a frame, documents
 as a page with a folded corner, the printer and a wastebasket on the desk.
 Vertical strokes are two pixels wide and patterns run horizontally, as on the
 Apple II, so they stay black and white on a composite TV. Own drawings, not

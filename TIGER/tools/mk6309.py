@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""mk6309.py KERNAL.LST OUT.inc - the 6309 patches (stage 1; the user,
-2026-11-18: "add full 6309 support", the Kernal pass). On a Hitachi 6309 the
+"""mk6309.py KERNAL.LST OUT.inc - the 6309 patches (stage 1;
+2026-11-18, the Kernal pass). On a Hitachi 6309 the
 Drivers module (apps/drivers.asm) puts these over the Kernal's busiest copy
 and fill loops at start-up: TFM, the 6309's block move, in place of a byte
 loop (about 3 cycles a byte against 10-17). Nothing changes on a 6809, and

@@ -1,11 +1,8 @@
 #!/usr/bin/env python3
 """TIGER's look: a terminal program, 80 columns on the CoCo 3 (mock-ups,
-2026-11-13; the user: "a virtual 80 column terminal program on the 320x225
-logging into a DOS based BBS ... and another in 640x225 both using a variant of
-the IBM font with its graphic semaphores like what early BBSes used").
+2026-11-13).
 
-The 640 screen uses the Tandy 1000's own text font (the user, 2026-11-13: "I
-like the tandy look and it fits with the coco"), from VileR's Ultimate
+The 640 screen uses the Tandy 1000's own text font (2026-11-13), from VileR's Ultimate
 Oldschool PC Font Pack (CC BY-SA 4.0; fonts/tandy1k):
   640 x 225: 8 x 8 cells, 80 x 24 under TIGER's menu bar and status line;
   or full screen, 80 x 25 in the Tandy's 225-line 8 x 9 cells, which fill

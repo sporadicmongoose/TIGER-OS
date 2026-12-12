@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; overlay F (TigerWRITE 0.036; item 4 of the user's list): the font menu,
+; overlay F (TigerWRITE 0.036; item 4): the font menu,
 ; built as it opens (DYN_SUB_MENU): "system", then the fonts on the disk
 ; (FN_LIST); each a submenu of its point sizes, read from its file as it
 ; opens (FN_SIZES). A size chosen: overlay G applies it (ap_*). The menus'

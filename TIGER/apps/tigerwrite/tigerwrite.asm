@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; tigerwrite.asm - TigerWRITE, TIGER's word processor (0.523 on; the user,
+; tigerwrite.asm - TigerWRITE, TIGER's word processor (0.523 on;
 ; 2026-11-08; named TigerWRITE in 0.524, since it is not GEOS's geoWrite):
 ; written from scratch to geoWrite's document format (docs/research-
 ; geowrite-apple2.md, section 1: Michael Steil's "Inside geoWrite"), so
@@ -7,7 +7,7 @@
 ; Berkeley's geoWrite is copied.
 ;
 ; It is the only program on its own runtime disk (no deskTop, no desk
-; accessories: the user, 2026-11-08); the disk's Autostart starts it and
+; accessories: 2026-11-08); the disk's Autostart starts it and
 ; quitting returns to Disk BASIC. It may use all the memory the machine
 ; has (extended RAM, a CoCo 3's, swap) through virtual memory.
 ;
@@ -283,7 +283,7 @@ gw_unt          fcb     0               ; the document has no file yet
 ; routine 8). Carry set: not (no name given, or it could not be made)
 
 ;----------------------------------------------------------------------
-; file > open (0.003; the user, 2026-11-11: open and save first): a
+; file > open (0.003; 2026-11-11: open and save first): a
 ; geoWrite document picked in the File Selector; its settings from the
 ; header block, then page 1 read and shown. One page is in memory at a
 ; time, as it is on the disk (docs/research-geowrite-apple2.md, 1).
@@ -832,7 +832,7 @@ ga_x            rts
 
 
 ;----------------------------------------------------------------------
-; gw_tab (0.006; the user, 2026-11-11: as geoWrite's): the document's name
+; gw_tab (0.006; 2026-11-11: as geoWrite's): the document's name
 ; in a tab right of the menus; a name too long for it ends in two dots.
 ;----------------------------------------------------------------------
 TABX            equ     176             ; past the menu bar (0-173)
@@ -1025,7 +1025,7 @@ gw_ruler        leax    tiger4_rec,pcr  ; (0.013: 8 rows, as geoWrite's: the
                 jsr     LoadCharSet     ;   numbers in TIGER 4)
                 lda     #1
                 jsr     SetPattern
-                lda     #RL_Y           ; (0.017, the user: a line between
+                lda     #RL_Y           ; (0.017, a line between
                 sta     <r2L            ;   the boxes and the ruler)
                 sta     <r2H
                 ldd     #1
@@ -1129,7 +1129,7 @@ gru_y           jsr     UseSystemFont
                 jmp     SetPattern
 
 ;----------------------------------------------------------------------
-; gw_pbox (0.013; the user, 2026-11-11, from geoWrite 64's screen): the
+; gw_pbox (0.013; 2026-11-11, from geoWrite 64's screen): the
 ; page box right of the menus: the page's number, and a small mark for
 ; where the window is on the page (across: gw_xo; down: gw_top).
 ;----------------------------------------------------------------------
@@ -1193,7 +1193,7 @@ gpb_r           adda    #1
                 ldd     gw_xo,pcr       ; (across: the page's 480 dots are
                 lbsr    gpb_sc          ;   the box's 18; the mark is as
                 addd    #PBX+1          ;   wide as the window is on the
-                std     <r3             ;   page - the user, 2026-11-11 -
+                std     <r3             ;   page - 2026-11-11 -
                 lda     gw_view,pcr     ;   and all of it in the view that
                 cmpa    #1              ;   shows the page's whole width)
                 bne     gpb_p
@@ -1304,13 +1304,13 @@ gpb_sc          pshs    d
                 rts
 
 ;----------------------------------------------------------------------
-; gw_ctl (0.013; the user, 2026-11-11: geoWrite's row of boxes, in TIGER
+; gw_ctl (0.013; 2026-11-11: geoWrite's row of boxes, in TIGER
 ; 4 so that it fits 256 dots): LEFT, CENTER, RIGHT, FULL and the line
 ; spacing 1, 1.5, 2, a box by each, the one in force filled: those of the
 ; cursor's paragraph (else the first on show). A click sets them (0.028:
 ; ed_box, twedit.asm).
 ;----------------------------------------------------------------------
-CT_Y            equ     PG_TOP          ; the row's top (0.017, the user: the
+CT_Y            equ     PG_TOP          ; the row's top (0.017, the
 RL_Y            equ     PG_TOP+CT_H     ;   boxes above, the ruler under them,
                                         ;   its marks on the line over the text)
 gw_ctl          lda     gw_caln,pcr     ; (0.028: what they show, kept)
@@ -1407,7 +1407,7 @@ gw_cl           fdb     253             ;   the last a character may end in,
 gw_xm           fdb     232             ;   the furthest the page moves left
 
 ;----------------------------------------------------------------------
-; The views (0.010; the user, 2026-11-11: Telewriter-64 had 64 characters a
+; The views (0.010; 2026-11-11: Telewriter-64 had 64 characters a
 ; row): draft, the 8-point system font within the ruler's margins; 64
 ; columns, TIGER 4 (fonts/tiger4.txt, 4 dots a character) across the whole
 ; screen, 18 lines, the text fitted to the screen whatever the ruler says.
@@ -1444,7 +1444,7 @@ gw_setview      clr     gw_top,pcr
 gsv_l           sta     gw_vlead,pcr
                 ldd     #16*256+5
                 bra     gsv_r
-gsv_64          ldd     #1              ; (0.015, the user: the window keeps
+gsv_64          ldd     #1              ; (0.015, the window keeps
                 std     gw_x0,pcr       ;   its outline in this view too; 63
                 ldd     gw_wr,pcr       ;   columns fit inside it on 256 dots)
                 subd    #2
@@ -1486,7 +1486,7 @@ s_untitled      fcn     "Untitled"
                 include "twvars.inc"    ; (0.032) twpage's and twedit's data
 
 ;----------------------------------------------------------------------
-; (TigerWRITE 0.032; the user's speed work, 2026-11-15, made TigerWRITE
+; (TigerWRITE 0.032; the speed work, 2026-11-15, made TigerWRITE
 ; 2.3K bigger: on a MOOH, whose window $6000-$7FFF is not the pool's, the
 ; File Selector no longer had room beside it) The page drawing and the
 ; editing - code only, their data above - come last, from a page boundary:

@@ -49,7 +49,7 @@ The page costs 256 bytes of the pool. TigerWRITE still opens on a stock
   box, menu and button), dimmed menu items and the focus outline.
 - **UI Library** (`apps/uilib.asm`, `uw_rbx`): the three shadow flags.
 - **tools/mktheme.py** writes TH_FOCUS into the focus script. The other
-  fields are written down but not read yet; the UI chat wires them up (as
+  fields are written down but not read yet; the UI side wires them up (as
   scripts or as fields) as the new look comes in.
 
 ## Reading a field

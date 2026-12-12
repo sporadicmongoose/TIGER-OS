@@ -10,7 +10,7 @@
 ;       ldx     thmPtr
 ;       beq     use_default
 ;       lda     TH_xxx,x
-; and never writes the record. The UI chat fills in the values and adds
+; and never writes the record. The UI side fills in the values and adds
 ; fields at the end of the header (TH_VER says which fields a record has).
 ;----------------------------------------------------------------------
 TH_VER          equ     0               ; the record's version (1)

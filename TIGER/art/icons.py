@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """The deskTop's own icons, 24x21 (GEOS's icon size), at full resolution:
-one-pixel strokes and real detail (the user, 2026-11-01: "proper
-resolution and detailed, not double width"), for the black-and-white
+one-pixel strokes and real detail (2026-11-01), for the black-and-white
 PMODE 4 screen, TIGER's default. Applications sit in a frame with a drop
 shadow, documents are a page with a folded corner (Apple II GEOS's way).
 Own drawings. The earlier two-pixel set is kept in art/icons_2px.py for the
@@ -245,7 +244,7 @@ c.h(1, 21, 7)                          # the front flap's top edge
 c.v(23, 7, 18); c.px(22, 19); c.h(3, 21, 20)   # the shadow
 ICONS["folder"] = c.rows()
 
-# --- trash (redrawn 2026-11-02, the user: the old one looked like a
+# --- trash (redrawn 2026-11-02, the old one looked like a
 # scribble beside the 1-pixel set): a lid with a handle, a tapered can,
 # straight ribs, a rim under the lid; 0.534: rounded lid ends, one row
 # shorter and TIGER's 1-pixel shadow
@@ -264,13 +263,13 @@ can(c)
 drop_shadow(c)
 ICONS["trash"] = c.rows()
 
-# --- trash, full (the user, 2026-11-07: an "empty" and a "full" icon, the
+# --- trash, full (2026-11-07: an "empty" and a "full" icon, the
 # same size; no lid on the full one, paper out of the top where it was):
 # the empty can's body exactly, crumpled paper heaped over its rim
 c = C()
 def wad(pts, crease):                         # crumpled paper: straight
     for (x0, y0), (x1, y1) in zip(pts, pts[1:]):  #   edges at odd angles and a
-        c.line(x0, y0, x1, y1)                #   crease (the user: the round
+        c.line(x0, y0, x1, y1)                #   crease (the round
     c.line(*crease)                           #   ones looked like pistachios)
 wad([(3, 6), (3, 3), (6, 2), (8, 4)], (5, 3, 6, 5))
 wad([(8, 5), (9, 1), (12, 0), (15, 2), (14, 6)], (11, 1, 12, 4))
@@ -485,7 +484,7 @@ c.art(14, 4, [
 ])
 ICONS["swapset"] = c.rows()
 
-# --- OS-9 files (the user, 2026-11-02: files from outside GEOS show as
+# --- OS-9 files (2026-11-02: files from outside GEOS show as
 # their own system's; OS-9 modules carry headers, so the kind is known) ---
 def os9band(c, x0, x1, y):
     """a black band with "OS9" in white"""
@@ -515,7 +514,7 @@ for y in range(10, 18, 2):
 c.fill(9, 11, 14, 15)
 ICONS["os9mod"] = c.rows()
 
-# --- RS-DOS files (the user, 2026-11-02): by RS-DOS's own four types ---
+# --- RS-DOS files (2026-11-02): by RS-DOS's own four types ---
 def band(c, x0, x1, y, s):
     """a black band with S in white, centred"""
     c.fill(x0, y, x1, y + 6)
@@ -553,7 +552,7 @@ for i, y in enumerate((15, 17)):
 ICONS["rstext"] = c.rows()
 
 c = framed()                            # TIGER's own system modules (0.534;
-c.art(4, 2, [                           #   the user: TIGER should have its own
+c.art(4, 2, [                           #   TIGER should have its own
     "......###......",                  #   system icons): a gear
     "......#.#......",
     "..##..#.#..##..",
@@ -643,7 +642,7 @@ DESK_ICONS = ["doc", "write", "paint", "calc", "notepad", "term", "desk", "app",
 # the Settings box's panel icons: in its own module (apps/settings.asm)
 SET_ICONS = ["drives", "swapset", "clockset", "display", "kbdmouse", "joystick", "multipak", "sound"]
 
-# --- Disk Utilities' four (the user, 2026-11-11: the disk menu's tools in one
+# --- Disk Utilities' four (2026-11-11: the disk menu's tools in one
 # program): a disk and what is done to it
 c = C()
 disk35(c, 2, 4)

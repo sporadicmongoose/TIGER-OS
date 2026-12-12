@@ -2,9 +2,8 @@
 ; soundlib.inc - calling TIGER's Sound Library, the sound manager
 ; (apps/soundlib.asm; 0.599, a manager since 0.605). A program never names
 ; a sound device: it asks how many voices there are and plays notes by
-; voice and piano key; the device's driver makes them (the user,
-; 2026-11-12: "make sure it's interchangeable ... the same song can also
-; play on the Orchestra-90"). Drivers: the Speech/Sound Cartridge (3 voices,
+; voice and piano key; the device's driver makes them (
+; 2026-11-12). Drivers: the Speech/Sound Cartridge (3 voices,
 ; noise, speech); more to come (the CoCo's DAC, the Orchestra-90, the Games
 ; Master Cartridge, a CoCo 3's own). A song with more voices than the device
 ; has loses its highest ones. Speech (0.612): the Speech/Sound Cartridge's

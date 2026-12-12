@@ -195,8 +195,8 @@ tdb_n           ldd     <r3
                 bne     tdb_row
                 rts
 
-; TD_BOX a rectangle, radius, fill, frame (0.714; the UI chat's note
-; claude/NOTE-for-phase2-ui-tigerdraw-answers.md): a box with rounded
+; TD_BOX a rectangle, radius, fill, frame (0.714; the UI side's note
+;: a box with rounded
 ; corners in one pass down its rows. The radius in rows ($FF: half the
 ; height, a pill; at most 15); the fill a pattern number ($FF none; bit
 ; 7: its rows lined up with the box's top, not the screen); the frame a line
@@ -324,7 +324,7 @@ tbx_rx          negb                    ; B -> D = the right - B
                 rts
 ; A = the fill pattern's byte for row r11L (bit 7 of the fill: its rows
 ; counted from the box's top; across, the screen's 8-dot columns: the UI
-; chat's "the box's left edge rounded to 8 dots")
+; "the box's left edge rounded to 8 dots")
 tbx_pat         ldb     <r11L
                 tst     td_fil
                 bpl     tbp_s
@@ -437,7 +437,7 @@ td_bh           fcb     0
 td_bc           fcb     0
                 include "tdkernal.inc"  ; the Kernal's own scripts (tools/mkroundbox.py)
 
-; db_shrink (0.533; the user, 2026-11-08: no wasted space in a dialog box
+; db_shrink (0.533; 2026-11-08: no wasted space in a dialog box
 ; on the CoCo 2): a default box that fits 160 wide is shrink-wrapped. Its
 ; system buttons move up to 10 below the last text (db_ysh: how far) and
 ; the box ends 6 below them (or below the texts, if it has no buttons),
@@ -519,7 +519,7 @@ dsk_h           addb    #6              ; B = the height: centred
 dsk_no          leas    3,s
 dsk_r           rts
 
-; sv_try (0.719; the user, 2026-12-07: a full 6K box on a stock 64K, as
+; sv_try (0.719; 2026-12-07: a full 6K box on a stock 64K, as
 ; GEOS's 6+6K; borrowed, not kept): db_fits, a box bigger than the 3K area
 ; and no extended RAM block free. Carry clear: it may open - what the area
 ; cannot hold (its rows that fit go there first) fits in free pages of the

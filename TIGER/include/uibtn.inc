@@ -10,4 +10,4 @@ uw_bm
                 fcb     $86,$0F,$FF,$FF,$FF,$FF,$FC
                 fcb     $86,$07,$FF,$FF,$FF,$FF,$F8
                 fcb     $06,$00
-uw_bm2          equ     uw_bm           ; (OK as Cancel: the user, 2026-11-08)
+uw_bm2          equ     uw_bm           ; (OK as Cancel: 2026-11-08)

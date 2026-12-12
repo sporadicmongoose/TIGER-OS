@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """photowall.py PICTURE OUTDIR NAME [crop-top] - a photograph or drawing made into
-two TIGER wallpapers (the user, 2026-11-17: "can it be converted to a background in
-both pmode 4 color and black and white?"):
+two TIGER wallpapers (2026-11-17):
 
   NAME-color.scr  PMODE 4 artifact colour: 128 x 192 pixel pairs, each black,
                   white, blue or orange, by error diffusion (Floyd-Steinberg),

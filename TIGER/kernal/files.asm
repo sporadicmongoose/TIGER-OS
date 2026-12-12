@@ -55,9 +55,9 @@ ff_rbf          lbsr    sp_get          ; (0.554) the search path, resolved
 ff_pl           ldb     sp_i            ;   Libraries, Drivers and Fonts,
                 cmpb    #SP_N           ;   USER, Applications, USER's
                 bhs     ff_pnf          ;   Applications, the folders USER/
-                inc     sp_i            ;   .profile names (the user,
+                inc     sp_i            ;   .profile names (
                 lslb                    ;   2026-11-09: the order built in,
-                ldx     #sp_tab         ;   the user's own path after it)
+                ldx     #sp_tab         ;   the own path after it)
                 ldd     b,x
                 beq     ff_pl
                 cmpd    rbf_dir
@@ -694,7 +694,7 @@ wf_last         ldb     ,u              ; byte count in last sector
                 bcs     wf_err
 
 wf_ok           ldd     f_cur_fd        ; the file's "changed" date: now
-                bsr     f_stamp         ;   (the user, 2026-11-01: the clock
+                bsr     f_stamp         ;   (2026-11-01: the clock
                 ldx     #0              ;   on files)
                 andcc   #~CC_C
                 puls    u,pc
@@ -1254,7 +1254,7 @@ k_LdApplic      lbsr    k_GetFHdrInfo   ; r1 = first data block
                 stb     la_pages
                 lbsr    mm_new          ; A = handle. The running app (the
                 bcc     la_got          ;   deskTop) stays until the new
-                ldx     #ui_desc        ; (0.681, from the apps chat) no room:
+                ldx     #ui_desc        ; (0.681, from the applications side) no room:
                 lbsr    md_free         ;   the UI Library goes first, as for a
                 ldb     la_pages        ;   module (it never calls the program;
                 lbsr    mm_new          ;   read again when next used): it split
@@ -1282,7 +1282,7 @@ la_got          sta     la_new          ;   one is in, so a failed load
                 cmpa    #$FF            ;   it is the deskTop: that stays in
                 beq     la_none         ;   memory while there is room, so
                 cmpa    dt_h            ;   EnterDeskTop need not read it
-                beq     la_none         ;   again (the user, 2026-11-01)
+                beq     la_none         ;   again (2026-11-01)
                 lbsr    mm_dispose
 la_none         lda     la_new
                 sta     app_h
@@ -1425,7 +1425,7 @@ k_LdDeskAcc     sts     da_sp           ; RstrAppl returns from here
                                         ;   pool's middle, where it split the
                                         ;   room a library it loads needs (the
                                         ;   Speech Library: 52 pages in a run;
-                                        ;   the user, 2026-11-15). The UI is
+                                        ;   2026-11-15). The UI is
                                         ;   read again when next used.
                 ldb     ,s
                 lbsr    lda_new         ; (0.608: kernal.asm)
@@ -1433,7 +1433,7 @@ k_LdDeskAcc     sts     da_sp           ; RstrAppl returns from here
                 lda     dt_h            ; no room: the deskTop, if it is the
                 cmpa    #$FF            ;   one running, goes (and is read
                 beq     lda_nm          ;   again when the accessory ends:
-                cmpa    app_h           ;   the user, 2026-11-02, no room
+                cmpa    app_h           ;   2026-11-02, no room
                 bne     lda_nm          ;   for the Calculator)
                 lbsr    dt_evict
                 inc     da_evdt
@@ -1643,7 +1643,7 @@ edt_nb          lbsr    tk_unload       ; its virtual memory, the video driver
                 ldd     #0
                 std     appBase
                 lda     dt_h            ; still in memory: start it there,
-                cmpa    #$FF            ;   no disk (the user, 2026-11-01)
+                cmpa    #$FF            ;   no disk (2026-11-01)
                 beq     edt_try
                 lbsr    mm_lock         ; X = its pages
                 bcs     edt_gone
@@ -1740,7 +1740,7 @@ rb_eof          ldx     #BFR_OVERFLOW
 ; Get1stDirEntry reads the directory sectors once and keeps where each
 ; entry's descriptor is (up to GDE_MAX), so GetNxtDirEntry does not go back
 ; to the directory: the deskTop gets every name and header icon in one
-; pass, the head moving outward only (the user, 2026-11-01: header icons).
+; pass, the head moving outward only (2026-11-01: header icons).
 ;----------------------------------------------------------------------
 GDE_MAX         equ     64
 ; (0.569) Past GDE_MAX the table is filled again from where the scan
@@ -1996,7 +1996,7 @@ gnd_cp          lda     ,x+
                 ldx     #0
                 andcc   #~CC_C
                 puls    u,pc
-; an OS-9 file (no GEOS header; the user, 2026-11-02: shown, with OS-9's
+; an OS-9 file (no GEOS header; 2026-11-02: shown, with OS-9's
 ; own kinds): type NOT_GEOS, CBM type $82 for an OS-9 module ($87 $CD at
 ; its start; OFF_GSTRUC_TYPE = the module's type/language byte) or $81 for
 ; data, the date from its descriptor, its size in blocks
@@ -2215,7 +2215,7 @@ k_IOCall        leas    -2,s
                 beq     ioc_c           ;   pool pages: let go after it
 ioc_f           andb    #$3F
 ioc_g           lbra    tkg_d
-; (0.696; the Applications chat's note: Music's file box after a song,
+; (0.696; the applications' note: Music's file box after a song,
 ; the Sound Library's 32 pages still held) SN_CLOSE lets the Sound Library
 ; go when it is in the pool (a stock CoCo 2: read again at the next call;
 ; in its own block on a MOOH or CoCo 3 it stays)
@@ -2256,8 +2256,7 @@ k_UICall        leas    -2,s            ; (as if from a Toolkit entry)
 uic_p           andb    #$3F
 uic_g           lbra    tkg_d
 
-; mm_newtop (0.693; the apps chat's note claude/NOTE-for-phase2-sound-
-; library-pool.md: Music's file box): as mm_new, B pages, but the highest run
+; mm_newtop (0.693; the applications' note: Music's file box): as mm_new, B pages, but the highest run
 ; that is free: a desk accessory at the pool's top (below the drivers), the
 ; deskTop at its bottom, so what the accessory loads (the Sound Library, the
 ; File Selector, the UI Library) finds the room between them in one piece.
@@ -2317,7 +2316,7 @@ mnt_n           dec     mm_start
 
 k_MakeDir       leas    -2,s            ; (0.535) in the File Tools module
                 pshs    d,x,y,u         ;   now, to make room for the UI
-                clrb                    ;   (the user, 2026-11-08)
+                clrb                    ;   (2026-11-08)
                 lbra    ftg_ix
 
 ; X = 256 bytes: cleared

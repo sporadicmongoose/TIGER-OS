@@ -1,16 +1,16 @@
 # TIGER boot, init and drivers: the thin core design
 
-Status: design, agreed with the user 2026-11-07 (sections 9-23 added the same day). Nothing here is built yet. Current state (Level I 0.501, Kernal
+Status: design, agreed 2026-11-07 (sections 9-23 added the same day). Nothing here is built yet. Current state (Level I 0.501, Kernal
 0.901): one resident Kernal of about 23K, loaded by the track 34 bootstrap from the hidden root file `.KERNAL`.
 
-**Points of reference (the user, 2026-11-07):** GEOS 128 and Apple II GEOS come first, before the C64 version:
+**Points of reference (2026-11-07):** GEOS 128 and Apple II GEOS come first, before the C64 version:
 their deskTops and hardware are closer to the CoCo's (GEOS 128: 128K in two banks, the 80-column screen, INPUT_128,
 Configure 128 with RAM expansions; Apple II GEOS: ProDOS folders, 128K with the auxiliary 64K switched in, mouse or
 joystick without custom chips). Where this doc describes the C64 version (section 13), the C128 or Apple II way
-wins once checked, against the user's reference material rather than memory. That material is copyrighted:
+wins once checked, against the reference material rather than memory. That material is copyrighted:
 reference only, never in git or on the disks.
 
-## 1. Goals (the user's words, 2026-11-07)
+## 1. Goals (the words, 2026-11-07)
 
 - "a very-thin kernel just for 64k use with the bare minimum in terms of features and loads drivers as it needs it."
 - "on a machine with more physical ram (extended ram, not swap) programs can afford to stay in memory."
@@ -31,7 +31,7 @@ reference only, never in git or on the disks.
    - probes the hardware and writes the **hardware table** (section 5) into fixed Kernal memory;
    - sets up what the hardware needs once: the CoCo 3's GIME init, task map and double speed; the MOOH's MMU and the
      copy of the Kernal's top part into its block $3E; RAM sizing;
-   - reads TIGER Prefs (drive kinds, the look, the user's manual Multi-Pak slot choices) and the boot disk's kind
+   - reads TIGER Prefs (drive kinds, the look, the manual Multi-Pak slot choices) and the boot disk's kind
      (today's cf_boot);
    - reads `System/Drivers`, matches each driver's header against the hardware table, loads the resident ones into
      the **driver area** and records the on-demand ones in the **driver table**;
@@ -118,7 +118,7 @@ and Multi-Pak code go away), Settings.
 
 - computer: CoCo 1/2 or CoCo 3; CPU speed (0.89 or 1.79 MHz);
 - RAM: base 64K; extended RAM kind (none, MOOH, CoCo 3's own), size, first block (mmuKind, moohN, moohB0 today);
-- Multi-Pak: present, the selected slot, each slot's cartridge (ROM ID, disk controller kind), the user's manual slot
+- Multi-Pak: present, the selected slot, each slot's cartridge (ROM ID, disk controller kind), the manual slot
   assignments from TIGER Prefs;
 - disk: controller kind, drives and their kinds (the boot disk's for drive A);
 - input devices found; later the printer, a real-time clock, hard disk controllers.
@@ -135,8 +135,8 @@ Probes must be ones that cannot hang (the palette read-back for a GIME, the MMU 
 
 - **Next update (agreed 2026-11-09): System's subfolders and a Paths file.** System/Fonts, System/Libraries (UI
   Library, Panels, Toolkit, File Tools, File Selector, Sprites), System/Drivers (Video, Disk Cache, VM Manager, later
-  printer and DriveWire); System keeps DESK TOP, TIGER Prefs and the panels. The system's search order is fixed and built in (the user,
-  2026-11-09: no reason to edit it): System, its Libraries, Drivers and Fonts. The exception is the user's own path,
+  printer and DriveWire); System keeps DESK TOP, TIGER Prefs and the panels. The system's search order is fixed and built in (
+  2026-11-09: no reason to edit it): System, its Libraries, Drivers and Fonts. The exception is the own path,
   as OS-9's or a .bashrc: a profile file in USER (USER/.profile, hidden as "." names are), read once at start-up
   into a small table searched after the system folders, so a user adds folders without the Kernal or the system
   settings being touched; if it is missing or
@@ -173,15 +173,14 @@ A stock 64K machine reloads from disk as now.
   init's set-up run again. To decide when built.
 - Level 2 adds the CoCo 3's video and other features as drivers on the same core.
 
-**The CoCo 3 version (the user, 2026-11-07): fully windowed, thanks to its RAM, with a more capable Kernal.**
+**The CoCo 3 version (2026-11-07): fully windowed, thanks to its RAM, with a more capable Kernal.**
 Where the 64K core keeps one tool open at a time, the CoCo 3's build (the enhanced Kernal the bootstrap picks,
 section 2) makes windows standard: deskTop folders, accessories, tools and programs in movable, minimisable windows
 (the extended window driver, noted 2026-11-03, becomes part of that build), kept resident in its RAM (section 7),
 with the context menu and the second button (section 11) and double speed. The same GEOS API underneath; Level 2
 adds the GIME's video on top.
 
-**CoCo 2 programs on the CoCo 3 (the user, 2026-11-07: "the API should take care of the scaling ... and run them
-natively").** The CoCo 2 being black and white only means a CoCo 2 program's screen is plain 1-bit pixels, never
+**CoCo 2 programs on the CoCo 3 (2026-11-07).** The CoCo 2 being black and white only means a CoCo 2 program's screen is plain 1-bit pixels, never
 relying on artifact colours (which a CoCo 3 on RGB cannot show): only size differs.
 
 1. **Through the API, scaled, in a window:** a program drawing only through Kernal calls has its 256x192
@@ -194,7 +193,7 @@ relying on artifact colours (which a CoCo 3 on RGB cannot show): only size diffe
    the GIME shows the CoCo 2's 256x192 mode natively; TIGER switches to it while such a program runs (the layout it
    expects, at double speed, fully compatible, not in a window).
 
-**The screen-size rule: TIGER programs work as geoWrite 128 does (the user, 2026-11-07).** geoWrite 128 is one
+**The screen-size rule: TIGER programs work as geoWrite 128 does (2026-11-07).** geoWrite 128 is one
 program that checks which screen it is on (GEOS 128's `graphMode`: 40 or 80 columns) and lays itself out for it.
 TIGER's word processor, and every TIGER program from the CoCo 2 version on, does the same: the Kernal reports the
 screen's width and height (two values); programs read them and never assume 256x192. One program file: on a CoCo 2
@@ -206,7 +205,7 @@ CoCo 3, BSW 9 at 320 wide (BSW 8 alongside) and a 640-wide BSW variant at 640, a
 own font and size on every machine. Programs that ignore the rule run through
 the scaled window (1 above) or full screen (2).
 
-**In reverse: a CoCo 3 program on a CoCo 2 (the user, 2026-11-07).** It runs if it keeps to what both share:
+**In reverse: a CoCo 3 program on a CoCo 2 (2026-11-07).** It runs if it keeps to what both share:
 
 1. it reads 256x192 and lays out for it, with a layout that works that small (menus within 256 pixels, windows
    and dialogs no larger than the screen): geoWrite 128 had to work on the 40-column screen too;
@@ -239,11 +238,11 @@ copy), the swap file (a disk write and read), the original file on disk.
   live data.
 - **Several swap files:** a hard disk before a floppy; a drive the program is not reading from before one it is;
   the Swap Files panel can set the order.
-- Open, put to the user: a minimum of extended RAM reserved for kept programs (so a hungry program cannot push the
+- Open: a minimum of extended RAM reserved for kept programs (so a hungry program cannot push the
   deskTop out); whether swap is used at all once extended RAM is full, or the program is told it is out of memory;
   whether the deskTop is always kept resident with extended RAM.
 
-**Swap on a hard drive or SD card (discussed 2026-11-07).** The user: can a swap file there substitute for RAM on
+**Swap on a hard drive or SD card (discussed 2026-11-07).** Question: can a swap file there substitute for RAM on
 a CoCo 2? In capacity yes; in speed and transparency only partly.
 
 - **Capacity:** a swap file of megabytes instead of a floppy's 32K, for programs that use virtual memory (handles,
@@ -258,8 +257,8 @@ a CoCo 2? In capacity yes; in speed and transparency only partly.
 - **Flash wear:** the swap slot table (unchanged pages dropped, not written back) matters more on an SD card.
 - Needs hard drive drivers first (the driver API, section 16).
 
-**The deskTop reloads from its file** (the user: "would it be easier to simply load it back up if a disk contains
-the file?" Yes; writing it to swap would be a 16K write plus a 16K read against a 16K read). Leaving, it saves its
+**The deskTop reloads from its file** (
+ Yes; writing it to swap would be a 16K write plus a 16K read against a 16K read). Leaving, it saves its
 place in a few bytes of Kernal memory: the folder path, the icon page, the selection. Reloaded, it picks up there
 instead of starting over in USER. Only the directory and the visible page's icons are read again. If the system
 disk is not in the drive, TIGER asks for it, as now.
@@ -312,7 +311,7 @@ button inside one of them (System Info, Set Clock, a panel) answers through daRe
 utilName, and the deskTop runs it once the box has closed (dt_run_acc). The Trash window's bar (geos apps file trash)
 is the first menu context. Still to do: the folder/view/disk menus' code as modules loaded on first use.
 
-**Windowed tools add a menu (the user, 2026-11-07):** the deskTop's menus stay while you are on the deskTop; a
+**Windowed tools add a menu (2026-11-07):** the deskTop's menus stay while you are on the deskTop; a
 windowed tool (the disk utility, an accessory, a settings panel) adds its own title to the bar while it is open,
 e.g. `geos  apps  file  folder  view  disk  options  utility`, gone when it closes. Full-screen applications such as
 geoWrite replace the bar with their own, as GEOS programs always have. The added menu's table and code belong to the
@@ -321,7 +320,7 @@ the end of its bar and redraws the bar with the tool's menu, then without. A GEO
 new call behaves as on the C64 (it takes the screen; the menus wait). With the extended window driver (MOOH, CoCo 3)
 the added title is the front window's; on a stock 64K machine one tool is open at a time.
 
-**Future, for the CoCo 3: a context menu (the user, 2026-11-07).** A click with CLEAR held (CLEAR is TIGER's command
+**Future, for the CoCo 3: a context menu (2026-11-07).** A click with CLEAR held (CLEAR is TIGER's command
 key; CLEAR+0 opens the geos menu), or the second button where the hardware has one (the CoCo 3's ports read two
 buttons per joystick; two-button mice; reported by the input driver), shows a vertical menu at the pointer, its items
 by what is under it:
@@ -354,7 +353,7 @@ apps
 
 - A drive with no disk or no Applications folder does not appear. The current folder's programs are not listed
   (the window shows them).
-- **System's programs** go in a **System submenu** at the end (the user), so the main list is the user's own
+- **System's programs** go in a **System submenu** at the end, so the main list is the own
   programs. The deskTop itself is never listed.
 - Choosing one switches to its drive and runs it from there, so it finds its own settings beside it (section 14).
 - The same program on two drives is listed under each; the heading says which copy.
@@ -367,7 +366,7 @@ apps
 
 ## 13. Choosing, swapping and installing drivers (discussed 2026-11-07)
 
-The user: "the user should have the ability to change/swap drivers as needed." How GEOS did it. The chosen names
+How GEOS did it. The chosen names
 live in Kernal variables in every version: `PrntFileName` (C64/C128 $8465, Apple II $08AC), `PrntDiskName` (C64/C128
 $8476: the disk the printer driver is on), `inputDevName` (C64/C128 $88CB, Apple II $08CC); the input driver at a fixed
 address (InitMouse $FE80 C64/C128, $F000 Apple II), the printer driver's entries fixed too ($7900; Apple II $6000).
@@ -417,9 +416,6 @@ programs always carried their own settings.
 
 ## 15. Self-booting applications: TIGER runtime disks (discussed 2026-11-07)
 
-The user: "a more stripped down version of the kernal and api functions for a self booting tiger application such
-as geowrite being not dependant on TIGER ... the desktop wouldnt be on the disk at all if it's just for the word
-processor, like how DeskMate and the OS-9 games have a very thin OS-9 install."
 
 - **A runtime disk** holds the track 34 bootstrap, a runtime Kernal, the application and its own files (fonts,
   documents). No deskTop, no System folder of tools. It boots straight into the application, as an OS-9 game disk
@@ -443,7 +439,7 @@ processor, like how DeskMate and the OS-9 games have a very thin OS-9 install."
   3. quitting: restart the application or return to BASIC;
   4. a runtime disk carries TIGER's Kernal, so its version and licence, as the system disk does.
 
-**Decided (the user, 2026-11-08), for the first runtime disk, geoWrite's:**
+**Decided (2026-11-08), for the first runtime disk, geoWrite's:**
 1. **Settings: TIGER's defaults.** As on OS-9, the only things that carry over are the clock and the APIs. The clock is still offered after the Kernal loads, as now. The disk carries a small TIGER Prefs, for the clock's time and format. Later it should be marked hidden, since it is an important file.
    Later, when the development kit exists (TigerBASIC, TigerAssembler, perhaps TigerC), the developer chooses how a disk boots and its defaults: TIGER's own, or a disktools utility that builds the disk with the drivers it needs.
 2. **Quitting** the program goes back to Disk BASIC (DOS), or to DragonDOS on a Dragon later.
@@ -452,7 +448,7 @@ processor, like how DeskMate and the OS-9 games have a very thin OS-9 install."
 
 ### Autostart (discussed 2026-11-07)
 
-The Kernal is never built for one program (the user: "cant have the kernel hardcoded to each program"). As OS-9's
+The Kernal is never built for one program. As OS-9's
 Init names the first program, and as MS-DOS (AUTOEXEC.BAT) and Windows (the Startup group) start programs at boot:
 
 - an **`Autostart` file** (in System; in the root on a runtime disk) names the program to load after start-up, and
@@ -500,7 +496,7 @@ So that anyone can write a driver. Five parts:
 the driver API rarely. A driver for driver-API 1 keeps working through many Kernal revisions; init refuses a driver
 only if it needs a newer driver API than the Kernal has.
 
-**Writing drivers on TIGER itself (the user, 2026-11-07):** "there will come a time the user might write the driver
+**Writing drivers on TIGER itself (2026-11-07):** "there will come a time the user might write the driver
 directly on TIGER itself instead of lwasm." C64 GEOS had geoProgrammer (geoAssembler, geoLinker, geoDebugger) for
 writing GEOS programs on GEOS. So the kit must not depend on lwasm-only features: its include files are plain
 text a TIGER editor can open; its macros and syntax stay within what a TIGER-native assembler can take; the header
@@ -516,7 +512,7 @@ every TIGER driver has. Parameters below are TIGER's: Apple II GEOS's own regist
 not checked for these (the Toolkit's calls were; see docs/toolkit.md).
 
 **Clock driver** (TIGER type: real-time clock). Today the Kernal keeps a software clock (`clk_tick`, 60 or 50
-ticks a second, set by the user at start-up). A clock driver replaces where the time comes from, not the GEOS
+ticks a second, set at start-up). A clock driver replaces where the time comes from, not the GEOS
 variables: `year`, `month`, `day`, `hour`, `minutes`, `seconds` stay the Kernal's, and every program keeps
 reading them.
 
@@ -615,7 +611,7 @@ and samples each bit itself, with no hardware buffer and no interrupt when data 
   moves it into a ring buffer while the user works. One byte of chip buffering is tight while the disk is busy at
   higher speeds: the Pak's hardware flow control pauses the modem during disk access.
 
-**Compared with OS-9 (the user asked: can TIGER print and use a modem as OS-9 does, being graphical?).** Yes, with
+**Compared with OS-9 (asked: can TIGER print and use a modem as OS-9 does, being graphical?).** Yes, with
 the same limits on the same hardware; the graphics do not decide it. Drawing is not time-critical: a serial
 interrupt stops it for a moment and it carries on. What decides it is whether the hardware tells the CPU a byte has
 come, the same question for both systems.
@@ -632,7 +628,7 @@ interrupts as OS-9's do, and a print spooler or a terminal's background receiver
 buffer each time round the main loop. Heavy drawing slows the emptying, not the receiving; with the Pak's flow
 control nothing is lost, and extended RAM allows large buffers.
 
-**Close to OS-9 (the user, 2026-11-07: "the way TIGER handles drivers and OS-9 are identical"):** very nearly.
+**Close to OS-9 (2026-11-07):** very nearly.
 TIGER's port drivers are OS-9's device drivers (OS-9's ACIAPAK for the RS-232 Pak, its bit-banger printer driver);
 the port settings in TIGER Prefs are OS-9's device descriptors (/P, /T1 with their baud and parity); init loading
 from `System/Drivers` is OS-9's boot file of modules. The differences: TIGER adds GEOS's printer-language layer above
@@ -641,7 +637,7 @@ takes them from the boot file.
 
 ## 18. 32-bit pseudo-registers and a math API (discussed 2026-11-07)
 
-The user: can the 6809 handle 32-bit pseudo-registers the way the 6502 handles GEOS's 16-bit ones? Yes.
+Can the 6809 handle 32-bit pseudo-registers the way the 6502 handles GEOS's 16-bit ones? Yes.
 
 - GEOS keeps r0-r15 in the 6502's zero page because its registers are 8 bits and zero page gives short, fast
   instructions and its only pointers. The 6809's direct page is the same (short, fast instructions over 256 bytes)
@@ -665,7 +661,7 @@ The user: can the 6809 handle 32-bit pseudo-registers the way the 6502 handles G
 
 ## 19. Redrawing only what changed (agreed 2026-11-07)
 
-The user: can redraws draw only what is affected on screen? Past fixes did it by hand: closing a submenu
+Can redraws draw only what is affected on screen? Past fixes did it by hand: closing a submenu
 un-highlights instead of redrawing the bar (156 -> 29 ms, Oct 31); a selection change redraws only the two icons
 involved (0.6 -> 0.2 s, Nov 1); the Clock panel and the settings panels redraw only what changed (Nov 2). Three
 layers, the first two for the CoCo 2 (with the deskTop split, 0.6), the third for the CoCo 3's windowed version:
@@ -689,7 +685,7 @@ one gets its fix (object redraw, back-screen restore, or caching instead of re-r
 
 The CoCo has no hardware sprites; TIGER draws the pointer and GEOS's sprite 1 (the deskTop's dragged icon) in
 software. Sprites 2-7 keep their settings but are not drawn.
-That stays the policy (the user, 2026-11-07): hardly any C64 GEOS programs or games use sprites beyond the system's
+That stays the policy (2026-11-07): hardly any C64 GEOS programs or games use sprites beyond the system's
 own. **Correction (2026-11-07):** GEOS 128's 80-column mode does emulate sprites in software, all eight: Berkeley's
 GEOS 128 notes say sprite 0, the pointer, "is treated differently than any other sprite" and "for the other 7
 sprites, all the capabilities have been emulated except for color and collision detection" (they also list a bug:
@@ -697,7 +693,7 @@ sprites, all the capabilities have been emulated except for color and collision 
 128's; if a program needing them matters, TIGER emulates them as GEOS 128 does (no colour, no collision), at a
 reduced rate when several move.
 
-**Decided (the user, 2026-11-07): GEOS 128's method as an on-demand sprite driver.** The core keeps only the
+**Decided (2026-11-07): GEOS 128's method as an on-demand sprite driver.** The core keeps only the
 system's two sprites: the pointer (sprite 0) and the dragged icon (sprite 1), flicker-free and fast. The text cursor
 is not a sprite in TIGER: a blinking bar drawn by inverting a thin rectangle in place (inverting twice restores it,
 so no save-under; GEOS 64 used sprite 1 for it). A **sprite driver** in `System/Drivers` gives sprites 2-7 GEOS
@@ -731,7 +727,7 @@ or about 4 at 30 Hz.** A CoCo 3 at double speed: ~29,800 cycles a frame, 7-8 at 
 half, and its RAM lifts the memory limit. When more move than fit: a lower rate (taking turns between frames), the
 pointer and the dragged icon always first.
 
-**Sizes (the user agreed 2026-11-07: "the smaller 8x8 and 16x16 sounds feasible and they're custom to TIGER"):**
+**Sizes (agreed 2026-11-07):**
 TIGER's icons are 24x21, GEOS's icon and sprite size (so the deskTop drags an icon as sprite 1). Cost grows with
 the screen bytes touched:
 
@@ -752,7 +748,7 @@ the screen bytes touched:
 
 ## 21. The workspace budget: room for a geoWrite-class word processor (agreed 2026-11-07)
 
-The user: with all the feature creep, can geoWrite still work on the CoCo 2? Yes:
+With all the feature creep, can geoWrite still work on the CoCo 2? Yes:
 
 - a running application gets the whole workspace: the deskTop and its modules leave memory; the additions in this
   doc are Kernal-side, deskTop-side, or drivers loaded only when used;
@@ -798,7 +794,7 @@ sizes of a few faces: several K), resident drivers. **The rule:**
 
 ## 22. The screen: black and white first; PAL and NTSC (agreed 2026-11-07)
 
-The user: considering PAL and NTSC differ, work only in PMODE 4 black and white or green on black, no artifact
+Considering PAL and NTSC differ, work only in PMODE 4 black and white or green on black, no artifact
 colours? Agreed with one keep:
 
 - **Everything is designed in 1-bit black and white:** every icon, pattern and part of the interface, both looks.
@@ -806,8 +802,7 @@ colours? Agreed with one keep:
   colours swap with the machine's phase, hence "This box looks: Blue / Red". GEOS is designed in black and white.)
 - **Black and white is the default** on every machine; green on black stays (PMODE 4's other colour set: the same
   everywhere).
-- **Artifact colour is removed (the user, 2026-11-07: "remove the artifact coloring and focus only on the green and
-  buff", for the next rebuild).** Display's Screen choices: Black and white (CSS 1, buff on black) and Green (CSS 0).
+- **Artifact colour is removed (2026-11-07, for the next rebuild).** Display's Screen choices: Black and white (CSS 1, buff on black) and Green (CSS 0).
   Gone with it: "Color mode", the "This box looks: Blue / Red" phase question, the colour desk backgrounds. Both
   choices are the same PMODE 4 mode (the colour-set bit only); green survives composite video better (a smaller
   brightness step: less fringing), so it suits composite and RF screens; black and white stays the default.
@@ -816,7 +811,7 @@ colours? Agreed with one keep:
 - **PAL or NTSC detected by init:** CPU cycles between two vertical sync interrupts (50 a second PAL, 60 NTSC),
   recorded in the hardware table.
 - **The tick rate comes from the hardware table, not a fixed 60:** the clock, key repeat, double-click timing, the
-  sprite budget. To check: the current clock assumes 60 ticks a second? On PAL it would run slow (the user tests
+  sprite budget. To check: the current clock assumes 60 ticks a second? On PAL it would run slow (to test
   in XRoar on PAL).
 - **Cost:** detection in init (thrown away after boot); one byte in the hardware table; the timing code compares
   against it instead of a constant (a few bytes); removing colour mode shrinks the Display panel and the video
@@ -853,15 +848,15 @@ anything assuming a CoCo, NTSC ticks or CoCo key positions shows at once.
   bootstrap, which hands the result to init. The machine is known before any key is read (the Dragon's keyboard is
   wired differently): init picks the key table, then checks SHIFT for safe mode. Removing artifact colour (section
   22) leaves nothing about the screen to special-case on the Dragon (PAL: it never had them).
-- **References** (the user, 2026-11-07): The Dragon Archive, worldofdragon.org (wiki) and its file archive,
+- **References** (2026-11-07): The Dragon Archive, worldofdragon.org (wiki) and its file archive,
   https://archive.worldofdragon.org/browse/?dir=downloads/Software/Dragon (the Dragon's counterpart to the Color
   Computer Archive, colorcomputerarchive.com): Dragon ROMs' details, DragonDOS, the RACE cage's documentation.
   Scanned manuals for Dragon hardware and software: https://archive.worldofdragon.org/browse/?downloads/Books
-- **The RACE Computer Expansion Cage** (RACE Electronics; built primarily for the Dragon, the user 2026-11-07):
+- **The RACE Computer Expansion Cage** (RACE Electronics; built primarily for the Dragon, 2026-11-07):
   a four-slot expander; a write to $FEFF selects the slot (bits 0-1), a read of $FEFF selects slot 2. A Dragon
   driver: declared in Settings (a write-only register cannot be probed), and $FEFF kept holding the wanted slot and
   never read (TIGER's image and the CoCo 3 vector block cover $FEFF today). Details in roadmap-1.0.md.
-- **Builds (the user, 2026-11-09):** the source tree builds the base OS per platform, chosen at build time, as it
+- **Builds (2026-11-09):** the source tree builds the base OS per platform, chosen at build time, as it
   already does for the CoCo 2 and 3 (TARGET); the Dragon joins that list once things settle (a Dragon Kernal and a
   Dragon boot disk; its boot track on track 0, laid out beside the OS-9 structures as Dragon OS-9 disks do). The
   programs (modules) are the same on every platform: only the base OS is built for each. A tester's DragonDOS BOOT of
@@ -910,7 +905,7 @@ built in; the CoCo SDC and the hard-drive interfaces the same way.
 The disk driver left the Kernal: the Kernal ends with a driver area (its free space before the vectors, DRV_AREA)
 and the boot image (tools/mkkimg.py) puts the disk's own driver there, so the boot loader still loads one piece. The
 Kernal reaches it through include/drvif.inc's table. drivers/floppy.asm and drivers/dw.asm (bit banger, Becker) are
-the first; every disk carries the same Kernal. The swap rule decided with the user the same day: a hard drive present,
+the first; every disk carries the same Kernal. The swap rule decided the same day: a hard drive present,
 its swap file alone is used (floppy swap files ignored, any size); floppy-only machines pool their floppies' swap files
 as now; extended RAM present, no swap. Next: drivers for the other drives from System/Drivers at start-up,
 position-independent, in memory of their own, a driver per drive; then IDE.

@@ -1,5 +1,5 @@
 ;----------------------------------------------------------------------
-; rsdos.asm - reading RS-DOS disks (the user, 2026-11-02: files from
+; rsdos.asm - reading RS-DOS disks (2026-11-02: files from
 ; outside GEOS shown as their own system's; RS-DOS is "very rudimentary"
 ; and easy to recognise). Read-only for now: listing, finding, free space.
 ;

@@ -1,5 +1,5 @@
-# Paths owned by the Applications chat (the user, 2026-11-29: the OS and application sources are
-# split). tools/mksrc.sh leaves these out of the OS source tar; the Applications chat ships them in
+# Paths owned by the applications side (2026-11-29: the OS and application sources are
+# split). tools/mksrc.sh leaves these out of the OS source tar; the applications side ships them in
 # its own tar, which is unpacked over the OS tree to build the full disks.
 apps/tigerwrite/
 apps/music.asm

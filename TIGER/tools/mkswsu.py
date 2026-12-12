@@ -1,6 +1,5 @@
 #!/usr/bin/env python3
-"""mkswsu.py KERNAL.LST OUT.inc - Memory stage 2 (the user, 2026-11-21:
-"finish point 1"): the patches "Swap Windows" (apps/swapwin.asm) puts over
+"""mkswsu.py KERNAL.LST OUT.inc - Memory stage 2 (2026-11-21): the patches "Swap Windows" (apps/swapwin.asm) puts over
 the Kernal at start-up when the Memory page says "On the hard drive" and a
 swap file is on one. Made from the Kernal's listing, as tools/mk6309.py
 makes the 6309's: every old byte is checked by the module before it writes

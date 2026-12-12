@@ -1,9 +1,9 @@
-# TigerDraw (0.713; 0.714: the UI chat's commands)
+# TigerDraw (0.713; 0.714: the UI side's commands)
 
 TigerDraw draws TIGER's interface parts from **scripts**, not from code.
 A script is a GEOS GraphicsString with TIGER's own commands added. The
 scripts live in the theme record (docs/themes.md), so the look is data: the
-UI chat changes it in `tools/mktheme.py` and `tools/mkroundbox.py`, not in
+UI side changes it in `tools/mktheme.py` and `tools/mkroundbox.py`, not in
 the Kernal.
 
 Code: `kernal/uidraw.asm` (the engine), `kernal/graph2.asm` (GraphicsString,
@@ -31,8 +31,8 @@ r0, r2-r4 and the pattern come back as they went in. RoundBox is now
 | 1 | TDS_GREY | a dimmed menu item (ITEM_DIM) | the item's row, the menu's width |
 | 2 | TDS_FOCUS | the focus (the button ENTER presses) | the control |
 
-A theme may hold up to 8 (TD_NS); 3-7 are free for the UI chat's next parts
-(3: the title bar, the UI chat's).
+A theme may hold up to 8 (TD_NS); 3-7 are free for the UI side's next parts
+(3: the title bar, the UI side's).
 Script n is found through the theme's table at TH_SCR (16): one byte each,
 the script's offset in the record, 0 = none (the Kernal's own is used).
 Until Start-up loads the theme the Kernal's own scripts draw: square boxes,
@@ -70,18 +70,18 @@ ESC_PUTSTRING, FRAME_RECTO, the pen deltas), in screen coordinates. TIGER's:
   20 bytes (it was 118 as 27 rectangles; the picture is the same, pixel for
   pixel). A pill: radius $FF.
 - **Grey:** TD_GREY 1 inside the item's row, masks $55,$AA (the theme's
-  `grey`: the UI chat's choice to come). 8 bytes.
+  `grey`: the UI side's choice to come). 8 bytes.
 - **Focus:** TD_FRAME 2 outside the control, $AA (dotted; the theme's
   TH_FOCUS). 7 bytes.
 
 ## Coming
 
-Planned and not built yet (claude/TIGER-toolset-plan.md):
+Planned and not built yet:
 - a number stack, parameters, text and loops;
-- more scripts (the UI chat's): title bars, check marks, scroll bars and the
+- more scripts (the UI side's): title bars, check marks, scroll bars and the
   controls;
 - a faster TD_BOX: today each row is up to three HorizontalLine calls, and a
   shadow means a second pass under the box.
 
-The UI chat says what it needs; the command list grows by appending codes,
+The UI side says what it needs; the command list grows by appending codes,
 never by changing one.

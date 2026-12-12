@@ -1,11 +1,11 @@
 ;----------------------------------------------------------------------
-; notepad.asm - Notepad, TIGER's second desk accessory (the user,
+; notepad.asm - Notepad, TIGER's second desk accessory (
 ; 2026-11-01). Sixteen pages of 256 characters (0.550: eight of 512 until
 ; the window had to fit the save-under area), kept in the file "Notepad
 ; Notes" (4096 bytes of data: page n at n*256, a sector, each page
 ; zero-terminated text, 13 = a new line).
 ;
-; One page at a time is in memory (the user, 2026-11-01: with all eight,
+; One page at a time is in memory (2026-11-01: with all eight,
 ; 6.4K, Notepad no longer fitted beside the deskTop). On opening, FindFile
 ; and the file's descriptor give the file's data sectors (n_lsn: 0.563, as
 ; many pages as the file holds, up to 64; 16 until then); a
@@ -30,7 +30,7 @@
                 include "geosvars.inc"
                 include "memmap.inc"
 
-; (0.568, the user's big-window rule, 2026-11-10) The window is bigger
+; (0.568, the big-window rule, 2026-11-10) The window is bigger
 ; than the 3K save-under area: what it covers is the deskTop, which
 ; redraws it (its recoverVector) or, if it was let go, is read again
 ; when Notepad closes. So a page is 512 characters again, two sectors,
@@ -137,8 +137,7 @@ nl_nb           ldd     n_segl,pcr
 nl_ok           inc     n_ok,pcr
 nl_x            lbra    n_rdpage
 
-; (0.687, the user's fixes list: "Notepad's close box doesn't save the
-; typing") opened with another folder current, the file was not found and
+; (0.687,) opened with another folder current, the file was not found and
 ; the text typed was dropped on close: so USER/Notepad Notes is looked
 ; for, the current folder put back after (the pages go by LSN).
 n_user          jsr     GetCurDir

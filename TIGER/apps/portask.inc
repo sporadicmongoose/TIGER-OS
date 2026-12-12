@@ -1,9 +1,6 @@
 ;----------------------------------------------------------------------
 ; portask.inc (0.631): the joystick-port question, shared by the Joystick
-; and Sound panels (the user, 2026-11-14: "a dialog box with a 'don't show
-; this again' tick box below it that says 'Speech/Sound Pak produces sound
-; with Right joystick port connected. Do you want to open the control panel
-; to swap joystick ports' (YES) (NO/CANCEL)"). Drawn from the panel itself
+; and Sound panels (2026-11-14). Drawn from the panel itself
 ; (not the Panels module): a dialog table's pointers count from the running
 ; program's base. The tick: uiNoAsk bit 0, TIGER Prefs 46 (pa_blk, saved
 ; with the panel's block on OK).
@@ -30,9 +27,9 @@ pa_ask          lda     uiNoAsk         ; (not ticked: it was asked)
                 lda     <r0L
                 rts
 
-pa_dlg          fcb     DEF_DB_POS|1    ; (0.633, the user's wording, 2026-11-14:
-                fcb     DBTXTSTR,10,16  ;   "... would you like to switch ports?
-                fdb     pa_s1           ;   (Settings)(No/cancel)")
+pa_dlg          fcb     DEF_DB_POS|1    ; (0.633, the wording, 2026-11-14)
+                fcb     DBTXTSTR,10,16
+                fdb     pa_s1
                 fcb     DBTXTSTR,10,26
                 fdb     pa_s2
                 fcb     DBTXTSTR,10,36

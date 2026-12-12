@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """svcheck.py - no window bigger than the save-under area (0.550).
 
-The user, 2026-11-09: a box or window the GUI makes may not be bigger than
+2026-11-09: a box or window the GUI makes may not be bigger than
 the save-under area (the 3K back buffer at $1C00): what it covers is kept
 there and put back when it closes, with no redraw. DoDlgBox refuses a
 bigger dialog box at run time (kernal/kernal.asm db_fits); this checks, at
@@ -12,12 +12,12 @@ them): its byte columns x rows.
 Usage: svcheck.py SVFIT MODULE.mod ...   (SVFIT: the bytes allowed)
 A module listed after --allow is reported but does not fail the build.
 
-(0.561, the user, 2026-11-10) Desk accessories open over the deskTop, which
+(0.561, 2026-11-10) Desk accessories open over the deskTop, which
 redraws what is not kept (its recoverVector), or is read again if it was let
 go: a window bigger than the area is reported, not refused. A runtime disk's
 program with no recoverVector still has DoDlgBox's run-time check.
 
-(0.699; the user's Kernal list item 3) "TM" in place of "TW": the window is
+(0.699; the Kernal list item 3) "TM" in place of "TW": the window is
 for a MOOH or CoCo 3 only, any size (the snapshot blocks keep what it
 covers); not checked here, and LdDeskAcc does not start it on a stock
 CoCo 2 (INSUFF_SPACE).

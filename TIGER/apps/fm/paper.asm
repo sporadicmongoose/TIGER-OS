@@ -1,4 +1,4 @@
-fm_paper        jsr     HideOnlyMouse   ; (0.657; the user, 2026-11-17: a square
+fm_paper        jsr     HideOnlyMouse   ; (0.657; 2026-11-17: a square
                 pshs    a               ;   of the old desk stayed by the pointer:
                                         ;   it put back what it kept from before)
                 lda     <r2L            ; the area
@@ -42,7 +42,7 @@ dwp_r2          stb     dwp_mr,pcr
                 lsra
                 rorb
                 stb     dwp_cr,pcr
-                lda     #$FF            ; (0.658; the user, 2026-11-17: the
+                lda     #$FF            ; (0.658; 2026-11-17: the
                 jsr     ArtPhase        ;   colour question changed nothing)
                 sta     dwp_ph,pcr      ;   the answer: 0 (red) shifts each
                 puls    a               ;   row a dot right (0.659)
@@ -73,7 +73,7 @@ dwp_s           sta     dwp_y,pcr
                 jsr     ReadLSN
                 lbcs    dwp_x
                 lda     dwp_ph,pcr      ; (0.658) the other phase: the rows a
-                bne     dwp_p0          ;   dot to the right. (0.659; the user,
+                bne     dwp_p0          ;   dot to the right. (0.659;
                                         ;   2026-11-17, a real screen: the box
                                         ;   blue and "Blue" gave red for blue:
                                         ;   the pictures are drawn for the

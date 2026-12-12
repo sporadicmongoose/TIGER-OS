@@ -1,6 +1,6 @@
 ;----------------------------------------------------------------------
-; tora.asm - Tora (named by the user; first called Neko): oneko's striped "tora" cat (tora: tiger), chasing the
-; pointer (the user, 2026-11-08). The cat is oneko's own (public domain: art/oneko/README.md; xneko by
+; tora.asm - Tora ( first called Neko): oneko's striped "tora" cat (tora: tiger), chasing the
+; pointer (2026-11-08). The cat is oneko's own (public domain: art/oneko/README.md; xneko by
 ; Masayuki Koba, oneko by Tatsuya Kato, after the PC-9801 Neko and Kenji
 ; Gotoh's Macintosh Neko), 32 x 32, made into apps/toraart.inc by
 ; art/tora.py. A desk accessory: the cat runs to the pointer in 8
@@ -60,7 +60,7 @@ mod_start       fdb     M_SYNC
                 fdb     NSLOT*256       ; data memory: the frame slots
 mod_name        fcs     "Tora"
 
-; its window (0.540; the user: the deskTop was redrawn after the cat went
+; its window (0.540; the deskTop was redrawn after the cat went
 ; away): Tora keeps and puts back what the cat covers itself, so the window
 ; it gives TIGER ("TW": bottom and top rows, left and right x) is one byte
 ; of the desk, and nothing is lost or redrawn when it ends

@@ -189,7 +189,7 @@ MOOH_SYS        equ     $37             ; (0.709) the system's segment n (1-6) i
 GIME_PAL0       equ     $FFB0           ; a palette register (reads back: a GIME)
 GIME_OWN        equ     $38             ; segment 0's block in the 64K map
 GIME_INIT0      equ     $CC             ; CoCo bit, MMU, $FExx constant, SCS
-; (0.680, the user, 2026-11-21: "an 8k window dedicated for paging") the
+; (0.680, 2026-11-21) the
 ; paging window on a MOOH or a CoCo 3: segment 1, $2000-$3FFF, never the
 ; pool's nor the save-under area's there (kernal/start.asm mw_init); on a
 ; CoCo 2 a write into a mapped block also lands in the RAM under it, so
