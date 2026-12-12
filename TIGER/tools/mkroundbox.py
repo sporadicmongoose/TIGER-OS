@@ -46,15 +46,18 @@ def focus_script(line=0xAA):
     return bytes([TD_FRAME, c(L, -2), c(T, -2), c(R, 2), c(B, 2), line, 0])
 
 
-def stripe_rows(w_bytes=3, h=9, period=5, black=2):
-    """the title bar's tiger stripes: diagonal bands, black where
-    (x + y) mod period < black, as w_bytes x h bytes for TD_BITMAP"""
+def stripe_rows(w_bytes=3, h=9):
+    """the title bar's tiger stripes in black and white, as the Look Book
+    draws them (art/look_mock.py stripes): white stripes on the black bar,
+    slanting down to the right one dot a row, every 6 dots, 2 and 3 dots
+    wide in turn. Drawn over the area inverted to white, so a set bit
+    (black) is everything that is not a stripe."""
     out = b""
     for y in range(h):
         for bx in range(w_bytes):
             v = 0
             for i in range(8):
-                if (bx * 8 + i + y) % period < black:
+                if (bx * 8 + i - y) % 12 not in (0, 1, 6, 7, 8):
                     v |= 0x80 >> i
             out += bytes([v])
     return out
@@ -62,16 +65,18 @@ def stripe_rows(w_bytes=3, h=9, period=5, black=2):
 
 def stripe_pattern(lit_col):
     """(2026-12-12) orange stripes for artifact colour: an 8 x 8 pattern on the
-    screen's grid, so the phase is right wherever the bar is. Diagonal bands
-    6 dots wide that move 2 dots a row (2 dots is one colour cycle, so a band
-    keeps its colour down the bar); inside a band only the dots of lit_col
-    (0: even columns, 1: odd) are white, the rest black: those dots alone
-    make the orange. A set bit is black."""
+    screen's grid, so the phase is right wherever the bar is. They slant as
+    the Look Book's do, down to the right, one dot a row on average: a step
+    of 2 dots every 2 rows, since 2 dots is one colour cycle and a 1-dot step
+    would turn the stripe blue on every other row. Bands 4 dots wide every 8;
+    inside a band only the dots of lit_col (0: even columns, 1: odd) are
+    white, the rest black: those dots alone make the orange. A set bit is
+    black."""
     out = []
     for r in range(8):
         v = 0
         for col in range(8):
-            band = (col + 2 * r) % 8 < 6
+            band = (col - 2 * (r // 2)) % 8 < 4
             white = band and col % 2 == lit_col
             if not white:
                 v |= 0x80 >> col
