@@ -568,6 +568,41 @@ These rules keep the CoCo 2 code base ready to become the CoCo 3 version without
     not. The memory manager, not the program, decides where a page lives. One build of each program serves a
     bare 64K CoCo 2, one with a MOOH or swap file, and a CoCo 3: no separate builds for each.
 
+## Managers and scheduling (decided 2026-12-12)
+This brings the 2026-10-31 manager plan up to date. The Kernal becomes a small core; each system service is a manager that sits between the Kernal and its drivers. Programs see no change: the GEOS and TIGER jump tables stay at fixed addresses and point straight into the managers, with no extra step per call. Drivers talk only to their own manager.
+
+**The managers**
+
+| Manager | Takes over | Drivers under it |
+|---|---|---|
+| Memory | the pool, save-under pages, the VM Manager, swap, the disk cache, the RAM cache in front of swap | - |
+| Storage (I/O) | the disk calls; drives A-H (one table: letter, driver, unit; floppies first); retries, block to track/side/sector, track limits, double stepping; rarely used routines (WriteTrack) loaded on demand behind a 2-byte address | floppy, CoCo SDC, IDE, DriveWire, Becker, MOOH SD |
+| File | files, RBF and the GEOS layer (headers, VLIR), File Tools; other file systems as plug-ins found from a disk's first sector and loaded while such a disk is in use (RS-DOS first, FAT later; read-only before writing) | - |
+| Display | split in three: the display core (drawing, patterns, icons, letters, the pointer); the GUI (menus, dialogs, text input, TigerDraw, the theme, the UI Library); fonts (finding, loading, caching) | the video drivers (6847, and the GIME for TIGER/3) |
+| Input and devices | keyboard, joystick and mouse, the clock, printer, serial, the registry (I/O Library) | keyboard, joystick/mouse, clock, printer, serial |
+| Sound | the Sound Library and Speech | DAC, Speech/Sound Cartridge, Orchestra-90, Games Master |
+
+**Graphics first on the Color Computer 2.** TIGER is a graphical system, so on the CoCo 2 CPU time and Kernal room go to the graphics first, then to the program. The display core and the GUI stay resident in the Kernal at fixed addresses and are called directly; only the fonts' loading and caching side becomes a loadable module. Room freed by the other managers goes to faster drawing first (pre-shifted fonts, unrolled fills and copies). On a MOOH or Color Computer 3, where switching blocks costs almost nothing, each manager can have its own 8K block, the GUI and fonts included; the display core and the pointer stay always reachable (the pointer is drawn in the 60 Hz interrupt).
+
+**Where managers live.** Managers in constant use (display, GUI, storage, file, input) are resident; occasional ones (sound, speech, printing, file-system plug-ins, the font loader) load when needed and may be swapped out. Managers are modules in System/Drivers, loaded by the Start-up module.
+
+**Scheduling: cooperative, by priority.** No preemptive threads on the CoCo 2 (each would need its own stack, switches cost cycles, and the GEOS API runs one thing at a time). Each pass of MainLoop runs the highest level with work waiting:
+1. **Kernal:** interrupts. The 60 Hz tick draws the pointer, scans the keyboard and keeps the clock; kept short.
+2. **GUI:** input events, menus, dialogs, drawing waiting to be done.
+3. **Application:** the running program's event handlers.
+4. **Background:** disk-cache writes, swap read-ahead, printing, sound sequencing, idle reloading.
+
+Rules: when the GUI has nothing to do, its time goes to the program, then to the background. Background work comes in small steps (a sector or a buffer at a time) so a click is answered within a frame. The background is guaranteed a small slice every few frames, so it is slowed but never stopped (a long window drag does not hold up disk writes for ever). Sound's sample-by-sample timing runs on the FIRQ, above everything; working out the next notes stays in the background. A floppy sector stops the CPU for about 8 ms, so transfers stay one sector at a time between frames. On the Color Computer 3 real task switching may come later (separate memory maps for each task); the priority order stays the same.
+
+**Order of the work** (each a release, programs untouched, every boot path tested on a stock 64K, a MOOH, a Color Computer 3 and a Dragon):
+1. Storage (also gives the floppy driver room; the base for drives A-H).
+2. Input and devices.
+3. Sound.
+4. File, with the plug-in interface.
+5. The font loader.
+6. Memory, last (everything else is loaded through it).
+The cooperative scheduler is built alongside step 1, so the managers follow it from the start. Drawing speed on a stock CoCo 2 is measured before and after every step.
+
 ## Hard-drive centric (decided 2026-12-07)
 Floppy disks are now rare and costly, and most users run a CoCo SDC, an IDE or SCSI drive or DriveWire, as NitrOS-9 EOU does. TIGER follows suit; see also CONTRIBUTING.md.
 - **Boot disks are 2MB images.** One universal image (TIGER2MB, 8.3 names) boots on every interface: the loader reads it through the ROM's DSKCON, detects the interface and loads its driver from System/Drivers. It carries a 256K swap file. RESCUE.DSK is a 2MB repair image with 128K of swap. A floppy remains a fallback for testing and emergency repairs.

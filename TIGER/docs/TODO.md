@@ -4,6 +4,13 @@ State: TIGER 0.716, Kernal 0.995, TigerWRITE 0.049 (2026-12-06). Changes: `docs/
 
 ## In order
 
+**Next, the managers (2026-12-12; TIGER-Design-Document.md, "Managers and scheduling"):** the Kernal
+becomes a small core with managers between it and the drivers; graphics first on the CoCo 2 (the
+display core and GUI stay resident); a cooperative scheduler with four levels (Kernal, GUI,
+application, background). Order: (1) storage, with the scheduler, (2) input and devices, (3) sound,
+(4) file with plug-ins, (5) the font loader, (6) memory. Then drives A-H, Format for a blank hard
+drive, the RAM cache for swap, and the 2MB universal and RESCUE images on top.
+
 **Next, the order (2026-11-28):** (1) (0.705: DONE) the registry finished (the panels save into it
 and the Kernal reads it on a hard drive system; it moves into System, protected); (2) (0.706: DONE) separate
 maps, option A step 1 (docs/separate-maps.md section 9); (3) (0.707: DONE, first part) the watchdog (section 10). Left: the box naming the program,
