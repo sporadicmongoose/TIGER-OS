@@ -596,11 +596,14 @@ Rules: when the GUI has nothing to do, its time goes to the program, then to the
 
 **Order of the work** (each a release, programs untouched, every boot path tested on a stock 64K, a MOOH, a Color Computer 3 and a Dragon):
 1. Storage (also gives the floppy driver room; the base for drives A-H).
-2. Input and devices.
-3. Sound.
-4. File, with the plug-in interface.
-5. The font loader.
-6. Memory, last (everything else is loaded through it).
+2. The RAM cache in front of the swap file (moved up 2026-12-12): free pool pages keep the most recent swap pages and the screen saved behind a box, written to the hard drive in background steps, so a full-screen box on a stock 64K with a hard drive appears at once. It becomes part of the memory manager in step 7.
+3. Input and devices.
+4. Sound.
+5. File, with the plug-in interface.
+6. The font loader.
+7. Memory, last (everything else is loaded through it).
+
+Floppies and floppy-only machines are legacy (2026-12-12): they keep working, but the work is aimed at hard drive and SD systems, and memory savings for floppy-only machines are no longer a goal.
 The cooperative scheduler is built alongside step 1, so the managers follow it from the start. Drawing speed on a stock CoCo 2 is measured before and after every step.
 
 ## Hard-drive centric (decided 2026-12-07)
