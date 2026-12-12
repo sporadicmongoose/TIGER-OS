@@ -510,7 +510,7 @@ $(BUILD)/iomgr.mod: drivers/iomgr.asm include/*.inc $(BUILD)/imsyms.inc $(BUILD)
 	$(LWASM) $(ASFLAGS) -I drivers --format=raw -o $(BUILD)/iomgr.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/iomgr.raw $@
 # (0.725) the Task Manager: the Kernal's tables it reads
-TMSYMS := DRV_AREA da_sv_base app_h dt_h da_h xc_on dv_tab sw_tab SW_ENT SW_DRV ui_desc io_desc fn_desc ft_desc tk_desc vm_desc sn_desc
+TMSYMS := DRV_AREA bv_rd rd_raw da_sv_base app_h dt_h da_h xc_on dv_tab sw_tab SW_ENT SW_DRV ui_desc io_desc fn_desc ft_desc tk_desc vm_desc sn_desc
 $(BUILD)/tmsyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(TMSYMS) > $@
 $(BUILD)/taskmgr.mod: apps/uitabs.inc $(BUILD)/tmsyms.inc

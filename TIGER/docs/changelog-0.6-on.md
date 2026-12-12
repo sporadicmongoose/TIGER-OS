@@ -98,6 +98,21 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.727 (Kernal 0.998, TigerWRITE 0.049)
+
+- **The Task Manager by manager** (2026-12-12): its Modules page lists the managers with their
+  parts under them, the parts shown only when loaded: the Kernal; the Memory Manager (virtual
+  memory); the I/O Manager (its block layer, its calls (the I/O Library), the device table, each
+  driver); the UI Manager (its calls (the UI Library), the Font Manager (the Font Library), the
+  Toolkit, File Tools); the Sound Manager (its calls). The libraries' files keep their names.
+- **Devices as the Amiga's:** the Devices page shows "FD0:", "FD1:" with the volume in each. Design
+  (docs/TIGER-Design-Document.md): device names in place of drive letters everywhere the user
+  looks; an empty drive by its device name, a disk by its volume name, the path line
+  "FD0:/<volume>/<folder>"; names reserved: S0-S255 serial, N0-N255 Ethernet, WF0-WF255 Wi-Fi,
+  P0-P255 parallel printers, SP0-SP255 serial printers. Planned for the Task Manager: a Kernal time
+  option (sampled at the 60 Hz tick).
+- Checked in XRoar on the 720K pair: the Devices and Modules pages. make tests: all passed.
+
 ## 0.726 (Kernal 0.998, TigerWRITE 0.049)
 
 - **The block layer's first part out of the Kernal: the "I/O Manager"** (2026-12-12; step 1 of the

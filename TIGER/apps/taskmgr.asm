@@ -735,10 +735,12 @@ pdv_l           lda     gi,pcr          ; each device in use
                 lbcs    pdv_n
                 stx     gp,pcr
                 sty     dvp,pcr
-                ldx     gp,pcr          ; "FD0"
+                ldx     gp,pcr          ; "FD0:", as the Amiga's "DF0:"
                 leax    DE_SNAME,x
                 ldd     #6
                 lbsr    puts
+                leax    s_colon,pcr
+                lbsr    putsh
                 ldx     gp,pcr          ; the volume, or none
                 lda     DE_FLAGS,x
                 sta     dfl,pcr
@@ -808,10 +810,18 @@ pdf_x           rts
 ;----------------------------------------------------------------------
 ; Modules: the Kernal, the drivers, the libraries loaded
 ;----------------------------------------------------------------------
+;----------------------------------------------------------------------
+; Modules (0.727): by manager, each with its parts under it (only the
+; parts loaded): the Kernal; the Memory Manager (virtual memory); the I/O
+; Manager (its block layer, its calls, the device table, the drivers);
+; the UI Manager (its calls, the Font Manager, the Toolkit, File Tools);
+; the Sound Manager (its calls). Today's libraries are the managers' parts
+; until the managers take them in
+;----------------------------------------------------------------------
 pg_mod          lbsr    heads3
-                lda     #PT+25
+                lda     #PT+24
                 sta     row,pcr
-                leax    s_kern,pcr
+                leax    s_kern,pcr      ; the Kernal
                 ldd     #6
                 lbsr    puts
                 leax    s_res,pcr
@@ -819,7 +829,39 @@ pg_mod          lbsr    heads3
                 lbsr    puts
                 ldd     #(KERNAL_END-MM_BASE)/256
                 lbsr    t_kb
-                clr     gi,pcr          ; each driver once (dv_tab: 4)
+                leax    m_mem,pcr       ; the Memory Manager
+                lbsr    pm_mgr
+                ldx     #vm_desc
+                leay    p_vm,pcr
+                lbsr    pm_part
+                leax    m_io,pcr        ; the I/O Manager
+                lbsr    pm_mgr
+                lbsr    nl              ;   its block layer (0.726)
+                leax    p_blk,pcr
+                ldd     #14
+                lbsr    puts
+                leax    s_res,pcr
+                ldd     bv_rd
+                cmpd    #rd_raw
+                bne     pm_b
+                leax    s_notl,pcr
+pm_b            ldd     #120
+                lbsr    puts
+                ldx     #io_desc        ;   its calls
+                leay    p_iocall,pcr
+                lbsr    pm_part
+                lda     devTab          ;   the device table
+                beq     pm_t
+                lbsr    nl
+                leax    s_devt,pcr
+                ldd     #14
+                lbsr    puts
+                leax    s_res,pcr
+                ldd     #120
+                lbsr    puts
+                ldd     #1
+                lbsr    t_kb
+pm_t            clr     gi,pcr          ;   the drivers, each once
 pm_d            ldb     gi,pcr
                 lslb
                 ldx     #dv_tab
@@ -839,8 +881,10 @@ pm_e            lda     bi,pcr
 pm_new          lbsr    nl
                 ldx     dvp,pcr
                 leax    DV_NAME,x
-                ldd     #6
+                ldd     #14
                 lbsr    puts
+                leax    s_drv,pcr
+                lbsr    putsh
                 leax    s_res,pcr       ; the boot driver, in the Kernal's
                 ldd     dvp,pcr         ;   room; the others in pages
                 cmpd    #DRV_AREA
@@ -852,39 +896,73 @@ pm_dn           inc     gi,pcr
                 lda     gi,pcr
                 cmpa    #4
                 blo     pm_d
-                leay    libs,pcr        ; the libraries: those loaded
-pm_l            ldd     ,y++
-                beq     pm_x
-                pshs    y
-                tfr     d,x
-                stx     dvp,pcr
-                lda     MD_H,x
-                cmpa    #$FF
-                beq     pm_n
+                leax    m_ui,pcr        ; the UI Manager
+                lbsr    pm_mgr
+                ldx     #ui_desc
+                leay    p_uicall,pcr
+                lbsr    pm_part
+                ldx     #fn_desc
+                leay    p_font,pcr
+                lbsr    pm_part
+                ldx     #tk_desc
+                leay    p_tk,pcr
+                lbsr    pm_part
+                ldx     #ft_desc
+                leay    p_ft,pcr
+                lbsr    pm_part
+                leax    m_snd,pcr       ; the Sound Manager
+                lbsr    pm_mgr
+                ldx     #sn_desc
+                leay    p_sncall,pcr
+                lbra    pm_part
+
+; pm_mgr: X = a manager's name, on a line of its own
+pm_mgr          pshs    x
                 lbsr    nl
-                ldx     dvp,pcr
-                ldx     MD_NAME,x
+                puls    x
                 ldd     #6
+                lbra    puts
+
+; pm_part: X = a module's descriptor, Y = the part's name: a line under its
+; manager when it is loaded (its state, its size)
+pm_part         lda     MD_H,x
+                cmpa    #$FF
+                beq     pmp_x
+                stx     dvp,pcr
+                pshs    y
+                lbsr    nl
+                puls    x
+                ldd     #14
                 lbsr    puts
                 ldx     dvp,pcr
                 lda     MD_H,x
                 cmpa    #$A0            ; in a block of extended RAM
-                blo     pm_p
+                blo     pmp_p
                 leax    s_xram,pcr
                 ldd     #120
-                lbsr    puts
-                bra     pm_n
-pm_p            leax    s_load,pcr
+                lbra    puts
+pmp_p           leax    s_load,pcr
                 ldd     #120
                 lbsr    puts
                 ldx     dvp,pcr
                 lda     MD_H,x
                 lbsr    hpages
-                lbsr    t_kb
-pm_n            puls    y
-                bra     pm_l
-pm_x            rts
-libs            fdb     ui_desc,io_desc,fn_desc,ft_desc,tk_desc,vm_desc,sn_desc,0
+                lbra    t_kb
+pmp_x           rts
+m_mem           fcn     "Memory Manager"
+m_io            fcn     "I/O Manager"
+m_ui            fcn     "UI Manager"
+m_snd           fcn     "Sound Manager"
+p_vm            fcn     "Virtual memory"
+p_blk           fcn     "Block layer"
+p_iocall        fcn     "I/O calls"
+p_uicall        fcn     "UI calls"
+p_font          fcn     "Font Manager"
+p_tk            fcn     "Toolkit"
+p_ft            fcn     "File Tools"
+p_sncall        fcn     "Sound calls"
+s_drv           fcn     " driver"
+s_notl          fcn     "Not loaded"
 
 ;----------------------------------------------------------------------
 ; the numbers: VMInfo once a second, into the histories (percent)
@@ -961,11 +1039,16 @@ pc_z            clra
 puts            std     <r11
 putsh           stx     <r0
                 lda     row,pcr
+                cmpa    #PB             ; (past the page's foot: nothing)
+                bhi     pt_skip
                 sta     <r1H
                 jmp     PutString
+pt_skip         rts
 ; putn: D = a number, at r11 (left-aligned, no leading zeroes)
 putn            std     <r0
                 lda     row,pcr
+                cmpa    #PB
+                bhi     pt_skip
                 sta     <r1H
                 lda     #$C0
                 jmp     PutDecimal
@@ -1047,6 +1130,7 @@ s_dtop          fcn     "DESK TOP"
 s_devt          fcn     "Device table"
 s_xc            fcn     "Disk cache"
 s_k             fcn     "K"
+s_colon         fcn     ":"
 s_pc            fcn     "%"
 s_mem           fcn     "Memory"
 s_swp           fcn     "Swap"

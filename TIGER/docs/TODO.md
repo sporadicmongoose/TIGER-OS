@@ -23,7 +23,7 @@ the table, the rest of the block layer (32-bit sectors, 512-byte sectors, partit
 the jump table, the scheduler, SHIFT+CLEAR+BREAK.
 Task Manager (0.725: DONE, first version: Tasks, Performance with memory and swap, Devices by name,
 Modules). Left: CPU and disk graphs (the scheduler, the block layer), SHIFT+CLEAR+BREAK, End task,
-Run new task, update speed, the Users, History and Start-up pages; a place in the TIGER menu beside
+Run new task, update speed, the Kernal time option (a darker part of each CPU bar, sampled at the 60 Hz tick), the Users, History and Start-up pages; a place in the TIGER menu beside
 System Info (the deskTop's, the applications chat).
 File systems (2026-12-12; design document, "File systems and big drives"): the block layer with
 32-bit sector numbers, 512-byte sectors and partition tables (step 1); one floppy track writer for
