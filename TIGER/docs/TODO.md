@@ -9,7 +9,7 @@ becomes a small core with managers between it and the drivers; graphics first on
 display core and GUI stay resident); a cooperative scheduler with four levels (Kernal, GUI,
 application, background). Order: (1) storage, with the scheduler, (2) the RAM cache in front of swap (moved up 2026-12-12: full-screen
 boxes on a stock 64K with a hard drive), (3) input and devices, (4) sound, (5) file with plug-ins, (6) the
-font loader, (7) memory. Floppies are legacy: kept working, no longer a goal for memory savings. Then drives A-H, Format for a blank hard
+font loader, (7) memory. Floppies are legacy: kept working, no longer a goal for memory savings. Then up to eight volumes known by name (letters A-D a legacy alias), Format for a blank hard
 drive, the RAM cache for swap, and the 2MB universal and RESCUE images on top.
 
 **Next, the order (2026-11-28):** (1) (0.705: DONE) the registry finished (the panels save into it
