@@ -203,6 +203,12 @@ file with no GEOS type) by its name's extension, then "unknown". The drawings ar
 Look Book's style, so one drawing gives the 16-colour, 4-colour and one-bit icons; `apps/desktop/dtdefault.inc` is
 the one-bit set, generated. Until the deskTop chooses this way it guesses from the name's first letter.
 
+**A program's own icons come first (2026-12-12).** An icon in a file's GEOS header (a program's, and the
+documents a program makes with its own icon) is always the one shown; the theme's icons never replace it. The
+theme's default icons are for files with no icon of their own, and for a program that asks for them: a header
+may say "use the system's icon" (an empty or marked icon), and then the theme's icon for its type is drawn, so it
+follows the theme like TIGER's own.
+
 | GEOS type (include/geosconst.inc) | Icon |
 |---|---|
 | APPLICATION (6) | `app` (the existing one) |
