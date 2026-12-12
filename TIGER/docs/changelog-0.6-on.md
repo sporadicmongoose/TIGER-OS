@@ -98,6 +98,15 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.720 (Kernal 0.997, TigerWRITE 0.049)
+
+- **The deskTop comes back to the drive a program was started from** (a tester, 2026-12-08: a program
+  opened from drive B's window came back to drive A's). The deskTop is read again from the disk after
+  every program, and its current drive started at "the system drive" each time. It is now kept outside
+  the module, as the open window is (`DT_CURDRV`, $84AF), so the window, folder and drive are as they
+  were; a drive no longer set up in Settings falls back to the system drive. Tested in XRoar with the
+  720K pair: Solitaire from B:/Applications, quit, back to B:/Applications.
+
 ## 0.719 (Kernal 0.997, TigerWRITE 0.049)
 
 - **Full-screen boxes on a stock 64K, borrowed from the pool** (the user, 2026-12-07: "so we get the

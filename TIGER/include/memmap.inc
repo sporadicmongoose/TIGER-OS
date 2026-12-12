@@ -84,6 +84,9 @@ FM_SB           equ     $84AC           ; $84AC-$84AD  (0.643) the deskTop's add
 DT_WOPEN        equ     $84AE           ; $84AE        (0.652) the File Manager window open (not 0),
                                         ;   kept while programs run; a fresh start: closed
                                         ;   (the user, 2026-11-15: a bare desk at start-up)
+DT_CURDRV       equ     $84AF           ; $84AF        (0.720) the deskTop's current drive (0 = A), kept
+                                        ;   while programs run, so it comes back to the drive
+                                        ;   a program was opened from; $FF: the system drive
 thmPtr          equ     $84B0           ; $84B0-$84B1  (0.713) the theme in use: its record
                                         ;   (include/theme.inc), 0 none: the Kernal's own
                                         ;   shape and the defaults

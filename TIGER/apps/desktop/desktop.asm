@@ -120,8 +120,14 @@ dt_entry        lda     DTK_V           ; (0.638) a fresh start: no folder
                 sta     DT_PATHD
                 sta     FM_H            ; (0.640) no File Manager yet
                 clr     DT_WOPEN        ; (0.652) and no window: a bare desk
+                sta     DT_CURDRV       ; (0.720) and the system drive
 de_k            lda     DT_WOPEN        ;   (the user, 2026-11-15); after a
                 sta     dt_win_open,pcr ;   program, as it was
+                lda     DT_CURDRV       ; (0.720) the drive it was on (a tester:
+                cmpa    numDrives       ;   a program opened from drive B came
+                blo     de_kd           ;   back to drive A's window); one no
+                lda     #$FF            ;   longer set up: the system drive
+de_kd           sta     dt_cur_drive,pcr
                 jsr     GetCurDir       ; a program went to another folder:
                 cmpd    DT_PATHC        ;   the names not its (the top)
                 beq     de_k2
@@ -140,7 +146,8 @@ de_d2           clr     diskChanged
                 lda     sysDrv
                 sta     dt_cur_drive,pcr
 de_d3           lda     dt_cur_drive,pcr ; its drive again (an application may
-                jsr     SetDevice       ;   have left another selected)
+                sta     DT_CURDRV       ;   have left another selected)
+                jsr     SetDevice
                 lda     numDrives       ; the drives configured (Settings)
                 sta     dt_ndrives,pcr
                 ldd     driveType
@@ -1141,6 +1148,7 @@ dtd_chk         tst     dt_win_open,pcr
                 cmpa    dt_cur_drive,pcr
                 beq     dtd_done
                 sta     dt_cur_drive,pcr
+                sta     DT_CURDRV       ; (0.720) kept outside the module
                 adda    #8
                 jsr     SetDevice
                 jsr     OpenDisk
@@ -1157,6 +1165,7 @@ dtd_open        inc     dt_win_open,pcr
                 cmpa    dt_cur_drive,pcr
                 beq     dtd_same
                 sta     dt_cur_drive,pcr
+                sta     DT_CURDRV       ; (0.720) kept outside the module
                 adda    #8
                 jsr     SetDevice
                 jsr     OpenDisk
