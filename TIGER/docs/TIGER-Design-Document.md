@@ -576,8 +576,8 @@ This brings the 2026-10-31 manager plan up to date. The Kernal becomes a small c
 | Manager | Takes over | Drivers under it |
 |---|---|---|
 | Memory | the pool, save-under pages, the VM Manager, swap, the disk cache, the RAM cache in front of swap | - |
-| Storage (I/O) | the disk calls; drives A-H (one table: letter, driver, unit; floppies first); retries, block to track/side/sector, track limits, double stepping; rarely used routines (WriteTrack) loaded on demand behind a 2-byte address | floppy, CoCo SDC, IDE, DriveWire, Becker, MOOH SD |
-| File | files, RBF and the GEOS layer (headers, VLIR), File Tools; other file systems as plug-ins found from a disk's first sector and loaded while such a disk is in use (RS-DOS first, FAT later; read-only before writing) | - |
+| Storage (I/O) | the disk calls; drives A-H (device descriptors, below; floppies first); retries, block to track/side/sector, track limits, double stepping; rarely used routines (WriteTrack) loaded on demand behind a 2-byte address | floppy, CoCo SDC, IDE, DriveWire, Becker, MOOH SD |
+| File | files, RBF and the GEOS layer (headers, VLIR), File Tools; other file systems as further file managers, chosen by the drive's descriptor or found from a disk's first sector, loaded while such a disk is in use (RS-DOS first, FAT later; read-only before writing) | - |
 | Display | split in three: the display core (drawing, patterns, icons, letters, the pointer); the GUI (menus, dialogs, text input, TigerDraw, the theme, the UI Library); fonts (finding, loading, caching) | the video drivers (6847, and the GIME for TIGER/3) |
 | Input and devices | keyboard, joystick and mouse, the clock, printer, serial, the registry (I/O Library) | keyboard, joystick/mouse, clock, printer, serial |
 | Sound | the Sound Library and Speech | DAC, Speech/Sound Cartridge, Orchestra-90, Games Master |
@@ -595,6 +595,31 @@ An experiment, not a promise: the full double rate only loses the picture while 
 - **Each device a driver under the manager:** the CoCo's DAC (software synth), the Speech/Sound Cartridge, the Orchestra-90, the Games Master Cartridge, the Color Computer 3's sound; speech is part of the manager. Background playback uses a general timer/FIRQ hook where the hardware has one. On a stock CoCo 2 with only the DAC, software music plays only while a program asks for it and sample playback is short effects or one voice (graphics first).
 
 **One system, drivers for each machine (2026-12-12).** The Color Computer 2 is expected to do less than the Color Computer 3; that is the point of the managers. Both run the same Kernal core, managers and API; what differs is the drivers under them. The CoCo 2's are fitted to the 6847, the DAC, the 60 Hz tick and polled floppies; the CoCo 3's use the GIME's modes and palette, the MMU, the timer and FIRQ, and faster disk access. Programs ask the managers what the machine can do (capabilities records, as the sound manager's) and adapt, so one program runs on both and does more on the CoCo 3. The managers and their interfaces are shared; the CoCo 3's drivers are TIGER/3's own work, swapped in under the same managers.
+
+**The roles, with NitrOS-9 as the template (2026-12-12).** The managers follow NitrOS-9's division of work, kept GUI-centred as GEOS is.
+
+| NitrOS-9 | TIGER |
+|---|---|
+| Kernel (Krn, KrnP2) | the Kernal core: jump tables, interrupts, module loader, MainLoop, scheduler |
+| Init | TIGER Prefs and the registry |
+| IOMan | the storage/I-O manager's front: the device table and routing |
+| RBF | the file manager (RBF and the GEOS layer); RS-DOS and FAT as further file managers beside it |
+| SCF | the input and devices manager (keyboard, mouse, serial, printer) |
+| PipeMan | later, if wanted: Text and Photo Scraps as the GUI way of passing data |
+| device drivers | TIGER's drivers |
+| device descriptors | TIGER's own descriptors (below) |
+| Clock module | the clock driver |
+| VTIO/CoGrf, WindInt | the display manager, at the centre |
+| Shell | the deskTop |
+| (none) | the sound manager |
+
+What stays GEOS: the window system is not under the character manager but a manager of its own with the first claim on the CPU; programs are event-driven from MainLoop, not path-driven; the API is GEOS's jump table plus TIGER's own calls, not `F$`/`I$` calls; the deskTop is the shell. Modules are found by name in System/Drivers.
+
+**Device descriptors, TIGER's own (2026-12-12).** Neither OS-9's (a module file per device) nor GEOS's (a type byte per drive), but made for TIGER:
+- **In the registry**, read at start-up into one resident table of 32-byte entries (eight drives in one 256-byte page).
+- **Detected, then confirmed:** start-up finds what it can (the boot interface, SDC, IDE, DriveWire, a MOOH) and writes the descriptors; Settings and the drive manager show each device with its icon, name and letter, and change it through a dialog.
+- **One format for every kind of device:** a header (kind: disk, character, sound, video, input; name and icon; driver name; unit; flags: removable, read-only, boot device, swap allowed, needs normal speed, detected or set by hand), then fields for the kind. Disk: letter A-H, tracks, sides, sectors per track, step rate, partition start and size, file system (RBF, RS-DOS, FAT, or found from the disk). Character: baud and format, printer type. Sound, video, input: device or port, and a pointer to the driver's capabilities record.
+- **Compatibility:** the storage manager fills GEOS's `numDrives` and `driveType` from the first four disk descriptors, so GEOS-style programs see A-D; E-H are reached through TIGER's own calls and the deskTop.
 
 **Graphics first on the Color Computer 2.** TIGER is a graphical system, so on the CoCo 2 CPU time and Kernal room go to the graphics first, then to the program. The display core and the GUI stay resident in the Kernal at fixed addresses and are called directly; only the fonts' loading and caching side becomes a loadable module. Room freed by the other managers goes to faster drawing first (pre-shifted fonts, unrolled fills and copies). On a MOOH or Color Computer 3, where switching blocks costs almost nothing, each manager can have its own 8K block, the GUI and fonts included; the display core and the pointer stay always reachable (the pointer is drawn in the 60 Hz interrupt).
 
