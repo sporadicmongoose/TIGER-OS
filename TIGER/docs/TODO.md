@@ -1278,7 +1278,7 @@ as the apps menu was a precursor to the start menu"). Next after in-memory VLIR.
   (sta.c64.org/xp1541.html: a parallel link beside an X1541-style serial cable, the drive given a
   parallel port, the handshake in software over the serial lines, about three times the speed).
   Software, if it is ever done: a
-  1541/1571 driver under the storage manager (a stock drive: serial with a transfer routine of
+  1541/1571 driver under the I/O manager (a stock drive: serial with a transfer routine of
   TIGER's own uploaded to the drive; a modified drive: the parallel link when found) and a D64
   file-system plug-in for the file manager. Written from the public protocol descriptions, not
   from OpenCBM's (GPL) code. Needs real hardware to test: no emulator has both ends.
