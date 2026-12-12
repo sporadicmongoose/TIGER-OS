@@ -24,6 +24,10 @@ File systems (2026-12-12; design document, "File systems and big drives"): the b
 the CoCo and the Dragon (next release); in step 5 ERBF32 beside ERBF24, Format's "Type" choice
 (ERBF24, ERBF32, NitrOS-9, RS-DOS, DragonDOS after checking its layout), then FAT12/16 with VFAT,
 FAT32, exFAT; ext2/ext4 and NTFS reading only, if at all.
+Fonts (2026-12-12; design document, "Character set and font pages"), with the font loader (step 6):
+duo fonts (pages 0 and 1), TIGER's set (symbols 128-159, Latin-1 160-255) with the system font's page 1
+drawn to match it; the Tandy 1000 font as a selectable PC (CP437) duo font; UTF-8 text calls with a
+fallback font; mkbsw.py and geosfonts.py for the new format.
 
 **Next, the order (2026-11-28):** (1) (0.705: DONE) the registry finished (the panels save into it
 and the Kernal reads it on a hard drive system; it moves into System, protected); (2) (0.706: DONE) separate
