@@ -414,7 +414,7 @@ TIGER disks are therefore RBF volumes, not RS-DOS disks. As with OS-9 disks, Dis
 - Names come in two forms: the RBF name (about 29 characters in a 32-byte directory entry, OS-9-safe characters) that NitrOS-9 and OS-9 tools see, made automatically from the long name; and the long name (up to 255 characters) that the deskTop and new apps show, kept in the file's own GEOS metadata so OS-9 tools never see an unexpected entry.
 - Track 34 and the Kernal's system tracks are marked used in the RBF allocation bitmap. This is how OS-9 does it: on the Cave Walker reference disk all 18 sectors of track 34 are marked used.
 - Aim: NitrOS-9 and the existing CoCo tools (DriveWire, CoCoSDC images, OS-9 utilities) can read the file area of our disks, and we can read theirs.
-- Swap and scratch areas lie beyond the end of the RBF volume, so files can never be written there and NitrOS-9 leaves them alone.
+- Swap is a file, `.swap` in the volume's root: one contiguous run of sectors with a "TIGERSWP" header sector, made by the build and resized by Settings' Memory page. The file system finds it once at start-up; the memory manager then reads and writes its sectors directly through the storage layer. (The swap partitions beyond the RBF volume of the 2026-10-31 plan were never built.)
 
 The Commodore file system is kept as legacy compatibility, not as the native format: 1541, 1571 and 1581 emulation partitions laid out exactly like the real thing, so a .D64 image maps straight onto one, plus .D64 and .CVT import and export. RS-DOS remains as a secondary file-system driver for reading and writing ordinary CoCo disks, so users can import and export files.
 **RS-DOS container format**
@@ -576,10 +576,8 @@ This brings the 2026-10-31 manager plan up to date. The Kernal becomes a small c
 | Manager | Takes over | Drivers under it |
 |---|---|---|
 | Memory | the pool, save-under pages, the VM Manager, swap, the disk cache, the RAM cache in front of swap | - |
-| Storage (I/O) | the disk calls; up to eight volumes at once (device descriptors, below; known by name, letters A-D only as a legacy alias); retries, block to track/side/sector, track limits, double stepping; rarely used routines (WriteTrack) loaded on demand behind a 2-byte address | floppy, CoCo SDC, IDE, DriveWire, Becker, MOOH SD |
-| File | files, RBF and the GEOS layer (headers, VLIR), File Tools; other file systems as further file managers, chosen by the drive's descriptor or found from a disk's first sector, loaded while such a disk is in use (RS-DOS first, FAT later; read-only before writing) | - |
+| I/O (as OS-9's IOMan) | every input and output operation: the device table and descriptors, device and volume names, attaching drivers, opening and routing each request to the layer and driver that serves it. Two parts under it: **storage and files** (two layers: the file systems on top, RBF with the GEOS layer plus RS-DOS and FAT as further file systems; the block layer below, with volumes, partitions, caching, retries, block to track/side/sector, track limits, double stepping, WriteTrack loaded on demand) and **character devices** (keyboard, joystick and mouse, the clock, serial, printer; input arrives as events for the GUI) | floppy, CoCo SDC, IDE, DriveWire, Becker, MOOH SD; keyboard, joystick/mouse, clock, printer, serial |
 | Display | split in three: the display core (drawing, patterns, icons, letters, the pointer); the GUI (menus, dialogs, text input, TigerDraw, the theme, the UI Library); fonts (finding, loading, caching) | the video drivers (6847, and the GIME for TIGER/3) |
-| Input and devices | keyboard, joystick and mouse, the clock, printer, serial, the registry (I/O Library) | keyboard, joystick/mouse, clock, printer, serial |
 | Sound | the Sound Library and Speech | DAC, Speech/Sound Cartridge, Orchestra-90, Games Master |
 
 **The CoCo 2 speed-up under the managers (2026-12-12).** The address-dependent rate (`POKE 65495,0`, `$FFD7`; `$FFD6` back) keeps the display and runs code in the upper 32K at 1.79 MHz. In all-RAM mode that is the Kernal, where the display core and GUI stay, so drawing, letters, menus and dialogs gain while programs in the lower 32K and writes to the screen stay at the normal rate. The full double rate (`$FFD9`) loses the display and is not used for normal running. It stays an option, off by default (not every CoCo 2 copes; there is no test for it but a crash): on at once, with a "keep this setting?" box that reverts by itself after a few seconds. The Kernal does the switching, not the drivers: a driver's header marks it "needs normal speed" (the floppy transfer, the DriveWire bit-banger, software sound and speech), and its manager drops to the normal rate around its calls and returns afterwards; short delay loops scale with the current rate.
@@ -602,9 +600,9 @@ An experiment, not a promise: the full double rate only loses the picture while 
 |---|---|
 | Kernel (Krn, KrnP2) | the Kernal core: jump tables, interrupts, module loader, MainLoop, scheduler |
 | Init | TIGER Prefs and the registry |
-| IOMan | the storage/I-O manager's front: the device table and routing |
-| RBF | the file manager (RBF and the GEOS layer); RS-DOS and FAT as further file managers beside it |
-| SCF | the input and devices manager (keyboard, mouse, serial, printer) |
+| IOMan | the I/O manager: every input and output operation, the device table, descriptors and routing |
+| RBF | the I/O manager's storage and files part, file-system layer (RBF and the GEOS layer); RS-DOS and FAT beside it |
+| SCF | the I/O manager's character devices (keyboard, mouse, serial, printer) |
 | PipeMan | later, if wanted: Text and Photo Scraps as the GUI way of passing data |
 | device drivers | TIGER's drivers |
 | device descriptors | TIGER's own descriptors (below) |
@@ -619,9 +617,9 @@ What stays GEOS: the window system is not under the character manager but a mana
 - **In the registry**, read at start-up into one resident table of 32-byte entries (eight drives in one 256-byte page).
 - **Detected, then confirmed:** start-up finds what it can (the boot interface, SDC, IDE, DriveWire, a MOOH) and writes the descriptors; Settings and the drive manager show each device with its icon, name and letter, and change it through a dialog.
 - **One format for every kind of device:** a header (kind: disk, character, sound, video, input; name and icon; driver name; unit; flags: removable, read-only, boot device, swap allowed, needs normal speed, detected or set by hand), then fields for the kind. Disk: slot (and the legacy letter, if any), tracks, sides, sectors per track, step rate, partition start and size, file system (RBF, RS-DOS, FAT, or found from the disk). Character: baud and format, printer type. Sound, video, input: device or port, and a pointer to the driver's capabilities record.
-- **Compatibility:** the storage manager fills GEOS's `numDrives` and `driveType` from the first four disk descriptors, so GEOS-style programs see A-D; the rest are reached by name through TIGER's own calls and the deskTop.
+- **Compatibility:** the I/O manager fills GEOS's `numDrives` and `driveType` from the first four disk descriptors, so GEOS-style programs see A-D; the rest are reached by name through TIGER's own calls and the deskTop.
 
-**Finding devices (2026-12-12).** As on Windows and Linux, a drive's kind comes from configuration and a disk's format from the disk itself. The CoCo SDC, IDE drives (which report their size), DriveWire (whose server lists its drives) and the MOOH's SD card identify themselves, so on a hard drive or SD system everything appears on its own. Floppies: start-up selects each drive and sends a Restore; a drive that is there reaches track 0 within a few steps even with no disk in it, while an empty connector never does (to be checked on real drives: some report track 0 or ready with nothing attached). A floppy drive's size (40 or 80 tracks, one or two sides) cannot be found without a disk, so it is a setting in its descriptor, set once in Settings or guessed from the first disk read. Every disk is recognised when read (its first sector gives size and format, as the boot drive is today; the file manager recognises RS-DOS and FAT the same way). There is no disk-change line, so the storage manager checks a disk's first sector at sensible moments, not on every read.
+**Finding devices (2026-12-12).** As on Windows and Linux, a drive's kind comes from configuration and a disk's format from the disk itself. The CoCo SDC, IDE drives (which report their size), DriveWire (whose server lists its drives) and the MOOH's SD card identify themselves, so on a hard drive or SD system everything appears on its own. Floppies: start-up selects each drive and sends a Restore; a drive that is there reaches track 0 within a few steps even with no disk in it, while an empty connector never does (to be checked on real drives: some report track 0 or ready with nothing attached). A floppy drive's size (40 or 80 tracks, one or two sides) cannot be found without a disk, so it is a setting in its descriptor, set once in Settings or guessed from the first disk read. Every disk is recognised when read (its first sector gives size and format, as the boot drive is today; the file manager recognises RS-DOS and FAT the same way). There is no disk-change line, so the block layer checks a disk's first sector at sensible moments, not on every read.
 
 **Volumes and devices by name; letters are legacy (2026-12-12).** As on Windows and macOS, a disk is known by its name and identity, not a drive letter.
 - **Identity:** every volume has a name (its label), an icon and a stable ID from the disk itself (RBF's disk ID and creation date). Documents, shortcuts and settings remember the volume's ID and name, so a disk is found wherever it is attached today.
@@ -629,11 +627,11 @@ What stays GEOS: the window system is not under the character manager but a mana
 - **A "Computer" view:** a deskTop window lists every volume and device by name and icon (hard drive partitions, SD images, floppies, the printer, serial devices); the drive icons on the desk stay as shortcuts.
 - **Volumes in folders (later):** a partition or SD image can be attached inside another volume (`System:/Games`).
 - **Letters are a legacy trait only:** the first four volumes get A-D automatically so GEOS-style programs (`numDrives`, `driveType`, `SetDevice` 8-11) keep working, and `A:` still works in a path. Settings can show letters beside the names; off by default.
-- **Programs** use device numbers through `DevFind`, `DevInfo` and `DevList`, which take a volume name, an ID, or a legacy letter. The storage manager keeps the table of which volume is in which slot. Other devices have short names in their descriptors (`PRN0:`, `SER0:`), shown to the user by their plain names in Settings.
+- **Programs** use device numbers through `DevFind`, `DevInfo` and `DevList`, which take a volume name, an ID, or a legacy letter. The I/O manager keeps the table of which volume is in which slot. Other devices have short names in their descriptors (`PRN0:`, `SER0:`), shown to the user by their plain names in Settings.
 
 **Graphics first on the Color Computer 2.** TIGER is a graphical system, so on the CoCo 2 CPU time and Kernal room go to the graphics first, then to the program. The display core and the GUI stay resident in the Kernal at fixed addresses and are called directly; only the fonts' loading and caching side becomes a loadable module. Room freed by the other managers goes to faster drawing first (pre-shifted fonts, unrolled fills and copies). On a MOOH or Color Computer 3, where switching blocks costs almost nothing, each manager can have its own 8K block, the GUI and fonts included; the display core and the pointer stay always reachable (the pointer is drawn in the 60 Hz interrupt).
 
-**Where managers live.** Managers in constant use (display, GUI, storage, file, input) are resident; occasional ones (sound, speech, printing, file-system plug-ins, the font loader) load when needed and may be swapped out. Managers are modules in System/Drivers, loaded by the Start-up module.
+**Where managers live.** Managers in constant use (display, GUI, I/O with its block layer, RBF and character devices) are resident; occasional parts (sound, speech, printing, the RS-DOS and FAT file systems, the font loader) load when needed and may be swapped out. Managers are modules in System/Drivers, loaded by the Start-up module.
 
 **Scheduling: cooperative, by priority.** No preemptive threads on the CoCo 2 (each would need its own stack, switches cost cycles, and the GEOS API runs one thing at a time). Each pass of MainLoop runs the highest level with work waiting:
 1. **Kernal:** interrupts. The 60 Hz tick draws the pointer, scans the keyboard and keeps the clock; kept short.
@@ -644,11 +642,11 @@ What stays GEOS: the window system is not under the character manager but a mana
 Rules: when the GUI has nothing to do, its time goes to the program, then to the background. Background work comes in small steps (a sector or a buffer at a time) so a click is answered within a frame. The background is guaranteed a small slice every few frames, so it is slowed but never stopped (a long window drag does not hold up disk writes for ever). Sound's sample-by-sample timing runs on the FIRQ, above everything; working out the next notes stays in the background. A floppy sector stops the CPU for about 8 ms, so transfers stay one sector at a time between frames. On the Color Computer 3 real task switching may come later (separate memory maps for each task); the priority order stays the same.
 
 **Order of the work** (each a release, programs untouched, every boot path tested on a stock 64K, a MOOH, a Color Computer 3 and a Dragon):
-1. Storage (also gives the floppy driver room; the base for volumes by name).
+1. The I/O manager: the device table and descriptors, routing, and the block layer of storage and files (also gives the floppy driver room; the base for volumes by name).
 2. The RAM cache in front of the swap file (moved up 2026-12-12): free pool pages keep the most recent swap pages and the screen saved behind a box, written to the hard drive in background steps, so a full-screen box on a stock 64K with a hard drive appears at once. It becomes part of the memory manager in step 7.
-3. Input and devices.
+3. The I/O manager's character devices (keyboard, mouse, clock, serial, printer).
 4. Sound.
-5. File, with the plug-in interface.
+5. The file-system layer of storage and files (RBF and the GEOS layer moved out of the Kernal; RS-DOS, then FAT).
 6. The font loader.
 7. Memory, last (everything else is loaded through it).
 
@@ -727,7 +725,7 @@ A Shut Down command on the desktop, alongside a Quit to BASIC option like C64 GE
 6. Either show that it is safe to turn the computer off, or return to Disk BASIC.
 
 If power is lost without a shutdown, write-through caching means document data is already on disk, and the session ID marks any swap contents as stale on the next boot.
-**Swap partition and swap file (decided 2026-10-31)**
+**Swap partition and swap file (decided 2026-10-31; as built, swap is the `.swap` file only: see the file system section)**
 - On a standard single-sided floppy (35 tracks, about 157K), a **swap partition** is at most **32K** and at least **8K**, in 8K steps to match the 8K swap blocks; the user picks the size. Below 8K a partition makes no sense: use a swap file instead.
 - A **swap file** is the flexible alternative: almost any size, on any disk with room, and it can be deleted later to get the space back. Apps' scratch files (the chess disk's, for example) are swap files made on demand.
 - Larger media (double-sided drives, hard drives, SD) can hold larger partitions; the floppy limit keeps the base system disk usable.

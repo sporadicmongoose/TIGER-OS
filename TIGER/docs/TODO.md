@@ -7,9 +7,10 @@ State: TIGER 0.716, Kernal 0.995, TigerWRITE 0.049 (2026-12-06). Changes: `docs/
 **Next, the managers (2026-12-12; TIGER-Design-Document.md, "Managers and scheduling"):** the Kernal
 becomes a small core with managers between it and the drivers; graphics first on the CoCo 2 (the
 display core and GUI stay resident); a cooperative scheduler with four levels (Kernal, GUI,
-application, background). Order: (1) storage, with the scheduler, (2) the RAM cache in front of swap (moved up 2026-12-12: full-screen
-boxes on a stock 64K with a hard drive), (3) input and devices, (4) sound, (5) file with plug-ins, (6) the
-font loader, (7) memory. Floppies are legacy: kept working, no longer a goal for memory savings. Then up to eight volumes known by name (letters A-D a legacy alias), Format for a blank hard
+application, background). Four managers: display, I/O (as OS-9's IOMan: every input and output operation, with storage and files in
+two layers and the character devices under it), memory, sound. Order: (1) the I/O manager with the
+block layer, and the scheduler, (2) the RAM cache in front of swap (full-screen boxes on a stock 64K with a
+hard drive), (3) character devices, (4) sound, (5) the file-system layer, (6) the font loader, (7) memory. Floppies are legacy: kept working, no longer a goal for memory savings. Then up to eight volumes known by name (letters A-D a legacy alias), Format for a blank hard
 drive, the RAM cache for swap, and the 2MB universal and RESCUE images on top.
 
 **Next, the order (2026-11-28):** (1) (0.705: DONE) the registry finished (the panels save into it
