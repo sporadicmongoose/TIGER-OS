@@ -26,17 +26,17 @@ def tm_window(x0, y0, x1, y1, cols_mode):
     y = ty + 14
     c.h(x0 + 1, x1 - 1, y - 1)
     if cols_mode == "small":
-        cols = [(x0 + 4, "Name"), (x1 - 42, "Pages")]
+        cols = [(x0 + 4, "Name"), (x1 - 38, "Size")]
     else:
-        cols = [(x0 + 4, "Name"), (x0 + 80, "Level"), (x1 - 60, "Pages")]
+        cols = [(x0 + 4, "Name"), (x0 + 80, "Level"), (x1 - 56, "Size")]
     c.fill(x0 + 1, y, x1 - 10, y + 10, HALF)
     for x, t in cols:
         tw = c.tw(t, bold=True)
         c.fill(x - 1, y + 1, x + tw, y + 9, 0)
         c.text(x, y + 8, t, bold=True)
-    rows = [("Kernal", "Kernal", "-"), ("I/O Manager", "Kernal", "3"), ("deskTop", "GUI", "12"),
-            ("UI Library", "GUI", "15"), ("TigerWRITE", "program", "52"), ("Clock", "backgr.", "1"),
-            ("Music", "backgr.", "4"), ("Sound Library", "backgr.", "6"), ("Font Library", "GUI", "7")]
+    rows = [("Kernal", "Kernal", "-"), ("I/O Manager", "Kernal", "1K"), ("deskTop", "GUI", "3K"),
+            ("UI Manager", "GUI", "4K"), ("TigerWRITE", "program", "13K"), ("Clock", "backgr.", "1K"),
+            ("Music", "backgr.", "1K"), ("Sound Manager", "backgr.", "2K"), ("Font Manager", "GUI", "2K")]
     fy = y1 - 16
     yy = y + 20
     for r in rows:
@@ -45,7 +45,7 @@ def tm_window(x0, y0, x1, y1, cols_mode):
         if sel: c.fill(x0 + 1, yy - 8, x1 - 10, yy + 2, 1)
         vals = (r[0], r[2]) if cols_mode == "small" else r
         for (x, _), t in zip(cols, vals):
-            if t.isdigit() or t == "-":
+            if t[:1].isdigit() or t == "-":
                 c.text(x + 24 - c.tw(t), yy, t, v=0 if sel else 1)
             else:
                 c.text(x, yy, t, v=0 if sel else 1)
@@ -55,7 +55,7 @@ def tm_window(x0, y0, x1, y1, cols_mode):
     button(c, x1 - 58, y1 - 14, 48, "End task")
     if cols_mode != "small":
         button(c, x1 - 112, y1 - 14, 50, "Switch to")
-    c.text(x0 + 5, y1 - 5, "22 free" if cols_mode == "small" else "Pool 22/85 free")
+    c.text(x0 + 5, y1 - 5, "5.5K free" if cols_mode == "small" else "5.5K of 21K free")
     grip(c, x1 - 1, y1 - 1)
     pointer(c, x1 - 4, y1 - 4)
     return c

@@ -32,11 +32,21 @@ def vscroll(c, x, y0, y1, t0, t1):
     c.fill(x + 2, y0 + 10, x + 6, y1 - 10, QTR)
     c.rr(x + 1, t0, x + 6, t1, 2, fill=1, line=1)
 
-def drive_icon(c, cx, y, ic, letter, name, sel):
+def fit(c, t, maxw):
+    """a name cut to fit maxw dots (no ellipsis: the full name is in the window title)"""
+    if c.tw(t) <= maxw:
+        return t
+    while t and c.tw(t) > maxw:
+        t = t[:-1]
+    return t.rsplit(" ", 1)[0] if " " in t else t     # a whole word where it can
+
+
+def drive_icon(c, cx, y, ic, dev, vol, sel, maxw=60):
+    """(2026-12-12: devices by name, 0.727) the volume's name when a disk is in,
+    the device's name (FD0:) when the drive is empty; drive letters are GEOS
+    legacy only and not shown"""
     c.blit(cx - 12, y, ic)
-    # the drive letter as a small badge on the icon's top left
-    c.rr(cx - 14, y - 2, cx - 8, y + 6, 1, fill=1, line=1)
-    c.text(cx - 12, y + 5, letter, v=0, f=F4)
+    name = fit(c, vol if vol else dev + ":", maxw)
     tw = c.tw(name)
     tx = cx - tw // 2
     if sel:
@@ -45,33 +55,33 @@ def drive_icon(c, cx, y, ic, letter, name, sel):
         c.rr(tx - 2, y + 22, tx + tw + 1, y + 31, 2, fill=0, line=0)
     c.text(tx, y + 29, name, v=0 if sel else 1)
 
-DRIVES = [("5.25", "A", "TIGER"), ("3.5", "B", "Music"), ("Hard", "C", "Hard"), ("Hard", "D", "Work"),
-          ("Hard", "E", "SD"), ("Hard", "F", "Games"), ("3.5", "G", "Data"), ("Hard", "H", "Spare")]
+DRIVES = [("5.25", "FD0", None), ("3.5", "FD1", "Music"), ("Hard", "HD0", "TIGER OS"), ("Hard", "SD0", "Work"),
+          ("Hard", "DW0", "Games"), ("Hard", "HD1", "Data"), ("3.5", "FD2", None), ("Hard", "SD1", None)]
 
 def desktop_v3(nd, ptr=True):
     c = C(W, H)
     c.fill(0, 13, W - 1, H - 1, DESK)
     menubar(c, MENUS, "Fri 2:01")
     # drives at the right: one column for up to 4, two columns for more
-    cols = [238] if nd <= 4 else [211, 240]
+    cols = [234] if nd <= 4 else [211, 240]
     for i in range(nd):
         ic, l, n = DRIVES[i]
         col = i // 4 if nd > 4 else 0
-        drive_icon(c, cols[col], 17 + (i % 4) * 34, I1[ic], l, n, l == "C")
+        drive_icon(c, cols[col], 17 + (i % 4) * 34, I1[ic], l, n, l == "HD0", 28 if nd > 4 else 34)
     # the window: wider when the drives take one column
     x0, y0 = 3, 15
     x1 = 187 if nd > 4 else 217
     y1 = 151
     ins = c.rr(x0, y0, x1, y1, 3, fill=0, line=1)
     c.shadow_of(ins, x0, y0, x1, y1, 2)
-    titlebar(c, ins, x0, y0, x1, "Hard Disk")
+    titlebar(c, ins, x0, y0, x1, "TIGER OS")
     # the path bar
     y = y0 + 12
     c.rr(x0 + 3, y + 1, x0 + 11, y + 9, 2, fill=0, line=1)
     c.h(x0 + 5, x0 + 9, y + 5); c.px(x0 + 6, y + 4); c.px(x0 + 6, y + 6); c.px(x0 + 7, y + 3); c.px(x0 + 7, y + 7)
-    pw = c.tw("/USER") + 8
+    pw = c.tw("HD0:/TIGER OS/USER") + 8
     c.rr(x0 + 14, y + 1, x0 + 14 + pw, y + 9, 2, fill=0, line=1)
-    c.text(x0 + 18, y + 7, "/USER")
+    c.text(x0 + 18, y + 7, "HD0:/TIGER OS/USER")
     c.h(x0, x1, y + 11)
     yc = y + 12
     fy = y1 - 9

@@ -110,7 +110,7 @@ def usermgr():
     y = y0 + 26
     label_r(c, lx - 4, y, "Name"); field(c, lx, y, px1, "sam"); y += 18
     label_r(c, lx - 4, y, "Full name"); field(c, lx, y, px1, "Sam Hunter"); y += 18
-    label_r(c, lx - 4, y, "Home"); c.text(lx, y, "System:/USER/sam"); y += 16
+    label_r(c, lx - 4, y, "Home"); c.text(lx, y, "HD0:/TIGER OS/USER/sam"); y += 16
     label_r(c, lx - 4, y, "Group"); popup(c, lx, y, px1, "family"); y += 17
     checkbox(c, lx, y, "Admin", False); y += 13
     checkbox(c, lx, y, "Account locked", False); y += 10
@@ -138,24 +138,24 @@ def tm_frame(c, page):
 def taskmgr_tasks():
     c = C(W, H)
     y = tm_frame(c, "Tasks")
-    cols = [(4, "Name"), (100, "Level"), (152, "Pages"), (196, "State")]
+    cols = [(4, "Name"), (100, "Level"), (152, "Size"), (196, "State")]
     c.fill(1, y, W - 10, y + 10, HALF)
     for x, t in cols:
         tw = c.tw(t, bold=True)
         c.fill(x - 1, y + 1, x + tw, y + 9, 0)
         c.text(x, y + 8, t, bold=True)
-    rows = [("Kernal", "Kernal", "-", "running"), ("I/O Manager", "Kernal", "3", "running"),
-            ("deskTop", "GUI", "12", "waiting"), ("UI Library", "GUI", "15", "loaded"),
-            ("TigerWRITE", "program", "52", "running"), ("Clock", "background", "1", "waiting"),
-            ("Music", "background", "4", "playing"), ("Sound Library", "background", "6", "loaded"),
-            ("Font Library", "GUI", "7", "loaded"), ("Swap Windows", "Kernal", "2", "waiting"),
-            ("Drivers", "Kernal", "5", "loaded")]
+    rows = [("Kernal", "Kernal", "-", "running"), ("I/O Manager", "Kernal", "1K", "running"),
+            ("deskTop", "GUI", "3K", "waiting"), ("UI Manager", "GUI", "4K", "loaded"),
+            ("TigerWRITE", "program", "13K", "running"), ("Clock", "background", "1K", "waiting"),
+            ("Music", "background", "1K", "playing"), ("Sound Manager", "background", "2K", "loaded"),
+            ("Font Manager", "GUI", "2K", "loaded"), ("Swap Windows", "Kernal", "1K", "waiting"),
+            ("Drivers", "Kernal", "1K", "loaded")]
     yy = y + 20
     for i, r in enumerate(rows):
         sel = r[0] == "TigerWRITE"
         if sel: c.fill(1, yy - 8, W - 11, yy + 2, 1)
         for (x, _), t in zip(cols, r):
-            if t.isdigit() or t == "-":
+            if t[:1].isdigit() or t == "-":
                 c.text(x + 24 - c.tw(t), yy, t, v=0 if sel else 1)
             else:
                 c.text(x, yy, t, v=0 if sel else 1)
@@ -163,7 +163,7 @@ def taskmgr_tasks():
     vscroll(c, W - 10, y, H - 20, y + 30, y + 80)
     fy = H - 19
     c.h(1, W - 2, fy)
-    c.text(5, H - 6, "Pool 22/85 free")
+    c.text(5, H - 6, "5.5K of 21K free")
     button(c, 132, H - 16, 56, "Switch to")
     button(c, 192, H - 16, 58, "End task", default=False)
     return c
@@ -202,10 +202,83 @@ def taskmgr_perf():
     button(c, 192, H - 16, 58, "Pause")
     return c
 
+def taskmgr_devices():
+    """(2026-12-12) every device by its name (0.727), what it is, its volume"""
+    c = C(W, H)
+    y = tm_frame(c, "Devices")
+    cols = [(4, "Device"), (44, "Kind"), (124, "Volume"), (196, "State")]
+    c.fill(1, y, W - 10, y + 10, HALF)
+    for x, t in cols:
+        tw = c.tw(t, bold=True)
+        c.fill(x - 1, y + 1, x + tw, y + 9, 0)
+        c.text(x, y + 8, t, bold=True)
+    rows = [("FD0:", "floppy", "", "empty"), ("FD1:", "floppy", "Music", "ready"),
+            ("HD0:", "hard drive", "TIGER OS", "ready"), ("SD0:", "SD card", "Work", "ready"),
+            ("DW0:", "DriveWire", "Games", "ready"), ("S0:", "serial", "", "idle"),
+            ("P0:", "printer", "", "idle"), ("KBD0:", "keyboard", "", "ready"),
+            ("MS0:", "mouse", "", "ready"), ("SND0:", "sound", "", "playing")]
+    yy = y + 20
+    for r in rows:
+        if yy > H - 24: break
+        sel = r[0] == "HD0:"
+        if sel: c.fill(1, yy - 8, W - 11, yy + 2, 1)
+        for (x, _), t in zip(cols, r):
+            c.text(x, yy, t, v=0 if sel else 1, bold=(x == 4))
+        yy += 11
+    vscroll(c, W - 10, y, H - 20, y + 14, y + 80)
+    c.h(1, W - 2, H - 19)
+    c.text(5, H - 6, "HD0: 12.4M free")
+    button(c, 132, H - 16, 56, "Eject")
+    button(c, 192, H - 16, 58, "Info...")
+    return c
+
+
+def taskmgr_modules():
+    """(2026-12-12) the managers, their parts under them (0.727's names)"""
+    c = C(W, H)
+    y = tm_frame(c, "Modules")
+    cols = [(4, "Module"), (160, "Size"), (196, "State")]
+    c.fill(1, y, W - 10, y + 10, HALF)
+    for x, t in cols:
+        tw = c.tw(t, bold=True)
+        c.fill(x - 1, y + 1, x + tw, y + 9, 0)
+        c.text(x, y + 8, t, bold=True)
+    tree = [("Memory Manager", "1K", "running", []),
+            (None, "Virtual memory", "2K", "loaded"),
+            ("I/O Manager", "1K", "running", []),
+            (None, "Block layer", "1K", "loaded"), (None, "I/O calls", "2K", "loaded"),
+            (None, "Device table", "-", "loaded"), (None, "Drivers", "1K", "loaded"),
+            ("UI Manager", "-", "running", []),
+            (None, "UI calls", "4K", "loaded"), (None, "Font Manager", "2K", "loaded"),
+            (None, "Toolkit", "1K", "on disk"),
+            ("Sound Manager", "-", "running", []),
+            (None, "Sound calls", "2K", "loaded")]
+    yy = y + 20
+    for row in tree:
+        if yy > H - 24: break
+        if row[0]:
+            name, size, state, _ = row
+            c.text(4, yy, name, bold=True)
+        else:
+            _, name, size, state = row
+            c.v(8, yy - 10, yy - 4); c.h(8, 12, yy - 4)      # the tree's line
+            c.text(16, yy, name)
+        c.text(160 + 18 - c.tw(size), yy, size)
+        c.text(196, yy, state)
+        yy += 11
+    vscroll(c, W - 10, y, H - 20, y + 20, y + 90)
+    c.h(1, W - 2, H - 19)
+    c.text(5, H - 6, "4 managers, 13 parts")
+    button(c, 192, H - 16, 58, "Details...")
+    return c
+
+
 if __name__ == "__main__":
     out = (sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "look"))
     for n, f in (("tiger-signin.png", signin), ("tiger-firststart-admin.png", first_admin),
                  ("tiger-firststart-user.png", first_user), ("tiger-usermanager.png", usermgr),
-                 ("tiger-taskmgr-tasks.png", taskmgr_tasks), ("tiger-taskmgr-perf.png", taskmgr_perf)):
+                 ("tiger-taskmgr-tasks.png", taskmgr_tasks), ("tiger-taskmgr-perf.png", taskmgr_perf),
+                 ("tiger-taskmgr-modules.png", taskmgr_modules),
+                 ("tiger-taskmgr-devices.png", taskmgr_devices)):
         f().save(os.path.join(out, n))
     print("ok")

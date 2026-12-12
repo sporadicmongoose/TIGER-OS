@@ -855,7 +855,7 @@ def settings(M):
     cy = py0 + 30
     c.text(px0, cy, "Voice", "K")
     sx = px0 + M.X(46)
-    for t, on in (("Male", True), ("Female", False), ("Robot", False)):
+    for t, on in (("Male", True), ("Female", False)):
         w = c.tw(t) + M.X(12)
         c.rr(sx, cy - 8, sx + w, cy + 3, 3, fill=M.acc if on else "W", line="K")
         c.text(sx + M.X(6), cy, t, "K", bold=on)
