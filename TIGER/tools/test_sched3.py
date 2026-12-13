@@ -1,0 +1,240 @@
+#!/usr/bin/env python3
+"""test_sched3.py - the Color Computer 3's Scheduler (drivers/sched3.asm)
+over the built Kernal, with a model of the GIME's timer and FIRQ (INIT0's
+FEN, the FIRQ enable and status register $FF93, the 12-bit timer counting
+lines of 63.5 us). Checks:
+- the same calls as sched.asm's (Spawn, Yield, Sleep, Exit, List, Kill)
+  and the program's r0-r15 kept;
+- a task that never gives the processor back is stopped when its slice
+  ends and goes on where it was on the next pass, its registers, r0-r15
+  and paging window its own;
+- a task is stopped only in its own code, never inside a routine outside
+  its module (the Kernal's, a library's);
+- a task spawned with +$80 is never stopped;
+- the FIRQ's vector, INIT0 and the timer are as they were after a pass;
+- Caps; and on a machine without the GIME (mmuKind 0), no timer at all."""
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+from sim6809 import CPU                                      # noqa: E402
+
+BUILD = os.path.join(HERE, "..", "build", "coco2")
+STACK_TOP, DONE, TICKS = 0x0400, 0xDEAD, 0x40
+MOD_BASE = 0x7000
+MMUKIND, WIN_TR, SV_FIRQ = 0x85F9, 0xFFA1, 0x010F
+CYC_LINE = 114                       # a line at 1.79 MHz
+
+syms = {}
+for line in open(os.path.join(BUILD, "scsyms.inc")):
+    m = re.match(r"(\w+)\s+equ\s+\$([0-9A-F]+)", line)
+    if m:
+        syms[m.group(1)] = int(m.group(2), 16)
+for line in open(os.path.join(BUILD, "tigerjt.inc")):
+    if line.startswith("Sched "):
+        syms["Sched"] = int(line.split("$")[-1], 16)
+lst = open(os.path.join(BUILD, "sched3.lst")).read()
+S3_SW = int(re.search(r"^([0-9A-F]{4}) \S+\s+\(.*?\):\d+\s+s3_sw\s", lst, re.M).group(1), 16)
+
+fails = []
+
+
+def check(name, ok, detail=""):
+    print("  %-58s %s" % (name, "ok" if ok else "FAIL  " + str(detail)))
+    if not ok:
+        fails.append(name)
+
+
+class Bus:
+    def __init__(self, kind):
+        self.m = bytearray(65536)
+        img = open(os.path.join(BUILD, "kernal.img"), "rb").read()
+        self.m[0x9500:0x9500 + len(img)] = img
+        self.m[MMUKIND] = kind
+        self.m[0xFFF6], self.m[0xFFF7] = SV_FIRQ >> 8, SV_FIRQ & 0xFF
+        self.m[SV_FIRQ] = 0x7E                      # JMP to the Kernal's rti
+        self.m[SV_FIRQ + 1], self.m[SV_FIRQ + 2] = 0x01, 0x20
+        self.m[0x0120] = 0x3B
+        self.m[WIN_TR] = 0x39
+        self.init0, self.fen_src, self.pending = 0xCC, 0, 0
+        self.tmr, self.count, self.lines_left = 0, 0, 0
+        self.timer_writes = 0
+        self.fired = 0
+        self.preempt_pcs = []
+        self.cpu = CPU(self)
+
+    def read(self, a):
+        if a == 0xFF93:
+            v, self.pending = self.pending, 0
+            self.cpu.firq_line = False
+            return v
+        if WIN_TR == a:
+            return self.m[a] | 0xC0                 # (the top bits float)
+        return self.m[a]
+
+    def write(self, a, v):
+        v &= 0xFF
+        if a == 0xFF90:
+            self.init0 = v
+        elif a == 0xFF93:
+            self.fen_src = v
+        elif a == 0xFF95:
+            self.tmr = (self.tmr & 0xF00) | v
+            self.timer_writes += 1
+        elif a == 0xFF94:
+            self.tmr = (self.tmr & 0xFF) | ((v & 0xF) << 8)
+            self.count = self.tmr * CYC_LINE        # the MSB's write starts it
+            self.timer_writes += 1
+        self.m[a] = v
+
+    def w16(self, a):
+        return (self.m[a] << 8) | self.m[a + 1]
+
+    def tick(self, cycles):
+        if self.tmr == 0:
+            return
+        self.count -= cycles
+        if self.count <= 0:
+            self.count += self.tmr * CYC_LINE
+            if self.fen_src & 0x20:
+                self.pending = 0x20
+                self.fired += 1
+        self.cpu.firq_line = bool(self.pending and self.init0 & 0x10)
+
+    def call(self, pc, a=0, b=0, x=0, y=0, steps=400000):
+        c = self.cpu
+        c.dp, c.s = 0, STACK_TOP - 2
+        self.m[c.s], self.m[c.s + 1] = DONE >> 8, DONE & 0xFF
+        c.a, c.b, c.x, c.y, c.pc = a, b, x, y, pc
+        c.cc = 0x50                             # (interrupts masked, as TIGER runs)
+        for _ in range(steps):
+            if c.pc == DONE:
+                return c
+            if c.pc == MOD_BASE + S3_SW:
+                self.preempt_pcs.append(self.w16(c.s + 10))
+            before = c.cycles
+            c.step()
+            self.tick(c.cycles - before)
+        raise RuntimeError("did not return from $%04X" % pc)
+
+    def pass_(self):
+        return self.call(self.w16(syms["sc_lpv"]))
+
+
+def asm(bus, at, code):
+    bus.m[at:at + len(code)] = bytes(code)
+
+
+def load(bus):
+    mod = open(os.path.join(BUILD, "sched3.mod"), "rb").read()
+    bus.m[MOD_BASE:MOD_BASE + len(mod)] = mod
+    exp = (mod[9] << 8) | mod[10]
+    bus.call(MOD_BASE + ((mod[exp] << 8) | mod[exp + 1]))
+
+
+def coco3():
+    print(" a Color Computer 3 (the GIME's timer):")
+    bus = Bus(2)
+    load(bus)
+    S = syms["Sched"]
+    hi, lo = S >> 8, S & 0xFF
+    c = bus.call(S, a=6)
+    check("Caps: preemptive, a window a task, a 63-line slice",
+          not (c.cc & 1) and c.a == 3 and c.b == 63, (c.a, c.b))
+    # the tasks' module: $3000-$30FF, a header at its start
+    asm(bus, 0x3000, [0x87, 0xCD, 0x01, 0x00])
+    # A ($3010): X+1 -> $3104 and r0; window $3A; never gives the processor back
+    asm(bus, 0x3010, [0x86, 0x3A, 0xB7, 0xFF, 0xA1,            # lda #$3A; sta $FFA1
+                      0x30, 0x01, 0xBF, 0x31, 0x04,            # leax 1,x; stx $3104
+                      0x9F, 0x00, 0x20, 0xF7])                 # stx <r0; bra
+    # B ($3030): inc $3102; Yield; again
+    asm(bus, 0x3030, [0x7C, 0x31, 0x02, 0x86, 0x01, 0xBD, hi, lo, 0x20, 0xF6])
+    # C ($3050): jsr $4000 (outside the module: some 40 lines there, so slices
+    # end inside it); inc $3106; again
+    asm(bus, 0x3050, [0xBD, 0x40, 0x00, 0x7C, 0x31, 0x06, 0x20, 0xF8])
+    asm(bus, 0x4000, [0x8E, 0x02, 0x58, 0x30, 0x1F, 0x26, 0xFC, 0x39])  # ldx #600; leax -1,x; bne; rts
+    # D ($3070, spawned +$80): 4000 turns of a loop, then $3108 := 1, Exit
+    asm(bus, 0x3070, [0x8E, 0x0F, 0xA0, 0x30, 0x1F, 0x26, 0xFC,
+                      0x86, 0x01, 0xB7, 0x31, 0x08, 0x86, 0x02, 0xBD, hi, lo])
+    asm(bus, 0x30C0, b"A\0B\0C\0D\0")
+    for n, (e, nm, lvl) in enumerate([(0x3010, 0x30C0, 2), (0x3030, 0x30C2, 1),
+                                      (0x3050, 0x30C4, 2), (0x3070, 0x30C6, 0x82)]):
+        c = bus.call(S, a=0, b=lvl, x=e, y=nm)
+        check("Spawn %s: task %d" % ("ABCD"[n], n), not (c.cc & 1) and c.b == n, (c.cc, c.b))
+    c = bus.call(S, a=4)
+    tab, size = c.x, c.a
+    check("List: 6 entries of 49", c.b == 6 and size == 49, (c.b, size))
+    check("A, B, C preemptible, D not (its level without the flag)",
+          [bus.m[tab + i * size + 14] for i in range(4)] == [1, 1, 1, 0]
+          and bus.m[tab + 3 * size + 1] == 2)
+    check("A's module found: $3000-$3100",
+          bus.w16(tab + 10) == 0x3000 and bus.w16(tab + 12) == 0x3100)
+    bus.m[0:32] = bytes(range(32))
+    bus.m[TICKS], bus.m[TICKS + 1] = 0, 100
+    vec = bus.w16(SV_FIRQ + 1)
+    bus.pass_()
+    a1 = bus.w16(0x3104)
+    check("pass 1 returned: A stopped by the timer", a1 > 0 and bus.fired > 0, (a1, bus.fired))
+    check("pass 1: B, C and D ran too",
+          bus.m[0x3102] == 1 and bus.m[0x3106] >= 1 and bus.m[0x3108] == 1,
+          (bus.m[0x3102], bus.m[0x3106], bus.m[0x3108]))
+    check("D (never preempted) ran its 4000 turns in one go and ended",
+          bus.m[tab + 3 * size] == 0)
+    check("C's slice ended inside $4000: looked at again, not stopped there",
+          bus.fired > len(bus.preempt_pcs), (bus.fired, len(bus.preempt_pcs)))
+    check("stopped only in a task's own code ($3000-$30FF)",
+          bus.preempt_pcs and all(0x3000 <= p < 0x3100 for p in bus.preempt_pcs),
+          ["%04X" % p for p in bus.preempt_pcs])
+    check("the program's r0-r15 kept", bytes(bus.m[0:32]) == bytes(range(32)), bytes(bus.m[0:4]).hex())
+    check("the main loop's window back ($39), A's kept ($3A)",
+          bus.m[WIN_TR] == 0x39 and bus.m[tab + 16] == 0x3A, (bus.m[WIN_TR], bus.m[tab + 16]))
+    check("after the pass: the vector, INIT0 and the timer as they were",
+          bus.w16(SV_FIRQ + 1) == vec and bus.init0 == 0xCC and bus.tmr == 0
+          and not bus.fen_src, (hex(bus.w16(SV_FIRQ + 1)), hex(bus.init0), bus.tmr))
+    check("A's r0 is its own (its X)", bus.w16(tab + 17) == a1, (bus.w16(tab + 17), a1))
+    bus.pass_()
+    a2 = bus.w16(0x3104)
+    check("pass 2: A went on where it was (X not started again)", a2 > a1, (a1, a2))
+    check("pass 2: B again", bus.m[0x3102] == 2)
+    check("A counted as preempted", bus.m[tab + 15] >= 2, bus.m[tab + 15])
+    c = bus.call(S, a=5, b=0)
+    bus.pass_()
+    check("Kill A: it runs no more", bus.w16(0x3104) == a2 and bus.m[tab] == 0)
+    c = bus.call(S, a=1)
+    check("Yield from the program: returns", not (c.cc & 1))
+    c = bus.call(S, a=9)
+    check("an unknown function: carry set", c.cc & 1)
+    # a task whose entry is in no module: cooperative only
+    asm(bus, 0x5000, [0x7C, 0x31, 0x0A, 0x39])
+    c = bus.call(S, a=0, b=2, x=0x5000, y=0x30C0)
+    check("an entry in no module: cooperative only",
+          bus.m[tab + c.b * size + 14] == 0, bus.m[tab + c.b * size + 14])
+
+
+def coco2():
+    print(" a Color Computer 2 (no GIME):")
+    bus = Bus(0)
+    load(bus)
+    S = syms["Sched"]
+    c = bus.call(S, a=6)
+    check("Caps: cooperative, no slice", c.a == 0 and c.b == 0, (c.a, c.b))
+    asm(bus, 0x3040, [0x7C, 0x31, 0x02, 0x39])
+    bus.call(S, a=0, b=2, x=0x3040, y=0x30C0)
+    vec = bus.w16(SV_FIRQ + 1)
+    bus.pass_()
+    check("a task runs", bus.m[0x3102] == 1)
+    check("the GIME left alone", bus.timer_writes == 0 and bus.init0 == 0xCC
+          and bus.w16(SV_FIRQ + 1) == vec)
+
+
+def main():
+    coco3()
+    coco2()
+    print("test_sched3: %d failed" % len(fails))
+    sys.exit(1 if fails else 0)
+
+
+if __name__ == "__main__":
+    main()

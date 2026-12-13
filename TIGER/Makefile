@@ -516,6 +516,11 @@ $(BUILD)/scsyms.inc: $(BUILD)/kernal.bin tools/ksyms.py
 $(BUILD)/sched.mod: drivers/sched.asm include/*.inc $(BUILD)/scsyms.inc tools/mkmod.py
 	$(LWASM) $(ASFLAGS) -I drivers --format=raw -o $(BUILD)/sched.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/sched.raw $@
+# the Color Computer 3's Scheduler (the same calls; the GIME timer's FIRQ ends a
+# background task's slice). Built beside sched.mod; tools/test_sched3.py
+$(BUILD)/sched3.mod: drivers/sched3.asm include/*.inc $(BUILD)/scsyms.inc tools/mkmod.py
+	$(LWASM) $(ASFLAGS) -I drivers --format=raw --list=$(BUILD)/sched3.lst -o $(BUILD)/sched3.raw $<
+	$(PYTHON) tools/mkmod.py $(BUILD)/sched3.raw $@
 # (0.725) the Task Manager: the Kernal's tables it reads
 TMSYMS := DRV_AREA cpu_s bv_rd rd_raw da_sv_base app_h dt_h da_h xc_on dv_tab sw_tab SW_ENT SW_DRV ui_desc io_desc fn_desc ft_desc tk_desc vm_desc sn_desc
 $(BUILD)/tmsyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
@@ -578,8 +583,8 @@ $(BUILD)/%.mod: apps/%.asm $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.i
 	$(LWASM) $(APPFLAGS) --format=raw -o $(BUILD)/$*.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/$*.raw $@
 
-tests: $(BUILD)/tiger156.dsk $(BUILD)/tiger.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin $(BUILD)/sched.mod
-	@for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr; do \
+tests: $(BUILD)/tiger156.dsk $(BUILD)/tiger.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin $(BUILD)/sched.mod $(BUILD)/sched3.mod
+	@for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr; do \
 		printf "%s: " $$t; $(PYTHON) tools/$$t.py 2>&1 | tail -1; done
 
 $(BUILD)/test_fdc.bin: tools/test_fdc.asm include/*.inc | $(BUILD)
