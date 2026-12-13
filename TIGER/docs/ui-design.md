@@ -259,6 +259,6 @@ orange. The Color Computer 3's interface may use its palette.
 ## The title's box (0.731)
 
 A title bar's text is drawn in a box: from TH_TITLEL dots after the bar's left edge (16) to
-TH_STRIPW dots short of its right (28, the stripes). It is centred in the box; a title too long
-for it is cut at a whole word (at a letter if one word is too long). The theme sets both.
+TH_STRIPW dots short of its right (28, the stripes). It is centred in the box, or at its left when the theme's TH_TITLEA is 1 (0.732); a title
+too long for it is cut at a whole word (at a letter if one word is too long). The theme sets both.
 

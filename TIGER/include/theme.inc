@@ -28,7 +28,8 @@ TH_BORDER       equ     10              ; a frame's width in pixels
 TH_ACCENT       equ     11              ; the accent (a Color Computer 3
                                         ;   palette slot; 0 on a Color Computer 2 screen)
 TH_SEL          equ     12              ; selection: 0 inverted
-TH_RES          equ     13              ; 13-15 kept for more fields
+TH_TITLEA       equ     13              ; (0.732) the title: 0 centred in its box, 1 at its left
+TH_RES          equ     14              ; 14-15 kept for more fields
 TH_SCR          equ     16              ; (2) TigerDraw's scripts: TD_NS bytes,
                                         ;   script n's offset in the record (0 =
                                         ;   none: the Kernal's own), then the

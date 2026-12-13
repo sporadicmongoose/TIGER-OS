@@ -98,6 +98,15 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.732 (Kernal 0.2.2, TigerWRITE 0.049)
+
+- **The title's alignment is the theme's** (2026-12-13): TH_TITLEA (the record's byte 13), 0 the
+  title centred in its box (TIGER's theme, as before), 1 at the box's left, just after the close
+  box, as the Look Book draws it (`titlealign: left` in tools/mktheme.py). Either way a long title
+  is cut at a whole word before the stripes.
+- **Device icons** (mouse, keyboard, joystick, serial, clock, screen, network) and **mock-ups** of
+  the File Selector's list view and its 3K version (docs/look).
+
 ## 0.731 (Kernal 0.2.1, TigerWRITE 0.049)
 
 - **The title's box** (2026-12-13): a title bar's text is centred between 16 dots from the bar's

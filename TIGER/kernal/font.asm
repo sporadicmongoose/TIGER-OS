@@ -161,20 +161,19 @@ tb_df           pshs    a
                 clra
                 addd    <r3
                 std     <r11            ; the box's left
-                puls    b
-                clra
-                pshs    d
-                ldd     <r4
-                subd    ,s++
-                subd    <r11            ; its width
+                ldd     <r4             ; its width
+                subd    <r11
+                subb    ,s+
+                sbca    #0
                 bpl     tb_bw
-                ldd     #0
+                clra
+                clrb
 tb_bw           pshs    d               ; ,s: the width so far; 2,s the box's
                 clr     <currentMode
                 ldd     #0
                 pshs    d
                 ldx     <r0
-                ldy     #0              ; the last space that fits
+                tfr     d,y             ; the last space that fits (none)
 tb_w            lda     ,x
                 beq     tb_fit
                 cmpa    #' '
@@ -192,11 +191,15 @@ tb_ch           leax    1,x
                 std     ,s
                 bra     tb_w
 tb_cut          leax    -1,x            ; too wide: cut at the last whole
-                cmpy    #0              ;   word (else at a letter), the
+                leay    ,y              ;   word (else at a letter), the
                 beq     tb_go           ;   text from the box's left
                 tfr     y,x
                 bra     tb_go
-tb_fit          ldd     2,s             ; it fits: in the box's middle
+tb_fit          ldy     thmPtr          ; it fits: at the box's left if the
+                beq     tb_mid          ;   theme says so (TH_TITLEA, 0.732),
+                tst     TH_TITLEA,y     ;   else in its middle
+                bne     tb_go
+tb_mid          ldd     2,s
                 subd    ,s
                 lsra
                 rorb
@@ -218,10 +221,9 @@ tb_d            ldx     <r0
                 bra     tb_d
 tb_x            leas    2,s
                 clr     <currentMode
-                puls    d
+                puls    d,x
                 std     <r3
-                puls    d
-                std     <r4
+                stx     <r4
                 rts
 
 ;----------------------------------------------------------------------
