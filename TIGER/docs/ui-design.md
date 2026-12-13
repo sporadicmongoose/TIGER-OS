@@ -247,3 +247,18 @@ OS-9 files keep `os9file`, `os9prog` and `os9mod`, chosen by their module kind a
 4. The deskTop window, the drive labels and the accessories.
 5. The old look's leftover pieces (the Classic drawing code, dog-ears, old button art) are removed once every element, the icons included, is in the new style (2026-11-08).
 6. Test on the 360K disk with the MOOH, then commit, the change log, and disks.
+
+## Colour on the Color Computer 2 (2026-12-13)
+
+On the Color Computer 2 (and the Dragon) the interface is drawn in black and white; artifact colour
+is for programs' own content. Menus, windows, title bars, icons and dialog boxes stay black and
+white whatever the start-up box's answer; a program may draw in artifact colour inside its own
+window, using TigerDraw's TDF_ORA/TDF_ORB flags or the Kernal's ArtPhase to know which dots show
+orange. The Color Computer 3's interface may use its palette.
+
+## The title's box (0.731)
+
+A title bar's text is drawn in a box: from TH_TITLEL dots after the bar's left edge (16) to
+TH_STRIPW dots short of its right (28, the stripes). It is centred in the box; a title too long
+for it is cut at a whole word (at a letter if one word is too long). The theme sets both.
+

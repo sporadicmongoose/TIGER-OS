@@ -30,8 +30,8 @@ THEMES = {
 
 
 def record(t):
-    hdr = bytes([TH_VERSION, t["swin"], t["sbtn"], t["spart"], t["desk"], 0,
-                 0, t["focus"], t["barh"], t["itemh"], t["border"], t["accent"],
+    hdr = bytes([TH_VERSION, t["swin"], t["sbtn"], t["spart"], t["desk"], t.get("titlel", 16),
+                 t.get("stripw", 28), t["focus"], t["barh"], t["itemh"], t["border"], t["accent"],
                  t["sel"], 0, 0, 0])
     ss = mkroundbox.scripts(t["focus"], t["grey"], t["radius"])
     tab, body, o = [0] * TD_NS, b"", 16 + TD_NS

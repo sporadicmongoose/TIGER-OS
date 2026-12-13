@@ -19,8 +19,8 @@ TH_SBTN         equ     2               ; shadow under buttons (0/1)
 TH_SPART        equ     3               ; shadow under small parts: close box,
                                         ;   lists, thumbs, small buttons (0/1)
 TH_DESK         equ     4               ; the desk's pattern ($FF: Display's)
-TH_TITLE        equ     5               ; (0.714: retired, free: the title bar is a script)
-TH_DIM          equ     6               ; (0.714: retired, free: the grey script)
+TH_TITLEL       equ     5               ; (0.731) the title's text: its box's left edge, from the bar's
+TH_STRIPW       equ     6               ; (0.731) and the dots kept at the bar's right (the stripes)
 TH_FOCUS        equ     7               ; the focus outline's line ($AA: dotted)
 TH_BARH         equ     8               ; a title bar's height in rows
 TH_ITEMH        equ     9               ; a menu item's height in rows

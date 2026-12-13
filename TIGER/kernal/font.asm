@@ -139,7 +139,8 @@ ps_done         rts
 ;----------------------------------------------------------------------
 ;----------------------------------------------------------------------
 ; TitleBar (TIGER; TIGER's UI since 0.525, docs/ui-design.md): a window's
-; title bar: solid black, the title reversed in its middle. r0 = the title
+; title bar: solid black, the title reversed in the middle of its box (0.731:
+; clear of the stripes, cut at a whole word if too long). r0 = the title
 ; (zero-terminated), r2L/r2H = the bar's rows, r3/r4 = its columns (kept).
 ; The baseline is r2H - 2. The close box is the window's own.
 ;----------------------------------------------------------------------
@@ -150,32 +151,72 @@ k_TitleBar      lda     #1              ; the bar
                 pshs    d
                 ldd     <r3
                 pshs    d
-                clr     <currentMode    ; the title's width
-                ldx     <r0
+                ldb     #16             ; (0.731) the title's box: from the
+                lda     #28             ;   theme's TH_TITLEL to TH_STRIPW
+                ldx     thmPtr          ;   short of the bar's right (the
+                beq     tb_df           ;   stripes); the text never
+                ldb     TH_TITLEL,x     ;   reaches them
+                lda     TH_STRIPW,x
+tb_df           pshs    a
+                clra
+                addd    <r3
+                std     <r11            ; the box's left
+                puls    b
+                clra
+                pshs    d
+                ldd     <r4
+                subd    ,s++
+                subd    <r11            ; its width
+                bpl     tb_bw
+                ldd     #0
+tb_bw           pshs    d               ; ,s: the width so far; 2,s the box's
+                clr     <currentMode
                 ldd     #0
                 pshs    d
-tb_w            lda     ,x+
-                beq     tb_c
-                pshs    x
+                ldx     <r0
+                ldy     #0              ; the last space that fits
+tb_w            lda     ,x
+                beq     tb_fit
+                cmpa    #' '
+                bne     tb_ch
+                tfr     x,y
+tb_ch           leax    1,x
+                pshs    x,y
                 jsr     k_GetCharWidth
-                puls    x
+                puls    x,y
                 tfr     a,b
                 clra
                 addd    ,s
+                cmpd    2,s
+                bhi     tb_cut
                 std     ,s
                 bra     tb_w
-tb_c            ldd     2,s             ; x = the middle less half the width
-                addd    <r4
-                subd    ,s++
+tb_cut          leax    -1,x            ; too wide: cut at the last whole
+                cmpy    #0              ;   word (else at a letter), the
+                beq     tb_go           ;   text from the box's left
+                tfr     y,x
+                bra     tb_go
+tb_fit          ldd     2,s             ; it fits: in the box's middle
+                subd    ,s
                 lsra
                 rorb
+                addd    <r11
                 std     <r11
+tb_go           leas    4,s
+                pshs    x               ; where the text ends
                 lda     <r2H
                 suba    #2
                 sta     <r1H
                 lda     #SET_REVERSE
                 sta     <currentMode
-                jsr     k_PutString
+tb_d            ldx     <r0
+                cmpx    ,s
+                beq     tb_x
+                lda     ,x+
+                stx     <r0
+                jsr     k_PutChar
+                bra     tb_d
+tb_x            leas    2,s
                 clr     <currentMode
                 puls    d
                 std     <r3

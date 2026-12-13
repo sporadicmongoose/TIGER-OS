@@ -98,6 +98,15 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.731 (Kernal 0.2.1, TigerWRITE 0.049)
+
+- **The title's box** (2026-12-13): a title bar's text is centred between 16 dots from the bar's
+  left and 28 dots from its right, and never reaches the stripes; a long title is cut at a whole
+  word. The theme sets both edges (TH_TITLEL, TH_STRIPW, the record's bytes 5 and 6).
+- **The title bar's stripes** (theme script 3) are the Look Book's white ones on every screen.
+- **On the Color Computer 2 the interface stays black and white**; artifact colour is for
+  programs' own content (docs/ui-design.md).
+
 ## 0.730 (Kernal 0.2.0, TigerWRITE 0.049)
 
 - **The screen's flags for themes** (2026-12-12): TigerDraw sets bits 5-7 of a script's flags to
