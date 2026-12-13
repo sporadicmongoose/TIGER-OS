@@ -33,36 +33,102 @@ def places(c, x0, y0, x1, y1, items, sel):
         yy += 13
 
 
-def file_selector():
+SMALL = {      # 8 x 8 small icons for the list view (2026-12-12)
+    "folder":  ["........", "###.....", "#..####.", "#......#", "#......#", "#......#", "########", "........"],
+    "doc":     [".#####..", ".#...##.", ".#....#.", ".#.##.#.", ".#....#.", ".#.##.#.", ".######.", "........"],
+    "picture": ["########", "#......#", "#....#.#", "#.#....#", "##.#..##", "#...###.", "########", "........"],
+    "music":   ["...####.", "...#..#.", "...#..#.", "...#..#.", ".###.##.", "####.##.", ".##.....", "........"],
+    "archive": [".######.", ".#.#..#.", ".##...#.", ".#.#..#.", ".##...#.", ".#.##.#.", ".######.", "........"],
+    "diskimg": ["#######.", "#.#..#.#", "#.####.#", "#......#", "#.####.#", "#.#..#.#", "########", "........"],
+    "unknown": [".#####..", ".#..###.", ".#.#..#.", ".#...##.", ".#..#.#.", ".#....#.", ".######.", "........"],
+}
+SMALL["Letter"] = SMALL["doc"]
+
+FILES = [("folder", "Letters", "", "12 Dec 26", False), ("Letter", "Grocery", "1K", "12 Dec 26", True),
+         ("Letter", "Budget", "3K", "10 Dec 26", False), ("unknown", "README", "2K", "2 Dec 26", False),
+         ("picture", "Parrot", "6K", "28 Nov 26", False), ("music", "BACH.SNG", "4K", "21 Nov 26", False),
+         ("archive", "Backup", "84K", "14 Nov 26", False), ("diskimg", "Games.dsk", "156K", "9 Nov 26", False),
+         ("Letter", "Recipes", "2K", "1 Nov 26", False), ("picture", "Tora", "5K", "30 Oct 26", False)]
+
+
+def fit_path(c, path, maxw, f=None):
+    """a path cut from the left, keeping its last folders: "../alex/Documents" """
+    parts = path.split("/")
+    t = path
+    while (c.tw(t, f) if f else c.tw(t)) > maxw and len(parts) > 1:
+        parts = parts[1:]
+        t = "../" + "/".join(parts)
+    return t
+
+
+def view_toggle(c, x, y, view):
+    """grid / list: two 9 x 9 buttons, the view shown reversed"""
+    for k, v in enumerate(("grid", "list")):
+        bx = x + k * 11
+        on = v == view
+        c.rr(bx, y, bx + 9, y + 9, 2, fill=1 if on else 0, line=1)
+        ink = 0 if on else 1
+        if v == "grid":
+            for gx in (bx + 2, bx + 6):
+                for gy in (y + 2, y + 6):
+                    c.fill(gx, gy, gx + 1, gy + 1, ink)
+        else:
+            for gy in (y + 2, y + 4, y + 6):
+                c.px(bx + 2, gy, ink); c.h(bx + 4, bx + 7, gy, ink)
+
+
+def file_list(c, x0, y0, x1, y1, files, cols=True):
+    """the list view: a small icon, Name, Size, Date; the header row in bold over a grey bar"""
+    hx = [x0 + 13, x1 - 72, x1 - 46] if cols else [x0 + 13]
+    c.fill(x0, y0, x1, y0 + 10, HALF)
+    for x, t in zip(hx, ("Name", "Size", "Date")):
+        tw = c.tw(t, bold=True)
+        c.fill(x - 1, y0 + 1, x + tw, y0 + 9, 0)
+        c.text(x, y0 + 8, t, bold=True)
+    c.h(x0, x1, y0 + 10)
+    yy = y0 + 20
+    for k, name, size, date, sel in files:
+        if yy > y1 - 1: break
+        if sel: c.fill(x0, yy - 8, x1, yy + 2, 1)
+        ink = 0 if sel else 1
+        c.art(x0 + 2, yy - 7, SMALL.get(k, SMALL["doc"]), v=ink)
+        c.text(x0 + 13, yy, fit(c, name, (hx[1] - hx[0] - 4) if cols else (x1 - x0 - 16)), v=ink)
+        if cols:
+            c.text(hx[1] + 18 - c.tw(size), yy, size, v=ink)
+            c.text(hx[2], yy, date, v=ink, f=F4)
+        yy += 11
+
+
+def file_selector(view="grid"):
     c = C(W, H)
     c.fill(0, 13, W - 1, H - 1, DESK)
     menubar(c, ["file", "edit", "options", "page", "font", "style", "help"], "Sat 3:42")
     x0, y0, x1, y1 = 3, 16, 251, 188
     ins = box(c, x0, y0, x1, y1, "Open")
-    # the device and path line
+    # the device and path line, then the grid / list toggle
     y = y0 + 13
     popup(c, x0 + 4, y + 9, x0 + 70, "HD0:")
     c.rr(x0 + 74, y + 1, x0 + 82, y + 9, 2, fill=0, line=1)            # back
     c.h(x0 + 76, x0 + 80, y + 5); c.px(x0 + 77, y + 4); c.px(x0 + 77, y + 6); c.px(x0 + 78, y + 3); c.px(x0 + 78, y + 7)
-    path = "TIGER OS/USER/alex/Documents"
-    c.rr(x0 + 86, y + 1, x1 - 4, y + 11, 2, fill=0, line=1)
-    c.text(x0 + 90, y + 8, path)
+    c.rr(x0 + 86, y + 1, x1 - 28, y + 11, 2, fill=0, line=1)
+    c.text(x0 + 90, y + 8, fit_path(c, "TIGER OS/USER/alex/Documents", x1 - 28 - x0 - 94))
+    view_toggle(c, x1 - 25, y + 1, view)
     c.h(x0 + 1, x1 - 1, y + 14)
     # places, then the files
     fy = y1 - 32
     px1 = x0 + 62
     places(c, x0 + 1, y + 15, px1, fy - 1,
            ["Home", "Documents", "Pictures", "Downloads", None, "Computer"], "Documents")
-    files = [("folder", "Letters", False), ("Letter", "Grocery", True), ("Letter", "Budget", False),
-             ("unknown", "README", False), ("picture", "Parrot", False), ("music", "BACH.SNG", False),
-             ("archive", "Backup", False), ("diskimg", "Games.dsk", False)]
     gx0, gx1 = px1 + 1, x1 - 10
-    cw = (gx1 - gx0) // 4
-    for i, (k, name, sel) in enumerate(files):
-        cx = gx0 + cw // 2 + (i % 4) * cw
-        iy = y + 18 + (i // 4) * 33
-        c.blit(cx - 12, iy, ic(k) if k in DI else I1["Games"] if k == "folder" else I1[k])
-        pill_label(c, cx, iy + 29, fit(c, name, cw), sel)
+    if view == "grid":
+        cw = (gx1 - gx0) // 4
+        for i, (k, name, _, _, sel) in enumerate(FILES[:8]):
+            cx = gx0 + cw // 2 + (i % 4) * cw
+            iy = y + 18 + (i // 4) * 33
+            c.blit(cx - 12, iy, ic(k) if k in DI else I1["Games"] if k == "folder" else I1[k])
+            pill_label(c, cx, iy + 29, fit(c, name, cw), sel)
+    else:
+        file_list(c, gx0, y + 15, gx1, fy - 1, FILES)
     vscroll(c, x1 - 9, y + 15, fy - 1, y + 20, y + 44)
     # the name and the buttons
     c.h(x0 + 1, x1 - 1, fy)
@@ -73,6 +139,32 @@ def file_selector():
     button(c, x1 - 98, y1 - 15, 44, "Cancel")
     button(c, x1 - 50, y1 - 15, 44, "Open", default=True)
     return c
+
+
+def file_selector_3k():
+    """(2026-12-12) the fallback for a 64K with no swap file: no places column,
+    the list view only, the device pop-up holding the places too; within 3K"""
+    c = C(W, H)
+    c.fill(0, 13, W - 1, H - 1, DESK)
+    menubar(c, ["file", "edit", "options", "page", "font", "style", "help"], "Sat 3:42")
+    x0, y0, x1, y1 = 34, 30, 217, 152
+    box(c, x0, y0, x1, y1, "Open")
+    y = y0 + 13
+    popup(c, x0 + 4, y + 9, x0 + 70, "Documents")
+    c.rr(x0 + 74, y + 1, x0 + 82, y + 9, 2, fill=0, line=1)
+    c.h(x0 + 76, x0 + 80, y + 5); c.px(x0 + 77, y + 4); c.px(x0 + 77, y + 6); c.px(x0 + 78, y + 3); c.px(x0 + 78, y + 7)
+    c.text(x0 + 86, y + 8, fit_path(c, "HD0:/TIGER OS/USER/alex", x1 - x0 - 90))
+    c.h(x0 + 1, x1 - 1, y + 14)
+    fy = y1 - 32
+    file_list(c, x0 + 1, y + 15, x1 - 10, fy - 1, FILES, cols=True)
+    vscroll(c, x1 - 9, y + 15, fy - 1, y + 20, y + 40)
+    c.h(x0 + 1, x1 - 1, fy)
+    c.text(x0 + 6, fy + 12, "Name")
+    field(c, x0 + 34, fy + 12, x1 - 6, "Grocery", caret=True)
+    button(c, x1 - 98, y1 - 15, 44, "Cancel")
+    button(c, x1 - 50, y1 - 15, 44, "Open", default=True)
+    cols = (x1 + 2) // 8 - x0 // 8 + 1
+    return c, cols * (y1 + 2 - y0 + 1)
 
 
 def computer():
@@ -144,6 +236,10 @@ def alert(kind, title, lines, buttons):
 if __name__ == "__main__":
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "docs", "look")
     file_selector().save(os.path.join(out, "tiger-fileselector.png"))
+    file_selector("list").save(os.path.join(out, "tiger-fileselector-list.png"))
+    c3, n3 = file_selector_3k()
+    c3.save(os.path.join(out, "tiger-fileselector-3k.png"))
+    print("3K File Selector:", n3, "bytes")
     computer().save(os.path.join(out, "tiger-computer.png"))
     alert("question", "Delete", ["Delete \"Grocery\"?", "It goes to the Trash; you", "can take it back from there."],
           [("Cancel", False), ("Delete", True)]).save(os.path.join(out, "tiger-alert-question.png"))
