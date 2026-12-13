@@ -43,26 +43,30 @@ def focus_script(line=0xAA):
     return bytes([TD_FRAME, c(L, -2), c(T, -2), c(R, 2), c(B, 2), line, 0])
 
 
-def stripe_rows(w_bytes=3, h=9, period=5, black=2):
-    """the title bar's tiger stripes: diagonal bands, black where
-    (x + y) mod period < black, as w_bytes x h bytes for TD_BITMAP"""
+def stripe_rows(w_bytes=3, h=9):
+    """the title bar's tiger stripes in black and white, as the Look Book
+    draws them (art/look_mock.py stripes): white stripes on the black bar,
+    slanting down to the right one dot a row, every 6 dots, 2 and 3 dots
+    wide in turn. Drawn over the area inverted to white, so a set bit
+    (black) is everything that is not a stripe."""
     out = b""
     for y in range(h):
         for bx in range(w_bytes):
             v = 0
             for i in range(8):
-                if (bx * 8 + i + y) % period < black:
+                if (bx * 8 + i - y) % 12 not in (0, 1, 6, 7, 8):
                     v |= 0x80 >> i
             out += bytes([v])
     return out
 
 
 def title_script():
-    """(2026-12-12; the Look Book, revision 3) script 3, the title
-    bar. Its box is the bar itself (11 rows): filled black; a 9 x 9 white
-    close box with a dash at its left; tiger stripes at its right end (the
-    area inverted to white, then the stripes drawn black over it). The title's
-    text is drawn after it by the UI Library."""
+    """(2026-12-12) script 3, the title bar. Its box is the bar itself
+    (11 rows): filled black; a 9 x 9 white close box with a dash at its
+    left; the Look Book's white tiger stripes at its right end, on every
+    screen (the coloured stripes are for the Color Computer 3's own themes).
+    The UI Library keeps the title's text out of the stripes' 28 dots
+    (theme field TH_STRIPW)."""
     s = bytes([NEWPATTERN, 1]) + rects([(c(L, 0), c(T, 0), c(R, 0), c(B, 0))])
     s += bytes([TD_BOX, c(L, 3), c(T, 1), c(L, 11), c(T, 9), 2, 0, 0])        # close box
     s += rects([(c(L, 5), c(T, 5), c(L, 9), c(T, 5))])                         # its dash
