@@ -8,8 +8,10 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from look_users import *          # noqa: F401,F403 (the revision 3 parts)
 import look_defaults as LD         # noqa: E402
+import look_devices as LV          # noqa: E402
 
 DI = {k: one_bit(f()) for k, f in LD.DEFAULTS.items()}       # the default icons, one bit
+DI.update({k: one_bit(f()) for k, f in LV.DEVICES.items()})  # (2026-12-12) the device icons
 
 
 def ic(name):
@@ -98,8 +100,8 @@ def computer():
         item(x0 + 4 + cw // 2 + i * cw, y + 4, I1[k], n, d, n == "TIGER OS")
     y += 56
     section(y, "Other devices")
-    others = [(I1["Printer"], "Printer", "P0:"), (ic("inpdrv"), "Mouse", "MS0:"), (ic("prndrv"), "Serial", "S0:"),
-              (I1["Music"], "Sound", "SND0:"), (I1["Settings"], "Clock", "CLK0:")]
+    others = [(I1["Printer"], "Printer", "P0:"), (ic("mouse"), "Mouse", "MS0:"), (ic("serial"), "Serial", "S0:"),
+              (I1["Music"], "Sound", "SND0:"), (ic("clock"), "Clock", "CLK0:")]
     for i, (icon, n, d) in enumerate(others):
         item(x0 + 4 + cw // 2 + i * cw, y + 4, icon, n, d)
     c.h(x0, x1, fy)
