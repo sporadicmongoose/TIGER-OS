@@ -62,19 +62,19 @@ def stripe_rows(w_bytes=3, h=9):
 
 
 def stripe_orange_rows(lit_col, w_bytes=3, h=9):
-    """(2026-12-12) the Look Book's slanted stripes in red/orange for artifact
-    colour, drawn at the double dot width colour needs: each stripe is two
-    colour pixels wide (lit, dark, lit: "1010" on the orange phase lit_col,
-    0 even columns, 1 odd), black between, and moves one colour pixel (2 dots)
-    a row, down to the right, so every row is the same phase and the line
-    stays orange. A set bit is a lit dot."""
+    """(2026-12-12) the Look Book's stripes exactly (stripe_rows: down to the
+    right one dot a row, every 6 dots, 2 and 3 dots wide in turn), in
+    red/orange for artifact colour: inside each stripe only the dots on the
+    orange phase lit_col (0 even columns, 1 odd) are lit, the rest black, so
+    every row of a stripe is an orange colour pixel and the 45-degree slant
+    is kept. A set bit is a lit dot."""
     out = b""
     for y in range(h):
         for bx in range(w_bytes):
             v = 0
             for i in range(8):
                 x = bx * 8 + i
-                if (x - 2 * y) % 8 in (lit_col, lit_col + 2):
+                if (x - y) % 12 in (0, 1, 6, 7, 8) and x % 2 == lit_col:
                     v |= 0x80 >> i
             out += bytes([v])
     return out
