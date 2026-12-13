@@ -261,7 +261,48 @@ pt_c            tst     xc_on           ; the disk cache in extended RAM
                 ldd     #14
                 lbsr    puts
                 lbsr    t_run
-pt_x            rts
+pt_x            lda     #4              ; (0.733) the Scheduler's tasks
+                jsr     Sched
+                bcs     pt_y
+                stx     tt,pcr
+                stb     tn,pcr
+                sta     tsz,pcr
+                clr     tg,pcr          ; (the group's head: with the first)
+pt_t            ldx     tt,pcr
+                lda     ,x              ; TR_STATE: 0 free
+                beq     pt_tn
+                tst     tg,pcr
+                bne     pt_th
+                inc     tg,pcr
+                lbsr    nl
+                lbsr    nl
+                leax    g_task,pcr
+                ldd     #6
+                lbsr    puts
+pt_th           lbsr    nl
+                ldx     tt,pcr
+                ldx     2,x             ; TR_NAME
+                ldd     #14
+                lbsr    puts
+                ldx     tt,pcr
+                lda     ,x
+                leax    s_run,pcr       ; 1 ready: Running; 2 Asleep
+                cmpa    #1
+                beq     pt_ts
+                leax    s_slp,pcr
+pt_ts           ldd     #120
+                lbsr    puts
+pt_tn           ldx     tt,pcr
+                ldb     tsz,pcr
+                abx
+                stx     tt,pcr
+                dec     tn,pcr
+                bne     pt_t
+pt_y            rts
+tt              fdb     0
+tn              fcb     0
+tsz             fcb     0
+tg              fcb     0
 t_run           leax    s_run,pcr
                 ldd     #120
                 lbra    puts
@@ -1320,6 +1361,8 @@ h_vol           fcn     "Volume"
 h_kind          fcn     "Kind"
 g_prog          fcn     "Programs"
 g_sys           fcn     "TIGER"
+g_task          fcn     "Background tasks"
+s_slp           fcn     "Asleep"
 s_run           fcn     "Running"
 s_res           fcn     "Resident"
 s_load          fcn     "Loaded"

@@ -89,3 +89,6 @@ ARun
 # (0.713) TigerDraw (kernal/uidraw.asm, docs/tigerdraw.md): A = a script, B = its
 # flags, r2-r4 = the box
 TigerDraw
+# (0.733) the Scheduler (drivers/sched.asm; docs/TIGER-Design-Document.md): A = a
+# function (0 Spawn, 1 Yield, 2 Exit, 3 Sleep, 4 List, 5 Kill), the rest as it says
+Sched

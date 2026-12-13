@@ -1094,3 +1094,26 @@ The aim: a crashing program never takes the system with it, as under OS-9.
 - Tools: LWTOOLS, ToolShed, MAME (imgtool), XRoar.
 - Color Computer Archive: manuals and disk images.
 
+## The scheduler (0.733)
+
+The scheduler is a module ("Scheduler") the Kernal loads at every start-up, after the I/O
+Manager (kernal/disk.asm dv_start, ld_res), into pages of its own at the pool's top. The Kernal
+keeps only two vectors and one call, so each machine can have a scheduler of its own without a
+change to the Kernal: the Color Computer 2's and the Dragon's is cooperative
+(drivers/sched.asm); the Color Computer 3's may give each task a memory map of its own, or switch
+tasks on the timer, with the same calls. Without the module, Sched returns carry set and no task
+runs (a launch disk, a rescue disk).
+
+- **sc_vec**: Sched's functions. **sc_lpv**: the main loop's pass over the tasks, once a pass.
+- **Sched** (TIGER's jump table), A = the function: 0 Spawn (X the entry, Y the name, B the
+  level: B = the task's number), 1 Yield, 2 Exit, 3 Sleep (B ticks), 4 List (X the table, B its
+  entries, A an entry's size), 5 Kill (B a task's number). Yield, Exit and Sleep from the
+  program return at once. A task that returns from its entry ends.
+- **A task's entry**, the part every scheduler shares (the Task Manager reads it): TR_STATE (0
+  free, 1 ready, 2 asleep), TR_LEVEL (0 system, 1 manager, 2 program), TR_NAME, TR_CPU (ticks
+  run). The rest of an entry is the scheduler's own.
+- **The Color Computer 2's**: 4 tasks, 96-byte stacks; a task runs until it gives the processor
+  back; the program's r0-r15 are saved and put back around each pass (a task's own are not kept
+  across a Yield); tasks do not run inside a task's own dialog box. Its time counts as busy in
+  the Task Manager's CPU graph. tools/test_sched.py tests it.
+

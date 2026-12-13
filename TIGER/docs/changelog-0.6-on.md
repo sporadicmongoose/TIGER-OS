@@ -98,6 +98,16 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.733 (Kernal 0.2.3, TigerWRITE 0.049)
+
+- **The scheduler** (2026-12-13): background tasks beside the program, in a module of their own
+  ("Scheduler") that the Kernal loads at start-up, so the Color Computer 3 can have its own
+  with the same calls. The Color Computer 2's is cooperative: a task runs until it yields,
+  sleeps or ends; the main loop runs every ready task once a pass. TIGER's new call Sched
+  starts, lists and ends tasks (docs/TIGER-Design-Document.md, "The scheduler").
+- **The Task Manager** lists the background tasks (Running or Asleep) under Tasks.
+- The Kernal loads its manager modules (the I/O Manager, the Scheduler) through one routine.
+
 ## 0.732 (Kernal 0.2.2, TigerWRITE 0.049)
 
 - **The title's alignment is the theme's** (2026-12-13): TH_TITLEA (the record's byte 13), 0 the

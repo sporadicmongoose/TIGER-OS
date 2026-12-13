@@ -485,7 +485,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             if bd and all(nm != bd[0] for nm, f in system):   # their own
                 system.append((bd[0], bytes(bd[1])))
         drvs = ("Video", "Disk Cache", "VM Manager", "Drivers", "DriveWire", "Becker", "IDE",
-                "SDC", "MOOH SD", "Swap Windows", "Start-up", "Floppy Format", "I/O Manager") + BOOT_DRIVERS   # (0.675: the Kernal's parts
+                "SDC", "MOOH SD", "Swap Windows", "Start-up", "Floppy Format", "I/O Manager", "Scheduler") + BOOT_DRIVERS   # (0.675: the Kernal's parts
         # it reads at start-up: its drivers and modules, 2026-11-21)
         sub = {"Fonts": [], "Libraries": [], "Drivers": []}
         rest = []

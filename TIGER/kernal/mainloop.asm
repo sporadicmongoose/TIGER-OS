@@ -68,6 +68,7 @@ ml_key          lbsr    mn_fault        ; pointer left a submenu?
                 bsr     ml_call
 ml_proc         lbsr    k_ExecuteProcesses
                 lbsr    sl_run          ; sleepers whose time is up
+                jsr     [sc_lpv]        ; (0.733) the Scheduler's tasks
                 lbsr    pr_tick         ; blink the text prompt
                 tst     tmReq           ; (0.729) SHIFT+CLEAR+BREAK once: the
                 beq     ml_am           ;   Task Manager, now the main loop

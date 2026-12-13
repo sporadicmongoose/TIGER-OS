@@ -59,9 +59,7 @@ GEOS_JT_END     equ     *
 ; Calls not written yet: return with carry set and an error code in X
 ; (GEOS reports disk errors in X; $0D = UNKNOWN_ERROR is not standard,
 ; so use $FF here) so callers fail safely instead of crashing.
-k_unimpl        ldx     #$00FF
-                orcc    #CC_C
-                rts
+                                        ; (k_unimpl: disk.asm, 0.733)
 
 ;----------------------------------------------------------------------
 ; Start-up

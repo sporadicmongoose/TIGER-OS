@@ -65,34 +65,13 @@ dv_base         ldx     #dv_tab
 ; puts its patches over the Kernal's busiest loops (tools/mk6309.py); it
 ; looks at the kinds itself, so it is run on every start-up
 dv_start        ldx     #im_desc        ; (0.726) the I/O Manager first: the
-                stx     mdl_d           ;   block layer (drivers/iomgr.asm),
-                lbsr    md_load         ;   copied to pages of its own at the
-                bcs     dvs_d           ;   pool's top (as the drivers'), its
-                ldd     la_hdr+M_SIZE   ;   load pages given back, started
-                addd    #255            ;   (it sets bk_vec)
-                tfr     a,b
-                lbsr    mm_newtop
-                bcs     dvs_f
-                lda     mm_start
-                clrb
-                std     im_new
-                tfr     d,u
-                ldx     mdl_base
-                ldy     la_hdr+M_SIZE
-dvs_c           lda     ,x+
-                sta     ,u+
-                leay    -1,y
-                bne     dvs_c
-                ldd     im_desc+MD_VEC
-                subd    mdl_base
-                addd    im_new
-                std     im_new
-                ldx     #im_desc
-                lbsr    md_free
-                jsr     [im_new]
-                bra     dvs_d
-dvs_f           ldx     #im_desc
-                lbsr    md_free
+                bsr     ld_res          ;   block layer (drivers/iomgr.asm;
+                bcs     dvs_s           ;   it sets bk_vec)
+                jsr     ,x
+dvs_s           ldx     #sc_desc        ; (0.733) the Scheduler (drivers/
+                bsr     ld_res          ;   sched.asm, a machine's own: it
+                bcs     dvs_d           ;   sets sc_vec and sc_lpv)
+                jsr     ,x
 dvs_d           ldx     #dl_desc
                 stx     mdl_d
                 lbsr    md_load
@@ -101,6 +80,41 @@ dvs_d           ldx     #dl_desc
                 ldx     #dl_desc
                 lbra    md_free
 dvs_x           rts
+; ld_res: X = a manager module's descriptor: loaded, copied to pages of its
+; own at the pool's top (as the drivers'), its load pages given back.
+; X = its start, moved with it; carry set: not loaded (none, or no room).
+ld_res          stx     mdl_d
+                pshs    x
+                lbsr    md_load
+                bcs     ldr_x
+                ldd     la_hdr+M_SIZE
+                addd    #255
+                tfr     a,b
+                lbsr    mm_newtop
+                bcs     ldr_f
+                lda     mm_start
+                clrb
+                tfr     d,u
+                pshs    u
+                ldx     mdl_base
+                ldy     la_hdr+M_SIZE
+ldr_c           lda     ,x+
+                sta     ,u+
+                leay    -1,y
+                bne     ldr_c
+                ldx     2,s
+                ldd     MD_VEC,x
+                subd    mdl_base
+                addd    ,s++
+                pshs    d
+                lbsr    md_free
+                puls    x
+                andcc   #~CC_C
+                puls    d,pc
+ldr_f           ldx     ,s
+                lbsr    md_free
+                orcc    #CC_C
+ldr_x           puls    x,pc
 dl_desc         fcb     $FF,1
                 fdb     s_dlmod
                 fdb     0
@@ -109,7 +123,20 @@ im_desc         fcb     $FF,1
                 fdb     s_immod
                 fdb     0
 s_immod         fcn     "I/O Manager"
-im_new          fdb     0
+sc_desc         fcb     $FF,1
+                fdb     s_scmod
+                fdb     0
+s_scmod         fcn     "Scheduler"
+; (0.733) the scheduler's two vectors: Sched's functions (none: carry set,
+; X = $FF) and the main loop's pass over the tasks (none: returns); set by
+; the Scheduler module (drivers/sched.asm)
+sc_vec          fdb     k_unimpl
+sc_lpv          fdb     sc_rts
+k_Sched         jmp     [sc_vec]
+; (moved from the low part, 0.733) calls not written yet: carry set, X = $FF
+k_unimpl        ldx     #$00FF
+                orcc    #CC_C
+sc_rts          rts
 dv_tab          fdb     DRV_AREA,DRV_AREA,DRV_AREA,DRV_AREA
 dv_jmp          fdb     0
 dk_live         fcb     0               ; a driver waiting for a sector with
