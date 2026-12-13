@@ -478,7 +478,7 @@ part.
   and returned into task 1 at the dispatcher's address: a crash. Since 0.706; seen when 0.046's
   bigger files moved the test disk's layout and so the timing (VM Test's A-program step on a
   MOOH). The handler now treats that one address as task 0.
-- Source on GitHub (sporaticmongoose/TIGER-OS), team rules in docs/CONTRIBUTING.md.
+- Source on GitHub (sporadicmongoose/TIGER-OS), team rules in docs/CONTRIBUTING.md.
 
 ## 0.710 (Kernal 0.993, TigerWRITE 0.045)
 
