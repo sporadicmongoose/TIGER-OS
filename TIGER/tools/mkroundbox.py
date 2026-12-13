@@ -62,21 +62,19 @@ def stripe_rows(w_bytes=3, h=9):
 
 
 def stripe_orange_rows(lit_col, w_bytes=3, h=9):
-    """(2026-12-12) orange stripes on the black bar for artifact colour: the
-    Look Book's stripes (stripe_rows': the same slope, direction and 12-dot
-    spacing), made 4 dots wide so each row of a stripe holds two dots of
-    lit_col (0: even columns, 1: odd), lit with dark dots
-    between: that alternation is what a composite TV shows as orange. A lone
-    dot would show as a dim white speck. Drawn with TD_BITMAP's even-column flag, so offset
-    parity is screen parity. A set bit is a lit (white) dot here: drawn as
-    1 bits over the black bar with TD_INVERT's help (see title_script)."""
+    """(2026-12-12) the Look Book's slanted stripes in red/orange for artifact
+    colour, drawn at the double dot width colour needs: each stripe is two
+    colour pixels wide (lit, dark, lit: "1010" on the orange phase lit_col,
+    0 even columns, 1 odd), black between, and moves one colour pixel (2 dots)
+    a row, down to the right, so every row is the same phase and the line
+    stays orange. A set bit is a lit dot."""
     out = b""
     for y in range(h):
         for bx in range(w_bytes):
             v = 0
             for i in range(8):
                 x = bx * 8 + i
-                if (x - y) % 12 in (0, 1, 2, 3, 6, 7, 8, 9) and x % 2 == lit_col:
+                if (x - 2 * y) % 8 in (lit_col, lit_col + 2):
                     v |= 0x80 >> i
             out += bytes([v])
     return out
