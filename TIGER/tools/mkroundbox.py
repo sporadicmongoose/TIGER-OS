@@ -15,7 +15,6 @@ def c(base, off):
 # TigerDraw (0.713; docs/tigerdraw.md, include/theme.inc): the commands
 NEWPATTERN, TD_RECTS, TD_FRAME, TD_GREY, TD_IF, TD_CALL = 5, 11, 12, 13, 14, 15
 TD_INVERT, TD_BITMAP, TD_BOX = 16, 17, 18                    # (0.714)
-TDF_BW, TDF_ORA, TDF_ORB = 0x80, 0x40, 0x20                  # (0.730) set by TigerDraw
 PILL = 0xFF                                                 # radius: half the height
 TDS_BOX, TDS_GREY, TDS_FOCUS = 0, 1, 2
 
@@ -61,49 +60,18 @@ def stripe_rows(w_bytes=3, h=9):
     return out
 
 
-def stripe_orange_rows(lit_col, w_bytes=6, h=8):
-    """(2026-12-12) the Look Book's stripes in red/orange for artifact colour,
-    widened 2 dots for each of the book's dots: a colour pixel is 2 dots, so
-    the book's picture is laid on colour pixels (u = x // 2): stripe where
-    (u - y) mod 12 is 0, 1 or 6, 7, 8, as the book's. In each stripe pixel
-    only the orange-phase dot (lit_col: 0 even, 1 odd) is lit. Here a set bit
-    is BLACK (TD_BITMAP draws 1 bits black over the area made white first)."""
-    out = b""
-    for y in range(h):
-        for bx in range(w_bytes):
-            v = 0
-            for i in range(8):
-                x = bx * 8 + i
-                lit = (x // 2 - y) % 12 in (0, 1, 6, 7, 8) and x % 2 == lit_col
-                if not lit:
-                    v |= 0x80 >> i
-            out += bytes([v])
-    return out
-
-
-TD_BM_EVEN = 0x80                # (proposed, 2026-12-12) set in TD_BITMAP's width
-                                 #   byte: its x is rounded down to an even column
-
-
 def title_script():
     """(2026-12-12) script 3, the title bar. Its box is the bar itself
     (11 rows): filled black; a 9 x 9 white close box with a dash at its
-    left; tiger stripes at its right end, one of three by TigerDraw's flags
-    (0.730): black and white, the Look Book's white stripes (24 dots);
-    artifact colour, the same stripes widened 2 dots a dot, orange on black
-    (48 dots; TDF_ORA: even columns lit, TDF_ORB: odd). The UI Library keeps
-    the title's text out of the stripes (theme field TH_STRIPW)."""
+    left; the Look Book's white tiger stripes at its right end, on every
+    screen (the coloured stripes are for the Color Computer 3's own themes).
+    The UI Library keeps the title's text out of the stripes' 28 dots
+    (theme field TH_STRIPW)."""
     s = bytes([NEWPATTERN, 1]) + rects([(c(L, 0), c(T, 0), c(R, 0), c(B, 0))])
     s += bytes([TD_BOX, c(L, 3), c(T, 1), c(L, 11), c(T, 9), 2, 0, 0])        # close box
     s += rects([(c(L, 5), c(T, 5), c(L, 9), c(T, 5))])                         # its dash
-    area = (c(R, -28), c(T, 1), c(R, -5), c(T, 9))
-    bw = bytes([TD_INVERT]) + bytes(area) + bytes([TD_BITMAP, c(R, -28), c(T, 1), 3, 9]) + stripe_rows()
-    s += bytes([TD_IF, TDF_BW, len(bw)]) + bw
-    carea = (c(R, -52), c(T, 2), c(R, -5), c(T, 9))
-    for flag, col in ((TDF_ORA, 0), (TDF_ORB, 1)):
-        part = (bytes([TD_INVERT]) + bytes(carea)
-                + bytes([TD_BITMAP, c(R, -52), c(T, 2), 6 | TD_BM_EVEN, 8]) + stripe_orange_rows(col))
-        s += bytes([TD_IF, flag, len(part)]) + part
+    s += bytes([TD_INVERT, c(R, -28), c(T, 1), c(R, -5), c(T, 9)])            # stripes' ground
+    s += bytes([TD_BITMAP, c(R, -28), c(T, 1), 3, 9]) + stripe_rows()
     return s + b"\0"
 
 
