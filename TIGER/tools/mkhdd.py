@@ -1,0 +1,149 @@
+#!/usr/bin/env python3
+"""mkhdd.py - a TIGER hard drive image (0.545): an RBF volume on an IDE drive.
+
+The drive keeps one 256-byte sector in each 512-byte IDE sector (drivers/
+ide.asm); the image holds just those 256-byte halves, one after another,
+which is XRoar's .vhd format (-load-hd0 FILE.vhd with the "ide" cartridge)
+and what a compact-flash card's sectors hold when a CoCo tool writes it.
+An LSN is 16 bits in the Kernal, so a volume is at most 65,536 sectors
+(16MB); the default is 15MB.
+
+The volume: the folders a TIGER disk has (Applications, USER, .Trash) and a
+swap file (2026-11-09: with a hard drive, its swap file is the
+only one used, at any size). It is not a boot disk: the floppy (or
+DriveWire) boots, and the hard drive is drive C or D, its driver loaded
+from System (Settings > Drives sets the drive's kind; mkdsk.py --drives
+for a test disk).
+
+(0.546) --system DISK copies a TIGER disk's System and Applications folders
+onto it (an install, as Settings will do later), so TIGER runs from the hard
+drive and the floppy only launches it; --drives N,B,C,D sets the copied TIGER
+Prefs' drives as the launch disk's (the hard drive's kind among them, or
+TIGER would find no hard drive in its own settings).
+
+(0.694; 2026-11-22) --boot BOOT.BIN --kernal KERNAL.IMG make it a
+boot disk too: on the CoCo SDC, the image in drive 0 and DOS typed, TIGER
+starts from it with no floppy. SDC-DOS reads track 34 of drive 0; an image
+not a floppy's size is a hard drive to the SDC, its sectors one after
+another (18 a track, one side), so track 34 is LSN 612. The loader there
+(boot/boot.asm -DSDCBOOT) reads the rest by LSN in the SDC's command mode,
+and the Kernal's boot driver is the SDC's (drivers/sdc.asm -DSDCBOOT, drive
+A its drive 0 while TIGER starts; 0.695: Drivers then letters it C, the hard
+drive, as a launch floppy's hard drive is). The track is written at LSN 1224 as well (track 34 of a
+double-sided image, as XRoar's SDC lays any large .dsk out), both reserved;
+--bootdrives N,B,C,D the copied TIGER Prefs' drives then (TIGER started from
+the hard drive; launched from a floppy, the launch disk's drives are kept).
+
+Usage: mkhdd.py [--mb 15] [--swap 1024] [--name "HARD DISK"]
+                [--system DISK.dsk --drives N,B,C,D]
+                [--boot BOOT.BIN --kernal KERNAL.IMG] OUT.vhd
+"""
+import argparse
+import datetime
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import mkrbf                                            # noqa: E402
+import mkdsk                                            # noqa: E402
+
+SPT = 18
+
+
+def tree(disk, lsn):
+    """a folder of an RBF disk as mkrbf's items: (name, data) and
+    (name, [items])"""
+    items = []
+    for nm, fd in disk.dir(lsn):
+        if disk.fd(fd)["att"] & 0x80:
+            items.append((nm, tree(disk, fd)))
+        else:
+            items.append((nm, disk.read(fd)[0]))
+    return items
+
+
+BOOT_TRACKS = (34, 68)          # (0.694) LSN 612 (the SDC), 1224 (XRoar)
+
+
+def build(mb=15, swap_k=1024, name="HARD DISK", system=None, drives=None,
+          boot=None, kernal=None, bootdrv=None):
+    total = min(mb * 4096, 65536)                       # 256-byte sectors
+    tracks = total // SPT                               # (RBF's tracks: the
+    img = mkrbf.RBFImage(tracks, SPT, name, 0x4844,     #   Kernal reads LSNs)
+                         when=datetime.datetime(2026, 1, 1), dir_sectors=8,
+                         reserve_tracks=BOOT_TRACKS if boot else ())
+    if boot:                            # (0.694) a boot disk on the CoCo SDC
+        track, _ = mkdsk.boot_track(bytearray(boot), kernal, load=0x9500, entry=0x9800,
+                                    drv=bootdrv)   # (as mkdsk.py; 0.718: the driver apart)
+        for t in BOOT_TRACKS:
+            img.put(t * SPT, bytes(track))
+        img.boot = (BOOT_TRACKS[0] * SPT, len(boot))
+        fd, start, n = img.add_file(mkdsk.KERNAL_NAME, bytes(kernal))
+        print("%s: %d sectors from LSN %d" % (mkdsk.KERNAL_NAME, n, start))
+    note = (b"This is TIGER's hard drive: drive C, on the IDE interface.\r\r"
+            b"Its driver is the IDE file in System/Drivers, loaded at start-up for the "
+            b"drives whose kind is IDE (Settings > Drives).")
+    if boot:                            # (0.694)
+        note += (b"\r\rOn a CoCo SDC it starts TIGER by itself: the image in "
+                 b"the SDC's drive 0, then DOS. It is drive C then, as from a floppy.")
+    user = [("Notepad Notes", mkdsk.make_geos_file(
+        "Notepad Notes", gtype=7, gstruct=0, class_name=b"Notepad V1.0",
+        data=note + bytes(256 * 64 - len(note)), icon="notepad"))]   # (0.563: 64 pages)
+    if system:                          # an install: System and Applications
+        import rbf
+        d = rbf.Disk(system)
+        sys_items = tree(d, d.lookup("System"))
+        if drives:                      # its TIGER Prefs: the launch disk's drives
+            for i, (nm, data) in enumerate(sys_items):
+                if nm == "TIGER Prefs":
+                    data = bytearray(data)
+                    o = data.find(b"T\x02", 512)
+                    data[o + 2] = drives[0]
+                    data[o + 4:o + 7] = bytes(drives[1:4])  # (A: the copy's)
+                    sys_items[i] = (nm, bytes(data))
+        if bootdrv:                     # (0.718) the boot driver in System/Drivers
+            for i, (nm, it) in enumerate(sys_items):
+                if nm == "Drivers" and isinstance(it, list):
+                    sys_items[i] = (nm, [x for x in it if x[0] != bootdrv[0]]
+                                    + [(bootdrv[0], bytes(bootdrv[1]))])
+                    break
+            else:
+                sys_items.append(bootdrv)
+        img.add_dir("System", sys_items)
+        img.add_dir("Applications", tree(d, d.lookup("Applications")))
+        user += [it for it in tree(d, d.lookup("USER"))     # (0.667) the system
+                 if it[0] != "Notepad Notes"]               #   disk's samples too
+    else:
+        img.add_dir("Applications", [])
+    img.add_dir("USER", user)
+    img.add_dir(".Trash", [])
+    img.add_file(mkdsk.SWAP_NAME, mkdsk.swap_file(swap_k))
+    return img.finish(), tracks * SPT
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--mb", type=int, default=15)
+    ap.add_argument("--swap", type=int, default=1024, help="the swap file, K")
+    ap.add_argument("--name", default="HARD DISK")
+    ap.add_argument("--system", help="a TIGER disk whose System and Applications to copy")
+    ap.add_argument("--drives", help="TIGER Prefs' drives for the copy: N,B,C,D (as mkdsk.py)")
+    ap.add_argument("--boot", help="(0.694) the SDC's loader: boot/boot.asm -DSDCBOOT")
+    ap.add_argument("--kernal", help="the Kernal")
+    ap.add_argument("--bootdrv", help="(0.718) NAME=FILE: the boot driver (System/Drivers)")
+    ap.add_argument("out")
+    a = ap.parse_args()
+    drv = [int(v, 0) for v in a.drives.split(",")] if a.drives else None
+    if bool(a.boot) != bool(a.kernal):
+        sys.exit("mkhdd: --boot and --kernal go together")
+    data, n = build(a.mb, a.swap, a.name, a.system, drv,
+                    open(a.boot, "rb").read() if a.boot else None,
+                    open(a.kernal, "rb").read() if a.kernal else None,
+                    (a.bootdrv.split("=", 1)[0], open(a.bootdrv.split("=", 1)[1], "rb").read())
+                    if a.bootdrv else None)
+    open(a.out, "wb").write(data)
+    print("%s: %d sectors (%dK), swap %dK" % (a.out, n, n // 4, a.swap))
+
+
+if __name__ == "__main__":
+    main()

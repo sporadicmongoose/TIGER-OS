@@ -1,0 +1,62 @@
+;----------------------------------------------------------------------
+; theme.inc - the theme record (0.713; docs/ui-design.md "Themes";
+; docs/themes.md). The look's parts in one record, so a theme is data,
+; not code. thmPtr ($84B0, include/memmap.inc) points to the record in use;
+; 0 means none: the Kernal's own RoundBox shape and the defaults below.
+;
+; Start-up loads the theme file "TIGER Theme" (System; tools/mktheme.py)
+; into a pool page at every start and sets thmPtr. A
+; program reads a field with
+;       ldx     thmPtr
+;       beq     use_default
+;       lda     TH_xxx,x
+; and never writes the record. The UI side fills in the values and adds
+; fields at the end of the header (TH_VER says which fields a record has).
+;----------------------------------------------------------------------
+TH_VER          equ     0               ; the record's version (1)
+TH_SWIN         equ     1               ; shadow under windows, progress box (0/1)
+TH_SBTN         equ     2               ; shadow under buttons (0/1)
+TH_SPART        equ     3               ; shadow under small parts: close box,
+                                        ;   lists, thumbs, small buttons (0/1)
+TH_DESK         equ     4               ; the desk's pattern ($FF: Display's)
+TH_TITLEL       equ     5               ; (0.731) the title's text: its box's left edge, from the bar's
+TH_STRIPW       equ     6               ; (0.731) and the dots kept at the bar's right (the stripes)
+TH_FOCUS        equ     7               ; the focus outline's line ($AA: dotted)
+TH_BARH         equ     8               ; a title bar's height in rows
+TH_ITEMH        equ     9               ; a menu item's height in rows
+TH_BORDER       equ     10              ; a frame's width in pixels
+TH_ACCENT       equ     11              ; the accent (a Color Computer 3
+                                        ;   palette slot; 0 on a Color Computer 2 screen)
+TH_SEL          equ     12              ; selection: 0 inverted
+TH_TITLEA       equ     13              ; (0.732) the title: 0 centred in its box, 1 at its left
+TH_RES          equ     14              ; 14-15 kept for more fields
+TH_SCR          equ     16              ; (2) TigerDraw's scripts: TD_NS bytes,
+                                        ;   script n's offset in the record (0 =
+                                        ;   none: the Kernal's own), then the
+                                        ;   scripts (docs/tigerdraw.md)
+TH_VERSION      equ     3               ; (1 had RoundBox's rectangles at 16; 2 a TD_GREY with no masks)
+
+; TigerDraw (0.713; kernal/uidraw.asm, docs/tigerdraw.md): the scripts
+TD_NS           equ     8               ; how many a theme may have
+TDS_BOX         equ     0               ; a box (RoundBox); flag 1: its shadow
+TDS_GREY        equ     1               ; a dimmed menu item (the box: the item)
+TDS_FOCUS       equ     2               ; the focus (the box: the control)
+; (0.730) TigerDraw's flags: bits 0-4 the caller's, bits 5-7 the screen's
+; (set by TigerDraw; exactly one): TD_IF can pick a picture for each
+TDF_CALLER      equ     $1F             ; the caller's bits
+TDF_ORB         equ     $20             ; artifact colour: the $55 dots (odd columns) orange
+TDF_ORA         equ     $40             ; artifact colour: the $AA dots (even columns) orange
+TDF_BW          equ     $80             ; black and white (Green, or the box not answered)
+; the commands, after GraphicsString's 1-10 (rectangles: x0, y0, x1, y1,
+; each from an edge of the box: bit 7 the right or bottom, bits 0-6 a
+; signed offset)
+TD_RECTS        equ     11              ; n, n rectangles: filled, the pattern
+TD_FRAME        equ     12              ; a rectangle, a line byte: its frame
+TD_GREY         equ     13              ; a rectangle, 2 masks: grey over it
+TD_IF           equ     14              ; mask, skip: skip bytes unless a flag
+TD_CALL         equ     15              ; n: script n, then on
+TD_INVERT       equ     16              ; (0.714) a rectangle: inverted
+TD_BITMAP       equ     17              ; (0.714) x, y, w, h, bytes: a picture
+TD_BOX          equ     18              ; (0.714) a rectangle, radius, fill,
+                                        ;   frame: a rounded box, one pass
+TD_LAST         equ     18

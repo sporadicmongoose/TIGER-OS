@@ -1,0 +1,112 @@
+;----------------------------------------------------------------------
+; soundlib.inc - calling TIGER's Sound Library, the sound manager
+; (apps/soundlib.asm; 0.599, a manager since 0.605). A program never names
+; a sound device: it asks how many voices there are and plays notes by
+; voice and piano key; the device's driver makes them (
+; 2026-11-12). Drivers: the Speech/Sound Cartridge (3 voices,
+; noise, speech); more to come (the CoCo's DAC, the Orchestra-90, the Games
+; Master Cartridge, a CoCo 3's own). A song with more voices than the device
+; has loses its highest ones. Speech (0.612): the Speech/Sound Cartridge's
+; own voice, or TIGER's (the Speech Library, apps/speech.asm) on the
+; CoCo's own sound, the Orchestra-90 and a CoCo 3's, in the voice Settings
+; > Sound sets (male or female, a speed). An as-needed library, as the Font Library:
+; loaded the first time it is called, let go at EnterDeskTop.
+;
+;   SOUND SN_OPEN       (the macro: JSR IOCall / FCB n)
+;
+;   SN_OPEN   a sound device found and opened: A = its voices, B = what it
+;             can do (SNF_ bits). Carry set: none (X = DEV_NOT_FOUND).
+;   SN_CLOSE  all quiet, the CoCo's sound back as it was
+;   SN_SAY    r0 = text (ASCII, 0 at the end): spoken (SNF_SPEECH devices:
+;             all but the Games Master Cartridge; else carry set, X =
+;             DEV_NOT_FOUND). On TIGER's own voice a key or a button
+;             pressed (not one held at the start) stops it.
+;   SN_NOTE   A = voice (0 up), B = piano key (1 = A0, 40 = middle C, 88 =
+;             C8; 0 = off). On a device that makes its sound in software the
+;             note is heard during SN_RUN or SN_PLAY only.
+;   SN_QUIET  every voice off
+;   SN_STAT   A = status: bit 0 set while it speaks
+;   SN_RUN    D = 60ths of a second: the notes set sound that long. Carry
+;             set: a key or a button pressed (not one already held at the
+;             start) ended it early.
+;   SN_SONG   X = a DeskMate song in memory (.SNG, docs/deskmate-sng.md), D =
+;             its length: carry set if it is not one. Else A = its tempo
+;             (quarter notes a minute), B = its voices, X = its title, Y = its
+;             composer (each 0 at the end, in the song).
+;   SN_PLAY   X = a DeskMate song, D = its length, Y = the tempo as 64ths of
+;             the song's own (64 as written, 32 half as fast, 128 twice):
+;             played, repeats, endings and tempo changes as written, until it
+;             ends or a key or a button is pressed (carry set; the press is
+;             used up). Carry set and X = DEV_NOT_FOUND if not a song.
+;   SN_PREP   (0.619) speech made ready ahead: on a device that speaks in
+;             TIGER's own voice, the Speech Library read and its tables
+;             made now (a program that speaks calls it when it opens; the
+;             first SN_SAY then waits for nothing). Carry set: not read.
+;   SN_VOICE  (0.679) a voice's sound, on a device with SNF_SYNTH (the
+;             CoCo's own DAC and the Orchestra-90; else carry set, X =
+;             DEV_NOT_FOUND): A = voice (0-2; 3 the noise, its pitch the
+;             piano key SN_NOTE gives voice 3), B = the setting, X = its
+;             value (the low byte, but VS_ENV):
+;               VS_WAVE   VW_PULSE, VW_SAW or VW_TRI (voices 0-2)
+;               VS_WIDTH  the pulse's width, 1-255 of 256 (128: a square)
+;               VS_SWEEP  the width's change each 60th, signed (0: none),
+;                         turning back at 16 and 240: pulse width modulation
+;               VS_ENV    X = $ADSR: attack, decay, sustain, release, a
+;                         nibble each (rates 0 at once .. 15 slowest, about
+;                         4 seconds; sustain 0-15 a level)
+;               VS_VOL    0-15
+;             A voice set so plays its next note that way; SN_OPEN sets
+;             every voice back: a square (a pulse 128 wide), volume 15, at
+;             once on and off ($00F0), the sound of before. Once SN_VOICE
+;             is called (or a note given voice 3) the device's synth plays
+;             (4785 samples a second on a CoCo 2 against the squares'
+;             8860; twice that on a CoCo 3).
+;   SN_REG    the Speech/Sound Cartridge only: A = an AY-3-8913 register
+;             (0-13), B = its value (else carry set, X = DEV_NOT_FOUND)
+;----------------------------------------------------------------------
+SN_OPEN         equ     $C0
+SN_CLOSE        equ     $C3
+SN_SAY          equ     $C6
+SN_NOTE         equ     $C9
+SN_QUIET        equ     $CC
+SN_STAT         equ     $CF
+SN_RUN          equ     $D2
+SN_SONG         equ     $D5
+SN_PLAY         equ     $D8
+SN_REG          equ     $DB
+SN_VOICE        equ     $E1             ; (0.679) a voice's wave, width,
+                                        ;   sweep, envelope, volume
+SN_AMBIENT      equ     $E4             ; (0.701) X = up to 8 counts of 60ths
+                                        ;   (0 after the last; X = 0: off): the
+                                        ;   single-bit sound clicks as each runs
+                                        ;   out, in the 60 Hz interrupt, under
+                                        ;   everything; stopped at EnterDeskTop
+SN_PREP         equ     $DE             ; (0.619) speech made ready ahead (TIGER's
+                                        ;   own voice read from disk now, not at
+                                        ;   the first SN_SAY); nothing for a
+                                        ;   device with its own voice
+
+SNF_SPEECH      equ     %00000001       ; it speaks (SN_SAY)
+SNF_NOISE       equ     %00000010       ; it has a noise generator
+SNF_BACKGND     equ     %00000100       ; it plays while the program runs
+SNF_SOFT        equ     %00001000       ; sound made in software: heard only
+                                        ;   in SN_RUN and SN_PLAY
+SNF_SYNTH       equ     %00010000       ; (0.679) SN_VOICE works; voice 3 is
+                                        ;   a pitched noise
+
+VS_WAVE         equ     0               ; SN_VOICE's settings
+VS_WIDTH        equ     1
+VS_SWEEP        equ     2
+VS_ENV          equ     3
+VS_VOL          equ     4
+VW_PULSE        equ     0               ; VS_WAVE's waves
+VW_SAW          equ     1
+VW_TRI          equ     2
+
+SN_KEY_C4       equ     40              ; middle C
+SN_TEMPO1       equ     64              ; SN_PLAY: the song's own tempo
+
+SOUND           macro
+                jsr     IOCall
+                fcb     \1
+                endm

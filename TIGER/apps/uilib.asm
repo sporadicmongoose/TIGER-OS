@@ -1,0 +1,1617 @@
+;----------------------------------------------------------------------
+; uilib.asm - "UI Library" (0.536): TIGER's window parts in one shared
+; module, outside the Kernal (2026-11-09: the OS draws the UI,
+; programs only describe it, so they are smaller and every one follows the
+; look). It was include/uiwin.inc, assembled into every program.
+;
+; Calling it: U = the program's UI record (include/uilib.inc, UR_SIZE
+; bytes, kept by the program), then JSR UICall / FCB the routine (UI_WIN
+; ...); the UI macro does both. A, B, X, Y and r0-r15 go in as the routine
+; wants them. The Kernal's UICall loads this module the first time
+; (kernal/files.asm, ui_desc) and EnterDeskTop lets it go, as the Toolkit.
+;
+; Re-entrant in the OS-9 way: the library keeps nothing between calls. A
+; call copies the caller's record into ui_w, runs, and copies it back, so
+; the deskTop, a desk accessory and a dialog can each have windows. The
+; routines and their arguments are those of uiwin.inc (include/uilib.inc).
+;----------------------------------------------------------------------
+                include "geosregs.inc"
+                include "geosconst.inc"
+                include "memmap.inc"
+                include "module.inc"
+                include "geosapi.inc"
+                include "geosvars.inc"
+                include "uilib.inc"
+
+                org     0
+mod_start       fdb     M_SYNC
+                fdb     mod_end
+                fdb     mod_name
+                fcb     MT_PRGRM|ML_6809
+                fcb     $81
+                fcb     0
+                fdb     ui_exports      ; (the "entry": the export table)
+                fdb     0
+mod_name        fcs     "UI Library"
+ui_exports      fdb     ui_main
+
+; ui_main: the record in, the routine (tkIx = 3 x its number), the record
+; back; A, B, X, Y and CC as the routine left them, U the record
+ui_main         pshs    u               ; the record
+                pshs    d,x,y
+                leay    uw_ttl,pcr      ; (a window's record, or a list's:
+                ldb     #UR_SIZE        ;   UI_LIST and after)
+                lda     tkIx
+                cmpa    #UI_LIST
+                blo     uim_s
+                cmpa    #UI_RADIO       ; (0.541: the parts after the list's
+                bhs     uim_s           ;   take a window's record again)
+                leay    ul_x,pcr
+                ldb     #UL_SIZE
+uim_s           sty     ui_ar,pcr
+                stb     ui_sz,pcr
+uim_i           lda     ,u+
+                sta     ,y+
+                decb
+                bne     uim_i
+                leax    ui_tab,pcr
+                ldb     tkIx
+                abx
+                stx     ui_jmp,pcr
+                puls    d,x,y
+                jsr     [ui_jmp,pcr]
+                pshs    cc,d,x,y
+                ldu     7,s
+                ldy     ui_ar,pcr
+                ldb     ui_sz,pcr
+uim_o           lda     ,y+
+                sta     ,u+
+                decb
+                bne     uim_o
+                puls    cc,d,x,y
+                puls    u,pc
+
+ui_tab          lbra    uw_win          ; UI_WIN      0
+                lbra    uw_inclose      ; UI_INCLOSE  3
+                lbra    uw_inrect       ; UI_INRECT   6
+                lbra    uw_button       ; UI_BUTTON   9
+                lbra    uw_pair         ; UI_PAIR    12
+                lbra    uw_pairhit      ; UI_PAIRHIT 15
+                lbra    uw_btn          ; UI_BTN     18
+                lbra    uw_inv          ; UI_INV     21
+                lbra    uw_status       ; UI_STATUS  24
+                lbra    uw_stclr        ; UI_STCLR   27
+                lbra    uw_pager        ; UI_PAGER   30
+                lbra    uw_pghit        ; UI_PGHIT   33
+                lbra    uw_frame        ; UI_FRAME   36
+                lbra    uw_title        ; UI_TITLE   39
+                lbra    uw_pbox         ; UI_PBOX    42
+                lbra    uw_pbar         ; UI_PBAR    45
+                lbra    ul_list         ; UI_LIST    48 (a list's record)
+                lbra    ul_lrows         ; UI_LROWS   51
+                lbra    ul_rowi         ; UI_LROW    54
+                lbra    ul_lsel          ; UI_LSEL    57
+                lbra    ul_hit          ; UI_LHIT    60
+                lbra    ul_scroll       ; UI_LSCROLL 63
+                lbra    uw_radio        ; UI_RADIO   66
+                lbra    uw_spin         ; UI_SPIN    69
+                lbra    uw_lbtn         ; UI_LBTN    72
+                lbra    uw_path         ; UI_PATH    75
+                lbra    uw_clock        ; UI_CLOCK   78
+
+uw_win          pshs    x
+                bsr     uw_frame
+                puls    x
+                bra     uw_title
+; UI_FRAME: the window alone (rounded, shadowed, white), its rectangle kept
+uw_frame        ldd     <r2
+                std     uw_hl,pcr       ; r2H, r2L
+                ldd     <r3
+                std     uw_l,pcr
+                ldd     <r4
+                std     uw_r,pcr
+                std     uw_pgr,pcr      ; (the scroll bar: at the right, from
+                lda     uw_b,pcr        ;   the title bar to the status
+                suba    #11             ;   line's rule, unless the program
+                sta     uw_pgb,pcr      ;   moves it; 0.551)
+                lda     uw_t,pcr
+                adda    #10
+                sta     uw_pgt,pcr
+                clr     uw_pgd,pcr
+                ldb     #TH_WIN
+                lbra    uw_rbx
+; UI_TITLE: X = the title: the title bar and the close box (again)
+uw_title        stx     uw_ttl,pcr
+                ldx     uw_ttl,pcr      ; the title bar
+                stx     <r0
+                lda     uw_t,pcr
+                inca
+                sta     <r2L
+                adda    #9
+                sta     <r2H
+                ldd     uw_l,pcr
+                addd    #1
+                std     <r3
+                ldd     uw_r,pcr
+                subd    #1
+                std     <r4
+                jsr     TitleBar
+                lbsr    uw_cbox         ; the close box: white, rounded
+                ldb     #TH_PART
+                lbsr    uw_rbx
+                lda     #1              ; its X
+                jsr     SetPattern
+                leax    uw_xm,pcr
+uwx_l           ldd     ,x++
+                cmpa    #$FF
+                beq     uwx_x
+                pshs    x
+                pshs    b
+                adda    uw_t,pcr
+                sta     <r2L
+                sta     <r2H
+                ldd     uw_r,pcr
+                subd    #11
+                addb    ,s+
+                adca    #0
+                std     <r3
+                std     <r4
+                jsr     Rectangle
+                puls    x
+                bra     uwx_l
+uwx_x           rts
+; the X's points: row (from the window's top), column (from the box's left)
+uw_xm           fcb     3,2,4,3,5,4,6,5,7,6
+                fcb     3,6,4,5,6,3,7,2
+                fcb     $FF,0
+
+; the close box's rectangle into r2-r4
+uw_cbox         lda     uw_t,pcr
+                inca
+                sta     <r2L
+                adda    #8
+                sta     <r2H
+                ldd     uw_r,pcr
+                subd    #11
+                std     <r3
+                addd    #8
+                std     <r4
+                rts
+
+uw_inclose      lbsr    uw_cbox
+; C set if the pointer is in r2-r4
+uw_inrect       lda     <mouseYPos
+                cmpa    <r2L
+                blo     uwi_n
+                cmpa    <r2H
+                bhi     uwi_n
+                ldd     <mouseXPos
+                cmpd    <r3
+                blo     uwi_n
+                cmpd    <r4
+                bhi     uwi_n
+                orcc    #1
+                rts
+uwi_n           andcc   #$FE
+                rts
+
+uw_button       pshs    a,b,x,y
+                tfr     x,d             ; its column
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                stb     <r1L
+                lda     ,s
+                sta     <r1H
+                lda     #6
+                sta     <r2L
+                lda     #16
+                sta     <r2H
+                leax    uw_bm,pcr
+                tst     1,s
+                beq     ub_p
+                leax    uw_bm2,pcr
+ub_p            stx     <r0
+                jsr     BitmapUp
+                clr     <currentMode    ; the label: centred in the 48
+                ldd     #0              ;   pixels, as the Kernal's
+                pshs    d
+                ldx     6,s
+ub_w            lda     ,x+
+                beq     ub_c
+                pshs    x
+                jsr     GetCharWidth
+                puls    x
+                tfr     a,b
+                clra
+                addd    ,s
+                std     ,s
+                bra     ub_w
+ub_c            ldd     #49
+                subd    ,s++
+                lsra
+                rorb
+                addd    2,s
+                std     <r11
+                lda     ,s
+                adda    #9
+                sta     <r1H
+                ldx     4,s
+                stx     <r0
+                jsr     PutString
+                puls    a,b,x,y,pc
+
+                include "uibtn.inc"
+
+uw_pair         sta     uw_by,pcr
+                pshs    x,y
+                ldd     uw_l,pcr        ; left: the window's first whole
+                addd    #7+8            ;   column, plus one
+                andb    #$F8
+                std     uw_bl,pcr
+                ldd     uw_r,pcr        ; right: its last whole column, less 7
+                addd    #1
+                andb    #$F8
+                subd    #7*8+8
+                addd    #8
+                std     uw_br,pcr
+                ldx     uw_bl,pcr
+                lda     uw_by,pcr
+                ldy     ,s
+                clrb
+                lbsr    uw_button
+                ldx     uw_br,pcr
+                lda     uw_by,pcr
+                ldy     2,s
+                clrb
+                lbsr    uw_button
+                puls    x,y,pc
+
+uw_pairhit      lda     <mouseYPos
+                suba    uw_by,pcr
+                cmpa    #14
+                bhs     uph_n
+                ldd     <mouseXPos
+                subd    uw_bl,pcr
+                cmpd    #48
+                blo     uph_l
+                ldd     <mouseXPos
+                subd    uw_br,pcr
+                cmpd    #48
+                blo     uph_r
+uph_n           clra
+                rts
+uph_l           lda     #1
+                rts
+uph_r           lda     #2
+                rts
+
+uw_btn          ldb     #TH_BTN
+                lbra    uw_rbx
+uw_inv          ldd     <r3
+                addd    #3
+                std     <r3
+                ldd     <r4
+                subd    #3
+                std     <r4
+                inc     <r2L
+                dec     <r2H
+                jmp     InvertRectangle
+
+uw_status       lda     #1              ; the rule
+                jsr     SetPattern
+                lda     uw_b,pcr
+                suba    #11
+                sta     <r2L
+                sta     <r2H
+                ldd     uw_l,pcr
+                addd    #1
+                std     <r3
+                ldd     uw_r,pcr
+                subd    #1
+                std     <r4
+                jsr     Rectangle
+uw_stclr        clra                    ; the line, white (0.632;
+                jsr     SetPattern      ;   2026-11-14: the windows' bottom
+                lda     uw_b,pcr        ;   corners were square: 3 in from each
+                suba    #10             ;   side, clear of RoundBox's curves;
+                sta     <r2L            ;   the text starts 4 in)
+                adda    #9
+                sta     <r2H
+                ldd     uw_l,pcr
+                addd    #3
+                std     <r3
+                ldd     uw_r,pcr
+                subd    #3
+                std     <r4
+                jmp     Rectangle
+
+; UI_PAGER (0.551: a scroll bar, no longer "< 1/8 >"; 2026-11-09):
+; A = the position (a page, or the first row showing), B = the last: the
+; bar down the right of the window's content: its line at UR_PGR-12, rows
+; UR_PGT..UR_PGB (the lines there: the title bar's or a rule), an arrow at
+; each end, a grey track and a thumb, its size the view's share (one of
+; last+1) and its place the position's
+uw_pager        std     uw_pg,pcr
+                tstb                    ; (0.624; 2026-11-14: as a
+                bne     uwp_1           ;   modern UI, no bar when all of it
+                clra                    ;   shows, not even an empty one: the
+                jsr     SetPattern      ;   strip cleared, its line too)
+                lda     uw_pgt,pcr
+                inca
+                ldb     uw_pgb,pcr
+                decb
+                lbsr    sb_rect
+                ldd     <r3
+                subd    #1
+                std     <r3
+                jmp     Rectangle
+uwp_1           clra
+                clrb
+                std     ul_x,pcr        ; (the glyphs: from the screen's corner)
+                sta     ul_y,pcr
+                jsr     SetPattern      ; inside: white
+                lda     uw_pgt,pcr
+                inca
+                ldb     uw_pgb,pcr
+                decb
+                lbsr    sb_rect
+                jsr     Rectangle
+                lda     uw_pgb,pcr      ; its line at the left (r3L the top,
+                ldb     uw_pgt,pcr      ;   r3H the bottom: r3H comes first)
+                std     <r3
+                bsr     sb_x
+                std     <r4
+                lda     #$FF
+                jsr     VerticalLine
+                lda     uw_pgt,pcr      ; across: the ends, the arrows' boxes
+                bsr     sb_hl
+                lda     uw_pgt,pcr
+                adda    #11
+                bsr     sb_hl
+                lda     uw_pgb,pcr
+                suba    #11
+                bsr     sb_hl
+                lda     uw_pgb,pcr
+                bsr     sb_hl
+                bsr     sb_x            ; the arrows
+                tfr     b,a
+                ldb     uw_pgt,pcr
+                leay    ug_up,pcr
+                lbsr    ul_glyph
+                bsr     sb_x
+                tfr     b,a
+                ldb     uw_pgb,pcr
+                subb    #11
+                leay    ug_dn,pcr
+                lbsr    ul_glyph
+                tst     uw_pg+1,pcr     ; one page: no thumb, the track white
+                beq     sbp_x
+                lda     #2              ; the track, grey
+                jsr     SetPattern
+                bsr     sb_trk
+                bsr     sb_rect
+                jsr     Rectangle
+                lbsr    sb_thumb        ; the thumb
+                bsr     sb_rect
+                ldb     #TH_PART
+                lbra    uw_rbx
+sbp_x           rts
+; D = the bar's line's x
+sb_x            ldd     uw_pgr,pcr
+                subd    #12
+                rts
+; a line across the bar at row A
+sb_hl           sta     <r11L
+                bsr     sb_x
+                std     <r3
+                ldd     uw_pgr,pcr
+                std     <r4
+                lda     #$FF
+                jmp     HorizontalLine
+; A = the track's first row, B = its last
+sb_trk          lda     uw_pgt,pcr
+                adda    #12
+                ldb     uw_pgb,pcr
+                subb    #12
+                rts
+; A = top, B = bottom -> r2, r3/r4 the bar's inside
+sb_rect         sta     <r2L
+                stb     <r2H
+                bsr     sb_x
+                addd    #1
+                std     <r3
+                ldd     uw_pgr,pcr
+                subd    #1
+                std     <r4
+                rts
+; the thumb: A = its top row, B = its bottom; uw_th its height, uw_tr the
+; track's spare rows (height - the thumb's)
+sb_thumb        lda     uw_pgb,pcr      ; the track's height
+                suba    uw_pgt,pcr
+                suba    #23
+                sta     uw_tr,pcr
+                ldb     uw_pg+1,pcr     ; / (last + 1): the thumb, 10 at least
+                incb
+                bsr     sb_dv8
+                cmpb    #10
+                bhs     sbt_1
+                ldb     #10
+sbt_1           cmpb    uw_tr,pcr
+                bls     sbt_2
+                ldb     uw_tr,pcr
+sbt_2           stb     uw_th,pcr
+                lda     uw_tr,pcr
+                suba    uw_th,pcr
+                sta     uw_tr,pcr
+                ldb     uw_pg,pcr       ; spare x position / last
+                mul
+                pshs    d
+                ldb     uw_pg+1,pcr
+                clra
+                std     uw_dv,pcr
+                puls    d
+                bsr     sb_div
+                lda     uw_pgt,pcr
+                adda    #12
+                pshs    b
+                adda    ,s+
+                tfr     a,b
+                addb    uw_th,pcr
+                decb
+                rts
+; A / B -> B (8 bits)
+sb_dv8          stb     uw_dv+1,pcr
+                clr     uw_dv,pcr
+                tfr     a,b
+                clra
+; D / uw_dv -> B (the quotient, 8 bits)
+sb_div          clr     uw_q,pcr
+sbd_l           subd    uw_dv,pcr
+                bcs     sbd_x
+                inc     uw_q,pcr
+                bra     sbd_l
+sbd_x           ldb     uw_q,pcr
+                rts
+; the thumb inverted inside its line (held, or let go)
+sb_inv          bsr     sb_thumb
+                inca
+                decb
+                lbsr    sb_rect
+                ldd     <r3
+                addd    #1
+                std     <r3
+                ldd     <r4
+                subd    #1
+                std     <r4
+                jmp     InvertRectangle
+
+; UI_PGHIT: a press or a release: A = the position it asks for (limited to
+; 0..last; it may be the one showing), or $FF: nothing. The arrows move
+; one; the track above or below the thumb moves UR_PGD's step (0: one);
+; the thumb is held (inverted) and, where the button is let go, the
+; position there is the answer
+uw_pghit        tst     uw_pg+1,pcr     ; (0.624: no bar, one page: nothing
+                bne     uwh_go          ;   there to hit)
+                lda     #$FF
+                rts
+uwh_go          lda     uw_pgd,pcr
+                tst     <mouseData
+                bpl     uwh_p
+                tsta                    ; a release: the thumb let go?
+                lbpl    uwh_n
+                anda    #$7F
+                sta     uw_pgd,pcr
+                bsr     sb_inv
+                ldb     uw_th,pcr       ; the position there: (y - the
+                lsrb                    ;   track's top - half the thumb)
+                addb    #12             ;   x last / the spare rows
+                addb    uw_pgt,pcr
+                lda     <mouseYPos
+                pshs    b
+                suba    ,s+
+                bcc     uwh_r1
+                clra
+uwh_r1          cmpa    uw_tr,pcr
+                bls     uwh_r2
+                lda     uw_tr,pcr
+uwh_r2          ldb     uw_tr,pcr
+                beq     uwh_0
+                clr     uw_dv,pcr
+                stb     uw_dv+1,pcr
+                ldb     uw_pg+1,pcr
+                mul
+                pshs    d
+                ldb     uw_tr,pcr       ; (rounded)
+                lsrb
+                clra
+                addd    ,s++
+                lbsr    sb_div
+                tfr     b,a
+                bra     uwh_lim
+uwh_0           clra
+                rts
+uwh_p           anda    #$7F            ; a press
+                sta     uw_pgd,pcr
+                lbsr    sb_x
+                pshs    d
+                ldd     <mouseXPos
+                subd    ,s++
+                bcs     uwh_n
+                cmpd    #12
+                bhs     uwh_n
+                lda     <mouseYPos
+                cmpa    uw_pgt,pcr
+                bls     uwh_n
+                cmpa    uw_pgb,pcr
+                bhs     uwh_n
+                ldb     uw_pgt,pcr      ; the arrows
+                addb    #11
+                pshs    b
+                cmpa    ,s+
+                bls     uwh_up
+                ldb     uw_pgb,pcr
+                subb    #11
+                pshs    b
+                cmpa    ,s+
+                bhs     uwh_dn
+                tst     uw_pg+1,pcr     ; the track
+                beq     uwh_n
+                lbsr    sb_thumb
+                cmpa    <mouseYPos
+                bhi     uwh_tu
+                cmpb    <mouseYPos
+                blo     uwh_td
+                lda     uw_pgd,pcr      ; the thumb: held
+                ora     #$80
+                sta     uw_pgd,pcr
+                lbsr    sb_inv
+uwh_n           lda     #$FF
+                rts
+uwh_tu          bsr     uwh_st
+                nega
+                bra     uwh_mv
+uwh_td          bsr     uwh_st
+                bra     uwh_mv
+uwh_up          lda     #-1
+                bra     uwh_mv
+uwh_dn          lda     #1
+uwh_mv          adda    uw_pg,pcr
+                bpl     uwh_lim
+                clra
+uwh_lim         cmpa    uw_pg+1,pcr
+                bls     uwh_x
+                lda     uw_pg+1,pcr
+uwh_x           rts
+uwh_st          lda     uw_pgd,pcr      ; the track's step
+                anda    #$7F
+                bne     uws_x
+                inca
+uws_x           rts
+
+
+; UI_PBOX: X = a line, Y = a second line (0: none): the standard progress
+; box (0.536: Disk Copy's, File Copy's and Format's, the UI placing it):
+; x 40-215, y 70-121, rounded and shadowed, the lines at its left, the
+; bar's frame below them (rows top+28..top+39)
+uw_pbox         stx     uw_ttl,pcr
+                sty     uw_l2,pcr
+                ldd     #121*256+70
+                std     uw_hl,pcr
+                std     <r2
+                ldd     #40
+                std     uw_l,pcr
+                std     <r3
+                ldd     #215
+                std     uw_r,pcr
+                std     <r4
+                ldb     #TH_WIN
+                lbsr    uw_rbx
+                ldx     uw_ttl,pcr
+                lda     #12
+                bsr     upb_ln
+                ldx     uw_l2,pcr
+                beq     upb_f
+                lda     #23
+                bsr     upb_ln
+upb_f           lda     uw_t,pcr        ; the bar's frame
+                adda    #28
+                sta     <r2L
+                adda    #11
+                sta     <r2H
+                ldd     uw_l,pcr
+                addd    #10
+                std     <r3
+                ldd     uw_r,pcr
+                subd    #10
+                std     <r4
+                lda     #$FF
+                jmp     FrameRectangle
+; X = a line, A = its baseline below the top
+upb_ln          adda    uw_t,pcr
+                sta     <r1H
+                stx     <r0
+                ldd     uw_l,pcr
+                addd    #10
+                std     <r11
+                jmp     PutString
+
+; UI_PBAR: X = done, Y = the total, A = the pattern (1 black, 9 grey):
+; the bar filled to done/total of its 154 pixels
+uw_pbar         sta     uw_pat,pcr
+                sty     uw_tt,pcr
+                tfr     x,d             ; done x 154, 24 bits
+                pshs    a
+                lda     #154
+                mul
+                std     uw_p+1,pcr
+                clr     uw_p,pcr
+                puls    b
+                lda     #154
+                mul
+                addd    uw_p,pcr
+                std     uw_p,pcr
+                ldd     #0              ; / the total (shift and subtract)
+                std     uw_rm,pcr
+                lda     #24
+                sta     uw_cn,pcr
+upr_l           lsl     uw_p+2,pcr
+                rol     uw_p+1,pcr
+                rol     uw_p,pcr
+                rol     uw_rm+1,pcr
+                rol     uw_rm,pcr
+                ldd     uw_rm,pcr
+                subd    uw_tt,pcr
+                blo     upr_n
+                std     uw_rm,pcr
+                inc     uw_p+2,pcr
+upr_n           dec     uw_cn,pcr
+                bne     upr_l
+                ldb     uw_p+2,pcr      ; the pixels (at most 154)
+                tst     uw_p+1,pcr
+                bne     upr_m
+                cmpb    #154
+                bls     upr_w
+upr_m           ldb     #154
+upr_w           tstb
+                beq     upr_x
+                clra
+                addd    uw_l,pcr
+                addd    #10
+                std     <r4
+                ldd     uw_l,pcr
+                addd    #11
+                std     <r3
+                lda     uw_t,pcr
+                adda    #29
+                sta     <r2L
+                adda    #9
+                sta     <r2H
+                lda     uw_pat,pcr
+                jsr     SetPattern
+                jmp     Rectangle
+upr_x           rts
+
+;----------------------------------------------------------------------
+; The list box (0.537; the file selector's, first): a framed list of
+; entries, ROWS of them showing, a scroll bar at its right (arrows, a grey
+; track and a rounded thumb). Entries are UL_ESZ bytes each from UL_TAB, a
+; name (zero-ended, or as long as the entry); with UL_FLG bit 0, bit 7 of
+; an entry's first byte marks a folder, drawn with the folder glyph. All
+; positions are from the list's corner (UL_X, UL_Y: the frame's top left).
+;----------------------------------------------------------------------
+UL_SBX          equ     13              ; the scroll bar: this far in from
+                                        ;   the right edge
+; UI_LIST: the frame, the scroll bar, the rows, the thumb
+ul_list         lda     ul_rh,pcr       ; the frame: rounded, white
+                ldb     ul_rows,pcr
+                mul
+                incb
+                pshs    b               ; (its bottom row)
+                ldx     #0
+                clra
+                ldb     ul_w,pcr
+                decb
+                tfr     d,u
+                clra
+                ldb     ,s
+                lbsr    ul_white
+                ldb     #TH_PART
+                lbsr    uw_rbx
+                lbsr    ul_sbx          ; the scroll bar's line
+                tfr     d,x
+                tfr     d,u
+                lda     #1
+                ldb     ,s
+                decb
+                lbsr    ul_box
+                lda     <r2H            ; (0.551: r3H is the first byte)
+                ldb     <r2L
+                std     <r3             ; (r3L top, r3H bottom; r4 the x)
+                lda     #$FF
+                jsr     VerticalLine
+                lda     #11             ; the arrows' lines
+                bsr     ul_hl
+                lda     ,s
+                suba    #11
+                bsr     ul_hl
+                leay    ug_up,pcr
+                lda     #1
+                bsr     ul_gsb
+                leay    ug_dn,pcr
+                puls    a
+                suba    #11
+                bsr     ul_gsb
+                ; (falls into UI_LROWS)
+; UI_LROWS: every row showing, and the thumb
+ul_lrows         clra
+ulr_l           pshs    a
+                adda    ul_top,pcr
+                lbsr    ul_rowi
+                puls    a
+                inca
+                cmpa    ul_rows,pcr
+                blo     ulr_l
+                lbra    ul_thumb
+; a glyph Y at the scroll bar, row A
+ul_gsb          pshs    a
+                lbsr    ul_sbx
+                puls    a
+                exg     a,b
+                lbra    ul_glyph
+; a line across the scroll bar at row A
+ul_hl           pshs    a
+                lbsr    ul_sbx
+                tfr     d,x
+                ldb     ul_w,pcr
+                decb
+                clra
+                tfr     d,u
+                puls    a
+                tfr     a,b
+                lbsr    ul_box
+                lda     <r2L
+                sta     <r11L
+                lda     #$FF
+                jmp     HorizontalLine
+
+; D = the scroll bar's x (from the corner)
+ul_sbx          clra
+                ldb     ul_w,pcr
+                subb    #UL_SBX
+                rts
+
+; A = top, B = bottom (rows from the corner), X = left, U = right (from
+; the corner) -> r2L, r2H, r3, r4
+ul_box          adda    ul_y,pcr
+                addb    ul_y,pcr
+                sta     <r2L
+                stb     <r2H
+                tfr     x,d
+                addd    ul_x,pcr
+                std     <r3
+                tfr     u,d
+                addd    ul_x,pcr
+                std     <r4
+                rts
+ul_white        pshs    d
+                clra
+                jsr     SetPattern
+                puls    d
+                bsr     ul_box
+                jmp     Rectangle
+
+; a glyph: Y = its lines (row, from, to; $FF ends), A = x, B = row (from
+; the corner)
+ul_glyph        sta     ul_gx,pcr
+                stb     ul_gy,pcr
+ulg_l           lda     ,y+
+                cmpa    #$FF
+                beq     ulg_x
+                adda    ul_gy,pcr
+                adda    ul_y,pcr
+                sta     <r11L
+                ldb     ,y+
+                addb    ul_gx,pcr
+                clra
+                addd    ul_x,pcr
+                std     <r3
+                ldb     ,y+
+                addb    ul_gx,pcr
+                clra
+                addd    ul_x,pcr
+                std     <r4
+                lda     #$FF
+                pshs    y
+                jsr     HorizontalLine
+                puls    y
+                bra     ulg_l
+ulg_x           rts
+ug_up           fcb     2,6,6,3,5,7,4,4,8,5,3,9,6,5,7,7,5,7,$FF
+ug_dn           fcb     2,5,7,3,5,7,4,3,9,5,4,8,6,5,7,7,6,6,$FF
+ug_fold         fcb     0,0,3,1,0,8,2,0,0,2,8,8,3,0,0,3,8,8
+                fcb     4,0,0,4,8,8,5,0,0,5,8,8,6,0,8,$FF
+
+; UI_LROW: A = an entry: its row drawn again, if it shows (selected:
+; inverted)
+ul_rowi         tsta
+                lbmi    ulw_x
+                suba    ul_top,pcr
+                lbcs    ulw_x
+                cmpa    ul_rows,pcr
+                lbhs    ulw_x
+                sta     ul_ri,pcr       ; (its place)
+                ldb     ul_rh,pcr
+                mul
+                incb
+                stb     ul_ry,pcr
+                lbsr    ul_rowr         ; cleared
+                lbsr    ul_white
+                lda     ul_ri,pcr
+                adda    ul_top,pcr
+                sta     ul_ri,pcr
+                cmpa    ul_cnt,pcr
+                lbhs    ulw_x
+                ldb     ul_esz,pcr      ; the entry
+                mul
+                addd    ul_tab,pcr
+                tfr     d,x
+                lda     #4              ; (the name's x: after a folder's
+                sta     ul_gx,pcr       ;   glyph, if folders are shown)
+                lda     ul_flg,pcr
+                bita    #1
+                beq     ulw_n
+                lda     #15
+                sta     ul_gx,pcr
+                tst     ,x
+                bpl     ulw_n
+                pshs    x
+                leay    ug_fold,pcr
+                lda     #3
+                ldb     ul_ry,pcr
+                addb    #3
+                lbsr    ul_glyph
+                puls    x
+                lda     #15
+                sta     ul_gx,pcr
+ulw_n           leau    ul_tmp,pcr      ; the name, ended
+                ldb     ul_esz,pcr
+                cmpb    #32
+                bls     ulw_c
+                ldb     #32
+ulw_c           lda     ,x+
+                anda    #$7F
+                sta     ,u+
+                beq     ulw_t
+                decb
+                bne     ulw_c
+                clr     ,u
+ulw_t           leax    ul_tmp,pcr
+                stx     <r0
+                ldb     ul_gx,pcr
+                clra
+                addd    ul_x,pcr
+                std     <r11
+                lda     ul_ry,pcr
+                adda    ul_rh,pcr
+                suba    #3
+                adda    ul_y,pcr
+                sta     <r1H
+                ldd     <rightMargin
+                pshs    d
+                lbsr    ul_sbx
+                subd    #2
+                addd    ul_x,pcr
+                std     <rightMargin
+                clr     <currentMode
+                jsr     PutString
+                puls    d
+                std     <rightMargin
+                lda     ul_ri,pcr       ; selected: inverted
+                cmpa    ul_sel,pcr
+                bne     ulw_x
+                bsr     ul_rowr
+                lbsr    ul_box
+                jmp     InvertRectangle
+ulw_x           rts
+; the row at ul_ry: A, B, X, U for ul_box (inside the corners, left of
+; the scroll bar)
+ul_rowr         lbsr    ul_sbx
+                subd    #1
+                tfr     d,u
+                ldx     #3
+                lda     ul_ry,pcr
+                tfr     a,b
+                addb    ul_rh,pcr
+                decb
+                rts
+
+; the track's first row and its height (B)
+ul_trk          lda     ul_rh,pcr
+                ldb     ul_rows,pcr
+                mul
+                subb    #22
+                lda     #12
+                rts
+; the scroll bar's track and thumb
+ul_thumb        lda     ul_cnt,pcr
+                cmpa    ul_rows,pcr
+                bhi     ult_on
+                bsr     ul_trk          ; (a short list: no thumb)
+                bsr     ult_rect
+                lbra    ul_white
+ult_on          lda     #2              ; grey, and the thumb at
+                jsr     SetPattern      ;   top * travel / (count - rows)
+                bsr     ul_trk
+                bsr     ult_rect
+                lbsr    ul_box
+                jsr     Rectangle
+                lda     ul_cnt,pcr
+                suba    ul_rows,pcr
+                sta     ul_tmp,pcr
+                clr     ul_tmp+1,pcr
+                bsr     ul_trk
+                subb    #10
+                lda     ul_top,pcr
+                mul
+ultd_l          subb    ul_tmp,pcr
+                sbca    #0
+                bcs     ultd_x
+                inc     ul_tmp+1,pcr
+                bra     ultd_l
+ultd_x          ldb     ul_tmp+1,pcr
+                addb    #12
+                stb     ul_thy,pcr
+                tfr     b,a
+                addb    #9
+                pshs    d
+                lbsr    ul_sbx
+                addd    #1
+                tfr     d,x
+                ldb     ul_w,pcr
+                subb    #2
+                clra
+                tfr     d,u
+                puls    d
+                lbsr    ul_box
+                ldb     #TH_PART
+                lbra    uw_rbx
+; A = the track's top, B = its height -> A, B, X, U for ul_box
+ult_rect        pshs    a
+                addb    ,s+
+                decb
+                pshs    d
+                lbsr    ul_sbx
+                addd    #1
+                tfr     d,x
+                ldb     ul_w,pcr
+                subb    #2
+                clra
+                tfr     d,u
+                puls    d,pc
+
+; UI_LSCROLL: A = the new first row (limited to the list): the rows and
+; the thumb again if it moved
+ul_scroll       tsta
+                bpl     uls_1
+                clra
+uls_1           ldb     ul_cnt,pcr
+                subb    ul_rows,pcr
+                bcc     uls_2
+                clrb
+uls_2           pshs    b
+                cmpa    ,s+
+                bls     uls_3
+                tfr     b,a
+uls_3           cmpa    ul_top,pcr
+                beq     uls_x
+                sta     ul_top,pcr
+                lbra    ul_lrows
+uls_x           rts
+
+; UI_LSEL: A = the entry to select ($FF: none): the two rows that change,
+; or the list scrolled to show it
+ul_lsel          ldb     ul_sel,pcr
+                stb     ul_osel,pcr
+                sta     ul_sel,pcr
+                tsta
+                bmi     ulsl_r
+                cmpa    ul_top,pcr
+                blo     ulsl_s
+                ldb     ul_rows,pcr
+                decb
+                pshs    b
+                suba    ,s+
+                bls     ulsl_r
+                cmpa    ul_top,pcr
+                bls     ulsl_r
+                bra     ul_scroll
+ulsl_s          lda     ul_sel,pcr
+                bra     ul_scroll
+ulsl_r          lda     ul_osel,pcr
+                lbsr    ul_rowi
+                lda     ul_sel,pcr
+                lbra    ul_rowi
+
+; UI_LHIT: a press: A = 0 not on the list's entries, 1 an entry (B =
+; which), 2 the scroll bar (done here: the list scrolled)
+ul_hit          tst     <mouseData      ; (0.551) a release: the thumb let
+                bpl     ulh_pr          ;   go, the list scrolled to where
+                tst     ul_flg,pcr      ;   it is
+                lbpl    ulh_n
+                lda     ul_flg,pcr
+                anda    #$7F
+                sta     ul_flg,pcr
+                lbsr    ul_tinv
+                lbsr    ul_trk          ; (B: the track's height)
+                subb    #10             ; the thumb's travel
+                lbeq    ulh_2
+                stb     ul_tmp,pcr
+                lda     <mouseYPos      ; y - the corner - 12 - half the thumb
+                suba    ul_y,pcr
+                suba    #17
+                bcc     ulr_1
+                clra
+ulr_1           cmpa    ul_tmp,pcr
+                bls     ulr_2
+                lda     ul_tmp,pcr
+ulr_2           ldb     ul_cnt,pcr      ; x (count - rows) / travel
+                subb    ul_rows,pcr
+                mul
+                clr     ul_tmp+1,pcr
+ulr_d           subb    ul_tmp,pcr
+                sbca    #0
+                bcs     ulr_x
+                inc     ul_tmp+1,pcr
+                bra     ulr_d
+ulr_x           lda     ul_tmp+1,pcr
+                lbsr    ul_scroll
+                lbra    ulh_2
+ulh_pr          ldd     <mouseXPos
+                subd    ul_x,pcr
+                bcs     ulh_n
+                pshs    d
+                clra
+                ldb     ul_w,pcr
+                cmpd    ,s
+                puls    d
+                bls     ulh_n
+                stb     ul_gx,pcr       ; (x from the corner)
+                lda     <mouseYPos
+                suba    ul_y,pcr
+                bcs     ulh_n
+                deca                    ; (from the first row)
+                bmi     ulh_n
+                sta     ul_gy,pcr
+                ldb     ul_rh,pcr
+                lda     ul_rows,pcr
+                mul
+                cmpb    ul_gy,pcr
+                bls     ulh_n
+                lbsr    ul_sbx
+                cmpb    ul_gx,pcr
+                bls     ulh_sb
+                lda     ul_gy,pcr       ; an entry
+                ldb     #$FF
+ulh_d           incb
+                suba    ul_rh,pcr
+                bcc     ulh_d
+                addb    ul_top,pcr
+                cmpb    ul_cnt,pcr
+                bhs     ulh_n
+                lda     #1
+                rts
+ulh_n           clra
+                rts
+ulh_sb          lda     ul_gy,pcr       ; the scroll bar: the arrows (rows
+                cmpa    #10             ;   0-9 and the last 10), else the
+                blo     ulh_up          ;   track: a page
+                ldb     ul_rh,pcr
+                lda     ul_rows,pcr
+                mul
+                subb    #11
+                cmpb    ul_gy,pcr
+                bls     ulh_dn
+                lda     ul_cnt,pcr
+                cmpa    ul_rows,pcr
+                bls     ulh_2
+                lda     ul_gy,pcr
+                inca
+                cmpa    ul_thy,pcr
+                blo     ulh_pu
+                suba    #10             ; (0.551) on the thumb: held
+                cmpa    ul_thy,pcr
+                bhs     ulh_pd
+                lda     ul_flg,pcr
+                ora     #$80
+                sta     ul_flg,pcr
+                bsr     ul_tinv
+                bra     ulh_2
+ulh_pd          lda     ul_top,pcr
+                adda    ul_rows,pcr
+                bra     ulh_go
+ulh_pu          lda     ul_top,pcr
+                suba    ul_rows,pcr
+                bra     ulh_go
+ulh_up          lda     ul_top,pcr
+                deca
+                bra     ulh_go
+ulh_dn          lda     ul_top,pcr
+                inca
+ulh_go          lbsr    ul_scroll
+ulh_2           lda     #2
+                rts
+; the thumb inverted inside its line (held, or let go)
+ul_tinv         lbsr    ul_sbx
+                addd    #2
+                tfr     d,x
+                ldb     ul_w,pcr
+                subb    #3
+                clra
+                tfr     d,u
+                lda     ul_thy,pcr
+                inca
+                tfr     a,b
+                addb    #7
+                lbsr    ul_box
+                jmp     InvertRectangle
+
+; UI_RADIO (0.541): A = the top row, X = the x (a multiple of 8), B = 0 off,
+; else on: a radio button, 7 x 7 (the panels', the Clock's)
+uw_radio        leay    urb_off,pcr
+                tstb
+                beq     uw_bm8
+                leay    urb_on,pcr
+                bra     uw_bm8
+urb_off         fcb     128+7
+                fcb     $38,$44,$82,$82,$82,$44,$38
+urb_on          fcb     128+7
+                fcb     $38,$44,$BA,$BA,$BA,$44,$38
+
+; UI_SPIN (0.541): A = the top row, X = the x (a multiple of 8): a spinner's
+; up and down arrows, 8 x 14 (the Clock's; beside a number's field)
+uw_spin         leay    usp_bm,pcr
+                bra     uw_bm8
+; UI_RADIO's and UI_SPIN's: A = top, X = x, Y = the bitmap (one byte wide)
+uw_bm8          sta     <r1H
+                tfr     x,d
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                stb     <r1L
+                lda     ,y              ; (its rows, from the bitmap's count)
+                anda    #$7F
+                ldb     #1
+                std     <r2             ; (r2H the rows, r2L 1 byte)
+                sty     <r0
+                jmp     BitmapUp
+usp_bm          fcb     128+14
+                fcb     $FF,$81,$99,$BD,$81,$81,$FF
+                fcb     $81,$81,$BD,$99,$81,$81,$FF
+
+; UI_LBTN (0.541): r2L/r2H, r3/r4 = a small button, X = its label, B: bit 0
+; chosen (inverted inside its corners), bit 1 not to be had (a dotted
+; frame): rounded, no shadow, the label centred, its baseline 3 above the
+; bottom (Drives' choices, Swap Files' - and +)
+uw_lbtn         pshs    b,x
+                ldd     <r2             ; (kept for the inversion)
+                std     ulb_r,pcr
+                ldd     <r3
+                std     ulb_r+2,pcr
+                ldd     <r4
+                std     ulb_r+4,pcr
+                lda     ,s
+                bita    #2
+                bne     ulb_dm
+                ldb     #TH_PART
+                lbsr    uw_rbx
+                bra     ulb_l
+ulb_dm          clra
+                jsr     SetPattern
+                jsr     Rectangle
+                lda     #$AA
+                jsr     FrameRectangle
+ulb_l           clr     <currentMode
+                ldx     1,s             ; the label's width
+                ldd     #0
+                pshs    d
+ulb_w           lda     ,x+
+                beq     ulb_c
+                pshs    x
+                jsr     GetCharWidth
+                puls    x
+                tfr     a,b
+                clra
+                addd    ,s
+                std     ,s
+                bra     ulb_w
+ulb_c           puls    d
+                lsra
+                rorb
+                pshs    d
+                ldd     ulb_r+2,pcr
+                addd    ulb_r+4,pcr
+                addd    #1
+                lsra
+                rorb
+                subd    ,s++
+                std     <r11
+                lda     ulb_r,pcr       ; (r2H: the bottom)
+                suba    #3
+                sta     <r1H
+                ldx     1,s
+                stx     <r0
+                jsr     PutString
+                lda     ,s
+                bita    #1
+                beq     ulb_x
+                ldd     ulb_r,pcr
+                std     <r2
+                ldd     ulb_r+2,pcr
+                std     <r3
+                ldd     ulb_r+4,pcr
+                std     <r4
+                lbsr    uw_inv
+ulb_x           puls    b,x,pc
+ulb_r           zmb     6
+
+; UI_CLOCK (0.580; 2026-11-11: the deskTop's clock for every
+; program): D = the column the clock's room starts at, in the menu bar's
+; row (to the screen's right edge): the date and the time there, centred;
+; the time alone if both do not fit. Out of the deskTop as it was.
+uw_clock        std     uc_l,pcr
+                lda     <dispBufferOn   ; front and back, so a dialog closing
+                pshs    a               ;   later does not bring back the old
+                cmpa    #$80            ;   time (except while the caller
+                beq     ucdcd_hid       ;   draws out of sight: screen only)
+                lda     #$C0
+                sta     <dispBufferOn
+ucdcd_hid
+                clra                    ; clear inside the box: x 185..254,
+                jsr     SetPattern       ;   y 1..11
+                lda     #1
+                sta     <r2L
+                lda     #11
+                sta     <r2H
+                ldd     uc_l,pcr
+                addd    #1
+                std     <r3
+                ldd     scrWidth
+                subd    #2
+                std     <r4
+                jsr     Rectangle
+                leax    uc_buf,pcr ; "MM/DD/YY hh:MM": the full date and
+                lbsr    uc_fmt_date     ;   the time without AM/PM, which the
+                lda     #$20            ;   box a click opens shows (
+                sta     -1,x            ;   2026-11-01; a 24-hour option comes
+                lbsr    uc_fmt_hm       ;   with Settings)
+                jsr     UseSystemFont
+                clr     <currentMode
+                ldd     scrWidth        ; the room inside the box
+                subd    #2
+                subd    uc_l,pcr
+                subd    #3
+                std     uc_w,pcr
+                leax    uc_buf,pcr ; the date too, if it fits
+                lbsr    uc_strw
+                cmpd    uc_w,pcr
+                bls     ucdcd_fit
+                leax    uc_buf,pcr ; no: the time alone
+                lbsr    uc_fmt_hm
+                leax    uc_buf,pcr
+                lbsr    uc_strw
+ucdcd_fit         std     <r11            ; centred in the box
+                ldd     uc_w,pcr
+                addd    #3
+                subd    <r11
+                lsra
+                rorb
+                addd    uc_l,pcr
+                addd    #1
+                std     <r11
+                leax    uc_buf,pcr
+                stx     <r0
+                lda     #2              ; (0.581: on the menus' own line: the
+                adda    <baselineOffset ;   menu bar puts its titles at its top
+                sta     <r1H            ;   + 2 + the font's baseline; it was 9)
+                jsr     PutString
+                puls    a
+                sta     <dispBufferOn
+                rts
+
+; X = buffer -> "hh:MM" (12-hour, two-digit hour as C64 GEOS; or 00-23
+; with the 24-hour clock); X at its end
+uc_fmt_hm       ldb     clkFmt
+                lda     hour
+                bitb    #CLK_24H        ; (after the LDA: it sets Z)
+                bne     ucdfh_1
+                cmpa    #12
+                blo     ucdfh_0
+                suba    #12
+ucdfh_0           tsta                    ; 0 -> 12
+                bne     ucdfh_1
+                lda     #12
+ucdfh_1           lbsr    uc_dec2
+                lda     #':
+                sta     ,x+
+                lda     minutes
+                lbsr    uc_dec2
+                clr     ,x
+                rts
+
+; X = buffer -> "MM/DD/YY", "DD/MM/YY" or "YY-MM-DD" (Clock panel),
+; zero-terminated
+uc_fmt_date     ldb     clkFmt
+                lda     month           ; the order: three of month, day,
+                pshs    a               ;   year, and the separator
+                lda     day
+                pshs    a
+                lda     year
+                pshs    a               ; 0,s year 1,s day 2,s month
+                lda     #'/
+                bitb    #CLK_YMD
+                bne     ucdfd_ymd
+                bitb    #CLK_DMY
+                bne     ucdfd_dmy
+                ldb     2,s             ; MM/DD/YY
+                lbsr    ucdfd_put
+                ldb     1,s
+                bra     ucdfd_y
+ucdfd_dmy         ldb     1,s             ; DD/MM/YY
+                lbsr    ucdfd_put
+                ldb     2,s
+ucdfd_y           lbsr    ucdfd_put
+                lda     ,s
+                lbsr    uc_dec2
+                bra     ucdfd_x
+ucdfd_ymd         lda     #'-             ; YY-MM-DD
+                ldb     ,s
+                bsr     ucdfd_put
+                ldb     2,s
+                bsr     ucdfd_put
+                lda     1,s
+                lbsr    uc_dec2
+ucdfd_x           clr     ,x+             ; X past the terminator
+                leas    3,s
+                rts
+ucdfd_put         pshs    a               ; B: two digits, then A
+                tfr     b,a
+                lbsr    uc_dec2
+                puls    a
+                sta     ,x+
+                rts
+
+; A = 0-99 -> two ASCII digits at X+
+uc_dec2         ldb     #'0-1
+ucdd2_l           incb
+                suba    #10
+                bcc     ucdd2_l
+                adda    #10+'0
+                stb     ,x+
+                sta     ,x+
+                rts
+
+uc_strw         ldd     #0
+                pshs    d
+ucs_l           lda     ,x+
+                beq     ucs_x
+                pshs    x
+                jsr     GetCharWidth
+                puls    x
+                tfr     a,b
+                clra
+                addd    ,s
+                std     ,s
+                bra     ucs_l
+ucs_x           puls    d,pc
+uc_l            fdb     0
+uc_w            fdb     0
+uc_buf          zmb     16
+
+; UI_PATH (0.542): r2L/r2H = the rows, r3/r4 = the x, X = the path, Y = the
+; box's label (0: an up arrow): the "where am I" line of the deskTop's
+; window and the file selector: a small rounded box at the left (the up
+; button, or the drive), the folder glyph, the path after it (clipped at
+; the right)
+uw_path         stx     upa_t,pcr
+                sty     upa_l,pcr
+                ldd     <r2
+                std     upa_r,pcr       ; r2H, r2L
+                ldd     <r3
+                std     upa_r+2,pcr
+                ldd     <r4
+                std     upa_r+4,pcr
+                clra                    ; the line, white
+                jsr     SetPattern
+                jsr     Rectangle
+                clr     <currentMode
+                ldd     #10             ; the box: 10 wide for the arrow, or
+                ldx     upa_l,pcr       ;   its label's width + 5
+                beq     upa_bw
+                lbsr    upa_w           ; (0.551: a label has no outline, the
+                addd    #2              ;   user, 2026-11-09: at this height
+                bra     upa_nb          ;   the rounded box was a circle, and
+upa_bw          addd    upa_r+2,pcr     ;   the label sat on its bottom edge)
+                std     upa_bx,pcr
+                std     <r4
+                ldd     upa_r,pcr
+                std     <r2
+                ldd     upa_r+2,pcr
+                std     <r3
+                ldb     #TH_PART        ; (the up arrow's button keeps it)
+                lbsr    uw_rbx
+                bra     upa_c
+upa_nb          addd    upa_r+2,pcr
+                std     upa_bx,pcr
+upa_c
+                ldd     upa_r+2,pcr     ; its contents
+                std     upa_gx,pcr
+                lda     upa_r+1,pcr     ; (r2L: the top)
+                sta     upa_gy,pcr
+                ldx     upa_l,pcr
+                bne     upa_lb
+                leay    upa_up,pcr      ; the arrow
+                lbsr    upa_gl
+                bra     upa_f
+upa_lb          ldd     upa_r+2,pcr     ; the label, at the left
+                std     <r11
+                lbsr    upa_base
+                stx     <r0
+                jsr     PutString
+upa_f           ldd     upa_bx,pcr      ; the folder glyph, 4 after the box
+                addd    #4
+                std     upa_gx,pcr
+                lda     upa_r,pcr       ; (centred: rows (height - 7) / 2 in)
+                suba    upa_r+1,pcr
+                suba    #6
+                lsra
+                adda    upa_r+1,pcr
+                sta     upa_gy,pcr
+                leay    ug_fold,pcr
+                bsr     upa_gl
+                ldd     upa_bx,pcr      ; the path, after it
+                addd    #16
+                std     <r11
+                lbsr    upa_base
+                ldd     <rightMargin
+                pshs    d
+                ldd     upa_r+4,pcr
+                subd    #2
+                std     <rightMargin
+                ldx     upa_t,pcr
+                stx     <r0
+                jsr     PutString
+                puls    d
+                std     <rightMargin
+                rts
+; r1H = the baseline: 2 above the bottom
+upa_base        lda     upa_r,pcr
+                suba    #2
+                sta     <r1H
+                rts
+; a glyph: Y = its lines (row, from, to; $FF ends) at upa_gx, upa_gy
+upa_gl          lda     ,y+
+                cmpa    #$FF
+                beq     upg_x
+                adda    upa_gy,pcr
+                sta     <r11L
+                ldb     ,y+
+                clra
+                addd    upa_gx,pcr
+                std     <r3
+                ldb     ,y+
+                clra
+                addd    upa_gx,pcr
+                std     <r4
+                lda     #$FF
+                pshs    y
+                jsr     HorizontalLine
+                puls    y
+                bra     upa_gl
+upg_x           rts
+; X = a string -> D = its width (X kept)
+upa_w           pshs    x
+                ldd     #0
+                pshs    d
+upw_l           lda     ,x+
+                beq     upw_x
+                pshs    x
+                jsr     GetCharWidth
+                puls    x
+                tfr     a,b
+                clra
+                addd    ,s
+                std     ,s
+                bra     upw_l
+upw_x           puls    d,x,pc
+upa_up          fcb     2,5,5,3,4,6,4,3,7,5,4,6,6,4,6,$FF
+upa_t           fdb     0
+upa_l           fdb     0
+upa_r           zmb     6               ; r2H r2L, r3, r4
+upa_bx          fdb     0               ; the box's right
+upa_gx          fdb     0
+upa_gy          fcb     0
+
+; the theme (0.542; 0.713: the theme record, include/theme.inc, which
+; Start-up loads from "TIGER Theme" and thmPtr points to). B = a field
+; (TH_WIN, TH_BTN, TH_PART): RoundBox with that theme's shadow (1 the
+; 1-pixel shadow, 0 none)
+TH_WIN          equ     0               ; windows, the progress box
+TH_BTN          equ     1               ; buttons (the calculator's keys)
+TH_PART         equ     2               ; small parts: the close box, lists,
+                                        ;   thumbs, small buttons, the path box
+uw_rbx          ldx     thmPtr          ; (0.713) the theme record's
+                beq     urx_0           ;   shadows (TH_SWIN, TH_SBTN,
+                incb                    ;   TH_SPART: B + 1)
+                lda     b,x
+                jmp     RoundBox
+urx_0           clra                    ; no theme loaded: windows and
+                cmpb    #TH_PART        ;   buttons with their shadow, small
+                bhs     urx_1           ;   parts without (as TIGER's)
+                inca
+urx_1           jmp     RoundBox
+
+
+; the caller's record while a call runs (UR_ order: include/uilib.inc)
+uw_ttl          fdb     0               ; UR_TTL
+
+uw_hl                                   ; the window: r2H then r2L
+uw_b            fcb     0               ; UR_B
+uw_t            fcb     0               ; UR_T
+uw_l            fdb     0               ; UR_L
+uw_r            fdb     0               ; UR_R
+uw_pg           fdb     0               ; UR_PG
+uw_pgt          fcb     0               ; UR_PGT: the scroll bar's top row
+uw_pgd          fcb     0               ; UR_PGD: the track's step; bit 7 held
+uw_pgr          fdb     0               ; UR_PGR: its right (the frame's x)
+uw_pgb          fcb     0               ; UR_PGB:   and bottom row
+uw_by           fcb     0               ; UR_BY
+uw_bl           fdb     0               ; UR_BL
+uw_br           fdb     0               ; UR_BR
+                ifne    *-uw_ttl-UR_SIZE
+                error   "the record and include/uilib.inc differ"
+                endc
+ui_jmp          fdb     0
+ui_ar           fdb     0               ; (the record's copy: where, its size)
+ui_sz           fcb     0
+; a list's record while a call runs (UL_ order: include/uilib.inc)
+ul_x            fdb     0               ; UL_X: the frame's left
+ul_y            fcb     0               ; UL_Y:   and top
+ul_w            fcb     0               ; UL_W: its width
+ul_rows         fcb     0               ; UL_ROWS: rows showing
+ul_rh           fcb     0               ; UL_RH: a row's height
+ul_tab          fdb     0               ; UL_TAB: the entries
+ul_esz          fcb     0               ; UL_ESZ: an entry's size
+ul_cnt          fcb     0               ; UL_CNT: how many
+ul_top          fcb     0               ; UL_TOP: the first showing
+ul_sel          fcb     $FF             ; UL_SEL: the selected ($FF none)
+ul_flg          fcb     0               ; UL_FLG: bit 0 folders shown
+ul_thy          fcb     0               ; UL_THY: the thumb's row
+                ifne    *-ul_x-UL_SIZE
+                error   "the list record and include/uilib.inc differ"
+                endc
+ul_osel         fcb     0               ; (working space)
+ul_ri           fcb     0
+ul_ry           fcb     0
+ul_gx           fcb     0
+ul_gy           fcb     0
+ul_tmp          zmb     34
+uw_l2           fdb     0               ; (UI_PBOX, UI_PBAR: working space)
+uw_pat          fcb     0
+uw_tt           fdb     0
+uw_p            zmb     3
+uw_rm           fdb     0
+uw_cn           fcb     0
+uw_th           fcb     0               ; (the scroll bar: working space)
+uw_tr           fcb     0
+uw_q            fcb     0
+uw_dv           fdb     0
+
+                fcb     0,0,0           ; (the CRC: tools/mkmod.py)
+mod_end

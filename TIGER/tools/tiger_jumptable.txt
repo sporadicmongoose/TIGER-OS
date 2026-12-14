@@ -1,0 +1,94 @@
+# TIGER's own calls: a second jump table at TIGER_JT (include/memmap.inc),
+# after GEOS's (GEOS 128 entries included). One name per line, in order;
+# never reorder or remove an entry, only append.
+DupFile
+ArtPhase
+ShowPage
+Get1stDirEntry
+GetNxtDirEntry
+DiskStamp
+ReadLSN
+WriteLSN
+WriteTrack
+SetCurDir
+GetCurDir
+MakeDir
+MoveFile
+SwapScan
+VMInfo
+VMAlloc
+VMFree
+VMMap
+VMUnmap
+VidSettings
+VidApply
+VidModes
+VidFull
+VidGUI
+VidPhase
+InpApply
+VGetByte
+VPutByte
+VRead
+VWrite
+VFlush
+VMSync
+VMPage
+PutWrap
+TitleBar
+# Apple II GEOS's calls (0.517; docs/research-geowrite-apple2.md). MakeSubDir
+# is MakeDir; the rest are the Toolkit module's, loaded on first use
+MakeSubDir =MakeDir
+SaveFontData @
+RestoreFontData @
+EraseCharacter @
+GetPattern @
+SetUserPattern @
+Bell @
+CopyLine @
+CopyScreenBlock @
+CopyFullScreen @
+GetScreenLine @
+PutScreenLine @
+GetPathname @
+DownDirectory @
+UpDirectory @
+GoDirectory @
+DeleteDir @
+FdFTypesInDir @
+FndFilinDir @
+RoundBox
+UICall
+IOCall
+DirSeek
+# (0.606) D = 60ths that went by with interrupts off (the sound manager's
+# software synthesis): k_ticks and the clock put right
+AddTicks
+# (0.614) X = a keyboard driver's scan routine (0: the CoCo's matrix): it
+# fills the virtual CoCo matrix kb_cur each 60th (kernal/kbd.asm); Y = kb_cur
+# and U = the Kernal's key queue (B = a code) come back
+KeyDriver
+VMLoadVLIR
+VMBlock
+# (0.689) the sliding text (apps/vmmgr.asm): a program's data in VM pages, a
+# small window of its own; X = its record
+SWOpen
+SWRead
+SWInsert
+SWDelete
+SWPack
+SWLoad
+# (0.704) the upper area (apps/vmupper.asm): A = a VM handle, B = a page ->
+# task 1's $C000-$FEFF those two pages, X = the gate's ucall
+UpperMap
+# (0.706) A programs, a map of their own (apps/vmatask.asm): B = 0 set (X = 7
+# blocks for $2000-$FFFF), 1 run (X = the entry), 2 take out
+ATask
+# (0.708) X = an A program's file, B = its image's sector: loaded, run
+ARun
+# (0.713) TigerDraw (kernal/uidraw.asm, docs/tigerdraw.md): A = a script, B = its
+# flags, r2-r4 = the box
+TigerDraw
+# (0.733) the Scheduler (drivers/sched.asm; docs/TIGER-Design-Document.md): A = a
+# function (0 Spawn, 1 Yield, 2 Exit, 3 Sleep, 4 List, 5 Kill), the rest as it says
+Sched

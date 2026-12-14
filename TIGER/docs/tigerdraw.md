@@ -1,0 +1,102 @@
+# TigerDraw (0.713; 0.714: the UI side's commands)
+
+TigerDraw draws TIGER's interface parts from **scripts**, not from code.
+A script is a GEOS GraphicsString with TIGER's own commands added. The
+scripts live in the theme record (docs/themes.md), so the look is data: the
+UI side changes it in `tools/mktheme.py` and `tools/mkroundbox.py`, not in
+the Kernal.
+
+Code: `kernal/uidraw.asm` (the engine), `kernal/graph2.asm` (GraphicsString,
+which runs the commands), `include/theme.inc` (the numbers).
+
+## The call
+
+`TigerDraw` (TIGER's jump table):
+
+| In | Meaning |
+|---|---|
+| A | the script (TDS_BOX, TDS_GREY, TDS_FOCUS) |
+| B | its flags, bits 0-4: what its TD_IF commands test (bits 5-7 are the screen's, below) |
+| r2L, r2H | the box's top and bottom rows |
+| r3, r4 | the box's left and right columns |
+
+r0, r2-r4 and the pattern come back as they went in. RoundBox is now
+`TigerDraw` with script TDS_BOX and flags = RoundBox's A (bit 0: the shadow).
+
+### The screen's flags (0.730)
+
+TigerDraw sets bits 5-7 of the flags itself, exactly one of them, so a script can carry a picture
+for each screen and pick one with TD_IF:
+
+| Bit | Name | Set when |
+|---|---|---|
+| 7 ($80) | TDF_BW | black and white: Settings > Display's Green screen, or the start-up box ("What color is this box?") not answered |
+| 6 ($40) | TDF_ORA | artifact colour, the box answered Red: the $AA dots (even columns, from 0) show orange, the $55 dots blue |
+| 5 ($20) | TDF_ORB | artifact colour, the box answered Blue: the $55 dots (odd columns) show orange, the $AA dots blue |
+
+A dot pattern keeps its colour down a picture only if each row's lit dots stay on the same column
+phase: a stripe that slants two dots a row, every other dot lit, is one colour; one that slants one
+dot a row changes colour every row. A caller's flags above bit 4 are ignored.
+
+## The scripts
+
+| Number | Name | Drawn by | Its box |
+|---|---|---|---|
+| 0 | TDS_BOX | RoundBox: every window, dialog box, menu and button | the box |
+| 1 | TDS_GREY | a dimmed menu item (ITEM_DIM) | the item's row, the menu's width |
+| 2 | TDS_FOCUS | the focus (the button ENTER presses) | the control |
+
+A theme may hold up to 8 (TD_NS); 3-7 are free for the UI side's next parts
+(3: the title bar, the UI side's).
+Script n is found through the theme's table at TH_SCR (16): one byte each,
+the script's offset in the record, 0 = none (the Kernal's own is used).
+Until Start-up loads the theme the Kernal's own scripts draw: square boxes,
+the same grey and focus.
+
+## Coordinates
+
+Every rectangle is 4 bytes, x0, y0, x1, y1, each measured **from an edge
+of the box**: bit 7 clear = from the left (x) or top (y), set = from the
+right or bottom; bits 0-6 a signed offset (-64..63). So `$01,$01,$FF,$FF`
+is "1 inside every edge", whatever the box's size. A rectangle whose right
+or bottom falls past the screen is not drawn.
+
+## The commands
+
+GEOS's 1-10 work as ever (MOVEPENTO, LINETO, RECTANGLETO, NEWPATTERN,
+ESC_PUTSTRING, FRAME_RECTO, the pen deltas), in screen coordinates. TIGER's:
+
+| Code | Name | Then | Does |
+|---|---|---|---|
+| 11 | TD_RECTS | n, n rectangles | fills each with the pattern (NEWPATTERN) |
+| 12 | TD_FRAME | a rectangle, a line byte | its frame, the line byte's dots ($FF solid, $AA dotted) |
+| 13 | TD_GREY | a rectangle, 2 masks | (0.714: the masks added) the dots of each mask's 1 bits made white, the first mask on even screen rows, the second on odd: a grey over what is there. $55,$AA is a checkerboard |
+| 14 | TD_IF | mask, skip | skips the next `skip` bytes unless a flag in `mask` is set |
+| 15 | TD_CALL | n | runs script n, then goes on |
+| 16 | TD_INVERT | a rectangle | (0.714) inverted: a selection, a solid default button |
+| 17 | TD_BITMAP | x, y, w, h, w x h bytes | (0.714) a 1-bit picture: its top left at x, y (each from an edge of the box, as above), w bytes wide, h rows; a 1 bit black, a 0 bit left as it is |
+| 18 | TD_BOX | a rectangle, radius, fill, frame | (0.714) a box in one pass down its rows: corners of that radius in rows ($FF: half the height, a pill; at most 15, and at most half the height); the fill a pattern number ($FF none; bit 7: the pattern's rows counted from the box's top, not the screen's; across, the screen's 8-dot columns); the frame a line byte for its edges (0 none). A shadow is a TD_BOX one down and right, filled black (pattern 1), frame 0, drawn first |
+| 0 | | | the script's end |
+
+## TIGER's own scripts (tools/mkroundbox.py)
+
+- **Box** (0.714): TD_IF 1, then the shadow (TD_BOX one down and right,
+  radius 3, filled black); then TD_BOX, radius 3, filled white, framed solid.
+  20 bytes (it was 118 as 27 rectangles; the picture is the same, pixel for
+  pixel). A pill: radius $FF.
+- **Grey:** TD_GREY 1 inside the item's row, masks $55,$AA (the theme's
+  `grey`: the UI side's choice to come). 8 bytes.
+- **Focus:** TD_FRAME 2 outside the control, $AA (dotted; the theme's
+  TH_FOCUS). 7 bytes.
+
+## Coming
+
+Planned and not built yet:
+- a number stack, parameters, text and loops;
+- more scripts (the UI side's): title bars, check marks, scroll bars and the
+  controls;
+- a faster TD_BOX: today each row is up to three HorizontalLine calls, and a
+  shadow means a second pass under the box.
+
+The UI side says what it needs; the command list grows by appending codes,
+never by changing one.

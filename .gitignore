@@ -1,0 +1,8 @@
+TIGER/build/
+*.pyc
+__pycache__/
+refs/mist64_geos/
+refs/os9docs/
+refs/apple2geos/disks/
+refs/apple2geos/docs/
+refs/wordpak2/

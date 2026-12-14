@@ -1,0 +1,30 @@
+--- vo.c.orig	2026-11-17 12:00:11.814084778 -0700
++++ vo.c	2026-11-17 12:00:11.865243121 -0700
+@@ -75,6 +75,17 @@
+ 	return vo;
+ }
+ 
++// Headless screenshot render (TIGER patch): follow -ccr so composite
++// cross-colour shows in -trap-screenshot pictures.  The null UI's vo never
++// ran vo_interface_init, so the ccr setting had nowhere to land and every
++// screenshot came out in the plain palette.
++
++void vo_interface_follow_ccr(struct vo_interface *vo) {
++	if (!vo->msgr_client_id)
++		vo->msgr_client_id = messenger_client_register();
++	ui_messenger_preempt_group(vo->msgr_client_id, ui_tag_ccr, MESSENGER_NOTIFY_DELEGATE(vo_ui_set_ccr, vo));
++}
++
+ // Initialise common features of a vo_interface
+ 
+ void vo_interface_init(struct vo_interface *vo) {
+--- screenshot.c.orig	2026-11-17 12:00:11.815631019 -0700
++++ screenshot.c	2026-11-17 12:00:11.865593608 -0700
+@@ -141,6 +141,7 @@
+ 	// Wires render_line + the palette/active-area delegates the machine
+ 	// drives, and sets vo->renderer.
+ 	vo_set_renderer(vo, vr);
++	vo_interface_follow_ccr(vo);    // (TIGER patch) -ccr reaches the render
+ 
+ 	void *buffer = xmalloc(SS_MAX_VIEWPORT_WIDTH * SS_MAX_VIEWPORT_HEIGHT * 4);
+ 	memset(buffer, 0, SS_MAX_VIEWPORT_WIDTH * SS_MAX_VIEWPORT_HEIGHT * 4);
