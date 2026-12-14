@@ -1,0 +1,245 @@
+dt_sysapps      lda     sysDrv
+                sta     dt_ld_drive    
+                clr     dt_cm          
+                tst     dtApA
+                beq     dsa_rd
+                inc     dt_cm                 ; kept: no disk read
+                lbra    dt_mk_appls
+dsa_rd          jsr     SetDevice       ; (A = sysDrv)
+                jsr     OpenDisk
+                bcs     dsa_x
+                lbsr    dt_mk_appls
+dsa_x           lda     dt_cur_drive   
+                jmp     SetDevice
+
+; the applications on the disk (GEOS type APPLICATION, not the deskTop
+; itself) as the appls menu's items; "(none)" when there are none.
+; Drive A's (the boot disk's) stay listed when another drive is open (the
+; user, 2026-11-08: opening the TigerWRITE disk in drive B left only
+; TigerWRITE): drive A's names are kept in DT_APNM, with dtApA of them,
+; and another drive's go in dt_apnm2 and follow them. A name already
+; listed is not listed again.
+dt_mk_appls     lbsr    dt_mk_das       ; (and the desk accessories)
+                clr     dt_napp        
+                ldx     #DT_APNM        ; the system drive (0.546: A, or a
+                lda     dt_ld_drive     ;   hard drive): DT_APNM, kept
+                cmpa    sysDrv
+                beq     dma_sc
+                ldx     #dt_apnm2          ; another: its own list
+dma_sc          stx     dt_apbuf       
+                tst     dt_cm                 ; (0.558: kept: drive A's as they were)
+                bne     dma_a
+                lda     #APPLICATION    ; (2026-11-03: programs live
+                ldb     #DT_APPL_MAX+1  ;   in Applications and System:
+                lbsr    dt_ftypes       ;   FindFTypes looks there too)
+                lbsr    dt_apda         ; (and Applications' accessories)
+                lda     dt_ld_drive    
+                cmpa    sysDrv
+                bne     dma_a
+                lda     dt_nfnd        
+                sta     dtApA
+dma_a           lda     dtApA           ; drive A's first
+                cmpa    #DT_APPL_MAX+1
+                bls     dma_a1
+                clra
+dma_a1          ldx     #DT_APNM
+                ldb     sysDrv
+                bsr     dml
+                ldb     dt_ld_drive     ; then this drive's
+                cmpb    sysDrv
+                beq     dma_end
+                lda     dt_nfnd        
+                ldx     #dt_apnm2      
+                bsr     dml
+dma_end         lda     dt_napp             ; (0.685) then "All programs...": the
+                ldb     #5              ;   launcher (Programs), every one
+                mul
+                ldx     #m_appls+7
+                leax    d,x
+                ldd     #mi_allp-SHB    ; (an offset in the deskTop, as the
+                std     ,x              ;   menus keep them: not relocated)
+                lda     dt_napp        
+                inca
+dma_n           pshs    a
+                ora     #VERTICAL
+                sta     m_appls+6      
+                puls    a
+                ldb     #11
+                mul
+                addb    #12
+                stb     m_appls+1      
+                rts
+
+; dml: X = names (17 bytes each), A = how many, B = their drive (0 = A):
+; added as items, but not the deskTop or a name already there
+dml             sta     dml_n          
+                stb     dml_dv         
+                stx     dml_p          
+dml_lp          tst     dml_n          
+                lbeq    dml_x
+                dec     dml_n          
+                ldy     dml_p          
+                leax    17,y
+                stx     dml_p          
+                ldd     ,y              ; "DESK TOP": not listed
+                cmpd    #$4445          ; "DE"
+                bne     dml_dup
+                ldd     5,y
+                cmpd    #$544F          ; "TO"
+                beq     dml_lp
+dml_dup         lda     dml_dv               ; (0.659: another drive's are all
+                cmpa    sysDrv          ;   listed, with its letter, even a
+                bne     dml_add         ;   name the system drive has)
+                clrb                    ; already listed?
+dml_dl          cmpb    dt_napp        
+                bhs     dml_add
+                pshs    b,y
+                ldx     #dt_appl_p     
+                lslb
+                ldx     b,x
+                jsr     dt_samename    
+                puls    b,y
+                beq     dml_lp
+                incb
+                bra     dml_dl
+dml_add         ldb     dt_napp        
+                cmpb    #DT_APPL_MAX-1  ; (0.685: the last item the launcher)
+                bhs     dml_x
+                ldx     #dt_appl_dv    
+                lda     dml_dv         
+                sta     b,x
+                ldx     #dt_appl_p     
+                lslb
+                sty     b,x
+                ldb     dt_napp        
+                lda     #5              ; its item: text = the name (as an
+                mul                     ;   offset from this module)
+                ldx     #m_appls+7
+                leax    d,x
+                tfr     y,d
+                lda     dml_dv               ; (0.659) not the system drive's: the
+                cmpa    sysDrv          ;   item reads "FD1: name" (
+                beq     dml_t           ;   2026-11-17)
+                pshs    x,y
+                ldb     dt_napp        
+                lda     #20
+                mul
+                ldx     #dt_aptx       
+                leax    d,x
+                pshs    x
+                lda     dml_dv               ; (0.740: "FD1: name", the name cut
+                jsr     dt_sname               ;   to 14 to fit the item's 20)
+                lda     #32
+                sta     ,x+
+                ldb     #14
+dml_c           lda     ,y+
+                beq     dml_ce
+                cmpa    #$A0
+                beq     dml_ce
+                sta     ,x+
+                decb
+                bne     dml_c
+dml_ce          clr     ,x
+                puls    d               ; the text's address
+                puls    x,y
+                bra     dml_s
+dml_t           tfr     y,d
+dml_s           jsr     dt_rel         
+                std     ,x
+                inc     dt_napp        
+                lbra    dml_lp
+dml_x           rts
+
+; the desk accessories kept in the Applications folders (the top's and
+; USER's) after the applications in DT_APNM: the apps menu shows what
+; Applications holds (2026-11-08); the geos menu still lists
+; every accessory, as GEOS does
+dt_apda         jsr     GetCurDir
+                bcs     dpa_r
+                std     dt_apcd        
+                ldd     #0              ; the top's Applications
+                jsr     SetCurDir
+                ldx     #s_dt_apps     
+                bsr     dpa_fold
+                ldd     #0              ; USER's
+                jsr     SetCurDir
+                ldx     #s_dt_user     
+                stx     <r6
+                jsr     FindFile
+                bcs     dpa_x
+                bsr     dpa_in
+                bcs     dpa_x
+                ldx     #s_dt_apps     
+                bsr     dpa_fold
+dpa_x           ldd     dt_apcd        
+                jmp     SetCurDir
+dpa_r           rts
+; dpa_in: into the folder FindFile found; carry set if it is not one
+dpa_in          lda     dirEntryBuf+OFF_GFILE_TYPE
+                cmpa    #FOLDER
+                bne     dpi_no
+                lda     dirEntryBuf+OFF_DE_TR_SC
+                deca
+                ldb     dirEntryBuf+OFF_DE_TR_SC+1
+                jmp     SetCurDir
+dpi_no          orcc    #1
+                rts
+; dpa_fold: X = a folder's name here: its accessories' names added
+dpa_fold        stx     <r6
+                jsr     FindFile
+                bcs     dpf_x
+                bsr     dpa_in
+                bcs     dpf_x
+                jsr     Get1stDirEntry
+dpf_lp          bcs     dpf_x
+                cmpy    #0
+                bne     dpf_x
+                lda     dirEntryBuf+OFF_GFILE_TYPE
+                cmpa    #DESK_ACC
+                bne     dpf_nx
+                lda     dt_nfnd        
+                cmpa    #DT_APPL_MAX+1
+                bhs     dpf_x
+                ldb     #17
+                mul
+                ldx     dt_apbuf       
+                leax    d,x
+                ldy     #dirEntryBuf+OFF_FNAME
+                ldb     #16
+dpf_cp          lda     ,y+
+                cmpa    #$A0
+                bne     dpf_c1
+                clra
+dpf_c1          sta     ,x+
+                decb
+                bne     dpf_cp
+                clr     ,x
+                inc     dt_nfnd        
+dpf_nx          jsr     GetNxtDirEntry
+                bra     dpf_lp
+dpf_x           rts
+
+; X = a buffer, A = a GEOS type, B = how many: FindFTypes (the current
+; folder, then System and Applications); dt_nfnd = the names found
+dt_ftypes       stx     <r6
+                pshs    x
+                sta     <r7L
+                stb     <r7H
+                ldd     #0
+                std     <r10
+                jsr     FindFTypes
+                sta     dt_nfnd        
+                ldb     #17             ; the names' $A0 padding: ends
+                mul
+                tfr     d,y
+                puls    x
+                leay    ,y
+                beq     dfy_x
+dfy_l           lda     ,x
+                cmpa    #$A0
+                bne     dfy_n
+                clr     ,x
+dfy_n           leax    1,x
+                leay    -1,y
+                bne     dfy_l
+dfy_x           rts

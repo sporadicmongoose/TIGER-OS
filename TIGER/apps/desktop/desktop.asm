@@ -2588,258 +2588,18 @@ s_dt_printer    fcn     "Printer"
 ; (0.659; 2026-11-17) with no window
 ; open the appls and geos menus are made from the system drive: read from
 ; it the first time (dtApA 0), from the names kept after that
-dt_sysapps      lda     sysDrv
-                sta     dt_ld_drive,pcr
-                clr     dt_cm,pcr
-                tst     dtApA
-                beq     dsa_rd
-                inc     dt_cm,pcr       ; kept: no disk read
-                lbra    dt_mk_appls
-dsa_rd          jsr     SetDevice       ; (A = sysDrv)
-                jsr     OpenDisk
-                bcs     dsa_x
-                lbsr    dt_mk_appls
-dsa_x           lda     dt_cur_drive,pcr
-                jmp     SetDevice
-
-; the applications on the disk (GEOS type APPLICATION, not the deskTop
-; itself) as the appls menu's items; "(none)" when there are none.
-; Drive A's (the boot disk's) stay listed when another drive is open (the
-; user, 2026-11-08: opening the TigerWRITE disk in drive B left only
-; TigerWRITE): drive A's names are kept in DT_APNM, with dtApA of them,
-; and another drive's go in dt_apnm2 and follow them. A name already
-; listed is not listed again.
-dt_mk_appls     lbsr    dt_mk_das       ; (and the desk accessories)
-                clr     dt_napp,pcr
-                ldx     #DT_APNM        ; the system drive (0.546: A, or a
-                lda     dt_ld_drive,pcr ;   hard drive): DT_APNM, kept
-                cmpa    sysDrv
-                beq     dma_sc
-                leax    dt_apnm2,pcr    ; another: its own list
-dma_sc          stx     dt_apbuf,pcr
-                tst     dt_cm,pcr       ; (0.558: kept: drive A's as they were)
-                bne     dma_a
-                lda     #APPLICATION    ; (2026-11-03: programs live
-                ldb     #DT_APPL_MAX+1  ;   in Applications and System:
-                lbsr    dt_ftypes       ;   FindFTypes looks there too)
-                lbsr    dt_apda         ; (and Applications' accessories)
-                lda     dt_ld_drive,pcr
-                cmpa    sysDrv
-                bne     dma_a
-                lda     dt_nfnd,pcr
-                sta     dtApA
-dma_a           lda     dtApA           ; drive A's first
-                cmpa    #DT_APPL_MAX+1
-                bls     dma_a1
-                clra
-dma_a1          ldx     #DT_APNM
-                ldb     sysDrv
-                bsr     dml
-                ldb     dt_ld_drive,pcr ; then this drive's
-                cmpb    sysDrv
-                beq     dma_end
-                lda     dt_nfnd,pcr
-                leax    dt_apnm2,pcr
-                bsr     dml
-dma_end         lda     dt_napp,pcr     ; (0.685) then "All programs...": the
-                ldb     #5              ;   launcher (Programs), every one
-                mul
-                leax    m_appls+7,pcr
-                leax    d,x
-                ldd     #mi_allp
-                std     ,x
-                lda     dt_napp,pcr
-                inca
-dma_n           pshs    a
-                ora     #VERTICAL
-                sta     m_appls+6,pcr
-                puls    a
-                ldb     #11
-                mul
-                addb    #12
-                stb     m_appls+1,pcr
-                rts
-
-; dml: X = names (17 bytes each), A = how many, B = their drive (0 = A):
-; added as items, but not the deskTop or a name already there
-dml             sta     dml_n,pcr
-                stb     dml_dv,pcr
-                stx     dml_p,pcr
-dml_lp          tst     dml_n,pcr
-                lbeq    dml_x
-                dec     dml_n,pcr
-                ldy     dml_p,pcr
-                leax    17,y
-                stx     dml_p,pcr
-                ldd     ,y              ; "DESK TOP": not listed
-                cmpd    #$4445          ; "DE"
-                bne     dml_dup
-                ldd     5,y
-                cmpd    #$544F          ; "TO"
-                beq     dml_lp
-dml_dup         lda     dml_dv,pcr      ; (0.659: another drive's are all
-                cmpa    sysDrv          ;   listed, with its letter, even a
-                bne     dml_add         ;   name the system drive has)
-                clrb                    ; already listed?
-dml_dl          cmpb    dt_napp,pcr
-                bhs     dml_add
-                pshs    b,y
-                leax    dt_appl_p,pcr
-                lslb
-                ldx     b,x
-                lbsr    dt_samename
-                puls    b,y
-                beq     dml_lp
-                incb
-                bra     dml_dl
-dml_add         ldb     dt_napp,pcr
-                cmpb    #DT_APPL_MAX-1  ; (0.685: the last item the launcher)
-                bhs     dml_x
-                leax    dt_appl_dv,pcr
-                lda     dml_dv,pcr
-                sta     b,x
-                leax    dt_appl_p,pcr
-                lslb
-                sty     b,x
-                ldb     dt_napp,pcr
-                lda     #5              ; its item: text = the name (as an
-                mul                     ;   offset from this module)
-                leax    m_appls+7,pcr
-                leax    d,x
-                tfr     y,d
-                lda     dml_dv,pcr      ; (0.659) not the system drive's: the
-                cmpa    sysDrv          ;   item reads "FD1: name" (
-                beq     dml_t           ;   2026-11-17)
-                pshs    x,y
-                ldb     dt_napp,pcr
-                lda     #20
-                mul
-                leax    dt_aptx,pcr
-                leax    d,x
-                pshs    x
-                lda     dml_dv,pcr      ; (0.740: "FD1: name", the name cut
-                lbsr    dt_sname        ;   to 14 to fit the item's 20)
-                lda     #32
-                sta     ,x+
-                ldb     #14
-dml_c           lda     ,y+
-                beq     dml_ce
-                cmpa    #$A0
-                beq     dml_ce
-                sta     ,x+
-                decb
-                bne     dml_c
-dml_ce          clr     ,x
-                puls    d               ; the text's address
-                puls    x,y
-                bra     dml_s
-dml_t           tfr     y,d
-dml_s           lbsr    dt_rel
-                std     ,x
-                inc     dt_napp,pcr
-                lbra    dml_lp
-dml_x           rts
+; (0.741) moved to the File Manager: apps/fm/appsmenu.asm (tools/fmcut.py)
+dt_mk_appls     ldb     #FM_DT_MK_APPLS
+                lbra    fm_call
+dt_sysapps      ldb     #FM_DT_SYSAPPS
+                lbra    fm_call
 dml_n           fcb     0
 dml_dv          fcb     0
 dml_p           fdb     0
 dt_apbuf        fdb     DT_APNM         ; where dt_apda adds its names
 dt_apnm2        zmb     (DT_APPL_MAX+1)*17
-
-; the desk accessories kept in the Applications folders (the top's and
-; USER's) after the applications in DT_APNM: the apps menu shows what
-; Applications holds (2026-11-08); the geos menu still lists
-; every accessory, as GEOS does
-dt_apda         jsr     GetCurDir
-                bcs     dpa_r
-                std     dt_apcd,pcr
-                ldd     #0              ; the top's Applications
-                jsr     SetCurDir
-                leax    s_dt_apps,pcr
-                bsr     dpa_fold
-                ldd     #0              ; USER's
-                jsr     SetCurDir
-                leax    s_dt_user,pcr
-                stx     <r6
-                jsr     FindFile
-                bcs     dpa_x
-                bsr     dpa_in
-                bcs     dpa_x
-                leax    s_dt_apps,pcr
-                bsr     dpa_fold
-dpa_x           ldd     dt_apcd,pcr
-                jmp     SetCurDir
-dpa_r           rts
-; dpa_in: into the folder FindFile found; carry set if it is not one
-dpa_in          lda     dirEntryBuf+OFF_GFILE_TYPE
-                cmpa    #FOLDER
-                bne     dpi_no
-                lda     dirEntryBuf+OFF_DE_TR_SC
-                deca
-                ldb     dirEntryBuf+OFF_DE_TR_SC+1
-                jmp     SetCurDir
-dpi_no          orcc    #1
-                rts
-; dpa_fold: X = a folder's name here: its accessories' names added
-dpa_fold        stx     <r6
-                jsr     FindFile
-                bcs     dpf_x
-                bsr     dpa_in
-                bcs     dpf_x
-                jsr     Get1stDirEntry
-dpf_lp          bcs     dpf_x
-                cmpy    #0
-                bne     dpf_x
-                lda     dirEntryBuf+OFF_GFILE_TYPE
-                cmpa    #DESK_ACC
-                bne     dpf_nx
-                lda     dt_nfnd,pcr
-                cmpa    #DT_APPL_MAX+1
-                bhs     dpf_x
-                ldb     #17
-                mul
-                ldx     dt_apbuf,pcr
-                leax    d,x
-                ldy     #dirEntryBuf+OFF_FNAME
-                ldb     #16
-dpf_cp          lda     ,y+
-                cmpa    #$A0
-                bne     dpf_c1
-                clra
-dpf_c1          sta     ,x+
-                decb
-                bne     dpf_cp
-                clr     ,x
-                inc     dt_nfnd,pcr
-dpf_nx          jsr     GetNxtDirEntry
-                bra     dpf_lp
-dpf_x           rts
 dt_apcd         fdb     0
 s_dt_apps       fcn     "Applications"
-
-; X = a buffer, A = a GEOS type, B = how many: FindFTypes (the current
-; folder, then System and Applications); dt_nfnd = the names found
-dt_ftypes       stx     <r6
-                pshs    x
-                sta     <r7L
-                stb     <r7H
-                ldd     #0
-                std     <r10
-                jsr     FindFTypes
-                sta     dt_nfnd,pcr
-                ldb     #17             ; the names' $A0 padding: ends
-                mul
-                tfr     d,y
-                puls    x
-                leay    ,y
-                beq     dfy_x
-dfy_l           lda     ,x
-                cmpa    #$A0
-                bne     dfy_n
-                clr     ,x
-dfy_n           leax    1,x
-                leay    -1,y
-                bne     dfy_l
-dfy_x           rts
 dt_nfnd         fcb     0
 dt_ap_id        fdb     $FFFF           ; the disk the menus were made for
 dt_ap_drv       fcb     $FF             ;   (its ID, its drive)
@@ -2856,49 +2616,7 @@ dt_rel          pshs    x
 
 ; the desk accessories (GEOS type DESK_ACC) as items of the geos menu
 ; after its fixed ones, as GEOS lists them
-dt_mk_das       lda     DTK_NDA         ; (0.558: kept: as they were)
-                tst     dt_cm,pcr
-                bne     dmd_k
-                ldx     #DT_DANM
-                lda     #DESK_ACC
-                ldb     #DT_DA_MAX
-                bsr     dt_ftypes
-                lda     dt_nfnd,pcr
-                sta     DTK_NDA
-dmd_k           sta     dt_nda,pcr
-                clrb
-dmd_lp          cmpb    dt_nda,pcr
-                bhs     dmd_end
-                pshs    b
-                lda     #17             ; its name's offset
-                mul
-                addd    #DT_DANM
-                bsr     dt_rel
-                pshs    d
-                lda     2,s             ; item DT_GEOS_N + n
-                adda    #DT_GEOS_N
-                ldb     #5
-                mul
-                leax    m_geos+7,pcr
-                leax    d,x
-                puls    d
-                std     ,x
-                puls    b
-                incb
-                bra     dmd_lp
-dmd_end         lda     dt_nda,pcr
-                adda    #DT_GEOS_N
-                pshs    a
-                ora     #VERTICAL
-                sta     m_geos+6,pcr
-                puls    a
-                ldb     #11
-                mul
-                addb    #12
-                stb     m_geos+1,pcr
-                rts
-
-; geos > a desk accessory: A = the item
+; (0.741) moved to the File Manager: apps/fm/appsdas.asm (tools/fmcut.py)
 act_da          suba    #DT_GEOS_N
                 pshs    a
                 jsr     GotoFirstMenu
@@ -3012,7 +2730,12 @@ s_dt_du         fcn     "Disk Utilities"
 ; next use): left in the pool's middle, it put the accessory above it, and
 ; when the deskTop went for the Speech Library (52 pages in a run) the
 ; accessory split the room: no software voice since 0.645
-dt_fmfree       leax    fm_desc,pcr
+dt_fmfree       lda     FM_H            ; (0.741: let go by the Kernal
+                cmpa    #$FF            ;   already, or never read: only the
+                bne     dfm_f           ;   descriptor)
+                sta     fm_desc,pcr
+                rts
+dfm_f           leax    fm_desc,pcr
                 jsr     md_free
                 lda     #$FF
                 sta     FM_H
@@ -3150,9 +2873,16 @@ FM_ACT_EMPTY    equ     13               ; (0.737) trash
 FM_ACT_PUTBACK  equ     14               ; (0.737) trash
 FM_DT_OPEN_TRASH equ     15               ; (0.737) trash
 FM_DT_TRASH_NEED equ     16               ; (0.737) trash
+FM_DT_MK_DAS    equ     17               ; (0.741) appsdas
+FM_DT_MK_APPLS  equ     18               ; (0.741) appsmenu
+FM_DT_SYSAPPS   equ     19               ; (0.741) appsmenu
 fm_call         bsr     fm_call0
                 pshs    cc,a
-                lda     dt_dapend,pcr
+                lda     FM_H            ; (0.741) it runs no more (bit 6: the
+                bmi     fmc_r           ;   Kernal may let it go when it needs
+                anda    #$BF            ;   the room)
+                sta     FM_H
+fmc_r           lda     dt_dapend,pcr
                 bne     fmc_da
                 puls    cc,a,pc
 fmc_da          clr     dt_dapend,pcr
@@ -3168,6 +2898,11 @@ fmc_x           rts
 dt_dapend       fcb     0
 fm_call0        leas    -2,s            ; (0.645) through the Kernal's gate, as
                 pshs    d,x,y,u         ;   its libraries (toolstub.asm tkg_d):
+                lda     FM_H            ; (0.741) let go by the Kernal for the
+                cmpa    #$FF            ;   room (FM_H none, $FF; the
+                bne     fmc_k           ;   descriptor may still hold the old
+                sta     fm_desc,pcr     ;   handle): read again
+fmc_k
                 leax    s_fmmod,pcr     ;   read on first use, into the window's
                 stx     fm_desc+2,pcr   ;   block B on a MOOH or CoCo 3 (beside
                 leax    mod_start,pcr   ;   the UI Library), the pool otherwise;

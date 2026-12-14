@@ -47,7 +47,8 @@ for l in lines:
             new = [(lab, INV[b], "*+5"), ("", "jmp", arg)]
         elif arg.endswith(",pcr") or arg.endswith(",pcr]"):
             if o in ("leax", "leay", "leau", "leas") and not arg.startswith("["):
-                new = [(lab, "ld" + o[3], "#" + name)]
+                new = [(lab, "ld" + o[3], "#" + arg[:-4])]  # (0.741: the whole
+                                        # expression; "name+7,pcr" lost its +7)
             else:
                 new = [(lab, op, arg.replace(",pcr", ""))]
     if new:

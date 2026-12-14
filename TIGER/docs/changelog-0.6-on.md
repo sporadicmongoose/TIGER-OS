@@ -98,6 +98,19 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.742 (Kernal 0.2.9, TigerWRITE 0.049)
+
+- **The deskTop split goes on** (2026-12-14): building the apps and desk accessory menus
+  (`dt_sysapps`, `dt_mk_appls`, `dt_mk_das`, `dt_ftypes` and their helpers) is now in the File
+  Manager (apps/fm/appsmenu.asm, appsdas.asm). The deskTop is 49 pages (it was 52; at 52 the
+  File Selector had no room on 64K again).
+- **The Kernal lets an idle File Manager go** when a library needs the room (64K): after an
+  accessory the File Manager could sit in the pool's middle, and the UI Library could not be
+  read back (its drawing was skipped). The File Manager marks itself running (FM_H bit 6) and is
+  never taken then; the deskTop reads it again on its next call.
+- tools/fmmove.py kept only the label of `leax label+7,pcr` (the menus' items were written 7
+  bytes early); tools/fmcut.py refuses a range that ends in the middle of a routine.
+
 ## 0.741 (Kernal 0.2.8, TigerWRITE 0.049)
 
 - **The status line after put back** is clear again (the Fixer's fix/trash-window): the

@@ -58,7 +58,9 @@ fmm_l           ldd     ,x++            ; each place: an offset in this module
 fmm_d           ldd     FM_SB
                 std     fm_sb,pcr
 fmm_r           lda     fm_desc         ; (its handle, for the Kernal's
-                sta     FM_H            ;   dt_evict: $E0 up in the window)
+                bmi     fmm_w           ;   dt_evict: $E0 up in the window;
+                ora     #$40            ;   0.741: in the pool, bit 6 while it
+fmm_w           sta     FM_H            ;   runs: not evicted then)
                 puls    d,x,y,u
                 pshs    d,x             ; (0.645: appBase stays the deskTop's:
                 leax    fm_tab,pcr      ;   moved code uses the deskTop's tables;
@@ -92,6 +94,9 @@ fm_tab          fdb     fm_dtinfo       ; 0 FM_DTINFO: geos > deskTop info
                 fdb     act_putback     ; 14 FM_ACT_PUTBACK (trash)
                 fdb     dt_open_trash   ; 15 FM_DT_OPEN_TRASH (trash)
                 fdb     dt_trash_need   ; 16 FM_DT_TRASH_NEED (trash)
+                fdb     dt_mk_das       ; 17 FM_DT_MK_DAS (appsdas)
+                fdb     dt_mk_appls     ; 18 FM_DT_MK_APPLS (appsmenu)
+                fdb     dt_sysapps      ; 19 FM_DT_SYSAPPS (appsmenu)
 
 ;----------------------------------------------------------------------
 ; FM_DTINFO: geos > deskTop info (from the deskTop, 0.640)
@@ -135,6 +140,8 @@ fm_nop          rts
                 include "fm/delete.asm" ; (0.651)
                 include "fm/open.asm" ; (0.652)
                 include "fm/trash.asm" ; (0.737)
+                include "fm/appsdas.asm" ; (0.741)
+                include "fm/appsmenu.asm" ; (0.741)
                 include "fmrel.inc"     ; (0.643) last: tools/fmlink.py
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

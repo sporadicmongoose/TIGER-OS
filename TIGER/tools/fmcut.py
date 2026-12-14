@@ -40,6 +40,16 @@ for l in src[i0:i1]:
         code.append(l)
         if lab(l):
             moved.add(lab(l))
+# (0.741) the range must not end in the middle of a routine: its last
+# instruction ends it (rts, a jump, puls ...pc), or the moved code runs off
+# its end (dt_ftypes lost its loop: LAST must be the routine's last label)
+lastop = [l.split(";")[0].split() for l in code if l.split(";")[0].strip()]
+lastop = lastop[-1] if lastop else []
+ops = [w.lower() for w in lastop]
+if not any(o in ("rts", "rti", "jmp", "bra", "lbra") for o in ops) and not (
+        "puls" in ops and ops[-1].endswith("pc")):
+    sys.exit("fmcut: the range ends with %r, which falls through: give the "
+             "routine's last label as LAST" % " ".join(lastop))
 # who outside the range names a moved label
 rest = src[:i0] + src[i1:]
 others = "\n".join(rest)

@@ -1332,6 +1332,7 @@ dt_evict        lda     dt_h
                 beq     dte_no
                 lda     FM_H            ; (0.640) the deskTop's File Manager
                 bmi     dte_f           ;   goes with it (docs/desktop-split.md;
+                anda    #$3F            ;   (0.741: bit 6, running)
                 lbsr    mm_dispose      ;   FM_H $80 up: none; set by the
                 lda     #$FF            ;   deskTop's entry, so only looked at
                 sta     FM_H            ;   while a deskTop is loaded)

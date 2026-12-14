@@ -268,6 +268,16 @@ mdl_u           lbsr    md_free         ;   deskTop can stay (2026-
                 lbsr    mm_new          ; (0.969) The UI Library itself: File
                 bcc     mdl_got         ;   Tools goes (it calls no UI; it split
                                         ;   the pool on 64K: 2026-11-15)
+                lda     FM_H            ; (0.741) the deskTop's File Manager,
+                bmi     mdl_dt          ;   idle in the pool (64K: it split
+                bita    #$40            ;   the room after an accessory and
+                bne     mdl_dt          ;   the UI Library could not come
+                lbsr    mm_dispose      ;   back) goes, read again by its next
+                lda     #$FF            ;   call; never while it runs (bit 6)
+                sta     FM_H
+                ldb     mdl_pg
+                lbsr    mm_new
+                bcc     mdl_got
 mdl_dt          lda     dt_h
                 cmpa    #$FF
                 beq     mdl_nm
