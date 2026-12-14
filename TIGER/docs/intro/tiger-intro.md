@@ -254,5 +254,5 @@ TIGER draws in black and white on the CoCo's 256 × 192 screen, in the Classic G
 - **Larger windows.** A small window keeps using the 3K save-under area. A larger one sends the deskTop to extended memory or the swap file and brings it back afterwards, or reloads it from disk on a stock machine.
 - **TigerWRITE**, for geoWrite documents. It will use virtual memory for long documents and many fonts.
 - **Printing**, with a printer driver.
-- **The CoCo 3:** its 640-wide screen and colours, and TIGER Level 2, which runs programs in their own memory blocks, as OS-9 Level II does.
+- **The CoCo 3:** its 640-wide screen and colors, and TIGER/3, which runs programs in their own memory blocks, as OS-9 Level II does.
 - **The Dragon 64.**
