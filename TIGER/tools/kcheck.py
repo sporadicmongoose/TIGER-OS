@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """kcheck.py LISTING [IMAGE] - check the Kernal's two parts around the $BFE0 bus hole:
 the low part must end at or below $BFE0, the high part must start at $C000
 and end at or below $FF00. Also checks the $A027 reset landing pad."""

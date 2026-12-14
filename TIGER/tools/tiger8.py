@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """tiger8.py - TIGER's own 8-high system font, written to fonts/tiger8.txt.
 
 Drawn from scratch, pixel by pixel, for TIGER (clean-room): no Berkeley font

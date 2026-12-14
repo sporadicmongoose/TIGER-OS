@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkbsw.py - compile a text font (fonts/tiger8.txt) into a GEOS font record.
 
 Usage: mkbsw.py SRC.txt OUT.bin [OUT.inc LABEL]

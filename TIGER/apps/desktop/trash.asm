@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; trash.asm - the Trash (2026-11-07; docs/boot-and-drivers.md
 ; section 10): one hidden /.Trash in each disk's root. Delete moves a file

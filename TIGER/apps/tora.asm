@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; tora.asm - Tora ( first called Neko): oneko's striped "tora" cat (tora: tiger), chasing the
 ; pointer (2026-11-08). The cat is oneko's own (public domain: art/oneko/README.md; xneko by

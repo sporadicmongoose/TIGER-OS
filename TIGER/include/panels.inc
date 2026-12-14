@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ;----------------------------------------------------------------------
 ; panels.inc - a settings panel's table and window (0.541): what a panel
 ; module (Display, Keyboard Mouse, Joystick) shares with the Panels module

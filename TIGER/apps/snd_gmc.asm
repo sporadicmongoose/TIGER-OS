@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; snd_gmc.asm - the Sound Library's driver for the Games Master Cartridge
 ; (0.606): a Texas Instruments SN76489 at $FF41 on a 4 MHz clock (three

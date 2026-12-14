@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; clock.asm - the Clock panel of System Settings (2026-11-02; then: the first one was
 ; "busy": redrawn after GS/OS's Time panel and the Mac's Date & Time). A

@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; mines.asm - Minesweeper, a desk accessory (2026-11-17; this one
 ; first). TIGER's own: the game's rules are common knowledge, the drawing

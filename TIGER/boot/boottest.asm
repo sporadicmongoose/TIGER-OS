@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; boottest.asm - TIGER Phase 0 test boot track
 ;
 ; Loaded by Disk BASIC 1.1's DOS command from track 34. It takes over the

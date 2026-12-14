@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """Sign-in, first start, User Manager and Task Manager at 256 x 192 (2026-12-12)."""
 import sys, os
 from look_v3 import *

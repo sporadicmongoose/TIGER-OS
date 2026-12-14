@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ;----------------------------------------------------------------------
 ; iolib.inc - calling TIGER's I/O Library (apps/iolib.asm; 0.570, the
 ; user, 2026-11-11: what the disk programs each did their own way, in one

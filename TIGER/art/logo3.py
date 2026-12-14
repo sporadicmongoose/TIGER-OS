@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """logo3.py - TIGER logo candidates: tiger print in a rounded box or a circle
 . Each is drawn as a 16-colour master and
 reduced to 4 colours (CoCo 3), CoCo 2 artifact colours (16 across) and black

@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; overlay G (TigerWRITE 0.036; item 4): a font or a style applied - to the
 ; selection, or at the cursor for what is typed next. ap_op: 0 the font

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """twovl.py LWASM BUILDDIR - "TW Overlays" (TigerWRITE 0.042): the ten
 overlays (BUILDDIR/twov_a.bin .. twov_j.bin, tools/twov.py) as one VLIR
 file, record n-1 for overlay n: its bytes padded to OV_MAX (768), then a

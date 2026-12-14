@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """Make an RS-DOS disk image (35 tracks, one side, 18 sectors of 256 bytes:
 161,280 bytes, no header) holding a few files of each RS-DOS type, to test
 TIGER's RS-DOS reader.

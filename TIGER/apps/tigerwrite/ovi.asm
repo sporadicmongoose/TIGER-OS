@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; ovi.asm (TigerWRITE 0.041; 2026-11-17): file > save as.. An untitled document: as
 ; save (its name asked). Otherwise the new name asked, a new record file
 ; made (File Tools' 8, the header as a new document's), the page on show

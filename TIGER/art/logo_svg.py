@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """logo_svg.py - the TIGER logo as a vector master (logo B, tiger print in a
 circle; 2026-11-01), and every screen version rasterized from it,
 so the logo stays the same everywhere (screen modes, web pages, print).

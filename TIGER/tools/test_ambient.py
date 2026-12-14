@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_ambient.py - (0.701) the ambient sound in the 60 Hz interrupt.
 
 am_set (X = a pattern of counts, 0 after the last; X = 0: off) and am_tick

@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; atest_img.asm (0.708) - the image of "A Test", an A program: it runs at
 ; $2000 in a map of its own (56K, $2000-$FEFF) and calls the Kernal by

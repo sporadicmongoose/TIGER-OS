@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """moddata.py - a module and its data sectors in one file (0.559, Tora's frames).
 
   moddata.py MODULE DATA OUT

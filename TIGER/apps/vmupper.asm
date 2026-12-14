@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; vmupper.asm - the upper area (TIGER 0.704; docs/separate-maps.md, way B;
 ; 2026-11-28). Part of the VM Manager.

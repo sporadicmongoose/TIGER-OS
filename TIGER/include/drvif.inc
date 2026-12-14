@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ;----------------------------------------------------------------------
 ; drvif.inc - a disk driver's interface (0.543; 2026-11-09: the
 ; drivers out of the Kernal, in System/Drivers, loaded as needed).

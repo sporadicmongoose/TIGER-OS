@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """gw2txt.py - turn geoWrite documents in a .D64/.D81 image into plain text.
 
 Usage: gw2txt.py IMAGE NAME [OUT.txt]

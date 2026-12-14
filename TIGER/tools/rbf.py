@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """rbf.py - read OS-9 / NitrOS-9 RBF disk images (JVC/.DSK, 256-byte sectors).
 
 Usage:

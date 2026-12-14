@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """TIGER's look: a terminal program, 80 columns on the CoCo 3 (mock-ups,
 2026-11-13).
 

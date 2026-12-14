@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """xrdev.py - drive TIGER in XRoar 1.12.1 with milliluk's xroar-dev patches
 (github.com/milliluk/xroar-dev; 2026-11-08). Headless and cycle-exact, so a run is repeatable, and the pointer is
 put exactly where it is wanted (TIGER's joystick driver is zone-based, so a

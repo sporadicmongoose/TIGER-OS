@@ -49,3 +49,12 @@ TIGER assumes a hard drive or SD card (with a swap file), or a MOOH or Color Com
 - No personal details in files or commit messages: no names, e-mail addresses or home paths.
   Where a username is needed, use "Sporadic Mongoose".
 - The project is TIGER; its old development name is not used anywhere.
+
+## Writing programs for TIGER
+
+Any license is fine for your own program: a program that uses TIGER only
+through its documented interfaces (the Kernal jump tables, system calls and
+`TIGER/include/`) may be under any terms, closed source included, and may be built
+with TIGER's libraries, headers, macros and start-up code. Contributions to
+TIGER itself are accepted under the license of the file they change ("or
+later" versions included). See `LICENSE`.

@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ;----------------------------------------------------------------------
 ; uilib.inc - calling TIGER's UI Library (apps/uilib.asm; 0.536).
 ;

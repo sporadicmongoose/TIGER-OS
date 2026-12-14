@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ;----------------------------------------------------------------------
 ; soundlib.inc - calling TIGER's Sound Library, the sound manager
 ; (apps/soundlib.asm; 0.599, a manager since 0.605). A program never names

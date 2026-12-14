@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; sdc.asm - the CoCo SDC driver (0.616; 2026-11-14). A driver
 ; file in System ("SDC", kind 5), loaded at start-up by apps/drivers.asm

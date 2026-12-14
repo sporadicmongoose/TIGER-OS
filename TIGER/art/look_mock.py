@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """TIGER's own look, the mock-ups (2026-11-13, second draft): 256 x 192, one bit; rounded shapes, solid black and dither in equal parts, the tiger-stripe motif. Writes docs/look/tiger-look2-*.png. Not shipped: the design the new look is built from."""
 import os
 from PIL import Image

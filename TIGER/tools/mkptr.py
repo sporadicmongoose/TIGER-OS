@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkptr.py - build the pointer image include (Classic arrow + 1-pixel halo).
 Usage: mkptr.py OUT.inc
 For each of 8 bit shifts: 10 rows of 4 bytes: halo (pixels made white) as

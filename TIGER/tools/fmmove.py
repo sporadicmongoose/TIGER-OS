@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """fmmove.py IN OUT - deskTop code made File Manager code (docs/desktop-split.md,
 0.645). The File Manager is assembled apart from the deskTop and linked to it
 at run time (tools/fmsyms.py, tools/fmlink.py), so a deskTop label in moved

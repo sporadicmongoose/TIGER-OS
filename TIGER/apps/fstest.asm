@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; fstest.asm - "Screen Test": the video driver's full-screen modes
 ; (docs/drivers.md). Asks for PMODE 3 and fills the screen with four

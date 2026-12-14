@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; fontx.asm - fonts in extended RAM, and the window libraries (0.600) (0.598, Kernal 0.952;
 ; 2026-11-12; TODO item B, its first part).

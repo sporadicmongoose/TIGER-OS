@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; vmtest.asm - "VM Test": proves virtual memory step 2 (docs/virtual-
 ; memory.md). Asks for 6 pages (48K, more than the free RAM holds beside a

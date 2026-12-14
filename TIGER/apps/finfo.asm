@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; finfo.asm - File Info (file > info on the deskTop; 2026-11-01). A desk accessory kept as a SYSTEM
 ; file; the deskTop leaves the file's name in utilName. Shows the GEOS

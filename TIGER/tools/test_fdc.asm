@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; test_fdc.asm - drive the simulator's floppy controller (tools/wd1793.py)
 ; the way the Kernal's own driver will have to, once the boot loader has
 ; switched to all-RAM mode and taken Disk BASIC's DSKCON with it.

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkroundbox.py - TIGER's own TigerDraw scripts (0.525 RoundBox's shape;
 0.713 TigerDraw, docs/tigerdraw.md; 0.714 the one-pass box). As the theme
 carries them (tools/mktheme.py) and as the Kernal's own, square ones

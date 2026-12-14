@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """Device icons (2026-12-12): for the Computer view, the Task Manager's Devices
 page and Settings. Drawn the Look Book's way (art/look_coco3.py: objects as
 themselves, lit from the top left, thin dark outlines), so one drawing gives

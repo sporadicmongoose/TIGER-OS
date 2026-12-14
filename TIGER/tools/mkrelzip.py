@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkrelzip.py ZIP VERSION (FILE NAME83 DESCRIPTION)... - the release zip
 (0.717; 2026-12-07: the CoCo SDC reads 8.3 names only). Each file
 goes in under its 8.3 name; README.TXT lists them with what they are."""

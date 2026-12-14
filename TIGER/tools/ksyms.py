@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """ksyms.py LISTING NAME... - the Kernal's own labels and equates, as an
 include for the manager modules that live outside it (the VM Manager:
 docs/virtual-memory.md; 2026-11-02, managers out of Kernal space).

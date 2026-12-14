@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_vhd.py - the virtual hard disk driver (drivers/vhd.asm, 0.738) over
 the built Kernal, against a model of the emulators' interface ($FF80-$FF85,
 as MAME's coco_vhd and VCC's hard disk): sectors read and written at

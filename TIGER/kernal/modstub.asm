@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; modstub.asm - what stays in the Kernal of the managers and drivers that
 ; live as modules on the system disk (2026-11-02: the managers

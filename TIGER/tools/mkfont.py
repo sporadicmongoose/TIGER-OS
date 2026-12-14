@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkfont.py - generate the boot/diagnostic font for TIGER.
 
 An original 5x7 font (no GEOS font data) placed in 8x8 cells, one byte per

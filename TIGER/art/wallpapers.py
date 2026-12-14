@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """wallpapers.py OUTDIR - TIGER's four desk wallpapers (2026-11-15).
 TIGER's own art, drawn here; nothing copied. Each is a raw PMODE 4 screen:
 256 x 192, 32 bytes a row, 6144 bytes, bit 7 the leftmost pixel. The colour

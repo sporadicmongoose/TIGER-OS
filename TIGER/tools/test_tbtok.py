@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_tbtok.py - TigerBASIC's tokenizer and lister (apps/tbtok.asm)
 against a Python model: written examples with the listing expected, then
 random lines; every line's tokens and listing compared with the model's,

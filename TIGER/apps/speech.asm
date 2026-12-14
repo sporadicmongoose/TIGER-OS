@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; speech.asm - the Speech Library (0.612; 2026-11-13): TIGER's own software voice, so that SN_SAY
 ; speaks on every sound device, not only the Speech/Sound Cartridge. An

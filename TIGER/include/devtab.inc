@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ;----------------------------------------------------------------------
 ; devtab.inc - the I/O manager's device table (0.722; docs/TIGER-Design-
 ; Document.md, "Managers and scheduling": device descriptors).

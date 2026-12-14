@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; tbtok.asm - TigerBASIC's lines: checked and stored as tokens when typed,
 ; listed back as text (2026-11-21; docs/tigerbasic-design.md, stage 4).

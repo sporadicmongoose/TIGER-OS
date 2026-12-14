@@ -1,4 +1,6 @@
 #!/bin/bash
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 # Needs XRoar built with SDL2 at /tmp/xroar-src (SDL2 from GitHub in /opt/sdl2: the
 # package servers are unreachable here), Xvfb and ImageMagick, and the ROMs in ~/.xroar/roms
 # (2026-11-01; never in git). Shows what a composite TV shows: artifact colour.

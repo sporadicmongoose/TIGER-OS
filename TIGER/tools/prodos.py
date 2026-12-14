@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """prodos.py - read Apple II ProDOS disk images (.hdv/.po raw block order,
 .dsk/.do 140K in DOS 3.3 sector order), for studying Apple II GEOS (the
 closest GEOS to the CoCo 2: 280x192, black and white).

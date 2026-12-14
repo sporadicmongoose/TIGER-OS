@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; overlay L (TigerWRITE 0.044; the sliding window's first step, on the VM
 ; Manager's sliding text, TIGER 0.699: SWLoad): the pages in memory. Called at

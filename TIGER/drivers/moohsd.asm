@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; moohsd.asm - the MOOH's SD card (0.666; 2026-11-18 ...
 ; "let's do it before the boot disk"). A driver file in System ("MOOH SD",

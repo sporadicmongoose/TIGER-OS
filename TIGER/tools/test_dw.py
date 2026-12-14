@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_dw.py - the DriveWire bit banger (kernal/dwdisk.asm, DW=1, 0.537)
 against a model of the serial line, cycle by cycle.
 

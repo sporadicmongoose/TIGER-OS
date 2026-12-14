@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; panels.asm - "Panels" (0.541): the settings panels' engine, one module
 ; shared by Display, Keyboard Mouse and Joystick (2026-11-09: the

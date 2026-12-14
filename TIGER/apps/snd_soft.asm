@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; snd_soft.asm - the Sound Library's software synthesis (0.606;
 ; 2026-11-12): two drivers, one engine.

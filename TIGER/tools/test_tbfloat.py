@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_tbfloat.py - TigerBASIC's floating point (apps/tbfloat.asm) against an
 exact model (Python fractions). Assembles a small wrapper with lwasm, runs it
 in tools/sim6809.py.

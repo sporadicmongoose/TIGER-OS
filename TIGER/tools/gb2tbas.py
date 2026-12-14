@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """gb2tbas.py - export a geoBASIC program from a .D64 image to plain-text .BAS
 for TigerBASIC's LOAD command.
 """

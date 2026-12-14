@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; sched3.asm - "Scheduler" for the Color Computer 3 (TIGER/3): the same
 ; calls and task table as drivers/sched.asm, with the GIME's timer and

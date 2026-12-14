@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """pic_convert.py - one-off: make the deskTop sources position-independent
 (2026-10-31, moving the deskTop out of the Kernal into an OS-9 module).
 

@@ -98,6 +98,22 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.744 (Kernal 0.2.11, TigerWRITE 0.049)
+
+- **Licensing** (2026-12-14, the owner's decision, the documentation chat's note): the tree
+  is under GPL-2.0-or-later with the TIGER program exception (any licence for a program that
+  runs on TIGER), and the libraries, headers and start-up code under LGPL-2.1-or-later with
+  the static-linking exception. `LICENSE` is the overview; the texts are in `LICENSES/`; every
+  source file names its licence at the top (SPDX), and `REUSE.toml` covers the files that
+  cannot. Copyright: the TIGER contributors.
+- **No GEOS material in the tree**: Berkeley's BSW 8, BSW 9 and the 640-wide BSW 9 (kept as
+  references for two comparison tools) and the composite-safe font made from BSW 9 are gone;
+  TIGER 9, its 640-wide form and the composite-safe font are made from TIGER 8
+  (tools/tiger9.py). The fill patterns are TIGER's own (kernal/patterns.inc): the plain ones
+  (white, black, greys, lines, diagonals, grids) keep GEOS's numbers, the pictures are new.
+  The archive's GEOS disk and its two copies of GEOS's patterns are removed.
+- `make tests` builds the disks test_devtab reads (it failed after a clean build).
+
 ## 0.743 (Kernal 0.2.10, TigerWRITE 0.049)
 
 - **Room in the Kernal** (2026-12-14; the deskTop split's option C): SwapScan moved to File

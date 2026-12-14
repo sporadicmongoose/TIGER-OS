@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_registry.py - (0.703) the registry, the I/O Library's IO_RGET,
 IO_RSET, IO_RDEL, IO_RLIST and IO_RMAKE (apps/iolreg.asm).
 

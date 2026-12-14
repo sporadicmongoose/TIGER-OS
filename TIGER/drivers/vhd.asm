@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; vhd.asm - the virtual hard disk driver (0.738, 2026-12-13). A driver
 ; file in System ("Virtual HD", kind 7), loaded at start-up by

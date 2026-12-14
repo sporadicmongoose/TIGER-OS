@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkvars.py - the Kernal variables an application may use, for app sources.
 
 Usage: mkvars.py kernal/kvars.inc OUT.inc

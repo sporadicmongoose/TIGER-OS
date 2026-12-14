@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; iomgr.asm - "I/O Manager" (0.726): the block layer's first part out of
 ; the Kernal (step 1 of the manager plan: docs/TIGER-Design-Document.md,

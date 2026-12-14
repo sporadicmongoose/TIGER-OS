@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_sched3.py - the Color Computer 3's Scheduler (drivers/sched3.asm)
 over the built Kernal, with a model of the GIME's timer and FIRQ (INIT0's
 FEN, the FIRQ enable and status register $FF93, the 12-bit timer counting

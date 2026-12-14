@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ;----------------------------------------------------------------------
 ; panel.inc - a settings panel drawn from a settings table (docs/drivers.md
 ; section 2; 2026-11-02: the panels show only what the loaded

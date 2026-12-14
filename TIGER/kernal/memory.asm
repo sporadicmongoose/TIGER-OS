@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; memory.asm - the Kernal's memory manager (design document, layer 3:
 ; "memory manager (page allocator, handles, swap layer, RAM cache)").

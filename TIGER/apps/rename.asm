@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; rename.asm - Rename Disk (disk > rename on the deskTop;
 ; 2026-11-01: the OS utilities). A desk accessory kept as a SYSTEM file:

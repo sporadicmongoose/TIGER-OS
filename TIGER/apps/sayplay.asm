@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; sayplay.asm - "Say & Play" (0.599; 2026-11-12): a desk accessory for
 ; the sound manager, the Sound Library (include/soundlib.inc; 0.605: on

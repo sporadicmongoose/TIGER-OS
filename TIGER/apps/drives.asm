@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; drives.asm - the Drives control panel (2026-11-01: as GEOS's
 ; CONFIGURE, before the OS utilities; it joins one Settings panel later).

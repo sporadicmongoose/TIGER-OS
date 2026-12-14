@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """xrdrive.py - drive real XRoar with the host mouse, for checking programs by hand
 (the 0.6 stock-64K check). XRoar runs on a virtual X screen (Xvfb) with its right
 joystick on the mouse (mjoy0); this moves and clicks that mouse through XTEST, so

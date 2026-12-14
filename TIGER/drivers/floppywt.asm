@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; floppywt.asm - "Floppy Format" (0.721; 0.724: one module for the CoCo
 ; and the Dragon, the code for each inside, chosen by the boot driver's

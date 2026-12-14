@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """tora.py - the cat for TIGER's Tora desk accessory (2026-11-08:
 oneko's own cat, which is public domain; art/oneko/README.md): its striped
 "tora" cat (tora: tiger, as in TIGER).

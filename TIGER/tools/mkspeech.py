@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkspeech.py - the Speech Library's tables (0.612), and its model.
 
   mkspeech.py OUT.inc                 the tables for apps/speech.asm

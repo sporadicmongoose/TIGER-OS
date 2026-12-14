@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; kb_dscan (0.669): the Dragon's matrix is the CoCo's with the rows turned
 ; by two: its rows 0-1 are the digits and 8 9 : ; , - . / (the CoCo's

@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """TIGER look, revision 3 for 256 x 192 (2026-12-07): tighter, sized to the screen and the pointer."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

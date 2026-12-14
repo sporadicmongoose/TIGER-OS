@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; sprites.asm - "Sprites" (0.541): moving pictures over the screen, kept
 ; flicker-free, what they cover kept and put back (2026-11-09: a

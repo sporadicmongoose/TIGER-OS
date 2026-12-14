@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; diskcopy.asm - Disk Copy, the first of TIGER's OS utilities (
 ; 2026-11-01): disk > copy on the deskTop. An application (it needs the

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """vccdev.py - drive the VCC (vcc-headless, its agent socket) from
 tests (0.655, 2026-11-17: VCC-DEV with an agent target).
 

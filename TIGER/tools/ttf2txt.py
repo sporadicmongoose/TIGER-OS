@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """ttf2txt.py - a starting bitmap for one of TIGER's document fonts, from a
 freely licensed (SIL Open Font License) outline font, as an editable text
 font (fonts/doc/NAME-SIZE.txt, mkbsw.py's format: "height H baseline B",

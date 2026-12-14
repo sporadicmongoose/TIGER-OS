@@ -1,0 +1,16 @@
+TIGER program exception
+(an addition to the GNU General Public License, version 2 or later, for
+TIGER's Kernal, managers, drivers, system programs and tools)
+
+As a special exception, a program that runs on TIGER and uses it only through
+its documented interfaces (the Kernal jump tables, system calls, and the
+definitions in include/) is not a derivative work of TIGER because of that
+use, and its author may distribute it under any license terms they choose.
+The exception does not cover copying other TIGER source code into a program.
+
+The output of TIGER's tools (disk images, fonts, compiled modules and files
+they make from your input) is not covered by TIGER's license.
+
+If you modify TIGER, you may extend this exception to your version, but you
+are not obliged to do so. If you do not wish to do so, delete this exception
+statement from your version.

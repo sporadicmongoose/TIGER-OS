@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_speech.py - the Speech Library (apps/speech.asm) against its model
 (tools/mkspeech.py), sample for sample, in sim6809.py.
 

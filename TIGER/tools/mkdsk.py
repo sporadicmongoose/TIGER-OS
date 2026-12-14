@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkdsk.py - build a TIGER boot disk: an RBF volume with the Kernal on it.
 
 TIGER disks are RBF volumes, not RS-DOS disks (progress notes, "File system:

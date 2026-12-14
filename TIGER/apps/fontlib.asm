@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; fontlib.asm - TIGER's Font Library (0.596; 2026-11-12): an
 ; as-needed library, answering to the Kernal as the Toolkit and the UI and

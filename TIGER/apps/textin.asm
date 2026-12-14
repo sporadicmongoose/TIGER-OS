@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; textin.asm - the Text Box module (TIGER 0.656): GetString (and, 0.713,
 ; the menus from the keys), out
 ; of the Toolkit (the tester, 2026-11-17: TigerWRITE on a MOOH could

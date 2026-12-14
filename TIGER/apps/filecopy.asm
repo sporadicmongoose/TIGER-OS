@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; filecopy.asm - File Copy (2026-11-01: the OS utilities): a
 ; file dragged onto another drive's icon on the deskTop is copied there.

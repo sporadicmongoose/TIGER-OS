@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; tbfloat.asm - TigerBASIC's floating point (2026-11-21; docs/tigerbasic-
 ; design.md section 1). Included into TigerBASIC; position-independent.

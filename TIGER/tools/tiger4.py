@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """tiger4.py - TIGER 4, a fixed 4-dot-wide font (2026-11-11 : Telewriter-64's 64 characters a row on the
 CoCo 2's 256 dots). Drawn for TIGER from nothing: each letter 3 dots wide
 and a gap, capitals 6 rows, small letters 4, two rows below the line.

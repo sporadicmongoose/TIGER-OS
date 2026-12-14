@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; drivers.asm - "Drivers" (0.544; 2026-11-09: drivers out of the
 ; Kernal, loaded as needed from the system disk): run once at start-up by

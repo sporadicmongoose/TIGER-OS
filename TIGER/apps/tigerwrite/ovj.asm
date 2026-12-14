@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; ovj.asm (TigerWRITE 0.043; the list, 2026-11-15, item 7: "Find and
 ; Replace"; on DeskMate's model): options > search finds a text from the

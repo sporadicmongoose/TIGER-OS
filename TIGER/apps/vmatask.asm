@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; vmatask.asm - A programs, a map of their own: stage 1 (TIGER 0.706;
 ; docs/separate-maps.md section 9; 2026-11-28).

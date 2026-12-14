@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; ioldev.asm - the I/O Library's device calls (0.722; part of iolib.asm):
 ; DevFind, DevInfo and DevList over the I/O manager's device table

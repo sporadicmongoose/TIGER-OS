@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; ide.asm - the IDE driver (0.545; 2026-11-09; drivers out of the Kernal, loaded as
 ; needed from System). A driver file in System ("IDE", kind 3), loaded at

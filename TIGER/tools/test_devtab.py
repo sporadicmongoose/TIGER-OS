@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_devtab.py - (0.722) the I/O manager's device table: the I/O Library's
 IO_DEVLIST, IO_DEVINFO and IO_DEVFIND (apps/ioldev.asm) over a table laid
 out as Start-up makes it (apps/sudev.asm; include/devtab.inc).

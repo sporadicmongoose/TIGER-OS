@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; twov.asm (TigerWRITE 0.035): overlays. On a MOOH TigerWRITE, the Disk
 ; Cache and the Font Library share the 56 pages below the window (the page

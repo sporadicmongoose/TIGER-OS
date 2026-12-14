@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; filetools.asm - "File Tools" (0.535): MakeDir and MoveFile, moved out of
 ; the Kernal to make room for the UI (2026-11-08), in a module of

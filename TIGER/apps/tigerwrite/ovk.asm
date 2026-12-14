@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; ovk.asm (TigerWRITE 0.043): options > change, on DeskMate's model: one
 ; text put in place of another from the cursor to the document's end, page

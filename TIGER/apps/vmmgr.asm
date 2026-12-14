@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; vmmgr.asm - the VM Manager: virtual memory, step 2 (docs/virtual-memory.md;
 ; 2026-11-02): 8K pages a program owns beyond its 64K, kept in RAM frames

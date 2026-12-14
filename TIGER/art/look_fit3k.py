@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """3K-fit versions of the Look Book's Settings and deskTop windows (2026-12-07)."""
 import sys, os
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))

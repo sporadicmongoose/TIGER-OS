@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; video.asm - the CoCo 2 video driver ("Video", docs/drivers.md;
 ; 2026-11-02). Loaded from the system disk on first use (Kernal modstub:

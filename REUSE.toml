@@ -1,0 +1,84 @@
+# The licences of files that cannot carry an SPDX line of their own (REUSE
+# specification 3.x, https://reuse.software). Source files carry theirs at
+# the top. See LICENSE for the overview.
+version = 1
+
+# TIGER's own data: text fonts, pictures, songs (Bach's music is public
+# domain; the transcription is TIGER's), the speech rules
+[[annotations]]
+path = [
+  "TIGER/fonts/*.txt",
+  "TIGER/fonts/doc/**",
+  "TIGER/art/logo/**",
+  "TIGER/songs/**",
+  "TIGER/speech/**",
+  "TIGER/tools/mockup/**",
+  "TIGER/tools/*_jumptable.txt",
+  "TIGER/tools/testdata_*.mod",
+  "TIGER/tools/xroar-patches/README*",
+  "**/.gitignore",
+]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The TIGER contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception"
+
+# The document fonts: drawn from SIL Open Font License fonts (fonts/ofl/),
+# so they keep the OFL
+[[annotations]]
+path = "TIGER/fonts/doc/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 The TIGER contributors; the source fonts' authors (TIGER/fonts/ofl/)"
+SPDX-License-Identifier = "OFL-1.1"
+
+# Manuals, help files, release notes and the design documents (prose)
+[[annotations]]
+path = ["**/*.md", "TIGER/docs/**"]
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The TIGER contributors"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+# Patches to XRoar (GPL-3.0-or-later, as XRoar itself)
+[[annotations]]
+path = "TIGER/tools/xroar-patches/*.patch"
+precedence = "override"
+SPDX-FileCopyrightText = "XRoar's authors; 2026 The TIGER contributors"
+SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# Third-party material, under its own terms (the notices are kept beside it)
+[[annotations]]
+path = "TIGER/fonts/ofl/**"
+precedence = "override"
+SPDX-FileCopyrightText = "The fonts' authors (see each OFL-*.txt)"
+SPDX-License-Identifier = "OFL-1.1"
+
+[[annotations]]
+path = "TIGER/fonts/cronyx/**"
+precedence = "override"
+SPDX-FileCopyrightText = "1994-1995 Cronyx Ltd.; 1996 Andrey A. Chernov"
+SPDX-License-Identifier = "LicenseRef-Cronyx"
+
+[[annotations]]
+path = "TIGER/fonts/tandy1k/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2016-2020 VileR"
+SPDX-License-Identifier = "CC-BY-SA-4.0"
+
+[[annotations]]
+path = "TIGER/art/oneko/**"
+precedence = "override"
+SPDX-FileCopyrightText = "oneko's authors (public domain; see README.oneko)"
+SPDX-License-Identifier = "LicenseRef-Public-Domain"
+
+# The early history (October 2026): TIGER's own code as it was then
+[[annotations]]
+path = "archive/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The TIGER contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception"
+
+# Release disk images: built from this tree (each part as above)
+[[annotations]]
+path = "releases/**"
+precedence = "aggregate"
+SPDX-FileCopyrightText = "2026 The TIGER contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception"

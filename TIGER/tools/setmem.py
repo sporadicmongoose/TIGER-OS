@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """setmem.py IMAGE CHOICE - the Memory page's choice (TIGER Prefs byte 47:
 0 in memory, 1 the hard drive and a faster disk, 2 the hard drive and more
 for programs) written into an image's SYSTEM/TIGER Prefs, for the tests

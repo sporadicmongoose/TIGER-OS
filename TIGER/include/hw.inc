@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ; hw.inc - Color Computer 2 hardware equates (TIGER)
 ;
 ; Only drivers and platform services may use these. Everything above the

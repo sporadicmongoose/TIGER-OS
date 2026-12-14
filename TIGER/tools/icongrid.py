@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """icongrid.py - icon test grid: GEOS 128's own file icons in TIGER's three
 horizontal resolutions, drawn the way a CoCo screen shows them.
 
@@ -29,9 +31,9 @@ import d64        # noqa: E402
 import fontcat    # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-FONT = {"bsw8": os.path.join(HERE, "..", "fonts", "bsw8.bin"),
-        "bsw9": os.path.join(HERE, "..", "fonts", "bsw9.bin"),
-        "bsw9_640": os.path.join(HERE, "..", "fonts", "bsw9_640.bin")}
+FONT = {"bsw8": os.path.join(HERE, "..", "fonts", "tiger8.txt"),     # (2026-12-14: TIGER's
+        "bsw9": os.path.join(HERE, "..", "fonts", "tiger9.txt"),     #   own fonts, not
+        "bsw9_640": os.path.join(HERE, "..", "fonts", "tiger9_640.txt")}  #   Berkeley's BSW)
 OUT_W, OUT_H = 960, 720          # a 4:3 picture
 
 
@@ -173,7 +175,8 @@ def main(disk, outdir):
         hd = d.header(e)
         if hd:
             files.append((e["name"], hd))
-    fonts = {k: open(v, "rb").read() for k, v in FONT.items()}
+    import fontcat
+    fonts = {k: fontcat.record(v) for k, v in FONT.items()}
     os.makedirs(outdir, exist_ok=True)
     sheets = [
         ("grid_256x192.png", 256, 192, "bsw8", 1, 4,

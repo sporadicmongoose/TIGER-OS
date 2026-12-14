@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; ---------------------------------------------------------------------
 ; tigerinfo.asm - geos > TIGER info: the TIGER logo, the version and the
 ; System Info button (2026-11-02). Out of the deskTop since 0.6

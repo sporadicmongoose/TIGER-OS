@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkhdd.py - a TIGER hard drive image (0.545): an RBF volume on an IDE drive.
 
 The drive keeps one 256-byte sector in each 512-byte IDE sector (drivers/

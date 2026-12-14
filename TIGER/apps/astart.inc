@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ;----------------------------------------------------------------------
 ; astart.inc (0.708) - the starter of an A program (a program with a map
 ; of its own, docs/separate-maps.md section 9): the small ordinary program

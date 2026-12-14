@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkaprog.py STARTER.mod IMAGE.raw OUT - (0.708) an A program's file: the
 starter (an ordinary module, apps/astart.inc) padded to a whole sector,
 then the image (assembled for $2000; at most 56K, to $FEFF). LdApplic

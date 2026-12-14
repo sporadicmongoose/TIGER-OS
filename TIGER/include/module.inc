@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ; module.inc - the OS-9-style module header TIGER puts on loadable code
 ;
 ; Coding rule 9: "An OS-9-style module header on loadable code: sync

@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; ---- twpage.asm's variables and tables (TigerWRITE 0.032: kept with the
 ;      resident part; the code itself is let go during the File Selector)
 gl_tab          rmb     GL_MAX*GL_E     ;   none), font, style, first, row

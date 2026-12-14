@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; fsel.asm - the File Selector ("File Selector"): DBGETFILES in a dialog
 ; box, in the manner of Apple II GEOS's (2026-11-02: it knows

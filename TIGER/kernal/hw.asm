@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; hw.asm - platform services: hardware set-up, vectors, reset hook
 ;
 ; Part of the platform layer (layer 1). Only this layer and the drivers

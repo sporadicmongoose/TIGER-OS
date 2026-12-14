@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; uidraw.asm - TIGER's UI (0.525; docs/ui-design.md): the shapes every
 ; box is drawn with. (0.713) TigerDraw (docs/tigerdraw.md): the shapes are

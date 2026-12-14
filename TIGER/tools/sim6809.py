@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """sim6809.py - a small Motorola 6809 CPU emulator for headless testing.
 
 Cycle-exact per instruction (Motorola 6809 data sheet counts, indexed

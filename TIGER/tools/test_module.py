@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_module.py - the OS-9-style module header reader (kernal/module.asm).
 
 Builds modules by hand and checks md_valid accepts sound ones and turns

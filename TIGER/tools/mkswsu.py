@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkswsu.py KERNAL.LST OUT.inc - Memory stage 2 (2026-11-21): the patches "Swap Windows" (apps/swapwin.asm) puts over
 the Kernal at start-up when the Memory page says "On the hard drive" and a
 swap file is on one. Made from the Kernal's listing, as tools/mk6309.py

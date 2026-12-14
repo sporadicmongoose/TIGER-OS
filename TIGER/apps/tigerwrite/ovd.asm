@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; edit > cut, copy, paste
 ;----------------------------------------------------------------------
 o_gw_cut          jsr     GotoFirstMenu

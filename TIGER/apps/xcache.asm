@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; xcache.asm - "Disk Cache" (0.519): the disk's sectors kept in extended
 ; RAM (a MOOH cartridge, a CoCo 3's own), so what has been read once is

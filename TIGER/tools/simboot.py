@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """simboot.py - run a TIGER boot disk headless and render the screen.
 
 Emulates just enough of a 64K CoCo 2 to check boot code here:

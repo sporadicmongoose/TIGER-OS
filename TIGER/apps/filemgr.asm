@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; filemgr.asm - the File Manager: the deskTop's window, files and folders,
 ; a module of its own (2026-11-15; docs/desktop-split.md).

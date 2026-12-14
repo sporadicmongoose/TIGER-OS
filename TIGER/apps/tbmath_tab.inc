@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; tbmath_tab.inc - made by tools/mktbmath.py: do not edit
 
 ; LOG: 2 atanh(z)/z in z^2: degree 4, largest relative error 8.27e-12

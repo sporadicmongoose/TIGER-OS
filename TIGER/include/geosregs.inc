@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ; geosregs.inc - GEOS pseudo-registers r0-r15 and a0-a15 in the direct page
 ;
 ; Same names as GEOS. Words are 6809 order (high byte first), so rN is the

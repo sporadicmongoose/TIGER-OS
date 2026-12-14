@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ; geosconst.inc - GEOS constants used by the Kernal (values from geosConstants)
 SET_UNDERLINE   equ     %10000000
 SET_BOLD        equ     %01000000

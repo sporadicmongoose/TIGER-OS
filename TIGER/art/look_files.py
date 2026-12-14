@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """The File Selector, the Computer view and alerts at 256 x 192 (2026-12-12:
 devices and volumes by name, 0.727; default icons, art/look_defaults.py).
 Mock-ups, not shipped. Writes docs/look/tiger-*.png."""

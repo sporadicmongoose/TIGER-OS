@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_snap.py - several save-under snapshots (0.682, the paging window's
 stage 2) on a CoCo 2 with a MOOH, in sim6809 (the MOOH as test_mooh.py
 models it: a mapped segment reads from the MOOH, every write reaches the

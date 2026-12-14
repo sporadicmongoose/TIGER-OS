@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; settings.asm - geos > Settings...: the System Settings box (
 ; 2026-11-02: one place for the settings panels), an icon for each panel.

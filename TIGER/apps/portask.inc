@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; portask.inc (0.631): the joystick-port question, shared by the Joystick
 ; and Sound panels (2026-11-14). Drawn from the panel itself

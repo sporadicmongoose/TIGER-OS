@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; dw.asm - the DriveWire driver (0.537; a driver file since 0.543): sectors from a
 ; DriveWire server instead of the floppy controller (2026-11-09:

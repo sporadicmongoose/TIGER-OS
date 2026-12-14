@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """A sample geoWrite document for TigerWRITE's disks (2026-11-11:
 open and save first): the format of docs/research-geowrite-apple2.md
 section 1, byte for byte as geoWrite 2.1 writes it (words low byte first,

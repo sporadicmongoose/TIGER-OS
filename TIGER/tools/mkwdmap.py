@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkwdmap.py OUT LST... - (0.707) the watchdog's map of the Kernal
 (apps/drivers.asm dr_wd): one bit for each 64-byte block from $9800 to
 $FEFF, set when every byte of it, in every listing given, is an

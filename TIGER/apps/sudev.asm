@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; sudev.asm - Start-up's part of the I/O manager (0.722): the device table
 ; (include/devtab.inc), made at every start after the Drivers module has

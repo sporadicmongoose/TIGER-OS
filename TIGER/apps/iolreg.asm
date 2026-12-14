@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; iolreg.asm - the registry (TIGER 0.703; 2026-11-13). Part of the I/O Library (iolib.asm):
 ; called through IOCall like its other calls, include/iolib.inc.

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_synth.py - the Sound Library's synth (0.679, apps/snd_soft.asm) in
 sim6809.py: the module run as the Kernal calls it (IOCall $C0 up: tkIx =
 the call's offset), every byte it writes to the DAC kept with its cycle.

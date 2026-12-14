@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; verify.asm - Verify Disk (disk > verify on the deskTop; GEOS calls it
 ; validate; 2026-11-01: the OS utilities). A desk accessory

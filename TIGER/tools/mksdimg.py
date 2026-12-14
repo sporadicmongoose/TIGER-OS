@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mksdimg.py HD.vhd CARD.img - the MOOH's SD card image (0.666) from TIGER's
 hard drive image: each 256-byte sector in a 512-byte block of its own, the
 block's second half zero (drivers/moohsd.asm reads and writes a sector as

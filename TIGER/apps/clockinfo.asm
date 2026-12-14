@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; ---------------------------------------------------------------------
 ; clockinfo.asm - Clock Info: the full date and time, with an analog
 ; clock, in a box (the deskTop's clock box clicked; 2026-11-01,

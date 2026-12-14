@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """memory_mock.py OUTDIR - mock-ups of the planned Memory page in Settings
 (2026-11-18): three tabs (This computer, Swap files, Windows) and the Details
 box, in today's TIGER look (the title bar, the slanted tabs, the buttons as

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mktbtok.py - TigerBASIC's keyword table (apps/tbtok_tab.inc) from one
 list. Tokens are numbered from $80 in this order, so new keywords go at the
 end. A keyword marked F is a function (no space before its "("); O an

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """photowall.py PICTURE OUTDIR NAME [crop-top] - a photograph or drawing made into
 two TIGER wallpapers (2026-11-17):
 

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """wd1793.py - the CoCo floppy controller: DSKREG ($FF40) and the WD1793.
 
 A test-aid model, like the rest of tools/: faithful where a driver can

@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 o_gw_saveas       lbsr    gf_drop
                 clr     gw_nbuf,pcr
                 leax    gw_nbuf,pcr

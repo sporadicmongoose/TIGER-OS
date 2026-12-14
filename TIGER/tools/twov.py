@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """twov.py "LWASM FLAGS" SOURCE BUILDDIR - TigerWRITE's overlays (0.035):
 the module assembled once for each overlay (OVL=1..7), the bytes of its
 overlay area (ov_area to ov_end) written as BUILDDIR/twov_a.bin .. _g.bin,

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """regdump.py IMAGE - list the keys of a hard drive image's "TIGER Registry"
 (0.703, apps/iolreg.asm; in System since 0.705, the top folder before): one line a key, its name, length and bytes in hex.
 """

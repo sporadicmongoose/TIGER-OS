@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_files.py - exercise RBF file system and GEOS file calls in Kernal.
 
 Tests OpenDisk, GetDirHead, PutDirHead, CalcBlksFree, FindFile, FindFTypes,

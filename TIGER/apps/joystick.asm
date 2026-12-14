@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; joystick.asm - the Joystick panel of System Settings (0.6: the pointing
 ; device's own settings, apart from the keyboard mouse's;

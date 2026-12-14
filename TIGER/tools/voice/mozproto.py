@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mozproto.py VOICEDIR OUT.wav - a quick prototype of a Mozer-style allophone
 voice from a CMU ARCTIC voice (its wav/, lab/, pm/): one example of each phone
 cut from the labelled sentences, coded as ESS's way (one pitch period kept of

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """TIGER's own look on the CoCo 3 (mock-ups, 2026-11-13;). The design is the 256 x 192
 second draft (art/look_mock.py): rounded shapes, solid and dither in equal
 parts, the tiger stripes; here in colour.

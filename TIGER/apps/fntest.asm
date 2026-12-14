@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; fntest.asm - "Font Test" (0.597): the Font Library's calls shown at
 ; work, as VM Test and FS Test show theirs: FN_LIST (each font file's

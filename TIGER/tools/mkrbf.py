@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkrbf.py - build an OS-9 / NitrOS-9 RBF disk image (JVC, 256-byte sectors).
 
 TIGER disks are RBF volumes, so that NitrOS-9 and the existing CoCo tools can

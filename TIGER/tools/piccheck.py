@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """piccheck.py - is a module position-independent? (0.545)
 
 A driver file in System is loaded wherever the Kernal finds pages for it

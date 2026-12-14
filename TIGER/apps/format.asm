@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; format.asm - Format (disk > format on the deskTop;
 ; 2026-11-01: the OS utilities). An application kept as a SYSTEM file (it

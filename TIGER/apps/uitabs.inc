@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ;----------------------------------------------------------------------
 ; uitabs.inc: a row of tabs under a window's title bar, for the Panels
 ; module and System Info (2026-11-14: pages as tabs, as OS/2's

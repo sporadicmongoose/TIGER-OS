@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; tigerwrite.asm - TigerWRITE, TIGER's word processor (0.523 on;
 ; 2026-11-08; named TigerWRITE in 0.524, since it is not GEOS's geoWrite):

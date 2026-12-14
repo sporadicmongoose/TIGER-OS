@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; a press in the row of boxes: which one, then ed_fmt
 o_ed_box          ldd     <mouseXPos
                 tsta

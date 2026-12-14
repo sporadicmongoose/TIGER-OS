@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; kvars.inc - Kernal variables in the direct page ($40-$FF)
 ;
 ; $00-$1F are r0-r15 and $20-$3F a0-a15 (calling convention); the Kernal's

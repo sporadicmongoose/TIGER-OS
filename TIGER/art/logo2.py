@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """logo2.py - TIGER logo: the stylized white-tiger mask from the early test
 screen (kernal/gtest.asm logo_tiger, chosen 2026-11-01), coloured
 in. The black-and-white version is the original bitmap.

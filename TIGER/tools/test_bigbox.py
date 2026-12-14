@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_bigbox.py - (0.719; 2026-12-07) a
 box bigger than the 3K save-under area on a stock 64K (no extended RAM), in
 sim6809: sv_try lets it open when free pool pages can hold what the area

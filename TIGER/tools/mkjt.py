@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkjt.py - generate TIGER's GEOS jump table from Berkeley's official list.
 
 Usage: mkjt.py tools/geos_jumptable.txt kernal/*.asm OUT.inc

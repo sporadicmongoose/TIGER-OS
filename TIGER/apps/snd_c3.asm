@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; snd_c3.asm - the Sound Library's driver for a CoCo 3's own sound (0.606;
 ; 2026-11-12): the same three square

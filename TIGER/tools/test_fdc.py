@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_fdc.py - check the floppy controller model in tools/wd1793.py.
 
 Two halves. First the model on its own, register by register, over a

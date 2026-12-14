@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """svcheck.py - no window bigger than the save-under area (0.550).
 
 2026-11-09: a box or window the GUI makes may not be bigger than

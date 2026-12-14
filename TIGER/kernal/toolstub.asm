@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; toolstub.asm - the Kernal's side of the Toolkit (0.517): Apple II
 ; GEOS's calls TIGER adds (docs/research-geowrite-apple2.md), kept in a

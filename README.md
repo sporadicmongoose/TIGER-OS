@@ -8,3 +8,12 @@ Computer 3 (TIGER/3) and the Dragon 64. API-compatible with GEOS, written anew f
 - Changes: `TIGER/docs/changelog-0.6-on.md`. Plans: `TIGER/docs/TODO.md`.
 - How to contribute: `TIGER/docs/CONTRIBUTING.md`.
 - Early history (October 2026): `archive/`.
+
+## Writing programs for TIGER
+
+Any license is fine for your own program: a program that uses TIGER only
+through its documented interfaces (the Kernal jump tables, system calls and
+`include/`) may be under any terms, closed source included, and may be built
+with TIGER's libraries, headers, macros and start-up code. Contributions to
+TIGER itself are accepted under the license of the file they change ("or
+later" versions included). See `LICENSE`.

@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 fm_paper        jsr     HideOnlyMouse   ; (0.657; 2026-11-17: a square
                 pshs    a               ;   of the old desk stayed by the pointer:
                                         ;   it put back what it kept from before)

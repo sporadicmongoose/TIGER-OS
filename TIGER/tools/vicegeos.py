@@ -1,3 +1,5 @@
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 # vicegeos.py (0.594): GEOS 64 driven in VICE for looking at geoWrite: x64sc on its
 # own Xvfb display, the remote monitor for memory and screenshots (the pointer:
 # mouseXPos $3A, mouseYPos $3C poked; a click: mouseData $8505 and pressFlag $39

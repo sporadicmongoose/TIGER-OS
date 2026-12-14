@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; tigerpaint.asm - TigerPAINT, a full-screen paint program for TIGER (from the
 ; imported 2026-11-21; renamed 0.674: TIGER names, not GEOS's)

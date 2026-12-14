@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """coco3pic.py PICTURE OUTDIR NAME - a picture in the CoCo 3's graphics modes
 (2026-11-17, kept for the CoCo 3 plan):
 

@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 dt_trash_need   ldd     dt_trash_lsn   
                 bne     dtn_ok
                 jsr     dt_trash_scan   ; (not looked for yet: no window has

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mk6309.py KERNAL.LST OUT.inc - the 6309 patches (stage 1;
 2026-11-18, the Kernal pass). On a Hitachi 6309 the
 Drivers module (apps/drivers.asm) puts these over the Kernal's busiest copy

@@ -1,4 +1,7 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+# (a transcription of VCC's FD502/wd1793.cpp (GPL-3.0))
 """vccfdc.py - VCC's FD-502 controller model, for testing TIGER's floppy
 driver against it (0.654; 2026-11-17: TIGER never booted in VCC
 with its FD-502, only with a controller ported from XRoar).

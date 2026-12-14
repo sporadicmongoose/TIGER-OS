@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkkimg.py KERNAL.bin DRIVER.drv DVSYMS.inc OUT.img - the boot image
 (0.543): the Kernal with a disk's own driver in its driver area (DRV_AREA,
 the free space after its code: include/drvif.inc), as the boot loader loads

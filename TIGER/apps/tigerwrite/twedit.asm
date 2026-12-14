@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; twedit.asm - TigerWRITE's typing (0.017): the cursor, a character put in
 ; or taken out of the page, the cursor moved by the arrows and by a click.

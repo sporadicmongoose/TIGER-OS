@@ -27,3 +27,8 @@ Pictures that used to be in the repository's top folder, all from the first days
 10-31): the three 2026-10-30 screenshots, the first 256 x 192 two- and four-colour deskTop mock-ups
 (`TIGER256x192x2.png`, `TIGER256x192x4.png`), an early file picker (`filepicker.png`) and a screen
 glitch from that time (`glitch.png`).
+
+(2026-12-14) Removed for the GPL licensing: `2026-10-29/GEOS.DSK` (a GEOS disk,
+never part of TIGER) and the two snapshots' `kernal/patterns.inc` (GEOS 2.0's fill
+patterns). The snapshots no longer build as they are; TIGER's own patterns are in
+`TIGER/kernal/patterns.inc`.

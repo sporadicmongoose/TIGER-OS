@@ -1,0 +1,13 @@
+TIGER static-linking exception
+(an addition to the GNU Lesser General Public License, version 2.1 or later,
+for TIGER's libraries, headers, macros and start-up code: the UI Library,
+the Toolkit, include/, and the code a program includes to start)
+
+As a special exception to the LGPL, you may link a program with the TIGER
+libraries, headers, macros and startup code, statically or at run time, and
+distribute the result under terms of your choice. Any changes you make to the
+TIGER libraries themselves stay under this license.
+
+If you modify these files, you may extend this exception to your version, but
+you are not obliged to do so. If you do not wish to do so, delete this
+exception statement from your version.

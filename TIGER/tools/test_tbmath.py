@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_tbmath.py - TigerBASIC's maths functions (apps/tbmath.asm) against
 mpmath at 40 digits. Each result must be within a few units of its last
 place (SIN and COS also allow for the argument's own rounding, |x| 2^-30);

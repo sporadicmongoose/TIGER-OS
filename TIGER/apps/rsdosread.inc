@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; rsdos.asm - reading RS-DOS disks (2026-11-02: files from
 ; outside GEOS shown as their own system's; RS-DOS is "very rudimentary"

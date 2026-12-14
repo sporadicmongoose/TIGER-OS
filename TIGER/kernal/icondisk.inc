@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; disk icon 24x21 (generated), literal rows: $83 + 3 bytes
 ic_disk
                 fcb     $83,$FF,$FF,$FF

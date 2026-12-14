@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 dt_sysapps      lda     sysDrv
                 sta     dt_ld_drive    
                 clr     dt_cm          

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mksndtab.py - the Sound Library's note tables (0.606), as an include file:
   snd_inc   piano keys 1-88 (A0-C8): the software synthesis' phase step, a
             16-bit phase each voice, its top bit the square wave, one step a

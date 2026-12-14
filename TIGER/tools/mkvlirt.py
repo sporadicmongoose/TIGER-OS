@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkvlirt.py OUT - "VLIR Test", the test VLIR file for VM Test's in-memory
 VLIR case (0.684; apps/vmtest.asm vlirt): record 0 INCA, a far call to
 record 1 (SWI3 / 1 / 0), INCA, RTS; record 1 INCA x 3, RTS; record 2 300

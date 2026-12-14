@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; taskmgr.asm - the Task Manager (0.725; a system tool, the system's own:
 ; docs/TIGER-Design-Document.md, "The Task Manager"). A desk accessory

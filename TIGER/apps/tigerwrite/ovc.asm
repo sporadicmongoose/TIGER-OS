@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; twsel.asm (TigerWRITE 0.034; the list, 2026-11-15, item 3):
 ; selection, cut, copy and paste.

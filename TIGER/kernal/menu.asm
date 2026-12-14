@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; menu.asm - GEOS menus (high part): DoMenu, ReDoMenu, RecoverMenu,
 ; RecoverAllMenus, DoPreviousMenu, GotoFirstMenu.

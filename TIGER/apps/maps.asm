@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; maps.asm - "Maps" (TIGER 0.706): the second MMU map for programs, on a
 ; MOOH or a CoCo 3 (docs/separate-maps.md). Out of the VM Manager (0.704

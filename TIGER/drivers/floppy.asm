@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; floppy.asm - the floppy driver (0.543: out of the Kernal; it was the first
 ; half of kernal/disk.asm): the CoCo's controller, DSKREG  (drive

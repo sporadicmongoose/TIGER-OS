@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_tbvar.py - TigerBASIC's strings and arrays (apps/tbvar.asm) against a
 Python model. A small heap makes the garbage collector run often; after every
 step each variable's string is checked, and the heap walked: every live

@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; tbexpr.asm - TigerBASIC's expressions (2026-11-22; docs/tigerbasic-
 ; design.md, stage 4): a stored line's tokens (tbtok.asm) worked out to a

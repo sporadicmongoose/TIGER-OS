@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ;----------------------------------------------------------------------
 ; fontlib.inc - calling TIGER's Font Library (apps/fontlib.asm; 0.596, the
 ; user, 2026-11-12: the fonts are every program's, so their manager is a

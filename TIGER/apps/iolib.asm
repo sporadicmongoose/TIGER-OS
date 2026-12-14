@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; iolib.asm - TIGER's I/O Library (0.570; 2026-11-11: the disk
 ; programs' shared work in one module, as the UI Library is the windows').

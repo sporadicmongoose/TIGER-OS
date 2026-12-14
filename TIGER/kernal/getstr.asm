@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; getstr.asm - GEOS text input and timing (high part): GetString,
 ; InitTextPrompt, PromptOn, PromptOff, GetNextChar, Sleep.

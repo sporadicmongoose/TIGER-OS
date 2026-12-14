@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """tbsim.py - run TigerBASIC's number routines (apps/tbfloat.asm and
 apps/tbmath.asm) in tools/sim6809.py, for the tests: a wrapper with a jump
 table is assembled with lwasm; pack() and unpack() are the 5-byte format."""

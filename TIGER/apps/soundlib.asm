@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; soundlib.asm - TIGER's Sound Library, the sound manager (0.599; the
 ; manager since 0.605, 2026-11-12). An as-needed library

@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; overlay F (TigerWRITE 0.036; item 4): the font menu,
 ; built as it opens (DYN_SUB_MENU): "system", then the fonts on the disk

@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; text.asm - 8x8 text on the PMODE 4 screen (32 x 24 cells)
 ;
 ; A stopgap for the Kernal's test screen until the real graphics and

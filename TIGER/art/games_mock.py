@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """games_mock.py OUTDIR - mock-ups of Solitaire and Chess on TIGER (
 2026-11-17). Each a real PMODE 4 screen (256 x 192, one bit), drawn here, in
 two forms: artifact colour (pixel pairs: 10 orange, 01 blue, 00 black, 11

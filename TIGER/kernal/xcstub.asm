@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; xcstub.asm - the Kernal's side of the disk cache in extended RAM (0.519;
 ; 2026-11-08: with a MOOH the system kept reading the floppy).

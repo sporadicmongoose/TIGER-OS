@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkdbbtn.py - the dialog box's system buttons for TIGER's UI (0.525;
 docs/ui-design.md): one rounded button picture, 48 x 16 as GEOS's system
 icons (the button 44 x 13 inside, a 1-pixel shadow), and the default

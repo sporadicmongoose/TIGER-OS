@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; rsdos.asm - "RS-DOS Disk" (TIGER 0.678; 2026-11-21; "OS-9 do not have a RS-DOS driver
 ; at all so it fits").

@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ;----------------------------------------------------------------------
 ; theme.inc - the theme record (0.713; docs/ui-design.md "Themes";
 ; docs/themes.md). The look's parts in one record, so a theme is data,

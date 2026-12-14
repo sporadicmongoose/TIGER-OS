@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; bootl.asm - BOOT.BIN on every launch disk (TIGER 0.668;
 ; 2026-11-17/18: the launch disks start three ways, the Boot disk retired).

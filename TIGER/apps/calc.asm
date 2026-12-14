@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; calc.asm - Calculator, TIGER's first desk accessory (
 ; 2026-11-01). An OS-9 program module like any TIGER app; the Kernal's

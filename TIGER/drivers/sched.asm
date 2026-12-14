@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; sched.asm - "Scheduler" (0.733): the Color Computer 2's (and the
 ; Dragon's) cooperative scheduler, step 1 of the manager plan

@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ;----------------------------------------------------------------------
 ; sname.inc (0.740) - a drive by its device's name, for programs: drive
 ; letters are GEOS legacy only (docs/TIGER-Design-Document.md, "Volumes

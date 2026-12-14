@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; (0.049) overlay M: the cut that overlay H asked for (rp_s, rp_rulp,
 ; rp_fid, rp_fst set there): the page above it written, the rest flowed into
 ; the next page or put in as a new one

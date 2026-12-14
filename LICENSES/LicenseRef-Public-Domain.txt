@@ -1,0 +1,5 @@
+Public domain
+
+The work is dedicated to the public domain by its authors: anyone may copy,
+modify and distribute it without restriction. In TIGER this covers oneko's
+cat bitmaps (TIGER/art/oneko/; see README.oneko and README-NEW.oneko there).

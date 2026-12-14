@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_kbd.py - the keyboard as a driver (0.614, kernal/kbd.asm): the
 built-in CoCo matrix by default, and a driver put in with KeyDriver filling
 the virtual CoCo matrix (kb_cur) or queueing a code of its own.

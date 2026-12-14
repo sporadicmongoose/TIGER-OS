@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; sysinfo.asm - System Info (2026-11-02: a panel of its own,
 ; reached from geos > TIGER info). A desk accessory of its own (

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_mooh.py - the Kernal's mooh_xfer (0.522) against a MOOH as XRoar
 models it on a CoCo 2: reads from a mapped segment come from the MOOH, and
 every write reaches the CoCo's own RAM (the SAM) as well as the MOOH. An

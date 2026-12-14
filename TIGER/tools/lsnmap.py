@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """lsnmap.py IMAGE [TRACE]: what each sector of an RBF image is (LSN 0, the
 bitmap, a file's descriptor or data); with an --fdc-trace log from simboot,
 count the reads by what they read."""

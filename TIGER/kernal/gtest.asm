@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; gtest.asm - Phase 2 test screen: exercises the drawing calls through
 ; the GEOS jump table, the way an application would call them.

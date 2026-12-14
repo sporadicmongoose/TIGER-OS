@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """geosfonts.py - TIGER's fonts as GEOS font files (2026-11-03:
 fonts first; freely licensed bitmap fonts converted, plus an importer for
 GEOS fonts from the own disks, kept off the TIGER disk).
@@ -19,9 +21,9 @@ GEOS fonts they stand in for keep GEOS's names and IDs (
     Roma       (ID 3, serif)  from cronyx-times      sizes 10 12 14 18 24
     Manx       (ID 600, mono, TIGER's own) from cronyx-courier  12 14 18
 
-Still to recreate (GEOS IDs): BSW 0 first (the system font: TIGER's BSW 8
-began as a squeeze of Berkeley's BSW 9, tools/bsw8draft.py; redraw it keeping
-only BSW's metrics, then BSW 9 and the 640-wide variant), University 1, Dwinelle 4, Cory 5, Tolman 6,
+Still to recreate (GEOS IDs): BSW 0 (the system font: TIGER 8, fonts/
+tiger8.txt, drawn from scratch with BSW's metrics; TIGER 9 and its 640-wide
+form made from it by tools/tiger9.py, 2026-12-14), University 1, Dwinelle 4, Cory 5, Tolman 6,
 Bubble 7, Fontknox 8, Harmon 9, Mykonos 10, Boalt 11, Stadium 12, Tilden 13,
 Evans 14, Durant 15, Telegraph 16, Superb 17, Bowditch 18, Ormond 19,
 Elmwood 20, Hearst 21, Channing 23, Putnam 24, LeConte 25.

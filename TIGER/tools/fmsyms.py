@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """fmsyms.py SYMDUMP SOURCE... > fmsyms.inc - the deskTop's symbols for the
 File Manager (apps/filemgr.asm; docs/desktop-split.md, 0.643).
 

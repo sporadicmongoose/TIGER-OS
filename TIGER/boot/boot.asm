@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; boot.asm - TIGER boot loader (track 34)
 ;
 ; Disk BASIC 1.1's DOS command loads this track at $2600 and runs it after

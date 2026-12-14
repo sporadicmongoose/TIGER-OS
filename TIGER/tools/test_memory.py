@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_memory.py - exercise the Kernal's page allocator and handles.
 
 Entry points are read from build/coco2/kernal.lst rather than hard-coded,

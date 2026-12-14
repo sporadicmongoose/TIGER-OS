@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """fmlink.py LWASM-ARGS... -- OUTRAW RELINC - the File Manager's relocations
 (docs/desktop-split.md, 0.643).
 

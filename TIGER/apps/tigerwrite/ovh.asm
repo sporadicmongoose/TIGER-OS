@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; overlay H (TigerWRITE 0.038; the first of the big items, 2026-11-15):
 ; repagination. The page is gone over line by line as it is drawn, not

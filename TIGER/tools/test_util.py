@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_util.py - exercise the GEOS utility calls in kernal/util.asm.
 
 Loads the built Kernal image at $9800 and calls each routine through its

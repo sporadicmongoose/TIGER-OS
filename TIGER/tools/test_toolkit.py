@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_toolkit.py - the Toolkit's calls (0.517, apps/toolkit.asm) that need
 no disk: fonts, patterns, the bell and the screen copies.
 

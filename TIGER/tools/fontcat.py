@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """fontcat.py - catalogue and render GEOS fonts on .D64/.D81 images.
 
 Usage:
@@ -82,3 +84,16 @@ def main(a):
 
 if __name__ == '__main__':
     main(sys.argv[1:])
+
+
+def record(path):
+    """(2026-12-14) a font as a GEOS record: a .bin as it is, a text font
+    (fonts/*.txt) compiled first with mkbsw.py"""
+    if not path.endswith(".txt"):
+        return open(path, "rb").read()
+    import os, subprocess, sys, tempfile
+    here = os.path.dirname(os.path.abspath(__file__))
+    with tempfile.TemporaryDirectory() as d:
+        out = os.path.join(d, "f.bin")
+        subprocess.run([sys.executable, os.path.join(here, "mkbsw.py"), path, out], check=True)
+        return open(out, "rb").read()

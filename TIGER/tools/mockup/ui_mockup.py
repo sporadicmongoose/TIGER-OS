@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """TIGER's new look for 256x192: a mockup (4 screens). Every popup is
 measured against the 3K save-under area."""
 import os, re, sys

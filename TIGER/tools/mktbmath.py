@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mktbmath.py - the constants and polynomial coefficients for TigerBASIC's
 maths functions (apps/tbmath.asm), in the 5-byte number format; writes
 apps/tbmath_tab.inc. Needs mpmath (pip install mpmath).

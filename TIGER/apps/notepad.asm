@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; notepad.asm - Notepad, TIGER's second desk accessory (
 ; 2026-11-01). Sixteen pages of 256 characters (0.550: eight of 512 until

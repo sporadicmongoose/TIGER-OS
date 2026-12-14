@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """fontsheet.py - compare GEOS font records at their real on-screen size.
 Usage: fontsheet.py OUT.png"""
 import sys, os
@@ -11,13 +13,13 @@ SAMPLES = ["The quick brown fox jumps over the lazy dog.",
            "0123456789 !\"#$%&'()*+,-./:;<=>?@[\\]^_`{|}~",
            "geos   file   view   disk   special",
            "preference mgr    Letter to Grandma Smith    5 files, 1 selected"]
-FONTS = [("BSW 9  (C64 GEOS, CoCo 3 at 320x200)", "fonts/bsw9.bin", 320),
-         ("BSW 9, GEOS 128 640-wide variant  (CoCo 3 at 640x200)", "fonts/bsw9_640.bin", 640),
-         ("BSW 8  (new, CoCo 2 at 256x192)", "fonts/bsw8.bin", 256)]
+FONTS = [("TIGER 9  (CoCo 3 at 320x200)", "fonts/tiger9.txt", 320),
+         ("TIGER 9, 640-wide  (CoCo 3 at 640x200)", "fonts/tiger9_640.txt", 640),
+         ("TIGER 8  (CoCo 2 at 256x192)", "fonts/tiger8.txt", 256)]
 SCREEN_W, VS = 1024, 3                       # every screen drawn 1024 px wide
 blocks = []
 for title, path, sw in FONTS:
-    rec = open(path, 'rb').read()
+    rec = fontcat.record(path)
     rows = []
     for s in SAMPLES:
         lines, base = fontcat.render(rec, s)

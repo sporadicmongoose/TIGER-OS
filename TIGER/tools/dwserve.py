@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """dwserve.py - a small DriveWire server for testing TIGER's DriveWire
 driver (kernal/dwdisk.asm, 0.537) in XRoar's Becker port (-cart becker),
 the way a FujiNet or a DriveWire 4 server answers a CoCo.

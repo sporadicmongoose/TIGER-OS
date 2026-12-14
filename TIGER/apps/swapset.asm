@@ -1,3 +1,5 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; swapset.asm - the Memory page of Settings (0.672; 2026-11-18,
 ; the wording "into something that a user who don't know what 3k means
