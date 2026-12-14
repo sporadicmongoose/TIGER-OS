@@ -2644,6 +2644,7 @@ ada_e           clr     ,u
                 stx     <r6
                 jsr     GetFile         ; (comes back when it closes)
                 bcc     ada_x
+                tfr     x,y             ; (0.745: the error)
                 leax    dt_name_buf,pcr
                 lbra    dt_load_err
 ada_x           rts
@@ -2762,37 +2763,28 @@ dt_run_sys      pshs    b,x
                 tstb
                 bne     drs_app
                 jsr     LdDeskAcc       ; (comes back when it closes)
+                tfr     x,y             ; (0.745: the error)
                 puls    x
                 bcs     drs_err
                 lda     dt_cur_drive,pcr ; (whatever drive it left)
                 jmp     SetDevice
-drs_err         pshs    x
+drs_err         pshs    x,y
                 lda     dt_cur_drive,pcr
                 jsr     SetDevice
-                puls    x
+                puls    x,y
                 bra     dt_load_err
 drs_app         jsr     LdApplic        ; (comes back only if it failed)
+                tfr     x,y             ; (0.745: the error)
                 puls    x
-                pshs    x
+                pshs    x,y
                 lda     dt_cur_drive,pcr
                 jsr     SetDevice
-                puls    x
-; X = the name of what could not be opened, error in the GEOS X before
-dt_load_err     stx     <a2
-                leax    dlg_nomem,pcr
-                stx     <r0
-                jmp     DoDlgBox
-dlg_nomem       fcb     DEF_DB_POS|1
-                fcb     DBTXTSTR,16,24
-                fdb     s_nomem1
-                fcb     DBVARSTR,16,38
-                fcb     a2
-                fcb     DBTXTSTR,16,52
-                fdb     s_nomem2
-                fcb     OK,16,70
-                fcb     0
-s_nomem1        fcn     "This could not be opened:"
-s_nomem2        fcn     "too little memory, or unreadable."
+                puls    x,y
+; X = the name of what could not be opened, Y = the error (as the call
+; returned it in X): ErrorBox's box (0.745; was one message for any error,
+; "too little memory, or unreadable")
+dt_load_err     exg     x,y
+                jmp     ErrorBox
 ast_nod         pshs    x               ; not on drive A
                 lda     dt_cur_drive,pcr
                 jsr     SetDevice
@@ -2894,6 +2886,7 @@ fmc_da          clr     dt_dapend,pcr
                 stx     <r6
                 jsr     GetFile         ; (it comes back when it closes)
                 bcc     fmc_x
+                tfr     x,y             ; (0.745: the error)
                 leax    dt_name_buf,pcr
                 lbra    dt_load_err
 fmc_x           rts

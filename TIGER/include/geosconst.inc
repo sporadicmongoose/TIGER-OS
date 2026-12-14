@@ -153,7 +153,23 @@ DAT_CHKSUM_ERR  equ     $23
 WR_VER_ERR      equ     $25
 WR_PR_ON        equ     $26
 HDR_CHKSUM_ERR  equ     $27
+DSK_ID_MISMAT   equ     $29             ; (0.745) GEOS's: the disk was changed under it
 BYTE_DEC_ERR    equ     $2E
+DOS_MISMATCH    equ     $73             ; (0.745) GEOS's: the drive's DOS is not the one expected
+; (0.745) TIGER's own errors, $40-$7F (docs/error-codes.md); $80-$FE are a
+; program's own; $FF: not available (yet). ErrorBox shows any of them.
+NO_MEMORY       equ     $40             ; not enough memory (the pool, a block)
+MOD_NOT_FOUND   equ     $41             ; a part of TIGER is not on the system disk
+MOD_BAD         equ     $42             ; a part of TIGER on the disk is damaged
+NO_DRIVER       equ     $43             ; a drive's driver could not be loaded
+DEV_TIMEOUT     equ     $44             ; a device did not answer in time
+DISK_CHANGED    equ     $45             ; the disk was changed under an open file
+ACCESS_DENIED   equ     $50             ; (accounts) not allowed for this user
+BAD_PASSWORD    equ     $51             ; (accounts) the password is not right
+TOO_MANY_TASKS  equ     $60             ; (the Scheduler) no free task
+NO_SUCH_TASK    equ     $61             ; (the Scheduler) no such task
+PROG_ERR        equ     $80             ; $80-$FE: a program's own errors
+NOT_AVAILABLE   equ     $FF             ; not available in this TIGER (k_unimpl)
 
 ; File Types (geosConstants)
 NOT_GEOS        equ     0

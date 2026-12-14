@@ -640,6 +640,67 @@ s_vmmod         fcn     "VM Manager"    ; (0.704, from modstub.asm: room in
 s_vidmod        fcn     "Video"         ;   the high part for UpperMap)
 s_fsmod         fcn     "File Selector"
 s_mpmod         fcn     "Maps"          ; (0.706)
+; (0.745) ErrorBox's and ErrorText's (modstub.asm) here: room
+k_ErrorText     stx     er_code
+                pshs    u
+                ldb     #1*2
+                bsr     erb_go
+                puls    u
+                lbcc    erb_x
+                bsr     erb_num
+                lbsr    erb_x
+                orcc    #1
+                rts
+erb_go          pshs    d,x,y,u
+                ldx     #er_desc
+                lbra    md_go
+; "Error 13" at U
+erb_num         pshs    u
+                ldx     #s_errn
+ern_c           lda     ,x+
+                sta     ,u+
+                bne     ern_c
+                leau    -1,u
+                ldb     er_code+1
+                lda     #100
+                bsr     ern_d
+                lda     #10
+                bsr     ern_d
+                addb    #'0
+                stb     ,u+
+                clr     ,u
+                puls    u,pc
+ern_d           pshs    a
+                clra
+ernd_l          cmpb    ,s
+                blo     ernd_w
+                subb    ,s
+                inca
+                bra     ernd_l
+ernd_w          leas    1,s
+                tsta                    ; (a leading 0 left out: U at "Error ")
+                bne     ernd_p
+                pshs    d
+                ldd     4,s             ; (the start, + "Error ")
+                addd    #6
+                pshs    d
+                cmpu    ,s++
+                puls    d
+                beq     ernd_x
+ernd_p          adda    #'0
+                sta     ,u+
+ernd_x          rts
+er_desc         fcb     $FF,2
+                fdb     s_ermod
+                zmb     2*2
+er_code         fdb     0
+er_buf          zmb     10
+er_dlg          fcb     DEF_DB_POS|1
+                fcb     DBVARSTR,12,30,a2
+                fcb     OK,2,72
+                fcb     0
+s_errn          fcn     "Error "
+s_ermod         fcn     "Error Messages"
 vid_desc        fcb     $FF,6
                 fdb     s_vidmod
                 zmb     2*6

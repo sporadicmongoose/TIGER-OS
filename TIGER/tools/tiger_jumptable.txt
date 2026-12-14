@@ -92,3 +92,8 @@ TigerDraw
 # (0.733) the Scheduler (drivers/sched.asm; docs/TIGER-Design-Document.md): A = a
 # function (0 Spawn, 1 Yield, 2 Exit, 3 Sleep, 4 List, 5 Kill), the rest as it says
 Sched
+# (0.745) X = an error code, Y = what it concerns or 0: a box with its message,
+# then its number (docs/error-codes.md)
+ErrorBox
+# (0.745) X = an error code, U = 80 bytes: its message as one line
+ErrorText

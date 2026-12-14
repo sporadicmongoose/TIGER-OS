@@ -127,7 +127,8 @@ ao_fg           ldx     #open_buf          ; found: run (a desk accessory comes
 ao_drive        adda    #8              ; A = a drive: there, its disk open
                 jsr     SetDevice
                 jmp     OpenDisk
-ao_fe           ldx     #open_buf      
+ao_fe           tfr     x,y             ; (0.745: the error)
+                ldx     #open_buf      
                 jmp     dt_load_err    
 ; an application or desk accessory of the document's class: Z clear if
 ; one, its name in open_buf (one look through the folders for any file of
@@ -196,6 +197,7 @@ ao_run          ldx     #dt_name_buf
                 stx     <r6
                 jsr     GetFile         ; (a desk accessory comes back)
                 bcc     ao_cancel
+                tfr     x,y             ; (0.745: the error)
                 ldx     #dt_name_buf   
                 jmp     dt_load_err    
 
