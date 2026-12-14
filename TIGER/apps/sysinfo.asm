@@ -165,19 +165,17 @@ dx_x
                 clr     ,x
                 bra     de_none
 de_some         lbsr    kb8             ; slots * 8 K
-                lda     #'A
-                sta     <r5L
+                clr     <r5L            ; (0.743: the drive, by its device's
+                                        ;   name: " HD0: 1024K")
                 ldb     #4
                 stb     <r5H
 de_l            ldu     <r4
                 lda     ,u              ; this drive: a swap file?
                 bmi     de_n
-                leay    s_sep,pcr       ; " A:", " B:", ...
+                leay    s_sep,pcr       ; " FD0:", " HD0:", ...
                 lbsr    cat
                 lda     <r5L
-                sta     ,x+
-                lda     #':
-                sta     ,x+
+                lbsr    sn_put
                 clra
                 ldb     5,u
                 lbsr    kb8

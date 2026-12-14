@@ -98,6 +98,16 @@ The changes since the 0.6 release (TIGER 0.516, Kernal 0.910), newest first.
 - **The 156K TigerWRITE disk has 2.75K free** (the program has grown and File Tools is on it):
   too little for documents. The fonts are 58K of it.
 
+## 0.743 (Kernal 0.2.10, TigerWRITE 0.049)
+
+- **Room in the Kernal** (2026-12-14; the deskTop split's option C): SwapScan moved to File
+  Tools (routine 16), its Kernal entry a 9-byte stub; module.asm moved into the memory
+  manager's area that freed. The low part has 165 bytes free (it had 1). Drivers lets go of
+  the pool it holds below the drivers while SwapScan runs (File Tools needs the room).
+- **System Info's Memory page** names the swap files by device ("Swap: 1024K, HD0:1024K");
+  it still said "C:". A drive with no device (the Drives panel's unused fourth) shows "-",
+  not a letter (include/sname.inc).
+
 ## 0.742 (Kernal 0.2.9, TigerWRITE 0.049)
 
 - **The deskTop split goes on** (2026-12-14): building the apps and desk accessory menus

@@ -148,7 +148,15 @@ drm_s           sta     sysDrv
 drm_sw          lda     swOnly          ; its swap file into the pool now
                 lbsr    dr_open
                 bcs     drm_x
-                jsr     SwapScan
+                ldb     dr_fill,pcr     ; (0.743: SwapScan is File Tools', which
+                beq     drm_ss          ;   needs room: the pool held below the
+                ldx     dr_fx,pcr       ;   drivers let go while it runs, then
+                jsr     mm_rel          ;   held again, as dsw_p does)
+drm_ss          jsr     SwapScan
+                ldb     dr_fill,pcr
+                beq     drm_x
+                jsr     mm_alloc
+                stx     dr_fx,pcr
 drm_x           lbsr    dr_swin         ; (0.674) Memory stage 2
                 lda     sysDrv          ; the system drive current, opened
                 beq     drm_a

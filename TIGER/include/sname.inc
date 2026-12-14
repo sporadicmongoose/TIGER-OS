@@ -7,7 +7,8 @@
 ;   sn_put   A = a drive (0-3), X = where: its device's name with a colon
 ;            ("FD0:", "HD0:") written there, 0-ended, X left at the 0.
 ;            Without the I/O manager's device table (Start-up's): the
-;            legacy letter, "A:". A, B and Y are kept.
+;            legacy letter, "A:"; a table without that drive: "-".
+;            A, B and Y are kept.
 ;   sn_cat   Y = a 0-ended string: onto X, X left at its 0.
 ;----------------------------------------------------------------------
 sn_put          pshs    d,y
@@ -30,6 +31,10 @@ snp_n           puls    b
                 leay    DEV_SIZE,y
                 decb
                 bne     snp_f
+                lda     #'-             ; (no device for that drive: "-")
+                sta     ,x+
+                clr     ,x
+                puls    d,y,pc
 snp_l           adda    #'A
                 sta     ,x+
                 bra     snp_k

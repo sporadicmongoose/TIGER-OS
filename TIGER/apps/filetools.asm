@@ -53,6 +53,136 @@ ft_tab          lbra    tk_mkdir        ; 0: MakeDir
                 lbra    ft_none
                 lbra    tk_bldgde       ; 14: BldGDirEntry (out of the Kernal in 0.600)
                 lbra    tk_getfdb       ; 15: GetFreeDirBlk
+                lbra    tk_swapscan     ; 16: SwapScan (0.743)
+
+;----------------------------------------------------------------------
+; SwapScan (TIGER; moved here from the Kernal in 0.743 for its room): the
+; current drive's disk (opened) is looked at for a swap file (".swap" in
+; its root, one segment, "TIGERSWP" 1): its slots into the Kernal's swap
+; pool (sw_tab). Carry clear.
+;----------------------------------------------------------------------
+SW_ENT          equ     8
+SW_DRV          equ     0
+SW_DSK          equ     1
+SW_LSN          equ     3
+SW_SLOTS        equ     5
+SW_FD           equ     6
+tk_swapscan     pshs    u
+                lbsr    fsw_ent
+                lda     SW_DRV,x        ; this disk seen already: nothing to do
+                cmpa    #$FF
+                beq     fsws_go
+                ldd     SW_DSK,x
+                cmpd    curDirHead+RBF_DD_DSK
+                lbeq    fsws_x
+fsws_go          lda     #$FE            ; looked at, none (until found)
+                sta     SW_DRV,x
+                                        ; (0.574; coding rule 13,
+                                        ;   2026-11-11: with extended RAM a
+                                        ;   swap file is the overflow past
+                                        ;   it; before, it was not looked at)
+                ldb     swOnly          ; a hard drive: its swap file only
+                bmi     fsws_ok          ;   (0.545; 2026-11-09)
+                cmpb    curDrive
+                beq     fsws_ok
+fsws_no          lbra    fsws_x
+fsws_ok
+                ldd     curDirHead+RBF_DD_DSK
+                std     SW_DSK,x
+                ldd     rbf_dir         ; (the folder now, kept)
+                pshs    d
+                jsr     cd_ent          ; look in the root: this drive's
+                ldd     2,x             ;   folder entry says root for the
+                pshs    d               ;   FindFile (its mount takes it)
+                clr     2,x
+                clr     3,x
+                leax    fsw_name,pcr
+                stx     <r6
+                jsr     k_FindFile
+                pshs    cc
+                jsr     cd_ent
+                ldd     1,s
+                std     2,x
+                ldd     3,s
+                std     rbf_dir
+                puls    cc
+                leas    4,s
+                bcs     fsws_x           ; no swap file: fine
+                ldd     f_cur_fd        ; its descriptor: one segment?
+                ldx     #rbf_scratch
+                jsr     rbf_read_lsn
+                bcs     fsws_x
+                ldd     rbf_scratch+RBF_FD_SEG+5+3 ; a second segment: not
+                bne     fsws_x                      ;   usable as swap
+                ldd     rbf_scratch+RBF_FD_SEG+3   ; its length (sectors)
+                pshs    d
+                ldd     rbf_scratch+RBF_FD_SEG+1   ; the header
+                pshs    d
+                ldx     #rbf_scratch
+                jsr     rbf_read_lsn
+                puls    d,u             ; D header LSN, U length
+                bcs     fsws_x
+                ldx     #rbf_scratch    ; "TIGERSWP", version 1
+                leay    fsw_magic,pcr
+                pshs    d
+                ldb     #9
+fsws_m           lda     ,x+
+                cmpa    ,y+
+                bne     fsws_bad
+                decb
+                bne     fsws_m
+                puls    d
+                pshs    d               ; slots: at most 255, and as many as
+                lda     rbf_scratch+9   ;   its length holds (32 sectors each)
+                beq     fsws_lo
+                lda     #$FF
+                bra     fsws_s
+fsws_lo          lda     rbf_scratch+10
+fsws_s           pshs    a
+                tfr     u,d             ; (length - 1) / 32
+                subd    #1
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                tsta
+                bne     fsws_c           ; 256 or more: the header's count
+                cmpb    ,s
+                bhs     fsws_c
+                stb     ,s
+fsws_c           lbsr    fsw_ent
+                puls    a
+                sta     SW_SLOTS,x
+                puls    d
+                addd    #1              ; slot 0 follows the header
+                std     SW_LSN,x        ; (its disk ID: stored at fsws_go)
+                ldd     f_cur_fd
+                std     SW_FD,x
+                lda     curDrive
+                sta     SW_DRV,x
+fsws_x           andcc   #~CC_C
+                puls    u,pc
+fsws_bad         puls    d
+                bra     fsws_x
+
+fsw_ent         ldb     curDrive        ; X -> this drive's swap pool entry
+                andb    #3
+                lda     #SW_ENT
+                mul
+                ldx     #sw_tab
+                abx
+                rts
+fsw_name        fcc     ".swap"
+                fcb     0
+fsw_magic       fcc     "TIGERSWP"
+                fcb     1
+
 
 ;----------------------------------------------------------------------
 ; MakeDir (TIGER; moved here from the Kernal in 0.535 to make room for the

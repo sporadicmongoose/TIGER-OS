@@ -303,117 +303,11 @@ SW_LSN          equ     3
 SW_SLOTS        equ     5
 SW_FD           equ     6               ; its descriptor (for the resizer)
 
-sw_ent          ldb     curDrive        ; X -> this drive's pool entry
-                andb    #3
-                lda     #SW_ENT
-                mul
-                ldx     #sw_tab
-                abx
-                rts
 
-k_SwapScan      pshs    u
-                bsr     sw_ent
-                lda     SW_DRV,x        ; this disk seen already: nothing to do
-                cmpa    #$FF
-                beq     sws_go
-                ldd     SW_DSK,x
-                cmpd    curDirHead+RBF_DD_DSK
-                lbeq    sws_x
-sws_go          lda     #$FE            ; looked at, none (until found)
-                sta     SW_DRV,x
-                                        ; (0.574; coding rule 13,
-                                        ;   2026-11-11: with extended RAM a
-                                        ;   swap file is the overflow past
-                                        ;   it; before, it was not looked at)
-                ldb     swOnly          ; a hard drive: its swap file only
-                bmi     sws_ok          ;   (0.545; 2026-11-09)
-                cmpb    curDrive
-                beq     sws_ok
-sws_no          lbra    sws_x
-sws_ok
-                ldd     curDirHead+RBF_DD_DSK
-                std     SW_DSK,x
-                ldd     rbf_dir         ; (the folder now, kept)
-                pshs    d
-                lbsr    cd_ent          ; look in the root: this drive's
-                ldd     2,x             ;   folder entry says root for the
-                pshs    d               ;   FindFile (its mount takes it)
-                clr     2,x
-                clr     3,x
-                ldx     #sw_name
-                stx     <r6
-                lbsr    k_FindFile
-                pshs    cc
-                lbsr    cd_ent
-                ldd     1,s
-                std     2,x
-                ldd     3,s
-                std     rbf_dir
-                puls    cc
-                leas    4,s
-                bcs     sws_x           ; no swap file: fine
-                ldd     f_cur_fd        ; its descriptor: one segment?
-                ldx     #rbf_scratch
-                lbsr    rbf_read_lsn
-                bcs     sws_x
-                ldd     rbf_scratch+RBF_FD_SEG+5+3 ; a second segment: not
-                bne     sws_x                      ;   usable as swap
-                ldd     rbf_scratch+RBF_FD_SEG+3   ; its length (sectors)
-                pshs    d
-                ldd     rbf_scratch+RBF_FD_SEG+1   ; the header
-                pshs    d
-                ldx     #rbf_scratch
-                lbsr    rbf_read_lsn
-                puls    d,u             ; D header LSN, U length
-                bcs     sws_x
-                ldx     #rbf_scratch    ; "TIGERSWP", version 1
-                ldy     #sw_magic
-                pshs    d
-                ldb     #9
-sws_m           lda     ,x+
-                cmpa    ,y+
-                bne     sws_bad
-                decb
-                bne     sws_m
-                puls    d
-                pshs    d               ; slots: at most 255, and as many as
-                lda     rbf_scratch+9   ;   its length holds (32 sectors each)
-                beq     sws_lo
-                lda     #$FF
-                bra     sws_s
-sws_lo          lda     rbf_scratch+10
-sws_s           pshs    a
-                tfr     u,d             ; (length - 1) / 32
-                subd    #1
-                lsra
-                rorb
-                lsra
-                rorb
-                lsra
-                rorb
-                lsra
-                rorb
-                lsra
-                rorb
-                tsta
-                bne     sws_c           ; 256 or more: the header's count
-                cmpb    ,s
-                bhs     sws_c
-                stb     ,s
-sws_c           lbsr    sw_ent
-                puls    a
-                sta     SW_SLOTS,x
-                puls    d
-                addd    #1              ; slot 0 follows the header
-                std     SW_LSN,x        ; (its disk ID: stored at sws_go)
-                ldd     f_cur_fd
-                std     SW_FD,x
-                lda     curDrive
-                sta     SW_DRV,x
-sws_x           andcc   #~CC_C
-                puls    u,pc
-sws_bad         puls    d
-                bra     sws_x
+k_SwapScan      leas    -2,s            ; (0.743) File Tools' routine 16 (moved
+                pshs    d,x,y,u         ;   there for the Kernal's room: about 220
+                ldb     #16*3           ;   bytes of the low part)
+                lbra    ftg_ix
 
 k_VMInfo        lbsr    mm_free_pages
                 std     <r0
@@ -458,10 +352,6 @@ swi_l           lda     #$FF
                 sta     swOnly          ; every drive's (until a hard drive)
                 rts
 
-sw_name         fcc     ".swap"
-                fcb     0
-sw_magic        fcc     "TIGERSWP"
-                fcb     1
 sw_tab          zmb     4*SW_ENT
 s_gsmod         fcn     "Text Box"      ; (0.656) the GetString module's name
                                         ;   (here: the memory manager's room)

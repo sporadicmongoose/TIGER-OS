@@ -30,6 +30,7 @@ BASIC_RESET     equ     $A027
 ; image starts here and the boot loader loads it from MM_BASE.
                 org     MM_BASE
                 include "memory.asm"
+                include "module.asm"        ; (0.743: here, the low part's room; SwapScan went to File Tools)
 mm_code_end     equ     *
                 fill    $FF,KERNAL-*    ; (an error here: it outgrew $9500-$97FF)
 
@@ -596,7 +597,6 @@ rs_fs           fcb     0               ; (0.678) the drive's disk is not a
                                         ;   the RS-DOS Disk accessory reads it
                 include "getstr.asm"        ; (moved down: the high part was full)
                 include "start.asm"         ; start-up: cc3_init, cf_boot
-                include "module.asm"        ; (after the pad since 0.518)
                 include "xcstub.asm"        ; the disk cache in extended RAM (0.519)
                 include "toolstub.asm"      ; the Toolkit's and File Tools' calls (0.517; 0.612: after the pad, room for the sound settings before it)
                 include "autostart.asm"     ; Autostart, runtime disks (0.523; 0.612: back in the low part, the 720K driver's room)
