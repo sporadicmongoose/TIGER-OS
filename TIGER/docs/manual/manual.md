@@ -1,0 +1,1667 @@
+# TIGER Manual
+
+As of 15 December 2026, TIGER 0.750
+
+This manual covers TIGER, the GEOS-like operating system for the Color Computer 2, with the Color Computer 3 and the Dragon 64 versions in development: what it is, how to use it, how to write programs for it, and every call in its API.
+
+## How to use this manual
+
+A new operating system can look like a lot to learn. This manual is built so you can start on the first page and be working in minutes, and come back later when you want the details.
+
+It has four parts and a set of appendices. Each part has its own tab. The manual covers the operating system and the programs that come with it. Applications have their own documentation.
+
+- **Part 1, Introduction,** says what TIGER is, what you need to run it, how to start it, and takes you through a first session.
+- **Part 2, Using TIGER,** is the user's guide: the deskTop, your drives and files, the keyboard, the programs that come with TIGER, and what to do when something goes wrong.
+- **Part 3, Programming TIGER,** explains how TIGER is built and walks you through writing programs for it. Each chapter opens with a worked example, then gives the facts to look up.
+- **Part 4, API reference,** lists every call TIGER provides, each in the same fixed format.
+
+| If you want to | Read |
+| --- | --- |
+| Run TIGER and use its programs | Parts 1 and 2 |
+| Write a program for TIGER | Part 3, then Part 4 as you need it |
+| Look up one call | Part 4 |
+| Find a key, an error message or a word | The appendices |
+
+### Conventions
+
+- **Machines.** TIGER runs on the Color Computer 2. TIGER/3, the version for the Color Computer 3, is in development, and the Dragon 64 version is preliminary. Where a feature differs, the text says which.
+- **Keys.** Key names are in capitals. A combination is written modifier first, joined with plus signs, as in SHIFT+CLEAR+BREAK.
+- **Numbers.** A number with a dollar sign in front is hexadecimal, as in $FFF8. Any other number is decimal.
+- **Names.** Devices end with a colon, as in FD0: or HD0:. Program and file names appear exactly as the screen shows them.
+- **What you type.** Text to type, and code, is set in a fixed-width face.
+- **Notes and warnings.** A note adds something worth knowing. A warning tells you about something that can lose data or stop a program from working.
+- **Registers.** Part 3 and Part 4 name the 6809 registers as A, B, D, X, Y, U and CC.
+
+## Contents
+
+- 1 Introduction: welcome, what you need, starting TIGER, a sample session
+- 2 Using TIGER: the deskTop, drives and files, the keyboard and pointer, the system programs, settings and the Task Manager, troubleshooting
+- 3 Programming TIGER: architecture, memory maps, devices and volumes, programs and modules, writing a program, background tasks, drivers, building, licensing
+- 4 API reference: how to read an entry, the Kernal, the Display Manager and Toolkit, the I/O Manager, the Memory Manager, the Sound Manager and Scheduler, GEOS compatibility, error codes
+- Appendices: key combinations, error messages, file types, memory map tables, version history, glossary
+
+## Licence
+
+This manual is licensed under [Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/). The sample code in it is released under CC0, so you can copy it into your own programs.
+
+TIGER's source is open source under the GNU General Public License, version 2 or later. Its libraries and headers use the Lesser General Public License with an exception for linking, so a program written for TIGER can carry any licence its author chooses, including a closed-source one. The chapter "Licensing and your programs" in Part 3 gives the exact terms.
+
+The fonts that ship with TIGER keep their own licences.
+
+
+# Part 1: Introduction
+
+Part 1 explains what TIGER is, what you need to run it, how to start it and how a first session goes.
+
+## Welcome to TIGER
+
+TIGER stands for TRS-80 Interactive Graphical Environment, Reimagined. It is a graphical operating system for the Tandy Color Computer. It gives the machine a desktop you work with by pointer: windows, icons, pull-down menus, dialog boxes and desk accessories. It runs on a stock 64K Color Computer 2 with floppy drives, and it uses a hard drive, extra memory and the other hardware it finds.
+
+TIGER is GEOS-like. Its programming interface is GEOS's, rewritten for the 6809 and not ported, so GEOS programmers find the calls they know. It borrows from OS-9 too. TIGER's disks use the OS-9 file system, programs and drivers are OS-9-style modules, and memory is handled in 8K blocks.
+
+TIGER is not a version of OS-9, and it does not run beneath another system. It owns the machine, as GEOS does on the Commodore 64.
+
+### Machines
+
+- **TIGER** runs on the Color Computer 2.
+- **TIGER/3** is the version for the Color Computer 3. It is still in development.
+- A **Dragon 64** version is preliminary.
+
+A program written for the Color Computer 2 runs unchanged on the other machines.
+
+## What you need
+
+- **A Color Computer 2 with 64K**, NTSC or PAL. TIGER measures the frame rate when it starts. Both the Motorola 6809 and the Hitachi 6309 work.
+- **A way to load it.** A floppy drive of 35, 40 or 80 tracks, single or double sided, will do. A hard drive is better, because TIGER is hard-drive centric and runs from it.
+- **A pointer.** A joystick, or the keyboard: TIGER has a keyboard mouse.
+
+### Optional hardware
+
+- A MOOH memory cartridge (512K) for extended memory.
+- An IDE hard drive, or a CoCo SDC, which gives its SD card's images as floppies and as a hard drive.
+- DriveWire or the Becker port, which is how FujiNet connects.
+- A CoCoPSG, whose 512K RAM TIGER can use as a RAM disk (RAM0).
+- A Speech/Sound Cartridge or an Orchestra-90, for more voices and speech.
+
+### The files
+
+TIGER comes as a hard drive image and a small launch floppy for each way of reaching it:
+
+| File | For |
+| --- | --- |
+| The 15MB hard drive image (`.vhd`) | One image for IDE, FujiNet or DriveWire and the Becker port |
+| The IDE launch disk | Starts TIGER from an IDE hard drive |
+| The FujiNet and DriveWire launch disk | Starts TIGER from FujiNet or DriveWire |
+| The Becker launch disk | Starts TIGER over the Becker port |
+| The CoCo SDC launch disk | Starts TIGER on a CoCo SDC, with the image in its drive 1 |
+| The MOOH SD launch disk and card image | Starts TIGER from a MOOH's own SD card. Write the image to a microSD card with a raw-image writer |
+
+A launch disk holds only what is needed to start the machine. Everything else comes from the hard drive.
+
+## Starting TIGER
+
+Every launch disk starts in one of three ways.
+
+- **Disk BASIC 1.1** (the usual Color Computer 2 cartridge, and every Color Computer 3): put the launch disk in drive 0 and type `DOS`.
+- **Disk BASIC 1.0**, which has no `DOS` command: type `RUN"TIGER"`, or `LOADM"BOOT":EXEC`. The launch disk is also an RS-DOS disk holding `TIGER.BAS` and `BOOT.BIN`. BOOT.BIN reads the disk's start-up track and runs it, as `DOS` does. The disk shows as full to BASIC, so nothing can be saved over TIGER's files.
+- **A Dragon 64** (DragonDOS): type `BOOT`.
+
+To run from a hard drive or a CoCo SDC, start the matching launch floppy with `DOS`. TIGER then runs from the hard drive. The same image serves every connection. On a CoCo SDC put the launch disk in its drive 0 and the image in its drive 1.
+
+### The first screen
+
+The Clock panel appears first, starting from the last time you set. Press OK and the deskTop opens.
+
+### Safe starting
+
+Holding SHIFT while TIGER starts loads only the drivers the core cannot run without, so a bad driver cannot stop it from starting.
+
+## A sample session
+
+This short session shows the deskTop. You need TIGER started and the deskTop open.
+
+1. **Look around.** The window shows the files and folders of a disk. The icons down the right are the drives, with the Trash below them. The menu bar runs across the top, with the date and time at the right.
+2. **Open a folder.** Double-click the `USER` folder. The bar under the window's title shows its path, `/USER`.
+3. **Make a folder.** Choose *folder > create*, or press CLEAR+U. Type a name and press ENTER.
+4. **Copy a file.** Drag a file from the window onto another drive's icon. It goes into that drive's top folder. If a file with that name is there already, TIGER asks before replacing it.
+5. **Throw it away.** Select a file and choose *file > delete*, or press CLEAR+X. It moves to the Trash.
+6. **Get it back.** Click the Trash. Its window can put a file back where it came from, delete files for good, or empty the Trash.
+7. **Go back up.** Choose *folder > up*, or press UP.
+8. **Open the Task Manager.** Press SHIFT+CLEAR+BREAK once. It shows what is running and how much memory is in use. Press BREAK, or close it, to return.
+
+You have now opened a folder, made a folder, copied a file, used the Trash and seen the Task Manager. Part 2 covers each in detail.
+
+
+# Part 2: Using TIGER
+
+Part 2 is the user's guide: the deskTop, your files and drives, the keyboard, the system programs, and what to do when something goes wrong.
+
+## The deskTop
+
+The deskTop is TIGER's file manager and home screen. It is an ordinary program on the system disk, not part of the Kernal.
+
+A window shows the files and folders of a disk. The icons down the right are the drives, with the Trash below them. The printer icon sits at the lower left. The menu bar runs across the top, with the date and time at the right.
+
+### The menus
+
+| Menu | What it holds |
+| --- | --- |
+| TIGER (the logo at the left) | TIGER info, deskTop info, Settings, System Info, and the desk accessories |
+| apps | The applications and accessories on the disk |
+| file | Open, duplicate, rename, delete, info, print |
+| folder | Create a folder, go to the disk's top folder, go up a folder |
+| view | Show files by icon, size, type, date or name, or show only the applications or the accessories |
+| disk | Open, close, eject, and Disk Utilities (rename, copy, verify, format, partitions) |
+| options | deskTop options |
+
+The menus show a small square before a shortcut's letter. The square stands for the CLEAR key: CLEAR+Z opens a file.
+
+### Windows
+
+Open a folder, or start a program, by double-clicking it. The bar under a window's title shows the path, such as `/USER`. A window with many files has pages. Use the scroll bar, or the LEFT and RIGHT keys, or press a number from 1 to 9 to go straight to a page.
+
+### Desk accessories
+
+A desk accessory opens over whatever you are doing and closes with BREAK or its close box. An application takes the whole screen and returns to the deskTop when it quits.
+
+## Drives, devices and files
+
+### Names
+
+TIGER names every drive and device. A name is letters and a unit number, ended by a colon:
+
+| Name | Device |
+| --- | --- |
+| `FD0:` | A floppy drive |
+| `HD0:` | A hard drive or hard drive image |
+| `SD0:` | An SD card |
+| `DW0:` | A DriveWire server |
+| `RAM0:` | A RAM disk |
+
+The letters A to D still work for the first four drives, as Disk BASIC numbers them 0 to 3. Each drive can be a floppy, a hard drive, or a DriveWire or Becker disk. Choose them in *Settings > Drives*.
+
+With a hard drive, TIGER runs from it. A small launch floppy starts the machine, then everything else comes from the hard drive.
+
+### The system disk
+
+TIGER's disks use OS-9's RBF file system, so an OS-9 system can read them. The system disk is laid out like this:
+
+| Folder | Holds |
+| --- | --- |
+| `System` | TIGER itself: the deskTop, the system accessories, TIGER Prefs and the system font |
+| `System/Libraries` | Shared code loaded when needed: the UI Library, Toolkit, Sprites, Panels |
+| `System/Drivers` | Drivers for drives and devices |
+| `System/Fonts` | Document fonts |
+| `Applications` | Programs |
+| `USER` | Your documents |
+| `Storage` | Anything else |
+
+TIGER finds programs, libraries, drivers and fonts along a search path (System, then its Libraries, Drivers and Fonts), so a program can be anywhere along it. Settings are kept in TIGER Prefs on the boot disk.
+
+### Copying and moving files
+
+Drag a file or folder onto another drive's icon to copy it. It goes into that drive's top folder. Folders can hold folders.
+
+### The Trash
+
+Delete moves a file to the Trash. Every disk has its own hidden Trash. The Trash icon looks full when it holds something. Click it to open the Trash window. From there you can put files back where they came from, delete them for good, or empty the Trash.
+
+### Ejecting
+
+Choose *disk > eject* to close the disk's window and stop the drive so the disk can come out. TIGER refuses while memory is kept in that disk's swap file.
+
+## The keyboard and pointer
+
+The CLEAR key is TIGER's command key, as the Commodore key is in GEOS 64 and the open-apple key on the Apple II.
+
+### The keys
+
+| Keys | Gives |
+| --- | --- |
+| CLEAR + a key | A shortcut. The menus show which |
+| SHIFT+CLEAR + a key | A second set of shortcuts |
+| CLEAR + 1 to 8 | Function keys F1 to F8. CLEAR+9 and CLEAR+0 give F9 and F10 |
+| BREAK | Stop, or cancel |
+| SHIFT+BREAK | ESC |
+| SHIFT+LEFT, SHIFT+RIGHT | Delete, Tab |
+| SHIFT+0 | Caps lock |
+| SHIFT+CLEAR+BREAK | Task Manager once. Back to the deskTop twice within two seconds. Restart TIGER seven times within two seconds |
+
+### Dialog boxes
+
+| Key | Answers |
+| --- | --- |
+| ENTER | OK, or Open |
+| BREAK or ESC | Cancel, or No |
+| Y, N, O, C, D | Yes, No, Open, Cancel, Disk |
+
+ENTER never answers Yes. A Yes often means "throw away" or "erase", so it has to be typed or clicked.
+
+### On the deskTop
+
+| CLEAR + | Does |
+| --- | --- |
+| Z, H, M, X, Q, P | file: open, duplicate, rename, delete, info, print |
+| U, /, \\ | folder: create, top, up |
+| G, S, T, Y, N | view: by icon, size, type, date, name |
+| O, J, K, L, V, F | disk: open, close, rename, copy, verify, format |
+| R | Reset |
+
+Without CLEAR, the keys A to D choose a drive, UP goes up a folder, LEFT and RIGHT turn a window's pages, and 1 to 9 go straight to a page. CLEAR+UP goes to the disk's top folder.
+
+### In every program
+
+| Keys | Does |
+| --- | --- |
+| CLEAR+Q | Quit to the deskTop |
+| CLEAR+X, CLEAR+C, CLEAR+T | Cut, copy, paste text |
+| CLEAR+U | Undo |
+| SHIFT+CLEAR+S | Save |
+| SHIFT+CLEAR+C | Close the document |
+| F1 (CLEAR+1) | Help |
+| ESC | Leave the current mode, or cancel |
+
+### Menus from the keyboard
+
+CLEAR+0 (F10) takes the menu bar. LEFT and RIGHT move along it. DOWN or ENTER opens a menu, and UP and DOWN move in it. ENTER chooses, and BREAK or ESC leaves. A mouse click gives the menus back to the mouse.
+
+### The keyboard mouse
+
+CLEAR+@ turns the keyboard mouse on and off. The arrow keys move the pointer, speeding up as you hold them, and SPACE is the button. *Settings > Input* changes the keys, the speed and the double-click time.
+
+## The system programs
+
+These programs come with TIGER itself.
+
+### The deskTop
+
+The deskTop opens when TIGER starts. It shows your drives and files and starts every other program. See "The deskTop" earlier in this part.
+
+### The File Selector
+
+When a program needs a file, it shows the File Selector: a list of the files on a disk. Choose a drive, open folders to find the file, select it and choose Open, or choose Cancel. The same keys as other dialog boxes work: ENTER opens, and BREAK or ESC cancels.
+
+### System Info
+
+System Info, in the TIGER menu, shows the machine, its memory, its drives and the cartridges it found. Its memory page shows how much of the pool is free and how much extended memory there is. If the deskTop cannot read the File Manager to list a folder, it shows an error box that says why, such as NO\_MEMORY.
+
+### Settings
+
+Settings, in the TIGER menu, has an icon for each panel. See "Settings and the Task Manager".
+
+### The Task Manager
+
+Press SHIFT+CLEAR+BREAK once to open it. See "Settings and the Task Manager".
+
+### Partitions
+
+The Partitions tool is in System. Open it from disk > Disk Utilities, on the second row of icons. It shows a disk's partition table (see Appendix C). Choose a drive with the < and > buttons or the left and right keys.
+
+The tool shows the disk's ID, and the disk drawn as one bar to scale: TIGER partitions in black, NitrOS-9 in grey, RS-DOS in lines, swap in diamonds and free space in white. Below the bar is a list of each partition's name, type and size, and the drive that uses it, with the free space between. The selected partition's start and ID are shown under the list. In this release the tool only shows the table. Changing it (new, delete, rename, change type, resize and move) comes in later releases.
+
+## Settings and the Task Manager
+
+### Settings
+
+Settings keeps its choices in TIGER Prefs on the boot disk, and in the registry on a hard drive. Each icon opens a panel:
+
+- **Drives:** what kind of drive each of the four is: a floppy, a hard drive image, DriveWire, Becker, IDE, an SD card or a RAM disk.
+- **Swap Files:** the size of the swap file on each disk. A disk can hold a swap file of 0K or more, in steps of 8K.
+- **Clock:** the time and date, and how they are shown: 12 or 24 hours, and the order of the date.
+- **Display:** black and white or artifact colour, and the desk's background.
+- **Input:** the joystick and the keyboard mouse: its keys, speed and the double-click time.
+- **Sound:** the sound device, and the voice used for speech.
+
+Settings that change what the hardware does take effect when you leave the panel.
+
+### The Task Manager
+
+Press SHIFT+CLEAR+BREAK once to open it, from the deskTop or from a program that has stopped answering. It has these pages:
+
+- **Tasks:** the programs and background tasks, with their state: running or asleep. It also lists TIGER's own parts: the managers and drivers.
+- **Performance:** how busy the processor is, how much memory is in use, and how busy each disk is.
+- **Devices:** each volume and device, with its name and kind.
+- **Modules:** the managers, drivers and libraries, and whether each is resident, loaded or not loaded.
+
+If a program stops answering, press SHIFT+CLEAR+BREAK twice within two seconds to go back to the deskTop. If TIGER itself will not answer, press it seven times within two seconds to restart. Unsaved disk-cache data is written first if it can be. There is no confirmation.
+
+## Troubleshooting
+
+| Problem | What to do |
+| --- | --- |
+| A program has stopped answering | Press SHIFT+CLEAR+BREAK twice within two seconds to return to the deskTop |
+| TIGER does not answer at all | Press SHIFT+CLEAR+BREAK seven times within two seconds to restart it |
+| `DOS` does nothing | You may have Disk BASIC 1.0. Type `RUN"TIGER"` instead |
+| A message says a part of TIGER is missing or damaged | The system disk is incomplete or damaged. Copy the files again from a release (errors `MOD_NOT_FOUND` and `MOD_BAD`) |
+| "The disk is write-protected" | Remove the write-protect from the disk |
+| "The drive does not answer, or there is no disk in it" | Check the drive and the disk. Check the drive's kind in Settings > Drives |
+| "There is not enough memory" | Close a program, or a desk accessory, then try again. A swap file or extra memory gives more room |
+| A box shows only a number, such as `Error 13` | TIGER could not load its message text. Look the number up in Appendix B |
+| A window opens with "0 files" on a machine with a hard drive on a third drive | A known fault on a 64K Color Computer 2 with a three-page drive driver loaded. Restart TIGER |
+| The disk will not eject | TIGER keeps memory in that disk's swap file. Free the memory first, or move the swap file to another disk |
+
+Appendix B lists every error message.
+
+
+# Part 3: Programming TIGER
+
+Part 3 explains how TIGER is built and walks you through writing programs for it. Each chapter opens with a worked example and ends with the facts to look up.
+
+## Architecture
+
+TIGER is a small Kernal core with four managers under a fixed jump table. A program calls the jump table and never needs to know which manager answers.
+
+### One API, two machines
+
+TIGER is a native 6809 implementation of the GEOS API, not a port of the 6502 code. GEOS 128 is the specification. The Color Computer 2 version implements a slimmed-down subset of it. TIGER/3, for the Color Computer 3, is in development and is planned to implement the full set, in the way GEOS 64 relates to GEOS 128.
+
+- A program written for the Color Computer 2 runs unchanged on the Color Computer 3.
+- A program written for TIGER/3 is planned to be able to use banked memory, wider screens and more colours, and is not expected to run on a Color Computer 2.
+- Programs check system flags and ask the managers what the machine can do. They do not assume.
+
+TIGER owns the machine, as GEOS does on the Commodore 64. No other operating system runs beneath it.
+
+### The layers
+
+From the hardware up:
+
+1. **Platform services:** the interrupt handlers, SAM and PIA set-up, the timer and the Multi-Pak slot routine.
+2. **Drivers:** video, keyboard, pointer, disk, clock, sound, serial and printer.
+3. **Managers:** Memory, I/O, UI and Sound, with the Scheduler beside them.
+4. **The GEOS API:** graphics and text, fonts, menus, icons, dialogs, MainLoop and processes, pointer handling, desk accessories and error handling.
+5. **The jump tables:** the only entry point a program uses.
+
+The deskTop is an ordinary program on the system disk. It is not part of the Kernal.
+
+*Diagram: A program sees only the jump tables; the managers and drivers sit behind them (architecture · 2 jump tables, 4 managers, their drivers, the Kernal core)*
+
+A program reaches the system only through the two jump tables. Each entry points into the manager that serves it, and each manager reaches its hardware only through its own drivers.
+
+### A call, followed
+
+The smallest useful call finds a device by its name. A program asks the I/O Manager for `HD0`, the first hard drive.
+
+```
+        ldx     #name           ; X = the name, ended by 0
+        ldb     #0              ; B = 0: look up by name
+        IO      IO_DEVFIND      ; JSR IOCall, then a function byte
+        bcs     nodev           ; carry set: X = DEV_NOT_FOUND
+        sta     devnum          ; A = the device number
+                                ; X = its descriptor
+name    fcc     "HD0"
+        fcb     0
+```
+
+The `IO` macro assembles a `JSR` to `IOCall` followed by one function byte. The I/O Library calls take their arguments in registers as the call lists them, and report an error with carry set and the code in X. GEOS calls report an error with carry set and the code in B. Part 4 gives each call's convention in its entry.
+
+### The Kernal core
+
+The Kernal keeps only what everything else needs:
+
+- interrupts, start-up and reset
+- the module directory
+- the jump tables
+- MainLoop and dispatch
+- loading managers and drivers
+- the two vectors the Scheduler uses
+- switching the Color Computer 2's CPU speed
+
+Everything else is a manager.
+
+### The managers
+
+Each manager sits between the Kernal and its drivers. A driver talks only to its own manager.
+
+| Manager | What it does | Drivers under it |
+| --- | --- | --- |
+| Memory | The pool, the save-under pages, virtual memory (the VM Manager), swap, the disk cache and the RAM cache in front of swap | none |
+| I/O | Every input and output operation. It keeps the device table, descriptors and names. Under it, storage and files (file systems on top, the block layer below) and character devices (keyboard, joystick and mouse, clock, serial, printer) | floppy, CoCo SDC, IDE, DriveWire, Becker, MOOH SD card; keyboard, joystick and mouse, clock, printer, serial |
+| UI | The display core (drawing, patterns, icons, letters, the pointer), the GUI (menus, dialogs, text input, the theme) and the Font Manager | the video drivers: the 6847, and the GIME on TIGER/3 |
+| Sound | The Sound Library and speech | the DAC, the Speech/Sound Cartridge, the Orchestra-90, the Games Master Cartridge |
+
+The managers are arriving one at a time, and programs do not notice. In TIGER 0.744:
+
+- The Memory Manager sits outside the Kernal in an area of its own. The VM Manager is a module that loads on the first virtual-memory call.
+- The I/O Manager began with the device table (0.722) and gained its block layer in 0.726.
+- The Scheduler is a module that loads the first time a program starts a task (0.733).
+- The UI, Font and Sound Managers are still the UI Library, the Font Library and the Sound Library. Their files keep their names until each moves into its manager. The calls do not change.
+
+### How a call reaches a manager
+
+The GEOS jump table and TIGER's own jump table stay at fixed addresses, `$9810` and `$9A10`. When a manager loads, the Kernal points the matching entries straight into it. A call costs nothing extra, because the jump table is not a second hop.
+
+### One system, drivers for each machine
+
+Both machines run the same Kernal core, managers and API. What differs is the drivers beneath. The Color Computer 2's are fitted to the 6847, the DAC, the 60 Hz tick and polled floppies. The Color Computer 3's, still in development, are planned to use the GIME's modes and palette, the MMU, the timer and FIRQ, and faster disk access. A program asks the managers what the machine can do, so one program runs on both and does more on the Color Computer 3.
+
+### Scheduling
+
+Scheduling is cooperative and goes by priority. On the Color Computer 2 there are no preemptive threads. Each pass of MainLoop runs the highest level that has work waiting:
+
+1. **Kernal:** interrupts. The 60 Hz tick draws the pointer, scans the keyboard and keeps the clock. It is kept short.
+2. **GUI:** input events, menus, dialogs and drawing waiting to be done.
+3. **Application:** the running program's event handlers.
+4. **Background:** disk-cache writes, swap read-ahead, printing, sound sequencing and idle reloading.
+
+When the GUI has nothing to do, its time goes to the program, then to the background. Background work comes in small steps, such as one sector or one buffer, so a click is answered within a frame. The background is guaranteed a small slice every few frames, so it is slowed but never stopped. Sound's sample-by-sample timing runs on the FIRQ, above everything.
+
+Managers keep no hidden state between calls beyond what the caller passes in, and they protect shared tables with short sections that block interrupts. That keeps real task switching open for the Color Computer 3 later, with the same priority order.
+
+### When nothing answers: SHIFT+CLEAR+BREAK
+
+The Kernal checks SHIFT+CLEAR+BREAK in the 60 Hz interrupt, so it works however stuck MainLoop is.
+
+- Press it once to open the Task Manager.
+- Press it twice quickly to go straight back to the deskTop.
+- Press it seven times within two seconds to restart TIGER. Unsaved disk-cache data is written first if it can be, within a short time limit, and then the Kernal and system reload from the system volume. There is no confirmation.
+
+## Memory maps
+
+TIGER owns all 64K of the Color Computer's address space. This chapter shows where everything sits, from the bottom of memory to the top. Addresses are in hex. Programs never hard-code these places except the ones the Kernal documents; a program asks the Memory Manager for room and the Kernal for the rest.
+
+### The Color Computer 2 map (64K)
+
+| Range | Size | What lives there |
+| --- | --- | --- |
+| `$FF00-$FFFF` | 256 | Input and output: PIAs, SAM, the disk controller, the CPU vectors |
+| `$9800-$FEFF` | 26K | The Kernal: the jump tables ($9810 GEOS, $9A10 TIGER), the core, the drivers and the system font |
+| `$9500-$97FF` | 768 | The Memory Manager. The Kernal image loads from here |
+| `$9200-$94FF` | 768 | The disk cache (three sectors) |
+| `$8500-$91FF` | 3K | Manager tables and system variables: virtual memory tables, the pointer image, the deskTop's caches, settings |
+| `$8000-$84FF` | 1.25K | GEOS disk and file buffers |
+| `$7D00-$7FFF` | 768 | The system font |
+| `$2800-$7CFF` | 21K | The free pool. Your program, its data, desk accessories and loaded modules go here |
+| `$1C00-$27FF` | 3K | The save-under area: what a menu or dialog covers is kept here |
+| `$0400-$1BFF` | 6K | The screen: PMODE 4, 256 by 192 pixels |
+| `$0280-$03FF` | 384 | The stack |
+| `$0270-$027F` | 16 | Program stubs |
+| `$0200-$026F` | 112 | The process table |
+| `$0130-$01FF` | 208 | System tables |
+| `$0120-$012F` | 16 | The keyboard buffer |
+| `$0100-$011F` | 32 | Vectors and the reset stub |
+| `$0000-$00FF` | 256 | The direct page: registers r0 to r15, a0 to a15 and the Kernal's variables |
+
+Two spans are off limits. `$BFE0-$BFFF` cannot be used in all-RAM mode because of bus contention, so nothing may be stored there. And the screen must stay where it is, because the 6847 can only show the low part of RAM.
+
+### MOOH, and TIGER/3 (in development)
+
+A Color Computer 2 with a MOOH cartridge has a memory management unit. It cuts the 64K into eight 8K blocks and lets the system choose which block of real RAM appears in each. TIGER uses that for virtual memory on the MOOH today:
+
+- The same low map applies, so a program sees the same machine.
+- The 8K block at `$2000-$3FFF` becomes a paging window. The Kernal maps window libraries, fonts and virtual-memory pages into it, one register write each.
+- The extra RAM is a tier of virtual memory, ahead of swap files.
+- A stock 64K Color Computer 2 has no blocks to map. It keeps programs in the pool and splits large ones into a core plus records.
+
+TIGER/3, for the Color Computer 3, is still in development. Its memory map is not final and is not described here. This chapter will cover it when it is settled.
+
+Part 4 lists the Memory Manager calls that allocate pages and map them into windows.
+
+## Devices and volumes
+
+A TIGER program never talks to a drive by its slot number. It asks the I/O Manager for a device by name and gets a number and a descriptor back. This chapter explains the names, the device table and the three calls that read it.
+
+### Names
+
+Every device has a short name made of letters and a unit number, and a volume has the name its disk was given.
+
+| Name | Device |
+| --- | --- |
+| `FD0:` | A floppy drive |
+| `HD0:` | A hard drive or hard drive image |
+| `SD0:` | An SD card (the CoCo SDC or the MOOH's SD card) |
+| `DW0:` | A DriveWire server |
+| `RAM0:` | A RAM disk (the CoCoPSG's 512K RAM) |
+| `KBD0:`, `MS0:`, `JOY0:` | The keyboard, mouse and joysticks |
+| `SND0:`, `CLK0:`, `SCR0:` | Sound, the clock and the screen |
+
+The letters `A` to `D` still work as legacy names for the first four disk drives. A name may end with a colon.
+
+These names are reserved for TIGER's future use: `S0:` to `S255:`, `N0:`, `WF0:`, `P0:` and `SP0:`. Do not use them for your own files or volumes.
+
+### The device table
+
+Start-up builds the device table at every start. It is one page near the top of the pool. A 32-byte header (the text `TDEV`, a format number and the count of descriptors in use) is followed by up to seven descriptors of 32 bytes each. A device's number is the place of its descriptor in the table, counting from 0.
+
+A descriptor holds:
+
+| Offset | Field | Meaning |
+| --- | --- | --- |
+| 0 | `DE_KIND` | `DK_DISK`, `DK_CHAR`, `DK_SOUND`, `DK_VIDEO` or `DK_INPUT`. 0 is a free place |
+| 1 | `DE_FLAGS` | Flags, below |
+| 2 | `DE_UNIT` | A disk's drive slot (0 to 3) |
+| 3 | `DE_DRV` | The kind of driver behind it |
+| 4 | `DE_LTR` | The legacy letter, `A` to `D`, or 0 |
+| 5 | `DE_FS` | The file system as last read: `FS_NONE`, `FS_RBF` or (later) `FS_RSDOS` and `FS_FAT` |
+| 6 | `DE_SNAME` | The short name, such as `HD0` (up to 5 characters, ended by 0) |
+| 12 | `DE_ID` | The disk's ID |
+| 14 | `DE_DAT` | The disk's creation date (5 bytes). With the ID, it identifies the volume |
+| 19 | `DE_TOT` | The disk's sectors (3 bytes) |
+| 22, 23, 24 | `DE_TRK`, `DE_SIDES`, `DE_SPT` | Tracks, sides and sectors a track (0 tracks: not a floppy) |
+| 25 | `DE_SWPRI` | The priority of a swap area on it; 0 for none |
+| 26 | `DE_PSTART` | A partition's first sector (3 bytes); 0 for the whole device |
+| 31 | `DE_ICON` | Which icon the deskTop shows |
+
+The flags are `DF_REM` (removable), `DF_RO` (read-only), `DF_SYS` (the system volume), `DF_SWAP` (may carry swap), `DF_SLOW` (its driver needs the normal CPU speed), `DF_HAND` (set by hand in Settings), `DF_MEDIA` (a disk was read at the last look) and `DF_BOOT` (the boot device).
+
+The driver kinds in `DE_DRV` are `DVK_FLOPPY`, `DVK_DW`, `DVK_BECKER`, `DVK_IDE`, `DVK_HDIMG`, `DVK_SDC`, `DVK_MOOH`, `DVK_VHD` and `DVK_PSG`. All of these constants are in `include/devtab.inc`. A program reads the table only through the calls below, never by address.
+
+### Finding a device
+
+The three calls are in the I/O Library and are called with the `IO` macro.
+
+- `IO_DEVFIND` finds a device by name, or by a disk's ID.
+- `IO_DEVINFO` brings a descriptor up to date (it reads the disk's first sector) and returns the volume's name.
+- `IO_DEVLIST` walks the devices in use, one at a time.
+
+This program lists every device:
+
+```
+        clra                    ; start at device 0
+next    IO      IO_DEVLIST      ; A = the next device, X = its descriptor
+        bcs     done            ; carry set: no more
+        pshs    a
+        leay    DE_SNAME,x      ; Y = the short name, to show
+        ; ... show the name here ...
+        puls    a
+        inca                    ; the next place
+        bra     next
+done    rts
+```
+
+Part 4 gives the registers for each call.
+
+### Partitions and the volume's sector
+
+A disk device may carry a partition table (Appendix C). Each drive then has a partition start, `dv_part` (3 bytes). The Kernal adds it to the volume's sector number, and passes the sum to the driver as `dv_alsn` (3 bytes). A driver must use `dv_alsn`, not `dv_lsn`, for the sector it sends to its hardware. The Drivers module sets `dv_part` at start-up: an IDE drive takes its partition, or a 16MB slice if the device has no table, and the other drivers start at 0.
+
+A volume is at most 65,536 sectors (16MB) until the file system's sector numbers are 24 bits. A driver should not count the drives of its kind to pick a slice. Counting to pick a separate image or server drive, as the DriveWire, SDC and virtual hard disk drivers do, is fine.
+
+### File systems
+
+TIGER's disks use the standard RBF file system. RBF is never extended, so floppies, the boot volume and exchange with NitrOS-9 stay compatible. A native file system for hard drive and SD partitions, RIBF (Record-Indexed Block File), is planned: larger volumes, files up to 4GB made of records, names up to 255 bytes and file permissions. It is not built yet, and programs should not depend on it.
+
+## Programs and modules
+
+Everything TIGER loads from disk, other than data, is a module: a program, a driver, a system part or a library. TIGER uses the module header that OS-9 uses. A TIGER module is a valid OS-9 module, so the OS-9 tools can read our disks.
+
+### The module header
+
+Every module starts with a nine-byte header:
+
+| Offset | Field | Meaning |
+| --- | --- | --- |
+| 0 | `M_ID` | The sync marker `$87CD` |
+| 2 | `M_SIZE` | The whole module in bytes, header and CRC included |
+| 4 | `M_NAME` | The offset from the module's start to its name |
+| 6 | `M_TYPE` | The type in the high nibble and the language in the low nibble |
+| 7 | `M_REVS` | Attributes and revision |
+| 8 | `M_PARITY` | Header parity: the other eight bytes EORed together, then complemented |
+
+Program and driver modules continue with the offset of the entry point (`M_EXEC`, at 9) and the stack the module needs in bytes (`M_MEM`, at 11). A TIGER driver then adds its class (`M_CLASS`, at 13) and the lowest Kernal version it works with (`M_MINVER`, at 14). The last three bytes of every module are its 24-bit CRC, as in OS-9.
+
+### Types and classes
+
+| Type | Value | Use |
+| --- | --- | --- |
+| `MT_PRGRM` | `$10` | An application |
+| `MT_SBRTN` | `$20` | An overlay or library module |
+| `MT_MULTI` | `$30` | Several modules in one file |
+| `MT_DATA` | `$40` | Data |
+| `MT_SYSTM` | `$C0` | A system module |
+| `MT_FLMGR` | `$D0` | A file manager |
+| `MT_DRIVR` | `$E0` | A driver |
+| `MT_DEVIC` | `$F0` | A device descriptor |
+
+The low nibble is the language. `ML_6809` (1) is 6809 object code. A driver's class is `MC_VIDEO`, `MC_INPUT`, `MC_DISK`, `MC_PRINTER`, `MC_SERIAL`, `MC_SOUND` or `MC_CLOCK`.
+
+### Loading
+
+The Kernal keeps a module directory. It loads managers and drivers when they are first needed and checks the sync marker, the header parity and the CRC before it runs anything. A module that fails the check is not run, and the call reports `MOD_BAD`. A module that cannot be found on the system disk reports `MOD_NOT_FOUND`. Loaded modules live in the pool, so a program that needs a module counts its size as part of its own.
+
+The constants are in `include/module.inc`.
+
+## Windows and menus
+
+A TIGER program draws its own windows and menus with the GEOS calls and the UI Library. The Kernal supplies the menu bar and dialog boxes. The UI Library supplies the rounded window, title bar, buttons, lists and scroll bars that give TIGER its look.
+
+### The UI Library
+
+A program keeps one window record (`UR_SIZE`, 20 bytes) and calls the library with the `UI` macro, which loads the record's address into U, calls `UICall` and follows it with a function byte:
+
+```
+        UI      UI_WIN          ; draw the window described in r2-r4
+```
+
+For a window, set `r2L` and `r2H` to the top and bottom rows and `r3` and `r4` to the left and right columns, and point X at the title. `UI_WIN` draws the rounded window with its one-pixel shadow, a black title bar with the title reversed, and a close box at the right. `UI_FRAME` draws the same window without a title bar.
+
+The main calls are:
+
+| Group | Calls |
+| --- | --- |
+| Windows | `UI_WIN`, `UI_FRAME`, `UI_TITLE`, `UI_INCLOSE`, `UI_INRECT` |
+| Buttons | `UI_BTN`, `UI_INV`, `UI_LBTN`, `UI_BUTTON`, `UI_PAIR`, `UI_PAIRHIT` |
+| Lists | `UI_LIST`, `UI_LROWS`, `UI_LROW`, `UI_LSEL`, `UI_LHIT`, `UI_LSCROLL` |
+| Scroll bars | `UI_PAGER`, `UI_PGHIT` |
+| Controls | `UI_RADIO`, `UI_SPIN`, `UI_PATH` |
+| Status and progress | `UI_STATUS`, `UI_STCLR`, `UI_PBOX`, `UI_PBAR` |
+
+A list keeps a record of its own (`UL_SIZE`, 14 bytes) that names its position, rows, entries and the selected row. If the library cannot be loaded, a call returns carry set with the error in X and draws nothing.
+
+### Menus
+
+The menu bar is the GEOS one. A menu is a table, and `DoMenu` shows it. Point `r0` at the table, put the first item to select in A, and call `DoMenu`. The pointers in a table are offsets from the start of the program module, as in a dialog table.
+
+A menu table holds:
+
+- the top and bottom rows (a byte each), then the left and right columns (a word each);
+- a byte with the menu's direction and its item count: `HORIZONTAL` for the bar, `VERTICAL` for a pull-down, and optionally `CONSTRAINED`;
+- for each item, a pointer to its text, a type byte, and a pointer.
+
+An item's type is `MENU_ACTION` (the pointer is a routine to run), `SUB_MENU` (the pointer is another menu table) or `DYN_SUB_MENU` (the program's routine builds the menu when it opens). Add `ITEM_DIM` to the type to show an item greyed out and make it unselectable. A program sets and clears that bit itself.
+
+This bar has one pull-down with two actions:
+
+```
+bar     fcb     0,12            ; top, bottom
+        fdb     0,105           ; left, right
+        fcb     HORIZONTAL|1    ; a bar with 1 item
+        fdb     mt_file
+        fcb     SUB_MENU
+        fdb     m_file
+
+m_file  fcb     12,34
+        fdb     0,85
+        fcb     VERTICAL|2
+        fdb     mi_about
+        fcb     MENU_ACTION
+        fdb     act_about
+        fdb     mi_quit
+        fcb     MENU_ACTION
+        fdb     act_quit
+```
+
+The keyboard can drive the menus too. Press CLEAR+0 to take the menu bar. LEFT and RIGHT move along the bar, DOWN or ENTER opens a pull-down, UP and DOWN move within it, and ENTER chooses. BREAK or ESC leaves. A mouse click hands the menus back to the mouse.
+
+### Dialog boxes
+
+`DoDlgBox` shows a dialog box from a table, as in the Hello example in the next chapter. The table lists the box's parts: text (`DBTXTSTR`, `DBVARSTR`), a text field (`DBGETSTRING`), a file list (`DBGETFILES`), your own icons (`DBUSRICON`), a routine of your own (`DB_USR_ROUTINE`) and the system buttons `OK`, `CANCEL`, `YES`, `NO`, `OPEN` and `DISK`. A box with the default position (`DEF_DB_POS`) is 160 by 96 pixels and centred on the screen.
+
+In a dialog box without a text field, ENTER answers OK or Open, BREAK or ESC answers Cancel or No, and the letters Y, N, O, C and D answer Yes, No, Open, Cancel and Disk. ENTER never answers Yes.
+
+## The pointer and keyboard from a program
+
+A program reads the pointer and the keys through the GEOS variables and vectors. Each machine's mouse, joystick or keyboard mouse feeds the same ones, so a program does not care which is in use.
+
+### The pointer
+
+- `mouseXPos` and `mouseYPos` hold the pointer's position.
+- `mouseData` holds the button. Bit 7 is set when the button is up.
+- `mouseVector` names a routine the Kernal calls when the button is pressed outside the menus and icons. Set it before MainLoop.
+
+The keyboard mouse is a pointer driven from the keys. CLEAR+@ turns it on and off, and while it is on its keys are kept from programs. The Input panel in Settings chooses its keys, speed and the double-click time.
+
+### The keyboard
+
+The Kernal's 60 Hz scan queues key codes. When a key arrives the Kernal calls `keyVector`, with the key in `keyData`. The codes are GEOS's own:
+
+| Code | Key |
+| --- | --- |
+| `KEY_LEFT` (8) | LEFT |
+| `KEY_TAB` (9) | SHIFT+RIGHT |
+| `KEY_UP`, `KEY_DOWN` (16, 17) | UP, DOWN |
+| `KEY_HOME` (18), `KEY_CLEAR` (19) | SHIFT+CLEAR, CLEAR (on release) |
+| `KEY_STOP` (22) | BREAK |
+| `KEY_ESC` (27) | SHIFT+BREAK |
+| `KEY_DELETE` (29) | SHIFT+LEFT |
+| `KEY_F1` to `KEY_F8` | CLEAR+1 to CLEAR+8 |
+| `KEY_F9`, `KEY_F10` | CLEAR+9, CLEAR+0 |
+
+CLEAR works as the shortcut key, as the Commodore key does in GEOS. CLEAR plus a key gives the key's code plus `$80`, with letters in lower case. SHIFT+CLEAR plus a key gives the same with upper case, a second set for your own commands. SHIFT+CLEAR+BREAK belongs to the Kernal and never reaches a program.
+
+On the Color Computer 3, the Alt key can act as the shortcut key, and F1 and F2 give the same codes as CLEAR+1 and CLEAR+2, so a program behaves the same on both.
+
+### Keys every program should honour
+
+So that the same keys always do the same thing, TIGER reserves these:
+
+| Keys | Does |
+| --- | --- |
+| CLEAR+Q | Quit to the deskTop |
+| CLEAR+X, CLEAR+C | Cut, copy |
+| CLEAR+T, CLEAR+W | Paste text, paste picture |
+| CLEAR+U | Undo |
+| SHIFT+CLEAR+S | Save now |
+| SHIFT+CLEAR+C | Close the document |
+| SHIFT+CLEAR+P | Print |
+| F1 (CLEAR+1) | Help |
+| F10 (CLEAR+0) | The menu bar from the keyboard |
+| ESC | Leave the current mode or tool, or cancel |
+| BREAK | Stop printing or a long operation |
+
+SHIFT+CLEAR plus other letters is free for a program's own commands.
+
+## Program information
+
+TIGER records what a file is in two places: its file type, kept in the directory entry, and, for a program module, its module header (see Programs and modules).
+
+### File types
+
+The type constants are GEOS's, in `include/geosconst.inc`:
+
+| Name | Value | Use |
+| --- | --- | --- |
+| `NOT_GEOS` | 0 | A file that is not a TIGER file |
+| `BASIC` | 1 | A BASIC program |
+| `ASSEMBLY` | 2 | An assembly program |
+| `DATA` | 3 | Data |
+| `SYSTEM` | 4 | A system file |
+| `DESK_ACC` | 5 | A desk accessory |
+| `APPLICATION` | 6 | An application |
+| `APPL_DATA` | 7 | A document made by an application |
+| `FONT` | 8 | A font |
+| `PRINTER` | 9 | A printer driver |
+| `INPUT_DEVICE` | 10 | An input driver |
+| `DISK_DEVICE` | 11 | A disk driver |
+| `SYSTEM_BOOT` | 12 | A boot file |
+| `TEMPORARY` | 13 | A temporary file, removed at the next start |
+| `AUTO_EXEC` | 14 | A program run automatically at start-up |
+
+The structure of a file is `SEQUENTIAL` (0) or `VLIR` (1), a file made of records.
+
+The deskTop uses the type to choose an icon and to decide what a double click does: an application is run, a document opens its application, and a desk accessory opens over the running program.
+
+### Icons
+
+A program's icon appears in the deskTop's file view. Drives get an icon of their own by kind: `DI_FLOPPY`, `DI_FLOPPY35`, `DI_HARD`, `DI_SD`, `DI_NET` and `DI_RAM`.
+
+The finer details of a program's file header, such as its icon, author and class text, follow the GEOS layout and are given in the entry for `GetFHdrInfo` in Part 4.
+
+## Writing a program
+
+The smallest TIGER program is `Hello`, which ships in the source tree as `apps/hello.asm`. It is a program module that shows a dialog box and returns to the deskTop. This chapter builds on it.
+
+### Hello TIGER
+
+```
+                include "geosregs.inc"
+                include "geosconst.inc"
+                include "module.inc"
+                include "geosapi.inc"
+
+                org     0
+mod_start       fdb     M_SYNC          ; module header
+                fdb     mod_end         ;   size, CRC included
+                fdb     mod_name        ;   name (an offset)
+                fcb     MT_PRGRM|ML_6809
+                fcb     $81             ;   reentrant, revision 1
+                fcb     0               ;   parity: filled in by mkmod.py
+                fdb     app_start       ;   entry (an offset)
+                fdb     256             ;   stack and data it needs
+mod_name        fcs     "Hello"
+
+app_start       leax    app_dlg,pcr
+                stx     <r0
+                jsr     DoDlgBox
+                jmp     EnterDeskTop    ; give the pages back
+
+app_dlg         fcb     DEF_DB_POS|1
+                fcb     DBTXTSTR,16,20
+                fdb     s_title
+                fcb     DBTXTSTR,16,34
+                fdb     s_line1
+                fcb     OK,2,72
+                fcb     0
+
+s_title         fcb     BOLDON
+                fcc     "Hello from TIGER"
+                fcb     PLAINTEXT,0
+s_line1         fcn     "Loaded as a module."
+
+                fcb     0,0,0           ; CRC: filled in by mkmod.py
+mod_end         equ     *
+```
+
+Three rules show in this program, and every TIGER program follows them:
+
+- **A module header.** The program is an OS-9-style module, so the Kernal can check and load it anywhere.
+- **Position independence.** The program is assembled at origin 0, so every label is an offset from the start of the module. Code reaches its own data with `,pcr` and the Kernal through the jump table. The pointers in a dialog or menu table are offsets, and the Kernal adds the module's base when it follows them.
+- **A clean exit.** `EnterDeskTop` frees the program's pages and returns to the deskTop.
+
+### Adding a window
+
+Set the rectangle in `r2` to `r4`, point X at a title and call the UI Library:
+
+```
+                lda     #30
+                sta     <r2L            ; top
+                lda     #150
+                sta     <r2H            ; bottom
+                ldd     #40
+                std     <r3             ; left
+                ldd     #215
+                std     <r4             ; right
+                leax    s_win,pcr
+                UI      UI_WIN
+```
+
+The program keeps the window record the `UI` macro refers to (`ui_rec`, `UR_SIZE` bytes).
+
+### Adding a menu and the main loop
+
+Point `r0` at a menu table and call `DoMenu`, as in the previous chapter. Then set the vectors you need (`appMain`, `mouseVector`, `keyVector`) and call `MainLoop`. MainLoop does not return: it calls your vectors as events arrive. A menu action quits the program by calling `EnterDeskTop`.
+
+### Adding a file
+
+Open a file with the GEOS file calls (`FindFile`, `OpenRecordFile`, `ReadRecord` and `WriteRecord`) and test the carry after each call. When one fails, hand the code in X to `ErrorBox` so the user sees a message instead of a number (see Appendix B).
+
+### Rules for program authors
+
+1. Never assume the machine. Read the screen's size from the system, and ask the managers what the machine can do.
+2. Take memory from the Memory Manager. Do not use fixed addresses in the pool.
+3. Use the jump table only. A program that follows these rules runs on both machines.
+
+## Background tasks with the Scheduler
+
+A program can start tasks that run beside it: printing, sound sequencing, or a long job done in small steps. The Scheduler runs them.
+
+### How it works
+
+The Scheduler is a module that the Kernal loads the first time a program calls `Sched` to start a task. Until then it takes no memory. The Kernal keeps two vectors and one call, so each machine can have a Scheduler of its own with the same calls.
+
+The Color Computer 2's (and the Dragon's) Scheduler is cooperative:
+
+- There are four tasks. While a task runs it has a page at the top of the pool as its stack.
+- A task runs until it gives the processor back. Nothing interrupts it.
+- The program's registers `r0` to `r15` are saved and restored around each pass. A task's own are not kept across a `Yield`.
+- Tasks do not run inside a task's own dialog box.
+- Without the module (a launch disk or a rescue disk), `Sched` returns carry set and no task runs.
+
+### The Sched call
+
+`Sched` is in TIGER's jump table. Put the function number in A:
+
+| A | Function | Takes |
+| --- | --- | --- |
+| 0 | Spawn | X = the task's entry, Y = its name, B = its level. Returns the task's number in B |
+| 1 | Yield | Gives the processor back |
+| 2 | Exit | Ends the task |
+| 3 | Sleep | B = the number of ticks to sleep |
+| 4 | List | X = a table, B = its entries, A = an entry's size |
+| 5 | Kill | B = a task's number |
+
+A task that returns from its entry ends. Yield, Exit and Sleep called from the program itself return at once.
+
+### A task's entry
+
+Every Scheduler keeps these fields, which the Task Manager reads:
+
+| Field | Meaning |
+| --- | --- |
+| `TR_STATE` | 0 free, 1 ready, 2 asleep |
+| `TR_LEVEL` | 0 system, 1 manager, 2 program |
+| `TR_NAME` | The task's name |
+| `TR_CPU` | The ticks it has run |
+
+The rest of an entry belongs to the Scheduler.
+
+### Writing a good task
+
+Work in small steps, such as one sector or one buffer, and call `Yield` between them. A click is then answered within a frame. A task that never yields makes the whole system seem stuck, and SHIFT+CLEAR+BREAK is the only way out.
+
+## Drivers
+
+A driver is a module that connects one manager to one piece of hardware. Drivers are loaded when they are needed, so the Kernal core stays small. This chapter describes disk drivers, the kind that exist today.
+
+### Boot driver and the other drivers
+
+Every drive starts on the boot driver, which sits in the driver area at the end of the Kernal. It is built into the boot image: the floppy driver, or the DriveWire driver. Other drives' drivers are files in the System folder. The Drivers module loads them at start-up when a drive's kind names one, once for all the drives that use it. The kinds are:
+
+| Kind | Driver |
+| --- | --- |
+| `DVK_FLOPPY` | The floppy controller |
+| `DVK_DW` | DriveWire |
+| `DVK_BECKER` | Becker port |
+| `DVK_IDE` | IDE and CompactFlash |
+| `DVK_HDIMG` | A hard drive image |
+| `DVK_SDC` | The CoCo SDC |
+| `DVK_MOOH` | The MOOH's SD card |
+| `DVK_VHD` | An emulator's virtual hard disk |
+| `DVK_PSG` | RAM0, the CoCoPSG's RAM disk |
+
+Kinds 8 to 15 are RAM disks, and a RAM disk uses only real RAM. The kind is the high four bits of the drive's type.
+
+### The interface
+
+A disk driver starts with a table of jump entries, defined in `include/drvif.inc`:
+
+| Offset | Entry | Does |
+| --- | --- | --- |
+| 0 | `DV_INIT` | Start-up and warm start: sets the hardware to a known state |
+| 3 | `DV_ON` | The current drive selected and running |
+| 6 | `DV_OFF` | The current drive stopped |
+| 9 | `DV_LIM` | B = how many tracks the drive has (0: none) |
+| 12 | `DV_RW` | Reads or writes one sector. Carry set and X = the error |
+| 15 | `DV_NEWDISK` | GEOS's NewDisk |
+| 18 | `DV_WTRACK` | Writes a track (Format). `INCOMPATIBLE` if it cannot |
+| 22 | `DV_FLAGS` | `DVF_RBACK`: the Kernal reads a sector back to check a write |
+| 23 | `DV_NAME` | The driver's name, ended by 0 (System Info shows it) |
+
+`DV_RW` takes the track and sector, or the logical sector number, in registers and the sector's buffer in `r4`. Setting a nonzero write flag makes it a write.
+
+### Rules for a driver
+
+- **A module.** Give it a module header of type `MT_DRIVR`, with its class (`MC_DISK` for a disk) and the lowest Kernal version it works with. An old driver then never loads into a newer Kernal by mistake.
+- **Position independent.** A driver is loaded into pages of its own wherever there is room. It calls the Kernal with `JSR`, never with `LBSR`. The build assembles it at two addresses and checks that the bytes are the same.
+- **Work through the manager.** A disk driver reads and writes sectors only. The I/O Manager handles names, volumes and file systems above it.
+
+A new driver is a file in the System folder, and the Drivers module learns of it from the drive's kind in TIGER Prefs.
+
+A disk driver receives the sector as `dv_alsn`, the volume's sector plus the drive's partition start (TIGER 0.747). Use `dv_alsn`, never `dv_lsn`, for the address sent to the hardware.
+
+## Building
+
+TIGER and its programs are built with `make` from the source tree.
+
+### What you need
+
+- LWTOOLS (`lwasm`), the 6809 assembler.
+- Python 3, for the build tools. Pillow is needed for screen renders.
+- A Color Computer emulator such as XRoar to try the result.
+
+### Building the system
+
+```
+make                 # Color Computer 2 build: build/coco2/tiger.dsk
+make TARGET=3        # Color Computer 3 build: build/coco3/
+make tests           # build the disks and run the simulator tests
+make release         # the launch disks and the release files
+```
+
+The default result is the 720K development disk. Boot it with the `DOS` command from Disk BASIC.
+
+### Building a program
+
+A program is assembled with `lwasm --6809` at origin 0, with `include/` on the include path, so that every label is an offset from the module's start. Then `tools/mkmod.py` fills in the module's header parity and its 24-bit CRC. Without them the Kernal will not load the module.
+
+Programs are built without the option that lets a missing name pass, so a call that is not in the public API is an error at build time.
+
+### Useful tools
+
+| Tool | Does |
+| --- | --- |
+| `tools/mkmod.py` | Fills in a module's parity and CRC |
+| `tools/piccheck.py` | Checks a module is position independent |
+| `tools/mkdsk.py`, `tools/mkhdd.py` | Build disk and hard drive images |
+| `tools/mkkimg.py` | Builds the Kernal's boot image |
+| `tools/sim6809.py` | A 6809 simulator for tests without an emulator |
+
+The tests load the Kernal and a module into the simulator and call each entry through the jump table.
+
+## Licensing and your programs
+
+You may use any licence you like for your own program that runs on TIGER, closed source included. Nothing in TIGER's licence stops that.
+
+### How TIGER is licensed
+
+| Part | Licence |
+| --- | --- |
+| The Kernal, managers, drivers, system programs and tools | GPL-2.0-or-later, with the TIGER program exception |
+| The UI Library, the Toolkit, the `include/` headers, start-up code, macros and jump-table stubs | LGPL-2.1-or-later, with the TIGER static-linking exception |
+| Sample code in this manual | CC0-1.0 |
+| Manuals, help files, release notes and design documents | CC BY-SA 4.0 |
+| Fonts in `fonts/ofl/` | OFL-1.1 |
+
+The copyright holder is "The TIGER contributors". Each source file names its licence in an SPDX line at the top.
+
+### The two exceptions
+
+- **The program exception.** A program that runs on TIGER and uses it only through its documented interfaces (the Kernal jump tables, the system calls and the definitions in `include/`) is not a derivative work of TIGER because of that use. Its author may distribute it under any licence terms. The exception does not cover copying other TIGER source code into a program, and the output of TIGER's tools is not covered by TIGER's licence.
+- **The static-linking exception.** You may link a program with the TIGER libraries, headers, macros and start-up code, statically or at run time, and distribute the result under terms of your choice. Changes you make to the libraries themselves stay under their licence.
+
+### What this means for you
+
+- You can sell a program for TIGER, or give it away, and keep its source private.
+- If you change the Kernal, a manager or a driver and distribute it, that change is under the GPL.
+- If you copy TIGER's source code into your program, the program is under the GPL too.
+
+This manual is licensed CC BY-SA 4.0. Its sample code is CC0, so you can copy it into your own work freely. The full text of every licence is in `LICENSES/`.
+
+
+# Part 4: API reference
+
+Part 4 lists every call TIGER provides, each in the same entry, exit and error format, with an example.
+
+## How to read an entry
+
+Each call is described in the same way, in the style of the OS-9 system-call entries:
+
+- **Name and purpose:** the call's name and what it does in one line.
+- **Entry:** the registers and variables the call reads. A register not listed is not used.
+- **Exit:** the registers the call returns, and which are kept.
+- **Errors:** what a failure looks like. GEOS calls return carry set with the code in B. The library calls (`IOCall`, `UICall` and the Font and Sound calls) return carry set with the code in X. Carry clear means the call worked. Codes are in Appendix B.
+- **Notes:** anything else a programmer needs to know.
+
+Registers `r0` to `r15` are the GEOS pseudo-registers in the direct page, in 6809 order (high byte first). `rNL` and `rNH` are the low and high bytes of `rN`. If the library behind a call cannot be loaded, the call returns carry set and the error in X, having done nothing.
+
+## Kernal calls and the jump tables
+
+A program calls the Kernal only through two fixed jump tables.
+
+| Table | Address | Holds |
+| --- | --- | --- |
+| GEOS | `$9810` | The GEOS calls, in GEOS's order |
+| TIGER | `$9A10` | TIGER's own calls, appended in order and never reordered |
+
+Each entry is three bytes. Call it with `JSR name`. The names are defined in `geosapi.inc`.
+
+### TIGER's own calls
+
+These are listed in `tools/tiger_jumptable.txt`. Their order is fixed.
+
+| Group | Calls |
+| --- | --- |
+| Files and folders | `DupFile`, `Get1stDirEntry`, `GetNxtDirEntry`, `SetCurDir`, `GetCurDir`, `MakeDir`, `MoveFile`, `DirSeek`, `ReadLSN`, `WriteLSN`, `WriteTrack`, `DiskStamp` |
+| Virtual memory | `VMInfo`, `VMAlloc`, `VMFree`, `VMMap`, `VMUnmap`, `VMSync`, `VMPage`, `VMLoadVLIR`, `VMBlock`, `SwapScan`, `VGetByte`, `VPutByte`, `VRead`, `VWrite`, `VFlush` |
+| Sliding text | `SWOpen`, `SWRead`, `SWInsert`, `SWDelete`, `SWPack`, `SWLoad` |
+| Display | `ArtPhase`, `ShowPage`, `VidSettings`, `VidApply`, `VidModes`, `VidFull`, `VidGUI`, `VidPhase`, `PutWrap`, `TitleBar`, `RoundBox`, `TigerDraw` |
+| Libraries | `UICall`, `IOCall` |
+| Input | `InpApply`, `KeyDriver` |
+| Timing | `AddTicks` |
+| Programs and tasks | `UpperMap`, `ATask`, `ARun`, `Sched` |
+| Errors | `ErrorBox`, `ErrorText` |
+| Toolkit module | `SaveFontData`, `RestoreFontData`, `EraseCharacter`, `GetPattern`, `SetUserPattern`, `Bell`, `CopyLine`, `CopyScreenBlock`, `CopyFullScreen`, `GetScreenLine`, `PutScreenLine`, `GetPathname`, `DownDirectory`, `UpDirectory`, `GoDirectory`, `DeleteDir`, `FdFTypesInDir`, `FndFilinDir` |
+
+`MakeSubDir` is a second name for `MakeDir`.
+
+The Toolkit calls live in a module that the Kernal loads the first time a program makes one of them, and lets go at `EnterDeskTop`. In them, `U` and `Y` are kept and an error is carry set with the code in X. If the module cannot be loaded the call returns `FILE_NOT_FOUND` or `INSUFF_SPACE`.
+
+### ErrorBox
+
+**Purpose:** show an error to the user in words.
+
+**Entry:** X = the error code exactly as a call returned it. Y = what it concerns (a name ended by 0) or 0.
+
+**Exit:** the user has pressed OK.
+
+**Notes:** the box shows the message, then the name, then the number and its name, such as `Error 13 (DEV_NOT_FOUND)`. If the "Error Messages" module cannot be loaded, the box shows the number alone.
+
+### ErrorText
+
+**Purpose:** get an error's message as one line.
+
+**Entry:** X = the error code. U = an 80-byte buffer.
+
+**Exit:** the message in the buffer. Carry set means only the text "Error 13" was available.
+
+### Sched
+
+See the Scheduler section of this part.
+
+## Display Manager and Toolkit
+
+The graphics, text, menu, icon and dialog calls are GEOS's, at their GEOS jump table addresses. The UI Library adds TIGER's windows, buttons and lists. Part 3, "Windows and menus", describes how to use them.
+
+### UI Library calls
+
+The calls are made with the `UI` macro, which loads the window record into U, calls `UICall` and follows it with a function byte. The result comes back in A and the carry.
+
+| Call | Entry | Does |
+| --- | --- | --- |
+| `UI_WIN` | r2L, r2H = top and bottom, r3, r4 = left and right, X = title | A rounded window with a shadow, a title bar and a close box |
+| `UI_FRAME` | as `UI_WIN` | The same without a title bar |
+| `UI_TITLE` | X = the title | The title bar and close box again |
+| `UI_INCLOSE` |  | Carry set if the pointer is on the close box |
+| `UI_INRECT` | r2 to r4 | Carry set if the pointer is in the rectangle |
+| `UI_BTN` | r2 to r4 | A rounded button with a shadow |
+| `UI_INV` | r2 to r4 | A rounded button, inverted inside its corners |
+| `UI_LBTN` | r2 to r4, X = label, B = state | A small labelled button. Bit 0 chosen, bit 1 unavailable |
+| `UI_BUTTON` | X = left (a multiple of 8), A = top, Y = label, B = 1 for the default | The Kernal's dialog button |
+| `UI_PAIR` | A = top, X = left label, Y = right label | A Cancel and OK pair, placed by the UI's rule |
+| `UI_PAIRHIT` |  | After a click: A = 1 the left button, 2 the right, 0 neither |
+| `UI_STATUS`, `UI_STCLR` |  | The status line along the window's bottom, or cleared |
+| `UI_PAGER` | A = position, B = the last | The scroll bar |
+| `UI_PGHIT` |  | After a press: A = the position asked for, or `$FF` for none |
+| `UI_PBOX` | X = a line, Y = a second line or 0 | The standard progress box |
+| `UI_PBAR` | X = done, Y = the total, A = pattern | Fills the progress bar |
+| `UI_RADIO` | A = top row, X = x (a multiple of 8), B = 0 off, else on | A radio button |
+| `UI_SPIN` | A = top row, X = x (a multiple of 8) | A spinner's up and down arrows |
+| `UI_PATH` | r2 to r4, X = path, Y = label (0 for an up arrow) | The "where am I" line |
+| `UI_CLOCK` | D = the clock's left column | Draws the clock |
+
+The list calls (`UI_LIST`, `UI_LROWS`, `UI_LROW`, `UI_LSEL`, `UI_LHIT`, `UI_LSCROLL`) take a list's record in U, made with the `UIL` macro.
+
+### Font Library calls
+
+A font is named as GEOS names it: an ID word equal to the font's number times 64 plus its point size. These calls are made with the `FONT` macro. They do not keep `r0` to `r15` when they read the disk.
+
+| Call | Entry | Does |
+| --- | --- | --- |
+| `FN_USE` | D = a font's ID word | Makes that font current. Carry set if it cannot be had; the system font stays current |
+| `FN_DROP` |  | Gives the fonts held back to the pool and makes the system font current |
+| `FN_FIND` | r0 = a font's file name | D = its ID word for size 0. Carry set: none |
+| `FN_LIST` | X = room for names, U = room for ID words | A = how many fonts. Names are 17 bytes each, ID words 2 |
+| `FN_SIZES` | D = an ID word, X = 16 bytes | The point sizes its file holds. A = how many |
+| `FN_HAVE` | D = a font | Carry clear if the font is held |
+
+Reading a font opens its record file, and only one is open at a time. A record file the program had open is closed.
+
+## I/O Manager
+
+The file calls are GEOS's (`FindFile`, `OpenRecordFile`, `ReadRecord` and the rest) plus TIGER's own folder and sector calls in the Kernal jump tables. The calls below are the I/O Library's. Call them with the `IO` macro, which assembles a `JSR IOCall` followed by a function byte. Every register goes in as the caller left it. An error is carry set with the code in X.
+
+### Devices
+
+**IO\_DEVFIND:** find a device.
+
+- *Entry:* B = 0: X = a name ended by 0 or by a colon (a legacy letter, a short name such as `HD0`, or a volume's name). B = 1: X = a disk ID.
+- *Exit:* A = the device number. X = its descriptor.
+- *Errors:* carry set, X = `DEV_NOT_FOUND`, also when there is no device table.
+
+**IO\_DEVINFO:** bring a device's descriptor up to date.
+
+- *Entry:* A = a device number.
+- *Exit:* X = its descriptor, with a disk's first sector read again. Y = its volume name (ended by 0).
+
+**IO\_DEVLIST:** walk the devices in use.
+
+- *Entry:* A = where to start.
+- *Exit:* A = the next device in use. X = its descriptor.
+- *Errors:* carry set: no more.
+
+### Memory for copying
+
+**IO\_GETMEM:** take memory for a copy's passes.
+
+- *Entry:* A = the most base memory to take (pages equal sectors). B = the most virtual memory (8K pages of 32 sectors). X = two drives whose swap files must not be used, or `$FF` for none.
+- *Exit:* D = the sectors a pass holds. Carry set: none was available.
+- *Notes:* virtual memory is asked for first, then base memory, leaving a margin. A swap file on a floppy is not counted. If a swap file is on one of the two drives, no swap file is used at all.
+
+**IO\_FREEMEM:** give all of it back.
+
+**IO\_RDSEC:** read a sector into a slot.
+
+- *Entry:* D = a slot of the pass (0 to `IO_GETMEM`'s D minus 1). Y = a sector of the open disk.
+- *Errors:* carry set with X = the error. X = 0 means virtual memory had no room, so the pass ends at this slot and nothing is wrong.
+
+**IO\_WRSEC:** write a slot to a sector.
+
+- *Entry:* D = a slot. Y = a sector of the open disk.
+- *Errors:* carry set, X = the error.
+
+**IO\_OPEN:** select a drive and open its disk.
+
+- *Entry:* A = a drive.
+- *Errors:* carry set, X = the error.
+
+### The registry
+
+The registry holds named settings, called `Section/Key` (1 to 31 characters), with values of 0 to 128 bytes. It is the file "TIGER Registry" in the System folder of the system drive, when that is not a floppy. DeleteFile, RenameFile and MoveFile refuse it. On a floppy system there is no registry, and the calls return carry set with `FILE_NOT_FOUND`. The calls keep the current drive and never touch an open record file.
+
+**IO\_RGET:** read a value.
+
+- *Entry:* X = a name. Y = a buffer. B = the most bytes to copy.
+- *Exit:* B = the value's whole length, with at most B bytes copied.
+- *Errors:* carry set, X = `FILE_NOT_FOUND` for no such key, or another error.
+
+**IO\_RSET:** set a value.
+
+- *Entry:* X = a name. Y = the value. B = its length (0 to 128).
+- *Notes:* nothing is written if the value is unchanged.
+- *Errors:* carry set, X = `INSUFF_SPACE` if the registry is full or a name or value is too long.
+
+**IO\_RDEL:** remove a key.
+
+- *Entry:* X = a name.
+- *Errors:* carry set, X = `FILE_NOT_FOUND`.
+
+**IO\_RLIST:** list keys.
+
+- *Entry:* X = the start of names (such as `Sound/`, or an empty string for all). Y = a 32-byte buffer. B = which key (0 the first).
+- *Exit:* the B-th key's name in the buffer.
+- *Errors:* carry set, X = `FILE_NOT_FOUND`: no more.
+
+**IO\_RMAKE:** make an empty 2K registry if the system drive has none.
+
+**IO\_RSYNC:** write TIGER Prefs' settings, as the Kernal holds them, into the registry by name.
+
+## Memory Manager
+
+A program asks the Memory Manager for room. The calls below are in TIGER's jump table. The 6809 cannot stop a program that touches memory that is not there, so a program owns virtual pages and asks for one to be put in a window when it needs it. The Memory Manager keeps track of where each page is. A page is 8K.
+
+**VMAlloc:** make a block of virtual pages.
+
+- *Entry:* A = the number of pages.
+- *Exit:* X = a VM handle.
+- *Errors:* carry set: no room.
+
+**VMFree:** give a block back.
+
+- *Entry:* X = a handle.
+
+**VMMap:** put a page in a window.
+
+- *Entry:* X = a handle. A = the page. B = the window.
+- *Exit:* Y = the window's address. The page is locked there.
+- *Notes:* always use the address returned. Never assume a fixed one.
+
+**VMUnmap:** let a page go.
+
+- *Entry:* B = the window. A = 0 if the page is unchanged, 1 if it was changed.
+- *Notes:* the page may move to a slower tier later. An unchanged page backed by a file is simply dropped and read again.
+
+**VMInfo:** report real RAM and extended RAM.
+
+- *Exit:* the total, used and free amounts of each.
+
+### Streams
+
+Stream registers `v0` and `v1` (direct page `$74` to `$7B`) let a program read and write a handle's pages as a stream of bytes. Each register holds a VM handle and a 24-bit byte position, so a program seeks by writing the position.
+
+| Call | Entry | Does |
+| --- | --- | --- |
+| `VGetByte` | X = `v0` or `v1` | A = the byte at the position, which then advances |
+| `VPutByte` | X = `v0` or `v1`, A = the byte | Writes it and advances |
+| `VRead` | X = a stream, r0 = memory, r1 = a count | Copies bytes into memory. r0 is left past them and r1 is 0 |
+| `VWrite` | the same | Copies bytes from memory into the pages |
+| `VFlush` | X = a stream | Unmaps the stream's page |
+
+*Errors:* carry set with X = `INV_RECORD` (past the handle's pages, or no such handle), `INV_PARAM` (X is not `v0` or `v1`), or `VMMap`'s errors. These calls may change `r0` to `r4`, because a page coming from swap is read with the disk calls.
+
+### Tiers
+
+A page lives in the fastest tier that has room: a RAM frame in the pool, then banked RAM on a MOOH, then a swap file on a drive. Swap files are named `.swap` in a disk's root, in steps of 8K. Settings > Swap Files sets their size. RAM0, when it is present, is the swap drive ahead of any hard drive.
+
+The disk cache and the RAM cache are the Memory Manager's too. They need no calls: file reads and writes use them automatically.
+
+## Sound Manager and Sched
+
+A program never names a sound device. It asks how many voices there are and plays notes by voice and piano key, and the driver makes them. The Sound Library loads the first time it is called and is let go at `EnterDeskTop`. Call it with the `SOUND` macro. An error is carry set with the code in X.
+
+### Sound calls
+
+| Call | Entry | Does |
+| --- | --- | --- |
+| `SN_OPEN` |  | Finds and opens a sound device. A = its voices. B = what it can do (`SNF_` bits). Carry set, X = `DEV_NOT_FOUND`: none |
+| `SN_CLOSE` |  | All quiet; the Color Computer's own sound is put back as it was |
+| `SN_NOTE` | A = voice (0 up), B = piano key (1 = A0, 40 = middle C, 88 = C8, 0 = off) | Sets a voice's note. On a software device it is heard only during `SN_RUN` or `SN_PLAY` |
+| `SN_QUIET` |  | Every voice off |
+| `SN_RUN` | D = 60ths of a second | The notes sound for that long. Carry set if a key or button ended it early |
+| `SN_SONG` | X = a DeskMate song in memory, D = its length | A = its tempo, B = its voices, X = its title, Y = its composer. Carry set if it is not a song |
+| `SN_PLAY` | X = a song, D = its length, Y = the tempo in 64ths of the song's own (64 as written) | Plays it until it ends or a key or button is pressed |
+| `SN_SAY` | r0 = text (ASCII, ended by 0) | Speaks it, on devices that speak. Carry set, X = `DEV_NOT_FOUND` otherwise |
+| `SN_PREP` |  | Gets speech ready ahead, so the first `SN_SAY` waits for nothing |
+| `SN_STAT` |  | A bit 0 is set while it speaks |
+| `SN_VOICE` | A = voice (0 to 2, or 3 for the noise), B = the setting, X = its value | Sets a voice's sound, on devices with `SNF_SYNTH` |
+| `SN_REG` | A = an AY-3-8913 register (0 to 13), B = its value | The Speech/Sound Cartridge only |
+| `SN_AMBIENT` | X = up to 8 counts of 60ths, or 0 for off | The single-bit sound clicks as each count runs out, under everything. Stopped at `EnterDeskTop` |
+
+The `SNF_` bits are `SNF_SPEECH`, `SNF_NOISE`, `SNF_BACKGND` (it plays while the program runs), `SNF_SOFT` (made in software) and `SNF_SYNTH`.
+
+The settings for `SN_VOICE` are `VS_WAVE` (`VW_PULSE`, `VW_SAW` or `VW_TRI`), `VS_WIDTH` (the pulse's width, 1 to 255 of 256), `VS_SWEEP`, `VS_ENV` (an ADSR envelope, a nibble each) and `VS_VOL` (0 to 15). A song with more voices than the device has loses its highest ones.
+
+### Sched
+
+**Purpose:** start, run and end background tasks.
+
+**Entry:** A = the function: 0 Spawn, 1 Yield, 2 Exit, 3 Sleep, 4 List, 5 Kill. The other registers are as the table in "Background tasks with the Scheduler" gives them.
+
+**Exit:** Spawn returns the task's number in B.
+
+**Errors:** carry set and no task runs if the Scheduler module is not on the disk.
+
+## GEOS compatibility
+
+TIGER is a native 6809 implementation of the GEOS API. GEOS 128 is the specification. The Color Computer 2's TIGER implements a slimmed-down subset of it, and the calls are at their GEOS jump table positions, so a program written to the GEOS calls reaches them by name.
+
+The jump table runs from `InterruptMain` through the drawing, text, menu, icon, dialog, file and process calls that GEOS programmers know. `tools/geos_jumptable.txt` lists every entry and its GEOS address.
+
+### Differences a programmer meets
+
+- **Registers and words.** The pseudo-registers `r0` to `r15` and `a0` to `a15` are in the direct page, and words are in 6809 order, high byte first. Load a word with `LDD <r0`.
+- **Errors.** GEOS calls return carry set with the code in B. The library calls return the code in X.
+- **Position independence.** Programs are modules assembled at origin 0. The pointers in dialog and menu tables are offsets, which the Kernal makes absolute when it follows them.
+- **Pixels.** The screen is 256 by 192, and a screen byte holds 8 pixels. Programs read the screen's size from the system and never assume it.
+- **Folders.** A folder is named by its RBF descriptor's sector. 0 always means the top folder.
+- **Dialog boxes.** The default box is 160 by 96, centred. A box that does not fit it gets GEOS's 192 by 96.
+- **Keys.** The Color Computer has no Commodore key. CLEAR is the shortcut key and gives the same codes (the key's code plus `$80`).
+- **Apple II GEOS.** Calls from Apple II GEOS are included as the Toolkit, with the same registers as the Apple version where the hardware allows.
+
+Call names, error code names and file formats keep GEOS's own names.
+
+## Error codes
+
+Appendix B lists every error code, its name and its message, and explains the ranges.
+
+In short, a failed call returns carry set. GEOS calls put the code in B and the library calls put it in X. Hand the code to `ErrorBox` to show it to the user, or to `ErrorText` to get the message as a line of text.
+
+
+# Appendices
+
+The appendices hold the tables, messages and terms you look up.
+
+## Appendix A: Key combinations
+
+Keys are written modifier first. CLEAR is TIGER's command key.
+
+| Keys | Does |
+| --- | --- |
+| CLEAR + a key | A shortcut. A letter gives the key's code plus `$80` in lower case |
+| SHIFT+CLEAR + a key | A second set of shortcuts, in upper case |
+| CLEAR+1 to CLEAR+8 | F1 to F8 |
+| CLEAR+9, CLEAR+0 | F9, F10. F10 takes the menu bar |
+| CLEAR alone, SHIFT+CLEAR alone | Clear, Home (on release) |
+| BREAK | Stop |
+| SHIFT+BREAK | ESC |
+| SHIFT+LEFT, SHIFT+RIGHT | Delete, Tab |
+| SHIFT+0 | Caps lock |
+| CLEAR+@ | Keyboard mouse on or off |
+| SHIFT+CLEAR+BREAK | Once: Task Manager. Twice within two seconds: the deskTop. Seven times within two seconds: restart TIGER |
+| ENTER | In a dialog box without a text field: OK or Open |
+| BREAK, ESC | Cancel or No |
+| Y, N, O, C, D | Yes, No, Open, Cancel, Disk |
+
+### The deskTop
+
+| Keys | Does |
+| --- | --- |
+| CLEAR+Z, H, M, X, Q, P | Open, duplicate, rename, delete, info, print |
+| CLEAR+U, /, \\ | Create a folder, go to the top, go up |
+| CLEAR+G, S, T, Y, N | View by icon, size, type, date, name |
+| CLEAR+O, J, K, L, V, F | Open, close, rename, copy, verify, format a disk |
+| CLEAR+R | Reset |
+| A to D | Choose that drive |
+| UP, CLEAR+UP | Up a folder, the disk's top folder |
+| LEFT, RIGHT, 1 to 9 | Turn a window's pages |
+
+### Every program
+
+| Keys | Does |
+| --- | --- |
+| CLEAR+Q | Quit |
+| CLEAR+X, C, T, W | Cut, copy, paste text, paste picture |
+| CLEAR+U | Undo |
+| SHIFT+CLEAR+S | Save now |
+| SHIFT+CLEAR+C | Close the document |
+| SHIFT+CLEAR+P | Print |
+| F1 | Help |
+| ESC | Leave the current mode, or cancel |
+
+On the Color Computer 3, the Alt key can act as the shortcut key, and F1 and F2 give the same codes as CLEAR+1 and CLEAR+2.
+
+## Appendix B: Error codes and messages
+
+TIGER keeps the GEOS error codes and adds its own above them. A call that fails returns with carry set and the code in X (the high byte is 0) for the library calls, or in B for GEOS calls. TIGER 0.745 added two calls that turn a code into words:
+
+- **ErrorBox:** X = the code as the call returned it, Y = what it concerns (a 0-ended name) or 0. It shows the message, then that name, then the number with its name, for example `Error 13 (DEV_NOT_FOUND)`, and an OK button.
+- **ErrorText:** X = the code, U = an 80-byte buffer. It returns the message as one line. Carry set means only `Error 13` style text was available.
+
+The messages are in the system module "Error Messages", loaded from the system disk only while a box is showing. When it cannot be loaded (memory full, or a recovery disk without it), the box shows the number alone, and you can look it up here.
+
+### Ranges
+
+| Codes | Whose |
+| --- | --- |
+| 1-14, `$20`-`$2E`, `$73` | GEOS's own, unchanged |
+| 15-17 | TIGER's earlier codes |
+| `$40`-`$7F` | TIGER's own, grouped by subject: `$40` memory and modules, `$50` users, `$60` tasks |
+| `$80`-`$FE` | A program's own. The box says "The program reported an error." and the number |
+| `$FF` | Not available in this version of TIGER |
+
+A code is never renumbered or reused. Any other code below `$80` shows "Something went wrong." with its number.
+
+### The codes
+
+| Dec | Hex | Name | Message |
+| --- | --- | --- | --- |
+| 1 | `$01` | NO\_BLOCKS | The disk is full. Delete files to make room. |
+| 2 | `$02` | INV\_TRACK | A track or sector number is wrong. The disk may be damaged. |
+| 3 | `$03` | INSUFF\_SPACE | There is not enough room for this. Free some space, then try again. |
+| 4 | `$04` | FULL\_DIRECTORY | The folder is full. Put the file in another folder. |
+| 5 | `$05` | FILE\_NOT\_FOUND | The file was not found. |
+| 6 | `$06` | BAD\_BAM | The disk's free-space map is wrong. Check it with Disk Utilities. |
+| 7 | `$07` | UNOPENED\_VLIR | The file is not open. (The program's mistake.) |
+| 8 | `$08` | INV\_RECORD | That record does not exist. |
+| 9 | `$09` | OUT\_OF\_RECORDS | The file has no room for more records. |
+| 10 | `$0A` | STRUCT\_MISMAT | The file is not of the expected kind. |
+| 11 | `$0B` | BFR\_OVERFLOW | The data is too big for its buffer. |
+| 12 | `$0C` | CANCEL\_ERR | Cancelled. |
+| 13 | `$0D` | DEV\_NOT\_FOUND | The drive does not answer, or there is no disk in it. |
+| 14 | `$0E` | INCOMPATIBLE | This is not a TIGER disk. Format it, or use RS-DOS Disk. |
+| 15 | `$0F` | NAME\_EXISTS | That name is already in use. Choose another name. |
+| 16 | `$10` | DIR\_NOT\_EMPTY | The folder is not empty. Delete what is in it first. |
+| 17 | `$11` | INV\_PARAM | A value given was not valid. (The program's mistake.) |
+| 32 | `$20` | HDR\_NOT\_THERE | A sector was not found. Is the disk formatted? |
+| 33 | `$21` | NO\_SYNC | The disk could not be read. Is it formatted for this drive? |
+| 34 | `$22` | DBLK\_NOT\_THERE | A part of the file is missing. The disk may be damaged. |
+| 35 | `$23` | DAT\_CHKSUM\_ERR | The data on the disk is damaged. Try again, or copy what you can. |
+| 37 | `$25` | WR\_VER\_ERR | What was written did not read back. The disk may be damaged. |
+| 38 | `$26` | WR\_PR\_ON | The disk is write-protected. |
+| 39 | `$27` | HDR\_CHKSUM\_ERR | A sector's header is damaged. The disk may be damaged. |
+| 41 | `$29` | DSK\_ID\_MISMAT | This is not the disk that was in the drive. Put that one back. |
+| 46 | `$2E` | BYTE\_DEC\_ERR | The disk could not be read. The disk may be damaged. |
+| 64 | `$40` | NO\_MEMORY | There is not enough memory. Close a program, then try again. |
+| 65 | `$41` | MOD\_NOT\_FOUND | A part of TIGER is missing from the system disk. |
+| 66 | `$42` | MOD\_BAD | A part of TIGER on the disk is damaged. Copy it from a release. |
+| 67 | `$43` | NO\_DRIVER | The drive's driver could not be loaded. |
+| 68 | `$44` | DEV\_TIMEOUT | The device did not answer in time. |
+| 69 | `$45` | DISK\_CHANGED | The disk was changed. Put back the disk that was there. |
+| 80 | `$50` | ACCESS\_DENIED | You are not allowed to do that. |
+| 81 | `$51` | BAD\_PASSWORD | The password is not right. |
+| 96 | `$60` | TOO\_MANY\_TASKS | Too many tasks are running. |
+| 97 | `$61` | NO\_SUCH\_TASK | That task is not running. |
+| 115 | `$73` | DOS\_MISMATCH | The drive's disk format is not one TIGER knows. |
+| 255 | `$FF` | NOT\_AVAILABLE | This is not available in this version of TIGER. |
+
+### Showing an error from a program
+
+```
+        jsr     OpenRecordFile
+        bcc     ok
+        leay    name,pcr        ; what it concerns, or ldy #0
+        jsr     ErrorBox        ; X is still the code
+```
+
+Return TIGER's codes from your own routines where one fits. Use `$80`-`$FE` for errors only your program has, and explain them in its own help.
+
+## Appendix C: File types and disk formats
+
+### File types
+
+The file types are in "Program information" in Part 3. A file's structure is `SEQUENTIAL` (0) or `VLIR` (1).
+
+### The file system
+
+TIGER's disks use OS-9's RBF file system. On top of it TIGER keeps what a GEOS file has: a header with the file's icon, type, creator and description; sequential or VLIR files; and folders within folders. An OS-9 system can read the disks.
+
+### Floppy disks
+
+A floppy track holds 18 sectors of 256 bytes.
+
+| Disk | Tracks | Sides |
+| --- | --- | --- |
+| 156K | 35 | 1 |
+| 360K | 40 | 2 |
+| 720K | 80 | 2 |
+
+TIGER also supports 40-track and 80-track drives, single or double sided. The boot track is track 34. A TIGER disk can also be an RS-DOS disk, and the file manager reads RS-DOS disks.
+
+### Hard drives and images
+
+TIGER is hard-drive centric. The hard drive image is a 15MB `.vhd` file, the same for IDE, FujiNet or DriveWire and the Becker port. A volume is 16MB at most (65,536 sectors) until the file system's sector numbers are widened to 24 bits, so an IDE drive takes a partition of its own, or the next 16MB slice of a drive that has no partition table. A MOOH's SD card image is 30MB.
+
+### Swap files
+
+A swap file is named `.swap` in a disk's root folder. It is made in one contiguous run, in steps of 8K, so a page's place is its first sector plus 32 sectors for each page. Its first sector is a header that begins with `TIGERSWP`. Every TIGER disk has a swap file of 0K, so its size can be changed from Settings. TIGER does not show names that begin with a full stop.
+
+### RAM0
+
+RAM0 is the CoCoPSG's 512K static RAM as a drive. Its volume is 113 tracks of 18 sectors (2,034 sectors), with a 256K swap file. The RAM keeps it over a reset but not over power-off. A RAM disk uses only real RAM.
+
+### Partition tables
+
+Since TIGER 0.748 a hard drive, SD card or image may be divided into up to seven partitions. The table is in the device's sector 0 and is read by the Drivers module at start-up. All numbers are big-endian, and a sector is 256 bytes.
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 4 | The mark `TPT1` |
+| 4 | 1 | The version, 1 |
+| 5 | 1 | Entries used, 1 to 7 |
+| 6 | 3 | The device's sectors |
+| 9 | 4 | The disk's ID, chosen at random |
+| 13 | 19 | Reserved |
+| 32 | 7 x 32 | The entries, from `$20` |
+
+An entry is 32 bytes:
+
+| Offset | Size | Field |
+| --- | --- | --- |
+| 0 | 1 | Type ID |
+| 1 | 1 | Flags: bit 0 the system volume, bit 1 hidden |
+| 2 | 3 | Start, in sectors |
+| 5 | 3 | Size, in sectors |
+| 8 | 4 | The partition's ID, chosen at random and shown as XXXX-XXXX |
+| 12 | 16 | Name, ended by 0 |
+| 28 | 4 | Reserved |
+
+The type IDs are:
+
+| ID | Holds |
+| --- | --- |
+| `00` | An empty entry |
+| `54` | TIGER: an RBF volume |
+| `4F` | NitrOS-9: an RBF volume |
+| `52` | RS-DOS: 35 or 40 tracks of 18 sectors |
+| `82` | Swap: a header sector, then 8K slots |
+| `0B`, `0C` | FAT32: reserved for later |
+
+Any other ID is shown as "Other (xx)". A volume keeps its own ID (`DD.DSK`, two bytes, in sector 0 of the volume), made unique with the partition's ID.
+
+The IDE driver and the MOOH's SD card are one device with many drives: the drives take the TIGER or NitrOS-9 partitions in order. The CoCo SDC, DriveWire and the virtual hard disk keep a separate image for each drive, and each drive takes the first partition of its own image. A device with no table works as before. Floppies and RAM disks have no table. A device may be up to 16 million sectors (4GB), but a volume is still 65,536 sectors at most.
+
+The Partitions tool in Part 2 shows the table. `tools/mkpart.py` builds an image with partitions, for example `mkpart.py OUT.vhd --part tiger:4096:WORK --part swap:1024`, and `--list IMAGE` reads one.
+
+## Appendix D: Memory map tables
+
+These are the addresses on the Color Computer 2. The source of truth is `include/memmap.inc`. A program reaches the Kernal only through the jump tables and should not depend on any other address in these tables.
+
+### Low memory
+
+| Range | What |
+| --- | --- |
+| `$0000-$00FF` | Direct page: r0 to r15, a0 to a15, the Kernal's variables |
+| `$0100-$011F` | Vectors and the reset stub |
+| `$0120-$012F` | Keyboard buffer |
+| `$0130-$01FF` | System tables, including the GEOS vectors (`appMain`, `mouseVector`, `keyVector`, `inputVector`, `otherPressVec`) |
+| `$0200-$026F` | Process table |
+| `$0270-$027F` | Program stubs |
+| `$0280-$03FF` | Stack |
+| `$0400-$1BFF` | The screen, PMODE 4 |
+| `$1C00-$27FF` | Save-under area |
+| `$2800-$7CFF` | The pool |
+| `$7D00-$7FFF` | System font |
+
+### The system area, $8000 to $97FF
+
+| Range | What |
+| --- | --- |
+| `$8000-$84FF` | GEOS disk and file buffers |
+| `$8500-$85FF` | Settings and Kernal variables: the input and video settings, the screen's size, the frame rate, the MOOH's block counts |
+| `$8600-$86FF` | A sector of the allocation map |
+| `$8700-$8AFF` | The deskTop's caches |
+| `$8B00-$8BFF` | Desk accessory and application names |
+| `$8C00-$8D3F` | The pointer's images |
+| `$8D40-$8E7F` | The directory entries' table |
+| `$8E80-$8FFF` | What a dialog box or desk accessory keeps of the program's vectors, font and registers |
+| `$9028-$91FF` | Virtual memory: page table, swap slots, RAM frames, handles; disk cache tags |
+| `$9200-$94FF` | Disk cache: three sectors |
+| `$9500-$97FF` | The Memory Manager |
+
+### The Kernal
+
+| Range | What |
+| --- | --- |
+| `$9800-$FEFF` | The Kernal, drivers, system font and jump tables |
+| `$9810` | The GEOS jump table |
+| `$9A10` | TIGER's own jump table |
+| `$BFE0-$BFFF` | Unusable in all-RAM mode. Nothing may be stored here |
+| `$FF00-$FFFF` | Input and output |
+
+### Screen
+
+The screen is 256 by 192 pixels, 32 bytes a row, in PMODE 4.
+
+## Appendix E: Version history
+
+Every change to any part of TIGER adds 0.001 to its number. The Kernal has its own number, in the form MAJOR.MINOR.REVISION. The earlier series 0.001 to 0.999 is 0.1.1 to 0.1.999. This manual follows TIGER 0.750 (Kernal 0.2.15).
+
+| TIGER | What changed |
+| --- | --- |
+| 0.722 | The I/O Manager began with the device table |
+| 0.726 | The I/O Manager's block layer |
+| 0.729 | SHIFT+CLEAR+BREAK seven times restarts TIGER |
+| 0.730 | The Kernal's number takes the form MAJOR.MINOR.REVISION |
+| 0.733 | The Scheduler, a module that loads on the first task |
+| 0.740 | A virtual hard disk driver for emulators |
+| 0.744 | Licences: the source tree is GPL-2.0-or-later with exceptions that let programs use any licence |
+| 0.745 | Error codes and messages: ErrorBox and ErrorText |
+| 0.746 | RAM0, the CoCoPSG's RAM disk. A drive's kind is 4 bits |
+| 0.747 | A drive's partition start (`dv_part`) is added to a volume's sector by the Kernal; drivers use `dv_alsn` (Kernal 0.2.14) |
+| 0.748 | Partition tables (TPT1): up to seven partitions on a device, and which drive gets which |
+| 0.749 | The Partitions tool, stage 1 (view). The deskTop shows an error if the File Manager cannot be read. RAM0 lists its files on a 64K machine (Kernal 0.2.15) |
+| 0.750 | The Partitions tool shows the disk's ID and a bar drawn to scale. The 360K system disk's swap file is 24K |
+
+The "What's new in TIGER" page gives the changes release by release.
+
+## Glossary
+
+**Application:** a program that takes the whole screen and returns to the deskTop when it quits.
+
+**Block:** an 8K piece of memory that a memory management unit can map.
+
+**CLEAR:** the key TIGER uses as its command key.
+
+**Desk accessory:** a small program that opens over the running program.
+
+**deskTop:** TIGER's file manager and home screen.
+
+**Descriptor:** the 32-byte entry in the device table that describes one device.
+
+**Device table:** the I/O Manager's list of devices, built at every start.
+
+**Driver:** a module that connects a manager to hardware.
+
+**ErrorBox:** the call that shows an error to the user in words.
+
+**GEOS:** the graphical operating system for the Commodore 64 and Apple II whose programming interface TIGER's follows.
+
+**Jump table:** the fixed list of entry points a program calls.
+
+**Kernal:** TIGER's small core.
+
+**Manager:** a part of TIGER that serves one kind of request: Memory, I/O, UI or Sound.
+
+**MOOH:** a memory cartridge for the Color Computer 2.
+
+**Module:** loadable code with an OS-9-style header.
+
+**Pool:** the free memory that programs and modules share.
+
+**RBF:** the OS-9 random block file system that TIGER's disks use.
+
+**Registry:** named settings kept in a file on the system drive.
+
+**Scheduler:** the module that runs background tasks.
+
+**Swap file:** a file that holds pages of virtual memory.
+
+**Task:** a piece of work the Scheduler runs.
+
+**TIGER/3:** the version of TIGER for the Color Computer 3, in development.
+
+**Virtual memory:** pages that live in RAM, extra memory or swap files, mapped into windows when needed.
+
+**VLIR:** GEOS's record-based file format.
+
+**Volume:** a disk or other store with a name of its own.
+
+
