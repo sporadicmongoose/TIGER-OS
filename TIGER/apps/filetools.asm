@@ -31,13 +31,20 @@ mod_name        fcs     "File Tools"
 ft_exports      fdb     ft_main
 
 ; ft_main: to the call's LBRA in ft_tab, every register as it came
-ft_main         leas    -2,s
-                pshs    d,x
+; (2026-12-15) the routine called, not jumped to, with ft_busy counted
+; round it, so the Kernal never lets File Tools go while it runs
+ft_main         pshs    d,x
                 leax    ft_tab,pcr
                 ldb     tkIx
                 abx
-                stx     4,s
-                puls    d,x,pc
+                stx     ft_tgt,pcr
+                inc     ft_busy
+                puls    d,x
+                jsr     [ft_tgt,pcr]
+                pshs    cc
+                dec     ft_busy
+                puls    cc,pc
+ft_tgt          fdb     0
 
 ft_tab          lbra    tk_mkdir        ; 0: MakeDir
                 lbra    tk_movef        ; 1: MoveFile

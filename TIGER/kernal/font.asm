@@ -817,6 +817,11 @@ pch_next        inc     <t_y
                 lda     <t_row
                 cmpa    t_rend
                 lblt    pch_row
+                bra     pch_adv         ; (2026-12-15: it ran on into pch_wide,
+                                        ;   x not advanced; with B not 0 there,
+                                        ;   outline or italic text recursed
+                                        ;   until the stack ran into the
+                                        ;   Kernal's variables)
 ; a glyph wider than 17 pixels (a large GEOS font: the cell code writes
 ; at most 24 bits, shift included): drawn as strips of 16 pixels side by
 ; side, each as a glyph of its own; bold and outline only on the last

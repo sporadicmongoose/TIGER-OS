@@ -315,9 +315,11 @@ k_SwapScan      leas    -2,s            ; (0.743) File Tools' routine 16 (moved
 ; as mm_new. It loads no module, so it is never under md_load's call
 ; (2026-12-15: on 64K with a 3-page drive driver it left the File Manager no
 ; room, and a window opened with "0 files")
-mm_noft         ldx     #ft_desc
+mm_noft         tst     ft_busy         ; (2026-12-15) not while it runs
+                bne     mmn_n
+                ldx     #ft_desc
                 lbsr    md_free
-                ldb     mdl_pg
+mmn_n           ldb     mdl_pg
                 lbra    mm_new
 
 k_VMInfo        lbsr    mm_free_pages

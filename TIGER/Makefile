@@ -508,7 +508,7 @@ TKSYMS := mn_kbd mk_type mc_hit mn_invert mn_i menuOptionTab menuOptNumber rbf_m
 	f_cur_fd f_is_geos rbf_scratch RBF_FD_SIZ ov_on db_on gs_x gs_y \
 	RBF_DD_DSK RBF_FD_ATT RBF_FD_DAT RBF_FD_LNK cd_ent f_cur_dir_lsn f_cur_dir_off f_put_ent \
 	k_FindFile k_SetNextFree md_clr md_date md_fd md_l md_name mv_cd mv_from mv_off mv_org mv_sec \
-	mv_t mv_to rbf_write_lsn ff_in sp_tab f_vlir_open sw_tab f_cur_fd
+	mv_t mv_to rbf_write_lsn ff_in sp_tab f_vlir_open sw_tab f_cur_fd ft_busy
 $(BUILD)/tksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(TKSYMS) > $@
 $(BUILD)/ksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py

@@ -2186,6 +2186,10 @@ tk_cur          fdb     0               ; the module being called, then its
                                         ;   routine
 ftg_ix          ldx     #ft_desc
                 lbra    tkg_d
+; (2026-12-15) File Tools' routines running (counted by its ft_main):
+; mm_noft never lets it go then (a disk read inside SwapScan loaded a
+; module over it on a 64K machine with a hard disk: the stack ran away)
+ft_busy         fcb     0
 
 ; UICall (TIGER, 0.536): JSR UICall / FCB n, U = the program's UI record:
 ; the UI Library's routine n (apps/uilib.asm, include/uilib.inc), loaded
