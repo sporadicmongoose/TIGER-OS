@@ -603,11 +603,37 @@ dki_l           lda     FDC_CMD         ; 5
                 leax    -1,x            ; (5, 3: ~22 a round in all)
                 bne     dki_l
                 leas    1,s
+        ifndef  DRAGON
+; (2026-12-15: an emulated controller with no index pulses, the TTGO VGA32
+; board's, read as "no disk" and TIGER never started) no pulse seen: ask
+; for an ID field instead; an ID within ~0.5 s is a disk. With no disk a
+; real controller waits for index pulses that never come: stopped then.
+                lda     #FDC_READADDR
+                sta     FDC_CMD
+                ldx     #20000          ; ~0.5 s
+dki_a           lda     FDC_CMD
+                bita    #FDS_DRQ
+                bne     dki_ay
+                leax    -1,x
+                bne     dki_a
+                bsr     dki_stop
+                bra     dki_no
+dki_ay          bsr     dki_stop
+                bra     dki_ok
+dki_stop        lda     #FDC_FORCEINT   ; the command stopped, its INTRQ
+                sta     FDC_CMD         ;   cleared
+                ldx     #8
+dki_s           leax    -1,x
+                bne     dki_s
+                lda     FDC_CMD
+                rts
+        endc
+dki_no
                 ldx     #DEV_NOT_FOUND
                 orcc    #CC_C
                 rts
 dki_y           leas    1,s
-                ldx     #0
+dki_ok          ldx     #0
                 andcc   #~CC_C
                 rts
 
