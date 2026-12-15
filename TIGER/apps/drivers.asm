@@ -53,8 +53,7 @@ mod_start       fdb     M_SYNC
 mod_name        fcs     "Drivers"
 dr_exports      fdb     dr_main
 
-dr_main         lbsr    dr_parts        ; (0.747) each drive's partition start
-                lbsr    dr_6309         ; (Kernal 0.972) a 6309's patches
+dr_main         lbsr    dr_6309         ; (Kernal 0.972) a 6309's patches
                 lbsr    dr_hda          ; (0.695) a hard drive image booted
                 ldx     #driveType      ; (0.972: run on every start-up now:
                 ldb     #4              ;   a drive whose kind names a driver,
@@ -571,7 +570,7 @@ dra_n           inc     dr_d,pcr
                 lda     dr_d,pcr
                 cmpa    #4
                 lblo    dra_l
-                rts
+                lbra    dr_ptab         ; (0.748) then their partitions
 dra_put         pshs    d
                 ldb     dr_d,pcr
                 lslb
@@ -637,6 +636,112 @@ d63_d           inc     d63_is,pcr      ; 2: patched
                 puls    cc
 d63_x           rts
 d63_is          fcb     0               ; 0 a 6809, 1 a 6309 not patched, 2 patched
+
+;----------------------------------------------------------------------
+; dr_ptab (0.748; docs/partitions.md, tools/mkpart.py): each drive's
+; partition from its device's table, its sector 0 read through the drive's
+; driver: "TPT1", then 32-byte entries from $20 (type, flags, start (3),
+; size (3), ID, name). A drive of IDE or the MOOH's SD card (one device,
+; every drive of the kind on it) gets the device's first TIGER or NitrOS-9
+; partition, the next drive of the kind the next one; a drive of the other
+; kinds (an image, or a server's drive, of its own) its first. No table: as
+; dr_parts left it. Floppies and RAM disks have none.
+;----------------------------------------------------------------------
+dr_ptab         lbsr    dr_parts        ; (the letters settled: the old
+                lda     curDrive        ;   layout first, then the tables)
+                pshs    a
+                clr     dp_d,pcr
+dpt_l           ldb     dp_d,pcr
+                cmpb    #4
+                lbhs    dpt_x
+                ldx     #driveType
+                lda     b,x
+                anda    #DRV_KIND
+                lbeq    dpt_n           ; (a floppy, the boot disk's)
+                cmpa    #DRK_PSG
+                lbhs    dpt_n           ; (a RAM disk)
+                sta     dp_k,pcr
+                clr     dp_i,pcr        ; which of its kind's partitions:
+                cmpa    #DRK_IDE        ;   for IDE and the MOOH's SD, the
+                beq     dpt_c           ;   drives of the kind before it
+                cmpa    #DRK_MSD
+                bne     dpt_r
+dpt_c           tstb
+                beq     dpt_r
+                decb
+                lda     b,x
+                anda    #DRV_KIND
+                cmpa    dp_k,pcr
+                bne     dpt_c
+                inc     dp_i,pcr
+                bra     dpt_c
+dpt_r           ldb     dp_d,pcr        ; the device's sector 0
+                stb     curDrive
+                clr     dv_alsn
+                ldd     #0
+                std     dv_alsn+1
+                clr     dk_wr
+                ldd     #diskBlkBuf
+                std     <r4
+                clr     diskBlkBuf      ; (nothing read: no mark)
+                ldx     #dv_tab
+                ldb     dp_d,pcr        ; its driver
+                lslb
+                ldx     b,x
+                pshs    x
+                jsr     DV_ON,x
+                ldx     ,s
+                jsr     DV_RW,x
+                puls    x
+                pshs    cc
+                jsr     DV_OFF,x
+                puls    cc
+                bcs     dpt_n
+                ldx     #diskBlkBuf     ; the mark
+                ldd     ,x
+                cmpd    #$5450          ; "TP"
+                bne     dpt_n
+                ldd     2,x
+                cmpd    #$5431          ; "T1"
+                bne     dpt_n
+                ldb     5,x             ; its entries
+                beq     dpt_n
+                leax    $20,x
+                lda     dp_i,pcr
+dpt_e           pshs    b
+                ldb     ,x
+                cmpb    #PT_TIGER
+                beq     dpt_v
+                cmpb    #PT_NITROS
+                bne     dpt_s
+dpt_v           tsta                    ; a volume: this drive's?
+                beq     dpt_f
+                deca
+dpt_s           puls    b
+                leax    32,x
+                decb
+                bne     dpt_e
+                bra     dpt_n           ; (fewer than its drives: as before)
+dpt_f           puls    b
+                ldb     dp_d,pcr        ; found: its start, the drive's
+                lda     #3
+                mul
+                ldu     #dv_part
+                leau    d,u
+                ldd     2,x
+                std     ,u
+                lda     4,x
+                sta     2,u
+dpt_n           inc     dp_d,pcr
+                lbra    dpt_l
+dpt_x           puls    a
+                sta     curDrive
+                rts
+dp_d            fcb     0               ; the drive
+dp_k            fcb     0               ; its kind
+dp_i            fcb     0               ; the volume wanted, of the table's
+PT_TIGER        equ     $54             ; (docs/partitions.md)
+PT_NITROS       equ     $4F
 
 ; dr_parts (0.747): the Kernal's dv_part, each drive's partition start (24
 ; bits; the drivers get its sum with the LSN, dv_alsn). Until the partition
