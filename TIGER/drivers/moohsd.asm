@@ -205,17 +205,20 @@ mr_again        leax    ms_cmd,pcr      ; the command: CMD17 or CMD24, the
                 beq     mr_c
                 lda     #$58
 mr_c            sta     ,x
-                ldd     dv_lsn
-                tst     ms_hc,pcr
+                ldd     dv_alsn+1       ; (0.747: 24 bits, the partition's
+                tst     ms_hc,pcr       ;   start added by the Kernal)
                 beq     mr_ba
-                clr     1,x             ; a block number: 0, 0, high, low
-                clr     2,x
+                clr     1,x             ; a block number: 0, then 24 bits
                 std     3,x
+                lda     dv_alsn
+                sta     2,x
                 bra     mr_crc
-mr_ba           clr     1,x             ; a byte address: LSN << 9
-                lslb
-                rola
+mr_ba           lslb                    ; a byte address: LSN << 9 (32 bits:
+                rola                    ;   an SDSC card is 2GB at most)
                 std     2,x
+                lda     dv_alsn
+                rola
+                sta     1,x
                 clr     4,x
 mr_crc          lda     #$01            ; (no CRC in SPI mode)
                 sta     5,x

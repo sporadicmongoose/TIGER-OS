@@ -32,7 +32,8 @@ dk_off          bsr     dv_e
                 fcb     DV_OFF
 dk_lim          bsr     dv_e
                 fcb     DV_LIM
-dk_rw           bsr     dv_e
+dk_rw           lbsr    dv_sum          ; (0.747) dv_alsn: module.asm
+                bsr     dv_e
                 fcb     DV_RW
 k_NewDisk       bsr     dv_e
                 fcb     DV_NEWDISK
@@ -359,6 +360,7 @@ dkgb_x          rts
 ;----------------------------------------------------------------------
 dk_wr           fcb     0               ; nonzero: this command writes
 dv_lsn          fdb     0               ; (0.543) the sector's LSN, for drivers
+
                                         ;   that take it (DriveWire, IDE)
 dk_side         fcb     0               ; the side of the next sector (0, 1)
 dk_dstep        fcb     0               ; nonzero: step twice a track

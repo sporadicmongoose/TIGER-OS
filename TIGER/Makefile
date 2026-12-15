@@ -294,7 +294,7 @@ $(BUILD)/tigersdc2.dsk: $(BUILD)/tiger.dsk $(BUILD)/bootsdc.bin $(BUILD)/kernals
 # driver after it (tools/mkkimg.py). floppy.drv: the CoCo's controller;
 # dw.drv: DriveWire's bit banger (FujiNet, a cable); becker.drv: the Becker
 # port (XRoar, FPGA CoCos). The DriveWire disks are 35-track images.
-DVSYMS := DRV_AREA dk_live dk_wr dk_side dk_dstep dv_lsn dk_stx xc_wdk xc_inval rs_fs kb_mscan kb_cur
+DVSYMS := DRV_AREA dk_live dk_wr dk_side dk_dstep dv_lsn dv_alsn dv_part dk_stx xc_wdk xc_inval rs_fs kb_mscan kb_cur
 # (0.707) the watchdog's map of the Kernal's code blocks
 $(BUILD)/wdmap.inc: $(BUILD)/kernal720.bin $(BUILD)/kernal.bin $(BUILD)/kernal360.bin tools/mkwdmap.py
 	$(PYTHON) tools/mkwdmap.py $@ $(BUILD)/kernal.lst $(BUILD)/kernal720.lst $(BUILD)/kernal360.lst
@@ -494,7 +494,7 @@ $(BUILD)/desktop.mod: apps/desktop/*.asm apps/desktop/*.inc $(BUILD)/geosvars.in
 	@$(PYTHON) -c "import sys; d=open('$@','rb').read(); p=((d[2]<<8|d[3])+(d[11]<<8|d[12])+255)//256; print('deskTop: %d of 53 pages' % p); sys.exit(p > 53)"
 
 # the Kernal's own labels for the manager modules outside it
-KSYMS := f_cur_fd dk_live mm_newtop mm_start xc_start sp_drv dv_tab md_load md_free vm_desc mdl_d cf_load k_InpApply mm_alloc mm_rel mm_free_pages dt_evict dt_h app_h k_VMInfo k_SetDevice rbf_mount rbf_read_lsn rbf_write_lsn mooh_xfer vr_ent vr_map vr_rel vr_len f_vlir_open svp_1 svp_2 sv_pool sv_nbk \
+KSYMS := f_cur_fd dk_live dv_part mm_newtop mm_start xc_start sp_drv dv_tab md_load md_free vm_desc mdl_d cf_load k_InpApply mm_alloc mm_rel mm_free_pages dt_evict dt_h app_h k_VMInfo k_SetDevice rbf_mount rbf_read_lsn rbf_write_lsn mooh_xfer vr_ent vr_map vr_rel vr_len f_vlir_open svp_1 svp_2 sv_pool sv_nbk \
 	sw_tab curDrive RBF_DD_DSK SW_ENT SW_DRV SW_DSK SW_LSN SW_SLOTS
 # and the Toolkit's (it has the GEOS variables too, so not curDrive)
 TKSYMS := mn_kbd mk_type mc_hit mn_invert mn_i menuOptionTab menuOptNumber rbf_mount sp_get GEO_MAGIC_0 GEO_MAGIC_1 GEO_MAGIC_2 vr_ent vr_map vr_ep vr_tl vr_rel vr_len vr_lsn vr_l0 vr_n vr_ob vr_nb vr_rn vr_rk vr_rs rbf_scratch rbf_mapb rbf_mapw rbf_msec rbf_total rbf_write_lsn f_vlir_fd f_lsn_to_geos GEO_HDR_OFF rbf_mount rbf_read_lsn rbf_dir rbf_root_fd rs_fs ff_dir RBF_FD_SEG RBF_DIR_FD RBF_DIR_ENT \
@@ -612,7 +612,7 @@ $(BUILD)/%.mod: apps/%.asm $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.i
 # exited 0 whatever happened); test_registry reads the hard drive image,
 # test_tbmath needs Python's mpmath
 tests: $(BUILD)/tiger156.dsk $(BUILD)/tiger.dsk $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin $(BUILD)/sched.mod $(BUILD)/sched3.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/tigerhd.vhd
-	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_vhd test_psg test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr; do \
+	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_vhd test_psg test_part test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr; do \
 		printf "%s: " $$t; $(PYTHON) tools/$$t.py > $(BUILD)/$$t.log 2>&1 || fail=1; tail -1 $(BUILD)/$$t.log; done; \
 		if [ $$fail = 1 ]; then echo "tests: FAILED (build/coco2/<test>.log)"; exit 1; fi
 

@@ -21,10 +21,11 @@
 ; or a compact-flash card. XRoar's .vhd images hold just those halves:
 ; a 15MB TIGER volume is a 15MB file.
 ;
-; The partitions: an LSN is 16 bits (RBF's sizes in the Kernal), so a
-; TIGER volume is up to 65,536 sectors (16MB). The first drive of kind IDE
-; is the hard drive's first 16MB (LBA 0-65535), the next one its second
-; 16MB (LBA 65536-...), and so on: the master drive (one hard drive).
+; The partitions: the sector comes from the Kernal as 24 bits (dv_alsn,
+; 0.747: the drive's partition start + the volume's LSN; LBA up to 16M
+; sectors). Until the partition table, Drivers starts the first drive of
+; kind IDE at the hard drive's first 16MB (LBA 0-65535), the next at its
+; second 16MB (LBA 65536-...), and so on: the master drive (one hard drive).
 ;----------------------------------------------------------------------
 
                 include "hw.inc"
@@ -149,7 +150,6 @@ idf_b
                 sta     MPI_SLOT
 idf_x           puls    a,pc
 
-ide_part        fcb     0               ; the LBA's bits 16-23: the partition
 ide_try         fcb     0
 ide_mpi         fcb     0               ; $FF7F at start-up
 ide_sel         fcb     $FF             ; the interface's slot ($FF: none)
@@ -191,22 +191,8 @@ dk_rw           tst     dk_wr           ; a write: this drive's cached
                 jsr     xc_wdk
 ir_0            pshs    cc,y,u
                 orcc    #CC_I|CC_F
-                clra                    ; the partition: how many IDE drives
-                ldb     curDrive        ;   come before this one
-                andb    #3
-                ldx     #driveType
-ir_p            decb
-                bmi     ir_pd
-                pshs    a
-                lda     b,x
-                anda    #DRV_KIND
-                cmpa    #DRK_IDE
-                puls    a
-                bne     ir_p
-                inca
-                bra     ir_p
-ir_pd           sta     ide_part,pcr
-                lbsr    ide_on
+                lbsr    ide_on          ; (0.747: the sector, partition and
+                                        ;   all, is the Kernal's dv_alsn)
                 lda     #2
                 sta     ide_try,pcr
 ir_again        lda     #IDE_LBA        ; the master, by LBA
@@ -215,10 +201,10 @@ ir_again        lda     #IDE_LBA        ; the master, by LBA
                 lbcs    ir_nd
                 lda     #1
                 sta     IDE_CNT
-                ldd     dv_lsn
-                stb     IDE_LBA0
+                ldd     dv_alsn+1       ; (24 bits: LBA 0-2; LBA 3 is 0, in
+                stb     IDE_LBA0        ;   IDE_HEAD's low bits)
                 sta     IDE_LBA1
-                lda     ide_part,pcr
+                lda     dv_alsn
                 sta     IDE_LBA2
                 lda     #IDE_LBA
                 sta     IDE_HEAD

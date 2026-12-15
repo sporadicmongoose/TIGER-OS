@@ -53,7 +53,8 @@ mod_start       fdb     M_SYNC
 mod_name        fcs     "Drivers"
 dr_exports      fdb     dr_main
 
-dr_main         lbsr    dr_6309         ; (Kernal 0.972) a 6309's patches
+dr_main         lbsr    dr_parts        ; (0.747) each drive's partition start
+                lbsr    dr_6309         ; (Kernal 0.972) a 6309's patches
                 lbsr    dr_hda          ; (0.695) a hard drive image booted
                 ldx     #driveType      ; (0.972: run on every start-up now:
                 ldb     #4              ;   a drive whose kind names a driver,
@@ -636,6 +637,30 @@ d63_d           inc     d63_is,pcr      ; 2: patched
                 puls    cc
 d63_x           rts
 d63_is          fcb     0               ; 0 a 6809, 1 a 6309 not patched, 2 patched
+
+; dr_parts (0.747): the Kernal's dv_part, each drive's partition start (24
+; bits; the drivers get its sum with the LSN, dv_alsn). Until the partition
+; table: 0, the whole device, but for IDE, whose drives are the hard
+; drive's 16MB slices in order (the first IDE drive at 0, the next at
+; 65,536...), as before
+dr_parts        ldx     #dv_part
+                ldb     #3*4
+drp_z           clr     ,x+
+                decb
+                bne     drp_z
+                ldx     #dv_part
+                ldu     #driveType
+                clrb                    ; (B: the IDE drives so far)
+drp_l           lda     ,u+
+                anda    #DRV_KIND
+                cmpa    #DRK_IDE
+                bne     drp_n
+                stb     ,x
+                incb
+drp_n           leax    3,x
+                cmpx    #dv_part+3*4
+                blo     drp_l
+                rts
                 include "p6309.inc"
 
 ;----------------------------------------------------------------------

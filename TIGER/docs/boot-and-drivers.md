@@ -104,6 +104,12 @@ first call, then jumps on (the mechanism vm_desc and fs_desc use today, in modst
   volume is 16MB at most (16-bit LSNs), so each IDE drive letter is the next 16MB of the hard drive. In a Multi-Pak
   the driver selects the interface's slot (SCS) for each sector and the floppy's after: $FF50-$FF5F is the floppy
   controller's too.
+- **24-bit sectors** (0.747): the Kernal's dk_rw hands every driver dv_alsn, 3 bytes: the drive's partition start
+  (dv_part, 3 bytes for each of the four drives) + the volume's LSN (dv_lsn). IDE, the MOOH's SD card, the CoCo
+  SDC, DriveWire, the virtual hard disk and PSG RAM send all 24 bits to their hardware (16M sectors, 4GB). Drivers
+  (apps/drivers.asm dr_parts) sets dv_part at every start-up; until the partition table it keeps the old layout:
+  the IDE drives are the hard drive's 16MB slices in order, every other drive starts at 0. A volume is still
+  65,536 sectors at most until RBF's LSNs in the Kernal are 24 bits (the next step). Tested by tools/test_part.py.
 - **Swap with a hard drive** (0.545): swOnly names the first IDE drive; only its swap file is used, at any size.
 - **RAM0, the CoCoPSG's RAM disk** (0.746; drivers/psgram.asm, "PSG RAM", kind 8). driveType's kind is 4 bits
   from 0.746 (bits 4-7); kinds 8-15 are RAM disks, bit 7 set as GEOS marks a RAM drive. A RAM disk is only ever on

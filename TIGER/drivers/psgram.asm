@@ -147,7 +147,7 @@ pr_xfer         pshs    cc,a
                 bsr     pr_mpi
                 lda     #PC_NOAUTO|PC_WE
                 sta     PSG_CTRL
-                ldd     dv_lsn          ; the bank: LSN / 32
+                ldd     dv_alsn+1       ; the bank: LSN / 32 (the device's)
                 lsra
                 rorb
                 lsra
@@ -172,7 +172,7 @@ prx_c           lda     ,u+
                 puls    x
                 lda     PRC_LEN+1,s     ; read or write
                 sta     3,s
-                lda     dv_lsn+1        ; U = $C000 + (LSN mod 32) * 256
+                lda     dv_alsn+2       ; U = $C000 + (LSN mod 32) * 256
                 anda    #$1F
                 adda    #WIN/256
                 clrb
@@ -231,7 +231,7 @@ prf_l           pshs    cc
                 cmpb    #PB_RAM
                 bne     prf_n
                 ldd     #0
-                std     dv_lsn
+                std     dv_alsn+1
                 ldx     #diskBlkBuf
                 lda     #OP_RD
                 lbsr    pr_xfer
@@ -279,7 +279,7 @@ prf_n           pshs    cc              ; not here: its registers back
 ; written from pv_tab (runs of bytes, or of one byte, over a sector of 0s)
 ;----------------------------------------------------------------------
 pr_check        ldd     #0
-                std     dv_lsn
+                std     dv_alsn+1
                 ldx     #diskBlkBuf
                 lda     #OP_RD
                 lbsr    pr_xfer
@@ -294,7 +294,7 @@ prc_w           leay    pv_tab,pcr
 prc_s           ldd     ,y++
                 cmpd    #$FFFF
                 beq     prc_x
-                std     dv_lsn
+                std     dv_alsn+1
                 ldx     #diskBlkBuf
                 clrb
 prc_z           clr     ,x+

@@ -137,3 +137,26 @@ md_sz           fdb     0
 md_ent          fdb     0
 md_base         fdb     0
 md_h            fcb     0
+
+;----------------------------------------------------------------------
+; dv_sum (0.747; kernal/disk.asm dk_rw, here for the high part's room):
+; the sector on the device, dv_alsn = the drive's partition start (dv_part,
+; 3 bytes a drive) + dv_lsn: 24 bits for the drivers. All registers kept.
+;----------------------------------------------------------------------
+dv_sum          pshs    d,x
+                ldb     curDrive
+                andb    #3
+                lda     #3
+                mul
+                ldx     #dv_part
+                abx
+                ldd     dv_lsn
+                addd    1,x
+                std     dv_alsn+1
+                lda     ,x
+                adca    #0
+                sta     dv_alsn
+                puls    d,x,pc
+dv_alsn         fcb     0,0,0           ; the sector on the device (24 bits)
+dv_part         zmb     3*4             ; each drive's partition start (set by
+                                        ;   Drivers; 0 the whole device)

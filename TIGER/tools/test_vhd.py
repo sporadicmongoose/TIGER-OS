@@ -106,6 +106,8 @@ def main():
     def rw(drive, lsn, write):
         bus.m[syms["curDrive"]] = drive
         bus.m[syms["dv_lsn"]], bus.m[syms["dv_lsn"] + 1] = lsn >> 8, lsn & 0xFF
+        al = syms["dv_alsn"]                        # (0.747: as the Kernal's dk_rw
+        bus.m[al:al + 3] = bytes([0, lsn >> 8, lsn & 0xFF])   #   sets it, partition 0)
         bus.m[syms["dk_wr"]] = 1 if write else 0
         bus.m[0x08], bus.m[0x09] = BUF >> 8, BUF & 0xFF   # r4
         c = bus.call(dk_rw)

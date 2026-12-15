@@ -123,8 +123,9 @@ vr_p            decb
                 bra     vr_p
 vr_pd           anda    #1
                 sta     VHD_SEL         ; (VCC: $FF86; MAME has one drive)
-                clr     VHD_LRN         ; the sector: the LSN
-                ldd     dv_lsn
+                lda     dv_alsn         ; the sector: 24 bits (0.747: the
+                sta     VHD_LRN         ;   partition's start and the LSN)
+                ldd     dv_alsn+1
                 std     VHD_LRN+1
                 ldd     <r4
                 std     VHD_BUF

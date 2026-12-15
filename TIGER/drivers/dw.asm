@@ -9,7 +9,7 @@
 ; FujiNet (or a DriveWire cable) sits where the controller was, so TIGER's
 ; drives A-D are the server's drives 0-3. Everything above the sector
 ; (RBF, the disk cache, swap files, GEOS's block calls) is unchanged: the
-; logical sector number is kept by lsn_to_phys (dv_lsn) and sent as is,
+; logical sector number is the Kernal's dv_alsn (0.747: 24 bits) and is sent as is,
 ; so a disk image of any geometry works.
 ;
 ;   DW=1  the bit banger: 57,600 bps on the serial I/O port ($FF20 bit 1
@@ -187,8 +187,9 @@ dwr_c           decb
                 bra     dwr_c
 dwr_dk          tfr     a,b
 dwr_dn          stb     dw_cmd+1,pcr
-                clr     dw_cmd+2,pcr
-                ldd     dv_lsn
+                lda     dv_alsn         ; the LSN: 24 bits (0.747: the
+                sta     dw_cmd+2,pcr    ;   partition's start and the LSN)
+                ldd     dv_alsn+1
                 std     dw_cmd+3,pcr
                 tst     dk_wr
                 bne     dwr_w

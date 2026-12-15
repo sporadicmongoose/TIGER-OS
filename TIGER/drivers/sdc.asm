@@ -243,8 +243,9 @@ sr_again        lda     sdc_mpi,pcr     ; (0.670) SCS on the SDC's slot
                 sta     SDC_LATCH
                 lbsr    sdc_idle        ; (not busy from before)
                 bcs     sr_nd
-                clr     SDC_P1          ; the LSN
-                ldd     dv_lsn
+                lda     dv_alsn         ; the LSN: 24 bits (0.747: the
+                sta     SDC_P1          ;   partition's start and the LSN)
+                ldd     dv_alsn+1
                 sta     SDC_P2
                 stb     SDC_P3
                 ldx     <r4
@@ -254,7 +255,7 @@ sr_again        lda     sdc_mpi,pcr     ; (0.670) SCS on the SDC's slot
                 ora     #SDC_RD
                 sta     SDC_ST
                 bsr     sdc_wait        ; (0.717) 20 us before any register
-                bsr     sdc_ready
+                lbsr    sdc_ready
                 bcs     sr_fail
                 ldb     #128            ; the sector, two bytes at a time
                 pshs    b
@@ -291,7 +292,7 @@ sr_end          lbsr    sdc_idle        ; done, and well?
                 rts
 sr_fail         bsr     sdc_off
                 dec     sdc_try,pcr     ; an error: once more
-                bne     sr_again
+                lbne    sr_again
                 ldx     #DAT_CHKSUM_ERR
                 bra     sr_x
 sr_nd           bsr     sdc_off         ; no SDC answered
