@@ -91,7 +91,23 @@ Swap partitions are not drives: SwapScan will list them beside swap files
 
 `tools/mkpart.py OUT.vhd --part tiger:4096:WORK --part swap:1024 --part tiger:2048:GAMES`
 builds an image (sizes in K); `tools/mkpart.py --list IMAGE` reads a table
-back. On the Color Computer itself, the Partitions tool comes next: a
-GParted-style view of each drive (a bar of its partitions and free space),
-New, Delete, Resize/Move, Rename and Change type, and a list of pending
-operations that touches the disk only on Apply.
+back.
+
+## The Partitions tool (0.750)
+
+disk > utilities > Partitions (apps/parted.asm, an application kept in
+System), in the style of GParted and KDE Partition Manager:
+
+- **Stage 1, the view (0.750):** the drive (< > or the left and right keys
+  go through the drives that can hold a table), the disk's ID, the disk
+  drawn as one bar to scale (TIGER black, NitrOS-9 grey, RS-DOS lines, swap
+  diamonds, free space white), and the list: each partition's name, type,
+  size and the drive using it, with the free space between. The selected
+  one (a click, or the up and down keys) shows its start and its ID below.
+  A disk without a table says so. Close, the close box or BREAK leaves.
+- **Stage 2:** New, Delete, Rename and Change type, into a list of pending
+  operations that touches the disk only on Apply (Undo takes the last back);
+  a new TIGER partition gets an empty volume.
+- **Stage 3:** Resize (into free space; a volume shrinks only by its free
+  space at the end, the files in the way named) and Move (its sectors
+  copied, with progress); the system volume cannot be deleted.

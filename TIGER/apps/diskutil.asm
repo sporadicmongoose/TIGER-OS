@@ -46,7 +46,7 @@ da_start        clr     daReply
                 jsr     DoDlgBox
                 lda     <r0L            ; an icon: its tool's name
                 suba    #DU_RENAME
-                cmpa    #5
+                cmpa    #6
                 bhs     du_x
                 leax    du_kind,pcr
                 ldb     a,x
@@ -71,6 +71,7 @@ DU_COPY         equ     $22             ;   order of du_names
 DU_VERIFY       equ     $23
 DU_FORMAT       equ     $24
 DU_RSDOS        equ     $25             ; (0.678) RS-DOS Disk
+DU_PARTS        equ     $26             ; (0.750) Partitions
 du_go1          lda     #DU_RENAME
                 bra     du_ret
 du_go2          lda     #DU_COPY
@@ -80,6 +81,8 @@ du_go3          lda     #DU_VERIFY
 du_go4          lda     #DU_FORMAT
                 bra     du_ret
 du_go5          lda     #DU_RSDOS
+                bra     du_ret
+du_go6          lda     #DU_PARTS
 du_ret          sta     sysDBData
                 jmp     RstrFrmDialogue
 du_names        fcn     "Rename Disk"
@@ -87,9 +90,10 @@ du_names        fcn     "Rename Disk"
                 fcn     "Verify Disk"
                 fcn     "Format"
                 fcn     "RS-DOS Disk"
-du_kind         fcb     1,2,1,2,1       ; accessory, application
+                fcn     "Partitions"    ; (0.750)
+du_kind         fcb     1,2,1,2,1,2     ; accessory, application
 
-DB_B            equ     112             ; the box's bottom
+DB_B            equ     140             ; the box's bottom (0.750: two rows)
 dlg_du          fcb     1               ; shadow; the box (a row of four)
                 fcb     24,DB_B
                 fdb     16,239          ; (0.678: five)
@@ -117,9 +121,13 @@ dlg_du          fcb     1               ; shadow; the box (a row of four)
                 fdb     du_ic5
                 fcb     DBTXTSTR,171,48
                 fdb     s_rsdos
-                fcb     DBTXTSTR,8,66
+                fcb     DBUSRICON,2,54  ; (0.750) the second row
+                fdb     du_ic6
+                fcb     DBTXTSTR,4,84
+                fdb     s_parts
+                fcb     DBTXTSTR,8,102
                 fdb     s_drv
-                fcb     DBTXTSTR,108,66
+                fcb     DBTXTSTR,108,102
                 fdb     s_drvl
                 fcb     0
 du_ic1          fdb     dt_ic_durename
@@ -137,6 +145,9 @@ du_ic4          fdb     dt_ic_duformat
 du_ic5          fdb     dt_ic_dursdos
                 fcb     0,0,3,21
                 fdb     du_go5
+du_ic6          fdb     dt_ic_duparts
+                fcb     0,0,3,21
+                fdb     du_go6
 s_du_title      fcn     "Disk Utilities"
 du_draw         ldd     #DB_B*256+24
                 std     ui_rec+UR_B,pcr
@@ -161,6 +172,7 @@ s_copy          fcn     "Copy"
 s_verify        fcn     "Verify"
 s_format        fcn     "Format"
 s_rsdos         fcn     "RS-DOS"
+s_parts         fcn     "Partitions"
 s_drv           zmb     28              ; (0.740: built, sn_msg)
 s_drv0          fcn     "For the disk in "
 s_drvl          fcb     0               ; (the second line: none now)

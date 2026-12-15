@@ -672,7 +672,18 @@ c.rect(14, 6, 23, 19)
 for _y in (9, 12, 15):
     c.h(16, 21, _y)
 ICONS["dursdos"] = c.rows()
-DU_ICONS = ["durename", "ducopy", "duverify", "duformat", "dursdos"]
+c = C()                                 # (0.750) Partitions: a hard drive
+c.rect(1, 3, 22, 10)                    #   (its box and light) and a bar
+c.fill(18, 6, 20, 7)                    #   cut in three below it, as the
+c.rect(1, 13, 22, 19)                   #   tool shows a disk
+c.fill(2, 14, 9, 18)
+c.v(10, 13, 19)
+c.v(16, 13, 19)
+for _x in range(17, 22, 2):
+    for _y in range(14, 19, 2):
+        c.px(_x, _y)
+ICONS["duparts"] = c.rows()
+DU_ICONS = ["durename", "ducopy", "duverify", "duformat", "dursdos", "duparts"]
 
 
 def emit(name, rows):
