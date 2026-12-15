@@ -160,17 +160,26 @@ th_file         fcn     "TIGER Theme"
 ; it; the Kernal's m_read then calls it each frame instead of reading the
 ; joystick's zones. Only for those who chose it: no page, no Kernal room.
 ;----------------------------------------------------------------------
-hr_load         lda     inpCfg+13
-                bita    #2
+hr_load         leax    hr_code,pcr     ; (2026-12-15) bit 2: a mouse that
+                ldb     #hr_end-hr_code ;   reports a position (am_code below)
+                lda     inpCfg+13
+                bita    #4
+                beq     hrl_h
+                leax    am_code,pcr
+                ldb     #am_end-am_code
+                bra     hrl_p
+hrl_h           bita    #2
                 beq     hrl_x
+hrl_p           pshs    b,x
                 ldb     #1
                 jsr     mm_newtop
+                puls    b,x
                 bcs     hrl_x
                 lda     mm_start
+                pshs    b
                 clrb
                 tfr     d,y
-                leax    hr_code,pcr
-                ldb     #hr_end-hr_code
+                puls    b
 hrl_c           lda     ,x+
                 sta     ,y+
                 decb
@@ -278,6 +287,93 @@ hr_x            rts
 hr_ax           fcb     0
 hr_dly          fcb     1,6             ; the wait's rounds: CoCo 2, CoCo 3
 hr_end          equ     *
+
+; am_code (2026-12-15): a mouse that reports where it is through the
+; joystick port, the stick's position the pointer's: Tandy's Color Mouse,
+; and the TTGO VGA32 board, whose PS/2 mouse moves its emulated right
+; stick and leaves it there. "Push to move" sent the pointer on while the
+; mouse stayed off centre. Each axis read to the DAC's 6 bits each frame
+; (the ROM's JOYIN does the same): 64 places, x 4 pixels across and 3
+; down. Run from the frame interrupt, as hr_code.
+am_code         pshs    cc
+                orcc    #CC_I|CC_F      ; (the DAC is the sound's too)
+                lda     PIA0_CA         ; the mux and DAC kept
+                ldb     PIA0_CB
+                pshs    d
+                lda     PIA1_DA
+                pshs    a
+                ldb     PIA0_CB         ; CB2: the port (0 right, 1 left)
+                andb    #$F7
+                lda     joyPort
+                lsra
+                bcc     am_1
+                orb     #8
+am_1            stb     PIA0_CB
+                ldb     PIA0_CA         ; CA2 low: X
+                andb    #$F7
+                stb     PIA0_CA
+                bsr     am_rd
+                sta     am_x,pcr
+                ldb     PIA0_CA         ; CA2 high: Y
+                orb     #8
+                stb     PIA0_CA
+                bsr     am_rd
+                ldb     #192            ; 0-252 -> 0-189
+                mul
+                pshs    a
+                lda     1,s             ; the DAC and mux back
+                sta     PIA1_DA
+                ldd     2,s
+                sta     PIA0_CA
+                stb     PIA0_CB
+                puls    a
+                leas    3,s
+                puls    cc
+                tsta                    ; (1 at least, as the Kernal keeps it)
+                bne     am_2
+                inca
+am_2            cmpa    <mouseYPos
+                beq     am_3
+                sta     <mouseYPos
+                ldb     #1
+                stb     <HR_MOVED
+am_3            ldb     am_x,pcr        ; X: 0-252 as pixels, 2 in
+                addb    #2
+                clra
+                cmpd    <mouseXPos
+                beq     am_x0
+                std     <mouseXPos
+                lda     #1
+                sta     <HR_MOVED
+am_x0           rts
+; am_rd: the selected axis -> A = its place in the DAC's bits 7-2
+am_rd           clr     am_r,pcr
+                lda     #$80
+                sta     am_b,pcr
+am_l            lda     am_r,pcr        ; the result so far and this bit
+                ora     am_b,pcr
+                ldb     PIA1_DA         ; (bits 1-0: the printer's, kept)
+                andb    #3
+                pshs    b
+                ora     ,s+
+                sta     PIA1_DA
+                nop
+                nop
+                ldb     PIA0_DA         ; the stick at or above it: kept
+                bpl     am_n
+                lda     am_r,pcr
+                ora     am_b,pcr
+                sta     am_r,pcr
+am_n            lsr     am_b,pcr        ; (6 bits: $80 down to $04;
+                lda     am_b,pcr        ;   bits 1-0 are the printer's)
+                cmpa    #4
+                bhs     am_l
+                lda     am_r,pcr
+                rts
+am_x            fcb     0
+am_r            fcb     0
+am_b            fcb     0
+am_end          equ     *
 th_own          includebin "theme.bin"  ; (tools/mktheme.py: 256 bytes, the
                                         ;   rest after the scripts zero)
 

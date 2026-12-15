@@ -38,7 +38,8 @@ REL := $(BUILD)/release/tiger-0$(VER)
 release: $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdlaunch.dsk $(BUILD)/tigerfnlaunch.dsk $(BUILD)/tigerbklaunch.dsk \
 		$(BUILD)/tigerhd.vhd $(BUILD)/tigersdclaunch.dsk $(BUILD)/tigersdc2.dsk \
 		$(BUILD)/tigermsdlaunch.dsk $(BUILD)/tigermoohsd.img $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk \
-		$(BUILD)/tiger360.dsk $(BUILD)/apps360.dsk svcheck
+		$(BUILD)/tiger360.dsk $(BUILD)/apps360.dsk $(BUILD)/ttgo360.dsk $(BUILD)/ttgo720.dsk \
+		$(BUILD)/ttgohd.vhd $(BUILD)/ttgovhdlaunch.dsk svcheck
 	# (2026-11-17: no floppy-only disks any more; the release is the
 	# 156K launch disks and the hard drive images. The floppies are still made
 	# by name for tests: tiger.dsk, tiger360.dsk, tiger156.dsk, tigertest.dsk ...)
@@ -69,8 +70,16 @@ release: $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdlaunch.dsk $(BUILD)/tigerfnla
 		$(BUILD)/tiger360.dsk OS360.DSK "360K TIGER OS disk (drive A; boots; 40 tracks, two sides)" \
 		$(BUILD)/apps360.dsk APPS360.DSK "360K Applications disk (drive B)" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
+	# (2026-12-15) the TTGO VGA32 board's set: the pointer a mouse
+	$(PYTHON) tools/mkrelzip.py $(REL)-ttgo.zip 0.$(VER) \
+		$(BUILD)/ttgo360.dsk OS360.DSK "360K TIGER OS disk (boots; the pointer set to the board's PS/2 mouse)" \
+		$(BUILD)/ttgo720.dsk TIGEROS.DSK "720K TIGER OS disk (boots; the pointer set to the board's PS/2 mouse)" \
+		$(BUILD)/ttgovhdlaunch.dsk LNCHVHD.DSK "156K launch disk: the board's virtual hard disk, TIGERHD.VHD" \
+		$(BUILD)/ttgohd.vhd TIGERHD.VHD "15MB hard drive image for the board's virtual hard disk" \
+		$(BUILD)/apps360.dsk APPS360.DSK "360K Applications disk (drive B)" \
+		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	mkdir -p ../releases/0.$(VER)
-	cp $(REL)-hdd.zip $(REL)-720k.zip $(REL)-360k.zip ../releases/0.$(VER)/
+	cp $(REL)-hdd.zip $(REL)-720k.zip $(REL)-360k.zip $(REL)-ttgo.zip ../releases/0.$(VER)/
 	# (2026-12-15) each release folder's WHATSNEW.md, made from
 	# docs/release-notes/whatsnew.md (its entry for this version written first)
 	$(PYTHON) tools/relnotes.py
@@ -272,6 +281,24 @@ $(BUILD)/tigerlaunch.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/drivers
 $(BUILD)/tigervhdlaunch.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/drivers.mod $(BUILD)/iomgr.mod $(BUILD)/sched.mod $(BUILD)/vhddrv.mod tools/mkdsk.py tools/mkrbf.py $(BUILD)/bootl.bin $(BUILD)/bootdgn.bin $(BUILD)/kernaldg.img
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py $(THREEWAY) --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" \
 		--runtime --drives 3,0x01,0x73,0 --util "Drivers=$(BUILD)/drivers.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "Scheduler=$(BUILD)/sched.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" $@
+
+# (2026-12-15) the TTGO VGA32 board (an ESP32 Color Computer on VGA): the
+# same disks with TIGER Prefs' pointer the "Right mouse" (its PS/2 mouse
+# moves the emulated right stick and leaves it there: apps/startup.asm
+# am_code); the board has no joystick port
+$(BUILD)/ttgo360.dsk: $(BUILD)/tiger360.dsk
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x06,0x06,0 \
+		--swap 24 --notes 16 --fonts California,University --mouse $(DSKFILES) $@
+$(BUILD)/ttgo720.dsk: $(BUILD)/tigeros.dsk
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x0F,0,0 --notes 64 \
+		--mouse $(DSKFILES) $@
+$(BUILD)/ttgohd.vhd: $(BUILD)/tigerhd.vhd
+	$(PYTHON) tools/mkhdd.py --system $(BUILD)/tiger.dsk --drives 1,0,0,0 --mouse $(SDCBOOT) $@
+$(BUILD)/ttgovhdlaunch.dsk: $(BUILD)/tigervhdlaunch.dsk
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py $(THREEWAY) --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" \
+		--runtime --drives 3,0x01,0x73,0 --mouse --util "Drivers=$(BUILD)/drivers.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "Scheduler=$(BUILD)/sched.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" $@
 
 # (0.616) the CoCo SDC (2026-11-14): a launch disk for the SD
 # card's drive 0 (booted and read as a floppy, the SDC's own side), drive C

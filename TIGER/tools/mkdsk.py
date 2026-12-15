@@ -305,7 +305,7 @@ def boot_track(boot, kernal=None, load=0x9800, entry=None, drv=None):
 
 
 def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
-          apps=(), sides=1, swap_k=0, autostart=None, runtime=False, drives=None,
+          apps=(), sides=1, swap_k=0, autostart=None, runtime=False, drives=None, mouse=False,
           notes=16, gwdoc=False, fonts=None, files=(), threeway=None, bootdrv=None,
           dbootdrv=None):
     if boot is None:
@@ -391,6 +391,11 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             for i, v in enumerate(drives[1:4]):
                 prefs[4 + i] = v
             prefs = bytes(prefs)
+        if mouse:                       # (2026-12-15) --mouse: the Input
+            prefs = bytearray(prefs)    #   settings (8-23) at the Kernal's
+            prefs[8:24] = bytes([27, 28, 29, 30, 31, 2, 2, 2, 2, 30, 0, 0, 0,
+                                 4, 2, ord("J")])   # defaults, the port "Right
+            prefs = bytes(prefs)        #   mouse" (the TTGO VGA32 board)
         if os.environ.get("TPREFS_WP"):  # (0.661, testing) a wallpaper set
             prefs = bytearray(prefs)
             prefs[29] = int(os.environ["TPREFS_WP"])
@@ -487,7 +492,12 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             if bd and all(nm != bd[0] for nm, f in system):   # their own
                 system.append((bd[0], bytes(bd[1])))
         drvs = ("Video", "Disk Cache", "VM Manager", "Drivers", "DriveWire", "Becker", "IDE", "Virtual HD",
-                "SDC", "MOOH SD", "Swap Windows", "Start-up", "Floppy Format", "I/O Manager", "Scheduler") + BOOT_DRIVERS   # (0.675: the Kernal's parts
+                "SDC", "MOOH SD", "Swap Windows", "Floppy Format", "I/O Manager", "Scheduler") + BOOT_DRIVERS   # (0.675: the Kernal's parts
+        # (2026-12-15) Start-up in System itself, not System/Drivers: on a
+        # launch disk's hard drive the search path is not yet built when the
+        # Kernal looks for it (a 64K machine: no room for File Tools), and
+        # without the path only System is searched: Start-up was skipped
+        # (no theme, no pointer reader, no registry)
         # it reads at start-up: its drivers and modules, 2026-11-21)
         sub = {"Fonts": [], "Libraries": [], "Drivers": []}
         rest = []
@@ -578,6 +588,9 @@ def main():
     ap.add_argument("--bootdrv", help="(0.718) NAME=FILE: the boot driver, a file in "
                     "System/Drivers, loaded by the boot loader into the driver area")
     ap.add_argument("--dbootdrv", help="(0.718) NAME=FILE: the Dragon loader's (--threeway)")
+    ap.add_argument("--mouse", action="store_true", help="(2026-12-15) TIGER Prefs' Input "
+                    "settings with the port \"Right mouse\" (a mouse that reports a position: the "
+                    "TTGO VGA32 board)")
     ap.add_argument("out")
     a = ap.parse_args()
     def nf(spec):
@@ -605,6 +618,7 @@ def main():
     img = build(boot, a.tracks, kernal, a.load, entry=a.entry, name=a.name, apps=apps,
                 sides=a.sides, swap_k=a.swap, autostart=a.autostart, runtime=a.runtime,
                 drives=[int(v, 0) for v in a.drives.split(",")] if a.drives else None,
+                mouse=a.mouse,
                 notes=a.notes, gwdoc=a.gwdoc, fonts=a.fonts.split(',') if a.fonts else None,
                 files=[(("\x00SYS:" if sp.split(":", 1)[0].upper() == "SYSTEM" else "")
                         + sp.split(":", 1)[1].split("=", 1)[0], open(sp.split("=", 1)[1], "rb").read())
