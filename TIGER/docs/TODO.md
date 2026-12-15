@@ -44,7 +44,9 @@ Left, in this order:
 - Task Manager, still to add: End task, Run new task, update speed, the Users, History and Start-up pages,
   a disk graph.
 - Floppies are legacy: kept working, no longer a goal for saving memory. Then up to eight volumes known by
-  name (letters A to D a legacy alias), Format for a blank hard drive, and the 2MB universal and RESCUE images.
+  name (2026-12-15: no drive letters at all; `curDrive` and `SetDevice` take a device descriptor's number,
+  open files carry theirs, Settings > Drives a list with Add and Remove, floppies fixed; the programs' audit for
+  four-entry drive arrays and drive numbers 8-11 asked of the applications chat), Format for a blank hard drive, and the 2MB universal and RESCUE images.
 
 ### 3. Fonts and text
 - Duo fonts (pages 0 and 1): TIGER's set (symbols 128 to 159, Latin-1 160 to 255), the system font's page 1
