@@ -27,15 +27,17 @@ Run new task, update speed, the Kernal time option (a darker part of each CPU ba
 System Info (the deskTop's, the applications chat).
 File systems (2026-12-12; design document, "File systems and big drives"): the block layer with
 32-bit sector numbers, 512-byte sectors and partition tables (step 1); one floppy track writer for
-the CoCo and the Dragon (next release); in step 5 ERBF32 beside ERBF24, Format's "Type" choice
-(ERBF24, ERBF32, NitrOS-9, RS-DOS, DragonDOS after checking its layout), then FAT12/16 with VFAT,
+the CoCo and the Dragon (next release); in step 5 TFS beside RBF (2026-12-14: RBF kept standard;
+TFS with 24+8 zones, VLIR-style typed records, the Trash bit, file kinds, ext4-style permissions;
+design document, "Two file systems"), Format's "Type" choice (TFS, RBF, NitrOS-9, RS-DOS, DragonDOS
+after checking its layout), then FAT12/16 with VFAT,
 FAT32, exFAT; ext2/ext4 and NTFS reading only, if at all.
 Fonts (2026-12-12; design document, "Character set and font pages"), with the font loader (step 6):
 duo fonts (pages 0 and 1), TIGER's set (symbols 128-159, Latin-1 160-255) with the system font's page 1
 drawn to match it; the Tandy 1000 font as a selectable PC (CP437) duo font; UTF-8 text calls with a
 fallback font; mkbsw.py and geosfonts.py for the new format.
 Pages from two fonts mixed by a TIGER call; an emoji symbol font (a code-point map, one colour).
-ERBF (2026-12-12): when ERBF32 is done, its specification (and ERBF24's) goes to the documentation as an
+TFS (2026-12-14): when TFS is done, its specification goes to the documentation as an
 open specification, free for anyone to implement (a NitrOS-9 driver, tools on a PC).
 
 **Next, the order (2026-11-28):** (1) (0.705: DONE) the registry finished (the panels save into it

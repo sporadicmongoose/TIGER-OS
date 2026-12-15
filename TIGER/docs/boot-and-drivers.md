@@ -677,8 +677,9 @@ Can the 6809 handle 32-bit pseudo-registers the way the 6502 handles GEOS's 16-b
   and dates, large integers (TigerBASIC, spreadsheet-style programs).
 - **Already used:** the virtual-memory registers v0 and v1 ($74-$7B) are 4-byte cells (a handle and a 24-bit
   position), big-endian as the 6809 is.
-- **Limits:** the direct page is shared with GEOS's registers and Color BASIC's variables: room for a handful of
-  32-bit registers, not dozens. A program may point DP at its own page (the 6502 cannot), restoring the system's
+- **Limits:** the direct page is shared with GEOS's registers (r0-r15, a0-a15), v0/v1 and the Kernal's busiest
+  variables; Color BASIC keeps only its 3-byte reset hook there, $71-$73 (2026-12-14: corrected). Room for a
+  handful of 32-bit registers, not dozens. A program may point DP at its own page (the 6502 cannot), restoring the system's
   before calling the Kernal. Values in files shared with C64 GEOS are little-endian there and byte-swapped on the
   way in and out, as 16-bit values already are.
 - **A future math API** in the Kernal: 32-bit add, subtract, multiply, divide, compare and decimal conversion on
