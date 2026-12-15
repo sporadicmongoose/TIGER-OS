@@ -481,6 +481,26 @@ As in OS-9, where the kernel orchestrates and managers (IOMan, RBF, SCF) do the 
 - **Swap is split between the two (2026-10-31):** the memory manager owns swap and scratch memory - what goes out to disk, what comes back, which 8K blocks are where, the swap partition and swap files as memory. The storage manager provides the space: it reserves the partition, grows or shrinks swap files as the disk allows, and does the reads and writes. The memory manager asks; the storage manager gives leeway as space permits (on a floppy, a swap file can grow while there is room and shrink when files need it back).
 - **Order of moving out (2026-10-31):** the memory manager leaves the Kernal first, then the others one at a time, as the deskTop was moved.
 
+**Laid out as OS-9's (2026-12-14).** The Kernal and managers follow OS-9's rings, top to bottom: programs (the deskTop as the shell, the tools as OS-9's commands, the applications); the jump tables (GEOS programs call fixed addresses, where OS-9 programs use SWI2); the Kernal (interrupts, the module directory, MainLoop and the scheduler, the memory manager: OS-9's kernel); the managers; the drivers; the hardware.
+
+| OS-9 | TIGER |
+| --- | --- |
+| Kernel (multitasking, memory, linking modules) | The Kernal core (interrupts, modules, MainLoop and the scheduler, the memory manager) |
+| IOMan | The I/O manager: the device table, device and volume names, opening and routing |
+| RBF (disk file manager) | Disk files: RBF and RIBF, then RS-DOS and FAT |
+| SCF (character file manager) | Characters: serial ports, printers, the keyboard and mouse as devices |
+| PipeMan | Pipes (later: the Color Computer 3's tasks and text sessions) |
+| Device drivers and descriptors | Drivers, and the device table's entries (include/devtab.inc) as descriptors |
+| Shell | The deskTop (and TigerSHELL, below) |
+| Commands | Desk accessories, system tools, TigerSHELL's commands |
+| Applications and languages | GEOS applications, TigerWRITE, TigerBASIC |
+
+Two differences, both on purpose: the display and sound managers sit beside the I/O manager, not under the character manager as NitrOS-9's windowing does (TIGER is graphical first, as GEOS is, and the display core stays resident in the fast upper 32K); and the jump tables stay above the Kernal, each entry pointing straight into its manager. The next structural step: the I/O side (the device table, the disk file managers and the block layer, today in disk.asm, files.asm and rbf.asm) out of the Kernal into one resident module, the Kernal keeping only the small sector reader that loads it.
+
+**The shell (2026-12-14).** Which program starts as the shell is a registry setting, the deskTop by default; with accounts, each user's entry has a shell field (as /etc/passwd's): the deskTop, a launcher (large icons, no file management, for a basic machine or a kiosk), TigerSHELL or one program. If the shell named fails to load, TIGER starts TigerSHELL instead, which is also the whole interface of the recovery disk (error numbers shown first there). Shared shell services in a small library, so a replacement shell need not redo them: "open with" by GEOS class and type, recent documents and favourite folders per user, and "run" by name or path (the deskTop's Run box, TigerSHELL, the Task Manager).
+
+**TigerSHELL (2026-12-14), a console shell on the Amiga's model.** As the Amiga Shell beside Workbench: a console window on the deskTop drawn in TIGER's fonts (several at once; a narrow console font gives 42 to 51 columns on a CoCo 2, 80 on a CoCo 3), full screen on the recovery disk, and over serial or DriveWire later; one program in all three. Device and volume names as the deskTop's (`HD0:Work/Letter`, `Work:Letter`); assigns (`SYS:`, `C:` for System/Commands, `HOME:` and `~`); `*` and `?` wildcards, TAB completion, history. Commands are modules in System/Commands, loaded when typed, each declaring an argument template (as AmigaDOS's ReadArgs) so the shell checks arguments and `copy ?` shows the usage; the commonest are built in (cd, dir, copy, delete, rename, type) and `resident` keeps chosen ones in memory. Scripts with parameters, `if`/`else`/`skip`/`quit` on error codes; System/Startup runs before the deskTop (SHIFT skips it). From OS-9: `help 216` gives an error's text; `>`, `<` and `>>` to files and devices; `&` for background tasks through the scheduler; `|` with the pipe manager. With the GUI: `open` opens a document in its program, `run` starts one, a file dragged into the window types its path, and the deskTop has a "New Shell" item (also opening one in a folder). On a CoCo 2 one command runs at a time and long commands work a sector at a time and yield, so the GUI stays responsive; truly parallel shells come with the CoCo 3's preemption. About 3-4K, loaded only while a console is open. Written fresh (geoSHELL, the GEOS shell of the 1990s, and the Amiga Shell as described in their manuals are models, no code taken). It comes after the character devices.
+
 **Layers, bottom to top**
 1. Platform services: interrupt handlers, SAM and PIA setup, timer, Multi-Pak slot routine.
 2. Drivers: video, keyboard, input, disk, clock, beep; later serial, printer and sound.

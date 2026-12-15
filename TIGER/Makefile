@@ -55,19 +55,25 @@ release: $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdlaunch.dsk $(BUILD)/tigerfnla
 		$(BUILD)/tigerbklaunch.dsk LNCHBK.DSK "156K launch disk: Becker port" \
 		$(BUILD)/tigersdclaunch.dsk LNCHSDC.DSK "156K launch disk: CoCo SDC (hard drive image in SDC drive 1)" \
 		$(BUILD)/tigermsdlaunch.dsk LNCHMSD.DSK "156K launch disk: MOOH SD card" \
-		$(BUILD)/tigermoohsd.img MOOHSD.IMG "30MB MOOH SD card image"
+		$(BUILD)/tigermoohsd.img MOOHSD.IMG "30MB MOOH SD card image" \
+		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	# (0.720; 2026-12-12: the images go on GitHub, not Drive) a copy
 	# for the repository's releases/ folder, committed with the release
 	$(PYTHON) tools/mkrelzip.py $(REL)-720k.zip 0.$(VER) \
 		$(BUILD)/tigeros.dsk TIGEROS.DSK "720K TIGER OS disk (drive A; boots)" \
-		$(BUILD)/applications.dsk APPS.DSK "720K Applications disk (drive B)"
+		$(BUILD)/applications.dsk APPS.DSK "720K Applications disk (drive B)" \
+		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	# (0.723) the 360K pair (40 tracks, two sides): smaller floppy systems
 	# and CoCo SDC-type devices; the 156K images are no longer made for it
 	$(PYTHON) tools/mkrelzip.py $(REL)-360k.zip 0.$(VER) \
 		$(BUILD)/tiger360.dsk OS360.DSK "360K TIGER OS disk (drive A; boots; 40 tracks, two sides)" \
-		$(BUILD)/apps360.dsk APPS360.DSK "360K Applications disk (drive B)"
+		$(BUILD)/apps360.dsk APPS360.DSK "360K Applications disk (drive B)" \
+		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	mkdir -p ../releases/0.$(VER)
 	cp $(REL)-hdd.zip $(REL)-720k.zip $(REL)-360k.zip ../releases/0.$(VER)/
+	# (2026-12-15) each release folder's WHATSNEW.md, made from
+	# docs/release-notes/whatsnew.md (its entry for this version written first)
+	$(PYTHON) tools/relnotes.py
 	@ls -1 $(BUILD)/release
 
 # Phase 0 boot test (obsolete): make build/coco2/boottest.dsk
