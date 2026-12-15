@@ -1,0 +1,4 @@
+docs/manual/
+docs/help/
+docs/release-notes/
+docs/intro/
