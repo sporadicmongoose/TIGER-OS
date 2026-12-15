@@ -421,6 +421,9 @@ dvp_l           lda     dv_i,pcr
                 leay    s_kvhd,pcr      ; (0.739) an emulator's virtual disk
                 cmpa    #DRK_VHD
                 beq     dvp_c
+                leay    s_kpsg,pcr      ; (0.746) RAM0
+                cmpa    #DRK_PSG
+                beq     dvp_c
                 leay    s_kunk,pcr
 dvp_c           lbsr    cat
                 lbra    dvp_s
@@ -613,6 +616,7 @@ s_khd           fcn     "hard drive (DriveWire)"
 s_ksdc          fcn     "CoCo SDC image"
 s_kmsd          fcn     "MOOH SD card"
 s_kvhd          fcn     "virtual hard disk"
+s_kpsg          fcn     "CoCoPSG RAM disk"
 s_kunk          fcn     "?"
 s_525           fcn     /5.25" floppy, /
 s_35            fcn     /3.5" floppy, /

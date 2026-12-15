@@ -71,6 +71,7 @@ DVK_HDIMG       equ     4
 DVK_SDC         equ     5
 DVK_MOOH        equ     6
 DVK_VHD         equ     7               ; (0.740) an emulator's virtual hard disk
+DVK_PSG         equ     8               ; (0.746) RAM0, the CoCoPSG's RAM
 
 ; file systems
 FS_NONE         equ     0               ; not known (no disk, or not read)
@@ -84,3 +85,4 @@ DI_FLOPPY35     equ     1
 DI_HARD         equ     2
 DI_SD           equ     3
 DI_NET          equ     4
+DI_RAM          equ     5               ; (0.746) a RAM disk

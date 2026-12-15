@@ -109,14 +109,21 @@ sdd_p           lda     4,x
                 sta     DE_ICON,u
                 ldd     ,x              ; "FD", "HD", "SD", "DW"
                 std     DE_SNAME,u
-                lda     DE_DRV,u        ; the kind's next number
+                leay    DE_SNAME+2,u
+                lda     DE_DRV,u        ; (0.746) the RAM disks: "RAM"
+                cmpa    #DVK_PSG
+                blo     sdd_nm
+                lda     #'M'
+                sta     ,y+
+sdd_nm          lda     DE_DRV,u        ; the kind's next number
                 leax    sd_grp,pcr
                 ldb     a,x
                 leax    sd_cnt,pcr
                 lda     b,x
                 inc     b,x
                 adda    #'0'
-                sta     DE_SNAME+2,u
+                sta     ,y+
+                clr     ,y
                 lda     DE_DRV,u        ; a floppy: its size, as set
                 bne     sdd_x
                 lda     sd_t,pcr
@@ -185,7 +192,10 @@ sd_kinds        fcc     "FD"            ; 0 a floppy
                 fcb     DF_REM,3,DI_SD
                 fcc     "HD"            ; 7 an emulator's virtual hard disk
                 fcb     0,3,DI_HARD     ;   (VCC, MAME; 0.740)
-sd_grp          fcb     0,1,1,2,2,3,3,2  ; each kind's numbering: FD, DW, HD, SD
+                fcc     "RA"            ; 8 RAM0, the CoCoPSG's RAM (0.746:
+                fcb     0,9,DI_RAM      ;   "RAM", sdd_ram; the fastest swap)
+sd_grp          fcb     0,1,1,2,2,3,3,2,4  ; each kind's numbering: FD, DW, HD,
+                                        ;   SD, RAM
 sd_trk          fcb     35,35,40,80     ; driveType's tracks (0: as 35)
 sd_d            fcb     0
 sd_t            fcb     0

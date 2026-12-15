@@ -1,0 +1,259 @@
+Subject: [PATCH 2/2] a CoCoPSG cartridge (its 512K SRAM), -cart cocopsg
+
+The registers at $FF5A/$FF5B (the two 8K bank registers: bit 7 SRAM,
+bits 0-5 the bank) and $FF5D (control: bit 3 write enable), the windows
+at $C000-$DFFF and $E000-$FEFF. The flash reads as erased; the YM2149 is
+not emulated. For TIGER's CoCoPSG RAM disk (drivers/psgram.asm).
+
+Also: on the Color Computer 1 and 2, a write the SAM decodes as the
+cartridge ROM's (S = 3: $C000-$FEFF; a '783 gives it in all-RAM mode too)
+now reaches the cartridge, as CTS* does on the port (a cartridge's RAM or
+flash is written there), without changing the byte on the bus; the other
+cartridges ignore it, as before.
+
+SPDX-FileCopyrightText: 2026 The TIGER contributors
+SPDX-License-Identifier: GPL-3.0-or-later
+---
+diff -ruN a/src/Makefile.am b/src/Makefile.am
+--- a/src/Makefile.am	2026-12-14 23:43:09.801216829 +0000
++++ b/src/Makefile.am	2026-12-14 23:43:09.776430198 +0000
+@@ -141,6 +141,7 @@
+ 	deltados.c \
+ 	dragondos.c \
+ 	cocomax.c \
++	cocopsg.c \
+ 	gmc.c \
+ 	ide.c ide.h \
+ 	idecart.c idecart.h \
+diff -ruN a/src/cocopsg.c b/src/cocopsg.c
+--- a/src/cocopsg.c	1970-01-01 00:00:00.000000000 +0000
++++ b/src/cocopsg.c	2026-12-14 23:53:28.670991290 +0000
+@@ -0,0 +1,176 @@
++/** \file
++ *
++ *  \brief CoCoPSG (memory only): 512K SRAM and 512K flash in 8K banks.
++ *
++ *  \copyright Copyright 2026 The TIGER contributors
++ *
++ *  \licenseblock This file is part of XRoar, a Dragon/Tandy CoCo emulator.
++ *
++ *  XRoar is free software; you can redistribute it and/or modify it under the
++ *  terms of the GNU General Public License as published by the Free Software
++ *  Foundation, either version 3 of the License, or (at your option) any later
++ *  version.
++ *
++ *  See COPYING.GPL for redistribution conditions.
++ *
++ *  \endlicenseblock
++ *
++ *  The registers, in the cartridge's I/O area ($FF40-$FF5F):
++ *    $FF5A  bank register 0: $C000-$DFFF   bit 7 SRAM (else flash),
++ *    $FF5B  bank register 1: $E000-$FEFF   bits 0-5 the 8K bank (0-63)
++ *    $FF5D  control (write only): bit 3 write enable (SRAM, flash)
++ *    $FF5E  YM2149 register select (not emulated)
++ *    $FF5F  YM2149 data (not emulated: reads 0)
++ *  The flash reads as erased ($FF) unless a ROM image is given; it is not
++ *  programmable here. The SRAM keeps its contents over a reset.
++ */
++
++#include "top-config.h"
++
++#include <assert.h>
++#include <stdint.h>
++#include <stdlib.h>
++#include <string.h>
++
++#include "array.h"
++
++#include "cart.h"
++#include "part.h"
++#include "rombank.h"
++#include "serialise.h"
++
++#define PSG_SIZE (0x80000)
++
++struct cocopsg {
++	struct cart cart;
++	uint8_t *sram;
++	uint8_t bank0;
++	uint8_t bank1;
++	uint8_t control;
++};
++
++static const struct ser_struct ser_struct_cocopsg[] = {
++	SER_ID_STRUCT_NEST(1, &cart_ser_struct_data),
++	SER_ID_STRUCT_ELEM(2, struct cocopsg, bank0),
++	SER_ID_STRUCT_ELEM(4, struct cocopsg, bank1),
++	SER_ID_STRUCT_ELEM(3, struct cocopsg, control),
++};
++
++static const struct ser_struct_data cocopsg_ser_struct_data = {
++	.elems = ser_struct_cocopsg,
++	.num_elems = ARRAY_N_ELEMENTS(ser_struct_cocopsg),
++};
++
++static uint8_t cocopsg_read(struct cart *c, uint16_t A, bool P2, bool R2, uint8_t D);
++static uint8_t cocopsg_write(struct cart *c, uint16_t A, bool P2, bool R2, uint8_t D);
++static void cocopsg_reset(struct cart *c, bool hard);
++
++static struct part *cocopsg_allocate(void);
++static void cocopsg_initialise(struct part *p, void *options);
++static bool cocopsg_finish(struct part *p);
++static void cocopsg_free(struct part *p);
++
++static const struct partdb_entry_funcs cocopsg_funcs = {
++	.allocate = cocopsg_allocate,
++	.initialise = cocopsg_initialise,
++	.finish = cocopsg_finish,
++	.free = cocopsg_free,
++
++	.ser_struct_data = &cocopsg_ser_struct_data,
++
++	.is_a = dragon_cart_is_a,
++};
++
++const struct cart_partdb_entry cocopsg_part = { .partdb_entry = { .name = "cocopsg", .description = "CoCoPSG (512K SRAM and flash)", .funcs = &cocopsg_funcs } };
++
++static struct part *cocopsg_allocate(void) {
++	struct cocopsg *n = part_new(sizeof(*n));
++	struct cart *c = &n->cart;
++	struct part *p = &c->part;
++
++	*n = (struct cocopsg){0};
++
++	cart_rom_init(c);
++
++	c->read = cocopsg_read;
++	c->write = cocopsg_write;
++	c->reset = cocopsg_reset;
++
++	return p;
++}
++
++static void cocopsg_initialise(struct part *p, void *options) {
++	cart_rom_initialise(p, options);
++}
++
++static bool cocopsg_finish(struct part *p) {
++	struct cocopsg *n = (struct cocopsg *)p;
++	if (!cart_rom_finish(p))
++		return 0;
++	n->sram = xmalloc(PSG_SIZE);
++	memset(n->sram, 0, PSG_SIZE);
++	return 1;
++}
++
++static void cocopsg_free(struct part *p) {
++	struct cocopsg *n = (struct cocopsg *)p;
++	free(n->sram);
++	cart_rom_free(p);
++}
++
++static void cocopsg_reset(struct cart *c, bool hard) {
++	struct cocopsg *n = (struct cocopsg *)c;
++	cart_rom_reset(c, hard);
++	n->bank0 = n->bank1 = 0;
++	n->control = 0;
++	c->EXTMEM = 0;
++}
++
++static uint32_t cocopsg_addr(struct cocopsg *n, uint16_t A) {
++	uint8_t b = (A & 0x2000) ? n->bank1 : n->bank0;
++	return ((uint32_t)(b & 0x3f) << 13) | (A & 0x1fff);
++}
++
++static uint8_t cocopsg_read(struct cart *c, uint16_t A, bool P2, bool R2, uint8_t D) {
++	struct cocopsg *n = (struct cocopsg *)c;
++	if (R2) {
++		uint8_t b = (A & 0x2000) ? n->bank1 : n->bank0;
++		uint32_t a = cocopsg_addr(n, A);
++		if (b & 0x80) {
++			return n->sram[a];
++		}
++		D = 0xff;
++		if (c->ROM)
++			rombank_d8(c->ROM, a, &D);
++		return D;
++	}
++	if (P2) {
++		switch (A & 0x1f) {
++		case 0x1a: return n->bank0;
++		case 0x1b: return n->bank1;
++		case 0x1f: return 0;
++		default: break;
++		}
++	}
++	return D;
++}
++
++static uint8_t cocopsg_write(struct cart *c, uint16_t A, bool P2, bool R2, uint8_t D) {
++	struct cocopsg *n = (struct cocopsg *)c;
++	if (R2) {
++		uint8_t b = (A & 0x2000) ? n->bank1 : n->bank0;
++		if ((b & 0x80) && (n->control & 0x08)) {
++			n->sram[cocopsg_addr(n, A)] = D;
++		}
++		return D;
++	}
++	if (P2) {
++		switch (A & 0x1f) {
++		case 0x1a: n->bank0 = D; break;
++		case 0x1b: n->bank1 = D; break;
++		case 0x1d: n->control = D; break;
++		default: break;
++		}
++	}
++	return D;
++}
+diff -ruN a/src/dragon/dragon.c b/src/dragon/dragon.c
+--- a/src/dragon/dragon.c	2026-12-14 23:53:28.663972638 +0000
++++ b/src/dragon/dragon.c	2026-12-14 23:54:19.555975663 +0000
+@@ -1368,6 +1368,15 @@
+ }
+ 
+ static void write_byte(struct dragon *md, unsigned A) {
++	// (TIGER patch) a write the SAM decodes as the cartridge ROM's (S = 3:
++	// $C000-$FEFF, in either map type on a '783) reaches the cartridge, as
++	// CTS* is asserted on the port: a cartridge's RAM (the CoCoPSG's) or its
++	// flash can be written there. The byte on the bus is left as it is.
++	if (md->SAM->S == 3 && !md->unexpanded_dragon32) {
++		if (md->cart)
++			(void)md->cart->write(md->cart, A & 0x3fff, 0, 1, md->CPU->D);
++		return;
++	}
+ 	if ((md->SAM->S & 4) || md->unexpanded_dragon32) {
+ 		switch (md->SAM->S) {
+ 		case 1:
+diff -ruN a/src/part.c b/src/part.c
+--- a/src/part.c	2026-12-14 23:43:09.801278432 +0000
++++ b/src/part.c	2026-12-14 23:43:09.778405020 +0000
+@@ -63,6 +63,7 @@
+ extern const struct cart_partdb_entry mpi_part;
+ extern const struct cart_partdb_entry nx32_part;
+ extern const struct cart_partdb_entry orch90_part;
++extern const struct cart_partdb_entry cocopsg_part;
+ extern const struct cart_partdb_entry race_part;
+ extern const struct cart_partdb_entry rsdos_part;
+ extern const struct cart_partdb_entry xpad_part;
+@@ -121,6 +122,7 @@
+ 	(const struct partdb_entry *)&dragondos_part,
+ 	(const struct partdb_entry *)&gmc_part,
+ 	(const struct partdb_entry *)&orch90_part,
++	(const struct partdb_entry *)&cocopsg_part,
+ 	(const struct partdb_entry *)&rsdos_part,
+ 	(const struct partdb_entry *)&xpad_part,
+ 	(const struct partdb_entry *)&idecart_part,
+diff -ruN a/src/xroar.c b/src/xroar.c
+--- a/src/xroar.c	2026-12-14 23:43:09.801648614 +0000
++++ b/src/xroar.c	2026-12-14 23:43:09.780400019 +0000
+@@ -864,6 +864,10 @@
+ 	"cart-desc 'NX32 memory cartridge'",
+ 	"cart-type nx32",
+ #endif
++	// CoCoPSG (its memory)
++	"cart cocopsg",
++	"cart-desc 'CoCoPSG (512K SRAM)'",
++	"cart-type cocopsg",
+ 	// MOOH memory cartridge
+ 	"cart mooh",
+ 	"cart-desc 'MOOH memory cartridge'",

@@ -34,8 +34,10 @@
 MD_H            equ     0               ; (kernal/modstub.asm's descriptor)
 MD_NAME         equ     2
 MD_VEC          equ     4
-KINDS           equ     7               ; (4: no file, its slot unused; 7: 0.738)
+KINDS           equ     8               ; (4: no file, its slot unused; 7: 0.738;
+                                        ;   8: 0.746, PSG RAM)
 SWW_PG          equ     6               ; (0.674) Swap Windows' pages
+DR_PSG          equ     3               ; (0.746) PSG RAM's pages
 DR_TOP          equ     3               ; pages kept at the pool's top for a
                                         ;   driver (DriveWire 3, Becker 2, IDE 3)
 
@@ -93,12 +95,16 @@ drm_k2          pshs    a               ;   drive's system broke): DR_TOP
                 bra     drm_k4
 drm_k3          lda     dr_t,pcr
                 adda    #DR_TOP
-                sta     dr_t,pcr
+                cmpb    #DRK_PSG        ; (0.746) PSG RAM: 5 (its empty
+                bne     drm_k5          ;   volume with it)
+                adda    #DR_PSG-DR_TOP
+drm_k5          sta     dr_t,pcr
 drm_k4          addb    #DRK_DW
                 cmpb    #DRK_HD         ; (no file for kind 4)
                 beq     drm_k4
-                cmpb    #DRK_VHD        ; (0.666: to the MOOH's SD card;
-                bls     drm_k           ;   0.738: the virtual hard disk)
+                cmpb    #DRK_PSG        ; (0.666: to the MOOH's SD card;
+                bls     drm_k           ;   0.738: the virtual hard disk;
+                                        ;   0.746: the CoCoPSG's RAM disk)
                 lda     dr_t,pcr        ; (0.674) and Swap Windows' pages, if
                 ldb     mmuKind         ;   it may be wanted (dr_swin: not on
                 bne     drm_kd          ;   a MOOH or CoCo 3, 0.680)
@@ -501,11 +507,11 @@ dra_l           ldb     dr_d,pcr
                 ldx     #driveType
                 lda     b,x
                 anda    #DRV_KIND
-                beq     dra_b
+                lbeq    dra_b
                 cmpa    #DRK_HD         ; (0.560) a hard drive image on the
                 bne     dra_k           ;   boot driver (DriveWire): the hard
                 lda     swOnly          ;   drive, if none came first
-                bpl     dra_b
+                lbpl    dra_b
                 ldb     dr_d,pcr
                 stb     swOnly
                 bra     dra_b
@@ -533,6 +539,13 @@ dra_k           lsra                    ; the kind (1-3): its descriptor
 dra_set         ldy     dr_dp,pcr
                 ldd     MD_VEC,y
                 bsr     dra_put
+                leax    dr_desc+6*7,pcr ; (0.746) RAM0: the swap drive, before
+                cmpx    dr_dp,pcr       ;   any hard drive (RAM is fastest)
+                bne     dra_hd
+                lda     dr_d,pcr
+                sta     swOnly
+                bra     dra_n
+dra_hd
                 leax    dr_desc+6*2,pcr ; a hard drive (IDE, or 0.616 an SDC
                 cmpx    dr_dp,pcr       ;   image), the first
                 beq     dra_h
@@ -576,6 +589,7 @@ dr_names        fcn     "DriveWire"
                 fcn     "SDC"
                 fcn     "MOOH SD"       ; (0.666)
                 fcn     "Virtual HD"    ; (0.738)
+                fcn     "PSG RAM"       ; (0.746) RAM0
 dr_d            fcb     0
 ;----------------------------------------------------------------------
 ; dr_6309 (Kernal 0.972; 2026-11-18: 6309 support, stage 1): a

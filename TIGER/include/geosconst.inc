@@ -46,7 +46,9 @@ DRV_TRACKS      equ     %00000011
 DRV_DS          equ     %00000100       ; double sided
 DRV_35IN        equ     %00001000       ; a 3 1/2" drive (else 5 1/4")
 DRV_SS35        equ     DRV_T35         ; the default
-DRV_KIND        equ     %01110000       ; (0.544) its driver: 0 the boot disk's,
+DRV_KIND        equ     %11110000       ; (0.544) its driver: 0 the boot disk's,
+                                        ;   (0.746: bit 7 too, as GEOS marks
+                                        ;   a RAM drive: kinds 8-15 RAM disks)
 DRK_DW          equ     %00010000       ;   1 DriveWire (the bit banger),
 DRK_BK          equ     %00100000       ;   2 DriveWire (the Becker port),
 DRK_IDE         equ     %00110000       ;   3 an IDE hard drive
@@ -61,6 +63,8 @@ DRK_MSD         equ     %01100000       ;   (0.666) 6 the MOOH's SD card
 DRK_VHD         equ     %01110000       ;   (0.738) 7 an emulator's virtual
                                         ;   hard disk (VCC, MAME: $FF80-$FF85;
                                         ;   drivers/vhd.asm)
+DRK_PSG         equ     %10000000       ;   (0.746) 8 RAM0, the CoCoPSG's
+                                        ;   512K RAM (drivers/psgram.asm)
 ; A double-sided drive's side select is DSKREG bit 6, the same line as
 ; drive 3's select: with any double-sided drive, 3 drives at most.
 TAB             equ     9

@@ -300,6 +300,9 @@ or_text         anda    #DRV_KIND
                 leax    s_kvhd,pcr      ; (0.738) an emulator's virtual disk
                 cmpa    #DRK_VHD
                 beq     ort_t
+                leax    s_kpsg,pcr      ; (0.746) RAM0, the CoCoPSG's RAM
+                cmpa    #DRK_PSG
+                beq     ort_t
                 leax    s_kide,pcr
 ort_t           lda     b_y0,pcr
                 adda    #8
@@ -468,8 +471,9 @@ sk_ch           leax    o_t,pcr
                 cmpa    #DRK_HD         ; (0.616: past IDE, the CoCo SDC;
                 bne     sk_k            ;   the hard drive image served by
                 adda    #$10            ;   DriveWire is the launch disk's)
-sk_k            cmpa    #DRK_VHD        ; (0.666: then the MOOH's SD card;
-                                        ;   0.738: the virtual hard disk)
+sk_k            cmpa    #DRK_PSG        ; (0.666: then the MOOH's SD card;
+                                        ;   0.738: the virtual hard disk;
+                                        ;   0.746: the CoCoPSG's RAM disk)
                 bls     sk_s
                 incb                    ; past it: none, if the last one;
                 cmpb    o_n,pcr         ;   else DriveWire again
@@ -721,6 +725,7 @@ s_kide          fcn     "Hard drive (IDE)"
 s_ksdc          fcn     "CoCo SDC image"
 s_kmsd          fcn     "MOOH SD card"
 s_kvhd          fcn     "Virtual hard disk"
+s_kpsg          fcn     "CoCoPSG RAM disk"
 s_khd           fcn     "Hard drive (DriveWire)"
 s_late1         fcn     "The drive letters change"
 s_late2         fcn     "when TIGER starts again."

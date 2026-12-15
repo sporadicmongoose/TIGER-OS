@@ -105,6 +105,25 @@ first call, then jumps on (the mechanism vm_desc and fs_desc use today, in modst
   the driver selects the interface's slot (SCS) for each sector and the floppy's after: $FF50-$FF5F is the floppy
   controller's too.
 - **Swap with a hard drive** (0.545): swOnly names the first IDE drive; only its swap file is used, at any size.
+- **RAM0, the CoCoPSG's RAM disk** (0.746; drivers/psgram.asm, "PSG RAM", kind 8). driveType's kind is 4 bits
+  from 0.746 (bits 4-7); kinds 8-15 are RAM disks, bit 7 set as GEOS marks a RAM drive. A RAM disk is only ever on
+  real RAM (here the PSG's static RAM, never its flash, never memory that could be swapped out).
+  - The PSG's 512K is 64 banks of 8K seen at $C000-$DFFF (bank register $FF5A, bit 7 the RAM; control $FF5D, bit 3
+    writes allowed). The window is the cartridge ROM's, so it is seen only in ROM mode, where the Kernal at
+    $9500-$FEEE is hidden. A 9-byte stub on the system stack moves one byte per call (ROM mode on, the byte, ROM mode
+    off), with interrupts off; the buffer may be anywhere.
+  - A '783 SAM selects the cartridge for writes to $C000-$FEFF in all-RAM mode too, so the PSG's writes are allowed
+    only while a sector is copied; otherwise the Kernal's own writes there would reach the bank in the window.
+  - With a Multi-Pak the PSG's slot is selected (SCS and CTS) for each sector and the old selection put back. The
+    slot is found at start-up by its RAM: the bank register must read back, then a byte of LSN 0 is turned over and
+    read back (a ROM does not change). In a slot that is not the PSG's, $FF5A and $FF5D are put back: they are the
+    floppy controller's sector and track registers there.
+  - The volume: 113 tracks of 18 (2,034 sectors), named RAM0, with a 256K swap file; the deskTop makes .Trash when
+    it is needed. At start-up, if LSN 0 is not this volume, the empty one is written from tools/mkpsgvol.py's
+    template. The RAM keeps it over a reset, not over power-off. RAM0 is the swap drive (swOnly), ahead of any hard
+    drive: it is the fastest swap there is.
+  - The driver is 3 pages (Drivers keeps no more for it on a 64K Color Computer). Tested by tools/test_psg.py and
+    in XRoar with tools/xroar-patches/0002 (-cart cocopsg; xrdev.py --psg puts it in slot 2).
 - **The system drive** (0.546): sysDrv, A or a hard drive with System on it, found by the Drivers module at start-up;
   the floppy is then only the launch disk (Kernal, TIGER Prefs, Drivers, the drive's driver). The letters as DOS has
   them: floppies first, the others from C (or after the floppies).
