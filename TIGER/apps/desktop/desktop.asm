@@ -3022,7 +3022,21 @@ act_vdacc       lda     #DV_DACC
 av_set          ldb     #FM_AVSET       ; (0.645: the view and its sort are the
                 lbra    fm_call         ;   File Manager's, apps/fm/sort.asm)
 dt_sort         ldb     #FM_SORT
-                lbra    fm_call
+                lbsr    fm_call
+                bcc     dts_x           ; (0.749) the File Manager not read
+                lda     FM_H            ;   (no room): said, as ErrorBox
+                cmpa    #$FF            ;   says it, not an empty window
+                bne     dts_x
+                tfr     x,d             ; (the call's error, as the Kernal
+                tsta                    ;   gave it: NO_MEMORY if none)
+                bne     dts_m
+                tstb
+                bne     dts_e
+dts_m           ldx     #NO_MEMORY
+dts_e           leay    s_fmmod,pcr
+                jsr     ErrorBox
+                orcc    #1
+dts_x           rts
 
 ; A = the last first row (0.551: rows of four scroll; 0 for 8 files or
 ; fewer): the rows, less the two showing
