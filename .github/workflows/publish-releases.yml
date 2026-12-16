@@ -1,4 +1,4 @@
-yaml
+
 name: Publish releases
 
 # Publishes each releases/0.NNN/ folder to the Releases page as a pre-release.
