@@ -1,0 +1,55 @@
+yaml
+name: Publish releases
+
+# Publishes each releases/0.NNN/ folder to the Releases page as a pre-release.
+on:
+  push:
+    branches: [main]
+    paths: ['releases/**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: publish-releases
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Publish new release folders
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          warn='**Research OS: experimental, not meant for production use.** Keep backups of any disk you try it on.'
+          for d in $(ls -d releases/0.* | sort -V); do
+            v=${d#releases/}; n=${v#0.}
+            # 0.720 to 0.740 share one release, made already
+            [ "$n" -ge 742 ] || continue
+            zips=("$d"/*.zip)
+            [ -e "${zips[0]}" ] || continue
+            {
+              echo "$warn"; echo
+              if [ -f "$d/WHATSNEW.md" ]; then
+                sed -e '/^# /d' "$d/WHATSNEW.md"; echo
+              fi
+              echo "Each zip has a README.TXT saying which file is which."
+            } > notes.md
+            if have=$(gh release view "v$v" --json assets --jq '.assets | length' 2>/dev/null); then
+              [ "$have" -ge "${#zips[@]}" ] || gh release upload "v$v" "${zips[@]}" --clobber
+              if [ -f "$d/WHATSNEW.md" ]; then gh release edit "v$v" --notes-file notes.md; fi
+              continue
+            fi
+            sha=$(git log --diff-filter=A --format=%H -- "$d" | tail -1)
+            kernal=$(git log -1 --format=%s "$sha" | grep -o 'Kernal [0-9.]*[0-9]' || true)
+            gh release create "v$v" "${zips[@]}" --target "$sha" --prerelease \
+              --title "TIGER $v${kernal:+ ($kernal)} (research OS)" --notes-file notes.md
+            echo "published v$v"
+          done
