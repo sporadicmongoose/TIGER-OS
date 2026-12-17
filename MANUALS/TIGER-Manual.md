@@ -55,7 +55,7 @@ Part 1 explains what TIGER is, what you need to run it, how to start it and how 
 
 ## Welcome to TIGER
 
-TIGER stands for TRS-80 Interactive Graphical Environment, Reimagined. It is a graphical operating system for the Tandy Color Computer. It gives the machine a desktop you work with by pointer: windows, icons, pull-down menus, dialog boxes and desk accessories. It runs on a stock 64K Color Computer 2 with floppy drives, and it uses a hard drive, extra memory and the other hardware it finds.
+TIGER stands for TRS-80 Interactive Graphical Environment, Research. It is a graphical operating system for the Tandy Color Computer. It gives the machine a desktop you work with by pointer: windows, icons, pull-down menus, dialog boxes and desk accessories. It runs on a stock 64K Color Computer 2 with floppy drives, and it uses a hard drive, extra memory and the other hardware it finds.
 
 TIGER is GEOS-like. Its programming interface is GEOS's, rewritten for the 6809 and not ported, so GEOS programmers find the calls they know. It borrows from OS-9 too. TIGER's disks use the OS-9 file system, programs and drivers are OS-9-style modules, and memory is handled in 8K blocks.
 
