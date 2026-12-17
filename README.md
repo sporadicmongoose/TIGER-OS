@@ -1,5 +1,5 @@
 # TIGER-OS 
-(TRS-80 Interactive Graphical Research Operating System) 
+(TRS-80 Interactive Graphical Environment and Research Operating System) 
 
 A research operating system inspired by GEOS for the Tandy Color Computer 2, with further support for the Color
 Computer 3 and the Dragon 64 incoming. API-compatible with GEOS, written anew for the 6809.
