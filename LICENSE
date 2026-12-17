@@ -12,14 +12,16 @@ The rule behind every choice: you may use any license you like for YOUR
 program that runs on TIGER, closed source included. Nothing in TIGER's
 license stops that.
 
-| Part                                                    | License                                   |
-|---------------------------------------------------------|-------------------------------------------|
-| Kernal, managers, drivers, system programs, tools       | GPL-2.0-or-later, with the TIGER program exception |
-| UI Library, Toolkit, include/ headers, start-up code, macros, jump-table stubs | LGPL-2.1-or-later, with the TIGER static-linking exception |
-| Sample code in the programmer's reference               | CC0-1.0                                   |
-| Manuals, help files, release notes, design documents    | CC-BY-SA-4.0                              |
-| Fonts in TIGER/fonts/ofl/ and the document fonts made from them (TIGER/fonts/doc/) | OFL-1.1 |
-| Other third-party material                              | its own terms, kept beside it (below)     |
+| Part                                                    | License                                                    |
+|---------------------------------------------------------|------------------------------------------------------------|
+| Kernal, managers, drivers, system programs, tools       | GPL-2.0-or-later, with the TIGER program exception         |
+| UI Library, Toolkit, include/ headers, start-up code,   |                                                            |
+|macros, jump-table stubs                                 | LGPL-2.1-or-later, with the TIGER static-linking exception |
+| Sample code in the programmer's reference               | CC0-1.0                                                    |
+| Manuals, help files, release notes, design documents    | CC-BY-SA-4.0                                               |
+| Fonts in TIGER/fonts/ofl/ and the document fonts made   |                                                            |
+|from them (TIGER/fonts/doc/)                             | OFL-1.1                                                    |
+| Other third-party material                              | its own terms, kept beside it (below)                      |
 
 SPDX identifiers:
   GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
