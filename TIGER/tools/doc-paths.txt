@@ -1,4 +1,4 @@
-docs/manual/
+../MANUALS/
 docs/help/
 docs/release-notes/
 docs/intro/

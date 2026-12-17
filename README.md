@@ -7,6 +7,7 @@ Computer 3 and the Dragon 64 incoming. API-compatible with GEOS, written anew fo
 - Source: `TIGER/` (Kernal, drivers, libraries, deskTop, applications, tools). Build with
   lwasm 4.25 and `make` in `TIGER/` (release disks: `make release`).
 - Changes: `TIGER/docs/changelog-0.6-on.md`. Plans: `TIGER/docs/TODO.md`.
+- The manual: `MANUALS/` (PDF, ODT and Markdown).
 - How to contribute: `TIGER/docs/CONTRIBUTING.md`.
 - Early history (October 2026): `archive/`.
 

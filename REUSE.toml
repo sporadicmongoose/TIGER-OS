@@ -32,7 +32,7 @@ SPDX-License-Identifier = "OFL-1.1"
 
 # Manuals, help files, release notes and the design documents (prose)
 [[annotations]]
-path = ["**/*.md", "TIGER/docs/**"]
+path = ["**/*.md", "TIGER/docs/**", "MANUALS/**"]
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 The TIGER contributors"
 SPDX-License-Identifier = "CC-BY-SA-4.0"
