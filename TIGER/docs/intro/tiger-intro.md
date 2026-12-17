@@ -1,6 +1,6 @@
 ---
 title: "TIGER"
-subtitle: "An introduction to the TRS-80 Interactive Graphical Environment, Reimagined"
+subtitle: "An introduction to the TRS-80 Interactive Graphical Environment, Research"
 date: "TIGER Level I 0.621 · Kernal 0.965 · November 2026"
 ---
 
