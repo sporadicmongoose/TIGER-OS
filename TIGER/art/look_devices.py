@@ -100,6 +100,26 @@ def ic_network():                   # N0: two machines and the line between them
     return c.p
 
 
+def ic_taskmgr():                   # (2026-12-19) the Task Manager: a window, its title
+    c = Ic()                        #   bar, and a live graph rising with a dither under it
+    c.box(1, 1, 22, 19, "L", "W", "D")
+    c.fill(2, 2, 21, 5, "K")
+    c.px(4, 3, "W"); c.px(5, 3, "W")                    # the close box
+    for x in range(15, 21, 2): c.px(x, 3, "W")          # the stripes
+    c.fill(4, 7, 19, 17, "W")
+    pts = ((4, 15), (7, 12), (10, 13), (13, 9), (16, 10), (19, 8))
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        for x in range(x0, x1 + 1):
+            y = y0 + (y1 - y0) * (x - x0) // max(1, x1 - x0)
+            c.px(x, y, "K")
+            for yy in range(y + 1, 17):
+                if (x + yy) % 2: c.px(x, yy, "D")
+    c.h(4, 19, 17, "K")
+    return c.p
+
+
+TOOLS = {"taskmgr": ic_taskmgr}
+
 DEVICES = {"mouse": ic_mouse, "keyboard": ic_keyboard, "joystick": ic_joystick,
            "serial": ic_serial, "clock": ic_clock, "screen": ic_screen, "network": ic_network}
 
@@ -107,7 +127,7 @@ DEVICES = {"mouse": ic_mouse, "keyboard": ic_keyboard, "joystick": ic_joystick,
 def main():
     if "--png" in sys.argv:
         saved = LD.DEFAULTS
-        LD.DEFAULTS = DEVICES
+        LD.DEFAULTS = dict(DEVICES, **TOOLS)
         try:
             LD.main()
         finally:
