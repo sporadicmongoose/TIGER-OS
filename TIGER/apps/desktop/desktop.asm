@@ -163,11 +163,11 @@ de_d3           lda     dt_cur_drive,pcr ; its drive again (an application may
                 lda     #DT_PAT_DESK    ; the desk alone first, as C64 GEOS
                 lbsr    dt_setpat       ;   shows before its deskTop; the
                 clr     <r2L            ;   disk is read while only it shows,
-                lda     #191            ;   then all is drawn at once (the
+                lda     dt_sbt,pcr       ;   then all is drawn at once (the
                 sta     <r2H            ;   user, 2026-11-08: the window was
                 ldd     #0              ;   seen empty while the disk was
                 std     <r3             ;   read)
-                ldd     #255
+                ldd     dt_sr,pcr
                 std     <r4
                 lbsr    dt_drect
                 tst     dt_win_open,pcr
@@ -192,7 +192,47 @@ dt_redraw_all   lbsr    dt_draw_all
 ; the 2-pixel font is about a quarter wider): the menu bar is as wide as its
 ; titles (the Kernal gives each 4 + width + 3 pixels), and the clock box
 ; takes the rest of the top line
-dt_layout       jsr     UseSystemFont
+; (2026-12-19) the desk's edges from the screen's size (scrWidth,
+; scrHeight): the drives' column and the Trash at the right, the Printer
+; and the Trash at the bottom, the clock at the top right. Nothing grows: a
+; bigger screen is more desk (as Windows 3.1 at 1024 x 768). The figures
+; in the comments are 256 x 192's.
+dt_layout       ldd     scrWidth
+                subd    #1
+                std     dt_sr,pcr       ; the right edge (255)
+                subd    #1
+                std     dt_bl_max,pcr   ; labels kept left of it (254)
+                addd    #1
+                subd    #35
+                std     dt_dcx,pcr      ; the drives' column (220)
+                addd    #4
+                std     dt_trx,pcr      ; the Trash (224..247; byte column 28)
+                addd    #12
+                std     dt_trl,pcr      ;   its label's centre (236)
+                addd    #11
+                std     dt_trr,pcr
+                ldd     dt_trx,pcr
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                stb     dt_trc,pcr
+                lda     scrHeight
+                deca
+                sta     dt_sbt,pcr       ; the bottom row (191)
+                suba    #35
+                sta     dt_hy0,pcr      ; the Trash and Printer: hits from (156)
+                inca
+                sta     dt_iy,pcr       ;   icons' top (157)
+                adda    #20
+                sta     dt_iyb,pcr      ;   bottom (177)
+                adda    #9
+                sta     dt_ly,pcr       ;   labels' baseline (186)
+                adda    #2
+                sta     dt_hy1,pcr      ;   hits to (188)
+                jsr     UseSystemFont
                 ldd     #0
                 std     dt_lw,pcr
                 leax    app_menu,pcr
@@ -211,10 +251,11 @@ dly_lp          pshs    b,x
                 leax    5,x
                 decb
                 bne     dly_lp
+                ldd     scrWidth        ; (2026-12-19) the clock at the
+                subd    #73             ;   right: the bar reaches it, or
+                cmpd    dt_lw,pcr       ;   further if the titles need it
+                bhs     dly_w           ;   (183: what the date needs)
                 ldd     dt_lw,pcr
-                cmpd    #183            ; never narrower than the date needs
-                bhs     dly_w
-                ldd     #183
 dly_w           std     app_menu+4,pcr  ; the bar's right edge
                 std     trash_menu+4,pcr ; (the Trash's bar: the same)
                 addd    #3              ; 2 pixels of desk, then the clock
@@ -222,6 +263,18 @@ dly_w           std     app_menu+4,pcr  ; the bar's right edge
                 rts
 
 dt_clk_l        fdb     184             ; the clock box's left edge
+dt_sr           fdb     255             ; (2026-12-19, dt_layout) the desk's
+dt_dcx          fdb     220             ;   right edge, the drives' column,
+dt_trx          fdb     224             ;   the Trash's left, label centre,
+dt_trl          fdb     236             ;   right and byte column
+dt_trr          fdb     247
+dt_trc          fcb     28
+dt_sbt           fcb     191             ;   the bottom row; the Trash's and
+dt_hy0          fcb     156             ;   Printer's hits from, icons' top
+dt_iy           fcb     157             ;   and bottom, labels' baseline,
+dt_iyb          fcb     177             ;   hits to
+dt_ly           fcb     186
+dt_hy1          fcb     188
 
 ; X = a label, A = 1 reversed (else plain), B = its baseline, dt_bl_cx =
 ; the x to centre it on -> drawn in a box sized to the text (the font's
@@ -303,11 +356,11 @@ dt_draw_all     clra                    ; (0.673) what is drawn now: the
 dda_d           lda     #DT_PAT_DESK
                 lbsr    dt_setpat
                 clr     <r2L
-                lda     #191
+                lda     dt_sbt,pcr
                 sta     <r2H
                 ldd     #0
                 std     <r3
-                ldd     #255
+                ldd     dt_sr,pcr
                 std     <r4
                 lbsr    dt_drect
 
@@ -321,7 +374,7 @@ dda_t           ; 2. The top line (TIGER's UI, 0.527): white across the
                 sta     <r2H
                 ldd     #0
                 std     <r3
-                ldd     #255
+                ldd     dt_sr,pcr
                 std     <r4
                 jsr     Rectangle
                 lda     #12
@@ -350,9 +403,9 @@ dda_t           ; 2. The top line (TIGER's UI, 0.527): white across the
                 tfr     x,d
                 puls    x
                 std     <r0
-                lda     #1              ; x 8..31, y 157..177
-                sta     <r1L
-                lda     #157
+                lda     #1              ; x 8..31, y 157..177 (on 256 x 192:
+                sta     <r1L            ;   35 rows from the bottom, dt_iy)
+                lda     dt_iy,pcr
                 sta     <r1H
                 lda     #3
                 sta     <r2L
@@ -364,7 +417,7 @@ dda_t           ; 2. The top line (TIGER's UI, 0.527): white across the
                 std     dt_bl_cx,pcr
                 leax    s_dt_printer,pcr
                 clra                    ; (plain: one label style, 0.527)
-                ldb     #186
+                ldb     dt_ly,pcr
                 lbsr    dt_lbl_at
 
                 ; 5. The disk window, when open
@@ -902,9 +955,9 @@ dt_draw_drives  lda     #DT_PAT_DESK    ; clear the column (old labels)
                 sta     <r2L
                 lda     #DT_DRV_Y0+4*DT_DRV_STEP-2
                 sta     <r2H
-                ldd     #220
+                ldd     dt_dcx,pcr
                 std     <r3
-                ldd     #255
+                ldd     dt_sr,pcr
                 std     <r4
                 lbsr    dt_drect
                 clr     dt_drv_ix,pcr
@@ -927,8 +980,8 @@ ddr_k           cmpa    dt_cur_drive,pcr ; the current drive's icon is filled
                 bne     ddr_ic
                 leax    3*21+1,x        ; (its _sel form follows it)
 ddr_ic          stx     <r0
-                lda     #28             ; byte column 28: x 224..247
-                sta     <r1L
+                lda     dt_trc,pcr      ; byte column 28: x 224..247 (the
+                sta     <r1L            ;   Trash's: dt_layout)
                 lda     dt_drv_y,pcr
                 sta     <r1H
                 lda     #3
@@ -979,9 +1032,10 @@ ddr_name        std     <r0
                 ; the label in a box under the icon, centred on x 236 and
                 ; kept inside the column (x 221..254): white, or black with
                 ; the name reversed for the current drive (as Apple II GEOS)
-                ldd     #236
+                ldd     dt_trl,pcr      ; (dt_layout: 236, 221 on 256 wide)
                 std     dt_bl_cx,pcr
-                ldd     #221
+                ldd     dt_dcx,pcr
+                addd    #1
                 std     dt_bl_min,pcr
                 ldx     <r0
                 clra
@@ -1010,9 +1064,9 @@ dt_draw_drive_borders
                 bne     ddb_a_set
                 lda     #DT_PAT_SEL
 ddb_a_set       sta     dt_f_pat,pcr
-                ldd     #220
+                ldd     dt_dcx,pcr
                 std     dt_f_x0,pcr
-                ldd     #255
+                ldd     dt_sr,pcr
                 std     dt_f_x1,pcr
                 lda     #16
                 sta     dt_f_y0,pcr
@@ -1819,15 +1873,15 @@ ddp_y           sta     <r5L
 dt_drop         jsr     GetCurDir       ; (where it is now: dt_drop_fold)
                 std     dt_mv_here,pcr
                 ldd     <mouseXPos
-                cmpd    #220            ; the desk's right column?
+                cmpd    dt_dcx,pcr      ; the desk's right column?
                 bhs     ddr_col
                 lbsr    dt_drop_fold    ; a folder in the window
                 rts
 ddr_col
                 lda     <mouseYPos
-                cmpa    #156            ; the wastebasket
+                cmpa    dt_hy0,pcr      ; the wastebasket
                 blo     ddr_drv
-                cmpa    #188
+                cmpa    dt_hy1,pcr
                 bhi     ddr_none
                 lbra    act_delete
 ddr_drv         suba    #DT_DRV_Y0-2    ; a drive: (y - first) / step
@@ -2127,7 +2181,8 @@ dt_lbl_go       ldd     dt_slot_x,pcr   ; the name, centred under the icon,
 dlg_one
                 ldd     #1
                 std     dt_bl_min,pcr
-                ldd     #254
+                ldd     dt_sr,pcr       ; (2026-12-19: the screen's right
+                subd    #1              ;   less one)
                 std     dt_bl_max,pcr
 
 dt_dg_next      tst     dt_dmode,pcr    ; selection update: one slot only
@@ -2196,9 +2251,9 @@ dt_ck_no
 
                 ; Check if click is on surface drive icons: x 220..255
                 ldd     <mouseXPos
-                cmpd    #220
+                cmpd    dt_dcx,pcr
                 lblo    dt_chk_win
-                cmpd    #255
+                cmpd    dt_sr,pcr
                 lbhi    dt_clk_done
 
                 ; A drive: (y - first icon) / 32, if configured
@@ -2218,14 +2273,14 @@ dt_cdf          cmpb    dt_ndrives,pcr
                 rts
 
 dt_chk_trash    lda     <mouseYPos
-                cmpa    #156
+                cmpa    dt_hy0,pcr
                 lblo    dt_clk_done
-                cmpa    #188
+                cmpa    dt_hy1,pcr
                 lbhi    dt_clk_done
                 lbra    dt_open_trash   ; the waste basket: the Trash
 
 dt_chk_win      lda     <mouseYPos      ; (2026-12-19) the printer: its
-                cmpa    #156            ;   panel (Settings > Printer)
+                cmpa    dt_hy0,pcr      ;   panel (Settings > Printer)
                 blo     dcw_w
                 ldd     <mouseXPos
                 cmpd    #48
@@ -2525,13 +2580,13 @@ dt_clock_draw   lda     minutes         ; (0.580; 2026-11-11: the
 ; desk first, as the full one is drawn over the empty (transparent icons)
 dt_draw_trash   lda     #DT_PAT_DESK
                 lbsr    dt_setpat
-                lda     #157
+                lda     dt_iy,pcr
                 sta     <r2L
-                lda     #177
+                lda     dt_iyb,pcr
                 sta     <r2H
-                ldd     #224
+                ldd     dt_trx,pcr
                 std     <r3
-                ldd     #247
+                ldd     dt_trr,pcr
                 std     <r4
                 lbsr    dt_drect
                 pshs    x
@@ -2542,9 +2597,9 @@ dt_draw_trash   lda     #DT_PAT_DESK
 dt_tr_e         tfr     x,d
                 puls    x
                 std     <r0
-                lda     #28             ; x 224..247, y 157..177
-                sta     <r1L
-                lda     #157
+                lda     dt_trc,pcr      ; x 224..247, y 157..177 on 256 x 192
+                sta     <r1L            ;   (dt_layout: from the screen's
+                lda     dt_iy,pcr       ;   right and bottom)
                 sta     <r1H
                 lda     #3
                 sta     <r2L
@@ -2552,11 +2607,11 @@ dt_tr_e         tfr     x,d
                 sta     <r2H
                 lbsr    dt_tbmp         ; (transparent round the shape)
 
-                ldd     #236            ; its label, reversed in a box sized
+                ldd     dt_trl,pcr      ; its label, reversed in a box sized
                 std     dt_bl_cx,pcr    ;   to the text, under the icon
                 leax    s_dt_trash,pcr
                 clra                    ; (plain: one label style, 0.527)
-                ldb     #186
+                ldb     dt_ly,pcr
                 lbsr    dt_lbl_at
                 rts
 
