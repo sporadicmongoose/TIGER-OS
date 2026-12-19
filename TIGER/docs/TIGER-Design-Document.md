@@ -314,6 +314,20 @@ The interface adjusts to the resolution without changing its look, as Windows 3.
 - **Older programs** written for 256×192 keep a 256×192 area, as above (1:1 centred, doubled, or scaled in steps). A program that reads the size may use the whole screen.
 - **Pixel shape:** at 256 and 320 wide the GIME's pixels are about the shape of the CoCo 2's, so the look carries over unchanged. At 512 and 640 wide they are half as wide, so bitmaps and text are drawn double-width (as above) to keep the look, while lines and frames may use the finer pixels.
 
+**No direct screen access (decided 2026-12-19)**
+Programs never read or write screen memory, on any machine. The Kernal and its video driver own the screen and stand between programs and the hardware, as DirectX does on Windows. Programs draw only through calls.
+- **On the Color Computer 2** the Kernal's graphics routines are the interface: rectangles, patterns, lines, bitmaps, text, the pointer. A program that needs a whole picture shown builds it in its own memory and hands it to a call. Today that is BitmapUp; later a driver blit.
+- **The video driver** (drivers/video3.asm on every machine) is the hardware layer, and the only code that knows where the screen is, how it is packed and how many colours it has:
+  - setting a mode (VidFull, VidGUI);
+  - the palette (VidPalette);
+  - copying a program's off-screen picture to the screen or a part of it (a blit), filling, scrolling and page flipping.
+  - Screen addresses and block numbers are never handed to a program, so VidMap is not exported.
+- **Why:** the same program then runs unchanged on the Color Computer 2's VDG, the GIME's modes and later hardware. The system can move the screen (out of the 64K map on a Color Computer 3), change its size (resolution-aware layout, above) and convert artifact colour, without programs knowing.
+- **Moving over:** existing code that touches `SCREEN` directly moves to calls, each part by its owner.
+  - System modules: Sprites, Toolkit, Swap Windows, Start-up, the deskTop's wallpaper, the panels' engine.
+  - Applications: TigerPaint, TigerBASIC, TigerWRITE, Solitaire, the Infocom player, the DAF player.
+  - Test programs (fstest, gimetest) may keep it, since they never go on distributed disks.
+
 ## Visual design
 **Decided 2026-10-31:** the menu-bar clock matches GEOS's 40-column deskTop (date and time), falling back to time only with a fuller view on a click if the bar is too crowded at 256×192. Icons are designed in four colours and reduce to black and white without losing their intent, as OS/2 and Windows icons did between CGA and EGA/VGA. The reduction happens while drawing: in black-and-white mode each icon byte passes through a 256-entry table that maps each colour pixel to a black-and-white pixel pair, a few cycles per byte, so a file needs only its one 4-colour icon. On the CoCo 2 the four colours are the artifact colours, so the 16×20 icon takes the same 40 bytes as a monochrome one. Screen layouts take their positions from the display driver's width and height rather than fixed 256-pixel numbers.
 
