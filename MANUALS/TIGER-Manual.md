@@ -1,6 +1,6 @@
 # TIGER Manual
 
-As of 15 December 2026, TIGER 0.750
+As of 19 December 2026, TIGER 0.757
 
 This manual covers TIGER, the GEOS-like operating system for the Color Computer 2, with the Color Computer 3 and the Dragon 64 versions in development: what it is, how to use it, how to write programs for it, and every call in its API.
 
@@ -158,7 +158,7 @@ The menus show a small square before a shortcut's letter. The square stands for 
 
 ### Windows
 
-Open a folder, or start a program, by double-clicking it. The bar under a window's title shows the path, such as `/USER`. A window with many files has pages. Use the scroll bar, or the LEFT and RIGHT keys, or press a number from 1 to 9 to go straight to a page.
+Open a folder, or start a program, by double-clicking it. The bar under a window's title shows the path, such as `/USER`. A window with many files has pages. Use the scroll bar, or press a number from 1 to 9 to go straight to a page.
 
 ### Desk accessories
 
@@ -237,6 +237,8 @@ The CLEAR key is TIGER's command key, as the Commodore key is in GEOS 64 and the
 
 ENTER never answers Yes. A Yes often means "throw away" or "erase", so it has to be typed or clicked.
 
+The arrow keys work in a dialog box too. RIGHT, DOWN or TAB move the dotted focus to the next button, and LEFT or UP to the one before, going round at the ends. ENTER then presses the button that has the focus. A box with no default button, such as Yes or No, starts with none: the first arrow key puts the focus on the first or last button. The arrows also reach a program’s own icons in the box, and ENTER runs the one with the focus, so a box such as Disk Utilities can be used from the keyboard.
+
 ### On the deskTop
 
 | CLEAR + | Does |
@@ -247,7 +249,7 @@ ENTER never answers Yes. A Yes often means "throw away" or "erase", so it has to
 | O, J, K, L, V, F | disk: open, close, rename, copy, verify, format |
 | R | Reset |
 
-Without CLEAR, the keys A to D choose a drive, UP goes up a folder, LEFT and RIGHT turn a window's pages, and 1 to 9 go straight to a page. CLEAR+UP goes to the disk's top folder.
+Without CLEAR, the keys A to D choose a drive and 1 to 9 go straight to a page. With a window open, the arrow keys move the selection (LEFT and RIGHT one file, UP and DOWN one row, the view scrolling as needed) and ENTER opens the selected file or folder. With no window open, ENTER opens the selected disk. UP with nothing selected goes up a folder. CLEAR+UP goes to the disk's top folder.
 
 ### In every program
 
@@ -263,7 +265,7 @@ Without CLEAR, the keys A to D choose a drive, UP goes up a folder, LEFT and RIG
 
 ### Menus from the keyboard
 
-CLEAR+0 (F10) takes the menu bar. LEFT and RIGHT move along it. DOWN or ENTER opens a menu, and UP and DOWN move in it. ENTER chooses, and BREAK or ESC leaves. A mouse click gives the menus back to the mouse.
+CLEAR, CLEAR+0 (F10) or CLEAR+1 takes the menu bar. LEFT and RIGHT move along it. DOWN or ENTER opens a menu, and UP and DOWN move in it. ENTER chooses, and BREAK or ESC leaves. A mouse click gives the menus back to the mouse.
 
 ### The keyboard mouse
 
@@ -297,13 +299,15 @@ Press SHIFT+CLEAR+BREAK once to open it. See "Settings and the Task Manager".
 
 The Partitions tool is in System. Open it from disk > Disk Utilities, on the second row of icons. It shows a disk's partition table (see Appendix C). Choose a drive with the < and > buttons or the left and right keys.
 
-The tool shows the disk's ID, and the disk drawn as one bar to scale: TIGER partitions in black, NitrOS-9 in grey, RS-DOS in lines, swap in diamonds and free space in white. Below the bar is a list of each partition's name, type and size, and the drive that uses it, with the free space between. The selected partition's start and ID are shown under the list. In this release the tool only shows the table. Changing it (new, delete, rename, change type, resize and move) comes in later releases.
+The tool shows the disk's ID, and the disk drawn as one bar to scale: TIGER partitions in black, NitrOS-9 in grey, RS-DOS in lines, swap in diamonds and free space in white. Below the bar is a list of each partition's name, type and size, and the drive that uses it, with the free space between. The selected partition's start and ID are shown under the list. The tool has a row of buttons: New, Delete, Name, Type, Undo, Apply and Close (keys N, D, R, T, U, A). New, on a free space, asks for a name, then a size in K, with all the free space offered. Type steps through TIGER, NitrOS-9, RS-DOS and Swap. A partition that a drive is using cannot be deleted or retyped, but it can be renamed.
+
+Nothing is written until you choose Apply. Undo takes back the last change, up to four deep. Apply writes the table, gives each new TIGER or NitrOS-9 partition an empty volume and each new swap partition its header, then tells you to restart to use them. Creating a table on a blank disk, resizing and moving come in a later release.
 
 ## Settings and the Task Manager
 
 ### Settings
 
-Settings keeps its choices in TIGER Prefs on the boot disk, and in the registry on a hard drive. Each icon opens a panel:
+Settings is one window. The categories are listed at the left: Display, Keyboard, Joystick, Sound, Printer, Clock, Drives, Memory, Multi-Pak (if there is one) and System Info. The chosen category’s name and a short summary show at the right, with Open and Close at the bottom. UP and DOWN choose, ENTER (or a second click) opens the category’s panel, and BREAK closes the window. Settings keeps its choices in TIGER Prefs on the boot disk, and in the registry on a hard drive. The panels are:
 
 - **Drives:** what kind of drive each of the four is: a floppy, a hard drive image, DriveWire, Becker, IDE, an SD card or a RAM disk.
 - **Swap Files:** the size of the swap file on each disk. A disk can hold a swap file of 0K or more, in steps of 8K.
@@ -314,13 +318,24 @@ Settings keeps its choices in TIGER Prefs on the boot disk, and in the registry 
 
 Settings that change what the hardware does take effect when you leave the panel.
 
+### Printing
+
+TIGER prints to a printer on the serial port. Choose *Settings > Printer*, or click the Printer on the desk, and set:
+
+- **The printer:** None, Text only, or Epson ESC/P and compatibles.
+- **Its speed:** 600 to 9600 baud.
+- **Its busy line:** wait for it, or ignore it.
+- **Line ends:** CR, or CR+LF.
+
+When you choose OK with a printer set, TIGER offers a test page. The None printer takes everything and sends nothing, so a program’s File > print can be tried without a printer. If a printer stays busy, or is off, for about 10 seconds, TIGER shows an error. A Text only printer leaves graphics out. Programmers: see “Printing” in Part 3.
+
 ### The Task Manager
 
-Press SHIFT+CLEAR+BREAK once to open it, from the deskTop or from a program that has stopped answering. It has these pages:
+Choose Task Manager in the TIGER menu (the logo at the left), or press SHIFT+CLEAR+BREAK once, to open it from the deskTop or from a program that has stopped answering. It has these pages:
 
 - **Tasks:** the programs and background tasks, with their state: running or asleep. It also lists TIGER's own parts: the managers and drivers.
 - **Performance:** how busy the processor is, how much memory is in use, and how busy each disk is.
-- **Devices:** each volume and device, with its name and kind.
+- **Devices:** each volume and device, with its name and kind, including the printer (SP0:).
 - **Modules:** the managers, drivers and libraries, and whether each is resident, loaded or not loaded.
 
 If a program stops answering, press SHIFT+CLEAR+BREAK twice within two seconds to go back to the deskTop. If TIGER itself will not answer, press it seven times within two seconds to restart. Unsaved disk-cache data is written first if it can be. There is no confirmation.
@@ -718,6 +733,8 @@ The Kernal's 60 Hz scan queues key codes. When a key arrives the Kernal calls `k
 
 CLEAR works as the shortcut key, as the Commodore key does in GEOS. CLEAR plus a key gives the key's code plus `$80`, with letters in lower case. SHIFT+CLEAR plus a key gives the same with upper case, a second set for your own commands. SHIFT+CLEAR+BREAK belongs to the Kernal and never reaches a program.
 
+The Kernal gives every dialog box keyboard control without any work from your program: the arrows and TAB move the focus between buttons, and ENTER presses the focused button. In your own windows, follow the same rules. The arrows move the selection or the cursor, ENTER is the default action, and BREAK cancels or leaves. Do not use CLEAR+1: it opens the menu bar.
+
 On the Color Computer 3, the Alt key can act as the shortcut key, and F1 and F2 give the same codes as CLEAR+1 and CLEAR+2, so a program behaves the same on both.
 
 ### Keys every program should honour
@@ -859,6 +876,36 @@ Open a file with the GEOS file calls (`FindFile`, `OpenRecordFile`, `ReadRecord`
 1. Never assume the machine. Read the screen's size from the system, and ask the managers what the machine can do.
 2. Take memory from the Memory Manager. Do not use fixed addresses in the pool.
 3. Use the jump table only. A program that follows these rules runs on both machines.
+
+## Printing
+
+A program never names a printer. It opens “the printer”, sends text and graphics rows, and closes it. The printer set in *Settings > Printer* decides what goes out. The calls are in the I/O Library and are made with the `IO` macro.
+
+| Call | In | Does |
+| --- | --- | --- |
+| `PR_OPEN` |  | Opens the printer. A = its model, B = its flags. Carry set and X = `DEV_NOT_FOUND` if no printer is set up |
+| `PR_TEXT` | X = text, ended by 0 | Prints text. CR ends a line, and a line feed is added when the printer is set to need one |
+| `PR_GFX` | X = 640 bytes | Prints 8 lines of 640 dots at 80 dots an inch, then moves the paper on 8 dots. A Text only printer leaves it out |
+| `PR_PAGE` |  | Ends the page (a form feed) |
+| `PR_CLOSE` |  | Puts the printer’s line spacing back as it was |
+| `PR_DIMS` |  | A = the model, B = dots an inch across (80), X = dots across (640), Y = graphics rows a page (90, for 10 inches) |
+
+The output calls return carry set and X = `DEV_TIMEOUT` when the printer stays busy for about 10 seconds, because it is off or out of paper. The None printer takes everything and sends nothing.
+
+The graphics row is GEOS’s print buffer: 8 lines of 80 bytes, the top line first, with bit 7 of a byte its leftmost dot. A program that prints its screen or a page sends it 8 lines at a time. 640 dots at 80 an inch make 8 inches, as GEOS prints.
+
+```
+        IO      PR_OPEN
+        bcs     noprinter
+        leax    text,pcr
+        IO      PR_TEXT
+        leax    row,pcr         ; 640 bytes
+        IO      PR_GFX
+        IO      PR_PAGE
+        IO      PR_CLOSE
+```
+
+The program `apps/prntest.asm` (Print Test) is a complete example.
 
 ## Background tasks with the Scheduler
 
@@ -1167,6 +1214,19 @@ The file calls are GEOS's (`FindFile`, `OpenRecordFile`, `ReadRecord` and the re
 - *Entry:* A = where to start.
 - *Exit:* A = the next device in use. X = its descriptor.
 - *Errors:* carry set: no more.
+
+### Printing
+
+These I/O Library calls (TIGER 0.757) print through the printer set in Settings. Part 3 explains them and gives an example. Errors: carry set and X = `DEV_NOT_FOUND` (no printer set up) or `DEV_TIMEOUT` (the printer stayed busy for about 10 seconds).
+
+| Call | In | Out |
+| --- | --- | --- |
+| `PR_OPEN` |  | A = the printer’s model, B = its flags |
+| `PR_TEXT` | X = text, ended by 0 | CR ends a line |
+| `PR_GFX` | X = 640 bytes (8 lines of 640 dots, 80 bytes a line) | Printed at 80 dots an inch |
+| `PR_PAGE` |  | The page out |
+| `PR_CLOSE` |  | Line spacing put back |
+| `PR_DIMS` |  | A = model, B = dots an inch (80), X = dots across (640), Y = graphics rows a page (90) |
 
 ### Memory for copying
 
@@ -1538,7 +1598,7 @@ Any other ID is shown as "Other (xx)". A volume keeps its own ID (`DD.DSK`, two 
 
 The IDE driver and the MOOH's SD card are one device with many drives: the drives take the TIGER or NitrOS-9 partitions in order. The CoCo SDC, DriveWire and the virtual hard disk keep a separate image for each drive, and each drive takes the first partition of its own image. A device with no table works as before. Floppies and RAM disks have no table. A device may be up to 16 million sectors (4GB), but a volume is still 65,536 sectors at most.
 
-The Partitions tool in Part 2 shows the table. `tools/mkpart.py` builds an image with partitions, for example `mkpart.py OUT.vhd --part tiger:4096:WORK --part swap:1024`, and `--list IMAGE` reads one.
+The Partitions tool in Part 2 shows and changes the table. `tools/mkpart.py` builds an image with partitions, for example `mkpart.py OUT.vhd --part tiger:4096:WORK --part swap:1024`, and `--list IMAGE` reads one.
 
 ## Appendix D: Memory map tables
 
@@ -1592,7 +1652,7 @@ The screen is 256 by 192 pixels, 32 bytes a row, in PMODE 4.
 
 ## Appendix E: Version history
 
-Every change to any part of TIGER adds 0.001 to its number. The Kernal has its own number, in the form MAJOR.MINOR.REVISION. The earlier series 0.001 to 0.999 is 0.1.1 to 0.1.999. This manual follows TIGER 0.750 (Kernal 0.2.15).
+Every change to any part of TIGER adds 0.001 to its number. The Kernal has its own number, in the form MAJOR.MINOR.REVISION. The earlier series 0.001 to 0.999 is 0.1.1 to 0.1.999. This manual follows TIGER 0.757 (Kernal 0.2.18).
 
 | TIGER | What changed |
 | --- | --- |
@@ -1609,6 +1669,13 @@ Every change to any part of TIGER adds 0.001 to its number. The Kernal has its o
 | 0.748 | Partition tables (TPT1): up to seven partitions on a device, and which drive gets which |
 | 0.749 | The Partitions tool, stage 1 (view). The deskTop shows an error if the File Manager cannot be read. RAM0 lists its files on a 64K machine (Kernal 0.2.15) |
 | 0.750 | The Partitions tool shows the disk's ID and a bar drawn to scale. The 360K system disk's swap file is 24K |
+| 0.751 | The floppy driver recognises controllers that show no index pulses (Kernal 0.2.16) |
+| 0.752 | File Tools is kept while one of its routines runs. Outline and italic text fixed |
+| 0.753 | Mouse mode for the pointer. Start-up runs on a launch disk that starts a hard drive |
+| 0.754 | The TIGER Info box spells out the full name |
+| 0.755 | Keyboard control of dialog boxes, menus and the deskTop’s windows. Text Box routine 2 (Kernal 0.2.18) |
+| 0.756 | Partitions stage 2: New, Delete, Name, Type, Undo and Apply. Arrow keys reach a program’s own icons in a dialog box |
+| 0.757 | Printing: the PR\_ calls and the Printer panel. A redesigned Settings window. Task Manager in the TIGER menu |
 
 The "What's new in TIGER" page gives the changes release by release.
 
