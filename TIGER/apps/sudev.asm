@@ -88,7 +88,7 @@ sd_prn          lda     #DK_CHAR
                 blo     sdp_r
                 ldu     2,s
                 lda     diskBlkBuf+48
-                cmpa    #PM_EPSON
+                cmpa    #PM_DMP
                 bhi     sdp_r
                 sta     DE_PMODEL,u
                 lda     diskBlkBuf+49

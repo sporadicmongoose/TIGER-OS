@@ -21,8 +21,10 @@
                 include "aksyms.inc"
                 include "devtab.inc"
 
+PR_LEFT         equ     6*80            ; (iolprn.asm) a Tandy printer's
+                                        ;   lines kept for its next pass
 MARGIN          equ     6               ; base pages left to the system
-IO_DATA         equ     1314            ; its data: a sector on its way
+IO_DATA         equ     1314+PR_LEFT ; (2026-12-19) the printer's lines            ; its data: a sector on its way
                                         ;   to or from VM; (0.703) the
                                         ;   registry's three (iolreg.asm); (0.722) a disk's sector 0 and
                                         ;   its volume name (ioldev.asm)

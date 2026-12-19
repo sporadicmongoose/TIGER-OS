@@ -101,10 +101,11 @@ p_tab           fdb     0               ; (the descriptor's DE_PMODEL)
                 fcb     48,4            ; TIGER Prefs 48-51
                 fcb     ST_CHOICE,0
                 fcn     "Printer:"
-                fcb     3
+                fcb     4
                 fcn     "None (nothing sent)"
                 fcn     "Text only"
                 fcn     "Epson ESC/P (and like)"
+                fcn     "Tandy DMP, LP VII/VIII"
                 fcb     ST_CAPTION,0
                 fcn     "600"
                 fcn     "9600 baud"

@@ -234,10 +234,13 @@ SDCBOOT := --boot $(BUILD)/bootsdc.bin --kernal $(BUILD)/kernal.bin --bootdrv "S
 $(BUILD)/tigerhd.vhd: $(BUILD)/tiger.dsk $(BUILD)/bootsdc.bin $(BUILD)/kernalsdc.img tools/mkhdd.py tools/mkdsk.py tools/mkrbf.py tools/rbf.py
 	$(PYTHON) tools/mkhdd.py --system $(BUILD)/tiger.dsk --drives 1,0,0,0 $(SDCBOOT) $@
 
+# (2026-12-19) the 360K OS disk: the parrot wallpapers (12K) left off, for
+# printing's room; the 720K and hard drive disks keep them
+DSK360 := $(subst --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr",,$(DSKFILES))
 $(BUILD)/tiger360.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal360.img $(MODS) $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x06,0x06,0 \
-		--swap 24 --notes 16 --fonts California,University $(DSKFILES) $@
+		--swap 24 --notes 16 --fonts California,University $(DSK360) $@
 $(BUILD)/apps360.dsk: $(BUILD)/boot.bin $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) tools/gwdoc.py \
 		$(BUILD)/tigerbasic.mod $(BUILD)/solitaire.mod $(BUILD)/commander.mod $(BUILD)/tigerpaint.mod tools/mkdsk.py tools/mkrbf.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
@@ -289,7 +292,7 @@ $(BUILD)/tigervhdlaunch.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/driv
 $(BUILD)/ttgo360.dsk: $(BUILD)/tiger360.dsk
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x06,0x06,0 \
-		--swap 24 --notes 16 --fonts California,University --mouse $(DSKFILES) $@
+		--swap 24 --notes 16 --fonts California,University --mouse $(DSK360) $@
 $(BUILD)/ttgo720.dsk: $(BUILD)/tigeros.dsk
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x0F,0,0 --notes 64 \
@@ -601,7 +604,7 @@ $(BUILD)/clockinfo.mod $(BUILD)/tigerinfo.mod: apps/desktop/dtbutton.inc apps/de
 $(BUILD)/sayplay.mod: $(BUILD)/sayplay_btn.inc include/soundlib.inc
 $(BUILD)/music.mod: $(BUILD)/music_btn.inc include/soundlib.inc
 # (0.703, 0.704) files the modules include
-$(BUILD)/iolib.mod: apps/iolreg.asm apps/ioldev.asm include/devtab.inc
+$(BUILD)/iolib.mod: apps/iolreg.asm apps/ioldev.asm apps/iolprn.asm include/devtab.inc
 $(BUILD)/maps.mod: apps/vmupper.asm apps/vmatask.asm $(BUILD)/ksyms.inc
 $(BUILD)/soundlib.mod: $(BUILD)/aksyms.inc apps/snd_ssc.asm apps/snd_soft.asm apps/snd_gmc.asm apps/snd_c3.asm $(BUILD)/snd_tab.inc
 $(BUILD)/speech.mod: $(BUILD)/speech_tab.inc $(BUILD)/aksyms.inc

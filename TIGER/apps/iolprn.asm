@@ -19,6 +19,14 @@
 ;             parallel printers of the time, the Tandy DMPs in their
 ;             IBM/Epson mode): text, and graphics at 80 dots an inch
 ;             (ESC * 4), as GEOS's Epson driver prints
+;   PM_DMP    Tandy's own serial printers of the 1980s (DMP 100 to 430, LP
+;             VII and VIII; the DMP 132's manual, chapter 6): text, and
+;             graphics in their graphics mode (CHR$(18) in, CHR$(30) out):
+;             480 dot columns of 7 dots (128 + the dots, the top one bit
+;             0), a line feed 7/72". The 640 dots of a row become 480 (every
+;             fourth column left out: 8 inches still), and the rows of 8
+;             lines are printed 7 lines a pass, the lines left over kept for
+;             the next (PR_LEFT bytes after IO_DATA's first part)
 ;----------------------------------------------------------------------
 
 ; PR_OPEN: the printer opened: A = its model, B = its flags. Carry set: no
@@ -48,6 +56,7 @@ pro_s           lslb
                 ldd     b,y
                 std     pr_dly,pcr
                 clr     pr_gm,pcr
+                clr     pr_nl,pcr       ; (no lines kept)
                 lda     PIA1_DA         ; the line idle (marking) a while
                 ora     #$02
                 sta     PIA1_DA
@@ -104,6 +113,8 @@ prt_x           rts
 ; 80 bytes, the top line first, a byte's bit 7 its leftmost dot): printed,
 ; and the paper moved on 8 dots. A text-only printer leaves it out
 io_prgfx        lda     pr_mod,pcr
+                cmpa    #PM_DMP
+                lbeq    dmp_gfx
                 cmpa    #PM_EPSON
                 lbne    prg_ok
                 stx     pr_buf,pcr
@@ -163,6 +174,187 @@ prg_b           lsl     ,y+
 prg_ok          andcc   #$FE
 prg_x           rts
 
+;----------------------------------------------------------------------
+; Tandy graphics (PM_DMP)
+;----------------------------------------------------------------------
+; dmp_gfx: X = a row of 8 lines (as PR_GFX): with the lines kept, printed
+; 7 at a time; the rest (0-6 lines) kept
+dmp_gfx         stx     pr_buf,pcr
+                lbsr    dmp_on
+                bcs     dg_x
+                lda     pr_nl,pcr       ; lines in all: kept + 8
+                adda    #8
+                sta     pr_tl,pcr
+                clr     pr_ln,pcr       ; the next line to print
+dg_p            lda     pr_tl,pcr       ; 7 or more left: a pass
+                suba    pr_ln,pcr
+                cmpa    #7
+                blo     dg_k
+                lda     pr_ln,pcr
+                lbsr    dmp_pass
+                bcs     dg_x
+                lda     pr_ln,pcr
+                adda    #7
+                sta     pr_ln,pcr
+                bra     dg_p
+dg_k            ldb     pr_tl,pcr       ; the rest kept, at the buffer's start
+                subb    pr_ln,pcr
+                stb     pr_cn,pcr
+                clr     pr_i,pcr
+dg_c            lda     pr_i,pcr
+                cmpa    pr_cn,pcr
+                bhs     dg_e
+                adda    pr_ln,pcr
+                lbsr    dmp_line        ; X -> that line
+                pshs    x
+                lda     pr_i,pcr
+                ldb     #80
+                mul
+                leay    mod_end+IO_DATA-PR_LEFT,pcr
+                leay    d,y
+                puls    x
+                ldb     #80
+dg_m            lda     ,x+
+                sta     ,y+
+                decb
+                bne     dg_m
+                inc     pr_i,pcr
+                bra     dg_c
+dg_e            lda     pr_cn,pcr
+                sta     pr_nl,pcr
+                andcc   #$FE
+dg_x            rts
+
+; dmp_flush: the lines kept printed (the pass's other lines blank)
+dmp_flush       tst     pr_nl,pcr
+                beq     df_ok
+                lda     pr_nl,pcr
+                sta     pr_tl,pcr
+                ldx     #0              ; (no row: lines past the kept are
+                stx     pr_buf,pcr      ;   blank)
+                clra
+                bsr     dmp_pass
+                bcs     df_x
+                clr     pr_nl,pcr
+df_ok           andcc   #$FE
+df_x            rts
+
+; dmp_on: graphics mode on (CHR$(18)), once
+dmp_on          tst     pr_gm,pcr
+                bne     do_ok
+                lda     #18
+                lbsr    pr_put
+                bcs     do_x
+                inc     pr_gm,pcr
+do_ok           andcc   #$FE
+do_x            rts
+
+; dmp_line: A = a line (0: the first kept) -> X = its 80 bytes (0: none,
+; blank). Lines below pr_nl are kept ones, the rest the row's (pr_buf)
+dmp_line        cmpa    pr_tl,pcr
+                bhs     dl_0
+                cmpa    pr_nl,pcr
+                bhs     dl_r
+                ldb     #80
+                mul
+                leax    mod_end+IO_DATA-PR_LEFT,pcr
+                leax    d,x
+                rts
+dl_r            suba    pr_nl,pcr
+                ldx     pr_buf,pcr
+                beq     dl_0
+                ldb     #80
+                mul
+                leax    d,x
+                rts
+dl_0            ldx     #0
+                rts
+
+; dmp_pass: A = the first of 7 lines: one pass of 480 columns, then the
+; paper on 7/72" (CR, and LF when the printer is set to need it)
+dmp_pass        sta     pr_i,pcr        ; the 7 lines' addresses
+                leay    pr_7,pcr
+                ldb     #7
+dp_a            pshs    b
+                lda     pr_i,pcr
+                lbsr    dmp_line
+                stx     ,y++
+                inc     pr_i,pcr
+                puls    b
+                decb
+                bne     dp_a
+                ldd     #0              ; the source dot (0-639)
+                std     pr_sx,pcr
+                clr     pr_m3,pcr
+                ldd     #480
+                std     pr_cc,pcr
+dp_c            ldd     pr_sx,pcr       ; this column: its byte and its bit
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                stb     pr_bx,pcr
+                lda     pr_sx+1,pcr
+                anda    #7
+                ldb     #$80
+dp_b            tsta
+                beq     dp_bm
+                lsrb
+                deca
+                bra     dp_b
+dp_bm           stb     pr_bm,pcr
+                clr     pr_dot,pcr      ; the 7 dots, the top one bit 0
+                leay    pr_7+14,pcr
+                ldb     #7
+dp_d            ldx     ,--y
+                beq     dp_z
+                pshs    b
+                ldb     pr_bx,pcr
+                lda     b,x
+                puls    b
+                anda    pr_bm,pcr
+                beq     dp_z
+                orcc    #1
+                bra     dp_s
+dp_z            andcc   #$FE
+dp_s            rol     pr_dot,pcr
+                decb
+                bne     dp_d
+                lda     pr_dot,pcr
+                ora     #$80
+                lbsr    pr_put
+                bcs     dp_x
+                ldd     pr_sx,pcr       ; the next column: every fourth of
+                addd    #1              ;   the source's left out
+                inc     pr_m3,pcr
+                ldb     pr_m3,pcr
+                cmpb    #3
+                bne     dp_n
+                clr     pr_m3,pcr
+                ldd     pr_sx,pcr
+                addd    #2
+                bra     dp_n2
+dp_n            ldd     pr_sx,pcr
+                addd    #1
+dp_n2           std     pr_sx,pcr
+                ldd     pr_cc,pcr
+                subd    #1
+                std     pr_cc,pcr
+                lbne    dp_c
+                lda     #13
+                lbsr    pr_put
+                bcs     dp_x
+                lda     pr_flg,pcr
+                bita    #PF_LF
+                beq     dp_ok
+                lda     #10
+                lbsr    pr_put
+                bcs     dp_x
+dp_ok           andcc   #$FE
+dp_x            rts
+
 ; PR_DIMS: A = the printer's model, B = its dots an inch across, X = dots
 ; across, Y = graphics rows (8 dots) a page (10 inches)
 io_prdims       ldx     #640
@@ -173,9 +365,20 @@ io_prdims       ldx     #640
                 rts
 
 ; pr_txtm: the printer back to text line spacing (1/6") after graphics
-pr_txtm         tst     pr_gm,pcr
+pr_txtm         pshs    x               ; (X kept: PR_TEXT's text)
+                bsr     pr_txt0
+                puls    x,pc
+pr_txt0         tst     pr_gm,pcr
                 beq     ptm_ok
+                lda     pr_mod,pcr
+                cmpa    #PM_DMP
+                bne     ptm_e
+                lbsr    dmp_flush       ; (the lines kept: printed)
+                bcs     ptm_x
                 clr     pr_gm,pcr
+                lda     #30             ; graphics mode off
+                bra     pr_put
+ptm_e           clr     pr_gm,pcr
                 lda     #27             ; ESC 2
                 bsr     pr_put
                 bcs     ptm_x
@@ -273,3 +476,15 @@ pr_buf          fdb     0
 pr_col          fcb     0
 pr_n            fcb     0
 pr_8            zmb     8
+pr_nl           fcb     0               ; (PM_DMP) lines kept
+pr_tl           fcb     0               ;   lines in all, this row
+pr_ln           fcb     0               ;   the next to print
+pr_cn           fcb     0
+pr_i            fcb     0
+pr_7            zmb     14              ;   a pass's 7 lines
+pr_sx           fdb     0               ;   the source dot
+pr_m3           fcb     0
+pr_cc           fdb     0
+pr_bx           fcb     0
+pr_bm           fcb     0
+pr_dot          fcb     0

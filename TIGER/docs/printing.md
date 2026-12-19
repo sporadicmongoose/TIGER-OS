@@ -2,7 +2,7 @@
 SPDX-FileCopyrightText: 2026 The TIGER contributors
 SPDX-License-Identifier: CC-BY-SA-4.0
 -->
-# Printing (0.757)
+# Printing (0.757; Tandy printers 0.758)
 
 A program never names a printer. It opens "the printer", sends text and
 graphics rows, and closes it; the printer set in Settings > Printer decides
@@ -45,10 +45,20 @@ prints.
 | 0 | None | takes everything and sends nothing: printing can be written and tried with no printer |
 | 1 | Text only | any printer: text, no graphics |
 | 2 | Epson ESC/P | the Epson FX-80 and the many printers that follow it (most parallel printers of the time, the Tandy DMP printers in their IBM/Epson mode): text, and graphics with ESC * 4 (80 dots an inch, 72 down), as GEOS's Epson driver prints |
+| 3 | Tandy DMP, LP VII/VIII | Tandy's own serial printers of the 1980s (DMP 100 to 430, LP VII and VIII): text, and graphics in their graphics mode (the DMP 132's manual, chapter 6): CHR$(18) in, CHR$(30) out, 480 dot columns of 7 dots (128 + the dots, the top dot 1), a line feed 7/72" |
 
-To come: the Tandy DMP printers' own graphics (7-dot passes), more
-printers as drivers of their own, `file > print` in the deskTop and the
-programs.
+**Tandy graphics.** A row from `PR_GFX` is 640 dots across and 8 lines
+down; the Tandy printers print 480 columns of 7 dots. Every fourth column is
+left out (the picture stays 8 inches wide, at 60 dots an inch), and the
+lines go out 7 a pass: the lines a pass does not take wait for the next row
+(the I/O Library keeps up to 6), and `PR_TEXT`, `PR_PAGE` and `PR_CLOSE`
+print any left over before they leave graphics mode. The line-end setting
+follows the printer's own DIP switch (the DMP 132's switch 1-2: carriage
+return only, or with a line feed); the DMP 132 takes 600, 1200 and 2400
+baud.
+
+To come: more printers as drivers of their own, `file > print` in the
+deskTop and the programs.
 
 ## The port
 

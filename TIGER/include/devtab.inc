@@ -56,6 +56,8 @@ DCK_SPRN        equ     1               ; a printer on the serial port
 PM_NULL         equ     0               ; nothing sent (to try printing out)
 PM_TEXT         equ     1               ; any printer: text only
 PM_EPSON        equ     2               ; Epson ESC/P 8-pin: text, graphics
+PM_DMP          equ     3               ; Tandy's own (DMP 100-430, LP VII,
+                                        ;   LP VIII...): text, 7-dot graphics
 PF_BUSY         equ     $01             ; (PR_OPEN's B) waits for the busy line
 PF_LF           equ     $02             ;   a line feed after each CR
 
