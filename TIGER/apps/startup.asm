@@ -46,7 +46,13 @@ su_main         lbsr    sd_build        ; (0.722) the I/O manager's device table
                 lda     PIA1_DB
                 anda    #~VDG_CSS
                 sta     PIA1_DB
-su_g            jsr     k_InpApply      ; the Input settings into effect
+su_g            clrb                    ; (2026-12-19) the machine, for the
+                lda     mmuKind         ;   Display panel's monitor setting:
+                cmpa    #2              ;   3 a Color Computer 3
+                bne     su_m
+                ldb     #3
+su_m            stb     vidCfg+7
+                jsr     k_InpApply      ; the Input settings into effect
                 lda     #$FF            ; the artifact phase: not known after
                 sta     art_phase       ;   a power-up or reset (the deskTop
                                         ;   asks in color mode)

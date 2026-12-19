@@ -53,6 +53,14 @@ v_tab           fdb     vidCfg
                 fcb     2               ; (2026-11-07: no artifact
                 fcn     "Black and white" ;   colour; buff or green on black)
                 fcn     "Green"
+; (2026-12-19) the Color Computer 3's monitor, vidCfg+6: asked once after
+; the start-up clock (apps/clock.asm mon_ask), changed here; shown only on
+; a Color Computer 3 (vidCfg+7 = 3, set by Start-up)
+                fcb     ST_CHOICE|ST_IF,6,7,3
+                fcn     "Monitor:"
+                fcb     2
+                fcn     "RGB"
+                fcn     "Composite"
 ; (the look, vidCfg+4: gone in 0.527: TIGER's UI is the only one)
 ; the desk's background (2026-11-02: tiles that wrap endlessly):
 ; GEOS patterns, 8 bytes each, already in the Kernal; the list must match the

@@ -43,9 +43,9 @@ trash_menu      fcb     0,12
                 fcb     SUB_MENU
                 fdb     m_trash
 
-m_geos          fcb     12,56
+m_geos          fcb     12,45
                 fdb     0,90
-                fcb     VERTICAL|4
+                fcb     VERTICAL|3
                 fdb     mi_tinfo
                 fcb     MENU_ACTION
                 fdb     act_about
@@ -55,10 +55,7 @@ m_geos          fcb     12,56
                 fdb     mi_settings
                 fcb     MENU_ACTION
                 fdb     act_settings
-                fdb     mi_tmgr
-                fcb     MENU_ACTION
-                fdb     act_tmgr
-DT_GEOS_N       equ     4              ; geos's fixed items
+DT_GEOS_N       equ     3              ; geos's fixed items
                 fdb     mi_anone
                 fcb     MENU_ACTION
                 fdb     act_da
@@ -191,8 +188,6 @@ mi_tinfo         fcc     "TIGER info"
 mi_dinfo         fcc     "deskTop info"
                 fcb     0
 mi_settings      fcc     "Settings..."
-                fcb     0
-mi_tmgr          fcc     "Task Manager"
                 fcb     0
 mi_open          fcc     "open"
                 fcb     9,128,$5A

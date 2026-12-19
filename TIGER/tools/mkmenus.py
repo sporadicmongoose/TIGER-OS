@@ -23,10 +23,9 @@ ITEM_H = 11                      # the Kernal's vertical item height (8-high fon
 MENUS = [
     ("geos", "\x7f", [("tinfo", "TIGER info", None, "act_about"),
                        ("dinfo", "deskTop info", None, "act_dtinfo"),
-                       ("settings", "Settings...", None, "act_settings"),
-                       # (2026-12-19) the Task Manager by the menu too, not
-                       # only SHIFT+CLEAR+BREAK
-                       ("tmgr", "Task Manager", None, "act_tmgr")]),
+                       ("settings", "Settings...", None, "act_settings")]),
+                       # (2026-12-19) the Task Manager is a desk accessory in
+                       # System now: listed with the accessories below
     ("appls", "apps", None),   # "apps" (2026-11-02; GEOS: appls)        # built at run time from the disk's applications
     ("file", "file", [("open", "open", "z", "act_open"),
                       ("dup", "duplicate", "h", "act_dup"),

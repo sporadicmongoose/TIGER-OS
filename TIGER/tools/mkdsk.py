@@ -469,7 +469,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             system.append(("Font Licences", lic))
         mod_icons = {"DESK TOP": "desk", "Calculator": "calc", "Notepad": "notepad", "Drives": "drives", "Disk Copy": "diskcopy",
                      "Rename Disk": "rename", "Verify Disk": "verify", "Format": "format", "File Copy": "filecopy", "System Info": "sysinfo", "Swap Files": "swapset", "Clock": "clockset", "Display": "display", "Video": "display", "Keyboard Mouse": "kbdmouse",
-                     "Clock Info": "clockset", "TIGER Info": "sysinfo", "Settings": "display", "Joystick": "joystick", "File Name": "rename", "Tora": "tora",
+                     "Clock Info": "clockset", "TIGER Info": "sysinfo", "Task Manager": "taskmgr", "Settings": "display", "Joystick": "joystick", "File Name": "rename", "Tora": "tora",
                      # TIGER's own system modules (0.534; TIGER has its own
                      # system icons; "OS9" is for genuine OS-9 files)
                      "Toolkit": "system", "Text Box": "system", "File Tools": "system", "VM Manager": "system", "Disk Cache": "system",
@@ -478,7 +478,8 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             f = make_geos_file(a_nm, gtype=a_t, module=a_mod,
                                class_name=APP_CLASS.get(a_nm, a_nm + " V1.0").encode(),
                                icon=mod_icons.get(a_nm, "app"))
-            to_sys = a_t == 4 or a_nm in ("DESK TOP", "System Info")
+            to_sys = a_t == 4 or a_nm in ("DESK TOP", "System Info", "Task Manager")   # (2026-12-19: the Task Manager
+            #   a desk accessory, opened by its icon, kept in System with the other system tools)
             (system if to_sys else applications).append((a_nm, f))
             print("%s: %s module, %d bytes, in %s" % (a_nm, {5: "desk accessory", 4: "system module"}.get(a_t, "application"),
                                               len(a_mod), "System" if to_sys else "Applications"))

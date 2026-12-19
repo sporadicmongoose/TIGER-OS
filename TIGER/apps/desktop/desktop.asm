@@ -2735,11 +2735,6 @@ act_settings    jsr     GotoFirstMenu   ; (Settings: a SYSTEM accessory since
                 lbra    dt_run_acc      ;   chosen is run after it)
 s_dt_settings   fcn     "Settings"
 ; geos > Task Manager (0.729): a SYSTEM accessory, run as Settings is
-act_tmgr        jsr     GotoFirstMenu   ; (2026-12-19: in the geos menu too)
-                leax    s_dt_tm,pcr
-                clrb
-                lbra    dt_run_sys
-s_dt_tm         fcn     "Task Manager"
 ; disk > utilities (0.575; 2026-11-11: the disk menu's tools in
 ; one program): Disk Utilities, a SYSTEM accessory as Settings; the tool
 ; chosen in it is run after it (dt_run_acc)
