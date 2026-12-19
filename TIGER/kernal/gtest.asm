@@ -348,11 +348,13 @@ dlg_about       fcb     DEF_DB_POS|1
                 fdb     db_draw_logo
                 fcb     DBTXTSTR,62,16
                 fdb     s_ab1
-                fcb     DBTXTSTR,56,34
+                fcb     DBTXTSTR,56,31
                 fdb     s_ab2
-                fcb     DBTXTSTR,66,46
+                fcb     DBTXTSTR,61,42
                 fdb     s_ab3
-                fcb     DBTXTSTR,47,58
+                fcb     DBTXTSTR,79,53
+                fdb     s_ab3b
+                fcb     DBTXTSTR,47,64
                 fdb     s_ab4
                 fcb     OK,16,74
                 fcb     0
@@ -436,7 +438,8 @@ s_ab1           fcb     BOLDON
                 fcb     PLAINTEXT
                 fcn     " (GS-09)"      ; (no "Level 1": 2026-11-18)
 s_ab2           fcn     "TRS-80 Interactive Graphical"
-s_ab3           fcn     "Environment Reimagined"
+s_ab3           fcn     "Environment and Research" ; (2026-12-17: the name
+s_ab3b          fcn     "Operating System"         ;   TIGER-OS spells out)
 s_ab4           fcn     "GEOS 2.0 API Compatible System"
 s_q1            fcn     "Save changes before"
 s_q2            fcn     "closing this document?"
