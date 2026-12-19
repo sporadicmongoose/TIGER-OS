@@ -70,6 +70,22 @@ io_tab          lbra    io_getmem       ; 0
                 lbra    io_prtext       ; 51
                 lbra    io_prgfx        ; 54
                 lbra    io_prdims       ; 57
+                lbra    io_none         ; 60-93 (free)
+                lbra    io_none
+                lbra    io_none
+                lbra    io_none
+                lbra    io_none
+                lbra    io_none
+                lbra    io_none
+                lbra    io_none
+                lbra    io_none
+                lbra    io_none
+                lbra    io_none
+                lbra    io_none
+                lbra    dm_blit         ; 96 (2026-12-19) the Display
+                lbra    dm_read         ; 99   manager's calls: iodisp.asm,
+                lbra    dm_scroll       ; 102  include/displib.inc
+                lbra    dm_fill         ; 105
 
 ;----------------------------------------------------------------------
 ; IO_GETMEM (from Disk Copy's and File Copy's getmem, 0.567)
@@ -297,6 +313,10 @@ i_slot          fdb     0
                 include "iolreg.asm"
                 include "ioldev.asm"    ; (0.722)
                 include "iolprn.asm"    ; (2026-12-19) printing
+                include "iodisp.asm"    ; (2026-12-19) the Display manager's
+; a number with no routine: carry set
+io_none         orcc    #1
+                rts
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *
