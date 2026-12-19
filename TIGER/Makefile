@@ -35,7 +35,7 @@ WALLP := $(BUILD)/paper/wallpaper1-ripples.scr
 VER := $(shell sed -n 's/.*fcc *"0\.\([0-9]*\)".*/\1/p' include/version.inc | head -1)
 REL := $(BUILD)/release/tiger-0$(VER)
 .PHONY: release
-release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdlaunch.dsk $(BUILD)/tigerfnlaunch.dsk $(BUILD)/tigerbklaunch.dsk \
+release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/tigerhdlaunch180.dsk $(BUILD)/tigerhdlaunch360.dsk $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdlaunch.dsk $(BUILD)/tigerfnlaunch.dsk $(BUILD)/tigerbklaunch.dsk \
 		$(BUILD)/tigerhd.vhd $(BUILD)/tigersdclaunch.dsk $(BUILD)/tigersdc2.dsk \
 		$(BUILD)/tigermsdlaunch.dsk $(BUILD)/tigermoohsd.img $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk \
 		$(BUILD)/tiger360.dsk $(BUILD)/apps360.dsk $(BUILD)/extras360.dsk \
@@ -51,6 +51,8 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdla
 		$(BUILD)/tigerhd.vhd TIGERHD.VHD "15MB hard drive image (IDE, DriveWire, CoCo SDC, VCC/MAME virtual hard disk; boots on its own on the SDC)" \
 		$(BUILD)/tigersdc2.dsk TIGER2MB.DSK "2MB hard drive image, boots on its own on the CoCo SDC (and XRoar's)" \
 		$(BUILD)/tigerhdlaunch.dsk LNCHHD.DSK "156K launch disk for any hard drive: HD0: is the first that answers (virtual hard disk, IDE, MOOH SD, CoCo SDC, Becker port, else DriveWire)" \
+		$(BUILD)/tigerhdlaunch180.dsk LNCHHD40.DSK "180K (40 tracks, one side) launch disk for any hard drive, as LNCHHD.DSK" \
+		$(BUILD)/tigerhdlaunch360.dsk LNCHHD36.DSK "360K (40 tracks, two sides) launch disk for any hard drive, as LNCHHD.DSK" \
 		$(BUILD)/tigerlaunch.dsk LNCHIDE.DSK "156K launch disk: IDE" \
 		$(BUILD)/tigervhdlaunch.dsk LNCHVHD.DSK "156K launch disk: an emulator's virtual hard disk (VCC, MAME), TIGERHD.VHD as its hard disk" \
 		$(BUILD)/tigerfnlaunch.dsk LNCHFN.DSK "156K launch disk: FujiNet / DriveWire (bit banger)" \
@@ -296,6 +298,16 @@ $(BUILD)/tigerhdlaunch.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/drive
 		--runtime --drives 3,0x01,0x93,0 --util "Drivers=$(BUILD)/drivers.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "Scheduler=$(BUILD)/sched.mod" \
 		--util "IDE=$(BUILD)/idedrv.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" --util "SDC=$(BUILD)/sdcdrv.mod" --util "MOOH SD=$(BUILD)/moohsd.mod" \
 		--util "DriveWire=$(BUILD)/dwdrv.mod" --util "Becker=$(BUILD)/bkdrv.mod" $@
+
+# (2026-12-19) the same on a 40 track disk, single sided (180K) or double
+# sided (360K: the 360K Kernal, which reads that layout from the start)
+HDUTILS := --runtime --drives 3,0x01,0x93,0 --util "Drivers=$(BUILD)/drivers.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "Scheduler=$(BUILD)/sched.mod" \
+	--util "IDE=$(BUILD)/idedrv.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" --util "SDC=$(BUILD)/sdcdrv.mod" --util "MOOH SD=$(BUILD)/moohsd.mod" \
+	--util "DriveWire=$(BUILD)/dwdrv.mod" --util "Becker=$(BUILD)/bkdrv.mod"
+$(BUILD)/tigerhdlaunch180.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/drivers.mod $(BUILD)/iomgr.mod $(BUILD)/sched.mod $(BUILD)/idedrv.mod $(BUILD)/vhddrv.mod $(BUILD)/sdcdrv.mod $(BUILD)/moohsd.mod $(BUILD)/dwdrv.mod $(BUILD)/bkdrv.mod tools/mkdsk.py tools/mkrbf.py
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" $(HDUTILS) $@
+$(BUILD)/tigerhdlaunch360.dsk: $(BUILD)/boot.bin $(BUILD)/kernal360.img $(BUILD)/drivers.mod $(BUILD)/iomgr.mod $(BUILD)/sched.mod $(BUILD)/idedrv.mod $(BUILD)/vhddrv.mod $(BUILD)/sdcdrv.mod $(BUILD)/moohsd.mod $(BUILD)/dwdrv.mod $(BUILD)/bkdrv.mod tools/mkdsk.py tools/mkrbf.py
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" $(HDUTILS) $@
 
 # (0.738) an emulator's virtual hard disk (VCC, MAME): drive C the .vhd
 $(BUILD)/tigervhdlaunch.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/drivers.mod $(BUILD)/iomgr.mod $(BUILD)/sched.mod $(BUILD)/vhddrv.mod tools/mkdsk.py tools/mkrbf.py $(BUILD)/bootl.bin $(BUILD)/bootdgn.bin $(BUILD)/kernaldg.img
