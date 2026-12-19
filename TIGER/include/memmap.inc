@@ -174,6 +174,10 @@ vidCfg          equ     $85D6           ; $85D6-$85DD  the video driver's settin
                                         ;   0 screen (0 black and white, 1 artifact colour),
                                         ;   1 colours (the artifact phase: 0 normal, 1 swapped)
                                         ;   2, 3 the desk's background (black and white, colour)
+                                        ;   5 the wallpaper; 6 (2026-12-19) the Color
+                                        ;   Computer 3's monitor: 0 RGB, 1 composite; 7 the
+                                        ;   machine, set by Start-up: 3 a Color Computer 3,
+                                        ;   else 0 (the Display panel's condition)
 uiTheme         equ     vidCfg+4        ;   4 the theme: 0 TIGER's (the only one; kept for
                                         ;   themes later: docs/ui-design.md). The Classic
                                         ;   GEOS look is gone (0.527-0.532)
@@ -240,7 +244,9 @@ fc_base         equ     $91FC           ; $91FC-$91FD  where it is
 tkIx            equ     $91FE           ; $91FE  the Toolkit call being made (3 x its number)
 uiNoAsk         equ     $91FF           ; $91FF  (0.631) questions not to ask again:
                                         ;   bit 0 the joystick-port one (TIGER Prefs 46;
-                                        ;   apps/portask.inc)
+                                        ;   apps/portask.inc); bit 1 (2026-12-19) the
+                                        ;   Color Computer 3's RGB or composite one,
+                                        ;   answered (apps/clock.asm mon_ask)
 DC_DATA         equ     $9200           ; $9200-$94FF  disk cache: 3 sectors (
                                         ;              2026-11-02; the I/O manager's)
 MM_BASE         equ     $9500           ; $9500-$97FF  the memory manager (out of the

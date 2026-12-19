@@ -64,6 +64,8 @@ j_note          ldu     #0              ; (0.623; 0.631 the question with
                 lbsr    pa_off
                 bcs     jn_no
                 lda     inpCfg+13       ; the right port chosen,
+                cmpa    #8              ;   (2026-12-19: not the cartridge)
+                beq     jn_no
                 bita    #1              ;   (0.717: hi-res or not; a mouse)
                 bne     jn_no
                 lda     joyPort         ;   the left in use until now,
@@ -86,13 +88,16 @@ j_tab           fdb     inpCfg
                 fcb     8,16
                 fcb     ST_CHOICE,13
                 fcn     "Port:"
-                fcb     6               ; (0.717) bit 1: the hi-res interface
+                fcb     9               ; (0.717) bit 1: the hi-res interface
                 fcn     "Right"         ;   (from the next start-up: Start-up
                 fcn     "Left"          ;   sets its reader up); (2026-12-15)
                 fcn     "Right hi-res"  ;   bit 2: a mouse that reports where
                 fcn     "Left hi-res"   ;   it is (Tandy's Color Mouse, the
-                fcn     "Right mouse"   ;   TTGO VGA32 board's PS/2 mouse)
-                fcn     "Left mouse"
+                fcn     "Right mouse"   ;   TTGO VGA32 board's PS/2 mouse);
+                fcn     "Left mouse"    ;   (2026-12-19) 3: the CoCo Max 3
+                fcn     "Right Max 3"   ;   hi-res adapter; 4 (8): the CoCo
+                fcn     "Left Max 3"    ;   Max Hi-Res Input Module, a
+                fcn     "Max cartridge" ;   cartridge (apps/startup.asm)
                 fcb     ST_CAPTION,0
                 fcn     "Slow"
                 fcn     "Fast"

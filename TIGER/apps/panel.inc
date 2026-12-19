@@ -19,6 +19,7 @@
 ; the block in TIGER Prefs (drive A); Cancel puts the old values back.
 ;----------------------------------------------------------------------
 RX              equ     56              ; radio buttons (a byte column)
+RX2             equ     136             ; (2026-12-19) a second column's
 LH              equ     12              ; a line
 BY              equ     WY1-20          ; Cancel, OK
 CX0             equ     48              ; Cancel and OK, where the UI puts them
@@ -158,24 +159,43 @@ pd_kk           cmpa    #ST_KEYS
 pd_t            cmpa    #ST_TILES
                 bne     pd_pi
                 lbsr    tiles
-                bra     pd_n
+                lbra    pd_n
 pd_pi           cmpa    #ST_PICTURE     ; (0.653) a picture: < it >, its name
                 bne     pd_ch1
                 lbsr    picture
                 lbra    pd_s
 pd_ch1          cmpa    #ST_CHOICE
-                bne     pd_n
+                lbne    pd_n
 pd_ch2          lda     ,x+             ; its choices
                 sta     pn_cn,pcr
                 clr     pn_c,pcr
-pd_c            lda     pn_y,pcr
+                lbsr    c_rows          ; (2026-12-19) more than 6: two
+                sta     pn_cr,pcr       ;   columns, pn_cr rows (0: one)
+                lda     pn_y,pcr
+                sta     pn_cy,pcr
+                lda     #RX
+                sta     pn_rx,pcr
+pd_c            lda     pn_cr,pcr       ; the second column's first?
+                beq     pd_c1
+                cmpa    pn_c,pcr
+                bne     pd_c1
+                lda     pn_cy,pcr
+                sta     pn_y,pcr
+                lda     #RX2
+                sta     pn_rx,pcr
+pd_c1           lda     pn_y,pcr
                 adda    #LH
                 sta     pn_y,pcr
                 pshs    x
                 lbsr    radio           ; (this choice: pn_c)
                 lda     pn_y,pcr        ; its name
                 adda    #7
-                ldy     #RX+10
+                ldb     pn_rx,pcr
+                addb    #10
+                clra
+                tfr     d,y
+                lda     pn_y,pcr
+                adda    #7
                 ldx     ,s
                 lbsr    text
                 puls    x
@@ -185,6 +205,15 @@ pd_cl           tst     ,x+
                 lda     pn_c,pcr
                 cmpa    pn_cn,pcr
                 blo     pd_c
+                lda     pn_cr,pcr       ; (two columns: below the longer)
+                beq     pd_n
+                ldb     #LH
+                mul
+                addb    pn_cy,pcr
+                stb     pn_y,pcr
+                clr     pn_cr,pcr       ;   (and one column again)
+                lda     #RX
+                sta     pn_rx,pcr
 pd_n            lda     pn_y,pcr        ; a little room between settings
                 adda    #4
                 sta     pn_y,pcr
@@ -270,6 +299,7 @@ es_l            tst     ,x+
 es_c            cmpa    #ST_CHOICE
                 bne     es_o
 es_n            lda     ,x
+                lbsr    c_rows1         ; (2026-12-19: two columns' rows)
                 ldb     #LH
                 mul
                 addb    #4+LH
@@ -909,12 +939,32 @@ pn_x            puls    a,b,x,pc
 
 ; a radio button at RX, pn_y for choice pn_c of setting pn_i, on if the
 ; setting's value is that choice; its place noted
-radio           clra                    ; noted for clicks (the whole width)
-                clrb
-                lbsr    p_note
-                lda     #RX
+radio           clra                    ; noted for clicks (the whole width;
+                clrb                    ;   2026-12-19: two columns, its own)
+                tst     pn_cr,pcr
+                beq     rd_1
+                lda     pn_rx,pcr
+                ldb     #RX2-RX
+rd_1            lbsr    p_note
+                lda     pn_rx,pcr
                 sta     pn_tx,pcr
                 lbra    sc_bm
+; (2026-12-19) a choice's rows: A = its count -> A = rows in two columns
+; (count+1)/2 if more than 6 fit badly in one, else 0 (c_rows: pn_cn's);
+; c_rows1 gives the rows either way (the count if one column)
+c_rows          lda     pn_cn,pcr
+                cmpa    #6
+                bls     cr_0
+                inca
+                lsra
+                rts
+cr_0            clra
+                rts
+c_rows1         cmpa    #6
+                bls     cr_1
+                inca
+                lsra
+cr_1            rts
 ; A = setting pn_i's value; X -> it
 p_val           ldx     pn_tab,pcr
                 ldx     ,x
@@ -1311,6 +1361,9 @@ pn_w            fdb     0
 pn_y            fcb     0
 pn_pg           fcb     0               ; the page shown
 pn_cp           fcb     0               ; (laying out: this page)
+pn_cr           fcb     0               ; (2026-12-19) a choice's rows in two
+pn_cy           fcb     0               ;   columns (0: one), its top, the
+pn_rx           fcb     RX              ;   column's x
 pn_np           fcb     1               ; pages
 pn_k            fcb     0
 pn_i            fcb     0

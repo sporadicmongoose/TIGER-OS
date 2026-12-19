@@ -391,10 +391,12 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             for i, v in enumerate(drives[1:4]):
                 prefs[4 + i] = v
             prefs = bytes(prefs)
-        if mouse:                       # (2026-12-15) --mouse: the Input
-            prefs = bytearray(prefs)    #   settings (8-23) at the Kernal's
+        port = os.environ.get("TPREFS_PORT")   # (2026-12-19, testing) the
+        if mouse or port:               #   Joystick panel's port by number
+            prefs = bytearray(prefs)    # (2026-12-15) --mouse: the Input
+                                        #   settings (8-23) at the Kernal's
             prefs[8:24] = bytes([27, 28, 29, 30, 31, 2, 2, 2, 2, 30, 0, 0, 0,
-                                 4, 2, ord("J")])   # defaults, the port "Right
+                                 int(port) if port else 4, 2, ord("J")])   # defaults, the port "Right
             prefs = bytes(prefs)        #   mouse" (the TTGO VGA32 board)
         if os.environ.get("TPREFS_WP"):  # (0.661, testing) a wallpaper set
             prefs = bytearray(prefs)
@@ -469,7 +471,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             system.append(("Font Licences", lic))
         mod_icons = {"DESK TOP": "desk", "Calculator": "calc", "Notepad": "notepad", "Drives": "drives", "Disk Copy": "diskcopy",
                      "Rename Disk": "rename", "Verify Disk": "verify", "Format": "format", "File Copy": "filecopy", "System Info": "sysinfo", "Swap Files": "swapset", "Clock": "clockset", "Display": "display", "Video": "display", "Keyboard Mouse": "kbdmouse",
-                     "Clock Info": "clockset", "TIGER Info": "sysinfo", "Settings": "display", "Joystick": "joystick", "File Name": "rename", "Tora": "tora",
+                     "Clock Info": "clockset", "TIGER Info": "sysinfo", "Task Manager": "taskmgr", "Settings": "display", "Joystick": "joystick", "File Name": "rename", "Tora": "tora",
                      # TIGER's own system modules (0.534; TIGER has its own
                      # system icons; "OS9" is for genuine OS-9 files)
                      "Toolkit": "system", "Text Box": "system", "File Tools": "system", "VM Manager": "system", "Disk Cache": "system",
@@ -478,7 +480,8 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             f = make_geos_file(a_nm, gtype=a_t, module=a_mod,
                                class_name=APP_CLASS.get(a_nm, a_nm + " V1.0").encode(),
                                icon=mod_icons.get(a_nm, "app"))
-            to_sys = a_t == 4 or a_nm in ("DESK TOP", "System Info")
+            to_sys = a_t == 4 or a_nm in ("DESK TOP", "System Info", "Task Manager")   # (2026-12-19: the Task Manager
+            #   a desk accessory, opened by its icon, kept in System with the other system tools)
             (system if to_sys else applications).append((a_nm, f))
             print("%s: %s module, %d bytes, in %s" % (a_nm, {5: "desk accessory", 4: "system module"}.get(a_t, "application"),
                                               len(a_mod), "System" if to_sys else "Applications"))

@@ -305,6 +305,30 @@ A list view (names in rows with small icons) is an option for seeing more files 
 - In 256×192 mode (for backward compatibility with CoCo 2 layouts) it uses the CoCo 2 icon set and font. The CoCo 3 version holds both icon sets in separate VLIR records and loads the one for the current mode.
 - **CoCo 2 apps on the CoCo 3 (2026-10-31):** an app written to the API with no CoCo 2 tricks scales to 320 or 640 by itself (it lays out from the reported screen size). An app that is hardwired to 256×192 is shown inside a 320- or 640-wide mode instead: a 256×192 area centred in 320×200 (pixel for pixel, with a border), or in 640 wide with each pixel doubled across (512×192), its four artifact colours shown as real orange and blue from the GIME palette. The CoCo 3's own 256×192 artifact mode is the last resort only: on an RGB monitor it shows no artifact colour at all, so it is next to useless there. How a hardwired app is shown is a user option: **1:1 centred** (resolution-accurate, every app pixel one screen pixel, centred in 320 or 640 wide and in 200 or 225 lines, with a border), **doubled** (each pixel twice across at 640), or **scaled in steps** to fill more of the screen. Scaling is done by the video driver when it copies the app's 256×192 drawing to the screen, for the changed area only (not the whole screen each time), so the CoCo 3 keeps up; integer steps keep pixels even, other steps are offered where they look acceptable.
 
+**Resolution-aware layout (decided 2026-12-19)**
+The interface adjusts to the resolution without changing its look, as Windows 3.1 does from 640×480 to 1024×768. Nothing is enlarged: icons, fonts, buttons and window frames stay the same size, and a bigger screen gives more desk. 256×192 is the minimum and the only size on the Color Computer 1 and 2.
+- **The size:** `scrWidth` ($85FB, a word) and `scrHeight` ($85FD) hold the screen's size. The Kernal sets them to 256×192 at start-up, and a video driver that changes mode sets them too. Programs read them and never assume a size.
+- **The system lays itself out from them:**
+  - **deskTop (0.764):** the drives' column and the Trash sit at the right edge, the Printer and the Trash at the bottom, and the clock at the top right. The menu bar runs to the clock (`dt_layout`).
+  - **Later stages:** the disk window opening larger with more icons per row; dialogs centred on the real screen (Kernal, `DEF_DB_POS`); the File Selector; the Settings window.
+- **Older programs** written for 256×192 keep a 256×192 area, as above (1:1 centred, doubled, or scaled in steps). A program that reads the size may use the whole screen.
+- **Pixel shape:** at 256 and 320 wide the GIME's pixels are about the shape of the CoCo 2's, so the look carries over unchanged. At 512 and 640 wide they are half as wide, so bitmaps and text are drawn double-width (as above) to keep the look, while lines and frames may use the finer pixels.
+
+**No direct screen access (decided 2026-12-19)**
+Programs never read or write screen memory, on any machine. The **Display manager** owns the screen and stands between programs and the hardware, as DirectX does on Windows. Programs draw only through its calls, and the Display manager drives the video driver underneath. A program never calls the driver for drawing.
+- **Layers:** program → Display manager (drawing, surfaces, the GUI's screen) → video driver (the hardware: drivers/video3.asm on every machine) → VDG or GIME. The driver is the only code that knows where the screen is, how it is packed and how many colours it has; the Display manager asks it and does the rest.
+- **The Display manager's calls** cover:
+  - the Kernal's graphics routines as today (rectangles, patterns, lines, BitmapUp, text, the pointer);
+  - modes (full screen and back to the GUI) and the palette;
+  - copying a program's off-screen picture to the screen or a part of it (a blit), filling, scrolling and page flipping.
+  - Screen addresses and block numbers are never handed to a program, so VidMap is not exported.
+- **A whole picture or game screen:** a program builds it in its own memory and hands it to the Display manager.
+- **Why:** the same program then runs unchanged on the Color Computer 2's VDG, the GIME's modes and later hardware. The system can move the screen (out of the 64K map on a Color Computer 3), change its size (resolution-aware layout, above) and convert artifact colour, without programs knowing.
+- **Moving over:** existing code that touches `SCREEN` directly moves to the Display manager's calls, each part by its owner.
+  - System modules: Sprites, Toolkit, Swap Windows, Start-up, the deskTop's wallpaper, the panels' engine.
+  - Applications: TigerPaint, TigerBASIC, TigerWRITE, Solitaire, the Infocom player, the DAF player.
+  - Test programs (fstest, gimetest) may keep it, since they never go on distributed disks.
+
 ## Visual design
 **Decided 2026-10-31:** the menu-bar clock matches GEOS's 40-column deskTop (date and time), falling back to time only with a fuller view on a click if the bar is too crowded at 256×192. Icons are designed in four colours and reduce to black and white without losing their intent, as OS/2 and Windows icons did between CGA and EGA/VGA. The reduction happens while drawing: in black-and-white mode each icon byte passes through a 256-entry table that maps each colour pixel to a black-and-white pixel pair, a few cycles per byte, so a file needs only its one 4-colour icon. On the CoCo 2 the four colours are the artifact colours, so the 16×20 icon takes the same 40 bytes as a monochrome one. Screen layouts take their positions from the display driver's width and height rather than fixed 256-pixel numbers.
 

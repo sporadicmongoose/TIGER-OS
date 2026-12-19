@@ -1024,6 +1024,9 @@ art_ask         lda     st,pcr          ; the start-up's offer only
                                         ;   exception": asked at every start-up
                                         ;   clock, the phase kept from a reset
                                         ;   or not)
+                lda     mmuKind         ; (2026-12-19) a Color Computer 3:
+                cmpa    #2              ;   RGB or composite in its place
+                lbeq    mon_ask
                 tst     vidCfg          ; Green: none (0.662;
                 bne     aa_no           ;   2026-11-17 : no longer left out on a CoCo
                                         ;   3 or a PAL machine)
@@ -1060,7 +1063,10 @@ art_ask         lda     st,pcr          ; the start-up's offer only
 aa_no           orcc    #1
                 rts
 ; a press on the page: Red or Blue; the close box leaves, none set
-aa_click        UI      UI_INCLOSE
+aa_click        lda     pg2,pcr         ; (2026-12-19) the monitor's page
+                cmpa    #2
+                lbeq    ma_click
+                UI      UI_INCLOSE
                 lbcs    p_leave
                 lda     <mouseYPos
                 cmpa    #BY
@@ -1079,7 +1085,10 @@ aa_s            jsr     ArtPhase        ; (the Kernal keeps it to power-off)
 p_leave         jmp     RstrAppl
 aa_x            rts
 ; keys on the page: R red, B blue, BREAK leaves
-aa_key          lda     keyData
+aa_key          lda     pg2,pcr         ; (2026-12-19) the monitor's page
+                cmpa    #2
+                lbeq    ma_key
+                lda     keyData
                 anda    #$DF            ; (either case)
                 cmpa    #'R
                 beq     aa_r
@@ -1090,6 +1099,146 @@ aa_key          lda     keyData
                 beq     p_leave
                 rts
 s_art0          fcn     "Screen colors"
+
+;----------------------------------------------------------------------
+; mon_ask (2026-12-19): on a Color Computer 3, in place of the red or blue
+; box, "RGB or composite?", asked after the start-up clock until it is
+; answered once. The answer is kept: vidCfg+6 (0 RGB, 1 composite; TIGER
+; Prefs 30, the registry's Display/Settings) and uiNoAsk bit 1 (Prefs 46,
+; UI/NoAsk). Settings > Display changes it (the Video driver's table).
+; BREAK or the close box leaves it unanswered: asked again next time.
+;----------------------------------------------------------------------
+mon_ask         lda     uiNoAsk
+                bita    #2
+                lbne    aa_no
+                lda     #2
+                sta     pg2,pcr
+                lda     #WY0            ; the window again, its new title
+                sta     <r2L
+                lda     #WY1
+                sta     <r2H
+                ldd     #WX0
+                std     <r3
+                ldd     #WX1
+                std     <r4
+                leax    s_mon0,pcr
+                UI      UI_WIN
+                ldy     #WX0+10
+                leax    s_mon1,pcr
+                lda     #WY0+34
+                lbsr    text
+                ldy     #WX0+10
+                leax    s_mon2,pcr
+                lda     #WY0+46
+                lbsr    text
+                ldy     #WX0+10
+                leax    s_mon3,pcr
+                lda     #WY0+66
+                lbsr    text
+                ldy     #WX0+10
+                leax    s_mon4,pcr
+                lda     #WY0+78
+                lbsr    text
+                ldx     #MB0            ; RGB, Composite: wider than the
+                leay    s_rgb,pcr       ;   UI's pair ("Composite" does not
+                lda     #MB0+22         ;   fit a 48-pixel button)
+                bsr     mb_draw
+                ldx     #MB1
+                leay    s_comp,pcr
+                lda     #MB1+10
+                bsr     mb_draw
+                andcc   #~1
+                rts
+MB0             equ     WX0+8           ; the buttons' left edges, MBW wide
+MB1             equ     WX1-8-MBW
+MBW             equ     58
+; X = a button's left, Y = its text, A = the text's x (from 0)
+mb_draw         pshs    a,y
+                lda     #BY
+                sta     <r2L
+                lda     #BY+14
+                sta     <r2H
+                stx     <r3
+                leax    MBW,x
+                stx     <r4
+                UI      UI_BTN
+                puls    a,x
+                tfr     a,b
+                clra
+                tfr     d,y
+                lda     #BY+10
+                lbra    text
+ma_click        UI      UI_INCLOSE
+                lbcs    p_leave
+                lda     <mouseYPos
+                cmpa    #BY
+                blo     ma_x
+                cmpa    #BY+14
+                bhi     ma_x
+                ldd     <mouseXPos
+                cmpd    #MB0
+                blo     ma_x
+                cmpd    #MB0+MBW
+                bls     ma_r            ; RGB: 0
+                cmpd    #MB1
+                blo     ma_x
+                cmpd    #MB1+MBW
+                bls     ma_c            ; Composite: 1
+ma_x            rts
+ma_key          lda     keyData
+                anda    #$DF            ; (either case)
+                cmpa    #'R
+                beq     ma_r
+                cmpa    #'C
+                beq     ma_c
+                lda     keyData
+                cmpa    #KEY_STOP
+                lbeq    p_leave
+                rts
+ma_r            clra
+                bra     ma_set
+ma_c            lda     #1
+; A = the answer: kept, then saved to TIGER Prefs (and the registry, if
+; any); if the disk cannot be written it is kept until power-off
+ma_set          sta     vidCfg+6
+                lda     uiNoAsk
+                ora     #2
+                sta     uiNoAsk
+                lbsr    rd_prefs
+                bcs     ma_back
+                lda     fileTrScTab
+                beq     ma_back
+                leay    d_wt,pcr        ; its sector, for WriteFile
+                sta     ,y
+                lda     fileTrScTab+1
+                sta     1,y
+                clr     2,y
+                clr     3,y
+                lda     vidCfg+6
+                sta     mod_end+30,pcr  ; (24 + 6)
+                lda     uiNoAsk
+                sta     mod_end+46,pcr
+                leax    d_wt,pcr
+                stx     <r6
+                leax    mod_end,pcr
+                stx     <r7
+                jsr     WriteFile
+                bcs     ma_back
+                lda     sysDrv          ; (a floppy system: no registry)
+                ldx     #driveType
+                ldb     a,x
+                andb    #DRV_KIND
+                beq     ma_back
+                IO      IO_RSYNC
+ma_back         lbsr    ok_back
+                lbra    p_leave
+s_mon0          fcn     "Monitor"
+s_mon1          fcn     "Which monitor is this"
+s_mon2          fcn     "computer connected to?"
+s_mon3          fcn     "Settings > Display can"
+s_mon4          fcn     "change it later."
+s_rgb           fcn     "RGB"
+s_comp          fcn     "Composite"
 s_art1          fcn     "What color is this box?"
 s_red           fcn     "Red"
 s_blue          fcn     "Blue"

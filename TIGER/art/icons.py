@@ -469,6 +469,15 @@ c.px(10, 6, 0)
 c.v(10, 8, 12, 0); c.px(9, 8, 0); c.h(9, 11, 12, 0)
 ICONS["sysinfo"] = c.rows()
 
+c = framed()                            # (2026-12-19) Task Manager: a window
+c.rect(4, 3, 18, 16)                      #   with a title bar and a live graph
+c.fill(4, 3, 18, 5)
+pts = ((6, 13), (8, 11), (10, 12), (12, 8), (14, 9), (16, 7))
+for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+    c.line(x0, y0, x1, y1)
+c.h(6, 16, 14)                            # the graph's base line
+ICONS["taskmgr"] = c.rows()
+
 c = framed()                            # Swap Files: a disk, memory in and out
 disk(c, 2, 4, 11, 12)
 c.art(14, 4, [

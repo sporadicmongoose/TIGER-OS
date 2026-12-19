@@ -3,15 +3,19 @@
 ;----------------------------------------------------------------------
 ; solitaire.asm - Klondike Solitaire for TIGER
 ;
-; Full-screen application with both PMODE 4 artifact-color and B/W decks.
-;   - Top row: Stock, Waste, 4 Foundations (Ace -> King)
-;   - Bottom: 7 Tableau columns (descending, alternating Red/Black)
-;   - Click to select card/stack, click destination to move;
+; Full-screen application, one black-and-white deck at the screen's full
+; resolution (2026-12-19: no artifact colour; hearts and diamonds hollow,
+; clubs and spades solid; the art from tools/solcards.py).
+;   - Top row: Stock, Waste (fanned three with Draw 3), 4 Foundations
+;   - Bottom: 7 Tableau columns (descending, alternating Red/Black); a tall
+;     column closes up so it always fits the screen
+;   - Click to select card/stack, click destination to move (or drag);
 ;     click a selected top card again to auto-move to Foundation.
+;   - Won: the cards bounce off the foundations, one at a time, leaving
+;     their trail; a click or key stops it.
 ;   - Menu: TIGER logo (About / How to Play), game (New / Draw 1 /
-;     Draw 3 / Quit), deck (Artifact Deck / B/W Deck / Swap Phase).
-;   - Keys: N = New, Space/D = Draw, A/B = Artifact/B&W, P = Swap Phase,
-;     Esc = Deselect, Q = Quit.
+;     Draw 3 / Quit).
+;   - Keys: N = New, Space/D = Draw, Esc = Deselect, Q = Quit.
 ;----------------------------------------------------------------------
                 include "geosregs.inc"
                 include "geosconst.inc"
@@ -27,10 +31,14 @@ MB_H            equ     13
 CARD_W          equ     30              ; 30x38 px cards (byte-aligned cols)
 CARD_H          equ     38
 TOP_Y           equ     16
-TAB_Y           equ     60
+TAB_Y           equ     58
+TAB_ROOM        equ     SCR_H-TAB_Y     ; rows a column may use
 FD_STEP         equ     6               ; face-down vertical step
-FU_STEP         equ     10              ; face-up vertical step
-FU_TIGHT        equ     7               ; tight step when column is tall
+FD_TIGHT        equ     2               ; ... when the column is too tall
+FU_STEP         equ     10              ; face-up vertical step (at most)
+FAN_STEP        equ     16              ; Draw 3: the waste's fan
+FLOOR           equ     SCR_H-CARD_H    ; the bounce: the card's top at the floor
+GRAV            equ     24              ; gravity, 1/128 dot a tick a tick
 MAX_COL_CARDS   equ     20
 
 ; Selection sources
@@ -102,8 +110,6 @@ wsi_l           clr     ,x+
                 bne     wsi_l
                 lda     #1
                 sta     draw_cnt,pcr    ; default Draw 1
-                clr     deck_mode,pcr   ; default Artifact Deck (0=Artifact, 1=B/W)
-                clr     art_phase,pcr   ; default phase 0
                 rts
 
 seed_rng        ldd     random
@@ -118,16 +124,13 @@ seed_rng        ldd     random
 ;----------------------------------------------------------------------
 sol_menu        fcb     0,12
                 fdb     0,70
-                fcb     HORIZONTAL|3
+                fcb     HORIZONTAL|2
                 fdb     mt_tiger
                 fcb     SUB_MENU
                 fdb     m_tiger
                 fdb     mt_game
                 fcb     SUB_MENU
                 fdb     m_game
-                fdb     mt_deck
-                fcb     SUB_MENU
-                fdb     m_deck
 
 m_tiger         fcb     12,34
                 fdb     0,72
@@ -155,31 +158,14 @@ m_game          fcb     12,56
                 fcb     MENU_ACTION
                 fdb     act_quit
 
-m_deck          fcb     12,45
-                fdb     44,108
-                fcb     VERTICAL|3
-                fdb     mi_art
-                fcb     MENU_ACTION
-                fdb     act_art
-                fdb     mi_bw
-                fcb     MENU_ACTION
-                fdb     act_bw
-                fdb     mi_phase
-                fcb     MENU_ACTION
-                fdb     act_phase
-
 mt_tiger        fcb     127,0           ; TIGER OS logo glyph ($7F)
 mt_game         fcn     "game"
-mt_deck         fcn     "deck"
 mi_about        fcn     "About Solitaire"
 mi_help         fcn     "How to Play"
 mi_new          fcn     "New Game"
 mi_draw1        fcn     "Draw 1"
 mi_draw3        fcn     "Draw 3"
 mi_quit         fcn     "Quit"
-mi_art          fcn     "Color Deck"
-mi_bw           fcn     "B/W Deck"
-mi_phase        fcn     "Swap Phase"
 
 act_about       jsr     GotoFirstMenu
                 leax    s_about1,pcr
@@ -217,25 +203,8 @@ act_draw3       jsr     GotoFirstMenu
                 lbsr    draw_status
                 rts
 
-act_art         jsr     GotoFirstMenu
-                clr     deck_mode,pcr
-                lbsr    draw_board
-                rts
-
-act_bw          jsr     GotoFirstMenu
-                lda     #1
-                sta     deck_mode,pcr
-                lbsr    draw_board
-                rts
-
-act_phase       jsr     GotoFirstMenu
-                lda     art_phase,pcr
-                eora    #1
-                sta     art_phase,pcr
-                lbsr    draw_board
-                rts
-
 act_quit        jsr     GotoFirstMenu
+                lbsr    an_off
                 jmp     EnterDeskTop
 
 dlg_two         fcb     DEF_DB_POS|1
@@ -265,7 +234,8 @@ rm_sub          cmpb    ,s
 rm_ok           leas    1,s
                 rts
 
-new_game        clr     sel_src,pcr
+new_game        lbsr    an_off
+                clr     sel_src,pcr
                 clr     dragging,pcr
                 clr     win_shown,pcr
                 clr     stock_cnt,pcr
@@ -369,7 +339,9 @@ cir_yes         orcc    #1
 ;----------------------------------------------------------------------
 ; Keyboard Handler
 ;----------------------------------------------------------------------
-sol_key         lda     keyData
+sol_key         tst     an_on,pcr       ; (the bounce: any key stops it)
+                lbne    an_stop
+                lda     keyData
                 cmpa    #'a'
                 blo     sk_up
                 cmpa    #'z'
@@ -381,26 +353,11 @@ sk_up           cmpa    #'N'
                 lbeq    do_draw
                 cmpa    #'D'
                 lbeq    do_draw
-                cmpa    #'A'
-                beq     sk_art
-                cmpa    #'B'
-                beq     sk_bw
-                cmpa    #'P'
-                beq     sk_phase
                 cmpa    #'Q'
                 lbeq    act_quit
                 cmpa    #$1B
                 beq     sk_esc
                 rts
-sk_art          clr     deck_mode,pcr
-                lbra    draw_board
-sk_bw           lda     #1
-                sta     deck_mode,pcr
-                lbra    draw_board
-sk_phase        lda     art_phase,pcr
-                eora    #1
-                sta     art_phase,pcr
-                lbra    draw_board
 sk_esc          tst     sel_src,pcr
                 beq     sk_x
                 lbsr    clear_sel_redraw
@@ -411,6 +368,8 @@ sk_x            rts
 ;----------------------------------------------------------------------
 sol_click       tst     <mouseData
                 lbmi    sol_release     ; button released -> check drag drop
+                tst     an_on,pcr       ; (the bounce: a click stops it)
+                lbne    an_stop
 
                 clr     dragging,pcr
                 lda     <mouseYPos
@@ -454,7 +413,8 @@ sol_release     tst     dragging,pcr
                 bhs     sr_tab
                 lbra    sr_cancel
 
-sr_toprow       cmpb    #1
+sr_toprow       lbsr    waste_col       ; (col 2: the fan's top card)
+                cmpb    #1
                 bne     sr_chk_f
                 lda     sel_src,pcr
                 cmpa    #SEL_WASTE
@@ -508,12 +468,38 @@ sr_cancel       lbra    clear_sel_redraw
 ; Top row click: B = col (0=Stock, 1=Waste, 3..6=Foundations)
 sc_toprow       cmpb    #0
                 beq     do_draw
+                lbsr    waste_col       ; (col 2: the fan's top card)
                 cmpb    #1
                 lbeq    click_waste
                 cmpb    #3
                 lblo    sc_desel
                 subb    #3              ; B = foundation 0..3
                 lbra    click_found
+
+; Top row col B: col 2 is the waste's when its fan reaches it (B = 1 then)
+waste_col       cmpb    #2
+                bne     wc_x
+                pshs    b
+                lbsr    waste_show
+                puls    b
+                cmpa    #3
+                bne     wc_x
+                ldb     #1
+wc_x            rts
+
+; A = how many waste cards are shown: 1 (Draw 1), up to 3 (Draw 3)
+waste_show      lda     waste_cnt,pcr
+                ldb     draw_cnt,pcr
+                cmpb    #1
+                beq     ws_one
+                cmpa    #3
+                bls     ws_x
+                lda     #3
+ws_x            rts
+ws_one          tsta
+                beq     ws_x
+                lda     #1
+                rts
 
 ; Map D = X to col 0..6 (col_x[i] .. col_x[i]+CARD_W-1)
 hit_col         std     tmp_x,pcr
@@ -722,8 +708,7 @@ stm_desel       lbra    clear_sel_redraw
 ; Find which card in tableau column B was clicked at <mouseYPos
 ; Returns A = card index, Carry clear if face-up card hit
 find_tab_hit    pshs    b
-                lbsr    col_step        ; A = face-up step for col B
-                sta     tmp_step,pcr
+                lbsr    col_layout      ; tmp_fds, tmp_step for col B
                 leax    tab_cnt,pcr
                 lda     ,s              ; col
                 ldb     a,x             ; cnt
@@ -741,7 +726,7 @@ fth_y           sta     b,x
                 blo     fth_fd
                 adda    tmp_step,pcr
                 bra     fth_ny
-fth_fd          adda    #FD_STEP
+fth_fd          adda    tmp_fds,pcr
 fth_ny          incb
                 cmpb    tmp_cnt,pcr
                 blo     fth_y
@@ -1016,14 +1001,279 @@ check_win       tst     win_shown,pcr
                 bne     cw_x
                 lda     #1
                 sta     win_shown,pcr
+                lbra    an_start
+cw_x            rts
+
+;----------------------------------------------------------------------
+; The win: the cards bounce off the foundations one at a time, kings first,
+; each leaving its trail (no erasing). One step a 60 Hz field, from appMain:
+; the card drawn at any dot (its captured 30 x 38 image, shifted by MUL),
+; gravity, a bounce at the screen's foot losing a quarter, until it leaves
+; the screen at the left or right. A click or key stops it; then the table
+; is drawn again and "Play again?" asked.
+;----------------------------------------------------------------------
+an_start        clr     sel_src,pcr
+                clr     an_n,pcr
+                ldd     appMain         ; (kept, given back at the end)
+                std     an_oldm,pcr
+                lbsr    an_next
+                ldd     <k_ticks
+                std     an_last,pcr
+                lda     #1
+                sta     an_on,pcr
+                leax    an_tick,pcr
+                stx     appMain
+                rts
+
+; The bounce off: nothing more drawn, appMain given back
+an_off          tst     an_on,pcr
+                beq     ao_x
+                clr     an_on,pcr
+                ldd     an_oldm,pcr
+                std     appMain
+ao_x            rts
+
+; Stopped or done: every card home again, the table drawn, a new game?
+an_stop         bsr     an_off
+                leax    found_cnt,pcr
+                leay    found_top,pcr
+                lda     #12
+as_f            ldb     #13
+                stb     ,x+
+                sta     ,y+
+                adda    #13
+                cmpa    #52
+                blo     as_f
+                lbsr    clear_playfield
+                lbsr    draw_board
                 leax    s_win1,pcr
                 stx     <r5
                 leax    s_win2,pcr
                 stx     <r6
-                leax    dlg_two,pcr
+                leax    dlg_win,pcr
                 stx     <r0
                 jsr     DoDlgBox
-cw_x            rts
+                lda     <r0L
+                cmpa    #YES
+                lbeq    new_game
+                rts
+
+; The next card off: foundation an_n & 3 (kings first, then queens ...).
+; Its top card drawn clean (the trails may cross it), captured, taken off,
+; the foundation drawn again with the card under it. Carry set: all gone.
+an_next         lda     an_n,pcr
+                cmpa    #52
+                blo     ann_go
+                orcc    #1
+                rts
+ann_go          inc     an_n,pcr
+                anda    #3
+                sta     an_f,pcr
+                tfr     a,b
+                jsr     TempHideMouse
+                lbsr    draw_found_b    ; (cur_cx, cur_cy: the card)
+                lbsr    card_addr
+                leay    an_card,pcr
+                lda     #CARD_H
+ann_cap         ldb     ,x
+                stb     ,y+
+                ldb     1,x
+                stb     ,y+
+                ldb     2,x
+                stb     ,y+
+                ldb     3,x
+                stb     ,y+
+                leax    32,x
+                deca
+                bne     ann_cap
+                ldb     an_f,pcr        ; off the foundation
+                leax    found_cnt,pcr
+                dec     b,x
+                leax    found_top,pcr
+                dec     b,x
+                lbsr    draw_found_b
+                ldd     cur_cx,pcr      ; where it starts
+                std     an_x,pcr
+                ldd     #TOP_Y*128
+                std     an_y,pcr
+                lbsr    next_rnd        ; across: 1-3 dots a field, either way
+                andb    #3
+                bne     ann_vx
+                incb
+ann_vx          bita    #1
+                beq     ann_r
+                negb
+ann_r           stb     an_vx,pcr
+                lbsr    next_rnd        ; up: 0-3 dots a field
+                clra
+                lslb
+                rola                    ; D = 0..510
+                coma
+                comb
+                std     an_vy,pcr       ; (negative: upward)
+                andcc   #~1
+                rts
+
+; appMain: one step a field
+an_tick         tst     an_on,pcr
+                beq     at_x
+                ldd     <k_ticks
+                cmpd    an_last,pcr
+                beq     at_x
+                std     an_last,pcr
+                ldb     an_vx,pcr       ; across
+                sex
+                addd    an_x,pcr
+                std     an_x,pcr
+                cmpd    #-CARD_W        ; off the screen: the next card
+                ble     at_new
+                cmpd    #SCR_W
+                bge     at_new
+                ldd     an_vy,pcr       ; gravity
+                addd    #GRAV
+                std     an_vy,pcr
+                addd    an_y,pcr
+                std     an_y,pcr
+                cmpd    #FLOOR*128      ; the foot: bounce, a quarter lost
+                blt     at_dr
+                ldd     #FLOOR*128
+                std     an_y,pcr
+                ldd     an_vy,pcr
+                bmi     at_dr
+                std     tmp_x,pcr       ; vy = -(vy - vy/4)
+                lsra
+                rorb
+                lsra
+                rorb
+                pshs    d
+                ldd     tmp_x,pcr
+                subd    ,s++
+                coma
+                comb
+                addd    #1
+                std     an_vy,pcr
+at_dr           jsr     TempHideMouse
+                lbra    an_draw
+at_new          lbsr    an_next
+                bcc     at_x
+                lbra    an_stop         ; (all 52 off)
+at_x            rts
+
+; The captured card at (an_x, an_y/128): columns off the screen and rows
+; in the menu bar left out; only the card's 30 dots of each row written
+an_draw         ldd     an_y,pcr        ; the top row (signed): y / 128
+                asra
+                rorb
+                asra
+                rorb
+                asra
+                rorb
+                asra
+                rorb
+                asra
+                rorb
+                asra
+                rorb
+                asra
+                rorb
+                std     an_row,pcr
+                ldb     an_x+1,pcr      ; the shift
+                andb    #7
+                stb     an_sh,pcr
+                ldd     an_x,pcr        ; the byte column (signed: -4..31)
+                asra
+                rorb
+                asra
+                rorb
+                asra
+                rorb
+                stb     an_bx,pcr
+                leax    an_mask,pcr     ; the 30 dots' mask, shifted alike
+                leay    an_m30,pcr
+                lbsr    an_shift
+                leau    an_card,pcr
+                lda     #CARD_H
+                sta     an_cnt,pcr
+ad_row          ldd     an_row,pcr
+                cmpd    #MB_H
+                blt     ad_skip         ; (in the menu bar: not drawn)
+                cmpd    #SCR_H-1
+                bgt     ad_x            ; (past the foot: done)
+                leax    an_out,pcr      ; this row, shifted
+                tfr     u,y
+                bsr     an_shift
+                ldd     an_row,pcr      ; Y = the screen row
+                lda     #32
+                mul
+                addd    #SCREEN
+                tfr     d,y
+                ldb     an_bx,pcr
+                clr     an_j,pcr
+ad_col          cmpb    #32             ; (unsigned: a negative column too)
+                bhs     ad_nc
+                pshs    b
+                ldb     an_j,pcr
+                leax    an_mask,pcr
+                lda     b,x
+                sta     an_m,pcr
+                leax    an_out,pcr
+                lda     b,x
+                anda    an_m,pcr        ; new & m
+                sta     an_t,pcr
+                lda     an_m,pcr
+                coma
+                puls    b
+                anda    b,y             ; old & ~m
+                ora     an_t,pcr
+                sta     b,y
+ad_nc           incb
+                inc     an_j,pcr
+                lda     an_j,pcr
+                cmpa    #5
+                blo     ad_col
+ad_skip         leau    4,u
+                ldd     an_row,pcr
+                addd    #1
+                std     an_row,pcr
+                dec     an_cnt,pcr
+                bne     ad_row
+ad_x            rts
+
+; Four bytes at Y shifted right by an_sh into five at X (X, Y kept)
+an_shift        lda     an_sh,pcr
+                bne     ash_m
+                ldd     ,y              ; (no shift: as they are)
+                std     ,x
+                ldd     2,y
+                std     2,x
+                clr     4,x
+                rts
+ash_m           pshs    x,y,u
+                leau    an_ktab,pcr
+                ldb     a,u             ; k = 2^(8-shift)
+                stb     an_k,pcr
+                clr     ,x
+                lda     #4
+                sta     an_c4,pcr
+ash_l           lda     ,y+
+                ldb     an_k,pcr
+                mul                     ; A = byte >> s, B = its rest << (8-s)
+                ora     ,x
+                sta     ,x+
+                stb     ,x
+                dec     an_c4,pcr
+                bne     ash_l
+                puls    x,y,u,pc
+
+an_ktab         fcb     0,128,64,32,16,8,4,2
+an_m30          fcb     $FF,$FF,$FF,$FC ; the card's 30 dots of its 4 bytes
+
+dlg_win         fcb     DEF_DB_POS|1
+                fcb     DBVARSTR,12,24,r5
+                fcb     DBVARSTR,12,40,r6
+                fcb     YES,2,72
+                fcb     NO,16,72
+                fcb     0
 
 ;----------------------------------------------------------------------
 ; Board & Card Rendering
@@ -1100,22 +1350,50 @@ draw_stock      clrb
                 lbra    draw_card_back
 ds_emp          lbra    draw_empty_slot
 
-draw_waste      ldb     #1
+; the waste: its top card, or with Draw 3 up to three fanned FAN_STEP apart
+; (over cols 1-2, which the top row leaves free)
+draw_waste      clra                    ; cols 1-2 cleared first
+                jsr     SetPattern
+                lda     #TOP_Y
+                sta     <r2L
+                lda     #TOP_Y+CARD_H-1
+                sta     <r2H
+                ldb     #1
+                lbsr    col_x_d
+                std     <r3
+                addd    #2*FAN_STEP+CARD_W-1
+                std     <r4
+                jsr     Rectangle
+                ldb     #1
                 lbsr    col_x_d
                 std     cur_cx,pcr
                 lda     #TOP_Y
                 sta     cur_cy,pcr
-                lda     waste_cnt,pcr
+                lbsr    waste_show
+                sta     dw_n,pcr
                 beq     dw_emp
-                deca
+                nega
+                adda    waste_cnt,pcr   ; A = the first shown card's index
+dw_lp           pshs    a
                 leax    waste_buf,pcr
                 lda     a,x
                 clr     cur_sel,pcr
+                ldb     dw_n,pcr
+                cmpb    #1
+                bne     dw_dr           ; (only the top card is selected)
                 ldb     sel_src,pcr
                 cmpb    #SEL_WASTE
                 bne     dw_dr
                 inc     cur_sel,pcr
-dw_dr           lbra    draw_card_face
+dw_dr           lbsr    draw_card_face
+                ldd     cur_cx,pcr
+                addd    #FAN_STEP
+                std     cur_cx,pcr
+                puls    a
+                inca
+                dec     dw_n,pcr
+                bne     dw_lp
+                rts
 dw_emp          lbra    draw_empty_slot
 
 ; Draw Foundation B (0..3)
@@ -1146,8 +1424,8 @@ df_emp          lbra    draw_empty_slot
 draw_tab_col    stb     tmp_dcol,pcr
                 lbsr    col_x_d
                 std     cur_cx,pcr
-                lbsr    col_step        ; A = face-up step for col B
-                sta     tmp_step,pcr
+                ldb     tmp_dcol,pcr
+                lbsr    col_layout      ; tmp_fds, tmp_step for col B
                 ldb     tmp_dcol,pcr
                 leax    tab_cnt,pcr
                 lda     b,x
@@ -1185,8 +1463,8 @@ dtc_lp          pshs    b,x
                 cmpb    sel_idx,pcr
                 blo     dtc_dr
                 inc     cur_sel,pcr
-dtc_dr          lda     cur_cy,pcr
-                sta     last_cy,pcr
+dtc_dr          ldb     cur_cy,pcr      ; (A: the card, kept)
+                stb     last_cy,pcr
                 lbsr    draw_card_face
                 lda     cur_cy,pcr
                 adda    tmp_step,pcr
@@ -1196,7 +1474,7 @@ dtc_fd          lda     cur_cy,pcr
                 sta     last_cy,pcr
                 lbsr    draw_card_back
                 lda     cur_cy,pcr
-                adda    #FD_STEP
+                adda    tmp_fds,pcr
                 sta     cur_cy,pcr
 dtc_nx          puls    b,x
                 incb
@@ -1219,16 +1497,65 @@ dtc_clr         lda     last_cy,pcr
                 jmp     Rectangle
 dtc_x           rts
 
-; Return A = face-up vertical step for tableau col B (FU_STEP or FU_TIGHT)
-col_step        pshs    b,x
+; Tableau col B's layout: tmp_fds (face-down step), tmp_step (face-up
+; step), chosen so the column fits above the screen's foot: the usual
+; steps; else the face-down cards closed up; else the face-up step made
+; smaller too (19 cards, the most a column can hold, still fit at 7).
+col_layout      pshs    a,b,x
                 leax    tab_cnt,pcr
                 lda     b,x
-                cmpa    #11
-                bhs     cs_tight
+                sta     tmp_cnt,pcr
+                leax    tab_up,pcr
+                lda     b,x
+                sta     tmp_up,pcr      ; = the face-down cards
+                lda     #FD_STEP
+                sta     tmp_fds,pcr
                 lda     #FU_STEP
-                puls    b,x,pc
-cs_tight        lda     #FU_TIGHT
-                puls    b,x,pc
+                sta     tmp_step,pcr
+                tst     tmp_cnt,pcr
+                beq     cl_x
+                bsr     cl_need
+                bls     cl_x
+                lda     #FD_TIGHT
+                sta     tmp_fds,pcr
+                bsr     cl_need
+                bls     cl_x
+                lda     tmp_up,pcr      ; room for the face-up steps
+                ldb     tmp_fds,pcr
+                mul
+                pshs    b
+                ldb     #TAB_ROOM-CARD_H
+                subb    ,s+             ; B = rows for (up-1) steps
+                lda     tmp_cnt,pcr
+                suba    tmp_up,pcr
+                deca                    ; A = up-1 (>0 here)
+                pshs    a
+                clra                    ; A = step: B / (up-1)
+cl_div          subb    ,s
+                bcs     cl_d
+                inca
+                bra     cl_div
+cl_d            leas    1,s
+                cmpa    #FU_STEP
+                bls     cl_s
+                lda     #FU_STEP
+cl_s            sta     tmp_step,pcr
+cl_x            puls    a,b,x,pc
+
+; Rows the column needs, compared with TAB_ROOM (BLS: it fits)
+cl_need         lda     tmp_up,pcr
+                ldb     tmp_fds,pcr
+                mul
+                stb     tmp_b,pcr       ; face-down rows
+                lda     tmp_cnt,pcr
+                suba    tmp_up,pcr
+                deca                    ; face-up steps
+                ldb     tmp_step,pcr
+                mul                     ; (at most 18 x 10)
+                addb    tmp_b,pcr
+                addb    #CARD_H
+                cmpb    #TAB_ROOM
+                rts
 
 ; Return D = col_x_tab[B]
 col_x_d         pshs    x
@@ -1250,19 +1577,10 @@ draw_status     jsr     UseSystemFont
                 std     <r4
                 jsr     Rectangle
 
-                ; Deck & Draw label
+                ; Draw 1 / Draw 3
                 lda     #9
                 sta     <r1H
-                ldd     #148
-                std     <r11
-                leax    s_st_bw,pcr
-                tst     deck_mode,pcr
-                bne     dst_dk
-                leax    s_st_art,pcr
-dst_dk          stx     <r0
-                jsr     PutString
-
-                ldd     #178
+                ldd     #150
                 std     <r11
                 leax    s_st_d1,pcr
                 lda     draw_cnt,pcr
@@ -1293,13 +1611,7 @@ dst_dr          stx     <r0
 ;----------------------------------------------------------------------
 ; Card Primitives (cur_cx, cur_cy, A=card, cur_sel)
 ;----------------------------------------------------------------------
-draw_empty_slot clra
-                jsr     SetPattern
-                bsr     card_rect_regs
-                jsr     Rectangle
-                lda     #$FF
-                jsr     FrameRectangle
-                rts
+draw_empty_slot lbra    card_blank      ; (an outline)
 
 card_rect_regs  lda     cur_cy,pcr
                 sta     <r2L
@@ -1311,445 +1623,220 @@ card_rect_regs  lda     cur_cy,pcr
                 std     <r4
                 rts
 
-draw_card_back  clra
+; A white card with its outline and rounded corners at (cur_cx, cur_cy)
+card_blank      clra
                 jsr     SetPattern
                 bsr     card_rect_regs
                 jsr     Rectangle
                 lda     #$FF
                 jsr     FrameRectangle
-                tst     deck_mode,pcr
-                bne     dcb_bw
+                bsr     card_addr
+                bsr     cb_corn
+                leax    (CARD_H-1)*32,x
+cb_corn         lda     ,x              ; (the corner dots white: col 0, col 29)
+                ora     #$80
+                sta     ,x
+                lda     3,x
+                ora     #$04
+                sta     3,x
+                rts
 
-                ; Artifact Card Back: Blue ($55) / Orange ($AA) checkerboard
-                ldd     cur_cx,pcr      ; byte-aligned (multiple of 8)
-                lsra
-                rorb
-                lsra
-                rorb
-                lsra
-                rorb                    ; B = byte col (cur_cx / 8)
-                lda     cur_cy,pcr
-                adda    #2              ; start 2 rows inside
-                pshs    b
+; X = the screen byte of the card's top-left corner (cur_cx is byte-aligned)
+card_addr       lda     cur_cy,pcr
                 ldb     #32
                 mul
                 addd    #SCREEN
                 tfr     d,x
-                ldb     ,s+
-                abx                     ; X = SCREEN + (cy+2)*32 + cx/8
-                lda     #34             ; 34 interior rows
-                sta     tmp_cnt2,pcr
-                bsr     art_black_byte  ; B = Blue ($55 or $AA)
-                tfr     b,a
-                eora    #$FF            ; Orange ($AA or $55)
-                sta     tmp_a,pcr
-                stb     tmp_b,pcr
-dcb_art_l       lda     tmp_cnt2,pcr
+                ldd     cur_cx,pcr
                 lsra
-                bcs     dcb_odd
-                lda     tmp_b,pcr
-                bra     dcb_row
-dcb_odd         lda     tmp_a,pcr
-dcb_row         ; Keep 1px black border + 1px white inner margin on left/right:
-                ; byte 0: %01xxxxxx -> keep top 2 bits as %01, fill low 6 bits
-                ; bytes 1..2: full pattern
-                ; byte 3: top 4 bits pattern, bits 2..3 = %10 (white + border)
-                pshs    a
-                anda    #$3F
-                ora     #$40            ; bit7=0(black border), bit6=1(white)
-                sta     ,x
-                lda     ,s
-                sta     1,x
-                sta     2,x
-                puls    a
-                anda    #$F0
-                ora     #$08            ; bit3=1(white), bit2=0(black border)
-                sta     3,x
-                leax    32,x
-                dec     tmp_cnt2,pcr
-                bne     dcb_art_l
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                abx
                 rts
 
-dcb_bw          lda     #2              ; 50% crosshatch pattern
-                jsr     SetPattern
-                lda     cur_cy,pcr
-                adda    #2
-                sta     <r2L
-                adda    #CARD_H-5
-                sta     <r2H
-                ldd     cur_cx,pcr
-                addd    #2
-                std     <r3
-                addd    #CARD_W-5
-                std     <r4
-                jmp     Rectangle
+; A card's back: the outline, a white margin, the 8 x 8 tile (sc_back)
+draw_card_back  bsr     card_blank
+                bsr     card_addr
+                leax    64,x            ; row 2
+                lda     #2
+                sta     tmp_a,pcr       ; the tile's row
+                lda     #CARD_H-4
+                sta     tmp_cnt2,pcr
+dcb_l           leay    sc_back,pcr
+                lda     tmp_a,pcr
+                anda    #7
+                lda     a,y
+                coma                    ; (a set bit black: 0 on the screen)
+                sta     tmp_b,pcr
+                lda     ,x              ; cols 2-7 (keep the outline, margin)
+                anda    #$C0
+                sta     ,x
+                lda     tmp_b,pcr
+                anda    #$3F
+                ora     ,x
+                sta     ,x
+                lda     tmp_b,pcr
+                sta     1,x
+                sta     2,x
+                lda     3,x             ; cols 24-27 (keep 28-31)
+                anda    #$0F
+                sta     3,x
+                lda     tmp_b,pcr
+                anda    #$F0
+                ora     3,x
+                sta     3,x
+                leax    32,x
+                inc     tmp_a,pcr
+                dec     tmp_cnt2,pcr
+                bne     dcb_l
+                rts
 
-; Return B = artifact byte for Red ($AA normal, $55 swapped)
-art_red_byte    ldb     #$AA
-                tst     art_phase,pcr
-                beq     arb_x
-                ldb     #$55
-arb_x           rts
-
-; Return B = artifact byte for Black/Blue ($55 normal, $AA swapped)
-art_black_byte  ldb     #$55
-                tst     art_phase,pcr
-                beq     abb_x
-                ldb     #$AA
-abb_x           rts
-
-; Draw face-up card A at (cur_cx, cur_cy)
+; Card A face up at (cur_cx, cur_cy); cur_sel: drawn inverted
 draw_card_face  pshs    a
-                clra
-                jsr     SetPattern
-                lbsr    card_rect_regs
-                jsr     Rectangle
-                lda     #$FF
-                jsr     FrameRectangle
-
-                tst     cur_sel,pcr
-                beq     dcf_nosel
-                ; Selection highlight: inner frame at +1
-                lda     cur_cy,pcr
-                inca
-                sta     <r2L
-                adda    #CARD_H-3
-                sta     <r2H
-                ldd     cur_cx,pcr
-                addd    #1
-                std     <r3
-                addd    #CARD_W-3
-                std     <r4
-                lda     #$FF
-                jsr     FrameRectangle
-
-dcf_nosel       lda     ,s
+                lbsr    card_blank
+                lda     ,s
                 lbsr    card_split      ; A = suit (0..3), B = rank (0..12)
                 sta     tmp_suit,pcr
                 stb     tmp_rank,pcr
-
-                tst     deck_mode,pcr
-                lbne    dcf_bw
-
-                ; --- Artifact Color Card Face ---
-                ; Choose artifact color byte: Red vs Blue
-                lda     tmp_suit,pcr
-                lbsr    card_is_red
-                bcc     dcfa_blk
-                lbsr    art_red_byte
-                bra     dcfa_col
-dcfa_blk        lbsr    art_black_byte
-dcfa_col        stb     tmp_colpat,pcr
-
-                ; Rank at (cur_cx+2, cur_cy+2)
+                lda     tmp_rank,pcr    ; the rank, top left
+                ldb     #9
+                mul
+                leax    sc_rank,pcr
+                leax    d,x
+                ldd     #SC_RY*256+SC_RX
+                bsr     blt_card
+                lda     tmp_suit,pcr    ; the small suit under it, top right
+                ldb     #9
+                mul
+                leax    sc_ssuit,pcr
+                leax    d,x
+                ldd     #SC_LY*256+SC_LX
+                bsr     blt_card
+                ldd     #SC_SY*256+SC_SX
+                bsr     blt_card
                 lda     tmp_rank,pcr
-                cmpa    #9              ; 10?
-                beq     dcfa_10
-                ldb     #5
+                cmpa    #10
+                bhs     dcf_court
+                lda     tmp_suit,pcr    ; A-10: the large suit
+                ldb     #32
                 mul
-                leax    art_ranks,pcr
+                leax    sc_bsuit,pcr
                 leax    d,x
-                ldd     cur_cx,pcr
-                addd    #2
-                lda     cur_cy,pcr
-                adda    #2
-                lbsr    draw_art_4x5
-                bra     dcfa_pips
-
-dcfa_10         ; Draw '1' at cx+2, '0' at cx+8 (compact 10 in artifact mode)
-                leax    art_rank_1,pcr
-                ldd     cur_cx,pcr
-                addd    #2
-                lda     cur_cy,pcr
-                adda    #2
-                lbsr    draw_art_4x5
-                leax    art_rank_0,pcr
-                ldd     cur_cx,pcr
-                addd    #8
-                lda     cur_cy,pcr
-                adda    #2
-                lbsr    draw_art_4x5
-
-dcfa_pips       ; Small 5x5 suit pip at top-right (cx+18, cy+2) & 7x7 center (cx+8, cy+16)
-                lda     tmp_suit,pcr
-                ldb     #5
+                ldd     #SC_BY*256+SC_BX
+                bsr     blt_card
+                bra     dcf_sel
+dcf_court       suba    #10             ; J, Q, K: the figure
+                ldb     #38
                 mul
-                leax    suit_bmps_sm,pcr
+                leax    sc_court,pcr
                 leax    d,x
-                ldd     cur_cx,pcr
-                addd    #18
-                lda     cur_cy,pcr
-                adda    #2
-                lbsr    draw_art_5x5
+                ldd     #SC_CY*256+SC_CX
+                bsr     blt_card
+dcf_sel         tst     cur_sel,pcr
+                beq     dcf_x
+                bsr     card_invert
+dcf_x           puls    a,pc
 
-                lda     tmp_suit,pcr
-                ldb     #7
-                mul
-                leax    suit_bmps,pcr
-                leax    d,x
-                ldd     cur_cx,pcr
-                addd    #8
-                lda     cur_cy,pcr
-                adda    #16
-                lbsr    draw_art_7x7
-                puls    a,pc
+; The card's inside inverted (rows 1-36, cols 1-28): selected
+card_invert     lbsr    card_addr
+                leax    32,x
+                lda     #CARD_H-2
+                sta     tmp_cnt2,pcr
+ci_l            lda     ,x
+                eora    #$7F
+                sta     ,x
+                com     1,x
+                com     2,x
+                lda     3,x
+                eora    #$F8
+                sta     3,x
+                leax    32,x
+                dec     tmp_cnt2,pcr
+                bne     ci_l
+                rts
 
-dcf_bw          ; --- B/W Card Face ---
-                jsr     UseSystemFont
-                ldd     cur_cx,pcr
-                addd    #2
-                std     <r11
-                lda     cur_cy,pcr
-                adda    #8
-                sta     <r1H
-                lda     tmp_rank,pcr
-                lsla
-                lsla                    ; * 4 (each rank string padded to 4 bytes)
-                leax    bw_ranks,pcr
-                leax    a,x
-                stx     <r0
-                jsr     PutString
+; Bitmap X at the card's (B, A) dots in from its corner
+blt_card        pshs    a
+                clra
+                addd    cur_cx,pcr
+                std     tmp_bx,pcr
+                puls    a
+                adda    cur_cy,pcr
+                ; fall into blt
 
-                ; 1-bit suit pip at (cx+20, cy+2) and center (cx+11, cy+16)
-                ; Hearts/Diamonds use outlined B/W pips so Red vs Black is clear
-                lda     tmp_suit,pcr
-                ldb     #7
-                mul
-                leax    suit_bmps_bw,pcr
-                leax    d,x
-                pshs    x
-                ldd     cur_cx,pcr
-                addd    #20
-                lda     cur_cy,pcr
-                adda    #2
-                lbsr    draw_bw_7x7
-                puls    x
-                ldd     cur_cx,pcr
-                addd    #11
-                lda     cur_cy,pcr
-                adda    #16
-                lbsr    draw_bw_7x7
-                puls    a,pc
-
-;----------------------------------------------------------------------
-; Glyph Plotters:
-;   draw_art_4x5 / draw_art_5x5 / draw_art_7x7:
-;   B = x_px, A = y_px, X = row bytes; uses tmp_colpat ($AA or $55).
-;----------------------------------------------------------------------
-draw_art_4x5    pshs    a,b,x,y,u
-                lda     #5
-                sta     tmp_rows,pcr
-                lda     #4
-                sta     tmp_cols,pcr
-                bra     da_go
-draw_art_5x5    pshs    a,b,x,y,u
-                lda     #5
-                sta     tmp_rows,pcr
-                lda     #5
-                sta     tmp_cols,pcr
-                bra     da_go
-draw_art_7x7    pshs    a,b,x,y,u
-                lda     #7
-                sta     tmp_rows,pcr
-                lda     #7
-                sta     tmp_cols,pcr
-da_go           lda     ,s              ; y_px
+; Bitmap X (width in bytes, height, rows: a set bit black) at x tmp_bx,
+; y A, at any dot; the dots under its clear bits are left as they are
+blt             pshs    a,b,x,y
                 ldb     #32
                 mul
                 addd    #SCREEN
-                tfr     d,y             ; Y = row start on SCREEN
-                ldx     2,s             ; X = glyph ptr
-da_row          lda     ,x+             ; glyph bits (MSB = col 0)
-                sta     tmp_gbyte,pcr
-                ldb     1,s             ; x_px
-                lda     tmp_cols,pcr
-                sta     tmp_cleft,pcr
-da_col          lsl     tmp_gbyte,pcr
-                bcc     da_skip
-                ; Plot 2-bit artifact pixel at (Y, x=B)
-                pshs    b
-                lda     ,s
-                anda    #6              ; bit pair offset (0, 2, 4, 6)
-                ; Compute mask = $C0 >> (x & 6)
-                pshs    x
-                leax    art_masks,pcr
-                lsra                    ; 0..3
-                ldb     a,x             ; mask ($C0, $30, $0C, $03)
-                puls    x
-                lda     ,s              ; x_px
+                tfr     d,y
+                ldd     tmp_bx,pcr
                 lsra
+                rorb
                 lsra
-                lsra                    ; byte offset
-                pshs    b               ; save mask
-                ldb     a,y             ; current screen byte
-                orb     ,s              ; Wait: clear those 2 bits first
-                eorb    ,s
-                lda     tmp_colpat,pcr
-                anda    ,s+
-                pshs    a
-                orb     ,s+
-                pshs    b
-                lda     1,s             ; x_px
+                rorb
                 lsra
-                lsra
-                lsra
-                puls    b
-                stb     a,y
-                puls    b
-                bra     da_nxcol
-da_skip         ; advance x_px by 2
-da_nxcol        addb    #2
-                dec     tmp_cleft,pcr
-                bne     da_col
+                rorb
+                leay    d,y
+                lda     tmp_bx+1,pcr
+                anda    #7
+                sta     bl_sh,pcr
+                ldx     2,s
+                ldd     ,x++
+                sta     bl_wb,pcr
+                stb     bl_h,pcr
+bl_row          clr     bl_b1,pcr
+                clr     bl_b2,pcr
+                lda     ,x+
+                sta     bl_b0,pcr
+                ldb     bl_wb,pcr
+                cmpb    #2
+                blo     bl_sh0
+                lda     ,x+
+                sta     bl_b1,pcr
+bl_sh0          ldb     bl_sh,pcr
+                beq     bl_put
+bl_shl          lsr     bl_b0,pcr
+                ror     bl_b1,pcr
+                ror     bl_b2,pcr
+                decb
+                bne     bl_shl
+bl_put          lda     bl_b0,pcr
+                coma
+                anda    ,y
+                sta     ,y
+                lda     bl_b1,pcr
+                coma
+                anda    1,y
+                sta     1,y
+                lda     bl_b2,pcr
+                coma
+                anda    2,y
+                sta     2,y
                 leay    32,y
-                dec     tmp_rows,pcr
-                bne     da_row
-                puls    a,b,x,y,u,pc
-
-art_masks       fcb     $C0,$30,$0C,$03
-
-; Plot 1-bit 7x7 glyph (B = x_px, A = y_px, X = 7 bytes, bits 7..1)
-draw_bw_7x7     pshs    a,b,x,y
-                ldb     #32
-                mul
-                addd    #SCREEN
-                tfr     d,y             ; Y = row start
-                lda     #7
-                sta     tmp_rows,pcr
-dbw_row         lda     ,x+
-                sta     tmp_gbyte,pcr
-                ldb     1,s             ; x_px
-                lda     #7
-                sta     tmp_cleft,pcr
-dbw_col         lsl     tmp_gbyte,pcr
-                bcc     dbw_skip
-                pshs    b
-                tfr     b,a
-                lsra
-                lsra
-                lsra                    ; byte offset
-                andb    #7
-                pshs    x
-                leax    bw_masks,pcr
-                ldb     b,x             ; bit mask
-                puls    x
-                comb                    ; clear bit (0 = black)
-                andb    a,y
-                stb     a,y
-                puls    b
-dbw_skip        incb
-                dec     tmp_cleft,pcr
-                bne     dbw_col
-                leay    32,y
-                dec     tmp_rows,pcr
-                bne     dbw_row
+                dec     bl_h,pcr
+                bne     bl_row
                 puls    a,b,x,y,pc
-
-bw_masks        fcb     $80,$40,$20,$10,$08,$04,$02,$01
 
 ;----------------------------------------------------------------------
 ; Static Tables & Font Bitmaps
 ;----------------------------------------------------------------------
 col_x_tab       fcb     16,48,80,112,144,176,208
 
-bw_ranks        fcc     "A"
-                fcb     0,0,0
-                fcc     "2"
-                fcb     0,0,0
-                fcc     "3"
-                fcb     0,0,0
-                fcc     "4"
-                fcb     0,0,0
-                fcc     "5"
-                fcb     0,0,0
-                fcc     "6"
-                fcb     0,0,0
-                fcc     "7"
-                fcb     0,0,0
-                fcc     "8"
-                fcb     0,0,0
-                fcc     "9"
-                fcb     0,0,0
-                fcc     "10"
-                fcb     0,0
-                fcc     "J"
-                fcb     0,0,0
-                fcc     "Q"
-                fcb     0,0,0
-                fcc     "K"
-                fcb     0,0,0
+                include "solcards.inc"
 
-; 4x5 rank glyphs (bits 7..4) for artifact mode
-art_ranks       ; A
-                fcb     $60,$90,$F0,$90,$90
-                ; 2
-                fcb     $E0,$10,$60,$80,$F0
-                ; 3
-                fcb     $E0,$10,$60,$10,$E0
-                ; 4
-                fcb     $90,$90,$F0,$10,$10
-                ; 5
-                fcb     $F0,$80,$E0,$10,$E0
-                ; 6
-                fcb     $60,$80,$E0,$90,$60
-                ; 7
-                fcb     $F0,$10,$20,$40,$40
-                ; 8
-                fcb     $60,$90,$60,$90,$60
-                ; 9
-                fcb     $60,$90,$70,$10,$60
-                ; 10 placeholder (unused directly)
-                fcb     $00,$00,$00,$00,$00
-                ; J
-                fcb     $70,$20,$20,$A0,$40
-                ; Q
-                fcb     $60,$90,$90,$B0,$70
-                ; K
-                fcb     $90,$A0,$C0,$A0,$90
-
-art_rank_1      fcb     $40,$C0,$40,$40,$E0
-art_rank_0      fcb     $60,$90,$90,$90,$60
-
-; 5x5 small corner suit bitmaps (bits 7..3) for Color mode
-suit_bmps_sm    ; 0: Hearts
-                fcb     $50,$F8,$F8,$70,$20
-                ; 1: Diamonds
-                fcb     $20,$70,$F8,$70,$20
-                ; 2: Clubs
-                fcb     $20,$70,$F8,$20,$70
-                ; 3: Spades
-                fcb     $20,$70,$F8,$F8,$20
-
-; 7x7 solid suit bitmaps (bits 7..1) for Color center pips
-suit_bmps       ; 0: Hearts
-                fcb     $6C,$FE,$FE,$FE,$7C,$38,$10
-                ; 1: Diamonds
-                fcb     $10,$38,$7C,$FE,$7C,$38,$10
-                ; 2: Clubs
-                fcb     $38,$38,$FE,$FE,$D6,$10,$38
-                ; 3: Spades
-                fcb     $10,$38,$7C,$FE,$FE,$D6,$38
-
-; 7x7 B/W suit bitmaps (bits 7..1): hollow Hearts/Diamonds, solid Clubs/Spades
-suit_bmps_bw    ; 0: Hearts (outlined)
-                fcb     $6C,$92,$82,$82,$44,$28,$10
-                ; 1: Diamonds (outlined)
-                fcb     $10,$28,$44,$82,$44,$28,$10
-                ; 2: Clubs (solid)
-                fcb     $38,$38,$FE,$FE,$D6,$10,$38
-                ; 3: Spades (solid)
-                fcb     $10,$38,$7C,$FE,$FE,$D6,$38
-
-s_about1        fcn     "TigerOS Klondike Solitaire"
-s_about2        fcn     "Color & B/W Decks"
-s_help1         fcn     "Drag or click card to move."
-s_help2         fcn     "2x-click top card -> Foundation"
-s_win1          fcn     "YOU WIN! All 52 cards home."
-s_win2          fcn     "Click game > New Game to replay."
-s_st_art        fcn     "CLR"
-s_st_bw         fcn     "B/W"
-s_st_d1         fcn     "D1"
-s_st_d3         fcn     "D3"
+s_about1        fcn     "Klondike Solitaire"
+s_about2        fcn     "For the Color Computer."
+s_help1         fcn     "Click or drag cards to move."
+s_help2         fcn     "Click a top card twice: home."
+s_win1          fcn     "You win! All 52 cards home."
+s_win2          fcn     "Play again?"
+s_st_d1         fcn     "Draw 1"
+s_st_d3         fcn     "Draw 3"
 s_st_52         fcn     "/52"
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
@@ -1761,9 +1848,7 @@ mod_end         equ     *
 ws_start        equ     mod_end
 rng_state       equ     ws_start+0
 draw_cnt        equ     rng_state+2
-deck_mode       equ     draw_cnt+1
-art_phase       equ     deck_mode+1
-sel_src         equ     art_phase+1
+sel_src         equ     draw_cnt+1
 sel_col         equ     sel_src+1
 sel_idx         equ     sel_col+1
 win_shown       equ     sel_idx+1
@@ -1782,21 +1867,46 @@ tmp_col         equ     tmp_b+1
 tmp_suit        equ     tmp_col+1
 tmp_rank        equ     tmp_suit+1
 tmp_step        equ     tmp_rank+1
-tmp_cnt         equ     tmp_step+1
+tmp_fds         equ     tmp_step+1      ; a column's face-down step
+tmp_cnt         equ     tmp_fds+1
 tmp_cnt2        equ     tmp_cnt+1
 tmp_up          equ     tmp_cnt2+1
 tmp_y           equ     tmp_up+1
-tmp_colpat      equ     tmp_y+1
-tmp_rows        equ     tmp_colpat+1
-tmp_cols        equ     tmp_rows+1
-tmp_gbyte       equ     tmp_cols+1
-tmp_cleft       equ     tmp_gbyte+1
-tmp_ptr         equ     tmp_cleft+1     ; 2 bytes
+tmp_ptr         equ     tmp_y+1         ; 2 bytes
 tmp_x           equ     tmp_ptr+2       ; 2 bytes
-dragging        equ     tmp_x+2         ; 1 byte
+tmp_bx          equ     tmp_x+2         ; 2 bytes: blt's x
+dragging        equ     tmp_bx+2        ; 1 byte
 last_cy         equ     dragging+1      ; 1 byte
 tmp_dcol        equ     last_cy+1       ; 1 byte
-deck_buf        equ     tmp_dcol+1      ; 52 bytes
+dw_n            equ     tmp_dcol+1      ; the waste's cards left to draw
+bl_sh           equ     dw_n+1          ; blt: shift, width, height, row
+bl_wb           equ     bl_sh+1
+bl_h            equ     bl_wb+1
+bl_b0           equ     bl_h+1
+bl_b1           equ     bl_b0+1
+bl_b2           equ     bl_b1+1
+an_on           equ     bl_b2+1         ; the win's bounce: on
+an_n            equ     an_on+1         ; cards sent off
+an_f            equ     an_n+1          ; this one's foundation
+an_oldm         equ     an_f+1          ; 2: appMain before it
+an_last         equ     an_oldm+2       ; 2: the field last stepped
+an_x            equ     an_last+2       ; 2: x (signed)
+an_y            equ     an_x+2          ; 2: y x 128 (signed)
+an_vx           equ     an_y+2          ; dots a field (signed)
+an_vy           equ     an_vx+1         ; 2: 1/128 dot a field (signed)
+an_row          equ     an_vy+2         ; 2
+an_sh           equ     an_row+2
+an_bx           equ     an_sh+1
+an_cnt          equ     an_bx+1
+an_j            equ     an_cnt+1
+an_m            equ     an_j+1
+an_t            equ     an_m+1
+an_k            equ     an_t+1
+an_c4           equ     an_k+1
+an_mask         equ     an_c4+1         ; 5
+an_out          equ     an_mask+5       ; 5
+an_card         equ     an_out+5        ; 4 x 38 = 152
+deck_buf        equ     an_card+4*CARD_H ; 52 bytes
 stock_buf       equ     deck_buf+52     ; 24 bytes
 waste_buf       equ     stock_buf+24    ; 24 bytes
 tab_cards       equ     waste_buf+24    ; 7 * 20 = 140 bytes

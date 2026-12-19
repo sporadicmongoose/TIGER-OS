@@ -6,7 +6,7 @@
 put exactly where it is wanted (TIGER's joystick driver is zone-based, so a
 real joystick can only steer it).
 
-  xrdev.py DISK SCRIPT [--mooh] [--ssc|--o90|--gmc|--psg] [--left] [--dw] [--keep] [--machine coco2bus] [-- extra xroar args]
+  xrdev.py DISK SCRIPT [--mooh] [--ssc|--o90|--gmc|--psg|--cocomax] [--left] [--dw] [--keep] [--machine coco2bus] [-- extra xroar args]
   (screenshots without artifact colour: -ccr none; XRCCR=simple etc. for the composite look)
   (--dw: the disk is also DriveWire drive 0 (tools/dwserve.py) on the Becker
   port, for a DriveWire Kernal; Disk BASIC boots it from the floppy, or with
@@ -157,6 +157,8 @@ def main():
         ssc = ["-mpi-load-cart", "1=gmc"]
     if "--psg" in a:                    # (0.746) the CoCoPSG's RAM, in slot 2
         ssc = ["-mpi-load-cart", "1=cocopsg"]   # (tools/xroar-patches/0002)
+    if "--cocomax" in a:                # (2026-12-19) Colorware's CoCo Max
+        ssc = ["-mpi-load-cart", "1=cocomax"]   # Hi-Res Input Module, slot 1
     if "--mooh" in a:                   # Speech/Sound Cartridge in slot 1
         cmd += ["-cart", "mpi", "-mpi-load-cart", "0=mooh", "-mpi-load-cart", "2=ide",
                 "-mpi-load-cart", "3=rsdos", "-mpi-slot", "3"] + ssc
