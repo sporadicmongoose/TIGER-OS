@@ -244,20 +244,192 @@ def paragraph():
 
 
 def page_setup():
+    """(2026-12-19) geoWrite 2.1 keeps the page's width (normal or full page
+    wide) and its height, the header and footer, the title page and the
+    first page number; the left and right margins are the ruler's, and it
+    has no top or bottom margin"""
     c = dlg_base("Page Setup")
-    x0, y0, x1, y1 = 20, 22, 235, 172
+    x0, y0, x1, y1 = 20, 26, 235, 166
     box(c, x0, y0, x1, y1, "Page Setup")
     y = y0 + 26
-    c.text(x0 + 8, y, "Margins", bold=True); y += 14
-    for i, (t, v) in enumerate((("Top", "1\""), ("Bottom", "1\""), ("Left", "1\""), ("Right", "1\""))):
-        xx = x0 + 12 + (i % 2) * 100
-        yy = y + (i // 2) * 15
-        c.text(xx, yy, t); field(c, xx + 44, yy, xx + 84, v)
-    y += 34
+    c.text(x0 + 8, y, "Page width", bold=True); y += 13
+    xx = x0 + 12
+    for t, on in (("Normal (6\")", True), ("Full page (8\")", False)):
+        xx = radio(c, xx, y, t, on)
+    y += 15
+    c.text(x0 + 8, y, "Page height"); field(c, x0 + 80, y, x0 + 120, "11\"")
+    y += 17
     c.text(x0 + 8, y, "Header and footer", bold=True); y += 14
     checkbox(c, x0 + 12, y, "Header", True); checkbox(c, x0 + 108, y, "Footer", True); y += 13
     checkbox(c, x0 + 12, y, "Not on the first page", True); y += 17
     c.text(x0 + 8, y, "First page number"); field(c, x0 + 120, y, x0 + 150, "1")
+    button(c, x1 - 98, y1 - 15, 44, "Cancel")
+    button(c, x1 - 50, y1 - 15, 44, "OK", default=True)
+    return c
+
+
+# --- the menus pulled down (2026-12-19) -------------------------------------------
+# Every geoWrite 2.1 command stays reachable; keys are CLEAR + the letter on the
+# Color Computer 2 (CTRL on the Color Computer 3), as the CUA guideline asks.
+# "-" is a separator; a leading "~" draws the item dimmed (nothing to act on);
+# a leading "*" draws a check mark.
+MENU_ITEMS = {
+    "file": ["New", "Open...", "Close", "-", "Save", "Save As...", "Rename...", "Revert",
+             "-", "Preview", "Page Setup...", "Print...", "-", "Quit"],
+    "edit": ["~Undo", "-", "Cut", "Copy", "Paste text", "~Paste picture", "Clear", "-",
+             "Select all", "Select page", "-", "Find...", "Find next", "Replace..."],
+    "view": ["*Ribbon", "*Ruler", "*Status bar", "-", "*Wrap to window", "*Pictures",
+             "-", "Header", "Footer"],
+    "insert": ["Page break", "Picture...", "-", "Header...", "Footer...", "Page number"],
+    "format": ["Character...", "Paragraph...", "Tabs...", "-", "*Plain", "Bold", "Italic",
+               "Outline", "Underline", "Superscript", "Subscript"],
+    "utilities": ["Go to page...", "Previous page", "Next page", "-", "Word count...",
+                  "*NLQ spacing"],
+    "help": ["Keys...", "Using TigerWRITE...", "-", "About TigerWRITE..."],
+}
+KEYS = {"New": "N", "Open...": "O", "Close": "W", "Save": "S", "Print...": "P", "Quit": "Q",
+        "Undo": "Z", "Cut": "X", "Copy": "C", "Paste text": "V", "Select all": "A",
+        "Find...": "F", "Find next": "G", "Replace...": "R", "Page break": "B",
+        "Character...": "D", "Paragraph...": "M", "Plain": "T", "Bold": "1", "Italic": "2",
+        "Underline": "3", "Go to page...": "J", "Previous page": "<", "Next page": ">",
+        "*Ribbon": "K"}
+
+
+def menu_x(c, name):
+    x = 16
+    for t in MENUS:
+        if t == name: return x
+        x = c.text(x, -20, t) + 7                     # measure only (drawn off screen)
+    return x
+
+
+def pulled_down(name, hilite):
+    c, _ = tigerwrite(256, 192)
+    x = menu_x(c, name)
+    tw_ = c.tw(name)
+    c.fill(x - 3, 1, x + tw_ + 2, 10, 0)              # the menu's title, inverted
+    c.text(x, 8, name, v=1)
+    items = MENU_ITEMS[name]
+    keyw = 12
+    wmax = max(c.tw(t.lstrip("~*")) for t in items if t != "-") + 16 + keyw + 12
+    x0 = min(x - 3, 256 - wmax - 6)
+    x1 = x0 + wmax
+    h = sum(5 if t == "-" else 12 for t in items) + 3
+    y0, y1 = 12, 12 + h
+    ins = c.rr(x0, y0, x1, y1, 2, fill=0, line=1)
+    c.shadow_of(ins, x0, y0, x1, y1, 2)
+    y = y0 + 2
+    for t in items:
+        if t == "-":
+            c.h(x0 + 1, x1 - 1, y + 2); y += 5; continue
+        dim, chk = t.startswith("~"), t.startswith("*")
+        label = t.lstrip("~*")
+        on = label == hilite
+        if on: c.fill(x0 + 1, y, x1 - 1, y + 11, 1)
+        ink = 0 if on else 1
+        if chk:
+            for dx, dy in ((0, 0), (1, 1), (2, 2), (3, 1), (4, 0), (5, -1), (6, -2)):
+                c.px(x0 + 3 + dx, y + 6 + dy, ink)
+        c.text(x0 + 12, y + 9, label, v=ink)
+        k = KEYS.get(t) or KEYS.get(label)
+        if k:
+            c.text(x1 - keyw + 2, y + 9, "\u00a9" + k if False else k, v=ink, f=F4)
+            c.rr(x1 - keyw - 9, y + 3, x1 - keyw - 3, y + 9, 1, fill=ink, line=ink)   # the CLEAR key mark
+        if dim:
+            for yy in range(y + 1, y + 11):
+                for xx in range(x0 + 1, x1):
+                    if (xx % 4 == 1 and yy % 2 == 0) or (xx % 4 == 3 and yy % 2 == 1):
+                        c.px(xx, yy, 0)
+        y += 12
+    return c
+
+
+def size_popup():
+    """the Size pop-up open: only the sizes the chosen font has on disk"""
+    c, _ = tigerwrite(256, 192)
+    x0, y0 = 70, 24
+    sizes = ["9", "10", "12", "14", "18", "24"]
+    x1, y1 = x0 + 26, y0 + len(sizes) * 12 + 3
+    ins = c.rr(x0, y0, x1, y1, 2, fill=0, line=1)
+    c.shadow_of(ins, x0, y0, x1, y1, 2)
+    for i, t in enumerate(sizes):
+        y = y0 + 2 + i * 12
+        on = t == "12"
+        if on: c.fill(x0 + 1, y, x1 - 1, y + 11, 1)
+        c.text(x0 + 6, y + 9, t, v=0 if on else 1)
+    return c
+
+
+# --- the Insert boxes and the Tabs box (2026-12-19) --------------------------------
+
+def insert_picture():
+    c = dlg_base("Picture")
+    x0, y0, x1, y1 = 28, 40, 227, 150
+    box(c, x0, y0, x1, y1, "Insert Picture")
+    y = y0 + 26
+    c.text(x0 + 8, y, "From", bold=True); y += 13
+    xx = x0 + 12
+    xx = radio(c, xx, y, "Photo scrap", True)
+    radio(c, xx, y, "A file...", False)
+    y += 16
+    c.text(x0 + 8, y, "Place", bold=True); y += 13
+    xx = x0 + 12
+    for t, on in (("Left", False), ("Centre", True), ("Right", False)):
+        xx = radio(c, xx, y, t, on)
+    y += 13
+    c.text(x0 + 12, y, "Wider than the margins is cut.", f=F4)
+    button(c, x1 - 98, y1 - 15, 44, "Cancel")
+    button(c, x1 - 50, y1 - 15, 44, "Insert", default=True)
+    return c
+
+
+def insert_header():
+    c = dlg_base("Header")
+    x0, y0, x1, y1 = 16, 40, 239, 150
+    box(c, x0, y0, x1, y1, "Header")
+    y = y0 + 26
+    c.text(x0 + 8, y, "Text")
+    field(c, x0 + 38, y, x1 - 8, "Letter to Sam", caret=True)
+    y += 17
+    c.text(x0 + 8, y, "Page number", bold=True); y += 13
+    xx = x0 + 12
+    for t, on in (("None", False), ("Left", False), ("Centre", False), ("Right", True)):
+        xx = radio(c, xx, y, t, on) - 2
+    y += 15
+    checkbox(c, x0 + 12, y, "Not on the first page", True)
+    y += 13
+    c.text(x0 + 12, y, "Format > Character sets its font.", f=F4)
+    button(c, x1 - 98, y1 - 15, 44, "Cancel")
+    button(c, x1 - 50, y1 - 15, 44, "OK", default=True)
+    return c
+
+
+def tabs_box():
+    c = dlg_base("Tabs")
+    x0, y0, x1, y1 = 20, 28, 235, 164
+    box(c, x0, y0, x1, y1, "Tabs")
+    # the stops so far: a list at the left
+    lx0, ly0, lx1, ly1 = x0 + 8, y0 + 18, x0 + 80, y1 - 22
+    c.rr(lx0, ly0, lx1, ly1, 2, fill=0, line=1)
+    stops = [("2.25\"", "Left"), ("3.75\"", "Decimal"), ("5\"", "Left")]
+    for i, (pos, kind) in enumerate(stops):
+        yy = ly0 + 11 + i * 11
+        on = i == 1
+        if on: c.fill(lx0 + 1, yy - 8, lx1 - 1, yy + 2, 1)
+        c.text(lx0 + 4, yy, pos, v=0 if on else 1)
+        c.text(lx0 + 36, yy, kind[0], v=0 if on else 1, bold=True)
+    rx = x0 + 90
+    y = y0 + 28
+    c.text(rx, y, "Position"); field(c, rx + 50, y, rx + 92, "3.75\"")
+    y += 18
+    c.text(rx, y, "Kind", bold=True); y += 13
+    radio(c, rx + 4, y, "Left", False); y += 12
+    radio(c, rx + 4, y, "Decimal", True); y += 18
+    button(c, rx, y - 8, 34, "Set")
+    button(c, rx + 38, y - 8, 40, "Clear")
+    y += 16
+    button(c, rx, y - 8, 78, "Clear all")
+    c.text(lx0, y1 - 8, "Or click the ruler.", f=F4)
     button(c, x1 - 98, y1 - 15, 44, "Cancel")
     button(c, x1 - 50, y1 - 15, 44, "OK", default=True)
     return c
@@ -274,4 +446,13 @@ if __name__ == "__main__":
     character().save(os.path.join(out, "tiger-tw-character.png"))
     paragraph().save(os.path.join(out, "tiger-tw-paragraph.png"))
     page_setup().save(os.path.join(out, "tiger-tw-pagesetup.png"))
+    hil = {"file": "Save", "edit": "Copy", "view": "Wrap to window", "insert": "Picture...",
+           "format": "Bold", "utilities": "Go to page...", "help": "Keys..."}
+    for m in MENUS:
+        screen(256, 192)
+        pulled_down(m, hil[m]).save(os.path.join(out, "tiger-tw-menu-%s.png" % m))
+    screen(256, 192); size_popup().save(os.path.join(out, "tiger-tw-size.png"))
+    screen(256, 192); insert_picture().save(os.path.join(out, "tiger-tw-picture.png"))
+    screen(256, 192); insert_header().save(os.path.join(out, "tiger-tw-header.png"))
+    screen(256, 192); tabs_box().save(os.path.join(out, "tiger-tw-tabs.png"))
     print("ok")
