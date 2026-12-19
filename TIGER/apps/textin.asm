@@ -341,10 +341,10 @@ mks_2           sta     ,x
 
 
 ; routine 2 (2026-12-19), a dialog box's key (kernal/dlgbox.asm db_key):
-; RIGHT, DOWN or TAB move the focus on, LEFT or UP back, to the next system
-; button that way (a program's own icons are passed over), round at the
-; ends, the old dotted outline drawn over in white; ENTER with the focus
-; on a button answers that button. db_fi: the focus's number + 1, 0 none.
+; RIGHT, DOWN or TAB move the focus on, LEFT or UP back, to the next
+; button or icon that way, round at the ends, the old dotted outline drawn
+; over in white; ENTER with the focus on a button answers it, on one of the
+; program's icons runs its routine as a click would. db_fi: the focus's number + 1, 0 none.
 ; Out: carry clear, A kept: not taken; carry set: A = 0 taken, else the
 ; button's answer
 df_main         ldb     #1
@@ -365,6 +365,18 @@ df_main         ldb     #1
                 beq     df_no
                 ldx     #db_cmds-1
                 lda     b,x
+                beq     df_pi
+                orcc    #CC_C
+                rts
+df_pi           lda     #8              ; a program's icon: its routine, as
+                mul                     ;   a click runs it
+                ldx     #db_itab+4-8
+                leax    d,x
+                ldd     6,x             ; (an offset in the program: t_rel)
+                jsr     t_rel
+                tfr     d,x
+                jsr     ,x
+                clra
                 orcc    #CC_C
                 rts
 df_no           andcc   #~CC_C
@@ -386,10 +398,7 @@ df_1            cmpa    1,s
                 bls     df_c
                 lda     #1              ; (past the last: the first)
 df_c            dec     ,s
-                bmi     df_x            ; (no system button at all)
-                ldx     #db_cmds-1
-                ldb     a,x
-                beq     df_l            ; (an icon of the program's)
+                bmi     df_x            ; (none at all)
                 cmpa    db_fi
                 beq     df_x            ; (the only one)
                 pshs    a

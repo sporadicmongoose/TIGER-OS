@@ -21,6 +21,7 @@ SCRIPT, one step a line, times in emulated seconds from power-on:
   at T shot FILE.png      a screenshot of the next frame
   at T point X Y          the pointer to (X, Y): mouseXPos/mouseYPos poked
   at T poke ADDR B...     bytes into RAM (a setting, as its panel's OK)
+  at T ram FILE           the RAM written to FILE (64K; a CoCo 3: all of it)
   at T click              the fire button down, 0.1 s, up
   at T dclick             two clicks 0.2 s apart (a double-click)
   at T mdown / mup        the fire button held down / let go (a drag)
@@ -76,6 +77,8 @@ def main():
         t, cmd, args = float(w[1]), w[2], w[3:]
         if cmd == "shot":
             traps += ["-trap", "seconds=%g" % t, "-trap-screenshot", args[0]]
+        elif cmd == "ram":              # (2026-12-19) the RAM to a file
+            traps += ["-trap", "seconds=%g" % t, "-trap-ram", args[0]]
         elif cmd == "point":
             f = os.path.join(tmp, "p%d.bin" % n)
             x, y = int(args[0], 0), int(args[1], 0)

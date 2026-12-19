@@ -105,9 +105,15 @@ System), in the style of GParted and KDE Partition Manager:
   size and the drive using it, with the free space between. The selected
   one (a click, or the up and down keys) shows its start and its ID below.
   A disk without a table says so. Close, the close box or BREAK leaves.
-- **Stage 2:** New, Delete, Rename and Change type, into a list of pending
-  operations that touches the disk only on Apply (Undo takes the last back);
-  a new TIGER partition gets an empty volume.
-- **Stage 3:** Resize (into free space; a volume shrinks only by its free
+- **Stage 2 (0.756):** New, Delete, Name, Type, Undo and Apply buttons
+  (or the keys N, D, R, T, U, A). New asks a name and a size in K (all the
+  selected free space is offered); Type steps through TIGER, NitrOS-9,
+  RS-DOS and swap; a partition a drive is using cannot be deleted or
+  retyped. The changes are kept in memory, Undo takes the last back (four
+  deep), and only Apply writes the disk: the table, then an empty RBF
+  volume in each new TIGER or NitrOS-9 partition (LSN 0, the map, the root
+  directory) and a swap header in each new swap partition. New partitions
+  are given drives at the next start-up.
+- **Stage 3:** Create table (a disk without one), Resize (into free space; a volume shrinks only by its free
   space at the end, the files in the way named) and Move (its sectors
   copied, with progress); the system volume cannot be deleted.
