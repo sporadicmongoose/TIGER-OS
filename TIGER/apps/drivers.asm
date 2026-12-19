@@ -11,7 +11,11 @@
 ; (the Kernal's dv_tab). A driver that cannot be loaded leaves its drive
 ; on the boot disk's driver.
 ;   kind 1 "DriveWire" (the bit banger), 2 "Becker", 3 "IDE", 5 "SDC",
-;   6 "MOOH SD" (0.666)
+;   6 "MOOH SD" (0.666), 7 "Virtual HD" (0.738)
+;   (2026-12-19) kind 9, any hard drive: dr_auto tries the virtual hard
+;   disk, IDE, the MOOH's SD card, the SDC and the Becker port, else
+;   DriveWire on the serial port; the drive becomes the first that answers
+;   (one launch disk for them all)
 ;   (0.616; kind 4, a hard drive image on the boot driver, has no file)
 ; (0.546) The letters as DOS has them: floppies first, a hard drive at C
 ; (dr_order). A hard drive with System on it (its DESK TOP) becomes the
@@ -54,6 +58,7 @@ mod_name        fcs     "Drivers"
 dr_exports      fdb     dr_main
 
 dr_main         lbsr    dr_6309         ; (Kernal 0.972) a 6309's patches
+                lbsr    dr_auto         ; (2026-12-19) a hard drive found
                 lbsr    dr_hda          ; (0.695) a hard drive image booted
                 ldx     #driveType      ; (0.972: run on every start-up now:
                 ldb     #4              ;   a drive whose kind names a driver,
@@ -599,6 +604,162 @@ dr_d            fcb     0
 ; loops: TFM in place of a byte loop. Every patch's old bytes are checked
 ; first: if any differ (a Kernal they were not made for), none is put in.
 ; Nothing on a 6809. The flag d63_is says what was found.
+
+;----------------------------------------------------------------------
+; dr_auto (2026-12-19): each drive whose kind is DRK_AUTO becomes the kind
+; of the first hard drive that answers: an emulator's virtual hard disk
+; (an unknown command at $FF83 answered $FE), IDE (two registers read back
+; as written, on any Multi-Pak slot), the MOOH's SD card (a MOOH), the CoCo
+; SDC (in its command mode $FF4A does not read back as written, on any
+; slot), the Becker port (DriveWire's OP_TIME answered); none of those:
+; DriveWire on the serial port (a FujiNet, or a PC's DriveWire server),
+; which cannot be asked without its timing, so it is last. The drivers
+; themselves look again when started.
+;----------------------------------------------------------------------
+dr_auto         clr     dr_d,pcr
+dau_l           ldb     dr_d,pcr
+                cmpb    numDrives
+                bhs     dau_x
+                ldx     #driveType
+                lda     b,x
+                anda    #DRV_KIND
+                cmpa    #DRK_AUTO
+                bne     dau_n
+                lbsr    da_find         ; A = the kind found (0: none)
+                ldb     dr_d,pcr
+                ldx     #driveType
+                pshs    a
+                lda     b,x
+                anda    #~DRV_KIND
+                ora     ,s+
+                sta     b,x
+                anda    #DRV_KIND
+                bne     dau_n
+                incb                    ; none: the last drive dropped
+                cmpb    numDrives
+                bne     dau_n
+                dec     numDrives
+dau_n           inc     dr_d,pcr
+                bra     dau_l
+dau_x           rts
+
+da_find         pshs    cc
+                orcc    #CC_I|CC_F
+                lda     #$55            ; the virtual hard disk: an unknown
+                sta     $FF83           ;   command, answered $FE
+                lda     $FF83
+                cmpa    #$FE
+                bne     daf_i
+                lda     #DRK_VHD
+                puls    cc,pc
+daf_i           leay    da_ide,pcr      ; IDE, on any slot
+                lbsr    da_slots
+                bcs     daf_m
+                lda     #DRK_IDE
+                puls    cc,pc
+daf_m           lda     mmuKind         ; a MOOH: its SD card
+                cmpa    #1
+                bne     daf_s
+                lda     #DRK_MSD
+                puls    cc,pc
+daf_s           leay    da_sdc,pcr      ; the SDC, on any slot
+                lbsr    da_slots
+                bcs     daf_b
+                lda     #DRK_SDC
+                puls    cc,pc
+daf_b           lda     #$23            ; the Becker port (an emulator's
+                sta     $FF42           ;   DriveWire): OP_TIME answered
+                ldx     #20000          ;   with 6 bytes
+dab_w           lda     $FF41
+                bita    #$02
+                bne     dab_y
+                leax    -1,x
+                bne     dab_w
+                lda     dskReg          ; (no: $FF42 was the floppy latch's
+                anda    #$7F            ;   mirror: put back)
+                sta     $FF40
+                lda     #DRK_DW         ; none of them: DriveWire on the
+                puls    cc,pc           ;   serial port (a FujiNet, or a PC)
+dab_y           ldb     #6              ; (the time read and dropped)
+dab_r           ldx     #2000
+dab_r2          lda     $FF41
+                bita    #$02
+                bne     dab_g
+                leax    -1,x
+                bne     dab_r2
+                bra     dab_d
+dab_g           lda     $FF42
+                decb
+                bne     dab_r
+dab_d           lda     #DRK_BK
+                puls    cc,pc
+
+; da_slots: Y = a probe (carry clear: there): tried with SCS on each
+; Multi-Pak slot, the one selected last; the slots put back. Carry clear:
+; found (without a Multi-Pak $FF7F is nothing: no harm in the writes)
+da_slots        lda     MPI_SLOT
+                sta     da_mpi,pcr
+                clrb
+das_l           tfr     b,a
+                eora    da_mpi,pcr
+                anda    #3
+                beq     das_n
+                bsr     das_t
+                bcc     das_y
+das_n           incb
+                cmpb    #4
+                blo     das_l
+                ldb     da_mpi,pcr
+                andb    #3
+                bsr     das_t
+das_y           pshs    cc
+                lda     da_mpi,pcr
+                sta     MPI_SLOT
+                puls    cc,pc
+das_t           pshs    b,y
+                lda     da_mpi,pcr
+                anda    #$F0
+                ora     ,s
+                sta     MPI_SLOT
+                jsr     ,y
+                puls    b,y,pc
+
+da_ide          lda     #$12            ; two of its registers as written
+                sta     $FF53
+                lda     #$21
+                sta     $FF54
+                lda     $FF53
+                cmpa    #$12
+                bne     dai_n
+                lda     $FF54
+                cmpa    #$21
+                bne     dai_n
+                andcc   #$FE
+                rts
+dai_n           orcc    #1
+                rts
+
+da_sdc          lda     #$43            ; its command mode: $FF4A reads its
+                sta     $FF40           ;   response, not what was written (a
+                lda     #$5A            ;   floppy controller's sector
+                sta     $FF4A           ;   register reads back as written)
+                ldb     $FF4A
+                lda     #$A5
+                sta     $FF4A
+                lda     $FF4A
+                pshs    d
+                lda     dskReg          ; the latch back
+                anda    #$7F
+                sta     $FF40
+                puls    d
+                cmpd    #$5AA5
+                beq     dai_n
+                cmpd    #$FFFF          ; (nothing there at all: the bus)
+                beq     dai_n
+                andcc   #$FE
+                rts
+da_mpi          fcb     0
+
 ;----------------------------------------------------------------------
 dr_6309         clr     d63_is,pcr
                 clrb

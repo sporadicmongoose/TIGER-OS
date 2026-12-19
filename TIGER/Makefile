@@ -35,7 +35,7 @@ WALLP := $(BUILD)/paper/wallpaper1-ripples.scr
 VER := $(shell sed -n 's/.*fcc *"0\.\([0-9]*\)".*/\1/p' include/version.inc | head -1)
 REL := $(BUILD)/release/tiger-0$(VER)
 .PHONY: release
-release: $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdlaunch.dsk $(BUILD)/tigerfnlaunch.dsk $(BUILD)/tigerbklaunch.dsk \
+release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdlaunch.dsk $(BUILD)/tigerfnlaunch.dsk $(BUILD)/tigerbklaunch.dsk \
 		$(BUILD)/tigerhd.vhd $(BUILD)/tigersdclaunch.dsk $(BUILD)/tigersdc2.dsk \
 		$(BUILD)/tigermsdlaunch.dsk $(BUILD)/tigermoohsd.img $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk \
 		$(BUILD)/tiger360.dsk $(BUILD)/apps360.dsk $(BUILD)/extras360.dsk \
@@ -50,6 +50,7 @@ release: $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdlaunch.dsk $(BUILD)/tigerfnla
 	$(PYTHON) tools/mkrelzip.py $(REL)-hdd.zip 0.$(VER) \
 		$(BUILD)/tigerhd.vhd TIGERHD.VHD "15MB hard drive image (IDE, DriveWire, CoCo SDC, VCC/MAME virtual hard disk; boots on its own on the SDC)" \
 		$(BUILD)/tigersdc2.dsk TIGER2MB.DSK "2MB hard drive image, boots on its own on the CoCo SDC (and XRoar's)" \
+		$(BUILD)/tigerhdlaunch.dsk LNCHHD.DSK "156K launch disk for any hard drive: HD0: is the first that answers (virtual hard disk, IDE, MOOH SD, CoCo SDC, Becker port, else DriveWire)" \
 		$(BUILD)/tigerlaunch.dsk LNCHIDE.DSK "156K launch disk: IDE" \
 		$(BUILD)/tigervhdlaunch.dsk LNCHVHD.DSK "156K launch disk: an emulator's virtual hard disk (VCC, MAME), TIGERHD.VHD as its hard disk" \
 		$(BUILD)/tigerfnlaunch.dsk LNCHFN.DSK "156K launch disk: FujiNet / DriveWire (bit banger)" \
@@ -276,7 +277,7 @@ $(BUILD)/tigerprod.dsk: $(BUILD)/boot.bin $(BUILD)/tora.da $(BUILD)/music.mod $(
 		--name Productivity --runtime --swap -1 $(PRODFILES) $@
 $(BUILD)/tiger156.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(MODS) $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" \
-		--swap -1 --notes 4 $(DSK156) $@
+		--swap -1 --notes 1 $(DSK156) $@
 
 # (0.546) a launch disk for a hard drive (2026-11-09: TIGER runs
 # from the hard drive, the floppy only starts it): the boot track, the
@@ -285,6 +286,16 @@ $(BUILD)/tiger156.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(MODS) $(BUILD)/ge
 $(BUILD)/tigerlaunch.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/drivers.mod $(BUILD)/iomgr.mod $(BUILD)/sched.mod $(BUILD)/idedrv.mod tools/mkdsk.py tools/mkrbf.py $(BUILD)/bootl.bin $(BUILD)/bootdgn.bin $(BUILD)/kernaldg.img
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py $(THREEWAY) --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" \
 		--runtime --drives 3,0x01,0x33,0 --util "Drivers=$(BUILD)/drivers.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "Scheduler=$(BUILD)/sched.mod" --util "IDE=$(BUILD)/idedrv.mod" $@
+
+# (2026-12-19) one launch disk for every hard drive: HD0: is the first that
+# answers at start-up (DRK_AUTO, apps/drivers.asm dr_auto): an emulator's
+# virtual hard disk, IDE, the MOOH's SD card, the CoCo SDC, the Becker port,
+# else DriveWire on the serial port (a FujiNet, a PC)
+$(BUILD)/tigerhdlaunch.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/drivers.mod $(BUILD)/iomgr.mod $(BUILD)/sched.mod $(BUILD)/idedrv.mod $(BUILD)/vhddrv.mod $(BUILD)/sdcdrv.mod $(BUILD)/moohsd.mod $(BUILD)/dwdrv.mod $(BUILD)/bkdrv.mod tools/mkdsk.py tools/mkrbf.py $(BUILD)/bootl.bin $(BUILD)/bootdgn.bin $(BUILD)/kernaldg.img
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py $(THREEWAY) --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" \
+		--runtime --drives 3,0x01,0x93,0 --util "Drivers=$(BUILD)/drivers.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "Scheduler=$(BUILD)/sched.mod" \
+		--util "IDE=$(BUILD)/idedrv.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" --util "SDC=$(BUILD)/sdcdrv.mod" --util "MOOH SD=$(BUILD)/moohsd.mod" \
+		--util "DriveWire=$(BUILD)/dwdrv.mod" --util "Becker=$(BUILD)/bkdrv.mod" $@
 
 # (0.738) an emulator's virtual hard disk (VCC, MAME): drive C the .vhd
 $(BUILD)/tigervhdlaunch.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/drivers.mod $(BUILD)/iomgr.mod $(BUILD)/sched.mod $(BUILD)/vhddrv.mod tools/mkdsk.py tools/mkrbf.py $(BUILD)/bootl.bin $(BUILD)/bootdgn.bin $(BUILD)/kernaldg.img

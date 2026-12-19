@@ -65,6 +65,10 @@ DRK_VHD         equ     %01110000       ;   (0.738) 7 an emulator's virtual
                                         ;   drivers/vhd.asm)
 DRK_PSG         equ     %10000000       ;   (0.746) 8 RAM0, the CoCoPSG's
                                         ;   512K RAM (drivers/psgram.asm)
+DRK_AUTO        equ     %10010000       ;   (2026-12-19) 9 the hard drive that
+                                        ;   answers at start-up: the virtual hard
+                                        ;   disk, IDE, the MOOH's SD card or the
+                                        ;   SDC (apps/drivers.asm dr_auto)
 ; A double-sided drive's side select is DSKREG bit 6, the same line as
 ; drive 3's select: with any double-sided drive, 3 drives at most.
 TAB             equ     9
