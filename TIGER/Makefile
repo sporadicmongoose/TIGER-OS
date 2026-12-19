@@ -670,6 +670,11 @@ $(BUILD)/filemgr.mod: apps/filemgr.asm apps/fm/*.asm $(BUILD)/fmsyms.inc $(BUILD
 	$(PYTHON) tools/fmlink.py $(APPFLAGS) -- $(BUILD)/filemgr.raw $(BUILD)/fmrel.inc
 	$(PYTHON) tools/mkmod.py $(BUILD)/filemgr.raw $@
 
+# Solitaire's deck: the card art, generated (2026-12-19)
+$(BUILD)/solitaire.mod: $(BUILD)/solcards.inc
+$(BUILD)/solcards.inc: tools/solcards.py | $(BUILD)
+	$(PYTHON) tools/solcards.py $@
+
 $(BUILD)/%.mod: apps/%.asm $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
 	$(LWASM) $(APPFLAGS) --format=raw -o $(BUILD)/$*.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/$*.raw $@

@@ -179,8 +179,8 @@ Left, in this order:
   2026-11-21): its
   engine (3 wavetable voices + noise, ADSR, 179 cycles, about 5 kHz) weighed as a Sound Library
   driver beside snd_soft's square waves (101 cycles, 8.9 kHz);
-  (5) Commander and Zork's saves onto the I/O Library's map calls; (6) Solitaire: the bouncing
-  cards on a win (agreed 2026-11-18), tested on real input; (7) TigerBASIC: the new core under way (the
+  (5) Commander and Zork's saves onto the I/O Library's map calls; (6) Solitaire: done 2026-12-19 (the bouncing
+  cards on a win; a black-and-white deck at full resolution, no artifact colour; tested in XRoar, still to try on real input); (7) TigerBASIC: the new core under way (the
   user, 2026-11-21: option 2; docs/tigerbasic-design.md and its stages; stage 1, the numbers,
   done); the first interpreter's editor and TIGER commands carry over; the geoBASIC manual
   asked for each command's exact syntax; sound after the Phase 2 work; (8) where each ships: TigerBASIC on the development disks,
