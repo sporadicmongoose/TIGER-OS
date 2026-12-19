@@ -166,32 +166,50 @@ th_file         fcn     "TIGER Theme"
 ; it; the Kernal's m_read then calls it each frame instead of reading the
 ; joystick's zones. Only for those who chose it: no page, no Kernal room.
 ;----------------------------------------------------------------------
-hr_load         leax    hr_code,pcr     ; (2026-12-15) bit 2: a mouse that
-                ldb     #hr_end-hr_code ;   reports a position (am_code below)
-                lda     inpCfg+13
-                bita    #4
-                beq     hrl_h
-                leax    am_code,pcr
-                ldb     #am_end-am_code
-                bra     hrl_p
-hrl_h           bita    #2
+; (2026-12-19) the panel's choice, inpCfg+13: bit 0 the port, the rest the
+; kind: 0 a joystick (the Kernal's own reading), 1 the Tandy Hi-Res
+; Joystick Interface, 2 a mouse that reports where it is, 3 the CoCo Max 3
+; hi-res adapter (hr_code too, its strobe on PIA0 PA2 or PA3), 4 the CoCo
+; Max Hi-Res Input Module (Colorware's cartridge: pk_code)
+hr_load         lda     inpCfg+13
+                lsra
                 beq     hrl_x
-hrl_p           pshs    b,x
+                leax    hr_code,pcr     ; X..U the reader, B its pages
+                leau    hr_end,pcr      ;   (Tandy's and the CoCo Max 3's
+                ldb     #2              ;   take two: 2026-12-19)
+                cmpa    #2
+                bne     hrl_k
+                leax    am_code,pcr
+                leau    am_end,pcr
                 ldb     #1
+hrl_k           cmpa    #4
+                bne     hrl_p
+                leax    pk_code,pcr
+                leau    pk_end,pcr
+                ldb     #1
+hrl_p           pshs    a,x,u
                 jsr     mm_newtop
-                puls    b,x
+                puls    a,x,u
                 bcs     hrl_x
+                pshs    a,u
                 lda     mm_start
-                pshs    b
                 clrb
                 tfr     d,y
-                puls    b
 hrl_c           lda     ,x+
                 sta     ,y+
-                decb
-                bne     hrl_c
-                lda     mm_start
+                cmpx    1,s
+                blo     hrl_c
+                puls    b,u             ; the kind: the CoCo Max 3 adapter's
+                lda     mm_start        ;   strobe and timing in hr_code's
+                cmpb    #3              ;   copy
+                bne     hrl_s
+                pshs    a
                 clrb
+                tfr     d,y
+                ldb     #1
+                stb     hr_kind-hr_code,y
+                puls    a
+hrl_s           clrb
                 std     msDrvV
 hrl_x           rts
 
@@ -205,7 +223,6 @@ hrl_x           rts
 ; 26.8 us) or 49 (a CoCo 3 at double speed: 27.4 us): about 20 counts at
 ; the left or top, 236 at the right or bottom.
 HR_MOVED        equ     m_moved         ; (the Kernal's: tools/ksyms.py)
-HR_OFF          equ     20              ; the counts before position 0
 hr_code         pshs    cc
                 orcc    #CC_I|CC_F
                 lda     PIA0_CA         ; the mux and DAC kept (the sound's
@@ -227,17 +244,36 @@ hr_1            stb     PIA0_CA
                 bcc     hr_2
                 orb     #8
 hr_2            stb     PIA0_CB
-                lda     ,s              ; the strobe: the DAC's top bit up,
-                ora     #$80            ;   then down (the timers start)
-                sta     PIA1_DA
+                leax    hr_par,pcr      ; (2026-12-19) the kind's figures:
+                tst     hr_kind,pcr     ;   4 bytes a machine, 8 a kind
+                beq     hr_t
+                leax    8,x
+                ldb     #4              ; the CoCo Max 3 adapter: its strobe
+                lda     joyPort         ;   PIA0 PA2 (right) or PA3 (left),
+                lsra                    ;   an output for the moment: high,
+                bcc     hr_c1           ;   then low (the timers start)
+                ldb     #8
+hr_c1           lda     PIA0_CA
+                anda    #$FB            ; (the direction register)
+                sta     PIA0_CA
+                stb     PIA0_DA
+                ora     #4
+                sta     PIA0_CA
+                stb     PIA0_DA
+                clr     PIA0_DA
+                bra     hr_t1
+hr_t            lda     ,s              ; the Tandy interface: the DAC's top
+                ora     #$80            ;   bit up, then down (the timers
+                sta     PIA1_DA         ;   start)
                 anda    #$03
                 sta     PIA1_DA
-                leax    hr_dly,pcr      ; the pace: a CoCo 3 at double speed
-                lda     mmuKind         ;   (mmuKind 2) waits longer
-                lsra
-                beq     hr_3
-                leax    1,x
+hr_t1           lda     mmuKind         ; the pace: a CoCo 3 at double speed
+                cmpa    #2              ;   (mmuKind 2) waits longer
+                bne     hr_3
+                leax    4,x
 hr_3            clrb
+                tst     ,x              ; (no rounds: the tight count)
+                beq     hr_q
 hr_l            lda     PIA0_DA         ; 5  the timer still running?
                 bmi     hr_d            ; 3
                 incb                    ; 2
@@ -247,8 +283,20 @@ hr_l            lda     PIA0_DA         ; 5  the timer still running?
 hr_w            deca                    ; 2
                 bne     hr_w            ; 3  19 + 5 a round
                 bra     hr_l            ; (3: 24 with 1 round, 49 with 6)
+hr_q            lda     PIA0_DA         ; 5  (13 cycles a count)
+                bmi     hr_d            ; 3
+                incb                    ; 2
+                bne     hr_q            ; 3
 hr_ov           decb                    ; (never ran out: 255)
-hr_d            pshs    b
+hr_d            tst     hr_kind,pcr     ; the CoCo Max 3's strobe line an
+                beq     hr_d1           ;   input again
+                lda     PIA0_CA
+                anda    #$FB
+                sta     PIA0_CA
+                clr     PIA0_DA
+                ora     #4
+                sta     PIA0_CA
+hr_d1           pshs    b
                 lda     1,s             ; the DAC and mux back
                 sta     PIA1_DA
                 ldd     2,s
@@ -257,13 +305,13 @@ hr_d            pshs    b
                 puls    b
                 leas    3,s
                 puls    cc
-                subb    #HR_OFF
+                subb    1,x             ; the counts before position 0
                 bcc     hr_4
                 clrb
 hr_4            tst     hr_ax,pcr
                 bne     hr_y
-                pshs    b               ; X: x 256/216 (B + B*47/256)
-                lda     #47
+                pshs    b               ; X: x 256/216 (B + B*47/256; the
+                lda     2,x             ;   kind's figure)
                 mul
                 adda    ,s+
                 bcc     hr_5
@@ -276,7 +324,7 @@ hr_6            tfr     a,b
                 beq     hr_x
                 std     <mouseXPos
                 bra     hr_mv
-hr_y            lda     #228            ; Y: x 192/216
+hr_y            lda     3,x             ; Y: x 192/216 (228/256)
                 mul
                 cmpa    #SCR_HEIGHT-1
                 bls     hr_7
@@ -291,7 +339,15 @@ hr_mv           lda     #1
                 sta     <HR_MOVED
 hr_x            rts
 hr_ax           fcb     0
-hr_dly          fcb     1,6             ; the wait's rounds: CoCo 2, CoCo 3
+hr_kind         fcb     0               ; 0 Tandy's, 1 the CoCo Max 3's
+; (2026-12-19) a kind's figures, for a CoCo 2 then a CoCo 3 at double
+; speed: the wait's rounds (0: the tight count), the counts before 0, and
+; X's and Y's scale (B + B*n/256; B*n/256). The Tandy interface's pulse
+; is 0.5 to 6.4 ms, the CoCo Max 3 adapter's 0.4 to 3.3 ms (MAME's figures).
+hr_par          fcb     1,20,47,228     ; Tandy: 24 cycles a count (20..236)
+                fcb     6,20,47,228     ;   49 at double speed
+                fcb     0,26,73,247     ; CoCo Max 3: 13 cycles (26..225)
+                fcb     1,28,48,229     ;   24 at double speed (28..243)
 hr_end          equ     *
 
 ; am_code (2026-12-15): a mouse that reports where it is through the
@@ -380,6 +436,81 @@ am_x            fcb     0
 am_r            fcb     0
 am_b            fcb     0
 am_end          equ     *
+
+; pk_code (2026-12-19): Colorware's CoCo Max Hi-Res Input Module, a
+; cartridge with an 8-bit A/D converter, the joystick or mouse plugged into
+; it: at $FF90 on a Color Computer 1 or 2, $FF60 on a Color Computer 3 (the
+; documented change: $FF90 is the GIME's there). A read returns the last
+; conversion and starts the next: +0 Y, +1 X, +2 the button, +3 the second
+; button ($00 down). The button is the cartridge's, not the joystick
+; port's: m_read's is put right here (the keyboard mouse's kept).
+pk_code         pshs    cc
+                orcc    #CC_I|CC_F
+                ldx     #$FF90
+                lda     mmuKind
+                cmpa    #2
+                bne     pk_0
+                ldx     #$FF60
+pk_0            lda     ,x              ; Y starts
+                bsr     pk_w
+                lda     1,x             ; X starts; A = Y
+                sta     pk_y,pcr
+                bsr     pk_w
+                lda     2,x             ; the button starts; A = X
+                sta     pk_x,pcr
+                bsr     pk_w
+                lda     3,x             ; A = the button ($00 down)
+                puls    cc
+                beq     pk_1            ; down: bit 7 clear (as mouseData)
+                lda     #$80
+pk_1            ldb     <mouseData      ; m_read's: news this frame if it
+                pshs    b               ;   differs from what was left
+                anda    ,s              ; (down if the keyboard mouse's is)
+                cmpa    pk_b,pcr
+                beq     pk_2
+                sta     pk_b,pcr        ; changed: news
+                sta     <mouseData
+                lda     <pressFlag
+                ora     #%00100000      ;   (MOUSE_BIT)
+                sta     <pressFlag
+                puls    b
+                bra     pk_3
+pk_2            sta     <mouseData      ; unchanged: if m_read made news of
+                puls    b               ;   the joystick port's button this
+                cmpb    pk_b,pcr        ;   frame (not this device's), none
+                beq     pk_3            ;   (news from before is kept, for
+                lda     <pressFlag      ;   the main loop to see)
+                anda    #%11011111
+                sta     <pressFlag
+pk_3            ldb     pk_x,pcr        ; X: 0-255 as pixels (1 at least)
+                bne     pk_4
+                incb
+pk_4            clra
+                cmpd    <mouseXPos
+                beq     pk_5
+                std     <mouseXPos
+                lda     #1
+                sta     <HR_MOVED
+pk_5            lda     pk_y,pcr        ; Y: x 192/256
+                ldb     #192
+                mul
+                tsta
+                bne     pk_6
+                inca
+pk_6            cmpa    <mouseYPos
+                beq     pk_x0
+                sta     <mouseYPos
+                lda     #1
+                sta     <HR_MOVED
+pk_x0           rts
+pk_w            ldb     #60             ; a conversion's time (about 0.2 ms)
+pk_wl           decb
+                bne     pk_wl
+                rts
+pk_x            fcb     0
+pk_y            fcb     0
+pk_b            fcb     $80
+pk_end          equ     *
 th_own          includebin "theme.bin"  ; (tools/mktheme.py: 256 bytes, the
                                         ;   rest after the scripts zero)
 
