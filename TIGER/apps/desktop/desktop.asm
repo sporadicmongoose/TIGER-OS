@@ -2224,7 +2224,15 @@ dt_chk_trash    lda     <mouseYPos
                 lbhi    dt_clk_done
                 lbra    dt_open_trash   ; the waste basket: the Trash
 
-dt_chk_win      tst     dt_win_open,pcr ; a closed window: nothing there
+dt_chk_win      lda     <mouseYPos      ; (2026-12-19) the printer: its
+                cmpa    #156            ;   panel (Settings > Printer)
+                blo     dcw_w
+                ldd     <mouseXPos
+                cmpd    #48
+                bhs     dcw_w
+                leax    s_dt_prnp,pcr
+                lbra    dt_run_acc
+dcw_w           tst     dt_win_open,pcr ; a closed window: nothing there
                 lbeq    dt_clk_done
                 lda     <mouseYPos      ; the title bar: the close box
                 cmpa    #DT_WT+10
@@ -2566,6 +2574,7 @@ dt_run_acc      clr     daReply
                 lbra    dt_run_sys
 dra_x           rts
 s_dt_ckinfo     fcn     "Clock Info"
+s_dt_prnp       fcn     "Printer"
 
 dt_time_buf     zmb     16
 dt_last_min     fcb     $FF
@@ -2719,7 +2728,8 @@ act_settings    jsr     GotoFirstMenu   ; (Settings: a SYSTEM accessory since
                 lbra    dt_run_acc      ;   chosen is run after it)
 s_dt_settings   fcn     "Settings"
 ; geos > Task Manager (0.729): a SYSTEM accessory, run as Settings is
-act_tmgr        leax    s_dt_tm,pcr
+act_tmgr        jsr     GotoFirstMenu   ; (2026-12-19: in the geos menu too)
+                leax    s_dt_tm,pcr
                 clrb
                 lbra    dt_run_sys
 s_dt_tm         fcn     "Task Manager"

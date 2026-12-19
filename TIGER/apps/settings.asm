@@ -1,12 +1,20 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
-; settings.asm - geos > Settings...: the System Settings box (
-; 2026-11-02: one place for the settings panels), an icon for each panel.
-; Out of the deskTop since 0.6 (2026-11-07: the deskTop split, so
-; programs fit beside it on a 64K machine): a desk accessory kept as a
-; SYSTEM file. The panel chosen: its name in utilName and daReply set; the
-; deskTop runs it when this box has closed (one accessory at a time).
+; settings.asm - geos > Settings...: TIGER's control panel (
+; 2026-11-02: one place for the settings panels; 2026-12-19: the TIGER
+; Look Book's Settings, its layout for a 64K machine: a box of about 3K, the
+; categories as a list of names at the left, the chosen one's page at the
+; right, the buttons along its foot).
+;
+; Stage 1 (2026-12-19): the list and the page's heading and summary; Open
+; (or ENTER, or a second click on the chosen name) runs the category's
+; panel, which still draws its own page. The panels' pages move into this
+; box next, with tabs and Defaults.
+;
+; Keys: UP and DOWN choose, ENTER opens, BREAK closes. A desk accessory kept
+; as a SYSTEM file. The panel chosen: its name in utilName and daReply set;
+; the deskTop runs it when this box has closed (one accessory at a time).
 ;----------------------------------------------------------------------
                 include "geosregs.inc"
                 include "geosconst.inc"
@@ -15,6 +23,21 @@
                 include "geosvars.inc"
                 include "memmap.inc"
                 include "uilib.inc"
+
+BX0             equ     36              ; the box (182 x 131: 3K behind it)
+BX1             equ     217
+BY0             equ     30
+BY1             equ     160
+LX0             equ     BX0+4           ; the list: names, one a row
+LX1             equ     BX0+66
+LY0             equ     BY0+14          ; its first row's top
+LH              equ     9               ; a row
+NROW            equ     10
+PX              equ     LX1+6           ; the page
+FY              equ     BY1-17          ; the foot's line
+BTY0            equ     BY1-13          ; the buttons
+BTY1            equ     BY1-3
+ST_FIRST        equ     $21             ; what the box answers: $21 + entry
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -28,204 +51,401 @@ mod_start       fdb     M_SYNC
 mod_name        fcs     "Settings"
 
 ; (0.549) "TW": 8 pixels in the box's corner kept while it is open, not the
-; whole screen (too big for the save-under area on a 64K CoCo: the deskTop
-; redrew it when this closed); the box keeps what it covers itself
+; whole screen; the box keeps what it covers itself
                 fcc     "TW"
                 fcb     191,191
                 fdb     0,7
 
 da_start        clr     daReply
-                leax    s_snd,pcr       ; (0.606) the Sound panel: with its
-                stx     <r6             ;   file in System (not on the 156K
-                jsr     FindFile        ;   disk: no Sound Library there)
-                bcc     ds_s
-                leax    dlg_snd,pcr     ; no: its two entries nothing, the
-                ldd     #s_none         ;   Multi-Pak's moved up into its
-                std     3,x             ;   place
-                std     8,x
-                lda     #DBTXTSTR
-                sta     ,x
-                lda     #14
-                sta     dlg_mpi+1,pcr
-                lda     #104
-                sta     dlg_mpi+6,pcr
-                lda     #112
-                sta     dlg_mpi+11,pcr
-                inc     ds_nos,pcr
-ds_s            lda     #DBUSRICON      ; (0.548) the Multi-Pak's panel: only
-                sta     dlg_mpi,pcr     ;   with a Multi-Pak and its file in
-                lda     $FF7F           ;   System (2026-11-09: a
-                bita    #$CC            ;   driver pulled, its setting goes)
-                bne     ds_nm           ;   (its register reads back)
-                leax    s_mpi,pcr
+                clr     s_n,pcr         ; the categories to show
+                clr     s_i,pcr
+dsl_l           lda     s_i,pcr
+                cmpa    #NCAT
+                bhs     dsl_d
+                lbsr    s_ent           ; X -> the entry
+                lda     ,x              ; (its condition)
+                beq     dsl_y
+                cmpa    #1
+                bne     dsl_m
+                leax    E_FILE,x        ; 1: its file in System
                 stx     <r6
                 jsr     FindFile
-                bcc     ds_m
-ds_nm           clr     dlg_mpi,pcr     ; no: the box ends before it
-ds_m            leax    dlg_settings,pcr
+                bcs     dsl_n
+                bra     dsl_y
+dsl_m           lda     $FF7F           ; 2: a Multi-Pak (its register reads
+                bita    #$CC            ;   back) and the panel's file
+                bne     dsl_n
+                lda     s_i,pcr
+                lbsr    s_ent
+                leax    E_FILE,x
+                stx     <r6
+                jsr     FindFile
+                bcs     dsl_n
+dsl_y           leax    s_ids,pcr
+                ldb     s_n,pcr
+                lda     s_i,pcr
+                sta     b,x
+                inc     s_n,pcr
+dsl_n           inc     s_i,pcr
+                bra     dsl_l
+dsl_d           clr     s_sel,pcr
+                leax    dlg_settings,pcr
                 stx     <r0
                 jsr     DoDlgBox
-                lda     <r0L            ; an icon: its panel's name
-                suba    #ST_DRIVES
-                cmpa    #9
+                lda     <r0L            ; an entry: its panel's name
+                suba    #ST_FIRST
+                bcs     ast_x
+                cmpa    s_n,pcr
                 bhs     ast_x
-                leax    st_names,pcr
-                tsta
-                beq     ast_c
-ast_n           tst     ,x+
-                bne     ast_n
-                deca
-                bne     ast_n
-ast_c           ldu     #utilName
+                leax    s_ids,pcr
+                lda     a,x
+                lbsr    s_ent
+                leax    E_FILE,x
+                ldu     #utilName
 ast_l           lda     ,x+
                 sta     ,u+
                 bne     ast_l
                 inc     daReply
 ast_x           jmp     RstrAppl
 
-ST_DRIVES       equ     $21             ; what the icons answer, in the
-ST_SWAP         equ     $22             ;   order of st_names
-ST_INFO         equ     $23
-ST_CLOCK        equ     $24
-ST_DISPLAY      equ     $25
-ST_INPUT        equ     $26
-ST_JOY          equ     $27
-ST_MPI          equ     $28
-ST_SND          equ     $29
-st_go9          lda     #ST_SND
-                bra     st_ret
-st_go8          lda     #ST_MPI
-                bra     st_ret
-st_go7          lda     #ST_JOY
-                bra     st_ret
-st_go6          lda     #ST_INPUT
-                bra     st_ret
-st_go5          lda     #ST_DISPLAY
-                bra     st_ret
-st_go4          lda     #ST_CLOCK
-                bra     st_ret
-st_go1          lda     #ST_DRIVES
-                bra     st_ret
-st_go2          lda     #ST_SWAP
-                bra     st_ret
-st_go3          lda     #ST_INFO
-st_ret          sta     sysDBData
-                jmp     RstrFrmDialogue
-st_names        fcn     "Drives"
-                fcn     "Swap Files"
-                fcn     "System Info"
-                fcn     "Clock"
-                fcn     "Display"
-                fcn     "Keyboard Mouse"
-                fcn     "Joystick"
-                fcn     "Multi-Pak"
-                fcn     "Sound"
+; s_ent: A = a category -> X = its entry
+s_ent           leax    s_cat,pcr
+                tsta
+                beq     se_x
+se_l            leax    1,x             ; past its condition and its
+                ldb     #5              ;   five strings
+se_s            tst     ,x+
+                bne     se_s
+                decb
+                bne     se_s
+                deca
+                bne     se_l
+se_x            rts
 
-SB_B            equ     134             ; the box's bottom (0.554: no OK row)
-dlg_settings    fcb     1               ; shadow; the box (two rows of four)
-                fcb     24,SB_B
-                fdb     32,223
-                fcb     DB_USR_ROUTINE  ; (0.554: the title bar and close box,
-                fdb     st_draw         ;   as a window's: no OK,
-                fcb     DBOPVEC         ;   2026-11-09)
+dlg_settings    fcb     1               ; shadow; the box
+                fcb     BY0,BY1
+                fdb     BX0,BX1
+                fcb     DB_USR_ROUTINE
+                fdb     st_draw
+                fcb     DBOPVEC
                 fdb     st_click
-                fcb     DBUSRICON,1,18  ; (0.606: System Info is in the geos
-                fdb     st_ic1          ;   menu; its place here went to Sound)
-                fcb     DBTXTSTR,7,48
-                fdb     s_drives
-                fcb     DBUSRICON,7,18
-                fdb     st_ic2
-                fcb     DBTXTSTR,52,48
-                fdb     s_swap
-                fcb     DBUSRICON,14,18
-                fdb     st_ic4
-                fcb     DBTXTSTR,110,48
-                fdb     s_clock
-                fcb     DBUSRICON,20,18
-                fdb     st_ic5
-                fcb     DBTXTSTR,153,48
-                fdb     s_display
-                fcb     DBUSRICON,1,55
-                fdb     st_ic6
-                fcb     DBTXTSTR,1,85
-                fdb     s_kbm1
-                fcb     DBTXTSTR,8,94
-                fdb     s_kbm2
-                fcb     DBUSRICON,7,55
-                fdb     st_ic7
-                fcb     DBTXTSTR,47,85
-                fdb     s_joy
-dlg_snd         fcb     DBUSRICON,14,55 ; (0.606; no Sound panel: nothing)
-                fdb     st_ic9
-                fcb     DBTXTSTR,109,85
-                fdb     s_snd
-dlg_mpi         fcb     DBUSRICON,20,55 ; (0: not shown, the box ends here;
-                fdb     st_ic8          ;   in the Sound panel's place when
-                fcb     DBTXTSTR,160,85 ;   that is not there)
-                fdb     s_mpi1          ; ("Multi-Pak" on two lines, as
-                fcb     DBTXTSTR,165,94 ;   "Keyboard Mouse")
-                fdb     s_mpi2
                 fcb     0
-st_ic9          fdb     dt_ic_sound
-                fcb     0,0,3,21
-                fdb     st_go9
-st_ic8          fdb     dt_ic_multipak
-                fcb     0,0,3,21
-                fdb     st_go8
-st_ic1          fdb     dt_ic_drives
-                fcb     0,0,3,21
-                fdb     st_go1
-st_ic2          fdb     dt_ic_swapset
-                fcb     0,0,3,21
-                fdb     st_go2
-st_ic4          fdb     dt_ic_clockset
-                fcb     0,0,3,21
-                fdb     st_go4
-st_ic5          fdb     dt_ic_display
-                fcb     0,0,3,21
-                fdb     st_go5
-st_ic6          fdb     dt_ic_kbdmouse
-                fcb     0,0,3,21
-                fdb     st_go6
-st_ic7          fdb     dt_ic_joystick
-                fcb     0,0,3,21
-                fdb     st_go7
-s_st_title      fcn     "System Settings"
-st_draw         lda     dlg_settings+2,pcr
-                ldb     #24
+
+;----------------------------------------------------------------------
+; drawing
+;----------------------------------------------------------------------
+st_draw         ldd     #BY1*256+BY0    ; the title bar and close box
                 std     ui_rec+UR_B,pcr
-                ldd     #32
+                ldd     #BX0
                 std     ui_rec+UR_L,pcr
-                ldd     #223
+                ldd     #BX1
                 std     ui_rec+UR_R,pcr
-                leax    s_st_title,pcr
+                leax    s_title,pcr
                 UI      UI_TITLE
+                lda     #FY             ; the foot's line
+                sta     <r11L
+                ldd     #BX0+1
+                std     <r3
+                ldd     #BX1-1
+                std     <r4
+                lda     #$FF
+                jsr     HorizontalLine
+                lda     #LY0-2          ; the list's frame
+                sta     <r2L
+                lda     #LY0+NROW*LH
+                sta     <r2H
+                ldd     #LX0-2
+                std     <r3
+                ldd     #LX1
+                std     <r4
+                lda     #$FF
+                jsr     FrameRectangle
+                clr     s_i,pcr         ; the names
+sd_l            lda     s_i,pcr
+                cmpa    s_n,pcr
+                bhs     sd_e
+                cmpa    #NROW
+                bhs     sd_e
+                lbsr    s_row
+                inc     s_i,pcr
+                bra     sd_l
+sd_e            lbsr    s_inv           ; the chosen one
+                lbsr    s_page
+                lda     #BTY0           ; Open, Close
+                sta     <r2L
+                lda     #BTY1
+                sta     <r2H
+                ldd     #BX1-82
+                std     <r3
+                ldd     #BX1-46
+                std     <r4
+                leax    s_open,pcr
+                clrb
+                UI      UI_LBTN
+                ldd     #BX1-40
+                std     <r3
+                ldd     #BX1-4
+                std     <r4
+                leax    s_close,pcr
+                clrb
+                UI      UI_LBTN
+                leax    st_key,pcr      ; the keys: this box's own
+                stx     keyVector
                 rts
-st_click        tst     <mouseData      ; the close box: nothing chosen
+
+; s_row: row s_i's name
+s_row           lda     s_i,pcr
+                bsr     s_rowy
+                adda    #7
+                sta     <r1H
+                ldd     #LX0
+                std     <r11
+                lda     s_i,pcr
+                leax    s_ids,pcr
+                lda     a,x
+                lbsr    s_ent
+                lbsr    s_sname
+                stx     <r0
+                jmp     PutString
+
+; s_rowy: A = a row -> A = its top
+s_rowy          ldb     #LH
+                mul
+                tfr     b,a
+                adda    #LY0
+                rts
+
+; s_inv: the chosen row inverted (again: back)
+s_inv           lda     s_sel,pcr
+                bsr     s_rowy
+                deca
+                sta     <r2L
+                adda    #LH-1
+                sta     <r2H
+                ldd     #LX0-1
+                std     <r3
+                ldd     #LX1-1
+                std     <r4
+                jmp     InvertRectangle
+
+; s_page: the chosen category's page: its name, its summary
+s_page          clra                    ; cleared
+                jsr     SetPattern
+                lda     #LY0-2
+                sta     <r2L
+                lda     #FY-2
+                sta     <r2H
+                ldd     #PX
+                std     <r3
+                ldd     #BX1-2
+                std     <r4
+                jsr     Rectangle
+                lda     s_sel,pcr
+                leax    s_ids,pcr
+                lda     a,x
+                lbsr    s_ent
+                lbsr    s_sname         ; X -> the name (then 3 lines)
+                pshs    x
+                lda     #SET_BOLD
+                sta     <currentMode
+                ldd     #PX
+                std     <r11
+                lda     #LY0+8
+                sta     <r1H
+                stx     <r0
+                jsr     PutString
+                clr     <currentMode
+                puls    x
+                lda     #LY0+24         ; its three lines
+                pshs    a
+                ldb     #3
+sp_l            pshs    b
+sp_n            tst     ,x+             ; (the next string)
+                bne     sp_n
+                pshs    x
+                ldd     #PX
+                std     <r11
+                lda     3,s
+                sta     <r1H
+                stx     <r0
+                jsr     PutString
+                puls    x
+                lda     1,s
+                adda    #LH
+                sta     1,s
+                puls    b
+                decb
+                bne     sp_l
+                puls    a,pc
+
+; s_sname: X -> an entry -> X = its shown name
+s_sname         leax    E_FILE,x
+ss_l            tst     ,x+
+                bne     ss_l
+                rts
+
+;----------------------------------------------------------------------
+; input
+;----------------------------------------------------------------------
+st_click        tst     <mouseData      ; (presses only)
                 bmi     stc_x
-                UI      UI_INCLOSE
-                bcc     stc_x
-                lda     #CANCEL
+                UI      UI_INCLOSE      ; the close box
+                bcs     st_cancel
+                lda     <mouseYPos      ; the buttons
+                cmpa    #BTY0
+                blo     stc_l
+                cmpa    #BTY1
+                bhi     stc_x
+                ldd     <mouseXPos
+                cmpd    #BX1-82
+                blo     stc_x
+                cmpd    #BX1-46
+                bls     st_open
+                cmpd    #BX1-40
+                blo     stc_x
+                cmpd    #BX1-4
+                bls     st_cancel
+stc_x           rts
+stc_l           ldd     <mouseXPos      ; a name in the list
+                cmpd    #LX0-1
+                blo     stc_x
+                cmpd    #LX1
+                bhs     stc_x
+                lda     <mouseYPos
+                suba    #LY0-1
+                bcs     stc_x
+                clrb                    ; / LH
+stc_d           cmpa    #LH
+                blo     stc_r
+                suba    #LH
+                incb
+                bra     stc_d
+stc_r           cmpb    s_n,pcr
+                bhs     stc_x
+                cmpb    s_sel,pcr       ; the chosen one again: opened
+                beq     st_open
+                tfr     b,a
+                bra     st_pick
+
+st_cancel       lda     #CANCEL
                 sta     sysDBData
                 jmp     RstrFrmDialogue
-stc_x           rts
-ui_rec          zmb     UR_SIZE
-s_drives        fcn     "Drives"
-s_swap          fcn     "Memory"        ; (0.672: Swap Files merged in; the file keeps its name)
-s_info          fcn     "System Info"
-s_clock         fcn     "Clock"
-s_display       fcn     "Display"
-s_kbm1          fcn     "Keyboard"
-s_kbm2          fcn     "Mouse"
-s_joy           fcn     "Joystick"
-s_mpi           fcn     "Multi-Pak"
-s_mpi1          fcn     "Multi-"
-s_mpi2          fcn     "Pak"
-s_snd           fcn     "Sound"
-s_none          fcb     0
-ds_nos          fcb     0               ; no Sound panel
+st_open         lda     s_sel,pcr
+                adda    #ST_FIRST
+                sta     sysDBData
+                jmp     RstrFrmDialogue
 
-                include "seticons.inc"
+; st_pick: A = a row: chosen, its page shown
+st_pick         pshs    a
+                lbsr    s_inv
+                puls    a
+                sta     s_sel,pcr
+                lbsr    s_inv
+                lbra    s_page
+
+st_key          lda     keyData
+                anda    #$7F
+                cmpa    #KEY_DOWN
+                beq     sk_d
+                cmpa    #KEY_RIGHT
+                beq     sk_d
+                cmpa    #KEY_UP
+                beq     sk_u
+                cmpa    #KEY_LEFT
+                beq     sk_u
+                cmpa    #CR
+                beq     st_open
+                cmpa    #KEY_STOP
+                beq     st_cancel
+                cmpa    #KEY_ESC
+                beq     st_cancel
+                rts
+sk_d            lda     s_sel,pcr
+                inca
+                cmpa    s_n,pcr
+                blo     st_pick
+                rts
+sk_u            lda     s_sel,pcr
+                beq     sk_x
+                deca
+                bra     st_pick
+sk_x            rts
+
+;----------------------------------------------------------------------
+; the categories: a condition (0 always, 1 its file in System, 2 a
+; Multi-Pak and its file), the panel's file, the name shown, three lines
+;----------------------------------------------------------------------
+E_FILE          equ     1
+NCAT            equ     10
+s_cat           fcb     0
+                fcn     "Display"
+                fcn     "Display"
+                fcn     "Screen mode, colours,"
+                fcn     "the desk's background"
+                fcn     "and wallpaper."
+                fcb     0
+                fcn     "Keyboard Mouse"
+                fcn     "Keyboard"
+                fcn     "The keys that move the"
+                fcn     "pointer, key repeat"
+                fcn     "and double-click speed."
+                fcb     0
+                fcn     "Joystick"
+                fcn     "Joystick"
+                fcn     "Which port, the pointer's"
+                fcn     "speed, double-click"
+                fcn     "speed."
+                fcb     1
+                fcn     "Sound"
+                fcn     "Sound"
+                fcn     "The sound device, the"
+                fcn     "voice and how fast it"
+                fcn     "speaks."
+                fcb     1
+                fcn     "Printer"
+                fcn     "Printer"
+                fcn     "The printer on the serial"
+                fcn     "port, its speed; a test"
+                fcn     "page."
+                fcb     0
+                fcn     "Clock"
+                fcn     "Clock"
+                fcn     "The date and time, and"
+                fcn     "how they are shown."
+                fcn     ""
+                fcb     0
+                fcn     "Drives"
+                fcn     "Drives"
+                fcn     "The drives and their"
+                fcn     "kinds."
+                fcn     ""
+                fcb     0
+                fcn     "Swap Files"
+                fcn     "Memory"
+                fcn     "Swap files; where the"
+                fcn     "screen behind windows"
+                fcn     "is kept."
+                fcb     2
+                fcn     "Multi-Pak"
+                fcn     "Multi-Pak"
+                fcn     "What each slot of the"
+                fcn     "Multi-Pak holds."
+                fcn     ""
+                fcb     0
+                fcn     "System Info"
+                fcn     "System Info"
+                fcn     "This computer, its"
+                fcn     "memory and devices,"
+                fcn     "TIGER's version."
+
+s_title         fcn     "Settings"
+s_open          fcn     "Open"
+s_close         fcn     "Close"
+s_n             fcb     0               ; categories shown
+s_i             fcb     0
+s_sel           fcb     0               ; the chosen one (a row)
+s_ids           zmb     NCAT            ; each row's category
+ui_rec          zmb     UR_SIZE
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

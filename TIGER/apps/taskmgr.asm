@@ -955,7 +955,17 @@ pdv_l           lda     gi,pcr          ; each device in use
                 lbsr    puts
                 leax    s_colon,pcr
                 lbsr    putsh
-                ldx     gp,pcr          ; the volume, or none
+                ldx     gp,pcr          ; (2026-12-19) not a disk: the
+                lda     DE_KIND,x       ;   printer, one line
+                cmpa    #DK_DISK
+                beq     pdv_dk
+                leax    s_prn,pcr
+                ldd     #44
+                lbsr    puts
+                lbsr    nl
+                lbsr    nl
+                lbra    pdv_n
+pdv_dk          ldx     gp,pcr          ; the volume, or none
                 lda     DE_FLAGS,x
                 sta     dfl,pcr
                 bita    #DF_MEDIA
@@ -1403,6 +1413,7 @@ fl_sys          fcn     "   system"
 fl_rem          fcn     "   removable"
 fl_swp          fcn     "   swap"
 s_nodisk        fcn     "(no disk)"
+s_prn           fcn     "Printer (serial port)"
 s_other         fcn     "(not a TIGER disk)"
 s_notab         fcn     "No device table"
 s_6809          fcn     "6809"

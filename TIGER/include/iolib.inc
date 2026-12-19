@@ -61,6 +61,21 @@
 ;              descriptor. Carry set: no more.
 ;   (The device table is the I/O manager's, apps/ioldev.asm; Start-up makes
 ;   it. Carry set and X = DEV_NOT_FOUND also when there is none.)
+;   PR_OPEN    (2026-12-19) the printer set in Settings > Printer opened ->
+;              A = its model (PM_ in devtab.inc), B = its flags (PF_).
+;              Carry set: X = DEV_NOT_FOUND, none set.
+;   PR_TEXT    X = text, 0-ended: printed; CR ends a line (a line feed added
+;              when the printer is set to need one).
+;   PR_GFX     X = 640 bytes, 8 lines of 640 dots (80 bytes a line, the top
+;              line first, bit 7 the leftmost dot; GEOS's print buffer):
+;              printed at 80 dots an inch, the paper moved on 8 dots. A
+;              text-only printer leaves it out.
+;   PR_PAGE    the page out (a form feed).
+;   PR_CLOSE   done: the printer's line spacing as it was.
+;   PR_DIMS    A = the model, B = dots an inch across, X = dots across (640),
+;              Y = graphics rows a page (90: 10 inches at 72 rows an inch).
+;   The output calls: carry set, X = DEV_TIMEOUT when the printer stayed
+;   busy (off, or out of paper) about 10 seconds.
 ;
 ; If the library cannot be loaded, a call returns with the carry set and
 ; X = the error.
@@ -79,6 +94,12 @@ IO_RSYNC        equ     30
 IO_DEVFIND      equ     33
 IO_DEVINFO      equ     36
 IO_DEVLIST      equ     39
+PR_OPEN         equ     42              ; (2026-12-19) printing: below,
+PR_CLOSE        equ     45              ;   and docs/printing.md
+PR_PAGE         equ     48
+PR_TEXT         equ     51
+PR_GFX          equ     54
+PR_DIMS         equ     57
 
 IO              macro
                 jsr     IOCall

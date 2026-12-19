@@ -44,16 +44,65 @@ sdb_d           lda     sd_d,pcr        ; each drive
                 bhs     sdb_e
                 cmpa    #4
                 bhs     sdb_e
-                bsr     sd_disk
+                lbsr    sd_disk
                 inc     sd_d,pcr
                 leau    DEV_SIZE,u
                 bra     sdb_d
-sdb_e           puls    x
-                lda     sd_d,pcr        ; (one descriptor a drive, so far)
+sdb_e           lbsr    sd_prn          ; (2026-12-19) the printer
+                puls    x
+                lda     sd_d,pcr        ; (a descriptor a drive, the printer)
                 sta     DTH_N,x
                 tfr     x,d
                 sta     devTab          ; the table is there
 sdb_x           rts
+
+; sd_prn (2026-12-19; docs/printing.md): U = the next descriptor: the
+; printer on the serial port, "SP0", its settings from TIGER Prefs 48-51
+; (Settings > Printer; a disk without them: the null printer, 600 baud)
+sd_prn          lda     #DK_CHAR
+                sta     DE_KIND,u
+                lda     #DCK_SPRN
+                sta     DE_DRV,u
+                ldd     #$5350          ; "SP0"
+                std     DE_SNAME,u
+                lda     #'0
+                sta     DE_SNAME+2,u
+                inc     sd_d,pcr
+                pshs    u
+                jsr     k_GetCurDir     ; TIGER Prefs, read again (the
+                bcs     sdp_x           ;   Kernal keeps only its first 48)
+                pshs    d
+                leax    s_prefs,pcr
+                stx     <r6
+                jsr     k_FindFile
+                bcs     sdp_r
+                ldd     #256
+                std     <r2
+                ldx     #diskBlkBuf
+                stx     <r7
+                jsr     ReadFile
+                bcs     sdp_r
+                ldd     <r7             ; (past what was read)
+                subd    #diskBlkBuf
+                cmpd    #52
+                blo     sdp_r
+                ldu     2,s
+                lda     diskBlkBuf+48
+                cmpa    #PM_EPSON
+                bhi     sdp_r
+                sta     DE_PMODEL,u
+                lda     diskBlkBuf+49
+                cmpa    #4
+                bhi     sdp_r
+                sta     DE_PBAUD,u
+                ldd     diskBlkBuf+50   ; the busy line, the line ends
+                anda    #1
+                andb    #1
+                std     DE_PNOBUSY,u
+sdp_r           puls    d
+                jsr     k_SetCurDir
+sdp_x           puls    u,pc
+s_prefs         fcn     "TIGER Prefs"
 
 ; sd_disk: U = the descriptor, sd_d = the drive
 sd_disk         lda     #DK_DISK

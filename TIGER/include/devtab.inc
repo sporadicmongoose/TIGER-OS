@@ -45,6 +45,20 @@ DE_PSTART       equ     26              ; a partition's first sector (3;
 DE_DRVA         equ     29              ; its driver (the Kernal's dv_tab)
 DE_ICON         equ     31              ; DI_ below
 
+; (2026-12-19) a printer (DK_CHAR, DE_DRV = DCK_SPRN): its settings, from
+; TIGER Prefs 48-51 (Settings > Printer), put here by Start-up
+DE_PMODEL       equ     12              ; PM_ below
+DE_PBAUD        equ     13              ; 0-4: 600, 1200, 2400, 4800, 9600
+DE_PNOBUSY      equ     14              ; 0 wait while its busy line is up,
+                                        ;   1 none (always ready)
+DE_PLF          equ     15              ; 1: a line feed after each CR
+DCK_SPRN        equ     1               ; a printer on the serial port
+PM_NULL         equ     0               ; nothing sent (to try printing out)
+PM_TEXT         equ     1               ; any printer: text only
+PM_EPSON        equ     2               ; Epson ESC/P 8-pin: text, graphics
+PF_BUSY         equ     $01             ; (PR_OPEN's B) waits for the busy line
+PF_LF           equ     $02             ;   a line feed after each CR
+
 ; kinds
 DK_DISK         equ     1
 DK_CHAR         equ     2               ; (to come: step 3)

@@ -62,6 +62,12 @@ io_tab          lbra    io_getmem       ; 0
                 lbra    io_devfind      ; 33 (0.722) the device table:
                 lbra    io_devinfo      ; 36   ioldev.asm
                 lbra    io_devlist      ; 39
+                lbra    io_propen       ; 42 (2026-12-19) printing:
+                lbra    io_prclose      ; 45   iolprn.asm
+                lbra    io_prpage       ; 48
+                lbra    io_prtext       ; 51
+                lbra    io_prgfx        ; 54
+                lbra    io_prdims       ; 57
 
 ;----------------------------------------------------------------------
 ; IO_GETMEM (from Disk Copy's and File Copy's getmem, 0.567)
@@ -288,6 +294,7 @@ i_slot          fdb     0
 
                 include "iolreg.asm"
                 include "ioldev.asm"    ; (0.722)
+                include "iolprn.asm"    ; (2026-12-19) printing
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *
