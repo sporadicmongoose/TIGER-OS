@@ -38,7 +38,7 @@ REL := $(BUILD)/release/tiger-0$(VER)
 release: $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdlaunch.dsk $(BUILD)/tigerfnlaunch.dsk $(BUILD)/tigerbklaunch.dsk \
 		$(BUILD)/tigerhd.vhd $(BUILD)/tigersdclaunch.dsk $(BUILD)/tigersdc2.dsk \
 		$(BUILD)/tigermsdlaunch.dsk $(BUILD)/tigermoohsd.img $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk \
-		$(BUILD)/tiger360.dsk $(BUILD)/apps360.dsk $(BUILD)/extras360.dsk $(BUILD)/ttgo360.dsk $(BUILD)/ttgo720.dsk \
+		$(BUILD)/tiger360.dsk $(BUILD)/apps360.dsk $(BUILD)/extras360.dsk \
 		$(BUILD)/ttgohd.vhd $(BUILD)/ttgovhdlaunch.dsk svcheck
 	# (2026-11-17: no floppy-only disks any more; the release is the
 	# 156K launch disks and the hard drive images. The floppies are still made
@@ -71,14 +71,12 @@ release: $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdlaunch.dsk $(BUILD)/tigerfnla
 		$(BUILD)/apps360.dsk APPS360.DSK "360K Applications disk (drive B)" \
 		$(BUILD)/extras360.dsk EXTRA360.DSK "360K Extras disk: wallpapers and more fonts, to copy from" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
-	# (2026-12-15) the TTGO VGA32 board's set: the pointer a mouse
+	# (2026-12-15) the TTGO VGA32 board's set: the pointer a mouse;
+	# (2026-12-19) a hard drive install: the 156K launch disk and the
+	# image only (the image holds the system and the programs)
 	$(PYTHON) tools/mkrelzip.py $(REL)-ttgo.zip 0.$(VER) \
-		$(BUILD)/ttgo360.dsk OS360.DSK "360K TIGER OS disk (boots; the pointer set to the board's PS/2 mouse)" \
-		$(BUILD)/ttgo720.dsk TIGEROS.DSK "720K TIGER OS disk (boots; the pointer set to the board's PS/2 mouse)" \
 		$(BUILD)/ttgovhdlaunch.dsk LNCHVHD.DSK "156K launch disk: the board's virtual hard disk, TIGERHD.VHD" \
 		$(BUILD)/ttgohd.vhd TIGERHD.VHD "15MB hard drive image for the board's virtual hard disk" \
-		$(BUILD)/apps360.dsk APPS360.DSK "360K Applications disk (drive B)" \
-		$(BUILD)/extras360.dsk EXTRA360.DSK "360K Extras disk: wallpapers and more fonts, to copy from" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	mkdir -p ../releases/0.$(VER)
 	cp $(REL)-hdd.zip $(REL)-720k.zip $(REL)-360k.zip $(REL)-ttgo.zip ../releases/0.$(VER)/
