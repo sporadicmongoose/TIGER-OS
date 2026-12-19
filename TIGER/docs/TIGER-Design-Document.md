@@ -329,6 +329,15 @@ Programs never read or write screen memory, on any machine. The **Display manage
   - Applications: TigerPaint, TigerBASIC, TigerWRITE, Solitaire, the Infocom player, the DAF player.
   - Test programs (fstest, gimetest) may keep it, since they never go on distributed disks.
 
+**The back screen packed (decided 2026-12-19)**
+What lies under menus, dialog boxes and windows is kept packed, not as a plain copy. GUI screens pack well: the desk pattern repeats the same byte along a row, and window interiors are mostly white.
+- **The packing:** a row-by-row run-length code. Each row is either "the same as the row above" or a list of runs and literal bytes. It is simple enough to pack as the area is saved and unpack as it is put back.
+  - Expected sizes: a menu or dialog over the desk usually takes a quarter to a tenth of its plain size.
+  - Times: a 2K area takes about 0.03 s each way on a Color Computer 2. On a Color Computer 3 at double speed, a menu over the 640 x 225 x 4 screen takes a few hundredths of a second.
+- **Pictures pack badly** (photo wallpapers, a TigerPaint canvas). When a packed area would not fit, the existing fallbacks apply, in order: extended RAM, pool pages, then the owner's recoverVector (GEOS's way: the program redraws the area).
+- **Color Computer 2:** the save-under stack (3K at $1C00) holds packed entries, so far more menus and dialogs fit before the fallbacks are needed. This is a Kernal change (saveunder.asm), so it waits for Kernal room to be freed.
+- **Color Computer 3, stage C (640 x 225 x 4, 320 x 225 x 16):** there is no full plain back copy, on 128K as on 512K. The driver saves and restores packed rectangles in the screen's own format, into VM blocks, as primitives for the Display manager (DvSave, DvRestore). This keeps the screen's 5 blocks affordable on a 128K machine.
+
 ## Visual design
 **Decided 2026-10-31:** the menu-bar clock matches GEOS's 40-column deskTop (date and time), falling back to time only with a fuller view on a click if the bar is too crowded at 256×192. Icons are designed in four colours and reduce to black and white without losing their intent, as OS/2 and Windows icons did between CGA and EGA/VGA. The reduction happens while drawing: in black-and-white mode each icon byte passes through a 256-entry table that maps each colour pixel to a black-and-white pixel pair, a few cycles per byte, so a file needs only its one 4-colour icon. On the CoCo 2 the four colours are the artifact colours, so the 16×20 icon takes the same 40 bytes as a monochrome one. Screen layouts take their positions from the display driver's width and height rather than fixed 256-pixel numbers.
 
