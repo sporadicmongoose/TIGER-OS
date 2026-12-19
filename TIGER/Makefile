@@ -38,7 +38,7 @@ REL := $(BUILD)/release/tiger-0$(VER)
 release: $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdlaunch.dsk $(BUILD)/tigerfnlaunch.dsk $(BUILD)/tigerbklaunch.dsk \
 		$(BUILD)/tigerhd.vhd $(BUILD)/tigersdclaunch.dsk $(BUILD)/tigersdc2.dsk \
 		$(BUILD)/tigermsdlaunch.dsk $(BUILD)/tigermoohsd.img $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk \
-		$(BUILD)/tiger360.dsk $(BUILD)/apps360.dsk $(BUILD)/ttgo360.dsk $(BUILD)/ttgo720.dsk \
+		$(BUILD)/tiger360.dsk $(BUILD)/apps360.dsk $(BUILD)/extras360.dsk $(BUILD)/ttgo360.dsk $(BUILD)/ttgo720.dsk \
 		$(BUILD)/ttgohd.vhd $(BUILD)/ttgovhdlaunch.dsk svcheck
 	# (2026-11-17: no floppy-only disks any more; the release is the
 	# 156K launch disks and the hard drive images. The floppies are still made
@@ -69,6 +69,7 @@ release: $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdlaunch.dsk $(BUILD)/tigerfnla
 	$(PYTHON) tools/mkrelzip.py $(REL)-360k.zip 0.$(VER) \
 		$(BUILD)/tiger360.dsk OS360.DSK "360K TIGER OS disk (drive A; boots; 40 tracks, two sides)" \
 		$(BUILD)/apps360.dsk APPS360.DSK "360K Applications disk (drive B)" \
+		$(BUILD)/extras360.dsk EXTRA360.DSK "360K Extras disk: wallpapers and more fonts, to copy from" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	# (2026-12-15) the TTGO VGA32 board's set: the pointer a mouse
 	$(PYTHON) tools/mkrelzip.py $(REL)-ttgo.zip 0.$(VER) \
@@ -77,6 +78,7 @@ release: $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdlaunch.dsk $(BUILD)/tigerfnla
 		$(BUILD)/ttgovhdlaunch.dsk LNCHVHD.DSK "156K launch disk: the board's virtual hard disk, TIGERHD.VHD" \
 		$(BUILD)/ttgohd.vhd TIGERHD.VHD "15MB hard drive image for the board's virtual hard disk" \
 		$(BUILD)/apps360.dsk APPS360.DSK "360K Applications disk (drive B)" \
+		$(BUILD)/extras360.dsk EXTRA360.DSK "360K Extras disk: wallpapers and more fonts, to copy from" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	mkdir -p ../releases/0.$(VER)
 	cp $(REL)-hdd.zip $(REL)-720k.zip $(REL)-360k.zip $(REL)-ttgo.zip ../releases/0.$(VER)/
@@ -234,9 +236,15 @@ SDCBOOT := --boot $(BUILD)/bootsdc.bin --kernal $(BUILD)/kernal.bin --bootdrv "S
 $(BUILD)/tigerhd.vhd: $(BUILD)/tiger.dsk $(BUILD)/bootsdc.bin $(BUILD)/kernalsdc.img tools/mkhdd.py tools/mkdsk.py tools/mkrbf.py tools/rbf.py
 	$(PYTHON) tools/mkhdd.py --system $(BUILD)/tiger.dsk --drives 1,0,0,0 $(SDCBOOT) $@
 
-# (2026-12-19) the 360K OS disk: the parrot wallpapers (12K) left off, for
-# printing's room; the 720K and hard drive disks keep them
-DSK360 := $(subst --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr",,$(DSKFILES))
+# (2026-12-19) the 360K OS disk: the wallpapers (all eight) left off, for
+# room; they and the fonts not on it are on the 360K Extras disk (a disk to
+# copy from: a wallpaper copied into the OS disk's System folder shows in
+# Settings > Display). The 720K and hard drive disks keep them all.
+WP360 := --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr" --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr"
+DSK360 := $(subst --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr",,$(subst --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr",,$(subst --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr",,$(subst --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr",,$(subst --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr",,$(subst --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr",,$(subst --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr",,$(subst --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr",,$(DSKFILES)))))))))
+$(BUILD)/extras360.dsk: $(BUILD)/boot.bin $(WALLP) tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
+		--name Extras --runtime --swap -1 --fonts Roma,Manx,Dwinelle,Cory,Tolman,Bubble $(WP360) $@
 $(BUILD)/tiger360.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal360.img $(MODS) $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x06,0x06,0 \
