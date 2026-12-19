@@ -97,7 +97,10 @@ db_itab         equ     $84B2           ; $84B2-$84FD  (0.713) the dialog box's 
                                         ;   code for room (kernal/dlgbox.asm)
 devTab          equ     $84FE           ; $84FE        (0.722) the I/O manager's device
                                         ;   table: its page (include/devtab.inc),
-                                        ;   made by Start-up; 0 none ($84FF free)
+                                        ;   made by Start-up; 0 none
+stLast          equ     $84FF           ; $84FF        (2026-12-19) Settings: the category
+                                        ;   last opened (apps/settings.asm); bit 7: open
+                                        ;   Settings again when its panel closes
 win3            equ     $84A0           ; $84A0        (0.600) what the window (0.680: $2000-$3FFF)
                                         ;   shows between uses: the CoCo's own RAM, or a
                                         ;   window library's block while it runs (kernal/

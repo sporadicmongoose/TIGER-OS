@@ -2455,11 +2455,18 @@ dt_pat_desk     fcb     $CC,$CC,$33,$33,$CC,$CC,$33,$33
 ; when the minute changes.
 ;----------------------------------------------------------------------
 dt_tick         ldb     daReply         ; (0.606) an accessory answered
-                beq     dtk_0           ;   after the deskTop was let go for
+                beq     dtk_s           ;   after the deskTop was let go for
                 clr     daReply         ;   it (Settings beside File Tools
                 ldx     #utilName       ;   and the UI Library: no room): the
                 decb                    ;   deskTop read again, the panel it
                 lbra    dt_run_sys      ;   chose run now
+dtk_s           tst     stLast          ; (2026-12-19) a panel opened from
+                bpl     dtk_0           ;   Settings has closed: Settings
+                lda     stLast          ;   again, on its category (one
+                anda    #$7F            ;   control panel; its Close ends
+                sta     stLast          ;   it)
+                leax    s_dt_settings,pcr
+                lbra    dt_run_acc
 dtk_0           lbsr    dt_drag_tick
                 clra                    ; the screen mode, the background or
                 ldb     vidCfg          ;   the wallpaper changed (Display):

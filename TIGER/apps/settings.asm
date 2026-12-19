@@ -9,8 +9,10 @@
 ;
 ; Stage 1 (2026-12-19): the list and the page's heading and summary; Open
 ; (or ENTER, or a second click on the chosen name) runs the category's
-; panel, which still draws its own page. The panels' pages move into this
-; box next, with tabs and Defaults.
+; panel. Stage 2: the box is the panels' own window, so the panel's page
+; opens in its place, and when the panel closes (OK or Cancel) the deskTop
+; opens Settings again on that category (stLast bit 7, dt_tick);
+; Close leaves. Next: Defaults on each page.
 ;
 ; Keys: UP and DOWN choose, ENTER opens, BREAK closes. A desk accessory kept
 ; as a SYSTEM file. The panel chosen: its name in utilName and daReply set;
@@ -24,18 +26,18 @@
                 include "memmap.inc"
                 include "uilib.inc"
 
-BX0             equ     36              ; the box (182 x 131: 3K behind it)
-BX1             equ     217
-BY0             equ     30
-BY1             equ     160
+BX0             equ     40              ; the box: the panels' window (176 x
+BX1             equ     215             ;   130, include/panels.inc), so a
+BY0             equ     40              ;   panel opens in its place and
+BY1             equ     169             ;   comes back to it (stage 2)
 LX0             equ     BX0+4           ; the list: names, one a row
 LX1             equ     BX0+66
-LY0             equ     BY0+14          ; its first row's top
-LH              equ     9               ; a row
+LY0             equ     BY0+13          ; its first row's top
+LH              equ     10              ; a row
 NROW            equ     10
 PX              equ     LX1+6           ; the page
-FY              equ     BY1-17          ; the foot's line
-BTY0            equ     BY1-13          ; the buttons
+FY              equ     BY1-14          ; the foot's line
+BTY0            equ     BY1-12          ; the buttons
 BTY1            equ     BY1-3
 ST_FIRST        equ     $21             ; what the box answers: $21 + entry
 
@@ -88,7 +90,14 @@ dsl_y           leax    s_ids,pcr
                 inc     s_n,pcr
 dsl_n           inc     s_i,pcr
                 bra     dsl_l
-dsl_d           clr     s_sel,pcr
+dsl_d           clr     s_sel,pcr       ; (stage 2) the category last
+                lda     stLast          ;   opened, chosen again
+                anda    #$7F
+                sta     stLast          ; (back here: no return pending)
+                cmpa    s_n,pcr
+                bhs     dsl_b
+                sta     s_sel,pcr
+dsl_b
                 leax    dlg_settings,pcr
                 stx     <r0
                 jsr     DoDlgBox
@@ -218,7 +227,7 @@ s_rowy          ldb     #LH
 ; s_inv: the chosen row inverted (again: back)
 s_inv           lda     s_sel,pcr
                 bsr     s_rowy
-                deca
+                suba    #2
                 sta     <r2L
                 adda    #LH-1
                 sta     <r2H
@@ -331,6 +340,9 @@ st_cancel       lda     #CANCEL
                 sta     sysDBData
                 jmp     RstrFrmDialogue
 st_open         lda     s_sel,pcr
+                ora     #$80            ; (bit 7: Settings again after the
+                sta     stLast          ;   panel: the deskTop's dt_tick)
+                anda    #$7F
                 adda    #ST_FIRST
                 sta     sysDBData
                 jmp     RstrFrmDialogue
@@ -380,37 +392,37 @@ NCAT            equ     10
 s_cat           fcb     0
                 fcn     "Display"
                 fcn     "Display"
-                fcn     "Screen mode, colours,"
-                fcn     "the desk's background"
-                fcn     "and wallpaper."
+                fcn     "Screen mode,"
+                fcn     "colours, the desk"
+                fcn     "and its wallpaper."
                 fcb     0
                 fcn     "Keyboard Mouse"
                 fcn     "Keyboard"
-                fcn     "The keys that move the"
-                fcn     "pointer, key repeat"
-                fcn     "and double-click speed."
+                fcn     "The keys that move"
+                fcn     "the pointer; key"
+                fcn     "repeat, double-click."
                 fcb     0
                 fcn     "Joystick"
                 fcn     "Joystick"
-                fcn     "Which port, the pointer's"
-                fcn     "speed, double-click"
-                fcn     "speed."
+                fcn     "Its port, the"
+                fcn     "pointer's speed,"
+                fcn     "double-click speed."
                 fcb     1
                 fcn     "Sound"
                 fcn     "Sound"
-                fcn     "The sound device, the"
-                fcn     "voice and how fast it"
-                fcn     "speaks."
+                fcn     "The sound device,"
+                fcn     "the voice, how fast"
+                fcn     "it speaks."
                 fcb     1
                 fcn     "Printer"
                 fcn     "Printer"
-                fcn     "The printer on the serial"
-                fcn     "port, its speed; a test"
-                fcn     "page."
+                fcn     "The printer on the"
+                fcn     "serial port, its"
+                fcn     "speed; a test page."
                 fcb     0
                 fcn     "Clock"
                 fcn     "Clock"
-                fcn     "The date and time, and"
+                fcn     "The date and time,"
                 fcn     "how they are shown."
                 fcn     ""
                 fcb     0
@@ -422,20 +434,20 @@ s_cat           fcb     0
                 fcb     0
                 fcn     "Swap Files"
                 fcn     "Memory"
-                fcn     "Swap files; where the"
-                fcn     "screen behind windows"
-                fcn     "is kept."
+                fcn     "Swap files; where"
+                fcn     "the screen behind"
+                fcn     "windows is kept."
                 fcb     2
                 fcn     "Multi-Pak"
                 fcn     "Multi-Pak"
-                fcn     "What each slot of the"
-                fcn     "Multi-Pak holds."
+                fcn     "What each slot of"
+                fcn     "the Multi-Pak holds."
                 fcn     ""
                 fcb     0
                 fcn     "System Info"
                 fcn     "System Info"
                 fcn     "This computer, its"
-                fcn     "memory and devices,"
+                fcn     "memory, its devices,"
                 fcn     "TIGER's version."
 
 s_title         fcn     "Settings"
