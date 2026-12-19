@@ -212,7 +212,7 @@ fsc_0           andcc   #~CC_C
                 rts
 fsc_1           pshs    d,x,y,u
                 ldx     #fs_desc
-                lbra    md_go
+                bra     md_go
 fs_on           fcb     0
 ; fs_click (0.740): otherPressVec while a box has a file selector: its
 ; click routine (4), through the window's gate on a MOOH or CoCo 3
@@ -354,9 +354,9 @@ md_unload_all   lda     #$FF            ; far calls: none running
                 beq     mua_v
                 lbsr    k_VidGUI
 mua_v           ldx     #vid_desc
-                lbsr    md_free
+                bsr     md_free
                 ldx     #fs_desc
-                lbsr    md_free
+                bsr     md_free
                 lda     vm_desc+MD_H
                 cmpa    #$FF
                 beq     mua_o
@@ -369,7 +369,7 @@ mua_o           lda     EnterDeskTop    ; (0.704, 0.706) the upper area's gate
                 bne     mua_q
 mua_p           lbsr    k_mpout
 mua_q           ldx     #mp_desc
-                lbsr    md_free
+                bsr     md_free
 mua_m           ldx     #vm_desc
 ; X = a descriptor: its pages freed if loaded
 md_free         lda     MD_H,x
@@ -402,7 +402,7 @@ k_ErrorBox      stx     er_code
                 std     <r0
                 jsr     DoDlgBox
 erb_x           ldx     #er_desc
-                lbsr    md_free
+                bsr     md_free
                 andcc   #$FE
                 rts
 

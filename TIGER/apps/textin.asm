@@ -15,6 +15,7 @@
                 include "tksyms.inc"
                 include "geosapi.inc"
                 include "geosvars.inc"
+                include "theme.inc"
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -28,10 +29,14 @@ mod_start       fdb     M_SYNC
 mod_name        fcs     "Text Box"
 gs_exports      fdb     tb_main
 
-; (0.713) two routines: 0 GetString, 1 the menus from the keys (moved out
+; (0.713) routines: 0 GetString, 1 the menus from the keys, 2 (2026-12-19)
+; a dialog box's focus moved by the arrow keys or TAB (moved out
 ; of the Kernal for room: the GUI Toolset's record 4,; with GetString so the 156K disk keeps one file)
-tb_main         tst     tkIx
-                lbne    mk_main
+tb_main         ldb     tkIx
+                beq     tk_getstr
+                decb
+                lbeq    mk_main
+                lbra    df_main
 
 ; GetString (GEOS; moved here from the Kernal in 0.522 to make room): as
 ; GEOS's. It stays usable while the line is typed: the module is let go
@@ -332,6 +337,113 @@ mks_1           cmpa    ,s
                 clra
 mks_2           sta     ,x
                 leas    2,s
+                rts
+
+
+; routine 2 (2026-12-19), a dialog box's key (kernal/dlgbox.asm db_key):
+; RIGHT, DOWN or TAB move the focus on, LEFT or UP back, to the next system
+; button that way (a program's own icons are passed over), round at the
+; ends, the old dotted outline drawn over in white; ENTER with the focus
+; on a button answers that button. db_fi: the focus's number + 1, 0 none.
+; Out: carry clear, A kept: not taken; carry set: A = 0 taken, else the
+; button's answer
+df_main         ldb     #1
+                cmpa    #KEY_RIGHT
+                beq     df_s
+                cmpa    #KEY_DOWN
+                beq     df_s
+                cmpa    #KEY_TAB
+                beq     df_s
+                ldb     #-1
+                cmpa    #KEY_LEFT
+                beq     df_s
+                cmpa    #KEY_UP
+                beq     df_s
+                cmpa    #CR
+                bne     df_no
+                ldb     db_fi
+                beq     df_no
+                ldx     #db_cmds-1
+                lda     b,x
+                orcc    #CC_C
+                rts
+df_no           andcc   #~CC_C
+                rts
+df_s            lda     db_itab
+                beq     df_r
+                pshs    a,b             ; (1,s the count, 2,s the step,
+                pshs    a               ;   0,s the tries left)
+                lda     db_fi           ; (from 1; none: from the end
+                bne     df_l            ;   or the start)
+                tst     2,s
+                bpl     df_l
+                lda     1,s
+                inca
+df_l            adda    2,s
+                bne     df_1
+                lda     1,s             ; (below 1: the last)
+df_1            cmpa    1,s
+                bls     df_c
+                lda     #1              ; (past the last: the first)
+df_c            dec     ,s
+                bmi     df_x            ; (no system button at all)
+                ldx     #db_cmds-1
+                ldb     a,x
+                beq     df_l            ; (an icon of the program's)
+                cmpa    db_fi
+                beq     df_x            ; (the only one)
+                pshs    a
+                ldb     db_fi           ; the old outline off: white
+                beq     df_n
+                bsr     df_box
+                lda     <r2L
+                suba    #2
+                sta     <r2L
+                lda     <r2H
+                adda    #2
+                sta     <r2H
+                ldd     <r3
+                subd    #2
+                std     <r3
+                ldd     <r4
+                addd    #2
+                std     <r4
+                clra
+                jsr     FrameRectangle
+df_n            puls    b
+                stb     db_fi
+                bsr     df_box
+                lda     #TDS_FOCUS
+                jsr     TigerDraw
+df_x            leas    3,s
+df_r            clra
+                orcc    #CC_C
+                rts
+; df_box: B = a button's number + 1 -> r2L/r2H/r3/r4 the button's box (as
+; kernal/dlgbox.asm db_focus works it out)
+df_box          lda     #8
+                mul
+                ldu     #db_itab+4-8
+                leau    d,u
+                lda     3,u
+                sta     <r2L
+                adda    5,u
+                deca
+                sta     <r2H
+                ldb     4,u
+                addb    2,u
+                bsr     df_x8
+                subd    #1
+                std     <r4
+                ldb     2,u
+df_x8           clra                    ; (a column -> pixels)
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                std     <r3
                 rts
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py

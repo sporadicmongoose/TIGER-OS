@@ -3305,8 +3305,56 @@ ak_go           ldd     1,x             ; an offset in this module
                 jmp     ,x
 ak_x            rts
 
-; Apple II GEOS's deskTop keys (2026-11-01): A-D a drive, LEFT /
-; RIGHT the previous / next page, 1-9 that page, UP the folder above
+; ak_mv (2026-12-19): B = the step (1, -1, 4, -4): the selection that far
+; through the window's files (nothing selected: the first in view); the
+; view scrolls a row at a time to keep it in sight; past either end: no move
+ak_mv           pshs    b               ; 1,s the step (after the push below)
+                lda     dt_cur_page,pcr ; the first row shown * 4
+                lsla
+                lsla
+                ldb     dt_selected,pcr
+                cmpb    #$FF
+                bne     akm_1
+                clr     ,s              ; (none: the first in view)
+                clrb
+akm_1           pshs    b
+                adda    ,s              ; A = the selected file's number
+                sta     ,s
+                ldb     1,s
+                sex                     ; D = the step
+                addb    ,s
+                adca    #0              ; D = the file to go to
+                bne     akm_x           ; (before the first, or past 255)
+                cmpb    dt_vn,pcr
+                bhs     akm_x           ; (past the last)
+                stb     ,s              ; ,s the file
+                tfr     b,a
+                lsra
+                lsra                    ; A = its row
+                pshs    a
+                suba    dt_cur_page,pcr
+                puls    a
+                blo     akm_s           ; above the view: that row first
+                suba    dt_cur_page,pcr
+                cmpa    #1
+                bls     akm_in          ; in the view (two rows)
+                adda    dt_cur_page,pcr
+                deca                    ; below it: that row last
+akm_s           sta     dt_cur_page,pcr
+                lbsr    dt_page_redraw
+akm_in          lda     dt_cur_page,pcr
+                lsla
+                lsla
+                nega
+                adda    ,s              ; A = the slot
+                leas    2,s
+                lbra    dt_clk_new
+akm_x           leas    2,s
+                rts
+
+; Apple II GEOS's deskTop keys (2026-11-01): A-D a drive, 1-9 that page,
+; UP (nothing selected) the folder above; (2026-12-19) the arrows move the
+; selection and ENTER opens it (they turned the pages before)
 ak_plain        cmpa    #'a
                 blo     ak_p1
                 cmpa    #'d
@@ -3316,17 +3364,34 @@ ak_plain        cmpa    #'a
                 bhs     ak_x
                 lbra    dt_select_drive
 ak_p1           tst     dt_win_open,pcr
-                beq     ak_x
-                cmpa    #KEY_RIGHT
-                lbeq    act_nextpage
+                bne     ak_w
+                cmpa    #CR             ; (2026-12-19) no window: ENTER
+                lbeq    act_dopen       ;   opens the selected disk
+                rts
+ak_w
+                cmpa    #CR             ; (2026-12-19) ENTER opens what is
+                lbeq    act_open        ;   selected, as in Windows and KDE
+                ldb     #1              ; the arrows move the selection
+                cmpa    #KEY_RIGHT      ;   (a page scrolls with it)
+                lbeq    ak_mv
+                ldb     #-1
                 cmpa    #KEY_LEFT
-                lbeq    act_prevpage
+                lbeq    ak_mv
+                ldb     #4
+                cmpa    #KEY_DOWN
+                lbeq    ak_mv
                 cmpa    #KEY_UP
+                bne     ak_p2
+                ldb     #-4
+                lda     dt_selected,pcr ; nothing selected: UP is the
+                cmpa    #$FF            ;   folder above, as before
                 lbeq    dt_up_folder
-                cmpa    #'1
-                blo     ak_x
+                lbra    ak_mv
+ak_p2           cmpa    #'1
+                blo     ak_r
                 cmpa    #'9
-                bhi     ak_x
+                bhi     ak_r
                 suba    #'1             ; (0.551: page n = row 2n-2)
                 lsla
                 lbra    anp_go
+ak_r            rts

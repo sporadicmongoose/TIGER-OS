@@ -511,7 +511,7 @@ k_ReadFile      pshs    u
                 ; Convert r1 (GEOS track/sector) to 16-bit LSN
                 lda     <r1L
                 ldb     <r1H
-                lbsr    f_geos_to_lsn
+                bsr     f_geos_to_lsn
                 std     rf_cur_lsn
 
                 ; Check if r1 is an FD LSN (e.g. matches f_cur_fd)
@@ -786,7 +786,7 @@ sf_total_blks   fdb     0
 ; k_SetGDirEntry (1-331): Writes dirEntryBuf to disk.
 ;----------------------------------------------------------------------
 k_SetGDirEntry  pshs    u
-                lbsr    k_GetFreeDirBlk
+                bsr     k_GetFreeDirBlk
                 bcs     sgde_err
                 ; r5 points to directory entry slot in diskBlkBuf
                 ldx     <r5
@@ -1107,7 +1107,7 @@ rr_l            ldd     vr_n
                 pshs    u
                 lbsr    rbf_read_lsn
                 puls    u
-                lbcs    vr_x
+                bcs     vr_x
                 leau    256,u
                 ldd     vr_lsn
                 addd    #1
@@ -1118,7 +1118,7 @@ rr_p            ldd     vr_lsn          ; the last, part of a sector
                 pshs    u
                 lbsr    rbf_read_lsn
                 puls    u
-                lbcs    vr_x
+                bcs     vr_x
                 ldx     #diskBlkBuf
                 ldb     vr_n+1
 rr_c            lda     ,x+
@@ -1817,7 +1817,7 @@ gds_rbf         ldd     rbf_dir         ; the current directory
                 lda     #5              ; (0.620) the next segment's place
                 sta     gde_seg
                 clr     gde_ry
-                lbsr    gde_fill
+                bsr     gde_fill
                 bcs     gds_e
                 lda     curDrive
                 sta     gde_drv
@@ -1832,7 +1832,7 @@ gds_lp          lda     gds_c
                 blo     gds_1
                 tst     gde_more
                 beq     gds_ok
-                lbsr    gde_fill
+                bsr     gde_fill
                 bcs     gds_e
                 bra     gds_lp
 gds_1           inc     gde_i
@@ -1959,7 +1959,7 @@ gnd_has         inc     gde_i
                 lbsr    rbf_read_lsn
                 bcs     gnd_lp
                 tst     rbf_scratch+RBF_FD_ATT ; a directory: a FOLDER
-                lbmi    gnd_fold
+                bmi     gnd_fold
                 ldd     rbf_scratch+RBF_FD_SEG+1 ; block 0: the GEOS entry
                 std     gde_b0
                 ldx     #diskBlkBuf

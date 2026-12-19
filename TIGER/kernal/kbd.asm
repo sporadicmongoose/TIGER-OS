@@ -291,7 +291,7 @@ ke_sc1          ldb     a,y
                 beq     ke_x
                 orb     #$80
                 cmpb    #$80+KEY_ESC    ; SHIFT+CLEAR+BREAK (0.729): the
-                lbeq    ke_tmk          ;   Task Manager, the deskTop, a restart
+                beq     ke_tmk          ;   Task Manager, the deskTop, a restart
                 cmpb    #$80+KEY_STOP   ; CLEAR+BREAK in a full-screen mode:
                 bne     ke_q            ;   back to GEOS (
                 tst     vidFull         ;   2026-11-02), whatever the

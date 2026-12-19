@@ -355,7 +355,7 @@ dpm_x           rts
 ; GotoFirstMenu: close every submenu
 k_GotoFirstMenu tst     menuNumber
                 beq     gfm_x
-                lbsr    k_DoPreviousMenu
+                bsr     k_DoPreviousMenu
                 bra     k_GotoFirstMenu
 gfm_x           rts
 
@@ -605,14 +605,17 @@ mn_key          tst     mn_kbd          ; (0.713) the work is the Text Box
                 bne     mnk_m           ;   module's (apps/textin.asm, the
                 cmpa    #KEY_CLEAR      ;   GUI Toolset's record 4): loaded
                 beq     mnk_1           ;   only when CLEAR (or CLEAR+0)
-                cmpa    #KEY_F10        ;   takes the menus
+                cmpa    #KEY_F10        ;   takes the menus; (2026-12-15)
+                beq     mnk_1           ;   CLEAR+1 (KEY_F1) too: GEOS had
+                cmpa    #KEY_F1         ;   no key of its own for the menus
                 bne     mk_no
 mnk_1           ldb     <mouseOn
                 bitb    #SET_MENUON
                 beq     mk_no
-mnk_m           leas    -2,s            ; (as if from a Toolkit entry)
+mnk_m           ldb     #1              ; (the Text Box module's routine 1)
+; tb_call: B = a routine of the Text Box module (apps/textin.asm)
+tb_call         leas    -2,s            ; (as if from a Toolkit entry)
                 pshs    d,x,y,u
-                ldb     #1              ; (the Text Box module's routine 1)
                 ldx     #gs_desc
                 lbra    tkg_d
 mk_no           andcc   #~CC_C

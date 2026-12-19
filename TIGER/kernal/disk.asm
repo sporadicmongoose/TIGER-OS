@@ -288,7 +288,7 @@ rrl_1           pshs    d
                 pshs    d
                 stx     <r4
                 ldd     4,s             ; LSN
-                lbsr    lsn_to_dphys
+                bsr     lsn_to_dphys
                 sta     <r1L
                 stb     <r1H
                 clr     dk_wr
@@ -310,7 +310,7 @@ rwl_1           pshs    d
                 pshs    d
                 stx     <r4
                 ldd     4,s             ; LSN
-                lbsr    lsn_to_dphys
+                bsr     lsn_to_dphys
                 sta     <r1L
                 stb     <r1H
                 lda     #1
@@ -332,7 +332,7 @@ rwl_err         puls    d
 ;----------------------------------------------------------------------
 k_ReadBlock     ldd     <r1
                 pshs    d
-                lbsr    geos_to_phys
+                bsr     geos_to_phys
                 bcs     krb_err
                 clr     dk_wr
                 lbsr    dk_rw
@@ -351,7 +351,7 @@ krb_err         puls    d
 ;----------------------------------------------------------------------
 k_GetBlock      lbsr    k_EnterTurbo
                 bcs     dkgb_x
-                lbra    k_ReadBlock
+                bra     k_ReadBlock
 dkgb_x          rts
 
 ;----------------------------------------------------------------------

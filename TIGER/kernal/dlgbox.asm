@@ -265,8 +265,8 @@ db_next         stx     db_ptr
 db_end          ldx     #db_itab
                 stx     <r0
                 jsr     DoIcons
-                bsr     db_labels       ; the system buttons' words
-                bsr     db_focus        ; (0.713) and the focus
+                lbsr    db_labels       ; the system buttons' words
+                lbsr    db_focus        ; (0.713) and the focus
                 lbsr    db_union
                 lbsr    ov_set
                 ldd     keyVector       ; no text field: the keys (below)
@@ -276,8 +276,12 @@ db_end          ldx     #db_itab
 dbe_x           jmp     MainLoop
 
 ; (0.713, the CUA rules) the focus (TigerDraw's script: a dotted outline
-; round it) on the button ENTER presses (the first OK or Open), if any
-db_focus        clrb
+; round it) on the button ENTER presses (the first OK or Open), if any;
+; db_fi (2026-12-19) its number + 1, 0 none: the arrow keys move it (the
+; Text Box module's routine 2, apps/textin.asm)
+db_fi           fcb     0
+db_focus        clr     db_fi
+                clrb
 dbf_l           cmpb    db_itab
                 bhs     dbf_x
                 ldx     #db_cmds
@@ -287,7 +291,8 @@ dbf_l           cmpb    db_itab
                 beq     dbf_f
                 cmpa    #OPEN
                 bne     dbf_l
-dbf_f           lda     #8              ; (B = its number + 1)
+dbf_f           stb     db_fi
+                lda     #8              ; (B = its number + 1)
                 mul
                 ldu     #db_itab+4-8
                 leau    d,u
@@ -365,7 +370,13 @@ db_key          ldb     #3*2            ; the file selector's keys first
                 bcs     dbk_x
                 lda     keyData
                 anda    #$7F            ; (with CLEAR too)
-                ldx     #dbk_tab
+                ldb     #2              ; (2026-12-19) the arrows and TAB
+                lbsr    tb_call         ;   move the focus, ENTER presses
+                bcc     dbk_t           ;   the button it is on, as in
+                tsta                    ;   Windows and KDE: the Text Box
+                beq     dbk_x           ;   module's routine 2 (carry and
+                lbra    db_ret          ;   A = the button's answer)
+dbk_t           ldx     #dbk_tab
 dbk_l           ldb     ,x+
                 beq     dbk_x
                 cmpa    -1,x
