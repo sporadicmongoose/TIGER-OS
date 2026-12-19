@@ -1,8 +1,8 @@
 # What's new in TIGER: 0.720 to now
 
-As of 15 December 2026
+As of 19 December 2026
 
-TIGER went from 0.720 to 0.750 between 12 and 15 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, support for the virtual hard disks that emulators provide, devices shown by name instead of drive letters, a 360K disk pair, errors explained in plain words, a RAM disk on the CoCoPSG, disk partitions, and an open-source licence that lets anyone choose the licence for their own programs. Several fixes also make the deskTop's windows and the Trash work properly on a 64K Color Computer 2.
+TIGER went from 0.720 to 0.757 between 12 and 19 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, support for the virtual hard disks that emulators provide, devices shown by name instead of drive letters, a 360K disk pair, errors explained in plain words, a RAM disk on the CoCoPSG, disk partitions, keyboard control of menus, dialog boxes and windows, printing, a redesigned Settings window, and an open-source licence that lets anyone choose the licence for their own programs. Several fixes also make the deskTop's windows and the Trash work properly on a 64K Color Computer 2.
 
 ## Highlights
 
@@ -16,12 +16,58 @@ TIGER went from 0.720 to 0.750 between 12 and 15 December 2026. The biggest chan
 - **A 360K disk pair** for smaller floppy systems and CoCo SDC devices.
 - **Fixes you will notice:** windows on a 64K Color Computer 2 have their frame, title bar and clock again; the Trash opens again; a program started from drive B returns to drive B; a Color Computer 3 starts from an IDE hard drive again; and more floppy controllers are recognised.
 - **A tidier look.** Title bars have a defined text area and stripes, and the interface stays black and white on a Color Computer 2, with orange stripes possible on NTSC screens.
-- **Partitions.** A disk can now be divided into partitions, each with its own type and name, and a new Partitions tool in Disk Utilities shows how a disk is divided. Creating, deleting and resizing partitions follows in later versions.
-- **Folder windows work on a 64K machine.** A drive's window no longer opens empty with "0 files" on a 64K Color Computer 2 that has a hard-disk or RAM0 driver loaded.
+
+* **Partitions.** A disk can now be divided into partitions, each with its own type and name, and a new Partitions tool in Disk Utilities shows how a disk is divided. Creating, deleting and resizing partitions follows in later versions.
+* **Folder windows work on a 64K machine.** A drive's window no longer opens empty with "0 files" on a 64K Color Computer 2 that has a hard-disk or RAM0 driver loaded.
+* **Keyboard control.** Every dialog box, the menus and the deskTop’s windows can now be used without the mouse: arrows move, ENTER chooses, BREAK leaves.
+* **Printing.** Settings has a Printer panel, and programs can print text and graphics through TIGER without knowing which printer is attached.
+* **A new Settings window.** One window lists the categories at the left; choose one to open its panel.
+* **Task Manager in the menu.** It is in the geos menu as well as on SHIFT+CLEAR+BREAK.
+* **Partitions can be changed.** The Partitions tool can now create, delete, rename and retype partitions.
 
 ## Version by version
 
-Newest first. Dates are 12 to 15 December 2026. The Kernal numbers are in brackets where they changed.
+Newest first. Dates are 12 to 19 December 2026. The Kernal and TigerWRITE numbers are in brackets where they changed.
+
+### 0.757 (19 December)
+
+- **Printing.** *Settings > Printer*, or a click on the Printer on the desk, sets the printer on the serial port: None, Text only, or Epson ESC/P and compatibles; its speed (600 to 9600 baud); its busy line (wait or none); and its line ends (CR or CR+LF). When you choose OK with a printer set, TIGER offers a test page. The “None” printer takes everything and sends nothing, so programs can be tried without a printer.
+- **A redesigned Settings window.** One window lists the categories at the left (Display, Keyboard, Joystick, Sound, Printer, Clock, Drives, Memory, Multi-Pak if present, and System Info), with the chosen one’s name and a short summary at the right. UP and DOWN choose, ENTER (or a second click) opens, BREAK closes. The panels still open in their own windows for now.
+- **Task Manager in the geos menu.** Before, only SHIFT+CLEAR+BREAK opened it. Its Devices page now lists the printer (SP0:).
+- **For programmers:** six new I/O Library calls print text and graphics: PR\_OPEN, PR\_TEXT, PR\_GFX, PR\_PAGE, PR\_CLOSE and PR\_DIMS (Kernal 0.2.18).
+
+### 0.756 (19 December)
+
+- **Partitions can be changed.** The Partitions tool has a row of buttons: New, Delete, Name, Type, Undo, Apply and Close (keys N, D, R, T, U, A). New, on free space, asks for a name, then a size in K, with all the free space offered. Type steps through TIGER, NitrOS-9, RS-DOS and Swap.
+- Nothing is written until you choose Apply. Undo takes back the last four changes. Apply writes the table, gives each new TIGER or NitrOS-9 partition an empty volume and each new swap partition its header, then asks you to restart to use them.
+- A partition that a drive is using cannot be deleted or retyped. It can still be renamed.
+- In dialog boxes, the arrow keys now reach a program’s own icons too, and ENTER runs the one with the focus. Disk Utilities can be used from the keyboard: disk > utilities, the arrows, ENTER.
+- Fixed: reading the partition table could leave it in the disk cache in place of the volume’s first sector.
+
+### 0.755 (19 December, Kernal 0.2.18)
+
+- **Dialog boxes.** RIGHT, DOWN or TAB move the dotted focus to the next button, and LEFT or UP to the one before, going round at the ends. ENTER presses the button that has the focus. A box with no default button, such as Yes or No, starts with none: the first arrow key puts the focus on the first or last button. ENTER with nothing focused works as before.
+- **Menus.** CLEAR+1 also opens the menu bar, as CLEAR and CLEAR+0 already did. The arrows move, ENTER chooses and BREAK leaves.
+- **The deskTop.** With a window open, the arrows move the selection (LEFT and RIGHT one file, UP and DOWN one row, the view scrolling a row at a time) and ENTER opens the selected file or folder. With no window open, ENTER opens the selected disk. UP with nothing selected still goes to the folder above. LEFT and RIGHT no longer turn pages; the keys 1 to 9 still do.
+
+### 0.754 (19 December)
+
+- The TIGER Info box now spells out TIGER’s full name in four lines: “TRS-80 Interactive Graphical”, “Environment and Research”, “Operating System” and “GEOS 2.0 API Compatible System”.
+
+### 0.753 (15 December)
+
+- **Mouse mode for the pointer.** In *Settings > Joystick*, the Port choice gains “Right mouse” and “Left mouse”. In mouse mode the stick’s position is the pointer’s position, instead of “push to move”. It is meant for devices that report a position, such as Tandy’s Color Mouse. Each axis is read at full joystick precision every 60th of a second, so the pointer moves in steps of 4 pixels across and 3 lines down, and every corner of the screen can be reached. The choice takes effect from the next start-up.
+- **Start-up works when TIGER is launched from a floppy to a hard drive.** The Start-up module was in System/Drivers, which the Kernal searched before the hard drive’s search path was ready, so it was skipped silently: no theme, no pointer reader and no device names. It now lives in System. This affects every launch disk (IDE, virtual hard disk, CoCo SDC, DriveWire and others).
+
+### 0.752 (15 December)
+
+- Fixed: text in the outline and italic styles was not spaced correctly and could crash.
+- Fixed: a crash during start-up from a hard disk on a 64K machine when memory was short. File Tools is now kept for as long as one of its routines runs.
+- A virtual hard disk launch disk now reaches the deskTop on emulated systems where it stopped before.
+
+### 0.751 (15 December, Kernal 0.2.16)
+
+- Floppy controllers that show no index pulses, as some emulated controllers do, were taken for an empty drive. TIGER could not read its system disk, and the start-up box appeared with no text at all. The floppy driver now asks the controller for a track ID when it sees no pulse, and a disk is present if the controller answers within half a second. On real hardware with no disk nothing answers and nothing changes.
 
 ### 0.750 (15 December)
 
@@ -52,7 +98,7 @@ Newest first. Dates are 12 to 15 December 2026. The Kernal numbers are in bracke
 
 ### 0.745 (14 December)
 
-- **Errors are explained.** A failed disk or file action now shows a message in plain words, then what it concerns, then the error's number and name. For example: "The drive does not answer, or there is no disk in it. FD1: Error 13 (DEV_NOT_FOUND)". The deskTop uses it when a program cannot be loaded.
+- **Errors are explained.** A failed disk or file action now shows a message in plain words, then what it concerns, then the error's number and name. For example: "The drive does not answer, or there is no disk in it. FD1: Error 13 (DEV\_NOT\_FOUND)". The deskTop uses it when a program cannot be loaded.
 - If TIGER cannot load its message text (memory full, or a recovery disk), it shows the number alone.
 - **Two new calls for programmers,** ErrorBox and ErrorText, show an error or return its message as a line of text. Every error code and message is listed in the manual's Appendix B.
 
