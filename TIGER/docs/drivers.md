@@ -48,7 +48,7 @@ pointer speed), so the panel code is one routine for every driver.
 ## 3. The video driver (decided with 2026-11-02)
 
 **CoCo 2 driver (built, apps/video.asm, file "Video"):**
-- **GUI modes (256 x 192, PMODE 4):** "Black and white", "Green" (the VDG's other colour set, CSS 0: black and
+- **GUI modes (256 x 192, the VDG's RG6):** "Black and white", "Green" (the VDG's other colour set, CSS 0: black and
   green, as DeskMate's green screen) or "Color mode" (artifact colour: black, white, orange,
   blue). The phase is not a setting with a "normal" value (2026-11-02: it changes at every power-up and
   reset): in color mode the Display panel shows a box in pattern $55 and asks "This box looks: Blue / Red", and
@@ -60,7 +60,7 @@ pointer speed), so the panel code is one routine for every driver.
   2026-11-02: choosing Red changed nothing, as nothing on screen used phase colour). In color mode the deskTop's
   desk is solid blue (pattern 10); it redraws itself whenever the mode or the phase changes (dt_vseen).
   DeskMate (the screenshots) offers color, green, inverse and color-swapped; inverse: later.
-- **Full-screen modes (PMODE 0-3):** for games and the like only, never under the GUI: the program asks for one,
+- **Full-screen modes (the VDG's RG2, CG3, RG3 and CG6):** for games and the like only, never under the GUI: the program asks for one,
   the driver switches the VDG and SAM, and nothing of GEOS shows (no menus, no dialogs, no pointer) except a way out
   back to GEOS. All fit the 6K screen buffer; the GUI screen is kept in the back screen and copied back on the way
   out.
@@ -81,6 +81,14 @@ the program's exit (or EnterDeskTop).
 
 **CoCo 3 driver (later):** the same calls; GUI modes at 200 lines and more, CoCo 2 programs letterboxed in
 256 x 200 x 4 with their phase, and the GIME's own modes as full-screen modes.
+
+**Two modules (2026-12-20):** "Video" (drivers/video.asm) is what every machine loads: the settings, the mode
+list, the VDG modes 0-4 (RG2, CG3, RG3, CG6, RG6), VidGUI and VidPhase, about 4 pages. The Color Computer 3's GIME screens are in
+"GIME Video" (drivers/video3.asm): Video loads it when a GIME screen is asked for (a GIME mode, or mode 4 on a
+Color Computer 3) and lets it go when the GUI comes back (VidGUI, or a VidFull that could not show the mode). While
+it is loaded, Video's VidPalette and Dv* exports go to it; otherwise they return carry set. One descriptor and the
+same export numbers for the Display manager either way. Both files are on every disk but the 156K test disk,
+which has Video alone. A Color Computer 2 or MOOH never loads GIME Video.
 
 ## 4. The input driver
 

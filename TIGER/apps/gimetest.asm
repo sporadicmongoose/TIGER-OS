@@ -7,7 +7,7 @@
 ; Display manager will use them: colour bars across the screen (as many as
 ; the mode has colours), a frame of colour 1 round the edge, and a small
 ; one-bit picture (format 1) in the middle. Then two screens flipped
-; (DvFlip), and mode 4 (PMODE 4 on the GIME): bands of the four artifact
+; (DvFlip), and mode 4 (the VDG's RG6 on the GIME): bands of the four artifact
 ; pairs 00, 01, 10, 11 (black, blue, orange, white) and a one-bit picture
 ; with artifact colour. A key goes on at once; CLEAR+BREAK ends it.
 ;
