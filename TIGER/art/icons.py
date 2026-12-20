@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """The deskTop's own icons, 24x21 (GEOS's icon size), at full resolution:
 one-pixel strokes and real detail (2026-11-01), for the black-and-white
-PMODE 4 screen, TIGER's default. Applications sit in a frame with a drop
+RG6 screen (256 x 192), TIGER's default. Applications sit in a frame with a drop
 shadow, documents are a page with a folded corner (Apple II GEOS's way).
 Own drawings. The earlier two-pixel set is kept in art/icons_2px.py for the
 artifact-colour experiment.

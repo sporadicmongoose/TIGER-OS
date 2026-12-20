@@ -4,7 +4,7 @@
 """photowall.py PICTURE OUTDIR NAME [crop-top] - a photograph or drawing made into
 two TIGER wallpapers (2026-11-17):
 
-  NAME-color.scr  PMODE 4 artifact colour: 128 x 192 pixel pairs, each black,
+  NAME-color.scr  RG6 artifact colour: 128 x 192 pixel pairs, each black,
                   white, blue or orange, by error diffusion (Floyd-Steinberg),
                   the picture's colours first made stronger (the four colours are
                   far apart: weak greens and yellows would come out grey);

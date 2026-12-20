@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """logo.py - TIGER's logo, a tiger head: 16-colour master (CoCo 3), then
 4-colour (CoCo 2 artifact colours / CoCo 3 4-colour modes) and black and
-white (PMODE 4), all 32x32. Draws a review sheet at 4:3-correct proportions.
+white (RG6), all 32x32. Draws a review sheet at 4:3-correct proportions.
 
 Usage: logo.py OUT.png
 """
@@ -131,7 +131,7 @@ def to4_coco2_auto(grid):
 
 
 def to2(grid, fur):
-    """Black and white (PMODE 4): stripes and outlines black; orange fur
+    """Black and white (RG6): stripes and outlines black; orange fur
     either white (line art) or a 50% dither."""
     out = []
     for y, row in enumerate(grid):

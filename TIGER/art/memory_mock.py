@@ -5,7 +5,7 @@
 (2026-11-18): three tabs (This computer, Swap files, Windows) and the Details
 box, in today's TIGER look (the title bar, the slanted tabs, the buttons as
 System Info and the Clock have them), the window within the 3K save-under
-(224 x 106). Each a PMODE 4 screen, previewed in artifact colour and in black
+(224 x 106). Each an RG6 screen, previewed in artifact colour and in black
 and white (games_mock.py's previews). Not shipped: the design to build from.
 """
 import os, sys

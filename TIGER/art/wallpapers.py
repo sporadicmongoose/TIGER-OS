@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """wallpapers.py OUTDIR - TIGER's four desk wallpapers (2026-11-15).
-TIGER's own art, drawn here; nothing copied. Each is a raw PMODE 4 screen:
+TIGER's own art, drawn here; nothing copied. Each is a raw RG6 screen:
 256 x 192, 32 bytes a row, 6144 bytes, bit 7 the leftmost pixel. The colour
 ones use artifact colour as the Kernal's phase 0 has it (pattern 34, $AA:
 red; pattern 10, $55: blue): a pixel pair 10 red, 01 blue, 00 black, 11
