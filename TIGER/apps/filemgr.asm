@@ -128,7 +128,7 @@ s_dti2          fcc     "TIGER "        ; (fits the box: the computer is
                 fcc     ", Kernal "
                 VER_KERNAL
                 fcb     0
-s_dti3          fcn     "GEOS-compatible"
+s_dti3          fcn     "GEOS-inspired"
 
 ; (0.659) nothing: the deskTop calls it first at entry, so the File
 ; Manager's pages follow the deskTop's and the pool's free pages stay in one

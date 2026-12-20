@@ -74,7 +74,7 @@ hw_init                                 ; (drive motors: the disk driver's
                 sta     SAM_F6C
                 lda     PIA1_DB
                 anda    #$07
-                ora     #VDG_PMODE4|VDG_CSS
+                ora     #VDG_RG6|VDG_CSS
                 sta     PIA1_DB
                 rts
 

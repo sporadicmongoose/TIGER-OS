@@ -201,7 +201,7 @@ rt_next         inca
                 sta     SAM_F6C
                 lda     PIA1_DB
                 anda    #$07            ; keep sound and serial bits
-                ora     #VDG_PMODE4|VDG_CSS
+                ora     #VDG_RG6|VDG_CSS
                 sta     PIA1_DB
 
                 ; clear to white (CSS=1: 1 = buff/white, 0 = black)

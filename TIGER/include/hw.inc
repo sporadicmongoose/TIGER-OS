@@ -27,7 +27,7 @@ VDG_GM2         equ     %01000000
 VDG_GM1         equ     %00100000
 VDG_GM0         equ     %00010000
 VDG_CSS         equ     %00001000       ; colour set select
-VDG_PMODE4      equ     VDG_AG|VDG_GM2|VDG_GM1|VDG_GM0  ; 256x192, 2 colours
+VDG_RG6      equ     VDG_AG|VDG_GM2|VDG_GM1|VDG_GM0  ; 256x192, 2 colours
 VDG_MASK        equ     %11111000
 
         ifdef   DRAGON

@@ -496,7 +496,7 @@ v_gui           tst     vidFull
 vg_pm           clr     vidFull
                 lda     PIA1_DB
                 anda    #$07
-                ora     #VDG_PMODE4|VDG_CSS
+                ora     #VDG_RG6|VDG_CSS
                 ldb     vidCfg
                 beq     vg_c
                 anda    #~VDG_CSS

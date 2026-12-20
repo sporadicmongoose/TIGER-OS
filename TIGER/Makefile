@@ -283,6 +283,8 @@ DSK156 := $(subst --util "GIME Video=$(BUILD)/video3.mod",,$(DSK156))
 # (2026-12-20) TigerDraw out of the Kernal into its own module: Notepad off
 # the 156K test disk to make room
 DSK156 := $(subst --da Notepad=$(BUILD)/notepad.mod,,$(DSK156))
+# (2026-12-20) TigerDraw's vector commands: the Sound panel off again
+DSK156 := $(subst --panel "Sound=$(BUILD)/sndset.mod",,$(DSK156))
 PRODFILES := --da Tora=$(BUILD)/tora.da --da Music=$(BUILD)/music.mod \
 	--da "Say & Play=$(BUILD)/sayplay.mod" --util "Sprites=$(BUILD)/sprites.mod" \
 	--util "Sound Library=$(BUILD)/soundlib.mod" --util "Speech=$(BUILD)/speech.mod" --file USER:BACH.SNG=songs/BACH.SNG

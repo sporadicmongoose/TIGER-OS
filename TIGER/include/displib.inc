@@ -34,7 +34,7 @@
 ;   the mode's own packing (1, 2 or 4 bits a dot, bytes as the screen holds
 ;   them; DM_FILL and DM_SCROLL in whole bytes); CLEAR+BREAK always comes
 ;   back to the GUI.
-;   DM_FULL    A = the mode (0-3 PMODE, B = the colour set; $10-$24 a GIME
+;   DM_FULL    A = the mode (0-3: the VDG's RG2, CG3, RG3, CG6; B = the colour set; $10-$24 a GIME
 ;              mode, B = the lines: 0 192, 1 200, 2 225) -> X = its record
 ;              (DMR_*, no addresses). Carry set: not on this machine (X =
 ;              the error). (+$80 in B, two screens to flip: not yet.)
