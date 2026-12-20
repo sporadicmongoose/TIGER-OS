@@ -15,6 +15,14 @@
 ; and with 4 drives the double-sided kinds are dimmed. Neither can be
 ; chosen by accident.
 ;
+;
+; (2026-12-20) The drives are a list (the UI Library's list box): the
+; floppies first, four at most, then every drive of another kind by its
+; device's name, and "Add a drive..." while there is room for one; more
+; than show scroll. The chosen one's settings are under the list: a
+; floppy's tracks, sides and size, another kind's Change kind and Remove.
+; The arrow keys choose the drive above or below.
+;
 ; OK: the Kernal takes the setup and it is saved in "TIGER Prefs" (read
 ; at start-up). Cancel, the close box or BREAK: nothing changes.
 ;----------------------------------------------------------------------
@@ -30,11 +38,20 @@
 
 WX0             equ     24              ; the window (0.550: within the save-
 WX1             equ     231             ;   under area, 3K: 27 byte columns
-WY0             equ     40              ;   x 112 rows; the note on double-
-WY1             equ     150             ;   sided drives gone: "4" dims)
+WY0             equ     40              ;   x 112 rows)
+WY1             equ     150
 CY              equ     WY0+15          ; the count buttons' top
-RY0             equ     WY0+36          ; the first drive's row
-RH              equ     13              ; row pitch
+LX              equ     WX0+6           ; (2026-12-20: the drives as a list)
+LY              equ     WY0+30          ;   the list box: every drive, the
+LROWS           equ     3               ;   floppies first, then the others,
+LRH             equ     12              ;   scrolled when there are more
+ESZ             equ     32              ;   than show; an entry's text
+LMAX            equ     5               ;   (4 drives and "Add a drive...")
+SY              equ     LY+LROWS*LRH+4  ; the chosen drive's settings
+KX0             equ     74              ; another kind's: Change kind,
+KX1             equ     144             ;   Remove
+RX0             equ     150
+RX1             equ     200
 BY              equ     WY1-20          ; OK / Cancel top
 
                 org     0
@@ -72,8 +89,11 @@ ds_cp           cmpb    numDrives
                 sta     b,y
                 inc     c_n,pcr
                 bra     ds_n
-ds_o            leay    o_t,pcr
-                ldb     o_n,pcr
+ds_o            ldb     o_n,pcr
+                leay    o_t,pcr
+                sta     b,y
+                leay    o_s,pcr         ; (2026-12-20) its place now: its
+                lda     ,s              ;   device's name in the list
                 sta     b,y
                 inc     o_n,pcr
                 tst     o_l,pcr         ; (the first one's letter)
@@ -85,8 +105,11 @@ ds_n            puls    b
                 incb
                 cmpb    #4
                 blo     ds_cp
-ds_d            lbsr    w_draw
-                lbsr    d_dyn
+ds_d            lda     #$FF            ; none chosen
+                sta     d_sel,pcr
+                lbsr    w_draw
+                lbsr    d_cnt
+                lbsr    s_draw
                 leax    d_click,pcr
                 stx     otherPressVec
                 leax    d_key,pcr
@@ -110,34 +133,25 @@ w_draw          lda     #WY0            ; the window (0.536: the UI Library)
                 leax    s_count,pcr
                 lda     #CY+8
                 lbsr    text
-                ldy     #74             ; the columns' heads
-                leax    s_htrk,pcr
-                lda     #RY0-4
-                lbsr    text
-                ldy     #136
-                leax    s_hsid,pcr
-                lda     #RY0-4
-                lbsr    text
-                ldy     #181
-                leax    s_hsiz,pcr
-                lda     #RY0-4
-                lbsr    text
-                clr     d_i,pcr
-wd_l            lda     d_i,pcr         ; (0.740: each drive by its device's
-                leax    s_drv,pcr       ;   name, "FD0:", as Start-up made
-                lbsr    sn_put          ;   the table)
-                lda     d_i,pcr
-                ldb     #RH
-                mul
-                addb    #RY0+8
-                tfr     b,a
-                ldy     #WX0+6
-                leax    s_drv,pcr
-                lbsr    text
-                inc     d_i,pcr
-                lda     d_i,pcr
-                cmpa    #4
-                blo     wd_l
+                ldd     #LX             ; the list (2026-12-20: the UI
+                std     ui_lst+UL_X,pcr ;   Library's list box, as the File
+                lda     #LY             ;   Selector's)
+                sta     ui_lst+UL_Y,pcr
+                ldd     #(WX1-WX0-12)*256+LROWS
+                std     ui_lst+UL_W,pcr
+                lda     #LRH
+                sta     ui_lst+UL_RH,pcr
+                leax    l_tab,pcr
+                stx     ui_lst+UL_TAB,pcr
+                lda     #ESZ
+                sta     ui_lst+UL_ESZ,pcr
+                clr     ui_lst+UL_FLG,pcr
+                clr     ui_lst+UL_TOP,pcr
+                lda     #$FF
+                sta     ui_lst+UL_SEL,pcr
+                lbsr    l_build
+                sta     ui_lst+UL_CNT,pcr
+                UIL     UI_LIST
                 lda     #BY             ; Cancel, OK: placed by the UI
                 leax    s_cancel,pcr    ;   (0.536: the UI Library)
                 leay    s_ok,pcr
@@ -150,8 +164,13 @@ text            sty     <r11
                 stx     <r0
                 jmp     PutString
 
-; the part that changes: the count buttons and every drive's row
-d_dyn           clra                    ; clear it
+; what changes: the count buttons, the list, the chosen drive's settings
+d_dyn           bsr     d_cnt
+                lbsr    d_lst
+                lbra    s_draw
+
+; the count buttons: 1 2 3 4
+d_cnt           clra                    ; clear them
                 jsr     SetPattern
                 lda     #CY
                 sta     <r2L
@@ -162,16 +181,7 @@ d_dyn           clra                    ; clear it
                 ldd     #WX1-2
                 std     <r4
                 jsr     Rectangle
-                lda     #RY0
-                sta     <r2L
-                lda     #RY0+4*RH-1
-                sta     <r2H
-                ldd     #72
-                std     <r3
-                ldd     #WX1-2
-                std     <r4
-                jsr     Rectangle
-                lda     #CY             ; 1 2 3 4
+                lda     #CY
                 sta     b_y0,pcr
                 clr     d_i,pcr
 dd_c            lda     d_i,pcr
@@ -205,25 +215,228 @@ dd_c2           lbsr    btn
                 lda     d_i,pcr
                 cmpa    #4
                 blo     dd_c
-                clr     d_i,pcr         ; the rows
-dd_r            lda     d_i,pcr
-                ldb     #RH
-                mul
-                addb    #RY0
-                stb     b_y0,pcr
-                lda     d_i,pcr
+                rts
+
+; the list's entries again, its rows redrawn (the chosen one kept if it is
+; still there, the first row showing limited)
+d_lst           lbsr    l_build
+                sta     ui_lst+UL_CNT,pcr
+                ldb     c_n,pcr         ; (a drive: not "Add a drive...")
+                addb    o_n,pcr
+                pshs    b
+                ldb     d_sel,pcr
+                cmpb    ,s+
+                blo     dl_1
+                ldb     #$FF
+                stb     d_sel,pcr
+dl_1            stb     ui_lst+UL_SEL,pcr
+                suba    #LROWS
+                bcc     dl_2
+                clra
+dl_2            cmpa    ui_lst+UL_TOP,pcr
+                bhs     dl_3
+                sta     ui_lst+UL_TOP,pcr
+dl_3            UIL     UI_LROWS
+                rts
+
+; the entries into l_tab: "FD0:  35 tracks, SS, 5.25 in.", then the
+; others, "HD0:  Hard drive (IDE)", then "Add a drive..." if there is room
+; for one; A = how many
+l_build         leau    l_tab,pcr
+                clr     d_i,pcr
+lb_f            lda     d_i,pcr
                 cmpa    c_n,pcr
-                blo     dd_r1
-                suba    c_n,pcr         ; another kind's drive: what it is
+                bhs     lb_o
+                tfr     u,x
+                lbsr    f_ent
+                leau    ESZ,u
+                inc     d_i,pcr
+                bra     lb_f
+lb_o            clr     d_i,pcr
+lb_ol           lda     d_i,pcr
                 cmpa    o_n,pcr
-                bhs     dd_rx
-                leax    o_t,pcr
-                lda     a,x
-                lbsr    or_text
-                bra     dd_rn
-dd_rx           lbsr    nr_text         ; not there
-                bra     dd_rn
-dd_r1           clr     d_j,pcr         ; its 7 buttons (b_tab)
+                bhs     lb_a
+                tfr     u,x
+                lbsr    o_ent
+                leau    ESZ,u
+                inc     d_i,pcr
+                bra     lb_ol
+lb_a            lda     c_n,pcr
+                adda    o_n,pcr
+                lbsr    room
+                bne     lb_x
+                tfr     u,x
+                leay    s_add,pcr
+                lbsr    sn_cat
+                lda     c_n,pcr
+                adda    o_n,pcr
+                inca
+                rts
+lb_x            lda     c_n,pcr
+                adda    o_n,pcr
+                rts
+
+; Z set if another drive can be added (after A and B floppies, four in
+; all, as DOS letters them: cnt_ok)
+room            lda     c_n,pcr
+                cmpa    #2
+                blo     rm_n
+                adda    o_n,pcr
+                cmpa    #4
+                bhs     rm_n
+                clra                    ; Z set
+                rts
+rm_n            lda     #1              ; Z clear
+                rts
+
+; X = where, A = a floppy (0-3): its entry
+f_ent           pshs    a
+                ldd     #$4644          ; "FD"
+                std     ,x++
+                lda     ,s
+                adda    #'0
+                ldb     #':
+                std     ,x++
+                ldd     #$2020
+                std     ,x++
+                puls    a
+                leay    c_t,pcr
+                lda     a,y
+                pshs    a
+                anda    #DRV_TRACKS
+                leay    b_tab+4,pcr     ; (the buttons' labels: "35")
+                cmpa    #DRV_T35
+                beq     fe_t
+                leay    b_tab+13,pcr
+                cmpa    #DRV_T40
+                beq     fe_t
+                leay    b_tab+22,pcr
+fe_t            lbsr    sn_cat
+                leay    s_trk,pcr
+                lbsr    sn_cat
+                lda     ,s
+                leay    b_tab+31,pcr    ; "SS", "DS"
+                bita    #DRV_DS
+                beq     fe_s
+                leay    b_tab+40,pcr
+fe_s            lbsr    sn_cat
+                leay    s_comma,pcr
+                lbsr    sn_cat
+                puls    a
+                leay    b_tab+49,pcr    ; "5.25", "3.5"
+                bita    #DRV_35IN
+                beq     fe_z
+                leay    b_tab+58,pcr
+fe_z            lbsr    sn_cat
+                leay    s_inch,pcr
+                lbra    sn_cat
+
+; X = where, A = another kind's drive (0-3 of o_t): its entry, by its
+; device's name (a drive added here has none yet: "-")
+o_ent           pshs    a
+                leay    o_s,pcr
+                lda     a,y
+                bmi     oe_new
+                lbsr    sn_put
+                bra     oe_k
+oe_new          lda     #'-
+                sta     ,x+
+oe_k            ldd     #$2020
+                std     ,x++
+                clr     ,x
+                puls    a
+                leay    o_t,pcr
+                lda     a,y
+                lbsr    k_str
+                lbra    sn_cat
+
+; A = a drive's type -> Y = its kind's name
+k_str           anda    #DRV_KIND
+                leay    s_kdw,pcr
+                cmpa    #DRK_DW
+                beq     ks_x
+                leay    s_kbk,pcr
+                cmpa    #DRK_BK
+                beq     ks_x
+                leay    s_khd,pcr       ; (0.560) the hard drive image served
+                cmpa    #DRK_HD         ;   by DriveWire (FujiNet)
+                beq     ks_x
+                leay    s_ksdc,pcr      ; (0.616) an image on the CoCo SDC
+                cmpa    #DRK_SDC
+                beq     ks_x
+                leay    s_kmsd,pcr      ; (0.666) the MOOH's SD card
+                cmpa    #DRK_MSD
+                beq     ks_x
+                leay    s_kvhd,pcr      ; (0.738) an emulator's virtual disk
+                cmpa    #DRK_VHD
+                beq     ks_x
+                leay    s_kpsg,pcr      ; (0.746) RAM0, the CoCoPSG's RAM
+                cmpa    #DRK_PSG
+                beq     ks_x
+                leay    s_kauto,pcr     ; (2026-12-20) found at start-up
+                cmpa    #DRK_AUTO
+                beq     ks_x
+                leay    s_kide,pcr
+ks_x            rts
+
+; the chosen drive's settings, under the list: a floppy's tracks, sides
+; and size; another kind's Change kind and Remove; none chosen: a word
+s_draw          clra
+                jsr     SetPattern
+                lda     #SY
+                sta     <r2L
+                sta     b_y0,pcr
+                lda     #SY+11
+                sta     <r2H
+                ldd     #WX0+2
+                std     <r3
+                ldd     #WX1-2
+                std     <r4
+                jsr     Rectangle
+                lda     d_sel,pcr
+                bpl     sd_1
+                ldy     #LX
+                leax    s_pick,pcr
+                lda     #SY+8
+                lbra    text
+sd_1            ldb     #ESZ            ; its name: the entry's, to the colon
+                mul                     ;   ("-": a drive added here)
+                leax    l_tab,pcr
+                leax    d,x
+                leay    s_drv,pcr
+sd_n            lda     ,x+
+                sta     ,y+
+                cmpa    #':
+                beq     sd_e
+                cmpa    #$20
+                bne     sd_n
+                leay    -1,y
+sd_e            clr     ,y
+                ldy     #LX
+                leax    s_drv,pcr
+                lda     #SY+8
+                lbsr    text
+                lda     d_sel,pcr
+                cmpa    c_n,pcr
+                blo     sd_f
+                clr     b_sel,pcr       ; another kind's: its two buttons
+                clr     b_dim,pcr
+                ldd     #KX0
+                std     b_x0,pcr
+                ldd     #KX1
+                std     b_x1,pcr
+                leax    s_kind,pcr
+                stx     b_lbl,pcr
+                lbsr    btn
+                ldd     #RX0
+                std     b_x0,pcr
+                ldd     #RX1
+                std     b_x1,pcr
+                leax    s_rem,pcr
+                stx     b_lbl,pcr
+                lbra    btn
+sd_f            sta     d_i,pcr         ; a floppy: its 7 buttons (b_tab)
+                clr     d_j,pcr
 dd_t            lda     d_j,pcr
                 ldb     #9
                 mul
@@ -259,10 +472,6 @@ dd_t2           lbsr    btn
                 lda     d_j,pcr
                 cmpa    #7
                 blo     dd_t
-dd_rn           inc     d_i,pcr
-                lda     d_i,pcr
-                cmpa    #4
-                lblo    dd_r
                 rts
 
 ; A = a count of floppies: Z set if the other drives leave room for it
@@ -279,42 +488,6 @@ cok_y           clra                    ; Z set
                 puls    a,pc
 cok_n           lda     #1              ; Z clear
                 puls    a,pc
-
-; A = a drive's type: what it is, on row d_i
-or_text         anda    #DRV_KIND
-                leax    s_kdw,pcr
-                cmpa    #DRK_DW
-                beq     ort_t
-                leax    s_kbk,pcr
-                cmpa    #DRK_BK
-                beq     ort_t
-                leax    s_khd,pcr       ; (0.560) the hard drive image served
-                cmpa    #DRK_HD         ;   by DriveWire (FujiNet)
-                beq     ort_t
-                leax    s_ksdc,pcr      ; (0.616) an image on the CoCo SDC
-                cmpa    #DRK_SDC
-                beq     ort_t
-                leax    s_kmsd,pcr      ; (0.666) the MOOH's SD card
-                cmpa    #DRK_MSD
-                beq     ort_t
-                leax    s_kvhd,pcr      ; (0.738) an emulator's virtual disk
-                cmpa    #DRK_VHD
-                beq     ort_t
-                leax    s_kpsg,pcr      ; (0.746) RAM0, the CoCoPSG's RAM
-                cmpa    #DRK_PSG
-                beq     ort_t
-                leax    s_kide,pcr
-ort_t           lda     b_y0,pcr
-                adda    #8
-                ldy     #76
-                lbra    text
-
-; "not connected" on row d_i
-nr_text         lda     b_y0,pcr
-                adda    #8
-                ldy     #76
-                leax    s_none,pcr
-                lbra    text
 
 ; Z clear if any drive is double sided
 any_ds          leax    c_t,pcr
@@ -365,10 +538,32 @@ d_key           lda     keyData
                 lbeq    d_cancel
                 cmpa    #13             ; ENTER: OK
                 lbeq    d_ok
-                rts
+                cmpa    #KEY_UP         ; (2026-12-20) the arrows: the drive
+                beq     dk_up           ;   above or below in the list
+                cmpa    #KEY_DOWN
+                bne     dk_x
+                lda     d_sel,pcr       ; ($FF: to the first)
+                inca
+                ldb     c_n,pcr
+                addb    o_n,pcr
+                pshs    b
+                cmpa    ,s+
+                blo     dk_s
+dk_x            rts
+dk_up           lda     d_sel,pcr
+                bmi     dk_0
+                beq     dk_x
+                deca
+                bra     dk_s
+dk_0            clra
+                tst     ui_lst+UL_CNT,pcr
+                beq     dk_x
+dk_s            sta     d_sel,pcr
+                UIL     UI_LSEL
+                lbra    s_draw
 
-d_click         tst     <mouseData      ; presses only
-                bmi     dc_x
+d_click         tst     <mouseData      ; presses (a release: the list's
+                bmi     dc_rel          ;   thumb let go)
                 ldd     <mouseXPos
                 tsta
                 bne     dc_x
@@ -378,10 +573,10 @@ d_click         tst     <mouseData      ; presses only
                 UI      UI_INCLOSE      ; the close box: Cancel
                 lbcs    d_cancel
                 lda     d_my,pcr
-dc_c            cmpa    #CY             ; the count
+                cmpa    #CY             ; the count
                 blo     dc_x
                 cmpa    #CY+11
-                bhi     dc_r
+                bhi     dc_l
                 clr     d_i,pcr
 dc_cl           lda     d_i,pcr
                 leax    cnt_x,pcr
@@ -398,22 +593,25 @@ dc_cn           inc     d_i,pcr
                 cmpa    #4
                 blo     dc_cl
 dc_x            rts
-dc_r            cmpa    #RY0            ; a drive's row
+dc_rel          tst     ui_lst+UL_FLG,pcr
+                bpl     dc_x
+                UIL     UI_LHIT
+                rts
+dc_l            UIL     UI_LHIT         ; the list: a drive chosen, or
+                cmpa    #1              ;   "Add a drive..."; the scroll
+                beq     dc_e            ;   bar: done there
+                tsta
+                bne     dc_x
+                lda     d_my,pcr
+                cmpa    #SY             ; the chosen drive's settings
                 blo     dc_x
-                cmpa    #RY0+4*RH-1
+                cmpa    #SY+11
                 bhi     dc_b
-                suba    #RY0
-                clrb
-dc_rd           cmpa    #RH
-                blo     dc_rr
-                suba    #RH
-                incb
-                bra     dc_rd
-dc_rr           cmpa    #11             ; (between the rows: nothing)
-                bhi     dc_x
-                stb     d_i,pcr
-                cmpb    c_n,pcr
-                lbhs    set_k           ; (0.554) another kind's row
+                lda     d_sel,pcr
+                bmi     dc_x
+                cmpa    c_n,pcr
+                bhs     dc_o
+                sta     d_i,pcr         ; a floppy's buttons
                 clr     d_j,pcr
 dc_tl           lda     d_j,pcr
                 ldb     #9
@@ -430,10 +628,31 @@ dc_tn           inc     d_j,pcr
                 cmpa    #7
                 blo     dc_tl
                 rts
-dc_b            cmpa    #BY             ; OK, Cancel
+dc_o            suba    c_n,pcr         ; another kind's: B = which
+                tfr     a,b
+                lda     d_mx,pcr
+                cmpa    #KX0
                 blo     dc_x
+                cmpa    #KX1
+                lbls    k_next
+                cmpa    #RX0
+                blo     dc_x
+                cmpa    #RX1
+                lbls    o_rem
+                rts
+dc_e            lda     c_n,pcr         ; B = the entry
+                adda    o_n,pcr
+                pshs    a
+                cmpb    ,s+
+                lbhs    o_add
+                stb     d_sel,pcr
+                tfr     b,a
+                UIL     UI_LSEL
+                lbra    s_draw
+dc_b            cmpa    #BY             ; OK, Cancel
+                lblo    dc_x
                 cmpa    #BY+13
-                bhi     dc_x
+                lbhi    dc_x
                 UI      UI_PAIRHIT      ; (placed by the UI: 0.532)
                 deca
                 lbeq    d_cancel
@@ -441,53 +660,66 @@ dc_b            cmpa    #BY             ; OK, Cancel
                 lbeq    d_ok
                 rts
 
-; (0.554; 2026-11-09: Settings > Drives chooses the kinds) a
-; press on a row after the floppies: its kind, in turn DriveWire, Becker,
-; IDE, the CoCo SDC (0.616), the MOOH's SD card (0.666) and, for the last one, none; the first empty row adds a DriveWire
-; drive (four letters in all). Their drivers load at the next start-up.
-set_k           lda     <mouseXPos+1
-                cmpa    #72
-                blo     sk_x
-                ldb     d_i,pcr
-                subb    c_n,pcr         ; B: which of the others
-                cmpb    o_n,pcr
-                blo     sk_ch
-                bne     sk_x            ; (only the first empty row, and
-                lda     c_n,pcr         ;   after A and B, as DOS letters
-                cmpa    #2              ;   them: cnt_ok)
-                blo     sk_x
-                adda    o_n,pcr
-                cmpa    #4
-                bhs     sk_x
-                inc     o_n,pcr
-                leax    o_t,pcr
-                lda     #DRK_DW|3
-                sta     b,x
-                bra     sk_d
-sk_ch           leax    o_t,pcr
+; (0.554; 2026-11-09: Settings > Drives chooses the kinds; 2026-12-20: a
+; button) B = another kind's drive: its next kind, in turn DriveWire,
+; Becker, IDE, the CoCo SDC (0.616), the MOOH's SD card (0.666), the
+; virtual hard disk (0.738), the CoCoPSG's RAM disk (0.746), the hard drive
+; found at start-up, then DriveWire again. Their drivers load at the next
+; start-up.
+k_next          leax    o_t,pcr
                 lda     b,x
                 anda    #DRV_KIND
                 adda    #$10            ; the next kind
-                cmpa    #DRK_HD         ; (0.616: past IDE, the CoCo SDC;
-                bne     sk_k            ;   the hard drive image served by
-                adda    #$10            ;   DriveWire is the launch disk's)
-sk_k            cmpa    #DRK_PSG        ; (0.666: then the MOOH's SD card;
-                                        ;   0.738: the virtual hard disk;
-                                        ;   0.746: the CoCoPSG's RAM disk)
-                bls     sk_s
-                incb                    ; past it: none, if the last one;
-                cmpb    o_n,pcr         ;   else DriveWire again
-                decb
-                blo     sk_w
-                dec     o_n,pcr
-                clr     b,x
-                bra     sk_d
-sk_w            lda     #DRK_DW
-sk_s            ora     #3
+                cmpa    #DRK_HD         ; (past IDE, the CoCo SDC: the hard
+                bne     kn_k            ;   drive image served by DriveWire
+                adda    #$10            ;   is the launch disk's)
+kn_k            cmpa    #DRK_AUTO
+                bls     kn_s
+                lda     #DRK_DW
+kn_s            ora     #3
                 sta     b,x
-sk_d            inc     d_kch,pcr       ; (the drivers: at the next start-up)
+kn_d            inc     d_kch,pcr       ; (the drivers: at the next start-up)
                 lbra    d_dyn
-sk_x            rts
+
+; (2026-12-20) B = another kind's drive: taken out of the list, the ones
+; after it moved up
+o_rem           leax    o_t,pcr
+                leay    o_s,pcr
+or_l            incb
+                cmpb    #4
+                bhs     or_e
+                lda     b,x
+                decb
+                sta     b,x
+                incb
+                lda     b,y
+                decb
+                sta     b,y
+                incb
+                bra     or_l
+or_e            clr     3,x
+                dec     o_n,pcr
+                bra     kn_d
+
+; "Add a drive...": a DriveWire drive after the others, chosen (a press
+; on another kind to change it)
+o_add           lbsr    room
+                bne     oa_x
+                ldb     o_n,pcr
+                leax    o_t,pcr
+                lda     #DRK_DW|3
+                sta     b,x
+                leax    o_s,pcr
+                lda     #$FF            ; (no device's name yet)
+                sta     b,x
+                inc     o_n,pcr
+                addb    c_n,pcr
+                stb     d_sel,pcr
+                inc     d_kch,pcr
+                lbsr    d_dyn
+                lda     d_sel,pcr       ; (scrolled to it)
+                UIL     UI_LSEL
+oa_x            rts
 
 ; A = drives wanted: 4 not with a double-sided drive; new drives standard,
 ; drives gone none
@@ -512,6 +744,8 @@ sn_off          clr     b,x
 sn_n            incb
                 cmpb    #4
                 blo     sn_l
+                lda     #$FF            ; (the list's places moved)
+                sta     d_sel,pcr
                 lbra    d_dyn
 sn_x            rts
 
@@ -712,13 +946,17 @@ s_digits        fcn     "1"
                 fcn     "3"
                 fcn     "4"
 s_title         fcn     "Drives"
-s_htrk          fcn     "Tracks"
-s_hsid          fcn     "Sides"
-s_hsiz          fcn     "Size"
 s_count         fcn     "Floppy drives:"
 s_drv           zmb     8               ; (0.740: sn_put)
                 include "sname.inc"
-s_none          fcn     "not connected"
+s_add           fcn     "Add a drive..."
+s_pick          fcn     "Pick a drive in the list."
+s_kind          fcn     "Change kind"
+s_rem           fcn     "Remove"
+s_trk           fcn     " tracks, "
+s_comma         fcn     ", "
+s_inch          fcn     " in."
+s_kauto         fcn     "Hard drive (auto)"
 s_kdw           fcn     "DriveWire"
 s_kbk           fcn     "DriveWire (Becker)"
 s_kide          fcn     "Hard drive (IDE)"
@@ -727,7 +965,7 @@ s_kmsd          fcn     "MOOH SD card"
 s_kvhd          fcn     "Virtual hard disk"
 s_kpsg          fcn     "CoCoPSG RAM disk"
 s_khd           fcn     "Hard drive (DriveWire)"
-s_late1         fcn     "The drive letters change"
+s_late1         fcn     "The device names change"
 s_late2         fcn     "when TIGER starts again."
 s_nos1          fcn     "Kept until power-off: this disk has"
 s_nos2          fcn     "no TIGER Prefs file to save it in."
@@ -739,12 +977,14 @@ c_n             fcb     0               ; the setup being made: the floppies
 c_t             zmb     4
 o_n             fcb     0               ; the other kinds' drives (as they are)
 o_t             zmb     4
+o_s             zmb     4               ; their places at the start ($FF: new)
 o_l             fcb     0               ; the first one's letter + 1 (0: none)
 d_kch           fcb     0               ; a kind changed (0.554)
 n_n             fcb     0               ; the setup made
 n_t             zmb     4
 d_late          fcb     0
 d_i             fcb     0
+d_sel           fcb     $FF             ; the drive chosen in the list
 d_j             fcb     0
 d_w             fdb     0
 d_x             fdb     0
@@ -761,6 +1001,8 @@ b_sel           fcb     0
 b_dim           fcb     0
 
 ui_rec          zmb     UR_SIZE         ; the UI Library's record (include/uilib.inc)
+ui_lst          zmb     UL_SIZE         ; the list's
+l_tab           zmb     LMAX*ESZ        ; its entries
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *
