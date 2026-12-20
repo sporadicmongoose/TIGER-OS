@@ -571,14 +571,15 @@ dt_utb_tiger    leax    s_dt_diskname,pcr
 ; from the left a folder at a time with "..." (0.527)
 dt_utb_draw     leax    s_dt_diskname,pcr ; (0.740: the volume's name alone;
                 UI      UI_TITLE        ;   the device in the path line)
-                ldx     #DT_TITLE       ; the path: FD0:/volume/folder/folder
-                lda     dt_cur_drive,pcr
-                lbsr    dt_sname
+                ldx     #DT_TITLE       ; the path: HD0:/folder/folder
+                lda     dt_cur_drive,pcr ;   (2026-12-20: no volume name in it;
+                lbsr    dt_sname        ;   the device name stands for the
+                tst     DT_PATHN        ;   volume, whose name is the title;
+                bne     dut_f           ;   the top alone: "HD0:/")
                 lda     #'/
                 sta     ,x+
-                leay    s_dt_diskname,pcr
-                lbsr    dt_cat
-                clr     dt_ti,pcr
+                clr     ,x
+dut_f           clr     dt_ti,pcr
 dut_lv          lda     dt_ti,pcr
                 cmpa    DT_PATHN
                 bhs     dut_w
