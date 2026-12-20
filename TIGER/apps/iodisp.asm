@@ -306,7 +306,17 @@ db_put          cmpa    dc_lc,pcr
                 anda    ,x
                 ora     db_t,pcr
                 sta     ,x
+                lbra    dm_dty
 dmp_x           rts
+
+; dm_dty: row db_y of the GUI's 1-bit screen written: to DvDirty, after
+; the write (2026-12-20)
+dm_dty          tst     dm_gime,pcr
+                bne     ddt_x
+                lda     db_y,pcr
+                tfr     a,b
+                jsr     g_dirty
+ddt_x           rts
 
 ;----------------------------------------------------------------------
 ; DM_READ: X = the buffer, r1L = its width in bytes, r1H = its height,
@@ -533,6 +543,7 @@ drf_b           lda     ds_c0,pcr
                 lda     db_i,pcr
                 cmpa    ds_w,pcr
                 blo     drf_b
+                lbsr    dm_dty          ; (2026-12-20: DvDirty)
                 lda     db_y,pcr
                 inc     db_y,pcr
                 cmpa    db_n,pcr
@@ -558,7 +569,7 @@ dsr_l           lda     ds_c0,pcr
                 lda     db_i,pcr
                 cmpa    ds_w,pcr
                 blo     dsr_l
-                rts
+                lbra    dm_dty          ; (2026-12-20: DvDirty)
 
 ;----------------------------------------------------------------------
 ; DM_FILL: r2L/r2H, r3/r4 = the rectangle (as Rectangle), X = 8 bytes: the

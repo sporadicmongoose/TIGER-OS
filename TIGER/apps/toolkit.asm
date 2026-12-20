@@ -333,7 +333,7 @@ tkcf_row        cmpa    #SCR_HEIGHT
                 bhs     tkr_x
                 cmpb    #SCR_HEIGHT
                 bhs     tkr_x
-                pshs    a
+                pshs    d               ; (B kept for DvDirty, 2026-12-20)
                 lda     #SCR_BPR
                 mul
                 addd    #SCREEN
@@ -348,6 +348,9 @@ tkr_l           ldy     ,x++
                 sty     ,u++
                 decb
                 bne     tkr_l
+                puls    b               ; the row written to DvDirty
+                tfr     b,a
+                jmp     g_dirty
 tkr_x           rts
 
 ; GetScreenLine / PutScreenLine: Y -> the row's first byte, X = the buffer
@@ -366,6 +369,9 @@ tk_putsl        pshs    y,u
                 jsr     TempHideMouse
                 ldu     #SCREEN
                 bsr     tkp_one
+                lda     <r1L            ; (2026-12-20: DvDirty)
+                tfr     a,b
+                jsr     g_dirty
                 puls    y,u,pc
 tkp_one         bsr     tk_slrow
                 bcs     tkpo_x
@@ -475,6 +481,9 @@ cl_both         lda     cl_sr,pcr
                 bhs     clb_x
                 ldu     #SCREEN
                 bsr     cl_row
+                lda     cl_dr,pcr       ; (2026-12-20: DvDirty)
+                tfr     a,b
+                jmp     g_dirty
 clb_x           rts
 
 ; cl_row: U = the screen. The new bytes are made in cl_buf first (the rows

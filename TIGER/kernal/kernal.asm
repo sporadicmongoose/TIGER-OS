@@ -636,6 +636,28 @@ dbf_no          lda     #CANCEL         ; refused
                 leas    2,s
                 lbra    k_RstrFrmDialogue
 
+kernal_lo_end   equ     *               ; must stay below BUS_HOLE (kcheck.py)
+
+;----------------------------------------------------------------------
+; The $BFE0-$BFFF bus hole: padding in the image, never used. The high
+; part of the Kernal continues at $C000 (up to $FEFF).
+;----------------------------------------------------------------------
+                fill    $FF,BUS_HOLE_END-*
+kernal_hi       equ     *               ; = $C000
+                include "graph2.asm"
+                include "util.asm"
+                include "disk.asm"
+                include "kbd.asm"           ; (after the pad: room there)
+                include "rbf.asm"
+                include "files.asm"
+                include "mainloop.asm"
+                include "menu.asm"
+                include "dlgbox.asm"
+                include "uidraw.asm"        ; TIGER's UI: RoundBox (0.525)
+                include "modstub.asm"       ; (moved up: the low part was full)
+                include "fontx.asm"         ; fonts in extended RAM (0.598)
+
+; (2026-12-20: moved up from the low part, room there for the DvDirty hook)
 s_vmmod         fcn     "VM Manager"    ; (0.704, from modstub.asm: room in
 s_vidmod        fcn     "Video"         ;   the high part for UpperMap)
 s_fsmod         fcn     "File Selector"
@@ -711,26 +733,6 @@ fs_desc         fcb     $FF,$A0+5       ; (0.740: block C on a MOOH or CoCo 3,
 mp_desc         fcb     $FF,4           ; (0.706) Maps: UpperMap, ATask, out,
                 fdb     s_mpmod         ;   (0.708) ARun
                 zmb     2*4
-kernal_lo_end   equ     *               ; must stay below BUS_HOLE (kcheck.py)
-
-;----------------------------------------------------------------------
-; The $BFE0-$BFFF bus hole: padding in the image, never used. The high
-; part of the Kernal continues at $C000 (up to $FEFF).
-;----------------------------------------------------------------------
-                fill    $FF,BUS_HOLE_END-*
-kernal_hi       equ     *               ; = $C000
-                include "graph2.asm"
-                include "util.asm"
-                include "disk.asm"
-                include "kbd.asm"           ; (after the pad: room there)
-                include "rbf.asm"
-                include "files.asm"
-                include "mainloop.asm"
-                include "menu.asm"
-                include "dlgbox.asm"
-                include "uidraw.asm"        ; TIGER's UI: RoundBox (0.525)
-                include "modstub.asm"       ; (moved up: the low part was full)
-                include "fontx.asm"         ; fonts in extended RAM (0.598)
 
 ; A CoCo 3's ROM vectors point at $FEEE-$FEFF, where its BASIC keeps jumps
 ; to the CoCo 2's secondary vectors at $0100; the image covers that page

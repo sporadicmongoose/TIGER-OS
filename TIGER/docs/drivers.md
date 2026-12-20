@@ -90,6 +90,21 @@ it is loaded, Video's VidPalette and Dv* exports go to it; otherwise they return
 same export numbers for the Display manager either way. Both files are on every disk but the 156K test disk,
 which has Video alone. A Color Computer 2 or MOOH never loads GIME Video.
 
+**The DvDirty hook (2026-12-20, Kernal 0.2.21).** For a driver that shows the GUI's 1-bit screen another way (the
+GIME's 256 x 192 x 4, stage B), the Kernal names every row of the 1-bit screen it writes. `g_dirty` (in ksyms.inc,
+aksyms.inc and tksyms.inc) is three bytes: an RTS ($39) until the driver writes a JMP over it ($7E and its routine's
+address); it writes the RTS back when it stops. The routine gets A = first row, B = last row, and keeps every
+register and CC; it should only mark the rows (a 24-byte bit map, or the lowest and highest row) and leave the
+conversion to its 60 Hz work.
+- **Where it is called:** m_rb (every row a Kernal routine writes, one row at a time, IRQs held until m_re), the
+  row driver's direct chunks (g_dirchk, IRQs held), the pointer's rows when it is drawn or put back, sprite 1's rows
+  (the dragged icon) when drawn or put back.
+- **Modules:** TigerDraw's grey, the Display manager's 1-bit writes (DM_BLIT, DM_FILL, DM_SCROLL) and the Toolkit's
+  row copies call it after writing. A module that writes the screen itself calls `g_dirty` after the write: a row
+  marked before it is written may be converted half done.
+- **Not covered:** the start-up screen (before any driver; the driver converts the whole screen when it starts) and
+  Swap Windows (64K machines only).
+
 ## 4. The input driver
 
 Panels (2026-11-02): **Keyboard Mouse** (the Kernal's: its keys, its own speed, the key repeat) stands

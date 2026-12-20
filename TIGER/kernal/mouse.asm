@@ -96,6 +96,8 @@ m_rb            pshs    d,x,u
                 tfr     cc,a
                 sta     <m_cc
                 orcc    #CC_I
+                tfr     b,a             ; (2026-12-20: the row to the video
+                jsr     g_dirty         ;   driver's DvDirty, IRQs held)
                 clr     <m_ron
                                         ; g_spn/g_span: the bytes the caller
                                         ;   will write, if it knows (else 0)
@@ -162,6 +164,15 @@ rb_ovc          lda     ,x+
                 lbsr    ov_under        ; and show what lies underneath, so
                                         ;   read-modify-write drawing works
 rb_x            puls    d,x,u,pc
+
+; g_dirty (2026-12-20: DvDirty hook): A = first row, B = last row of the
+; 1-bit screen written, called with IRQs held so the driver's 60 Hz work
+; can't convert a row half written. An RTS until a video driver that
+; shows the 1-bit screen another way (the GIME's 256 x 192 x 4) writes a
+; JMP over it ($7E and the address); it puts the RTS ($39) back when it
+; stops. The routine keeps every register and CC.
+g_dirty         rts
+                fdb     0
 
 ; X = screen address and U = save-under address of pointer row m_ri
 m_rowxu         ldb     <m_ri
@@ -408,8 +419,18 @@ m_release       pshs    cc,d,x,y,u
                 sta     <m_drawn
 mrl_x           puls    cc,d,x,y,u,pc
 
+; m_dty: the pointer's rows to g_dirty (keeps D)
+m_dty           pshs    d
+                lda     <m_top
+                tfr     a,b
+                addb    <m_rows
+                decb
+                lbsr    g_dirty
+                puls    d,pc
+
 ; put back what the pointer covered
-m_restore       ldx     <m_addr
+m_restore       bsr     m_dty           ; (2026-12-20: DvDirty)
+                ldx     <m_addr
                 ldu     #M_SAVE
                 ldb     <m_rows
 mr_loop         lda     ,u+
@@ -663,6 +684,7 @@ md_one          pshs    b
                 bls     md_rows
                 lda     #10
 md_rows         sta     <m_rows
+                lbsr    m_dty           ; (2026-12-20: DvDirty)
                 lda     #SCR_BPR
                 mul                     ; B = top row
                 addd    #SCREEN
@@ -823,7 +845,8 @@ su_3            tst     <m_on
                 sta     <m_drawn
 su_x            puls    cc,d,x,y,u,pc
 
-spr_restore     ldx     spr_sa,pcr      ; put back what sprite 1 covered
+spr_restore     bsr     s_dty           ; (2026-12-20: DvDirty)
+                ldx     spr_sa,pcr      ; put back what sprite 1 covered
                 leau    spr_save,pcr
                 ldb     spr_rows,pcr
                 stb     spr_rc,pcr
@@ -839,6 +862,24 @@ srs_c           lda     ,u+
                 dec     spr_rc,pcr
                 bne     srs_r
                 rts
+
+; s_dty: sprite 1's rows (from spr_sa, spr_rows) to g_dirty (keeps D)
+s_dty           pshs    d
+                ldb     spr_rows,pcr    ; (none on the screen: nothing)
+                beq     sdy_x
+                ldd     spr_sa,pcr
+                subd    #SCREEN
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola                    ; A = the top row (32 bytes a row)
+                tfr     a,b
+                addb    spr_rows,pcr
+                decb
+                lbsr    g_dirty
+sdy_x           puls    d,pc
 
 spr_draw        ldd     spr_pos+3,pcr   ; sprite 1's x
                 andb    #7
@@ -874,6 +915,7 @@ sd_rw           sta     spr_rows,pcr
                 adca    #0
                 tfr     d,x
                 stx     spr_sa,pcr
+                lbsr    s_dty           ; (2026-12-20: DvDirty)
                 leau    spr_save,pcr
                 leay    spr_data,pcr
                 lda     spr_rows,pcr

@@ -251,7 +251,10 @@ gdc_2           tst     ov_on           ; the protected box's rows
                 ldb     ov_bot
                 bsr     gdc_iv
                 bcs     gdc_no
-gdc_ok          lda     #1
+gdc_ok          lda     <g_d0           ; (2026-12-20: the chunk's rows to
+                ldb     <g_d1           ;   DvDirty, IRQs held)
+                lbsr    g_dirty
+                lda     #1
                 rts
 ; rows A..B against the chunk g_d0..g_d1: C set if the chunk starts inside
 ; them (row by row up to their end); else the chunk is cut before them

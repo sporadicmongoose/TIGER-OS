@@ -208,7 +208,9 @@ tdg_n           lda     <r11L
                 inc     <r11L
                 cmpa    <r2H
                 blo     tdg_row
-                rts
+                lda     <r2L            ; (2026-12-20: the rows to DvDirty)
+                ldb     <r2H
+                jmp     g_dirty
 
 ; TD_INVERT a rectangle (0.714): inverted (a selection, a solid button)
 td_inv          lbsr    td_r4
