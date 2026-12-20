@@ -323,6 +323,7 @@ Programs never read or write screen memory, on any machine. The **Display manage
   - copying a program's off-screen picture to the screen or a part of it (a blit), filling, scrolling and page flipping.
   - Screen addresses and block numbers are never handed to a program, so VidMap is not exported.
 - **A whole picture or game screen:** a program builds it in its own memory and hands it to the Display manager.
+- **Full-screen graphics (2026-12-19):** a program may take the whole screen in any mode the machine has (PMODE 0-4; the GIME's modes on a Color Computer 3), through the Display manager only: DM_FULL (the mode's record, no addresses), DM_GUI (back), DM_PALETTE, DM_FLIP (two screens) and DM_MODES. While it is on, DM_BLIT, DM_FILL, DM_SCROLL and DM_READ draw in that mode. CLEAR+BREAK always returns to the GUI. VidFull and VidGUI are the driver's, called only by the Display manager.
 - **Why:** the same program then runs unchanged on the Color Computer 2's VDG, the GIME's modes and later hardware. The system can move the screen (out of the 64K map on a Color Computer 3), change its size (resolution-aware layout, above) and convert artifact colour, without programs knowing.
 - **Moving over:** existing code that touches `SCREEN` directly moves to the Display manager's calls, each part by its owner.
   - System modules: Sprites, Toolkit, Swap Windows, Start-up, the deskTop's wallpaper, the panels' engine.
