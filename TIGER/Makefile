@@ -683,9 +683,15 @@ $(BUILD)/solcards.inc: tools/solcards.py | $(BUILD)
 	$(PYTHON) tools/solcards.py $@
 # the Color Computer 3's video driver (2026-12-19: on every disk as "Video", in place of apps/video.asm; the GIME's
 # graphics modes as full-screen modes); tools/test_video3.py
-$(BUILD)/video3.mod: drivers/video3.asm $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
+$(BUILD)/video3.mod: drivers/video3.asm drivers/video3cmp.inc $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
 	$(LWASM) $(APPFLAGS) --format=raw --list=$(BUILD)/video3.lst -o $(BUILD)/video3.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/video3.raw $@
+
+# GIME Test (the test disk only) finds the driver's Dv calls itself
+$(BUILD)/v3syms.inc: $(BUILD)/kernal.bin $(BUILD)/video3.mod tools/ksyms.py
+	$(PYTHON) tools/ksyms.py $(BUILD)/kernal.lst vid_desc > $@
+	$(PYTHON) tools/ksyms.py $(BUILD)/video3.lst v_settings v_exports | tail -n +2 >> $@
+$(BUILD)/gimetest.mod: $(BUILD)/v3syms.inc
 
 $(BUILD)/%.mod: apps/%.asm $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
 	$(LWASM) $(APPFLAGS) --format=raw -o $(BUILD)/$*.raw $<

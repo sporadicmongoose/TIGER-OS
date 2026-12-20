@@ -1,20 +1,22 @@
 #!/usr/bin/env python3
-"""test_video3.py - the Color Computer 3's video driver (drivers/video3.asm)
-on the 6809 simulator, with a model of the GIME's registers, its MMU's
-paging window (segment 1) and 512K or 128K of RAM. The Kernal calls it
-makes (MouseOff, MouseUp, RecoverRectangle, ArtPhase) are returns here.
-Checks, for every GIME mode at 192, 200 and 225 lines:
-- VidFull: INIT0's Color Computer 2 bit off, VMODE graphics, VRES (lines,
-  bytes a row, colours), the start address, the border, TIGER's palette;
-  the record (width, lines, colours, bytes a row, size, blocks);
-- a screen of more than 6K in free blocks next to each other, marked in
-  VM_SB and cleared; a smaller one in the GUI screen's memory, cleared;
-- VidMap's address and bytes left; VidPalette;
-- VidGUI: the GIME, the palette, the window and the blocks as before.
-And: VidModes' list on a Color Computer 3 and without the GIME, a GIME
-mode refused without the GIME, a bad mode or line count refused, no room
-for a big screen, PMODE 0-3 as the Color Computer 2's driver."""
+"""test_video3.py - the video driver (drivers/video3.asm) on the 6809
+simulator, with a model of the GIME's registers, its MMU's paging window
+(segment 1) and 512K or 128K of RAM. The Kernal calls it makes (MouseOff,
+MouseUp, RecoverRectangle, ArtPhase) are returns here; the 60 Hz tick
+($40) counts on by itself. Checks:
+- VidFull for every GIME mode at 192, 200 and 225 lines: the GIME's
+  registers, the record (no addresses), the screen's blocks (from the top
+  of VM_SB, next to each other) or the GUI screen's memory, cleared, the
+  program's colours (RGB, and composite through v_cmp);
+- DvBlit in each format, DvFill (solid and a pattern), DvScroll (up and
+  down), in every mode: the bytes that land in the screen;
+- two screens and DvFlip; mode 4 on a Color Computer 3 (pairs to colours);
+- VidPalette (one, all, read back), VidApply's monitor change;
+- VidGUI: the GIME, the GUI's colours from the table, the window and the
+  blocks as before; nothing read back from the palette;
+- the mode list; without the GIME, PMODE 0-4 only and the Dv calls refused."""
 import os
+import random
 import re
 import sys
 
@@ -24,6 +26,7 @@ from sim6809 import CPU                                      # noqa: E402
 
 BUILD = os.path.join(HERE, "..", "build", "coco2")
 DONE, STACK_TOP, MOD_BASE = 0xDEAD, 0x8000, 0x5000
+SRC = 0x6000                                                 # a buffer
 
 
 def sym(path, name):
@@ -43,15 +46,25 @@ VIDFULL, VIDCFG, MMUKIND, MOOHN, MOOHB0 = (sym(MEMMAP, n) for n in
 TICKRATE, VM_SB, WIN3 = sym(MEMMAP, "tickRate"), sym(MEMMAP, "VM_SB"), sym(MEMMAP, "win3")
 STUBS = [sym(os.path.join(BUILD, "geosjt.inc"), n) for n in ("MouseOff", "MouseUp", "RecoverRectangle")]
 STUBS.append(sym(os.path.join(BUILD, "tigerjt.inc"), "ArtPhase"))
-WIN_TR = 0xFFA1
-GIME_PAL_GUI = [0x12, 0x36, 0x09, 0x24, 0x3F, 0x1B, 0x2D, 0x26,
-                0x00, 0x12, 0x00, 0x3F, 0x00, 0x12, 0x00, 0x26]   # (a GUI palette)
+LST = open(os.path.join(BUILD, "video3.lst")).read()
+
+
+def lsym(name):
+    m = re.search(r"^([0-9A-F]{4}) \S*\s+\(.*?\):\d+\s+%s\s" % name, LST, re.M)
+    return MOD_BASE + int(m.group(1), 16)
+
+
+V = {n: lsym(n) for n in ("v_b0", "v_ppg", "v_draw", "v_show", "v_ibpr", "v_pages", "v_cmp")}
+WIN_TR, TICKS = 0xFFA1, 0x40
+GPAL_RGB = [18, 36, 11, 7, 63, 31, 9, 38, 0, 18, 0, 63, 0, 18, 0, 38]
+GPAL_CMP = [18, 54, 9, 36, 63, 27, 45, 38, 0, 18, 0, 63, 0, 18, 0, 38]
 TIGER16 = [0x00, 0x3E, 0x38, 0x26, 0x3F, 0x24, 0x12, 0x09,
            0x36, 0x1B, 0x2D, 0x07, 0x22, 0x02, 0x01, 0x0B]
 MODES = [(w, 2) for w in (128, 160, 256, 320, 512, 640)] + \
         [(w, 4) for w in (64, 80, 128, 160, 256, 320, 512, 640)] + \
         [(w, 16) for w in (40, 64, 80, 128, 160, 256, 320)]
 LINES = [(192, 0x00), (200, 0x20), (225, 0x60)]
+LB = {2: 0, 4: 1, 16: 2}
 
 fails = []
 
@@ -60,35 +73,35 @@ def check(name, ok, detail=""):
     if not ok:
         print("  %-62s FAIL  %s" % (name, detail))
         fails.append(name)
-    return ok
+    return bool(ok)
 
 
 class Bus:
-    def __init__(self, kind=2, ram=512):
+    def __init__(self, kind=2, ram=512, monitor=0):
         self.m = bytearray(65536)
         self.phys = bytearray(512 * 1024)
         self.m[MMUKIND] = kind
         if kind == 2:
             self.m[MOOHB0], self.m[MOOHN] = (0x00, 56) if ram == 512 else (0x30, 8)
         self.m[TICKRATE] = 60
+        self.m[VIDCFG + 6] = monitor
         for a in STUBS:
             self.m[a] = 0x39
         self.gime = {}
+        self.pal_reads = 0
         self.m[WIN_TR] = 0x39
         self.m[WIN3] = 0x39
-        for i, c in enumerate(GIME_PAL_GUI):
-            self.m[0xFFB0 + i] = c
         self.cpu = CPU(self)
         mod = open(os.path.join(BUILD, "video3.mod"), "rb").read()
         self.m[MOD_BASE:MOD_BASE + len(mod)] = mod
         exp = (mod[9] << 8) | mod[10]
-        self.exports = [MOD_BASE + ((mod[exp + 2 * i] << 8) | mod[exp + 2 * i + 1]) for i in range(8)]
+        self.exports = [MOD_BASE + ((mod[exp + 2 * i] << 8) | mod[exp + 2 * i + 1]) for i in range(17)]
 
     def read(self, a):
         if 0x2000 <= a < 0x4000:
             return self.phys[(self.m[WIN_TR] & 0x3F) * 8192 + a - 0x2000]
-        if 0xFFB0 <= a < 0xFFC0 or a == WIN_TR:
-            return self.m[a] | 0xC0                 # (the top bits float)
+        if 0xFFB0 <= a < 0xFFC0:
+            self.pal_reads += 1
         return self.m[a]
 
     def write(self, a, v):
@@ -103,19 +116,41 @@ class Bus:
     def w16(self, a):
         return (self.m[a] << 8) | self.m[a + 1]
 
-    def call(self, n, a=0, b=0, x=0, y=0):
+    def put16(self, a, v):
+        self.m[a], self.m[a + 1] = (v >> 8) & 0xFF, v & 0xFF
+
+    def call(self, n, a=0, b=0, x=0, y=0, regs=None):
+        if regs:
+            for k, v in regs.items():
+                self.put16(2 * k, v)
         c = self.cpu
         c.dp, c.s = 0, STACK_TOP - 2
         self.m[c.s], self.m[c.s + 1] = DONE >> 8, DONE & 0xFF
         c.a, c.b, c.x, c.y, c.cc, c.pc = a, b, x, y, 0x50, self.exports[n]
-        for _ in range(2000000):
+        for i in range(4000000):
             if c.pc == DONE:
                 return c
             c.step()
+            if i % 3000 == 2999:
+                self.put16(TICKS, (self.w16(TICKS) + 1) & 0xFFFF)
         raise RuntimeError("export %d did not return" % n)
 
     def sb_used(self):
         return [s for s in range(self.m[MOOHN]) if self.m[VM_SB + s // 8] & (0x80 >> (s % 8))]
+
+    def scr(self, row, xb, page=None):
+        """where a screen byte is: (memory, address)"""
+        ppg, ibpr = self.m[V["v_ppg"]], self.m[V["v_ibpr"]]
+        if page is None:
+            page = self.m[V["v_draw"]]
+        off = row * ibpr + xb
+        if ppg == 0:
+            return self.m, 0x0400 + off
+        return self.phys, (self.m[V["v_b0"]] + page * ppg) * 8192 + off
+
+    def peek_row(self, row, xb, n, page=None):
+        mem, a = self.scr(row, xb, page)
+        return bytes(mem[a:a + n])
 
 
 def modes_list(bus):
@@ -123,21 +158,101 @@ def modes_list(bus):
     n = bus.m[x]
     out = []
     for i in range(n):
-        e = x + 1 + 5 * i
-        out.append((bus.m[e], bus.w16(e + 1), bus.m[e + 3], bus.m[e + 4]))
+        e = x + 1 + 6 * i
+        out.append((bus.m[e], bus.w16(e + 1), bus.m[e + 3], bus.m[e + 4], bus.m[e + 5]))
     return out
 
 
-def every_mode(ram):
-    bus = Bus(2, ram)
-    print(" a %dK Color Computer 3:" % ram)
+def expand1(src, lb, fg, bg):
+    """format 1: one source byte -> its screen bytes"""
+    bits = 1 << lb
+    out = 0
+    for i in range(7, -1, -1):
+        out = (out << bits) | (fg if src >> i & 1 else bg)
+    return out.to_bytes(bits, "big")
+
+
+def art(src):
+    out = []
+    for nib in (src >> 4, src & 15):
+        p1, p2 = nib >> 2, nib & 3
+        out.append((p1 * 5) << 4 | p2 * 5)
+    return bytes(out)
+
+
+def blit_checks(bus, tag, w, lines, cols, bpr):
+    lb = LB[cols]
+    ok = True
+    rnd = random.Random(w * 1000 + lines + cols)
+    # format 0: 3 rows of up to 5 bytes at byte 2, line 7
+    data = bytes(rnd.randrange(256) for _ in range(15))
+    bus.m[SRC:SRC + 15] = data
+    n = min(5, bpr - 2)
+    c = bus.call(9, a=0, regs={0: SRC, 1: 5, 2: n * (8 >> lb), 3: 3, 4: 2 * (8 >> lb), 5: 7})
+    ok &= check(tag + ": DvBlit format 0", not (c.cc & 1)
+                and all(bus.peek_row(7 + r, 2, n) == data[5 * r:5 * r + n] for r in range(3)),
+                (bus.peek_row(7, 2, n).hex(), data[:n].hex()))
+    # format 1: 2 rows of 2 source bytes at x 8, line 20
+    fg, bg = (1, 0) if cols == 2 else (3, 2)
+    src = bytes([0xA5, 0x3C, 0x0F, 0xF0])
+    bus.m[SRC:SRC + 4] = src
+    c = bus.call(9, a=1, b=fg << 4 | bg, regs={0: SRC, 1: 2, 2: 16, 3: 2, 4: 8, 5: 20})
+    want = [b"".join(expand1(s, lb, fg, bg) for s in src[2 * r:2 * r + 2]) for r in range(2)]
+    xb = 8 >> (3 - lb)
+    m = min(len(want[0]), bpr - xb)
+    ok &= check(tag + ": DvBlit format 1", not (c.cc & 1)
+                and all(bus.peek_row(20 + r, xb, m) == want[r][:m] for r in range(2)),
+                (bus.peek_row(20, xb, m).hex(), want[0][:m].hex()))
+    bus.m[SRC:SRC + 2] = bytes([0x5A, 0xC3])
+    c = bus.call(9, a=2, regs={0: SRC, 1: 2, 2: 16, 3: 1, 4: 0, 5: 30})
+    if cols == 4:
+        m = min(4, bpr)
+        ok &= check(tag + ": DvBlit format 2 (pairs)", not (c.cc & 1)
+                    and bus.peek_row(30, 0, m) == (art(0x5A) + art(0xC3))[:m], bus.peek_row(30, 0, 4).hex())
+    else:
+        ok &= check(tag + ": DvBlit format 2 refused", c.cc & 1)
+    # clipped at the right edge and the foot
+    bus.m[SRC:SRC + 8] = b"\xEE" * 8
+    c = bus.call(9, a=0, regs={0: SRC, 1: 4, 2: 4 * (8 >> lb), 3: 2, 4: (bpr - 2) * (8 >> lb), 5: lines - 1})
+    ok &= check(tag + ": DvBlit clipped", not (c.cc & 1) and bus.peek_row(lines - 1, bpr - 2, 2) == b"\xEE\xEE",
+                bus.peek_row(lines - 1, bpr - 2, 2).hex())
+    # DvFill: solid colour 1, then a pattern (set colour 1, clear colour 0)
+    c = bus.call(10, a=1, x=0, regs={2: w, 3: 2, 4: 0, 5: 40})
+    one = expand1(0xFF, lb, 1, 0)[:1]
+    ok &= check(tag + ": DvFill solid", not (c.cc & 1) and bus.peek_row(41, 0, bpr) == one * bpr,
+                bus.peek_row(41, 0, 4).hex())
+    pat = bytes([0x81, 0x42, 0x24, 0x18, 0x18, 0x24, 0x42, 0x81])
+    bus.m[SRC + 0x100:SRC + 0x108] = pat
+    c = bus.call(10, a=0x01, x=SRC + 0x100, regs={2: 16, 3: 3, 4: 0, 5: 50})
+    ok &= check(tag + ": DvFill pattern", not (c.cc & 1) and all(
+        bus.peek_row(50 + r, 0, 1) == expand1(pat[(50 + r) & 7], lb, 1, 0)[:1] for r in range(3)),
+        bus.peek_row(50, 0, 2).hex())
+    # DvScroll: lines 60-69 numbered, up 3 (cleared), then down 2 (left)
+    for r in range(10):
+        bus.m[SRC + r] = 0x10 + r
+        bus.call(9, a=0, regs={0: SRC + r, 1: 1, 2: 8 >> lb, 3: 1, 4: 0, 5: 60 + r})
+    c = bus.call(11, a=3, b=0, regs={2: 8 >> lb, 3: 10, 4: 0, 5: 60})
+    got = [bus.peek_row(60 + r, 0, 1)[0] for r in range(10)]
+    ok &= check(tag + ": DvScroll up 3", not (c.cc & 1) and got == [0x13 + r for r in range(7)] + [0, 0, 0], got)
+    c = bus.call(11, a=(-2) & 0xFF, b=1, regs={2: 8 >> lb, 3: 10, 4: 0, 5: 60})
+    got = [bus.peek_row(60 + r, 0, 1)[0] for r in range(10)]
+    ok &= check(tag + ": DvScroll down 2", not (c.cc & 1)
+                and got == [0x13, 0x14] + [0x13 + r for r in range(7)] + [0], got)
+    return ok
+
+
+def every_mode(ram, monitor):
+    bus = Bus(2, ram, monitor)
+    print(" a %dK Color Computer 3, %s:" % (ram, "composite" if monitor else "RGB"))
     lst = modes_list(bus)
-    check("VidModes: the GUI, PMODE 0-3 and 21 GIME modes", len(lst) == 26, len(lst))
-    check("VidModes: the GIME modes listed in order",
-          [(w, c) for (_, w, _, c) in lst[5:]] == MODES and
-          [n for (n, _, _, _) in lst[5:]] == list(range(0x10, 0x25)), lst[5:8])
-    # something of the VM Manager's already in the lowest slot
-    bus.m[VM_SB] = 0x80
+    check("VidModes: the GUI, PMODE 0-4 and 21 GIME modes", len(lst) == 27, len(lst))
+    check("VidModes: PMODE 4 flagged as pairs to colours",
+          lst[5][:4] == (4, 256, 192, 2) and lst[5][4] == 0x20, lst[5])
+    check("VidModes: the GIME modes", [(w, c) for (_, w, _, c, _) in lst[6:]] == MODES
+          and [n for (n, _, _, _, _) in lst[6:]] == list(range(0x10, 0x25))
+          and all(ln == 225 and f == 0x10 for (_, _, ln, _, f) in lst[6:]), lst[6:8])
+    cmp = [bus.m[V["v_cmp"] + i] for i in range(64)]
+    bus.m[VM_SB] = 0x80                 # (the VM Manager's lowest slot in use)
     done = 0
     for i, (w, cols) in enumerate(MODES):
         for lsel, (lines, lpf) in enumerate(LINES):
@@ -146,8 +261,7 @@ def every_mode(ram):
             blks = 0 if size <= 6144 else (size + 8191) // 8192
             tag = "%dx%dx%d" % (w, lines, cols)
             bus.gime.clear()
-            for k in range(0x0400, 0x1C00):
-                bus.m[k] = 0x55
+            bus.m[0x0400:0x1C00] = b"\x55" * 6144
             bus.phys[:] = b"\x55" * len(bus.phys)
             c = bus.call(3, a=0x10 + i, b=lsel)
             if not check(tag + ": VidFull", not (c.cc & 1), (c.cc, hex(c.x))):
@@ -155,118 +269,159 @@ def every_mode(ram):
             r = c.x
             ok = check(tag + ": the record",
                        (bus.m[r], bus.w16(r + 1), bus.w16(r + 3), bus.m[r + 5], bus.w16(r + 6),
-                        bus.w16(r + 8), bus.m[r + 10]) == (0x10 + i, w, lines, cols, bpr, size, blks),
-                       [bus.m[r + k] for k in range(12)])
+                        bus.w16(r + 8)) == (0x10 + i, w, lines, cols, bpr, size),
+                       [bus.m[r + k] for k in range(10)])
             hres = {16: 0, 20: 1, 32: 2, 40: 3, 64: 4, 80: 5, 128: 6, 160: 7}[bpr]
-            cres = {2: 0, 4: 1, 16: 2}[cols]
             g = bus.gime
             ok &= check(tag + ": INIT0, VMODE, VRES, border",
                         g.get(0xFF90) == 0x4C and g.get(0xFF98) == 0x80
-                        and g.get(0xFF99) == lpf | hres << 2 | cres and g.get(0xFF9A) == 0,
+                        and g.get(0xFF99) == lpf | hres << 2 | LB[cols] and g.get(0xFF9A) == 0,
                         {hex(k): hex(v) for k, v in g.items()})
             voff = (g.get(0xFF9D, 0) << 11) | (g.get(0xFF9E, 0) << 3)
             if blks:
-                b0 = bus.m[r + 11]
-                slots = bus.sb_used()
+                b0 = bus.m[V["v_b0"]]
                 s0 = b0 - bus.m[MOOHB0]
-                ok &= check(tag + ": blocks taken from the top, next to each other",
-                            slots == [0] + list(range(s0, s0 + blks)) and s0 + blks == bus.m[MOOHN], slots)
+                ok &= check(tag + ": blocks from the top, next to each other",
+                            bus.sb_used() == [0] + list(range(s0, s0 + blks)) and s0 + blks == bus.m[MOOHN],
+                            bus.sb_used())
                 ok &= check(tag + ": the GIME shows them", voff == b0 * 8192, hex(voff))
-                ok &= check(tag + ": the screen cleared",
-                            bus.phys[b0 * 8192:b0 * 8192 + size] == bytes(size))
-                last = size - 1
-                cm = bus.call(7, a=last >> 8, b=last & 0xFF)
-                ok &= check(tag + ": VidMap of the last byte",
-                            not (cm.cc & 1) and cm.y == 0x2000 + (last & 0x1FFF) and cm.x == 1
-                            and bus.m[WIN_TR] == b0 + (last >> 13) and bus.m[WIN3] == bus.m[WIN_TR],
-                            (hex(cm.y), cm.x, hex(bus.m[WIN_TR])))
-                cm = bus.call(7, a=0x20, b=0x00)                # (8192: the second block)
-                ok &= blks < 2 or check(tag + ": VidMap at 8192",
-                            not (cm.cc & 1) and cm.y == 0x2000 and cm.x == min(8192, size - 8192)
-                            and bus.m[WIN_TR] == b0 + 1, (hex(cm.y), cm.x))
+                ok &= check(tag + ": cleared", bus.phys[b0 * 8192:b0 * 8192 + size] == bytes(size))
             else:
-                ok &= check(tag + ": in the GUI screen's memory, nothing taken",
+                ok &= check(tag + ": the GUI screen's memory, nothing taken",
                             voff == 0x70400 and bus.sb_used() == [0], hex(voff))
-                ok &= check(tag + ": the screen cleared", bus.m[0x0400:0x1C00] == bytes(6144))
-                cm = bus.call(7, a=0, b=10)
-                ok &= check(tag + ": VidMap", cm.y == 0x040A and cm.x == size - 10, (hex(cm.y), cm.x))
-            cm = bus.call(7, a=size >> 8, b=size & 0xFF)
-            ok &= check(tag + ": VidMap past the end refused", cm.cc & 1)
-            ok &= check(tag + ": TIGER's palette", list(bus.m[0xFFB0:0xFFC0]) == TIGER16)
-            bus.call(6, a=5, b=0x3F)
-            ok &= check(tag + ": VidPalette", bus.m[0xFFB5] == 0x3F)
+                ok &= check(tag + ": cleared", bus.m[0x0400:0x1C00] == bytes(6144))
+            want = [cmp[k] if monitor else k for k in TIGER16]
+            ok &= check(tag + ": the program's colours", list(bus.m[0xFFB0:0xFFC0]) == want)
+            ok &= blit_checks(bus, tag, w, lines, cols, bpr)
+            c = bus.call(8)
+            ok &= check(tag + ": DvInfo", not (c.cc & 1) and c.x == r)
             cg = bus.call(4)
             g = bus.gime
-            ok &= check(tag + ": VidGUI: the GIME's Color Computer 2 mode",
+            ok &= check(tag + ": VidGUI: the Color Computer 2 mode",
                         not (cg.cc & 1) and g.get(0xFF90) == 0xCC and g.get(0xFF98) == 0
                         and g.get(0xFF99) == 0 and g.get(0xFF9D) == 0xE0 and g.get(0xFF9E) == 0,
                         {hex(k): hex(v) for k, v in g.items()})
-            ok &= check(tag + ": VidGUI: the palette, window, blocks, vidFull",
-                        list(bus.m[0xFFB0:0xFFC0]) == GIME_PAL_GUI and bus.m[WIN_TR] == 0x39
-                        and bus.m[WIN3] == 0x39 and bus.sb_used() == [0] and bus.m[VIDFULL] == 0)
+            ok &= check(tag + ": VidGUI: the GUI's colours, window, blocks",
+                        list(bus.m[0xFFB0:0xFFC0]) == (GPAL_CMP if monitor else GPAL_RGB)
+                        and bus.m[WIN_TR] == 0x39 and bus.m[WIN3] == 0x39
+                        and bus.sb_used() == [0] and bus.m[VIDFULL] == 0)
             done += ok
+    check("the palette never read back", bus.pal_reads == 0, bus.pal_reads)
     print("  %d of %d modes x lines right" % (done, len(MODES) * 3))
-    return bus
 
 
-def edges():
-    print(" the edges:")
+def specials():
+    print(" two screens, mode 4, the palette, the edges:")
     bus = Bus(2, 512)
-    c = bus.call(3, a=0x25, b=0)
-    check("a mode past $24 refused", c.cc & 1 and c.x == 17)
-    c = bus.call(3, a=0x10, b=3)
-    check("a line count past 2 refused", c.cc & 1)
-    c = bus.call(3, a=4, b=0)
-    check("mode 4 (between PMODE and GIME) refused", c.cc & 1)
-    c = bus.call(6, a=1, b=1)
-    check("VidPalette with no GIME mode on refused", c.cc & 1 and bus.m[0xFFB1] == GIME_PAL_GUI[1])
-    c = bus.call(7, a=0, b=0)
-    check("VidMap with no GIME mode on refused", c.cc & 1)
-    bus.m[VIDFULL] = 0
-    c = bus.call(3, a=0x1D, b=2)
-    c2 = bus.call(3, a=0x10, b=0)
-    check("a second VidFull before VidGUI refused", c2.cc & 1)
+    # two screens, 320 x 200 x 16 (32,000 bytes: 4 blocks each)
+    c = bus.call(3, a=0x24, b=0x81)
+    ppg, b0 = bus.m[V["v_ppg"]], bus.m[V["v_b0"]]
+    check("two screens: 8 blocks, the first shown, the second drawn", not (c.cc & 1) and ppg == 4
+          and len(bus.sb_used()) == 8 and bus.m[V["v_show"]] == 0 and bus.m[V["v_draw"]] == 1
+          and (bus.gime[0xFF9D] << 11) == b0 * 8192, (ppg, bus.sb_used()))
+    bus.m[SRC] = 0x77
+    bus.call(9, a=0, regs={0: SRC, 1: 1, 2: 2, 3: 1, 4: 0, 5: 0})
+    check("two screens: DvBlit draws on the hidden one",
+          bus.peek_row(0, 0, 1, page=1) == b"\x77" and bus.peek_row(0, 0, 1, page=0) == b"\x00")
+    c = bus.call(12)
+    check("DvFlip: the drawn one shown, drawing to the other", not (c.cc & 1)
+          and (bus.gime[0xFF9D] << 11) == (b0 + 4) * 8192 and bus.m[V["v_draw"]] == 0)
     bus.call(4)
-    # 128K: 8 blocks; 6 already taken by the VM Manager: no room for 5
+    check("two screens: VidGUI gives all 8 back", bus.sb_used() == [])
+    c = bus.call(3, a=0x10, b=0x80)
+    check("two small screens go into blocks", not (c.cc & 1) and bus.m[V["v_ppg"]] == 1
+          and len(bus.sb_used()) == 2)
+    bus.call(4)
+    check("DvFlip with no full-screen mode: carry set", bus.call(12).cc & 1)
+    # mode 4 on a Color Computer 3
+    bus.gime.clear()
+    c = bus.call(3, a=4, b=0)
+    r = c.x
+    check("mode 4: a PMODE 4 record", not (c.cc & 1) and (
+        bus.m[r], bus.w16(r + 1), bus.w16(r + 3), bus.m[r + 5], bus.w16(r + 6), bus.w16(r + 8))
+        == (4, 256, 192, 2, 32, 6144), [bus.m[r + k] for k in range(10)])
+    check("mode 4: the GIME's 256 x 192 x 4", bus.gime.get(0xFF99) == 0x11 and bus.gime.get(0xFF90) == 0x4C
+          and bus.m[VIDFULL] == 5 and len(bus.sb_used()) == 2)
+    check("mode 4: black, blue, orange, white", list(bus.m[0xFFB0:0xFFB4]) == [0x00, 0x0B, 0x26, 0x3F])
+    bus.m[SRC:SRC + 64] = bytes(range(64))
+    c = bus.call(9, a=0, regs={0: SRC, 1: 32, 2: 256, 3: 2, 4: 0, 5: 100})
+    check("mode 4: a 1-bit buffer's pairs turned into colours", not (c.cc & 1)
+          and bus.peek_row(100, 0, 64) == b"".join(art(v) for v in range(32))
+          and bus.peek_row(101, 0, 64) == b"".join(art(v) for v in range(32, 64)),
+          bus.peek_row(100, 0, 8).hex())
+    bus.call(10, a=1, x=0, regs={2: 256, 3: 1, 4: 0, 5: 5})
+    check("mode 4: DvFill colour 1 is white", bus.peek_row(5, 0, 64) == b"\xFF" * 64)
+    bus.call(4)
+    # VidPalette
+    bus.call(3, a=0x1B, b=0)
+    bus.call(6, a=5, b=0x3F)
+    check("VidPalette: one colour", bus.m[0xFFB5] == 0x3F)
+    bus.m[SRC:SRC + 16] = bytes(range(16, 32))
+    bus.call(6, a=0xFF, x=SRC)
+    check("VidPalette: all 16", list(bus.m[0xFFB0:0xFFC0]) == list(range(16, 32)))
+    bus.call(6, a=0xFE, x=SRC + 0x40)
+    check("VidPalette: read out from the shadows", list(bus.m[SRC + 0x40:SRC + 0x50]) == list(range(16, 32)))
+    bus.m[VIDCFG + 6] = 1
+    bus.call(1, a=6)
+    cmp = [bus.m[V["v_cmp"] + i] for i in range(64)]
+    check("VidApply 6: the program's colours again, as composite",
+          list(bus.m[0xFFB0:0xFFC0]) == [cmp[k] for k in range(16, 32)])
+    bus.call(4)
+    check("VidGUI: the GUI's composite colours", list(bus.m[0xFFB0:0xFFC0]) == GPAL_CMP)
+    bus.m[VIDCFG + 6] = 0
+    bus.call(1, a=6)
+    check("VidApply 6 in the GUI: the GUI's RGB colours", list(bus.m[0xFFB0:0xFFC0]) == GPAL_RGB)
+    check("VidPalette in the GUI: refused", bus.call(6, a=1, b=1).cc & 1)
+    for n, name in ((7, "VidMap (7)"), (14, "DvDirty"), (15, "DvSave"), (16, "DvRestore")):
+        check(name + ": carry set", bus.call(n).cc & 1)
+    for n in (8, 9, 10, 11):
+        check("Dv call %d with no screen: carry set" % n, bus.call(n).cc & 1)
+    check("a mode past $24 refused", bus.call(3, a=0x25).cc & 1)
+    check("a line count past 2 refused", bus.call(3, a=0x10, b=3).cc & 1)
+    check("mode 5 refused", bus.call(3, a=5).cc & 1)
+    bus.call(3, a=0x1D, b=2)
+    check("a second VidFull refused", bus.call(3, a=0x10).cc & 1)
+    check("DvBlit from VM (not yet): carry set",
+          bus.call(9, a=0x80, regs={0: SRC, 1: 1, 2: 8, 3: 1, 4: 0, 5: 0}).cc & 1)
+    bus.call(4)
     bus = Bus(2, 128)
     bus.m[VM_SB] = 0xFC
     c = bus.call(3, a=0x1D, b=2)
-    check("no 5 free blocks: carry set, INSUFF_SPACE, nothing taken",
+    check("128K, 6 blocks in use: no room for 5, nothing taken",
           c.cc & 1 and c.x == 3 and bus.m[VM_SB] == 0xFC and bus.m[VIDFULL] == 0)
-    bus.m[VM_SB] = 0x00
+    bus.m[VM_SB] = 0
     c = bus.call(3, a=0x1D, b=2)
-    check("128K: 640 x 225 x 4 in blocks $33-$37", not (c.cc & 1) and bus.m[c.x + 11] == 0x33,
-          bus.m[c.x + 11])
+    check("128K: 640 x 225 x 4 in blocks $33-$37", not (c.cc & 1) and bus.m[V["v_b0"]] == 0x33)
     bus.call(4)
-    # PAL: VMODE's 50 Hz bit
     bus.m[TICKRATE] = 50
-    c = bus.call(3, a=0x12, b=0)
+    bus.call(3, a=0x12, b=0)
     check("PAL: VMODE's 50 Hz bit", bus.gime.get(0xFF98) == 0x88)
     bus.call(4)
-    # PMODE 3 as the Color Computer 2's: no GIME register written
     bus.gime.clear()
     c = bus.call(3, a=3, b=1)
-    check("PMODE 3: vidFull 4, the GIME left alone", not (c.cc & 1) and bus.m[VIDFULL] == 4
+    check("PMODE 3 on a Color Computer 3: the VDG's, a record, the GIME left alone",
+          not (c.cc & 1) and bus.m[VIDFULL] == 4 and bus.w16(c.x + 6) == 32
           and not any(k in bus.gime for k in (0xFF90, 0xFF98, 0xFF99)))
-    c = bus.call(3, a=0x10, b=0)
-    check("a GIME mode while a PMODE is on refused", c.cc & 1)
+    check("a GIME mode while a PMODE is on refused", bus.call(3, a=0x10).cc & 1)
+    check("Dv calls in a PMODE: refused", bus.call(9, a=0).cc & 1)
     bus.call(4)
-    check("VidGUI from PMODE 3", bus.m[VIDFULL] == 0)
-    # without the GIME
     for kind, name in ((0, "a Color Computer 2"), (1, "a MOOH")):
         bus = Bus(kind)
         lst = modes_list(bus)
-        check(name + ": VidModes lists the five", len(lst) == 5, len(lst))
-        c = bus.call(3, a=0x12, b=0)
-        check(name + ": a GIME mode refused", c.cc & 1 and bus.m[VIDFULL] == 0)
-        c = bus.call(3, a=1, b=0)
-        check(name + ": PMODE 1 as ever", not (c.cc & 1) and bus.m[VIDFULL] == 2)
+        check(name + ": VidModes lists the GUI and PMODE 0-4", len(lst) == 6 and lst[5][4] == 0, lst)
+        check(name + ": a GIME mode refused", bus.call(3, a=0x12).cc & 1 and bus.m[VIDFULL] == 0)
+        c = bus.call(3, a=4, b=1)
+        check(name + ": PMODE 4 through the VDG", not (c.cc & 1) and bus.m[VIDFULL] == 5
+              and bus.m[0xFF22] & 0xF8 == 0xF8, hex(bus.m[0xFF22]))
+        check(name + ": two screens refused in a PMODE", bus.call(3, a=1, b=0x80).cc & 1)
+        check(name + ": the Dv calls refused", bus.call(9).cc & 1 and bus.call(12).cc & 1)
+        bus.call(4)
 
 
 def main():
-    every_mode(512)
-    every_mode(128)
-    edges()
+    every_mode(512, 0)
+    every_mode(128, 1)
+    specials()
     print("test_video3: %d failed" % len(fails))
     sys.exit(1 if fails else 0)
 
