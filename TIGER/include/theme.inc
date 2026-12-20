@@ -31,7 +31,12 @@ TH_ACCENT       equ     11              ; the accent (a Color Computer 3
                                         ;   palette slot; 0 on a Color Computer 2 screen)
 TH_SEL          equ     12              ; selection: 0 inverted
 TH_TITLEA       equ     13              ; (0.732) the title: 0 centred in its box, 1 at its left
-TH_RES          equ     14              ; 14-15 kept for more fields
+TH_CLOCK        equ     14              ; (2026-12-20) the menu bar's clock: bit 0
+                                        ;   set, none (a theme may leave it out);
+                                        ;   0, shown at the bar's right, as wide as
+                                        ;   the screen lets it (desktop dt_layout,
+                                        ;   the UI Library's UI_CLOCK)
+TH_RES          equ     15              ; 15 kept for more fields
 TH_SCR          equ     16              ; (2) TigerDraw's scripts: TD_NS bytes,
                                         ;   script n's offset in the record (0 =
                                         ;   none: the Kernal's own), then the

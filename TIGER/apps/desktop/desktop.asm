@@ -251,18 +251,35 @@ dly_lp          pshs    b,x
                 leax    5,x
                 decb
                 bne     dly_lp
-                ldd     scrWidth        ; (2026-12-19) the clock at the
-                subd    #73             ;   right: the bar reaches it, or
-                cmpd    dt_lw,pcr       ;   further if the titles need it
-                bhs     dly_w           ;   (183: what the date needs)
-                ldd     dt_lw,pcr
-dly_w           std     app_menu+4,pcr  ; the bar's right edge
+                ldx     thmPtr          ; (2026-12-20) the clock, an object of
+                beq     dly_c           ;   its own: a theme may leave it out
+                ldb     DT_THCLK,x      ;   (the bar then reaches the right
+                bitb    #1              ;   edge, the box off the screen)
+                beq     dly_c
+                ldd     scrWidth
+                subd    #1
+                std     app_menu+4,pcr
+                std     trash_menu+4,pcr
+                addd    #3
+                std     dt_clk_l,pcr
+                rts
+dly_c           ldd     scrWidth        ; (2026-12-19) the clock at the
+                subd    #DT_CLKW+3      ;   right, sliding with the screen's
+                cmpd    dt_lw,pcr       ;   width: the bar reaches it, or
+                bhs     dly_w           ;   further if the titles need it
+                ldd     dt_lw,pcr       ;   (the box then narrower: the UI
+dly_w           std     app_menu+4,pcr  ;   Library shows less). The bar's
+                                        ;   right edge
                 std     trash_menu+4,pcr ; (the Trash's bar: the same)
                 addd    #3              ; 2 pixels of desk, then the clock
                 std     dt_clk_l,pcr
                 rts
 
 dt_clk_l        fdb     184             ; the clock box's left edge
+DT_CLKW         equ     96              ; (2026-12-20) its widest: the date and
+                                        ;   the time with AM or PM ("full", as
+                                        ;   GEOS shows it)
+DT_THCLK        equ     14              ; the theme's TH_CLOCK (include/theme.inc)
 dt_sr           fdb     255             ; (2026-12-19, dt_layout) the desk's
 dt_dcx          fdb     220             ;   right edge, the drives' column,
 dt_trx          fdb     224             ;   the Trash's left, label centre,

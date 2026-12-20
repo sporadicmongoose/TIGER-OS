@@ -24,6 +24,7 @@
                 include "geosapi.inc"
                 include "geosvars.inc"
                 include "uilib.inc"
+                include "theme.inc"
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -1268,6 +1269,13 @@ ulb_r           zmb     6
 ; row (to the screen's right edge): the date and the time there, centred;
 ; the time alone if both do not fit. Out of the deskTop as it was.
 uw_clock        std     uc_l,pcr
+                ldx     thmPtr          ; (2026-12-20) a theme without the
+                beq     ucl_on          ;   clock: none drawn (the deskTop
+                lda     TH_CLOCK,x      ;   gives the bar the room)
+                bita    #1
+                beq     ucl_on
+                rts
+ucl_on
                 lda     <dispBufferOn   ; front and back, so a dialog closing
                 pshs    a               ;   later does not bring back the old
                 cmpa    #$80            ;   time (except while the caller
@@ -1288,19 +1296,21 @@ ucdcd_hid
                 subd    #2
                 std     <r4
                 jsr     Rectangle
-                leax    uc_buf,pcr ; "MM/DD/YY hh:MM": the full date and
-                lbsr    uc_fmt_date     ;   the time without AM/PM, which the
-                lda     #$20            ;   box a click opens shows (
-                sta     -1,x            ;   2026-11-01; a 24-hour option comes
-                lbsr    uc_fmt_hm       ;   with Settings)
-                jsr     UseSystemFont
+                lbsr    uc_full         ; (2026-12-20) the full clock first:
+                jsr     UseSystemFont   ;   the date, the time and AM or PM
                 clr     <currentMode
                 ldd     scrWidth        ; the room inside the box
                 subd    #2
                 subd    uc_l,pcr
                 subd    #3
                 std     uc_w,pcr
-                leax    uc_buf,pcr ; the date too, if it fits
+                leax    uc_buf,pcr ; all of it, if it fits
+                lbsr    uc_strw
+                cmpd    uc_w,pcr
+                bls     ucdcd_fit
+                lbsr    uc_full         ; no: without AM or PM
+                lbsr    uc_noampm
+                leax    uc_buf,pcr
                 lbsr    uc_strw
                 cmpd    uc_w,pcr
                 bls     ucdcd_fit
@@ -1329,6 +1339,37 @@ ucdcd_fit         std     <r11            ; centred in the box
 
 ; X = buffer -> "hh:MM" (12-hour, two-digit hour as C64 GEOS; or 00-23
 ; with the 24-hour clock); X at its end
+; (2026-12-20) uc_buf = "MM/DD/YY hh:MM AM" (the date as the Clock panel
+; says; " AM"/" PM" only on a 12-hour clock); uc_noampm takes it off
+uc_full         leax    uc_buf,pcr
+                lbsr    uc_fmt_date
+                lda     #$20
+                sta     -1,x
+                lbsr    uc_fmt_hm
+                ldb     clkFmt
+                bitb    #CLK_24H
+                bne     ucf_x
+                lda     #$20            ; " AM" / " PM"
+                sta     ,x+
+                lda     #'A
+                ldb     hour
+                cmpb    #12
+                blo     ucf_a
+                lda     #'P
+ucf_a           sta     ,x+
+                lda     #'M
+                sta     ,x+
+                clr     ,x
+ucf_x           rts
+uc_noampm       leax    uc_buf,pcr      ; the end, less " AM"
+ucn_l           tst     ,x+
+                bne     ucn_l
+                leax    -1,x
+                lda     -1,x
+                cmpa    #'M
+                bne     ucn_x
+                clr     -3,x
+ucn_x           rts
 uc_fmt_hm       ldb     clkFmt
                 lda     hour
                 bitb    #CLK_24H        ; (after the LDA: it sets Z)
@@ -1414,7 +1455,7 @@ ucs_l           lda     ,x+
 ucs_x           puls    d,pc
 uc_l            fdb     0
 uc_w            fdb     0
-uc_buf          zmb     16
+uc_buf          zmb     20              ; (2026-12-20: "MM/DD/YY hh:MM AM")
 
 ; UI_PATH (0.542): r2L/r2H = the rows, r3/r4 = the x, X = the path, Y = the
 ; box's label (0: an up arrow): the "where am I" line of the deskTop's
