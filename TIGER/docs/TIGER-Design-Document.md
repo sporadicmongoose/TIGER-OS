@@ -339,6 +339,24 @@ What lies under menus, dialog boxes and windows is kept packed, not as a plain c
 - **Color Computer 2:** the save-under stack (3K at $1C00) holds packed entries, so far more menus and dialogs fit before the fallbacks are needed. This is a Kernal change (saveunder.asm), so it waits for Kernal room to be freed.
 - **Color Computer 3, stage C (640 x 225 x 4, 320 x 225 x 16):** there is no full plain back copy, on 128K as on 512K. The driver saves and restores packed rectangles in the screen's own format, into VM blocks, as primitives for the Display manager (DvSave, DvRestore). This keeps the screen's 5 blocks affordable on a 128K machine.
 
+**Moveable windows and the CUA buttons (decided 2026-12-20)**
+- **With more than 64K to work with** (a swap file or partition, a MOOH, a Color Computer 3), program
+  and desk accessory windows can be moved anywhere on the screen. What lies under a window is kept,
+  through the Memory manager (packed), so moving one only redraws what it uncovers.
+- **On a stock 64K with no swap** there is no room for that. Windows stay where they open, as today.
+- **Every window carries the CUA controls** (IBM's Common User Access, as Windows, OS/2 and KDE do):
+  minimize, full (maximize, and back) and close.
+  - Which ones a window shows, where they sit (left or right of the title, the order) and their look
+    are the theme's choice.
+  - A program can leave out the ones it can't honour (a fixed-size dialog has no full button).
+- **Programs see events, not mouse clicks on the frame:** moved (nothing to do: the system redraws), resized
+  (lay out again from the new size), minimized (stop drawing until restored), closed (as quitting).
+  - A program that doesn't handle resizing simply doesn't show the full button.
+- **Minimized windows** go to the desk as an icon, or to a task bar if the theme has one. Restoring
+  brings the window back where it was.
+- **Menu bars with enough memory:** the system may override the theme's TH_MENUS, or allow both
+  styles at once: the top bar for the program in front, and each window's own bar.
+
 **Menu bars: a theme's choice (decided 2026-12-20)**
 - **Two styles:**
   - **One bar across the top** of the screen, which the running program fills: Apple's and GEOS's
@@ -352,6 +370,7 @@ What lies under menus, dialog boxes and windows is kept packed, not as a plain c
   program) falls back to the top bar on its own, so the choice never stops a program from running.
 - **Programs don't change.** They hand the same menu table to DoMenu. The menu code places the bar at
   the top of the screen or inside the program's window, by the theme, and moves the pull-downs with it.
+- **With enough memory** the system may override the theme's choice, or show both at once (see "Moveable windows").
 - **What's needed:** the Kernal's menu placement takes an origin (the window's top-left), and the
   deskTop and UI Library draw the window's bar line. This comes after the Kernal-room work, since the
   menu code is in the Kernal.
