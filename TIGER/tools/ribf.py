@@ -26,6 +26,7 @@ REC_HERE = 7
 REC_PER_INDEX = 10
 EXT_PER_BLOCK = 41
 UNWRITTEN = 0x800000
+BLOCK_ENTS = 8                  # entries a folder block (or inline) holds at most
 
 
 class RIBFError(Exception):
@@ -562,15 +563,18 @@ class Volume:
     def _pack(self, ents):
         """entries -> blocks of 256 bytes, CRC'd, or the inline bytes"""
         raw = [self._entry(*e) for e in ents]
-        if sum(map(len, raw)) + 0 <= INLINE_MAX:
+        if sum(map(len, raw)) <= INLINE_MAX and len(raw) <= BLOCK_ENTS:
             return b"".join(raw), True
         blocks = []
         cur = bytearray()
+        k = 0
         for r in raw:
-            if len(cur) + len(r) > 0xFE:
+            if len(cur) + len(r) > 0xFE or k == BLOCK_ENTS:
+                k = 0
                 blocks.append(seal(cur + bytearray(SECT - len(cur))))
                 cur = bytearray()
             cur += r
+            k += 1
         blocks.append(seal(cur + bytearray(SECT - len(cur))))
         return b"".join(blocks), False
 
@@ -794,7 +798,7 @@ def format_volume(img, sectors, name=b"Hard disk", shift=0, offset=0, when=bytes
     groups = 1
     while True:
         gt = (groups * 4 + SECT - 1) // SECT
-        meta = 1 + groups + gt
+        meta = max(1 + groups + gt, 1 + (sectors + GROUP - 1) // GROUP)  # (TIGER's RBF view's map)
         start = (meta + spc - 1) // spc * spc
         clusters = (sectors - 1 - start) // spc
         if clusters <= 0:
@@ -861,7 +865,7 @@ def main():
     cmd = a[0]
     if cmd == "format":
         name = opt("--name", str, "Hard disk").encode()
-        shift = opt("--shift", int, 0)
+        shift = opt("--shift", int, 1)
         img_path, sectors = a[1], int(a[2], 0)
         try:
             img = bytearray(open(img_path, "rb").read())

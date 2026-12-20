@@ -191,6 +191,7 @@ drm_z           lbsr    dr_sxr          ; (0.693) Swap Windows' unused: back
                 ldx     dr_fx,pcr
                 jsr     mm_rel
 drm_zz          lbsr    dr_low          ; (0.691) a MOOH: a driver out of the pool
+                lbsr    dr_ribf         ; (2026-12-20) an RIBF volume: its reader
                 lda     #$FF            ; (0.554) the search path found again
                 sta     sp_drv          ;   (File Tools, with the pool free and
                 lbra    dr_wd           ;   from the system drive now); (0.707)
@@ -584,6 +585,45 @@ dra_put         pshs    d
                 puls    d
                 std     ,x
                 rts
+
+; dr_ribf (2026-12-20): a drive (not a floppy) holding an RIBF volume
+; (its LSN 0 marked "RIBF", docs/ribf.md): the "RIBF" module (drivers/
+; ribfview.asm) at the pool's top, kept, and started; it shows such volumes
+; to the Kernal as RBF ones. None: nothing loaded (its 8 pages kept free).
+dr_ribf         lda     curDrive
+                pshs    a
+                clr     dr_d,pcr
+drf_l           ldb     dr_d,pcr
+                cmpb    numDrives
+                bhs     drf_x
+                ldx     #driveType
+                lda     b,x
+                bita    #DRV_KIND
+                beq     drf_n
+                tfr     b,a
+                adda    #8
+                jsr     k_SetDevice
+                bcs     drf_n
+                ldd     #0
+                ldx     #diskBlkBuf
+                jsr     rbf_read_lsn
+                bcs     drf_n
+                ldd     diskBlkBuf
+                cmpd    #$5249          ; "RI"
+                bne     drf_n
+                ldd     diskBlkBuf+2
+                cmpd    #$4246          ; "BF"
+                bne     drf_n
+                ldx     #rb_desc        ; one is enough: loaded
+                jsr     ld_res
+                bcs     drf_x
+                jsr     ,x
+                bra     drf_x
+drf_n           inc     dr_d,pcr
+                bra     drf_l
+drf_x           puls    a
+                adda    #8
+                jmp     k_SetDevice
 
 s_desk          fcn     "DESK TOP"
 s_user          fcn     "USER"

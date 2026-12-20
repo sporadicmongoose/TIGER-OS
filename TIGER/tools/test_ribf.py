@@ -84,7 +84,7 @@ for shift in (0, 1, 3):
 
 # fragmentation: a file across many runs uses extent blocks
 img = bytearray()
-v = ribf.format_volume(img, 660, b"Frag")
+v = ribf.format_volume(img, 720, b"Frag")
 for i in range(300):
     v.put("/f%03d" % i, b"x" * 256)
 for i in range(0, 300, 2):
@@ -105,7 +105,7 @@ img2[p + 0x30] ^= 0xFF
 ok(any("damaged" in x for x in w.check()), "a damaged descriptor found")
 img3 = bytearray(img)
 w = ribf.Volume(img3)
-w._mark(w.z_clusters - 1, 1, True)
+w._mark(next(c for c in range(w.z_clusters) if not w.used(c)), 1, True)
 w.write_header()
 ok(any("in no file" in x for x in w.check()), "a lost cluster found")
 
@@ -125,5 +125,22 @@ try:
     ok(False, "not RIBF refused")
 except ribf.RIBFError:
     ok(True, "")
+
+# TIGER's RBF view's rules: the clusters after an RBF map of the volume;
+# 8 entries a folder block at most
+img = bytearray()
+v = ribf.format_volume(img, 65535, b"Big", 1)
+ok(v.z_start >= 1 + (65535 + 2047) // 2048, "the clusters past an RBF map's room")
+for i in range(30):
+    v.put("/%d" % i, b"")
+raw = v.read_record(v.root, 0)
+for b in range(0, len(raw), 256):
+    blk = raw[b:b + 256]
+    o = k = 0
+    while blk[o]:
+        o += blk[o]
+        k += 1
+    ok(k <= 8, "8 entries a block at most")
+sound(v, "a 16MB volume")
 
 print("test_ribf: %d checks. All passed." % n)

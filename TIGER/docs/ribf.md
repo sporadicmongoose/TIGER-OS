@@ -21,7 +21,7 @@ number from the volume's start (the partition's first sector is LSN 0).
 | 0 | the volume header |
 | 1 .. | zone 0's allocation map, one sector a group |
 | then | zone 0's group table |
-| then (rounded up to a whole cluster) | zone 0's clusters |
+| then (rounded up to a whole cluster, and no lower than 1 + sectors / 2048, rounded up) | zone 0's clusters |
 | last | a copy of the volume header |
 
 Version 1 volumes have one zone. The header has room for seven, so a
@@ -36,9 +36,23 @@ cluster's **address** is 4 bytes: its zone, then its 24-bit number in the
 zone. Its first sector is the zone's first sector + number x 2^S.
 
 Version 1 keeps a file's descriptor in a cluster of its own, so small
-clusters suit volumes of many files: 256 bytes (S = 0) is the default and
-reaches 4GB in zone 0, the most the drivers' 3-byte sector numbers reach
-today.
+clusters suit volumes of many files. TIGER formats with 512-byte clusters
+(S = 1): its first reader (below, "TIGER's RBF view") keeps a small file's
+or folder's bytes in the second sector of the descriptor's cluster when it
+shows them, and needs that sector. S = 0 volumes are valid; that reader
+leaves them alone.
+
+**TIGER's RBF view (version 1).** Until the Kernal's file calls have an
+RIBF path of their own, TIGER reads an RIBF volume through the "RIBF"
+module, which shows it to the Kernal as an RBF volume: LSN 0 as an RBF
+identification sector, LSNs 1 up as an RBF allocation map (one bit a
+sector), a descriptor's sector as an RBF file descriptor, a folder's
+blocks as RBF folder sectors. Two rules of the format keep that exact:
+the zone's clusters start no lower than LSN 1 + sectors / 2048 (rounded
+up), where an RBF map of the whole volume ends; and a folder block, or a
+folder kept in its descriptor, holds at most 8 entries (an RBF folder
+sector's 8). Volumes of up to 65535 sectors (16MB) while the Kernal's
+sector numbers are 16 bits.
 
 ## The volume header (LSN 0, and a copy in the last sector)
 

@@ -1,0 +1,769 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+;----------------------------------------------------------------------
+; ribfview.asm - "RIBF" (2026-12-20): TIGER's first reader of RIBF volumes
+; (docs/ribf.md, "TIGER's RBF view"). Until the Kernal's file calls have
+; an RIBF path of their own, an RIBF volume is shown to them as an RBF
+; volume, sector by sector, under the I/O Manager's ReadLSN (bv_fs: the
+; I/O Manager calls here first when this is loaded):
+;
+;   LSN 0                an RBF identification sector, made from the header
+;   LSN 1 .. sectors/2048  an RBF allocation map, a bit a sector, from the
+;                          RIBF map (the metadata and the header's copy used)
+;   below the clusters   zeros
+;   a descriptor's sector  an RBF file descriptor: its record 0's extents as
+;                          RBF segments; a folder's, its blocks
+;   the sector after it  (512-byte clusters and up) a small file's bytes, or
+;                          a small folder's entries, kept in the descriptor
+;   a folder's blocks    RBF folder sectors: 8 entries of 32 bytes
+;   anything else        as it is on the disk (files' data)
+;
+; Read only: WriteLSN on an RIBF volume answers WR_PR_ON. Loaded by the
+; Drivers module (apps/drivers.asm) into pages of its own when a drive of
+; another kind than a floppy is set up; never let go. A drive's LSN 0 read
+; tells it whether the drive holds an RIBF volume (its "RIBF" mark, format
+; 1, clusters of 512 bytes or more, 65535 sectors at most).
+;----------------------------------------------------------------------
+                include "geosregs.inc"
+                include "geosconst.inc"
+                include "memmap.inc"
+                include "module.inc"
+                include "geosvars.inc"
+                include "rbsyms.inc"
+
+; a drive's state (dv_ent: 12 bytes each)
+DS_ON           equ     0               ; 1: an RIBF volume
+DS_ZS           equ     1               ; its clusters' first sector
+DS_SH           equ     3               ; S (2^S sectors a cluster)
+DS_NC           equ     4               ; clusters
+DS_NS           equ     6               ; sectors
+DS_RM           equ     8               ; the RBF map's last sector (LSN)
+DS_T            equ     10              ; the sectors shown used: all but the
+                                        ;   free ones, at the end
+DS_SZ           equ     12
+NRANGE          equ     8               ; folders' blocks remembered
+; RBF
+FD_ATT          equ     $00
+FD_OWN          equ     $01
+FD_DAT          equ     $03
+FD_LNK          equ     $08
+FD_SIZ          equ     $09
+FD_DCR          equ     $0D
+FD_SEG          equ     $10
+FD_NSEG         equ     48
+
+                org     0
+mod_start       fdb     M_SYNC
+                fdb     mod_end
+                fdb     mod_name
+                fcb     MT_PRGRM|ML_6809
+                fcb     $81
+                fcb     0
+                fdb     rv_exports
+                fdb     0
+mod_name        fcs     "RIBF"
+rv_exports      fdb     rv_start
+
+; its start: the I/O Manager's hook to the table below
+rv_start        leax    rv_tab,pcr
+                stx     bv_fs
+                rts
+rv_tab          bra     rv_read         ; D = LSN, X = buffer, Y = the plain
+                bra     rv_write        ;   read (write): the I/O Manager's
+
+;----------------------------------------------------------------------
+; WriteLSN: an RIBF volume is read only (for now)
+;----------------------------------------------------------------------
+rv_write        pshs    d,x,y
+                lbsr    ds_cur
+                tst     DS_ON,u
+                bne     rvw_ro
+                puls    d,x,y
+                jmp     ,y
+rvw_ro          puls    d,x,y
+                ldx     #WR_PR_ON
+                orcc    #1
+                rts
+
+;----------------------------------------------------------------------
+; ReadLSN
+;----------------------------------------------------------------------
+rv_read         std     rv_lsn,pcr
+                stx     rv_buf,pcr
+                sty     rv_rd,pcr
+                lbsr    ds_cur          ; U = the drive's state
+                stu     rv_ds,pcr
+                ldd     rv_lsn,pcr
+                lbeq    rv_lsn0
+                tst     DS_ON,u
+                bne     rvr_v
+                ldx     rv_buf,pcr      ; not RIBF: as it is
+                jmp     [rv_rd,pcr]
+rvr_v           cmpd    DS_RM,u         ; the RBF map
+                lbls    rv_map
+                cmpd    DS_ZS,u         ; below the clusters: zeros
+                bhs     rvr_c
+                ldx     rv_buf,pcr
+                lbsr    zero
+                lbra    ok
+rvr_c           lbsr    raw             ; the sector itself
+                lbcs    rv_x
+                ldu     rv_ds,pcr       ; its place in its cluster
+                ldd     rv_lsn,pcr
+                subd    DS_ZS,u
+                pshs    b
+                ldb     DS_SH,u
+                lbsr    lmask           ; A = 2^S - 1
+                anda    ,s+
+                bne     rvr_2
+                ldx     rv_buf,pcr      ; a cluster's first: a descriptor?
+                lbsr    isdesc
+                bcs     rvr_fb
+                lbsr    cp_w1           ; yes: an RBF FD in its place
+                lbra    mk_fd
+rvr_2           cmpa    #1              ; the second: a small one's bytes?
+                bne     rvr_fb
+                ldd     rv_lsn,pcr
+                subd    #1
+                leax    rw1,pcr
+                lbsr    raw_at
+                bcs     rvr_fb0
+                leax    rw1,pcr
+                lbsr    isdesc
+                bcs     rvr_fb0
+                lda     rw1+$27,pcr
+                cmpa    #2              ; (kept in the descriptor)
+                bne     rvr_fb0
+                lbra    mk_inl
+rvr_fb0
+rvr_fb          lbsr    in_rng          ; a folder's block?
+                lbcs    ok
+                ldx     rv_buf,pcr      ; yes: as an RBF folder sector
+                lbsr    cp_w1
+                leax    rw1,pcr
+                ldb     #$FE
+                lbsr    dir_sec
+                lbra    ok
+
+;----------------------------------------------------------------------
+; LSN 0: read; an RIBF header makes the drive RIBF and becomes an RBF
+; identification sector; anything else, the drive not RIBF
+;----------------------------------------------------------------------
+rv_lsn0         lbsr    raw
+                lbcs    rv_x
+                ldu     rv_ds,pcr
+                clr     DS_ON,u
+                lbsr    rng_clr
+                ldx     rv_buf,pcr
+                ldd     ,x
+                cmpd    #$5249          ; "RI"
+                lbne    ok
+                ldd     2,x
+                cmpd    #$4246          ; "BF"
+                lbne    ok
+                lda     4,x             ; format 1
+                cmpa    #1
+                lbne    ok
+                lda     6,x             ; S 1-7 (TIGER's view: the second
+                lbeq    ok              ;   sector of a descriptor's cluster)
+                cmpa    #7
+                lbhi    ok
+                ldd     8,x             ; 65535 sectors at most
+                lbne    ok
+                lda     7,x             ; one zone
+                cmpa    #1
+                lbne    ok
+                ldu     rv_ds,pcr
+                lda     6,x
+                sta     DS_SH,u
+                ldd     10,x
+                std     DS_NS,u
+                ldd     $80+2,x         ; zone 0: its first sector (low word)
+                std     DS_ZS,u
+                ldd     $80+5,x         ; its clusters (low word)
+                std     DS_NC,u
+                ldd     $80+8,x         ; its free clusters (low word)
+                std     DS_T,u          ;   x 2^S: free sectors
+                ldb     DS_SH,u
+                stb     cl_k,pcr
+l0_f            ldd     DS_T,u
+                lslb
+                rola
+                std     DS_T,u
+                dec     cl_k,pcr
+                bne     l0_f
+                ldd     DS_NS,u         ; T = sectors - free ones
+                subd    DS_T,u
+                std     DS_T,u
+                ldd     DS_NS,u         ; the RBF map: sectors / 2048, up
+                lsra
+                lsra
+                lsra
+                tfr     a,b
+                clra
+                std     DS_RM,u
+                ldd     DS_NS,u
+                anda    #7
+                bne     l0_r1
+                tstb
+                beq     l0_r2
+l0_r1           ldd     DS_RM,u
+                addd    #1
+                std     DS_RM,u
+l0_r2           inc     DS_ON,u
+                lbsr    cp_w1           ; the header, then the RBF sector
+                ldx     rv_buf,pcr
+                lbsr    zero
+                ldu     rv_ds,pcr
+                ldd     DS_NS,u
+                std     $01,x           ; DD.TOT
+                lda     #18             ; DD.TKS
+                sta     $03,x
+                ldd     DS_NS,u         ; DD.MAP: bytes (sectors / 8, up)
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                std     $04,x
+                lda     DS_NS+1,u
+                anda    #7
+                beq     l0_m
+                ldd     $04,x
+                addd    #1
+                std     $04,x
+l0_m
+                ldd     #1              ; DD.BIT
+                std     $06,x
+                ldd     rw1+$0E,pcr      ; DD.DIR: the root's descriptor
+                lbsr    c2lsn
+                std     $09,x
+                ldd     rw1+$25,pcr      ; DD.DSK: the volume's ID
+                std     $0E,x
+                lda     #18             ; DD.SPT
+                sta     $12,x
+                lda     #$FF            ; DD.ATT
+                sta     $0D,x
+                leay    rw1+$1B,pcr      ; DD.DAT: made
+                leau    $1A,x
+                lbsr    rtime
+                leay    rw1+$40,pcr      ; DD.NAM
+                leau    $1F,x
+                ldb     #32
+                lbsr    rname
+                lbra    ok
+
+;----------------------------------------------------------------------
+; the RBF map: sector rv_lsn - 1, a bit a sector, 1 used. Read only, it
+; need only count right (CalcBlksFree): the volume's free sectors shown at
+; its end, every sector before them used
+;----------------------------------------------------------------------
+rv_map          ldd     rv_lsn,pcr
+                subd    #1
+                tfr     b,a             ; its first sector: (n - 1) x 2048
+                clrb
+                lsla
+                lsla
+                lsla
+                std     mp_n,pcr
+                ldx     rv_buf,pcr
+mp_l            ldu     rv_ds,pcr
+                ldd     DS_T,u          ; T - n: the used ones left
+                subd    mp_n,pcr
+                bls     mp_0            ; (none: free)
+                cmpd    #8
+                bhs     mp_ff
+                lda     #0              ; 1-7: the top B bits
+mp_p            lsra
+                ora     #$80
+                decb
+                bne     mp_p
+                bra     mp_s
+mp_ff           lda     #$FF
+                bra     mp_s
+mp_0            clra
+mp_s            sta     ,x+
+                ldd     mp_n,pcr
+                addd    #8
+                std     mp_n,pcr
+                tfr     x,d
+                subd    rv_buf,pcr
+                cmpd    #256
+                blo     mp_l
+                lbra    ok
+
+;----------------------------------------------------------------------
+; mk_fd: rw1 = a descriptor: an RBF FD of it into rv_buf
+;----------------------------------------------------------------------
+mk_fd           lda     rw1+3,pcr       ; (its kind kept: rw1 is used for
+                sta     mf_kd,pcr       ;   its index and extent blocks)
+                ldx     rv_buf,pcr
+                lbsr    zero
+                lda     #$3F            ; a file: read, write, execute
+                ldb     rw1+3,pcr
+                cmpb    #2
+                bne     mf_a
+                lda     #$BF            ; a folder
+mf_a            sta     FD_ATT,x
+                ldd     rw1+4,pcr
+                std     FD_OWN,x
+                lda     #1
+                sta     FD_LNK,x
+                leay    rw1+$11,pcr      ; modified
+                leau    FD_DAT,x
+                lbsr    rtime
+                leay    rw1+$0A,pcr      ; created: its date
+                leau    FD_DCR,x
+                lbsr    rtime3
+                leau    FD_SEG,x
+                stu     mf_seg,pcr
+                clr     mf_ns,pcr
+                lda     rw1+$27,pcr
+                cmpa    #2              ; kept in the descriptor: the next
+                bne     mf_t            ;   sector holds them
+                ldd     rv_lsn,pcr
+                addd    #1
+                ldx     #1
+                lbsr    seg_add
+                ldx     rv_buf,pcr
+                lda     rw1+3,pcr
+                cmpa    #2
+                bne     mf_if
+                ldd     #256            ; a folder: one sector of 8
+                bra     mf_is
+mf_if           ldd     rw1+$2D,pcr      ; a file: its size
+mf_is           std     FD_SIZ+2,x
+                lbra    ok
+mf_t            lbsr    rec0            ; record 0's entry into rent
+                lbcs    ok              ; (none: an empty file)
+                ldx     rv_buf,pcr
+                ldd     rent+2,pcr      ; its size (65535 at most here)
+                std     FD_SIZ+2,x
+                ldd     rent,pcr
+                std     FD_SIZ,x
+                lda     rent+8,pcr      ; its extents
+                beq     mf_x
+                bmi     mf_xb
+                leay    rent+10,pcr
+                bsr     ext_add
+                lda     rent+8,pcr
+                cmpa    #2
+                bne     mf_x
+                leay    rent+16,pcr
+                bsr     ext_add
+                bra     mf_x
+mf_xb           ldd     rent+11,pcr     ; in extent blocks
+mf_bl           std     mf_c,pcr
+                beq     mf_x
+                lbsr    clsn
+                leax    rw1,pcr
+                lbsr    raw_at
+                bcs     mf_x
+                ldd     rw1,pcr
+                cmpd    #$5258          ; "RX"
+                bne     mf_x
+                leay    rw1+8,pcr
+                ldb     rw1+2,pcr
+                stb     mf_k,pcr
+mf_be           tst     mf_k,pcr
+                beq     mf_bn
+                pshs    y
+                bsr     ext_add
+                puls    y
+                leay    6,y
+                dec     mf_k,pcr
+                bra     mf_be
+mf_bn           ldd     rw1+4,pcr        ; the next block
+                bra     mf_bl
+mf_x            lda     mf_kd,pcr       ; a folder: its blocks remembered
+                cmpa    #2
+                lbne    ok
+                lbsr    rng_fd
+                lbra    ok
+
+; Y -> an extent (3: cluster, 3: count): an RBF segment
+ext_add         pshs    y
+                ldd     1,y             ; its cluster (low word) -> LSN
+                lbsr    clsn
+                pshs    d
+                ldy     2,s
+                ldd     4,y             ; its count (low word) x 2^S
+                ldu     rv_ds,pcr
+                ldb     DS_SH,u
+                pshs    b
+                ldd     4,y
+ea_s            tst     ,s
+                beq     ea_d
+                lslb
+                rola
+                dec     ,s
+                bra     ea_s
+ea_d            leas    1,s
+                tfr     d,x
+                puls    d
+                bsr     seg_add
+                puls    y,pc
+; D = first LSN, X = sectors: one more segment in the FD
+seg_add         pshs    d
+                lda     mf_ns,pcr
+                cmpa    #FD_NSEG
+                bhs     sa_x
+                inc     mf_ns,pcr
+                ldu     mf_seg,pcr
+                clr     ,u
+                puls    d
+                std     1,u
+                stx     3,u
+                leau    5,u
+                stu     mf_seg,pcr
+                rts
+sa_x            puls    d
+                rts
+
+; rec0: record 0's entry (rw1, a descriptor with a table) into rent;
+; carry set if it has none
+rec0            lda     rw1+$27,pcr
+                bne     r0_i
+                leay    rw1+$40,pcr      ; in the descriptor
+                bra     r0_c
+r0_i            ldd     rw1+$29,pcr      ; in the first index block
+                lbsr    clsn
+                leax    rw1,pcr
+                lbsr    raw_at
+                bcs     r0_n
+                ldd     rw1,pcr
+                cmpd    #$5249          ; "RI", records from 0
+                bne     r0_n
+                tst     rw1+2,pcr
+                bne     r0_n
+                leay    rw1+8,pcr
+r0_c            leax    rent,pcr
+                ldb     #24
+r0_l            lda     ,y+
+                sta     ,x+
+                decb
+                bne     r0_l
+                lda     rent+9,pcr      ; in use?
+                lsra
+                bcc     r0_n
+                andcc   #$FE
+                rts
+r0_n            orcc    #1
+                rts
+
+;----------------------------------------------------------------------
+; mk_inl: rw1 = a descriptor keeping its bytes: the sector after it, as a
+; file's bytes or a folder's RBF sector
+;----------------------------------------------------------------------
+mk_inl          ldx     rv_buf,pcr
+                lbsr    zero
+                lda     rw1+3,pcr
+                cmpa    #2
+                beq     mi_d
+                ldb     rw1+$2E,pcr      ; a file: its bytes (190 at most)
+                leay    rw1+$40,pcr
+mi_c            tstb
+                lbeq    ok
+                lda     ,y+
+                sta     ,x+
+                decb
+                bra     mi_c
+mi_d            leax    rw1+$40,pcr      ; a folder: its entries
+                ldb     rw1+$2E,pcr      ;   (as long as its size)
+                bsr     dir_sec
+                lbra    ok
+
+;----------------------------------------------------------------------
+; dir_sec: X = RIBF folder entries, B = their bytes at most: as an RBF
+; folder sector (8 entries of 32 bytes) into rv_buf
+;----------------------------------------------------------------------
+dir_sec         stx     ds_p,pcr
+                stb     ds_n,pcr
+                ldx     rv_buf,pcr
+                lbsr    zero
+                stx     ds_o,pcr
+                clr     ds_k,pcr
+ds_l            lda     ds_k,pcr
+                cmpa    #8
+                bhs     ds_x
+                tst     ds_n,pcr
+                beq     ds_x
+                ldx     ds_p,pcr
+                lda     ,x              ; its length; 0: no more
+                beq     ds_x
+                cmpa    ds_n,pcr        ; (past the bytes given: no more)
+                bhi     ds_x
+                ldd     4,x             ; a free entry
+                bne     ds_u
+                ldd     6,x
+                beq     ds_nx
+ds_u            lda     9,x             ; in the Trash: not shown
+                lsra
+                bcs     ds_nx
+                ldu     ds_o,pcr        ; its name, 29 at most, the last
+                leay    15,x            ;   with bit 7 (bytes over 127 and
+                ldb     1,x             ;   "/": _)
+                beq     ds_nx
+                cmpb    #29
+                bls     ds_nm
+                ldb     #29
+ds_nm           lda     ,y+
+                bpl     ds_ok
+                lda     #'_
+ds_ok           decb
+                beq     ds_last
+                sta     ,u+
+                bra     ds_nm
+ds_last         ora     #$80
+                sta     ,u
+                ldd     6,x             ; its descriptor (low word): LSN
+                lbsr    c2lsn
+                ldu     ds_o,pcr
+                clr     $1D,u
+                std     $1E,u
+                leau    32,u
+                stu     ds_o,pcr
+                inc     ds_k,pcr
+ds_nx           ldx     ds_p,pcr
+                ldb     ,x
+                pshs    b
+                abx
+                stx     ds_p,pcr
+                ldb     ds_n,pcr        ; (the bytes left)
+                subb    ,s+
+                stb     ds_n,pcr
+                bra     ds_l
+ds_x            rts
+
+;----------------------------------------------------------------------
+; the folders' blocks remembered (NRANGE: drive, first LSN, sectors)
+;----------------------------------------------------------------------
+rng_fd          ldx     rv_buf,pcr      ; the FD just made: its segments
+                leax    FD_SEG,x
+                ldb     mf_ns,pcr
+rf_l            tstb
+                beq     rf_x
+                pshs    b,x
+                lda     rg_nx,pcr       ; the next place, round
+                inca
+                anda    #NRANGE-1
+                sta     rg_nx,pcr
+                ldb     #5
+                mul
+                leau    rg_tab,pcr
+                leau    d,u
+                lda     curDrive
+                anda    #3
+                inca
+                sta     ,u
+                ldd     1,x
+                std     1,u
+                ldd     3,x
+                std     3,u
+                puls    b,x
+                leax    5,x
+                decb
+                bra     rf_l
+rf_x            rts
+; carry clear if rv_lsn is in one
+in_rng          leau    rg_tab,pcr
+                ldb     #NRANGE
+                lda     curDrive
+                anda    #3
+                inca
+ir_l            cmpa    ,u
+                bne     ir_n
+                pshs    a,b
+                ldd     rv_lsn,pcr
+                subd    1,u
+                blo     ir_n2
+                cmpd    3,u
+                blo     ir_y
+ir_n2           puls    a,b
+ir_n            leau    5,u
+                decb
+                bne     ir_l
+                orcc    #1
+                rts
+ir_y            puls    a,b
+                andcc   #$FE
+                rts
+; the drive's forgotten
+rng_clr         leau    rg_tab,pcr
+                ldb     #NRANGE
+                lda     curDrive
+                anda    #3
+                inca
+rc_l            cmpa    ,u
+                bne     rc_n
+                clr     ,u
+rc_n            leau    5,u
+                decb
+                bne     rc_l
+                rts
+
+;----------------------------------------------------------------------
+; helpers
+;----------------------------------------------------------------------
+ok              ldd     rv_lsn,pcr      ; (D as it came: callers count on it)
+                ldx     #0
+                andcc   #$FE
+rv_x            rts
+; the sector rv_lsn into rv_buf, plainly
+raw             ldd     rv_lsn,pcr
+                ldx     rv_buf,pcr
+; D = LSN, X = buffer: read plainly (the I/O Manager's own)
+raw_at          jmp     [rv_rd,pcr]
+; U = the current drive's state
+ds_cur          leau    dv_ent,pcr
+                lda     curDrive
+                anda    #3
+                ldb     #DS_SZ
+                mul
+                leau    d,u
+                rts
+; D = a cluster (zone 0) -> D = its first sector (U changed)
+c2lsn
+clsn            ldu     rv_ds,pcr
+                pshs    a
+                lda     DS_SH,u
+                sta     cl_k,pcr
+                puls    a
+cl_l            tst     cl_k,pcr
+                beq     cl_d
+                lslb
+                rola
+                dec     cl_k,pcr
+                bra     cl_l
+cl_d            addd    DS_ZS,u
+                rts
+; B = S -> A = 2^S - 1
+lmask           lda     #1
+lm_l            tstb
+                beq     lm_x
+                lsla
+                decb
+                bra     lm_l
+lm_x            deca
+                rts
+; X = 256 bytes: zeros (X kept)
+zero            pshs    x,b
+                ldb     #128
+z_l             clr     ,x+
+                clr     ,x+
+                decb
+                bne     z_l
+                puls    x,b,pc
+; X = a sector: carry clear if it is a sound RIBF descriptor
+isdesc          ldd     ,x
+                cmpd    #$5244          ; "RD"
+                bne     id_n
+                lda     2,x
+                cmpa    #1
+                bne     id_n
+                bsr     crc_ok
+                rts
+id_n            orcc    #1
+                rts
+; X = a sector: carry clear if its CRC-16 (bytes 0-253) is bytes 254-255
+crc_ok          pshs    x
+                ldd     #$FFFF
+                std     cr_v,pcr
+                ldb     #254
+                stb     cr_n,pcr
+cr_byte         lda     ,x+
+                eora    cr_v,pcr
+                sta     cr_v,pcr
+                ldb     #8
+cr_bit          lsl     cr_v+1,pcr
+                rol     cr_v,pcr
+                bcc     cr_nx
+                lda     cr_v,pcr
+                eora    #$10
+                sta     cr_v,pcr
+                lda     cr_v+1,pcr
+                eora    #$21
+                sta     cr_v+1,pcr
+cr_nx           decb
+                bne     cr_bit
+                dec     cr_n,pcr
+                bne     cr_byte
+                ldd     ,x
+                cmpd    cr_v,pcr
+                puls    x
+                bne     cr_bad
+                andcc   #$FE
+                rts
+cr_bad          orcc    #1
+                rts
+; X = a sector -> rw1, X kept
+cp_w1           leau    rw1,pcr
+cp_go           pshs    x
+                ldb     #128
+cp_l            ldy     ,x++
+                sty     ,u++
+                decb
+                bne     cp_l
+                puls    x,pc
+; Y -> an RIBF time (7) -> U: RBF's YY MM DD HH MM (5)
+rtime           bsr     rtime3
+                ldd     4,y
+                std     3,u
+                rts
+rtime3          ldd     ,y              ; the year: 0 not known
+                beq     rt_0
+                subd    #1900
+rt_0            stb     ,u
+                ldd     2,y
+                std     1,u
+                rts
+; Y -> a 0-ended UTF-8 name, U -> RBF's, B = its room: the last byte with
+; bit 7 (bytes over 127: _)
+rname           stb     rn_n,pcr
+                tst     ,y              ; (none: "-")
+                bne     rn_l
+                lda     #'-|$80
+                sta     ,u
+                rts
+rn_l            lda     ,y+
+                beq     rn_e
+                bpl     rn_a
+                lda     #'_
+rn_a            sta     ,u+
+                dec     rn_n,pcr
+                bne     rn_l
+rn_e            lda     -1,u
+                ora     #$80
+                sta     -1,u
+                rts
+
+;----------------------------------------------------------------------
+; data
+;----------------------------------------------------------------------
+rv_lsn          fdb     0
+rv_buf          fdb     0
+rv_rd           fdb     0
+rv_ds           fdb     0
+mp_n            fdb     0
+mf_seg          fdb     0
+mf_ns           fcb     0
+mf_c            fdb     0
+mf_k            fcb     0
+mf_kd           fcb     0
+ds_p            fdb     0
+ds_o            fdb     0
+ds_n            fcb     0
+ds_k            fcb     0
+rn_n            fcb     0
+cl_k            fcb     0
+cr_v            fdb     0
+cr_n            fcb     0
+rg_nx           fcb     0
+rg_tab          zmb     5*NRANGE
+dv_ent          zmb     DS_SZ*4
+rent            zmb     24
+rw1             zmb     256
+
+                fcb     0,0,0           ; CRC: tools/mkmod.py
+mod_end         equ     *

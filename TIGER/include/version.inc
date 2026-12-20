@@ -7,13 +7,13 @@
 ; Criteria for the major steps: docs/roadmap-1.0.md.
 ;----------------------------------------------------------------------
 VER_TIGER       macro
-                fcc     "0.774"
+                fcc     "0.775"
                 endm
 ; The Kernal's own number (2026-12-12): MAJOR.MINOR.REVISION. The first
 ; series, 0.001-0.999, is 0.1.1-0.1.999; 0.2.0 followed it. Each Kernal
 ; change adds 1 to the revision.
 VER_KERNAL      macro
-                fcc     "0.2.19"
+                fcc     "0.2.20"
                 endm
 
 ; TigerWRITE's own version (2026-11-08: it is independent of the

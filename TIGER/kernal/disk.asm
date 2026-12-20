@@ -124,6 +124,12 @@ im_desc         fcb     $FF,1
                 fdb     s_immod
                 fdb     0
 s_immod         fcn     "I/O Manager"
+rb_desc         fcb     $FF,1           ; (2026-12-20: the Drivers module's
+                                        ;   dr_ribf loads it, ld_res, when a
+                                        ;   drive holds an RIBF volume)
+                fdb     s_rbmod
+                fdb     0
+s_rbmod         fcn     "RIBF"
 sc_desc         fcb     $FF,1
                 fdb     s_scmod
                 fdb     0
@@ -383,8 +389,12 @@ bv_dci          fdb     bv_rts          ; dc_init: the small cache emptied
 bv_wb           fdb     bv_no           ; WriteBlock
 bv_vwb          fdb     bv_no           ; VerWriteBlock
 bv_pb           fdb     bv_no           ; PutBlock
+bv_fs           fdb     0               ; (2026-12-20) the RIBF module's table
+                                        ;   (drivers/ribfview.asm): the I/O
+                                        ;   Manager's ReadLSN and WriteLSN go
+                                        ;   there first; 0 none
 BV_N            equ     *-bk_vec
-bv_dflt         fdb     rd_raw,wr_raw,dk_noerr,bv_rts,bv_rts,bv_rts,bv_rts,bv_no,bv_no,bv_no
+bv_dflt         fdb     rd_raw,wr_raw,dk_noerr,bv_rts,bv_rts,bv_rts,bv_rts,bv_no,bv_no,bv_no,0
 bv_reset        ldx     #bv_dflt
                 ldu     #bk_vec
                 ldb     #BV_N
