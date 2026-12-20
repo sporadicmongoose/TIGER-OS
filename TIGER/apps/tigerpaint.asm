@@ -22,6 +22,7 @@
                 include "geosapi.inc"
                 include "geosvars.inc"
                 include "memmap.inc"
+                include "aksyms.inc"    ; (2026-12-20) File Tools' gate: a new picture file
 
 SCR_W           equ     256
 SCR_H           equ     192
@@ -64,6 +65,7 @@ gp_start        jsr     UseSystemFont
                 sta     <dispBufferOn
 
                 lbsr    ws_init
+                lbsr    clear_menubar
                 lbsr    clear_canvas
                 lbsr    save_undo
                 lbsr    draw_chrome
@@ -186,6 +188,7 @@ mi_bw           fcn     "B/W Patterns"
 mi_phase        fcn     "Swap Phase"
 
 act_about       jsr     GotoFirstMenu
+                lbsr    box_prep
                 leax    s_about1,pcr
                 stx     <r5
                 leax    s_about2,pcr
@@ -196,6 +199,7 @@ act_about       jsr     GotoFirstMenu
                 rts
 
 act_help        jsr     GotoFirstMenu
+                lbsr    box_prep
                 leax    s_help1,pcr
                 stx     <r5
                 leax    s_help2,pcr
@@ -256,17 +260,29 @@ act_open        jsr     GotoFirstMenu
                 jsr     FindFile
                 bcs     ao_err
                 lbsr    save_undo
-                ; Read 6144 bytes into SCREEN
+                leax    fname_buf,pcr   ; (2026-12-20: a picture is a record
+                stx     <r0             ;   file, as TigerWRITE's documents)
+                jsr     OpenRecordFile
+                bcs     ao_err
+                clra
+                jsr     PointRecord
+                bcs     ao_cl
                 ldd     #SCREEN
                 std     <r7
                 ldd     #SCREEN_SIZE
                 std     <r2
-                jsr     ReadFile
+                jsr     ReadRecord
+ao_cl           pshs    cc
+                jsr     CloseRecordFile
+                puls    cc
                 bcs     ao_err
                 lbsr    draw_chrome
                 jsr     ReDoMenu
 ao_x            rts
-ao_err          leax    s_ioerr,pcr
+ao_err
+                leax    pt_recover,pcr  ; (loading File Tools may have cleared it)
+                stx     recoverVector
+                leax    s_ioerr,pcr
                 stx     <r5
                 leax    fname_buf,pcr
                 stx     <r6
@@ -285,38 +301,46 @@ act_save        jsr     GotoFirstMenu
                 leax    fname_buf,pcr
                 stx     <r0
                 jsr     DeleteFile      ; replace if exists
-                ; Build fileHeader for 6144-byte APPL_DATA
-                leax    hdr_buf,pcr
-                ldb     #0
-as_z            clr     ,x+
-                decb
-                bne     as_z
+                leax    fname_buf,pcr   ; (2026-12-20: the old SaveFile wrote
+                stx     <r0             ;   a GEOS block chain, which an RBF
+                leax    pt_hdr,pcr      ;   disk has no room for: "disk I/O
+                stx     <r1             ;   error", or nothing found again;
+                lda     #APPL_DATA      ;   now File Tools' new record file,
+                sta     <r2L            ;   written as TigerWRITE's)
+                lbsr    pt_ft
+                lbcs    ao_err
                 leax    fname_buf,pcr
-                leay    hdr_buf+O_GHFNAME,pcr
-as_fn           lda     ,x+
-                sta     ,y+
-                bne     as_fn
-                lda     #APPL_DATA
-                sta     hdr_buf+O_GHGEOS_TYPE,pcr
-                lda     #SEQUENTIAL
-                sta     hdr_buf+O_GHSTR_TYPE,pcr
+                stx     <r0
+                jsr     OpenRecordFile
+                lbcs    ao_err
+                clra
+                jsr     PointRecord
+                bcs     as_cl
                 ldd     #SCREEN
-                std     hdr_buf+O_GHST_ADDR,pcr
-                ldd     #SCREEN+SCREEN_SIZE
-                std     hdr_buf+O_GHEND_ADDR,pcr
-                leax    hdr_buf,pcr
-                stx     <r9
-                clrb
-                jsr     SaveFile
-                bcs     ao_err
+                std     <r7
+                ldd     #SCREEN_SIZE
+                std     <r2
+                jsr     WriteRecord
+as_cl           pshs    cc
+                jsr     CloseRecordFile
+                puls    cc
+                lbcs    ao_err
                 rts
 
-open_user_dir   clra
-                jsr     SetDevice
-                bcs     oud_x
-                jsr     OpenDisk
-                bcs     oud_x
-                ldd     #0
+; File Tools' routine 8, as the Kernal's own entries call it (the gate
+; takes the registers from the stack)
+pt_ft           leas    -2,s
+                pshs    d,x,y,u
+                ldb     #8*3
+                jmp     ftg_ix
+
+; a picture file's header block: the kinds, its class, VLIR
+pt_hdr          fcb     $44,3,$83,APPL_DATA,1
+                fcb     $4D,16
+                fcc     "TigerPaint V1.0 "
+                fcb     0
+
+open_user_dir   ldd     #0
                 jsr     SetCurDir
                 bcs     oud_x
                 leax    s_userdir,pcr
@@ -330,22 +354,79 @@ open_user_dir   clra
 oud_ok          andcc   #~1
 oud_x           rts
 
+; (2026-12-20: on a 64K Color Computer 2 the box found no room to keep the
+; picture under it and, as this program had no way to redraw it, was refused:
+; no Save or Open box at all) the picture is copied to the undo buffer first
+; and whatever the box could not keep is redrawn from that copy
 ask_filename    stx     <r6
+                lbsr    box_prep
                 leax    fname_buf,pcr
                 stx     <r5
                 clr     fname_buf,pcr
                 leax    dlg_fname,pcr
                 stx     <r0
-                jsr     DoDlgBox
-                lda     sysDBData
-                cmpa    #OK
-                bne     af_can
-                tst     fname_buf,pcr
+                jsr     DoDlgBox        ; (recoverVector stays: the error box after
+                lda     sysDBData       ;   it needs it too; the screen has not
+                                        ;   changed since the copy)
+                cmpa    #OK             ; (2026-12-20: ENTER in the name's field
+                beq     af_ok           ;   ends the box as DBGETSTRING, not OK,
+                cmpa    #DBGETSTRING    ;   and was taken for Cancel: nothing was
+                bne     af_can          ;   saved)
+af_ok           tst     fname_buf,pcr
                 beq     af_can
                 andcc   #~1
                 rts
 af_can          orcc    #1
                 rts
+
+box_prep        lbsr    save_undo
+                leax    pt_recover,pcr
+                stx     recoverVector
+                rts
+
+; recoverVector: rows r2L..r2H, dot columns r3..r4 of the screen back from
+; the undo buffer's copy
+pt_recover      pshs    d,x,y,u
+                ldd     <r3
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                pshs    b               ; the first byte column
+                ldd     <r4
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                subb    ,s
+                incb
+                pshs    b               ; how many columns (1,s: the first)
+                lda     <r2L
+ptr_row         pshs    a
+                ldb     #32
+                mul
+                addb    2,s
+                adca    #0
+                leax    undo_buf,pcr
+                leax    d,x
+                ldu     #SCREEN
+                leau    d,u
+                ldb     1,s
+ptr_b           lda     ,x+
+                sta     ,u+
+                decb
+                bne     ptr_b
+                puls    a
+                cmpa    <r2H
+                beq     ptr_x
+                inca
+                bra     ptr_row
+ptr_x           leas    2,s
+                puls    d,x,y,u,pc
 
 dlg_two         fcb     DEF_DB_POS|1
                 fcb     DBVARSTR,12,24,r5
@@ -383,6 +464,22 @@ du_l            ldu     ,x++
                 lbsr    draw_chrome
                 jsr     ReDoMenu
                 rts
+
+; (2026-12-20: the deskTop's "view disk options" and the date stayed to the
+; right of this program's menus) the menu bar's row white to the screen's
+; right edge, as TigerWRITE does
+clear_menubar   jsr     TempHideMouse
+                clra
+                jsr     SetPattern
+                clr     <r2L
+                lda     #MB_H-2
+                sta     <r2H
+                ldd     #0
+                std     <r3
+                ldd     scrWidth
+                subd    #1
+                std     <r4
+                jmp     Rectangle
 
 clear_canvas    jsr     TempHideMouse
                 clra
@@ -433,7 +530,8 @@ draw_chrome     jsr     TempHideMouse
                 sta     <r2H
                 ldd     #0
                 std     <r3
-                ldd     #SCR_W-1
+                ldd     scrWidth
+                subd    #1
                 std     <r4
                 jsr     Rectangle
 
