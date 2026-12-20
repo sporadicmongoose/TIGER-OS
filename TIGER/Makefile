@@ -278,6 +278,9 @@ DSK156 := $(subst --panel "Multi-Pak=$(BUILD)/mpiset.mod",,$(DSK156))
 # (drivers/video3.asm, a K larger): Clock Info and TIGER Info off the 156K
 # test disk too
 DSK156 := $(subst --panel "Clock Info=$(BUILD)/clockinfo.mod",,$(subst --panel "TIGER Info=$(BUILD)/tigerinfo.mod",,$(DSK156)))
+# (2026-12-20: the Video driver draws for the Display manager now, 15
+# pages) the Joystick and Sound panels off the 156K test disk too
+DSK156 := $(subst --panel "Joystick=$(BUILD)/joystick.mod",,$(subst --panel "Sound=$(BUILD)/sndset.mod",,$(DSK156)))
 PRODFILES := --da Tora=$(BUILD)/tora.da --da Music=$(BUILD)/music.mod \
 	--da "Say & Play=$(BUILD)/sayplay.mod" --util "Sprites=$(BUILD)/sprites.mod" \
 	--util "Sound Library=$(BUILD)/soundlib.mod" --util "Speech=$(BUILD)/speech.mod" --file USER:BACH.SNG=songs/BACH.SNG
