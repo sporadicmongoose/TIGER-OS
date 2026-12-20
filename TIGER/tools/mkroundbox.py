@@ -4,7 +4,7 @@
 """mkroundbox.py - TIGER's own TigerDraw scripts (0.525 RoundBox's shape;
 0.713 TigerDraw, docs/tigerdraw.md; 0.714 the one-pass box). As the theme
 carries them (tools/mktheme.py) and as the Kernal's own, square ones
-(kernal/tdkernal.inc, written when run). A rectangle is x0, y0, x1, y1; each
+(apps/tdkernal.inc, written when run). A rectangle is x0, y0, x1, y1; each
 coordinate a byte: bit 7 = from the box's right (x) or bottom (y) edge,
 else its left or top; bits 0-6 a signed offset."""
 L, T, R, B = 0, 0, 1, 1
@@ -103,4 +103,4 @@ def kernal_inc():
 
 
 if __name__ == "__main__":
-    open("kernal/tdkernal.inc", "w").write(kernal_inc())
+    open("apps/tdkernal.inc", "w").write(kernal_inc())

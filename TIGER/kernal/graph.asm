@@ -762,3 +762,4 @@ aph_lp          sta     80,x            ; pattern 10 (bytes 80..87)
 aph_x           lda     art_phase
                 rts
 art_phase       fcb     $FF
+k_artph         equ     art_phase       ; (2026-12-20: its name for modules, aksyms.inc)

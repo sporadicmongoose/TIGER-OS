@@ -6,8 +6,17 @@ scripts live in the theme record (docs/themes.md), so the look is data: the
 UI side changes it in `tools/mktheme.py` and `tools/mkroundbox.py`, not in
 the Kernal.
 
-Code: `kernal/uidraw.asm` (the engine), `kernal/graph2.asm` (GraphicsString,
-which runs the commands), `include/theme.inc` (the numbers).
+Code: `apps/tdraw.asm`, the "TigerDraw" module (the engine and its commands
+from 11; out of the Kernal since 0.774), `kernal/uidraw.asm` (RoundBox and
+the Kernal's stub), `kernal/graph2.asm` (GraphicsString's commands 1-10,
+which the module calls), `include/theme.inc` (the numbers).
+
+The stub loads the module on the first box drawn. On a MOOH or Color
+Computer 3 it sits in a block of the paging window and stays there; on a
+64K machine it is in the pool and stays until room is wanted for a program
+(it is let go after the resident deskTop), then comes back at the next box.
+If it cannot be loaded, RoundBox draws a plain box (white, a black frame)
+and the other scripts draw nothing.
 
 ## The call
 

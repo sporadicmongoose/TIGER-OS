@@ -1326,7 +1326,8 @@ la_g1           bsr     dt_evict        ; (the resident deskTop too)
 ; deskTop must be read again
 la_nomem        lbra    k_EnterDeskTop
 
-; dt_evict: the resident deskTop's pages go (carry set if there were
+; dt_evict: the resident deskTop's pages go (or, none, TigerDraw's;
+; carry set if there were
 ; none). If it was the running app, nothing runs now: callers either load
 ; another app or go to EnterDeskTop.
 dt_evict        lda     dt_h
@@ -1350,7 +1351,14 @@ dte_1           lda     #$FF            ;   would call into freed pages)
                 sta     dt_h
                 andcc   #~CC_C
                 rts
-dte_no          orcc    #CC_C
+dte_no          lda     td_desc+MD_H    ; (2026-12-20) no deskTop: TigerDraw's
+                cmpa    #WL_H           ;   pages, if it is in the pool (it is
+                bhs     dte_n2          ;   kept there until room is wanted;
+                ldx     #td_desc        ;   loaded again at the next box)
+                lbsr    md_free
+                andcc   #~CC_C
+                rts
+dte_n2          orcc    #CC_C
                 rts
 
 dt_h            fcb     $FF             ; the resident deskTop's pages

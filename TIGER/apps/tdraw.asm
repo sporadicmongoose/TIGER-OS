@@ -1,0 +1,505 @@
+;----------------------------------------------------------------------
+; tdraw.asm - TigerDraw (2026-12-20: out of the Kernal, its room freed).
+; The Kernal keeps RoundBox and a stub (kernal/uidraw.asm); the stub loads
+; this module on the first box drawn (a window library: on a MOOH or Color
+; Computer 3 in block A beside File Tools, else in the pool, kept until
+; room is wanted: the Kernal's dt_evict) and calls it with A = a script, B = its flags. Not
+; loadable: the stub draws a plain box. The vector chrome's commands
+; (docs/tigerdraw.md) join it here, where it has room to grow.
+;
+; Its scripts run as GraphicsString does (kernal/graph2.asm): commands
+; 1-10 go to the Kernal's own (gs_table), TigerDraw's from 11 are here.
+;----------------------------------------------------------------------
+                include "config.inc"
+                include "hw.inc"
+                include "memmap.inc"
+                include "geosregs.inc"
+                include "geosconst.inc"
+                include "module.inc"
+                include "geosapi.inc"
+                include "geosvars.inc"
+                include "aksyms.inc"
+                include "theme.inc"
+
+                org     0
+mod_start       fdb     M_SYNC
+                fdb     mod_end
+                fdb     mod_name
+                fcb     MT_PRGRM|ML_6809
+                fcb     $81
+                fcb     0
+                fdb     td_exports      ; (the "entry": the export table)
+                fdb     0
+mod_name        fcs     "TigerDraw"
+td_exports      fdb     td_main
+g_lm            equ     $84             ; (the Kernal's drawing scratch, kernal/kvars.inc)
+g_rm            equ     $85
+g_cnt           equ     $86
+g_tmp           equ     $87
+
+; r0 = a script: its commands to its 0 (as GraphicsString), r0 after it
+gs_run          ldx     <r0
+                lda     ,x+
+                stx     <r0
+                tsta
+                beq     gsr_x
+                cmpa    #TD_LAST
+                bhi     gs_run          ; unknown: ignored
+                cmpa    #TD_RECTS
+                bhs     gsr_td
+                deca                    ; 1-10: the Kernal's
+                lsla
+                ldy     #gs_table
+                ldd     a,y
+                jsr     d,y
+                bra     gs_run
+gsr_td          suba    #TD_RECTS       ; 11-: TigerDraw's
+                lsla
+                leay    td_table,pcr
+                ldd     a,y
+                jsr     d,y
+                bra     gs_run
+gsr_x           rts
+td_table        fdb     td_rects-td_table,td_frame-td_table,td_grey-td_table
+                fdb     td_if-td_table,td_call-td_table
+                fdb     td_inv-td_table,td_bitmap-td_table,td_box-td_table
+
+;----------------------------------------------------------------------
+; TigerDraw (TIGER, 0.713): A = a script (TDS_*), B = its flags (what its
+; TD_IF commands test), r2L/r2H rows, r3/r4 columns = the box its
+; coordinates are measured from. r0, r2-r4 and the pattern are kept.
+;----------------------------------------------------------------------
+td_main         andb    #TDF_CALLER     ; (0.730) the caller's flags, bits 0-4;
+                stb     td_fl,pcr           ;   bits 5-7 the screen's (TDF_*):
+                ldb     #TDF_BW         ;   black and white unless the
+                tst     vidCfg          ;   start-up box was answered on the
+                bne     tdf_s           ;   artifact-colour screen
+                ldb     k_artph         ;   ($FF: not answered)
+                bmi     tdf_bw
+                bne     tdf_b
+                ldb     #TDF_ORA        ; phase 0: the $AA dots orange
+                bra     tdf_s
+tdf_b           ldb     #TDF_ORB        ; phase 1: the $55 dots orange
+                bra     tdf_s
+tdf_bw          ldb     #TDF_BW
+tdf_s           orb     td_fl,pcr
+                stb     td_fl,pcr
+                ldx     <r0
+                pshs    x
+                ldx     <curPattern
+                pshs    x
+                ldx     <r3
+                stx     rb_l,pcr
+                ldx     <r4
+                stx     rb_r,pcr
+                ldx     <r2             ; (r2H, r2L)
+                stx     rb_b,pcr
+                bsr     td_run
+                ldd     rb_l,pcr
+                std     <r3
+                ldd     rb_r,pcr
+                std     <r4
+                ldd     rb_b,pcr
+                std     <r2
+                puls    x
+                stx     <curPattern
+                puls    x
+                stx     <r0
+                andcc   #~CC_C          ; (drawn: the Kernal's stub falls back
+                rts                     ;   to a plain box only when not loaded)
+
+; A = a script: run it (as GraphicsString; r0 after it)
+td_run          ldx     thmPtr          ; the theme's, if it has that one
+                beq     tdr_k
+                leax    TH_SCR,x
+                cmpa    #TD_NS-1
+                bhi     tdr_k
+                ldb     a,x
+                beq     tdr_k
+                ldx     thmPtr
+                bra     tdr_go
+tdr_k           cmpa    #TDS_FOCUS      ; else the Kernal's (none past these)
+                bls     tdr_k1
+                lda     #TDS_FOCUS+1
+tdr_k1          leax    td_kt,pcr
+                ldb     a,x
+tdr_go          abx
+                stx     <r0
+                lbra    gs_run
+
+; TD_CALL n: script n, then on
+td_call         ldx     <r0
+                lda     ,x+
+                pshs    x
+                bsr     td_run
+                puls    x
+                stx     <r0
+                rts
+
+; TD_IF mask, skip: past the next skip bytes unless a flag in mask is set
+td_if           ldx     <r0
+                ldd     ,x++
+                anda    td_fl,pcr
+                bne     tdi_x
+                abx
+tdi_x           stx     <r0
+                rts
+
+; TD_RECTS n, n rectangles: filled with the pattern
+td_rects        ldx     <r0
+                ldb     ,x+
+                stx     <r0
+                stb     rb_n,pcr
+                beq     tdr_x
+tdr_l           lbsr    td_r4
+                bcs     tdr_n
+                jsr     Rectangle
+tdr_n           dec     rb_n,pcr
+                bne     tdr_l
+tdr_x           rts
+
+; TD_FRAME a rectangle, a line byte: its frame ($AA dotted)
+td_frame        lbsr    td_r4
+                ldx     <r0
+                lda     ,x+
+                stx     <r0
+                bcs     tdr_x
+                jmp     FrameRectangle
+
+; TD_GREY a rectangle, two masks (0.714): the dots of each mask's 1 bits
+; made white, the first mask on even rows, the second on odd ($55,$AA: a
+; checkerboard): a grey over what is there, a dimmed item (the screen's 1
+; is white)
+td_grey         lbsr    td_r4
+                pshs    cc              ; (0.714) then its two masks: the dots
+                ldx     <r0             ;   made white on even rows, on odd
+                ldd     ,x++
+                std     td_gm,pcr
+                stx     <r0
+                puls    cc
+                bcs     tdr_x
+                jsr     g_setbuf        ; (the screen drawn on)
+                lda     <r2L            ; the pointer off those rows, held
+                sta     <r11L           ;   until the main loop is idle
+                ldb     <r2H
+                jsr     m_hide
+tdg_row         jsr     g_hsetup        ; X = the first byte, the edge masks
+                lda     <r11L
+                lsra
+                lda     td_gm,pcr
+                bcc     tdg_1
+                lda     td_gm+1,pcr
+tdg_1           sta     <g_tmp
+                ldb     <g_cnt
+                lda     <g_lm
+tdg_b           anda    <g_tmp
+                ora     ,x
+                sta     ,x+
+                decb
+                bmi     tdg_n
+                lda     #$FF
+                tstb
+                bne     tdg_b
+                lda     <g_rm
+                bra     tdg_b
+tdg_n           lda     <r11L
+                inc     <r11L
+                cmpa    <r2H
+                blo     tdg_row
+                rts
+
+; TD_INVERT a rectangle (0.714): inverted (a selection, a solid button)
+td_inv          lbsr    td_r4
+                bcs     tdi_n
+                jmp     InvertRectangle
+tdi_n           rts
+
+; TD_BITMAP x, y, w, h, w x h bytes (0.714): a 1-bit picture, its top left
+; at x, y (from the box's edges), w bytes wide, h rows; a 1 bit is drawn
+; black, a 0 bit left as it is
+td_bitmap       ldx     <r0
+                ldb     ,x+
+                lbsr    rb_cx
+                std     td_bx,pcr
+                ldb     ,x+
+                lbsr    rb_cy
+                stb     <r11L
+                ldd     ,x++
+                sta     td_bw,pcr
+                stb     td_bh,pcr
+tdb_row         lda     td_bw,pcr
+                sta     td_bc,pcr
+                ldd     td_bx,pcr
+                std     <r3
+tdb_byte        lda     ,x+
+                stx     <r0
+                ldb     #8
+tdb_bit         lsla
+                pshs    d
+                bcc     tdb_n
+                tst     <r3             ; (on the screen only)
+                bne     tdb_n
+                lda     <r11L
+                cmpa    #SCR_HEIGHT
+                bhs     tdb_n
+                andcc   #~CC_N
+                orcc    #CC_C
+                jsr     DrawPoint
+tdb_n           ldd     <r3
+                addd    #1
+                std     <r3
+                puls    d
+                decb
+                bne     tdb_bit
+                ldx     <r0
+                dec     td_bc,pcr
+                bne     tdb_byte
+                inc     <r11L
+                dec     td_bh,pcr
+                bne     tdb_row
+                rts
+
+; TD_BOX a rectangle, radius, fill, frame (0.714; the UI side's note
+;: a box with rounded
+; corners in one pass down its rows. The radius in rows ($FF: half the
+; height, a pill; at most 15); the fill a pattern number ($FF none; bit
+; 7: its rows lined up with the box's top, not the screen); the frame a line
+; byte (0 none). A shadow is a TD_BOX one down and right, filled black,
+; drawn first.
+td_box          lbsr    td_r4
+                pshs    cc
+                ldx     <r0
+                ldd     ,x++
+                sta     td_rad,pcr
+                stb     td_fil,pcr
+                lda     ,x+
+                sta     td_frm,pcr
+                stx     <r0
+                puls    cc
+                lbcs    tbx_x
+                ldd     <r3
+                std     tx_l,pcr
+                ldd     <r4
+                std     tx_r,pcr
+                ldd     <r2             ; (r2H, r2L)
+                std     tx_b,pcr
+                suba    tx_t,pcr            ; the radius: at most half the
+                inca                    ;   height, and 15
+                lsra
+                cmpa    #15
+                bls     tbx_r1
+                lda     #15
+tbx_r1          cmpa    td_rad,pcr
+                bhs     tbx_r2
+                sta     td_rad,pcr
+tbx_r2          lda     td_fil,pcr
+                cmpa    #$FF
+                beq     tbx_r3
+                anda    #$7F
+                jsr     SetPattern
+tbx_r3          lda     tx_t,pcr
+                sta     <r11L
+tbx_row         lda     <r11L           ; d: the rows to the nearer edge
+                suba    tx_t,pcr
+                ldb     tx_b,pcr
+                subb    <r11L
+                pshs    b
+                cmpa    ,s+
+                bls     tbx_d
+                tfr     b,a
+tbx_d           sta     tx_d,pcr
+                clr     tx_in,pcr
+                clr     tx_e,pcr
+                cmpa    td_rad,pcr
+                bhs     tbx_m
+                tfr     a,b
+                lbsr    td_inset
+                stb     tx_in,pcr
+                stb     tx_e,pcr
+tbx_m           ldb     tx_d,pcr
+                beq     tbx_top         ; the top or bottom row
+                cmpb    td_rad,pcr          ; the edge's run: from the inset to
+                bhi     tbx_side        ;   the row before's inset - 1
+                decb
+                lbsr    td_inset
+                decb
+                cmpb    tx_e,pcr
+                bls     tbx_side
+                stb     tx_e,pcr
+tbx_side        lda     td_frm,pcr
+                beq     tbx_nf
+                ldb     tx_in,pcr           ; the left run
+                bsr     tbx_lx
+                std     <r3
+                ldb     tx_e,pcr
+                bsr     tbx_lx
+                bsr     tbx_hl
+                ldb     tx_e,pcr            ; the right run
+                bsr     tbx_rx
+                std     <r3
+                ldb     tx_in,pcr
+                bsr     tbx_rx
+                bsr     tbx_hl
+                ldb     tx_e,pcr            ; the fill between
+                incb
+                bra     tbx_f
+tbx_nf          ldb     tx_in,pcr
+tbx_f           lda     td_fil,pcr
+                cmpa    #$FF
+                beq     tbx_n
+                pshs    b
+                bsr     tbx_lx
+                std     <r3
+                puls    b
+                bsr     tbx_rx
+                std     <r4
+                cmpd    <r3
+                blt     tbx_n
+                bsr     tbx_pat
+                jsr     HorizontalLine
+                bra     tbx_n
+tbx_top         ldb     tx_in,pcr           ; the whole row: the frame (or the
+                bsr     tbx_lx          ;   fill, with none)
+                std     <r3
+                ldb     tx_in,pcr
+                bsr     tbx_rx
+                std     <r4
+                lda     td_frm,pcr
+                bne     tbx_t1
+                lda     td_fil,pcr
+                cmpa    #$FF
+                beq     tbx_n
+                bsr     tbx_pat
+tbx_t1          jsr     HorizontalLine
+tbx_n           lda     <r11L
+                inc     <r11L
+                cmpa    tx_b,pcr
+                lblo    tbx_row
+tbx_x           rts
+tbx_hl          std     <r4             ; D = the right end: a frame run
+                lda     td_frm,pcr
+                jmp     HorizontalLine
+tbx_lx          clra                    ; B -> D = the left + B
+                addd    tx_l,pcr
+                rts
+tbx_rx          negb                    ; B -> D = the right - B
+                sex
+                addd    tx_r,pcr
+                rts
+; A = the fill pattern's byte for row r11L (bit 7 of the fill: its rows
+; counted from the box's top; across, the screen's 8-dot columns: the UI
+; "the box's left edge rounded to 8 dots")
+tbx_pat         ldb     <r11L
+                tst     td_fil,pcr
+                bpl     tbp_s
+                subb    tx_t,pcr
+tbp_s           andb    #7
+                ldx     <curPattern
+                lda     b,x
+                rts
+; B = d (under the radius) -> B = the inset: r - the whole square root
+; of r^2 - (r - d)^2
+td_inset        lda     td_rad,pcr
+                pshs    a               ; ,s: r
+                negb
+                addb    ,s              ; r - d
+                tfr     b,a
+                mul
+                pshs    b               ; ,s: (r - d)^2, 1,s: r
+                lda     1,s
+                tfr     a,b
+                mul
+                subb    ,s+             ; r^2 - (r - d)^2
+                stb     tx_v,pcr
+                clra                    ; the root, counted up
+tdn_l           inca
+                pshs    a
+                tfr     a,b
+                mul                     ; (its square)
+                tsta
+                puls    a
+                bne     tdn_x
+                cmpb    tx_v,pcr
+                bls     tdn_l
+tdn_x           deca
+                pshs    a
+                ldb     1,s             ; r - the root
+                subb    ,s+
+                leas    1,s
+                rts
+
+; the next rectangle in the script (x0, y0, x1, y1, each from an edge of
+; the box: bit 7 the right or bottom, bits 0-6 a signed offset) -> r3,
+; r2L, r4, r2H; C set when it is past the screen's right or bottom
+td_r4           ldx     <r0
+                ldd     <r0
+                addd    #4
+                std     <r0
+                ldb     2,x
+                bsr     rb_cx
+                cmpd    #SCR_WIDTH-1
+                bhi     td4_o
+                std     <r4
+                ldb     ,x
+                bsr     rb_cx
+                std     <r3
+                ldb     3,x
+                bsr     rb_cy
+                cmpb    #SCR_HEIGHT-1
+                bhi     td4_o
+                stb     <r2H
+                ldb     1,x
+                bsr     rb_cy
+                stb     <r2L
+                andcc   #~CC_C
+                rts
+td4_o           orcc    #CC_C
+                rts
+
+; B = a coded x -> D; a coded y -> B
+rb_cx           bsr     rb_off
+                bmi     rcx_r
+                addd    rb_l,pcr
+                rts
+rcx_r           addd    rb_r,pcr
+                rts
+rb_cy           bsr     rb_off
+                bmi     rcy_b
+                addb    rb_t,pcr
+                rts
+rcy_b           addb    rb_b,pcr
+                rts
+; B = a code -> D = its offset; N = from the right or bottom
+rb_off          pshs    b
+                lslb
+                asrb
+                sex
+                tst     ,s+
+                rts
+
+rb_l            fdb     0
+rb_r            fdb     0
+rb_b            fcb     0               ; (r2H, then r2L: as ldd <r2)
+rb_t            fcb     0
+rb_n            fcb     0
+td_fl           fcb     0
+td_gm           fdb     0               ; (0.714) TD_GREY's masks
+td_rad          fcb     0               ; (0.714) TD_BOX's
+td_fil          fcb     0
+td_frm          fcb     0
+tx_l            fdb     0
+tx_r            fdb     0
+tx_b            fcb     0               ; (r2H, then r2L: as ldd <r2)
+tx_t            fcb     0
+tx_d            fcb     0
+tx_in           fcb     0
+tx_e            fcb     0
+tx_v            fcb     0
+td_bx           fdb     0               ; (0.714) TD_BITMAP's
+td_bw           fcb     0
+td_bh           fcb     0
+td_bc           fcb     0
+                include "tdkernal.inc"  ; the Kernal's own scripts (tools/mkroundbox.py)
+
+                fcb     0,0,0           ; CRC: tools/mkmod.py
+mod_end         equ     *

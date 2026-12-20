@@ -83,7 +83,7 @@ k_i_GraphicsString
 ;   5 NEWPATTERN p           6 ESC_PUTSTRING x(w) y(b) string 0
 ;   7 FRAME_RECTO x y        8 PEN_X_DELTA dx(w)
 ;   9 PEN_Y_DELTA dy(w)      10 PEN_XY_DELTA dx(w) dy(w)       0 end
-;   (0.713) TigerDraw's, for scripts run by TigerDraw (kernal/uidraw.asm,
+;   (0.713) TigerDraw's, for scripts run by TigerDraw (apps/tdraw.asm,
 ;   docs/tigerdraw.md): 11 TD_RECTS  12 TD_FRAME  13 TD_GREY  14 TD_IF
 ;   15 TD_CALL  (0.714) 16 TD_INVERT  17 TD_BITMAP  18 TD_BOX
 ;----------------------------------------------------------------------
@@ -93,8 +93,8 @@ gs_loop         ldx     <r0
                 stx     <r0
                 tsta
                 beq     gs_done
-                cmpa    #TD_LAST        ; (0.713: TigerDraw's from 11)
-                bhi     gs_loop         ; unknown: ignore
+                cmpa    #TD_RECTS-1     ; (2026-12-20: TigerDraw's, from 11,
+                bhi     gs_loop         ;   in its module: unknown here)
                 deca
                 lsla
                 leay    gs_table,pcr
@@ -107,9 +107,6 @@ gs_table        fdb     gs_move-gs_table,gs_line-gs_table,gs_rect-gs_table
                 fdb     gs_none-gs_table,gs_pat-gs_table,gs_str-gs_table
                 fdb     gs_frame-gs_table,gs_dx-gs_table,gs_dy-gs_table
                 fdb     gs_dxy-gs_table
-                fdb     td_rects-gs_table,td_frame-gs_table,td_grey-gs_table
-                fdb     td_if-gs_table,td_call-gs_table
-                fdb     td_inv-gs_table,td_bitmap-gs_table,td_box-gs_table
 
 ; read x (word) and y (byte) from the stream: D = x, gs_ny = y
 gs_coord        ldx     <r0
