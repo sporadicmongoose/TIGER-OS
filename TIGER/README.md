@@ -1,6 +1,6 @@
 # TIGER
 
-A GEOS-compatible graphical system for the Tandy Color Computer 2 and 3,
+A GEOS-inspired graphical system for the Tandy Color Computer 2 and 3,
 written natively in 6809 assembly. (Release name: TIGER; development
 code name GS-09.)
 
