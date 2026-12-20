@@ -63,6 +63,8 @@ gsr_x           rts
 td_table        fdb     td_rects-td_table,td_frame-td_table,td_grey-td_table
                 fdb     td_if-td_table,td_call-td_table
                 fdb     td_inv-td_table,td_bitmap-td_table,td_box-td_table
+                fdb     td_line-td_table,td_pset-td_table,td_poly-td_table
+                fdb     td_circ-td_table,td_tri-td_table,td_text-td_table
 
 ;----------------------------------------------------------------------
 ; TigerDraw (TIGER, 0.713): A = a script (TDS_*), B = its flags (what its
@@ -277,7 +279,7 @@ td_box          lbsr    td_r4
                 stx     <r0
                 puls    cc
                 lbcs    tbx_x
-                ldd     <r3
+tbx_go          ldd     <r3             ; (TD_CIRCLE joins here)
                 std     tx_l,pcr
                 ldd     <r4
                 std     tx_r,pcr
@@ -428,6 +430,264 @@ tdn_x           deca
                 leas    1,s
                 rts
 
+;----------------------------------------------------------------------
+; The vector chrome (2026-12-20, the UI side's): lines, dots, polylines,
+; circles, filled triangles and text placed in the box. Points are coded
+; as TD_RECTS' are (from an edge of the box); an ink byte is 0 for white,
+; else black.
+;----------------------------------------------------------------------
+
+; A = an ink byte -> C set (black) or clear (white), N clear: DrawLine's
+td_ink          tsta
+                beq     tk_w
+                andcc   #~CC_N
+                orcc    #CC_C
+                rts
+tk_w            andcc   #~(CC_C|CC_N)
+                rts
+
+; TD_LINE x0, y0, x1, y1, ink: a line (Bresenham, the Kernal's DrawLine)
+td_line         lbsr    td_r4
+                pshs    cc
+                ldx     <r0
+                lda     ,x+
+                stx     <r0
+                puls    cc
+                bcs     tl_x
+                ldb     <r2L
+                stb     <r11L
+                ldb     <r2H
+                stb     <r11H
+                lbsr     td_ink
+                jmp     DrawLine
+tl_x            rts
+
+; TD_PSET x, y, ink: one dot
+td_pset         lbsr    tp_pt
+                ldx     <r0
+                lda     ,x+
+                stx     <r0
+                ldd     td_qx,pcr
+                cmpd    #SCR_WIDTH-1
+                bhi     tl_x
+                std     <r3
+                ldb     td_qy,pcr
+                cmpb    #SCR_HEIGHT-1
+                bhi     tl_x
+                stb     <r11L
+                lda     -1,x
+                lbsr     td_ink
+                jmp     DrawPoint
+
+; the next point in the script -> td_qx (16 bits), td_qy
+tp_pt           ldx     <r0
+                ldb     ,x+
+                lbsr    rb_cx
+                std     td_qx,pcr
+                ldb     ,x+
+                lbsr    rb_cy
+                stb     td_qy,pcr
+                stx     <r0
+                rts
+
+; TD_POLY n, ink, n points: lines joining them in turn (a tick: 3 points;
+; close a shape by repeating the first). Points on the screen.
+td_poly         ldx     <r0
+                ldd     ,x++
+                stx     <r0
+                sta     rb_n,pcr
+                stb     td_pc,pcr
+                tsta
+                beq     tpl_x
+                lbsr     tp_pt
+tpl_l           dec     rb_n,pcr
+                beq     tpl_x
+                ldd     td_qx,pcr       ; the last point
+                std     td_px,pcr
+                lda     td_qy,pcr
+                sta     td_py,pcr
+                lbsr     tp_pt           ; to the next
+                ldd     td_px,pcr
+                std     <r3
+                lda     td_py,pcr
+                sta     <r11L
+                ldd     td_qx,pcr
+                std     <r4
+                lda     td_qy,pcr
+                sta     <r11H
+                lda     td_pc,pcr
+                lbsr     td_ink
+                jsr     DrawLine
+                bra     tpl_l
+tpl_x           rts
+
+; TD_CIRCLE x, y, d, fill, frame: a circle d dots across (at most 31), its
+; top left at x, y; the fill and frame as TD_BOX's (a radio button: d 9,
+; fill 0, frame $FF; its dot: d 5, fill 1, frame $FF)
+td_circ         lbsr    tp_pt
+                ldx     <r0
+                lda     ,x+
+                deca
+                sta     td_rad,pcr
+                ldd     ,x++
+                sta     td_fil,pcr
+                stb     td_frm,pcr
+                stx     <r0
+                ldd     td_qx,pcr
+                std     <r3
+                ldb     td_rad,pcr
+                clra
+                addd    <r3
+                cmpd    #SCR_WIDTH-1
+                bhi     tc_x
+                std     <r4
+                lda     td_qy,pcr
+                sta     <r2L
+                adda    td_rad,pcr
+                bcs     tc_x
+                cmpa    #SCR_HEIGHT-1
+                bhi     tc_x
+                sta     <r2H
+                lda     #$FF            ; a pill's radius: half its height
+                sta     td_rad,pcr
+                lbra    tbx_go
+tc_x            rts
+
+; TD_TRI x, y, s, dir, ink: a filled triangle s rows deep, 2s-1 across,
+; its bounding box's top left at x, y; dir 0 pointing up, 1 down, 2 left,
+; 3 right (scroll arrows: s 4; a pop-up's: s 3, dir 1). On the screen.
+td_tri          lbsr    tp_pt
+                ldx     <r0
+                ldd     ,x++
+                sta     tx_d,pcr        ; s
+                stb     tx_e,pcr        ; dir
+                lda     ,x+
+                sta     td_pc,pcr
+                stx     <r0
+                clr     tx_in,pcr       ; k: the row (or column) counted
+                tst     tx_d,pcr
+                beq     tt_x
+tt_l            lda     tx_e,pcr
+                cmpa    #2
+                bhs     tt_v
+                ldb     tx_in,pcr       ; up or down: row y + k,
+                addb    td_qy,pcr
+                stb     <r11L
+                lbsr     tt_a            ;   from x + a
+                clra
+                pshs    d
+                addd    td_qx,pcr
+                std     <r3
+                ldb     tx_d,pcr        ;   to x + 2s - 2 - a
+                clra
+                lslb
+                rola
+                subd    #2
+                subd    ,s++
+                addd    td_qx,pcr
+                std     <r4
+                lda     td_pc,pcr
+                jsr     HorizontalLine
+                bra     tt_n
+tt_v            ldb     tx_in,pcr       ; left or right: column x + k,
+                clra
+                addd    td_qx,pcr
+                std     <r4
+                lbsr     tt_a            ;   from y + a
+                pshs    b
+                addb    td_qy,pcr
+                stb     <r3L
+                ldb     tx_d,pcr        ;   to y + 2s - 2 - a
+                lslb
+                subb    #2
+                subb    ,s+
+                addb    td_qy,pcr
+                stb     <r3H
+                lda     td_pc,pcr
+                jsr     VerticalLine
+tt_n            inc     tx_in,pcr
+                lda     tx_in,pcr
+                cmpa    tx_d,pcr
+                blo     tt_l
+tt_x            rts
+; B = a, the inset of row k: s - 1 - k pointing up or left, else k
+tt_a            ldb     tx_in,pcr
+                lda     tx_e,pcr
+                lsra
+                bcs     tta_x
+                negb
+                addb    tx_d,pcr
+                decb
+tta_x           rts
+
+; TD_TEXT x0, y, x1, mode, a string to its 0: text in the current font, its
+; baseline on row y; mode bits 0-1: 0 from x0, 1 centred between x0 and
+; x1, 2 ending at x1; bit 7 bold, bit 6 reversed (white on black). The
+; width is measured first, so a label sits in the middle of its button.
+td_text         lbsr    tp_pt           ; x0, y
+                ldd     td_qx,pcr
+                std     tx_l,pcr
+                lda     td_qy,pcr
+                sta     tx_t,pcr
+                ldx     <r0
+                ldb     ,x+             ; x1
+                lbsr    rb_cx
+                std     tx_r,pcr
+                lda     ,x+
+                sta     tx_e,pcr
+                stx     <r0             ; (the string)
+                lda     <currentMode
+                pshs    a
+                clra
+                ldb     tx_e,pcr
+                bpl     tx_1
+                ora     #SET_BOLD
+tx_1            bitb    #$40
+                beq     tx_2
+                ora     #SET_REVERSE
+tx_2            sta     <currentMode
+                ldd     #0              ; the width
+                std     td_tw,pcr
+                ldx     <r0
+tw_l            lda     ,x+
+                beq     tw_x
+                pshs    x
+                jsr     GetCharWidth
+                puls    x
+                tfr     a,b
+                clra
+                tst     tx_e,pcr        ; (bold: a dot wider)
+                bpl     tw_1
+                incb
+tw_1            addd    td_tw,pcr
+                std     td_tw,pcr
+                bra     tw_l
+tw_x            lda     tx_e,pcr
+                anda    #3
+                beq     tx_l0
+                deca
+                beq     tx_c
+                ldd     tx_r,pcr        ; ending at x1
+                subd    td_tw,pcr
+                addd    #1
+                bra     tx_go
+tx_c            ldd     tx_r,pcr        ; centred: x0 + (x1 - x0 + 1 - w) / 2
+                subd    tx_l,pcr
+                addd    #1
+                subd    td_tw,pcr
+                asra
+                rorb
+                addd    tx_l,pcr
+                bra     tx_go
+tx_l0           ldd     tx_l,pcr
+tx_go           std     <r11
+                lda     tx_t,pcr
+                sta     <r1H
+                jsr     PutString       ; (r0 left after the string's 0)
+                puls    a
+                sta     <currentMode
+                rts
+
 ; the next rectangle in the script (x0, y0, x1, y1, each from an edge of
 ; the box: bit 7 the right or bottom, bits 0-6 a signed offset) -> r3,
 ; r2L, r4, r2H; C set when it is past the screen's right or bottom
@@ -499,6 +759,12 @@ td_bx           fdb     0               ; (0.714) TD_BITMAP's
 td_bw           fcb     0
 td_bh           fcb     0
 td_bc           fcb     0
+td_qx           fdb     0               ; (vector chrome) a point read
+td_qy           fcb     0
+td_px           fdb     0               ;   and the last
+td_py           fcb     0
+td_pc           fcb     0               ;   the ink
+td_tw           fdb     0               ;   TD_TEXT's width
                 include "tdkernal.inc"  ; the Kernal's own scripts (tools/mkroundbox.py)
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py

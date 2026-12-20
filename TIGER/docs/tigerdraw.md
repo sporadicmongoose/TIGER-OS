@@ -85,6 +85,12 @@ ESC_PUTSTRING, FRAME_RECTO, the pen deltas), in screen coordinates. TIGER's:
 | 16 | TD_INVERT | a rectangle | (0.714) inverted: a selection, a solid default button |
 | 17 | TD_BITMAP | x, y, w, h, w x h bytes | (0.714) a 1-bit picture: its top left at x, y (each from an edge of the box, as above), w bytes wide, h rows; a 1 bit black, a 0 bit left as it is |
 | 18 | TD_BOX | a rectangle, radius, fill, frame | (0.714) a box in one pass down its rows: corners of that radius in rows ($FF: half the height, a pill; at most 15, and at most half the height); the fill a pattern number ($FF none; bit 7: the pattern's rows counted from the box's top, not the screen's; across, the screen's 8-dot columns); the frame a line byte for its edges (0 none). A shadow is a TD_BOX one down and right, filled black (pattern 1), frame 0, drawn first |
+| 19 | TD_LINE | x0, y0, x1, y1, ink | (vector chrome, 2026-12-20) a line (the Kernal's DrawLine). Ink: 0 white, else black |
+| 20 | TD_PSET | x, y, ink | a dot |
+| 21 | TD_POLY | n, ink, n points (x, y) | lines joining the points in turn: a tick is 3 points; repeat the first to close a shape. Points must be on the screen |
+| 22 | TD_CIRCLE | x, y, d, fill, frame | a circle d dots across (at most 31), its top left at x, y; fill and frame as TD_BOX's. A radio button: d 9, fill 0, frame $FF; its dot: d 5, fill 1 |
+| 23 | TD_TRI | x, y, s, dir, ink | a filled triangle s rows deep and 2s-1 across, its bounding box's top left at x, y; dir 0 up, 1 down, 2 left, 3 right. Scroll arrows: s 4; a pop-up's: s 3, dir 1 |
+| 24 | TD_TEXT | x0, y, x1, mode, string, 0 | text in the current font, its baseline on row y. Mode bits 0-1: 0 from x0, 1 centred between x0 and x1, 2 ending at x1; bit 7 bold, bit 6 reversed (white on black). The width is measured first, so a button's label is centred whatever its length |
 | 0 | | | the script's end |
 
 ## TIGER's own scripts (tools/mkroundbox.py)
@@ -101,7 +107,7 @@ ESC_PUTSTRING, FRAME_RECTO, the pen deltas), in screen coordinates. TIGER's:
 ## Coming
 
 Planned and not built yet:
-- a number stack, parameters, text and loops;
+- a number stack, parameters (P0-P3, so a button's width, a thumb's place and a check's state come from the caller) and loops; TD_MEASURE waits for them;
 - more scripts (the UI side's): title bars, check marks, scroll bars and the
   controls;
 - a faster TD_BOX: today each row is up to three HorizontalLine calls, and a
