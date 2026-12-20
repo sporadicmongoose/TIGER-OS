@@ -188,7 +188,7 @@ $(BUILD)/applications.dsk: $(BUILD)/boot.bin $(BUILD)/tigerwrite.mod $(BUILD)/tw
 # (0.614; 2026-11-14)
 # the test disk: the 720K set and the test programs, VM Test (virtual memory,
 # apps/vmtest.asm) and Font Test (the Font Library, apps/fntest.asm, 0.597)
-TESTAPPS := --app "DM Test=$(BUILD)/dmtest.mod" --app "GIME Test=$(BUILD)/gimetest.mod" --app "Error Test=$(BUILD)/errtest.mod" --app "A Test=$(BUILD)/atest.aprog" --app "VM Test=$(BUILD)/vmtest.mod" --app "Font Test=$(BUILD)/fntest.mod" \
+TESTAPPS := --app "RIBF Test=$(BUILD)/rbtest.mod" --app "DM Test=$(BUILD)/dmtest.mod" --app "GIME Test=$(BUILD)/gimetest.mod" --app "Error Test=$(BUILD)/errtest.mod" --app "A Test=$(BUILD)/atest.aprog" --app "VM Test=$(BUILD)/vmtest.mod" --app "Font Test=$(BUILD)/fntest.mod" \
 	--file "USER:VLIR Test=$(BUILD)/vlirtest.bin"
 $(BUILD)/vlirtest.bin: tools/mkvlirt.py tools/geosfonts.py
 	$(PYTHON) tools/mkvlirt.py $@
@@ -197,7 +197,7 @@ $(BUILD)/atest.aprog: $(BUILD)/atest.mod apps/atest_img.asm tools/mkaprog.py
 	$(LWASM) $(APPFLAGS) --format=raw -o $(BUILD)/atest_img.raw apps/atest_img.asm
 	$(PYTHON) tools/mkaprog.py $(BUILD)/atest.mod $(BUILD)/atest_img.raw $@
 $(BUILD)/atest.mod: apps/astart.inc $(BUILD)/aksyms.inc
-$(BUILD)/tigertest.dsk: $(BUILD)/tiger.dsk $(BUILD)/dmtest.mod $(BUILD)/gimetest.mod $(BUILD)/errtest.mod $(BUILD)/atest.aprog $(BUILD)/fntest.mod $(BUILD)/vmtest.mod $(BUILD)/vlirtest.bin
+$(BUILD)/tigertest.dsk: $(BUILD)/tiger.dsk $(BUILD)/rbtest.mod $(BUILD)/dmtest.mod $(BUILD)/gimetest.mod $(BUILD)/errtest.mod $(BUILD)/atest.aprog $(BUILD)/fntest.mod $(BUILD)/vmtest.mod $(BUILD)/vlirtest.bin
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 64 $(DSKFILES) $(TWAPP) $(TESTAPPS) $@
 # the apps from the 2026-11-21 import, an in-house test disk only
@@ -614,6 +614,9 @@ $(BUILD)/imsyms.inc: $(BUILD)/kernal.bin tools/ksyms.py
 $(BUILD)/iomgr.mod: drivers/iomgr.asm include/*.inc $(BUILD)/imsyms.inc $(BUILD)/geosvars.inc tools/mkmod.py
 	$(LWASM) $(ASFLAGS) -I drivers --format=raw -o $(BUILD)/iomgr.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/iomgr.raw $@
+# (2026-12-20) RIBF Test's hard drive (apps/rbtest.asm; not a release file)
+$(BUILD)/ribftest.vhd: tools/mkribftest.py tools/ribf.py tools/mkpart.py
+	$(PYTHON) tools/mkribftest.py $@
 # (2026-12-20) RIBF's first reader (docs/ribf.md, "TIGER's RBF view")
 RBSYMS := bv_fs
 $(BUILD)/rbsyms.inc: $(BUILD)/kernal.bin tools/ksyms.py
