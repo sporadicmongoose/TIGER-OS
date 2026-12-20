@@ -23,21 +23,21 @@
                 include "geosapi.inc"
                 include "geosvars.inc"
                 include "memmap.inc"
+                include "iolib.inc"
+                include "displib.inc"
 
-SCR_W           equ     256
-SCR_H           equ     192
+; (the screen's size is read from scrWidth / scrHeight, never assumed;
+;  the table keeps its 256-dot layout at the left)
 MB_H            equ     13
 
 CARD_W          equ     30              ; 30x38 px cards (byte-aligned cols)
 CARD_H          equ     38
 TOP_Y           equ     16
 TAB_Y           equ     58
-TAB_ROOM        equ     SCR_H-TAB_Y     ; rows a column may use
 FD_STEP         equ     6               ; face-down vertical step
 FD_TIGHT        equ     2               ; ... when the column is too tall
 FU_STEP         equ     10              ; face-up vertical step (at most)
 FAN_STEP        equ     16              ; Draw 3: the waste's fan
-FLOOR           equ     SCR_H-CARD_H    ; the bounce: the card's top at the floor
 GRAV            equ     24              ; gravity, 1/128 dot a tick a tick
 MAX_COL_CARDS   equ     20
 
@@ -75,11 +75,13 @@ sol_start       jsr     UseSystemFont
                 clra
                 jsr     SetPattern
                 clr     <r2L
-                lda     #SCR_H-1
+                lda     scrHeight
+                deca
                 sta     <r2H
                 ldd     #0
                 std     <r3
-                ldd     #SCR_W-1
+                ldd     scrWidth
+                subd    #1
                 std     <r4
                 jsr     Rectangle
                 lda     #1
@@ -1014,6 +1016,16 @@ cw_x            rts
 ;----------------------------------------------------------------------
 an_start        clr     sel_src,pcr
                 clr     an_n,pcr
+                leax    an_msk,pcr      ; the card's mask: its 30 dots a row
+                lda     #CARD_H
+as_m            ldb     #$FF
+                stb     ,x+
+                stb     ,x+
+                stb     ,x+
+                ldb     #$FC
+                stb     ,x+
+                deca
+                bne     as_m
                 ldd     appMain         ; (kept, given back at the end)
                 std     an_oldm,pcr
                 lbsr    an_next
@@ -1072,20 +1084,14 @@ ann_go          inc     an_n,pcr
                 tfr     a,b
                 jsr     TempHideMouse
                 lbsr    draw_found_b    ; (cur_cx, cur_cy: the card)
-                lbsr    card_addr
-                leay    an_card,pcr
-                lda     #CARD_H
-ann_cap         ldb     ,x
-                stb     ,y+
-                ldb     1,x
-                stb     ,y+
-                ldb     2,x
-                stb     ,y+
-                ldb     3,x
-                stb     ,y+
-                leax    32,x
-                deca
-                bne     ann_cap
+                lda     cur_cy,pcr      ; its 30 x 38 dots read back
+                sta     <r2L
+                ldd     cur_cx,pcr
+                std     <r3
+                ldd     #CARD_H*256+4   ; (r1H height, r1L width:
+                std     <r1             ;   r1H is the first byte)
+                leax    an_card,pcr
+                DM      DM_READ
                 ldb     an_f,pcr        ; off the foundation
                 leax    found_cnt,pcr
                 dec     b,x
@@ -1116,27 +1122,37 @@ ann_r           stb     an_vx,pcr
 
 ; appMain: one step a field
 an_tick         tst     an_on,pcr
-                beq     at_x
+                lbeq    at_x
+                ldd     <k_ticks        ; the fields since the last step
+                subd    an_last,pcr     ;   (at most 4): as many steps, then
+                lbeq    at_x            ;   one drawing, so the card keeps
+                cmpd    #4              ;   its speed however long a
+                bls     at_n            ;   drawing takes
+                ldd     #4
+at_n            stb     an_steps,pcr
                 ldd     <k_ticks
-                cmpd    an_last,pcr
-                beq     at_x
                 std     an_last,pcr
-                ldb     an_vx,pcr       ; across
+at_step         ldb     an_vx,pcr       ; across
                 sex
                 addd    an_x,pcr
                 std     an_x,pcr
                 cmpd    #-CARD_W        ; off the screen: the next card
                 ble     at_new
-                cmpd    #SCR_W
+                cmpd    scrWidth
                 bge     at_new
                 ldd     an_vy,pcr       ; gravity
                 addd    #GRAV
                 std     an_vy,pcr
                 addd    an_y,pcr
                 std     an_y,pcr
-                cmpd    #FLOOR*128      ; the foot: bounce, a quarter lost
-                blt     at_dr
-                ldd     #FLOOR*128
+                std     tmp_ptr,pcr
+                lda     scrHeight       ; the foot: bounce, a quarter lost
+                suba    #CARD_H
+                clrb
+                lsra
+                rorb                    ; D = (height - card) x 128
+                cmpd    tmp_ptr,pcr
+                bgt     at_dr
                 std     an_y,pcr
                 ldd     an_vy,pcr
                 bmi     at_dr
@@ -1152,15 +1168,19 @@ an_tick         tst     an_on,pcr
                 comb
                 addd    #1
                 std     an_vy,pcr
-at_dr           jsr     TempHideMouse
+at_dr           dec     an_steps,pcr
+                lbne    at_step
+                jsr     TempHideMouse
                 lbra    an_draw
 at_new          lbsr    an_next
                 bcc     at_x
                 lbra    an_stop         ; (all 52 off)
 at_x            rts
 
-; The captured card at (an_x, an_y/128): columns off the screen and rows
-; in the menu bar left out; only the card's 30 dots of each row written
+;  The captured card at (an_x, an_y/128) through its mask, clipped to the
+; screen below the menu bar. DM_BLIT takes x and y from 0: a card past the
+; top has its first rows left out; one past the left edge is copied
+; shifted left into an_tmp (and its mask into an_tmpm) and drawn at x 0.
 an_draw         ldd     an_y,pcr        ; the top row (signed): y / 128
                 asra
                 rorb
@@ -1177,96 +1197,101 @@ an_draw         ldd     an_y,pcr        ; the top row (signed): y / 128
                 asra
                 rorb
                 std     an_row,pcr
-                ldb     an_x+1,pcr      ; the shift
-                andb    #7
-                stb     an_sh,pcr
-                ldd     an_x,pcr        ; the byte column (signed: -4..31)
-                asra
-                rorb
-                asra
-                rorb
-                asra
-                rorb
-                stb     an_bx,pcr
-                leax    an_mask,pcr     ; the 30 dots' mask, shifted alike
-                leay    an_m30,pcr
-                lbsr    an_shift
-                leau    an_card,pcr
-                lda     #CARD_H
-                sta     an_cnt,pcr
-ad_row          ldd     an_row,pcr
-                cmpd    #MB_H
-                blt     ad_skip         ; (in the menu bar: not drawn)
-                cmpd    #SCR_H-1
-                bgt     ad_x            ; (past the foot: done)
-                leax    an_out,pcr      ; this row, shifted
-                tfr     u,y
-                bsr     an_shift
-                ldd     an_row,pcr      ; Y = the screen row
-                lda     #32
-                mul
-                addd    #SCREEN
-                tfr     d,y
-                ldb     an_bx,pcr
-                clr     an_j,pcr
-ad_col          cmpb    #32             ; (unsigned: a negative column too)
-                bhs     ad_nc
-                pshs    b
-                ldb     an_j,pcr
-                leax    an_mask,pcr
-                lda     b,x
-                sta     an_m,pcr
-                leax    an_out,pcr
-                lda     b,x
-                anda    an_m,pcr        ; new & m
-                sta     an_t,pcr
-                lda     an_m,pcr
-                coma
-                puls    b
-                anda    b,y             ; old & ~m
-                ora     an_t,pcr
-                sta     b,y
-ad_nc           incb
-                inc     an_j,pcr
-                lda     an_j,pcr
-                cmpa    #5
-                blo     ad_col
-ad_skip         leau    4,u
+                leax    an_card,pcr
+                leau    an_msk,pcr
+                ldd     an_x,pcr
+                bpl     ad_y
+                lbsr    an_left         ; (X, U: the cut copies)
+                ldd     #0
+ad_y            std     <r3
+                lda     #CARD_H         ; rows above line 0 left out
+                sta     <r1H
                 ldd     an_row,pcr
-                addd    #1
-                std     an_row,pcr
-                dec     an_cnt,pcr
-                bne     ad_row
+                bpl     ad_go
+                cmpd    #-CARD_H
+                ble     ad_x
+                pshs    b               ; (B = -rows)
+                nega                    ;   (unused)
+                ldb     ,s
+                negb
+                lda     #4
+                mul
+                leax    d,x
+                leau    d,u
+                ldb     ,s+
+                addb    <r1H
+                stb     <r1H
+                clrb
+ad_go           stb     <r2L
+                lda     #4
+                sta     <r1L
+                leay    an_clip,pcr
+                sty     <r5
+                ldb     #2
+                DM      DM_BLIT
 ad_x            rts
 
-; Four bytes at Y shifted right by an_sh into five at X (X, Y kept)
-an_shift        lda     an_sh,pcr
-                bne     ash_m
-                ldd     ,y              ; (no shift: as they are)
-                std     ,x
-                ldd     2,y
-                std     2,x
-                clr     4,x
+; Past the left edge: each row shifted left by -x dots into an_tmp, the
+; mask alike into an_tmpm -> X, U
+an_left         nega
+                negb
+                sbca    #0              ; D = -x (1..29)
+                pshs    b
+                lsrb
+                lsrb
+                lsrb
+                stb     an_k,pcr        ; whole bytes left out
+                puls    b
+                andb    #7
+                stb     an_sh,pcr       ; then bits
+                leax    an_card,pcr
+                leay    an_tmp,pcr
+                bsr     al_cut
+                leax    an_msk,pcr
+                leay    an_tmpm,pcr
+                bsr     al_cut
+                leax    an_tmp,pcr
+                leau    an_tmpm,pcr
                 rts
-ash_m           pshs    x,y,u
-                leau    an_ktab,pcr
-                ldb     a,u             ; k = 2^(8-shift)
-                stb     an_k,pcr
-                clr     ,x
-                lda     #4
-                sta     an_c4,pcr
-ash_l           lda     ,y+
+al_cut          lda     #CARD_H
+                sta     an_cnt,pcr
+alc_r           clr     an_out,pcr      ; the row's 4 bytes, moved left
+                clr     an_out+1,pcr    ;   an_k bytes (zeros in after)
+                clr     an_out+2,pcr
+                clr     an_out+3,pcr
+                clr     an_out+4,pcr
                 ldb     an_k,pcr
-                mul                     ; A = byte >> s, B = its rest << (8-s)
-                ora     ,x
-                sta     ,x+
-                stb     ,x
-                dec     an_c4,pcr
-                bne     ash_l
-                puls    x,y,u,pc
+                clra
+alc_b           cmpb    #4
+                bhs     alc_s
+                pshs    b
+                ldb     b,x
+                pshs    a
+                leau    an_out,pcr
+                lda     ,s+
+                stb     a,u
+                ldb     ,s+
+                inca
+                incb
+                bra     alc_b
+alc_s           ldb     an_sh,pcr       ; then an_sh bits
+                beq     alc_w
+alc_sl          lsl     an_out+3,pcr
+                rol     an_out+2,pcr
+                rol     an_out+1,pcr
+                rol     an_out,pcr
+                decb
+                bne     alc_sl
+alc_w           ldd     an_out,pcr
+                std     ,y++
+                ldd     an_out+2,pcr
+                std     ,y++
+                leax    4,x
+                dec     an_cnt,pcr
+                bne     alc_r
+                rts
 
-an_ktab         fcb     0,128,64,32,16,8,4,2
-an_m30          fcb     $FF,$FF,$FF,$FC ; the card's 30 dots of its 4 bytes
+an_clip         fcb     MB_H,255,0,255  ; below the menu bar (the rest: the screen)
 
 dlg_win         fcb     DEF_DB_POS|1
                 fcb     DBVARSTR,12,24,r5
@@ -1282,11 +1307,13 @@ clear_playfield clra
                 jsr     SetPattern
                 lda     #MB_H
                 sta     <r2L
-                lda     #SCR_H-1
+                lda     scrHeight
+                deca
                 sta     <r2H
                 ldd     #0
                 std     <r3
-                ldd     #SCR_W-1
+                ldd     scrWidth
+                subd    #1
                 std     <r4
                 jmp     Rectangle
 
@@ -1483,10 +1510,12 @@ dtc_nx          puls    b,x
 
 dtc_clr         lda     last_cy,pcr
                 adda    #CARD_H
-                cmpa    #SCR_H
+                bcs     dtc_x
+                cmpa    scrHeight
                 bhs     dtc_x
                 sta     <r2L
-                lda     #SCR_H-1
+                lda     scrHeight
+                deca
                 sta     <r2H
                 ldd     cur_cx,pcr
                 std     <r3
@@ -1524,7 +1553,8 @@ col_layout      pshs    a,b,x
                 ldb     tmp_fds,pcr
                 mul
                 pshs    b
-                ldb     #TAB_ROOM-CARD_H
+                ldb     scrHeight       ; rows a column may use, less a card
+                subb    #TAB_Y+CARD_H
                 subb    ,s+             ; B = rows for (up-1) steps
                 lda     tmp_cnt,pcr
                 suba    tmp_up,pcr
@@ -1554,7 +1584,12 @@ cl_need         lda     tmp_up,pcr
                 mul                     ; (at most 18 x 10)
                 addb    tmp_b,pcr
                 addb    #CARD_H
-                cmpb    #TAB_ROOM
+                addb    #TAB_Y          ; (its foot against the screen's)
+                bcs     cln_big
+                cmpb    scrHeight
+                rts
+cln_big         lda     #1              ; (too tall: BHI)
+                cmpa    #0
                 rts
 
 ; Return D = col_x_tab[B]
@@ -1571,16 +1606,19 @@ draw_status     jsr     UseSystemFont
                 clr     <r2L
                 lda     #MB_H-2
                 sta     <r2H
-                ldd     #140
+                ldd     scrWidth
+                subd    #116
                 std     <r3
-                ldd     #SCR_W-1
+                ldd     scrWidth
+                subd    #1
                 std     <r4
                 jsr     Rectangle
 
                 ; Draw 1 / Draw 3
                 lda     #9
                 sta     <r1H
-                ldd     #150
+                ldd     scrWidth
+                subd    #106
                 std     <r11
                 leax    s_st_d1,pcr
                 lda     draw_cnt,pcr
@@ -1591,7 +1629,8 @@ dst_dr          stx     <r0
                 jsr     PutString
 
                 ; Foundations total / 52
-                ldd     #208
+                ldd     scrWidth
+                subd    #48
                 std     <r11
                 leax    found_cnt,pcr
                 lda     ,x+
@@ -1630,68 +1669,48 @@ card_blank      clra
                 jsr     Rectangle
                 lda     #$FF
                 jsr     FrameRectangle
-                bsr     card_addr
-                bsr     cb_corn
-                leax    (CARD_H-1)*32,x
-cb_corn         lda     ,x              ; (the corner dots white: col 0, col 29)
-                ora     #$80
-                sta     ,x
-                lda     3,x
-                ora     #$04
-                sta     3,x
-                rts
+                clra                    ; the four corner dots white:
+                ldb     #0              ;   (B: the x in, A: the y in)
+                bsr     cb_dot
+                ldb     #CARD_W-1
+                bsr     cb_dot
+                lda     #CARD_H-1
+                bsr     cb_dot
+                clrb
+                ; fall into cb_dot
+; one dot white at the card's (B, A), through a one-dot mask
+cb_dot          pshs    d
+                adda    cur_cy,pcr
+                sta     <r2L
+                clra
+                addd    cur_cx,pcr
+                std     <r3
+                ldd     #$0101          ; 1 byte wide, 1 high
+                std     <r1
+                ldd     #0
+                std     <r5
+                leax    cb_z,pcr        ; the dot: white, through $80
+                leau    cb_m,pcr
+                ldb     #2
+                DM      DM_BLIT
+                puls    d,pc
+cb_z            fcb     0
+cb_m            fcb     $80
 
-; X = the screen byte of the card's top-left corner (cur_cx is byte-aligned)
-card_addr       lda     cur_cy,pcr
-                ldb     #32
-                mul
-                addd    #SCREEN
-                tfr     d,x
-                ldd     cur_cx,pcr
-                lsra
-                rorb
-                lsra
-                rorb
-                lsra
-                rorb
-                abx
-                rts
-
-; A card's back: the outline, a white margin, the 8 x 8 tile (sc_back)
+; A card's back: the outline, a white margin, sc_back's 8 x 8 pattern
 draw_card_back  bsr     card_blank
-                bsr     card_addr
-                leax    64,x            ; row 2
-                lda     #2
-                sta     tmp_a,pcr       ; the tile's row
-                lda     #CARD_H-4
-                sta     tmp_cnt2,pcr
-dcb_l           leay    sc_back,pcr
-                lda     tmp_a,pcr
-                anda    #7
-                lda     a,y
-                coma                    ; (a set bit black: 0 on the screen)
-                sta     tmp_b,pcr
-                lda     ,x              ; cols 2-7 (keep the outline, margin)
-                anda    #$C0
-                sta     ,x
-                lda     tmp_b,pcr
-                anda    #$3F
-                ora     ,x
-                sta     ,x
-                lda     tmp_b,pcr
-                sta     1,x
-                sta     2,x
-                lda     3,x             ; cols 24-27 (keep 28-31)
-                anda    #$0F
-                sta     3,x
-                lda     tmp_b,pcr
-                anda    #$F0
-                ora     3,x
-                sta     3,x
-                leax    32,x
-                inc     tmp_a,pcr
-                dec     tmp_cnt2,pcr
-                bne     dcb_l
+                lda     cur_cy,pcr
+                adda    #2
+                sta     <r2L
+                adda    #CARD_H-5
+                sta     <r2H
+                ldd     cur_cx,pcr
+                addd    #2
+                std     <r3
+                addd    #CARD_W-5
+                std     <r4
+                leax    sc_back,pcr
+                DM      DM_FILL
                 rts
 
 ; Card A face up at (cur_cx, cur_cy); cur_sel: drawn inverted
@@ -1741,86 +1760,35 @@ dcf_sel         tst     cur_sel,pcr
 dcf_x           puls    a,pc
 
 ; The card's inside inverted (rows 1-36, cols 1-28): selected
-card_invert     lbsr    card_addr
-                leax    32,x
-                lda     #CARD_H-2
-                sta     tmp_cnt2,pcr
-ci_l            lda     ,x
-                eora    #$7F
-                sta     ,x
-                com     1,x
-                com     2,x
-                lda     3,x
-                eora    #$F8
-                sta     3,x
-                leax    32,x
-                dec     tmp_cnt2,pcr
-                bne     ci_l
-                rts
+card_invert     lda     cur_cy,pcr
+                inca
+                sta     <r2L
+                adda    #CARD_H-3
+                sta     <r2H
+                ldd     cur_cx,pcr
+                addd    #1
+                std     <r3
+                addd    #CARD_W-3
+                std     <r4
+                jmp     InvertRectangle
 
-; Bitmap X at the card's (B, A) dots in from its corner
-blt_card        pshs    a
-                clra
-                addd    cur_cx,pcr
-                std     tmp_bx,pcr
-                puls    a
+; Bitmap X (2 bytes: width in bytes, height; then the rows) at the card's
+; (B, A) dots in from its corner: black where set, the rest left alone
+blt_card        pshs    d,x
                 adda    cur_cy,pcr
-                ; fall into blt
-
-; Bitmap X (width in bytes, height, rows: a set bit black) at x tmp_bx,
-; y A, at any dot; the dots under its clear bits are left as they are
-blt             pshs    a,b,x,y
-                ldb     #32
-                mul
-                addd    #SCREEN
-                tfr     d,y
-                ldd     tmp_bx,pcr
-                lsra
-                rorb
-                lsra
-                rorb
-                lsra
-                rorb
-                leay    d,y
-                lda     tmp_bx+1,pcr
-                anda    #7
-                sta     bl_sh,pcr
-                ldx     2,s
+                sta     <r2L
+                clra
+                ldb     1,s
+                addd    cur_cx,pcr
+                std     <r3
                 ldd     ,x++
-                sta     bl_wb,pcr
-                stb     bl_h,pcr
-bl_row          clr     bl_b1,pcr
-                clr     bl_b2,pcr
-                lda     ,x+
-                sta     bl_b0,pcr
-                ldb     bl_wb,pcr
-                cmpb    #2
-                blo     bl_sh0
-                lda     ,x+
-                sta     bl_b1,pcr
-bl_sh0          ldb     bl_sh,pcr
-                beq     bl_put
-bl_shl          lsr     bl_b0,pcr
-                ror     bl_b1,pcr
-                ror     bl_b2,pcr
-                decb
-                bne     bl_shl
-bl_put          lda     bl_b0,pcr
-                coma
-                anda    ,y
-                sta     ,y
-                lda     bl_b1,pcr
-                coma
-                anda    1,y
-                sta     1,y
-                lda     bl_b2,pcr
-                coma
-                anda    2,y
-                sta     2,y
-                leay    32,y
-                dec     bl_h,pcr
-                bne     bl_row
-                puls    a,b,x,y,pc
+                sta     <r1L            ; width in bytes
+                stb     <r1H            ; height
+                ldd     #0
+                std     <r5
+                ldb     #1
+                DM      DM_BLIT
+                puls    d,x,pc
 
 ;----------------------------------------------------------------------
 ; Static Tables & Font Bitmaps
@@ -1903,10 +1871,14 @@ an_m            equ     an_j+1
 an_t            equ     an_m+1
 an_k            equ     an_t+1
 an_c4           equ     an_k+1
-an_mask         equ     an_c4+1         ; 5
+an_steps        equ     an_c4+1         ; steps before the next drawing
+an_mask         equ     an_steps+1      ; 5
 an_out          equ     an_mask+5       ; 5
 an_card         equ     an_out+5        ; 4 x 38 = 152
-deck_buf        equ     an_card+4*CARD_H ; 52 bytes
+an_msk          equ     an_card+4*CARD_H ; 152: its mask
+an_tmp          equ     an_msk+4*CARD_H ; 152: cut at the left edge
+an_tmpm         equ     an_tmp+4*CARD_H ; 152: its mask
+deck_buf        equ     an_tmpm+4*CARD_H ; 52 bytes
 stock_buf       equ     deck_buf+52     ; 24 bytes
 waste_buf       equ     stock_buf+24    ; 24 bytes
 tab_cards       equ     waste_buf+24    ; 7 * 20 = 140 bytes
