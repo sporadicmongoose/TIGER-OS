@@ -133,6 +133,38 @@ dt_bad          leax    clip,pcr        ; clipped to byte columns 5-6
                 leax    arrow,pcr
                 clrb
                 DM      DM_BLIT
+                ldd     #0              ; (2026-12-20) off the edges: the
+                std     <r5             ;   arrow at x = -12 (left), at y =
+                lda     #100            ;   -6 (top, B bit 7: signed y), at
+                sta     <r2L            ;   both, then read back from x = -12
+                ldd     #-12            ;   and drawn at x = 150
+                std     <r3
+                leax    arrow,pcr
+                clrb
+                DM      DM_BLIT
+                lda     #-6
+                sta     <r2L
+                ldd     #100
+                std     <r3
+                leax    arrow,pcr
+                ldb     #$80
+                DM      DM_BLIT
+                ldd     #-12
+                std     <r3
+                ldb     #$80            ; (the flag again: LDD put -12's low
+                DM      DM_BLIT         ;   byte in B)
+                lda     #100
+                sta     <r2L
+                ldd     #-12            ; the part that shows, read back
+                std     <r3
+                leax    rbuf,pcr
+                clrb
+                DM      DM_READ
+                ldd     #150
+                std     <r3
+                leax    rbuf,pcr
+                clrb
+                DM      DM_BLIT
                 ldd     #0
                 std     <r5
                 ldd     <k_ticks        ; a while, or a key

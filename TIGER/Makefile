@@ -640,7 +640,7 @@ $(BUILD)/clockinfo.mod $(BUILD)/tigerinfo.mod: apps/desktop/dtbutton.inc apps/de
 $(BUILD)/sayplay.mod: $(BUILD)/sayplay_btn.inc include/soundlib.inc
 $(BUILD)/music.mod: $(BUILD)/music_btn.inc include/soundlib.inc
 # (0.703, 0.704) files the modules include
-$(BUILD)/iolib.mod: apps/iolreg.asm apps/ioldev.asm apps/iolprn.asm include/devtab.inc
+$(BUILD)/iolib.mod: apps/iolreg.asm apps/ioldev.asm apps/iolprn.asm apps/iodisp.asm include/devtab.inc include/displib.inc
 $(BUILD)/maps.mod: apps/vmupper.asm apps/vmatask.asm $(BUILD)/ksyms.inc
 $(BUILD)/soundlib.mod: $(BUILD)/aksyms.inc apps/snd_ssc.asm apps/snd_soft.asm apps/snd_gmc.asm apps/snd_c3.asm $(BUILD)/snd_tab.inc
 $(BUILD)/speech.mod: $(BUILD)/speech_tab.inc $(BUILD)/aksyms.inc
