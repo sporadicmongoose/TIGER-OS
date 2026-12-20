@@ -278,6 +278,9 @@ DSK156 := $(subst --panel "Multi-Pak=$(BUILD)/mpiset.mod",,$(DSK156))
 # (drivers/video3.asm, a K larger): Clock Info and TIGER Info off the 156K
 # test disk too
 DSK156 := $(subst --panel "Clock Info=$(BUILD)/clockinfo.mod",,$(subst --panel "TIGER Info=$(BUILD)/tigerinfo.mod",,$(DSK156)))
+# (2026-12-20: the Video driver draws for the Display manager now, 15
+# pages) the Joystick and Sound panels off the 156K test disk too
+DSK156 := $(subst --panel "Joystick=$(BUILD)/joystick.mod",,$(subst --panel "Sound=$(BUILD)/sndset.mod",,$(DSK156)))
 PRODFILES := --da Tora=$(BUILD)/tora.da --da Music=$(BUILD)/music.mod \
 	--da "Say & Play=$(BUILD)/sayplay.mod" --util "Sprites=$(BUILD)/sprites.mod" \
 	--util "Sound Library=$(BUILD)/soundlib.mod" --util "Speech=$(BUILD)/speech.mod" --file USER:BACH.SNG=songs/BACH.SNG
@@ -683,9 +686,15 @@ $(BUILD)/solcards.inc: tools/solcards.py | $(BUILD)
 	$(PYTHON) tools/solcards.py $@
 # the Color Computer 3's video driver (2026-12-19: on every disk as "Video", in place of apps/video.asm; the GIME's
 # graphics modes as full-screen modes); tools/test_video3.py
-$(BUILD)/video3.mod: drivers/video3.asm $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
+$(BUILD)/video3.mod: drivers/video3.asm drivers/video3cmp.inc $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
 	$(LWASM) $(APPFLAGS) --format=raw --list=$(BUILD)/video3.lst -o $(BUILD)/video3.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/video3.raw $@
+
+# GIME Test (the test disk only) finds the driver's Dv calls itself
+$(BUILD)/v3syms.inc: $(BUILD)/kernal.bin $(BUILD)/video3.mod tools/ksyms.py
+	$(PYTHON) tools/ksyms.py $(BUILD)/kernal.lst vid_desc > $@
+	$(PYTHON) tools/ksyms.py $(BUILD)/video3.lst v_settings v_exports | tail -n +2 >> $@
+$(BUILD)/gimetest.mod: $(BUILD)/v3syms.inc
 
 $(BUILD)/%.mod: apps/%.asm $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
 	$(LWASM) $(APPFLAGS) --format=raw -o $(BUILD)/$*.raw $<
