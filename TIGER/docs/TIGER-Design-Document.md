@@ -357,6 +357,21 @@ What lies under menus, dialog boxes and windows is kept packed, not as a plain c
 - **Menu bars with enough memory:** the system may override the theme's TH_MENUS, or allow both
   styles at once: the top bar for the program in front, and each window's own bar.
 
+**Moveable icons (decided 2026-12-20)**
+- **Icons can be dragged and left where they are dropped:** on the desk (the drives, the Printer, the Trash,
+  minimized windows, files and folders kept on the desk) and in a folder window's icon view.
+- **Dropping an icon on another** still does what it does today (on a folder or a drive: move or copy into
+  it; on the Trash: trash it; on the Printer: print it). Dropped on an empty spot it just moves.
+- **Positions are kept:** a folder's icon positions in its `VIEW` record on RIBF, and in the folder's
+  rebuildable cache file on RBF; the desk's in the user's registry. An icon with no saved place gets the
+  next free spot.
+- **Arranging:** "Clean up" (snap every icon to the grid) and "Arrange by name, kind, size or date" in the
+  view menu; an optional "snap to grid" setting keeps dropped icons aligned.
+- **On a 64K machine without swap** icons move too (it needs no extra memory), but only within the desk
+  and the window they are in.
+- **With the keyboard:** an icon can be chosen with the arrow keys and moved with a key command, so no
+  mouse is needed.
+
 **Menu bars: a theme's choice (decided 2026-12-20)**
 - **Two styles:**
   - **One bar across the top** of the screen, which the running program fills: Apple's and GEOS's
