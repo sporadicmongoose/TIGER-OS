@@ -75,4 +75,10 @@ TD_INVERT       equ     16              ; (0.714) a rectangle: inverted
 TD_BITMAP       equ     17              ; (0.714) x, y, w, h, bytes: a picture
 TD_BOX          equ     18              ; (0.714) a rectangle, radius, fill,
                                         ;   frame: a rounded box, one pass
-TD_LAST         equ     18
+TD_LINE         equ     19              ; (vector chrome) x0, y0, x1, y1, ink: a line
+TD_PSET         equ     20              ; x, y, ink: a dot
+TD_POLY         equ     21              ; n, ink, n points: lines joining them
+TD_CIRCLE       equ     22              ; x, y, d, fill, frame: a circle (d <= 31)
+TD_TRI          equ     23              ; x, y, s, dir, ink: a filled triangle
+TD_TEXT         equ     24              ; x0, y, x1, mode, string, 0: text placed
+TD_LAST         equ     24
