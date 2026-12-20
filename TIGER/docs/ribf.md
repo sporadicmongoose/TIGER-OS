@@ -1,0 +1,226 @@
+<!--
+SPDX-FileCopyrightText: 2026 The TIGER contributors
+SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+-->
+# RIBF, version 1 (2026-12-20)
+
+RIBF (Record-Indexed Block File) is TIGER's native file system for hard
+drive and SD partitions. Its aims and choices are in
+`TIGER-Design-Document.md`, "Two file systems"; this is the layout, byte
+by byte, so any program can read and write it. `tools/ribf.py` is the
+reference implementation (format, folders, files, records, a check), and
+`tools/test_ribf.py` its tests.
+
+All numbers are big-endian. Sectors are 256 bytes. "LSN" is a sector's
+number from the volume's start (the partition's first sector is LSN 0).
+
+## The parts of a volume
+
+| LSN | What |
+|---|---|
+| 0 | the volume header |
+| 1 .. | zone 0's allocation map, one sector a group |
+| then | zone 0's group table |
+| then (rounded up to a whole cluster) | zone 0's clusters |
+| last | a copy of the volume header |
+
+Version 1 volumes have one zone. The header has room for seven, so a
+later version adds zones (each with its map, group table and clusters
+after the one before) without moving anything.
+
+## Clusters and addresses
+
+A cluster is 2^S sectors, S from 0 to 7 (256 bytes to 32K), chosen at
+format time and kept in the header. A zone holds up to 2^24 clusters. A
+cluster's **address** is 4 bytes: its zone, then its 24-bit number in the
+zone. Its first sector is the zone's first sector + number x 2^S.
+
+Version 1 keeps a file's descriptor in a cluster of its own, so small
+clusters suit volumes of many files: 256 bytes (S = 0) is the default and
+reaches 4GB in zone 0, the most the drivers' 3-byte sector numbers reach
+today.
+
+## The volume header (LSN 0, and a copy in the last sector)
+
+| Offset | Size | |
+|---|---|---|
+| $00 | 4 | "RIBF" |
+| $04 | 1 | the format's version: 1 |
+| $05 | 1 | flags: bit 0 in use (set at mount, cleared at a clean unmount: set when mounted means "check first") |
+| $06 | 1 | S, the cluster's size: 2^S sectors |
+| $07 | 1 | zones (1 in version 1) |
+| $08 | 4 | the volume's sectors (the partition's size) |
+| $0C | 4 | the root folder's descriptor (an address) |
+| $10 | 4 | the swap file's descriptor, 0 none (SwapScan reads it here) |
+| $14 | 7 | when it was last mounted (a time, below) |
+| $1B | 7 | when it was made |
+| $22 | 1 | the time zone in use, signed quarter hours from UTC |
+| $23 | 4 | the volume's ID, random |
+| $27 | 1 | the part held back, in 1/256ths (13: about 5%) |
+| $28 | 24 | reserved (0) |
+| $40 | 64 | the volume's name, UTF-8, 0-ended (63 bytes at most) |
+| $80 | 7 x 16 | the zones (below) |
+| $F0 | 14 | reserved (0) |
+| $FE | 2 | CRC-16 of bytes $00-$FD |
+
+A zone:
+
+| Offset | Size | |
+|---|---|---|
+| +0 | 4 | its first cluster's first sector (LSN) |
+| +4 | 3 | its clusters |
+| +7 | 3 | its free clusters |
+| +10 | 4 | its allocation map's first sector; its group table follows the map |
+| +14 | 2 | its groups (one a map sector) |
+
+An unused zone is all 0.
+
+## The allocation map and the groups
+
+One bit a cluster, 1 used, the high bit first (as RBF's). One sector of
+the map covers 2048 clusters, and that is a **group**: the group table
+keeps, for each, 4 bytes: its free clusters (2) and its longest free run
+(2, at most $FFFF), so a free run is found without reading the map. Bits
+past the zone's last cluster are 1.
+
+## Times
+
+7 bytes: the year (2), month, day, hour, minute, second; local time (the
+header says which zone). All 0: not known (the clock was not set).
+
+## CRC
+
+CRC-16/CCITT: polynomial $1021, start $FFFF, no reflection, no final
+XOR ("123456789" gives $29B1). The header, every descriptor and every
+folder block carry one in their last two bytes; a reader that finds one
+wrong reports the structure damaged and does not change it.
+
+## Descriptors
+
+A descriptor is the first sector of a cluster of its own. Its address is
+the cluster's.
+
+| Offset | Size | |
+|---|---|---|
+| $00 | 2 | "RD" |
+| $02 | 1 | the descriptor's version: 1 |
+| $03 | 1 | kind: 1 file, 2 folder, 3 swap, 4 temporary, 5 system |
+| $04 | 2 | owner: group, user (as RBF's owner word) |
+| $06 | 2 | permissions: bits 8-0 read, write, execute for owner, group, public (ext4's order) |
+| $08 | 1 | attributes: bit 0 hidden, 1 system, 2 protected, 3 archive, 4 contiguous, 5 immutable, 6 append-only, 7 sticky |
+| $09 | 1 | more: bit 0 new files take this folder's group, bit 1 in the Trash |
+| $0A | 7 | created |
+| $11 | 7 | modified (the contents) |
+| $18 | 7 | changed (the name, permissions, owner, Trash) |
+| $1F | 1 | reserved (0) |
+| $20 | 4 | its folder's descriptor (the root's: its own) |
+| $24 | 1 | its GEOS type (0 none) |
+| $25 | 1 | its GEOS structure: 0 sequential, 1 VLIR |
+| $26 | 1 | records: one more than the highest in use (0: none) |
+| $27 | 1 | where the record table is: 0 here, at $40 (records 0-6); 1 in index blocks (the first at $28); 2 no table, record 0's bytes here at $40 (190 at most) |
+| $28 | 3 | the first index block's cluster (in this zone) |
+| $2B | 4 | the size: all its records' bytes |
+| $2F | 2 | who put it in the Trash (a user) |
+| $31 | 7 | when |
+| $38 | 4 | a folder: its entries |
+| $3C | 2 | reserved (0) |
+| $3E | 2 | reserved (0) |
+| $40 | 190 | the record table (7 x 24 bytes, then 22 reserved), or record 0's bytes |
+| $FE | 2 | CRC-16 of $00-$FD |
+
+The file's clusters are all in the descriptor's zone.
+
+### Records
+
+A file is a set of numbered records, 0 to 254. A plain file is record 0
+alone. GEOS programs see records 0-126 as VLIR records; 127 up are
+TIGER's (the GEOS header block 127, the icon 128, the Info box's comment
+129, a thumbnail 130), made only when used.
+
+A record's entry, 24 bytes:
+
+| Offset | Size | |
+|---|---|---|
+| +0 | 4 | its size in bytes |
+| +4 | 4 | its type tag: four ASCII letters (`TEXT`, `PICT`, `ICON`, `THMB`, `SND `, `FONT`, `VIEW` ...), 0 none |
+| +8 | 1 | its extents: 0 none (an empty record), 1 or 2 here, $80 in an extent block (its cluster in extent A's first 3 bytes) |
+| +9 | 1 | flags: bit 0 in use (an entry with it clear is a record that does not exist) |
+| +10 | 6 | extent A: a cluster (3) and a count of clusters (3) |
+| +16 | 6 | extent B |
+| +22 | 2 | reserved (0) |
+
+An extent's count has bit 23 set while its clusters are reserved but not
+yet written (they read as zeros). A record's bytes are its extents' in
+order, as far as its size.
+
+An **index block** (version 1: the first sector of a cluster) holds
+records' entries when there are more than seven:
+
+| Offset | Size | |
+|---|---|---|
+| $00 | 2 | "RI" |
+| $02 | 1 | the first record here |
+| $03 | 3 | the next index block's cluster, 0 none |
+| $06 | 2 | reserved (0) |
+| $08 | 10 x 24 | entries |
+| $F8 | 6 | reserved (0) |
+| $FE | 2 | CRC-16 of $00-$FD |
+
+An **extent block** (the first sector of a cluster):
+
+| Offset | Size | |
+|---|---|---|
+| $00 | 2 | "RX" |
+| $02 | 1 | extents here |
+| $03 | 3 | the next extent block's cluster, 0 none |
+| $06 | 2 | reserved (0) |
+| $08 | 41 x 6 | extents |
+| $FE | 2 | CRC-16 of $00-$FD |
+
+## Folders
+
+A folder is a descriptor of kind 2 whose record 0 holds its entries. A
+small folder keeps them in the descriptor ($27 = 2, 190 bytes); a larger
+one in **folder blocks** of 256 bytes, record 0's bytes in 256-byte
+steps, each ending in a CRC-16 of its first 254 bytes. An entry never
+crosses a block. `.` and `..` are not stored: the descriptor's folder
+address at $20 is `..`.
+
+An entry:
+
+| Offset | Size | |
+|---|---|---|
+| +0 | 1 | the entry's length in bytes (0: no more in this block) |
+| +1 | 1 | the name's length (1-255) |
+| +2 | 2 | the name's hash (below) |
+| +4 | 4 | the descriptor's address (0: a free entry, its room reusable) |
+| +8 | 1 | kind (as the descriptor's) |
+| +9 | 1 | flags: bit 0 in the Trash, bit 1 hidden |
+| +10 | 1 | its GEOS type |
+| +11 | 4 | its size (a folder's: 0) |
+| +15 | n | the name, UTF-8 |
+
+So a list of a folder reads no descriptor. The entry's kind, flags, type
+and size are kept the same as the descriptor's, which is the one that
+counts if they ever differ.
+
+**Names:** any bytes but 0 and `/`, up to 255; kept as written, matched
+without case for ASCII and Latin-1 (a-z as A-Z; $E0-$FE but $F7 as $C0-$DE).
+
+**The hash:** h = 0; for each byte of the name, case-folded as above:
+h = (h rotated left 5 bits, in 16) XOR the byte.
+
+## Making a file, safely
+
+The order of writes: the data, then the descriptor, then the folder's
+entry. A record replaced is written to new clusters, then switched in its
+descriptor with one write, then the old clusters freed. The header's "in
+use" bit is set at mount and cleared at a clean unmount; found set, a
+check runs before anything is written (`tools/ribf.py check` is the
+reference).
+
+## Not in version 1
+
+More than one zone; descriptors packed several to a cluster; a folder's
+hash index; per-user quotas. Each comes with a version number of its own
+in the header, and a version 1 reader leaves a later volume alone.

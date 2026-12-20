@@ -1,0 +1,129 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+"""test_ribf.py - RIBF version 1's reference (tools/ribf.py, docs/ribf.md):
+a volume made, filled, changed and checked."""
+import os
+import random
+import sys
+
+sys.path.insert(0, os.path.dirname(__file__))
+import ribf  # noqa: E402
+
+n = 0
+
+
+def ok(cond, what):
+    global n
+    if not cond:
+        sys.exit("FAIL: " + what)
+    n += 1
+
+
+def sound(v, what):
+    p = v.check()
+    ok(not p, what + ": " + "; ".join(p[:3]))
+
+
+ok(ribf.crc16(b"123456789") == 0x29B1, "CRC-16/CCITT check value")
+ok(ribf.name_hash(b"Letter") == ribf.name_hash(b"LETTER"), "the hash folds case")
+ok(ribf.same_name(b"caf\xe9", b"CAF\xc9"), "Latin-1 folds case")
+ok(not ribf.same_name(b"a", b"b"), "different names differ")
+
+rnd = random.Random(7)
+for shift in (0, 1, 3):
+    img = bytearray()
+    when = ribf.fmt_time((2026, 12, 20, 12, 0, 0))
+    v = ribf.format_volume(img, 9000, b"Work", shift, offset=3, when=when, vid=1234)
+    ok(len(img) == 9003 * 256, "the image grown to the volume")
+    sound(v, "an empty volume (S=%d)" % shift)
+    free0 = v.z_free
+    v = ribf.Volume(img, 3)
+    ok(v.entries(v.root) == [], "the root empty")
+    v.makedirs("/USER/Pete/Documents")
+    v.mkdir("/System")
+    ok(len(v.entries(v.root)) == 2, "two folders in the root")
+    small = b"hello"
+    v.put("/USER/Pete/hi.txt", small, gtype=0x07)
+    ok(v.get("/user/pete/HI.TXT") == small, "a small file, found without case")
+    d = v.rd_desc(v.walk("/USER/Pete/hi.txt"))
+    ok(d[0x27] == ribf.T_INLINE, "a small file in its descriptor")
+    mid = bytes(rnd.randrange(256) for _ in range(3000))
+    v.put("/USER/Pete/Documents/mid.bin", mid, tag=b"TEXT")
+    ok(v.get("/USER/Pete/Documents/mid.bin") == mid, "a file of several clusters")
+    ok(v.records(v.walk("/USER/Pete/Documents/mid.bin"))[0][0] == b"TEXT", "its type tag")
+    recs = {r: (bytes(rnd.randrange(256) for _ in range(rnd.randrange(0, 900))), b"\0\0\0\0")
+            for r in range(0, 40, 3)}
+    recs[130] = (b"a thumbnail", b"THMB")
+    a = v.put("/USER/Pete/Documents/vlir", b"", gtype=0x07, records=recs)
+    for r, (dat, tg) in recs.items():
+        ok(v.read_record(a, r) == dat, "VLIR record %d" % r)
+    ok(set(v.records(a)) == set(recs), "the records listed")
+    ok(v.rd_desc(a)[0x25] == 1, "a VLIR file")
+    sound(v, "after files (S=%d)" % shift)
+    for i in range(60):                 # a folder grows into blocks
+        v.put("/System/file %02d with a longer name" % i, bytes([i]) * (i * 7))
+    ok(len(v.entries(v.walk("/System"))) == 60, "sixty entries")
+    ok(v.rd_desc(v.walk("/System"))[0x27] != ribf.T_INLINE, "the folder in blocks")
+    ok(v.get("/System/FILE 42 WITH A LONGER NAME") == bytes([42]) * 294, "found in a block")
+    sound(v, "a large folder (S=%d)" % shift)
+    v.write_record(a, 3, b"replaced")
+    ok(v.read_record(a, 3) == b"replaced", "a record replaced")
+    v.delete_record(a, 6)
+    ok(6 not in v.records(a), "a record deleted")
+    sound(v, "records changed (S=%d)" % shift)
+    for i in range(60):
+        v.remove("/System/file %02d with a longer name" % i)
+    ok(v.rd_desc(v.walk("/System"))[0x27] == ribf.T_INLINE, "the folder back in its descriptor")
+    for p in ("/USER/Pete/Documents/vlir", "/USER/Pete/Documents/mid.bin", "/USER/Pete/hi.txt"):
+        v.remove(p)
+    for p in ("/USER/Pete/Documents", "/USER/Pete", "/USER", "/System"):
+        v.remove(p)
+    sound(v, "emptied (S=%d)" % shift)
+    ok(v.z_free == free0, "every cluster back (S=%d)" % shift)
+
+# fragmentation: a file across many runs uses extent blocks
+img = bytearray()
+v = ribf.format_volume(img, 660, b"Frag")
+for i in range(300):
+    v.put("/f%03d" % i, b"x" * 256)
+for i in range(0, 300, 2):
+    v.remove("/f%03d" % i)
+big = bytes(rnd.randrange(256) for _ in range(256 * 140))
+a = v.put("/big", big)
+d = v.rd_desc(a)
+ents = [e for _, e, _ in v._entries(d)]
+ok(ents[0][8] == 0x80, "a fragmented record's extents in a block")
+ok(v.get("/big") == big, "a fragmented file read back")
+sound(v, "fragmented")
+
+# the check finds damage
+img2 = bytearray(img)
+w = ribf.Volume(img2)
+p = (w.c_lsn(a)) * 256
+img2[p + 0x30] ^= 0xFF
+ok(any("damaged" in x for x in w.check()), "a damaged descriptor found")
+img3 = bytearray(img)
+w = ribf.Volume(img3)
+w._mark(w.z_clusters - 1, 1, True)
+w.write_header()
+ok(any("in no file" in x for x in w.check()), "a lost cluster found")
+
+# names
+try:
+    v.put("/a/b", b"")
+    ok(False, "a missing folder refused")
+except ribf.RIBFError:
+    ok(True, "")
+try:
+    v.put("/BIG", b"again")
+    ok(v.get("/big") == b"again", "the same name, another case: replaced")
+except ribf.RIBFError:
+    ok(False, "replace")
+try:
+    ribf.Volume(bytearray(512 * 256))
+    ok(False, "not RIBF refused")
+except ribf.RIBFError:
+    ok(True, "")
+
+print("test_ribf: %d checks. All passed." % n)

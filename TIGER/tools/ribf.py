@@ -1,0 +1,902 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+"""ribf.py - RIBF version 1 (docs/ribf.md), the reference implementation:
+make a volume, folders, files of records, read them back, check a volume.
+
+  ribf.py format IMAGE SECTORS [--name NAME] [--shift S] [--offset LSN]
+  ribf.py mkdir IMAGE /PATH [--offset LSN]
+  ribf.py put IMAGE /PATH HOSTFILE [--type GEOSTYPE] [--tag TAG] [--offset LSN]
+  ribf.py get IMAGE /PATH HOSTFILE [--offset LSN]
+  ribf.py ls IMAGE [/PATH] [--offset LSN]
+  ribf.py check IMAGE [--offset LSN]
+
+--offset: the volume's first sector in the image (a partition's start)."""
+import random
+import struct
+import sys
+
+SECT = 256
+GROUP = 2048                    # clusters a map sector covers
+HDR_MAGIC = b"RIBF"
+K_FILE, K_FOLDER, K_SWAP, K_TEMP, K_SYSTEM = 1, 2, 3, 4, 5
+T_HERE, T_INDEX, T_INLINE = 0, 1, 2
+INLINE_MAX = 190
+REC_HERE = 7
+REC_PER_INDEX = 10
+EXT_PER_BLOCK = 41
+UNWRITTEN = 0x800000
+
+
+class RIBFError(Exception):
+    pass
+
+
+def crc16(data, crc=0xFFFF):
+    for b in data:
+        crc ^= b << 8
+        for _ in range(8):
+            crc = ((crc << 1) ^ 0x1021) if crc & 0x8000 else (crc << 1)
+            crc &= 0xFFFF
+    return crc
+
+
+def seal(sec):
+    """the CRC into a sector's last two bytes"""
+    sec[0xFE:0x100] = struct.pack(">H", crc16(sec[:0xFE]))
+    return sec
+
+
+def sound(sec):
+    return struct.unpack(">H", bytes(sec[0xFE:0x100]))[0] == crc16(sec[:0xFE])
+
+
+def fold(b):
+    if 0x61 <= b <= 0x7A:
+        return b - 0x20
+    if 0xE0 <= b <= 0xFE and b != 0xF7:
+        return b - 0x20
+    return b
+
+
+def name_hash(name):
+    h = 0
+    for b in name:
+        h = ((h << 5) | (h >> 11)) & 0xFFFF
+        h ^= fold(b)
+    return h
+
+
+def same_name(a, b):
+    return len(a) == len(b) and all(fold(x) == fold(y) for x, y in zip(a, b))
+
+
+def u24(b):
+    return (b[0] << 16) | (b[1] << 8) | b[2]
+
+
+def p24(v):
+    return bytes(((v >> 16) & 0xFF, (v >> 8) & 0xFF, v & 0xFF))
+
+
+class Volume:
+    def __init__(self, img, offset=0):
+        self.img = img                  # a bytearray (the whole image)
+        self.off = offset
+        self.read_header()
+
+    # -- sectors
+    def rd(self, lsn):
+        p = (self.off + lsn) * SECT
+        if p + SECT > len(self.img):
+            raise RIBFError("sector %d past the image" % lsn)
+        return bytearray(self.img[p:p + SECT])
+
+    def wr(self, lsn, sec):
+        assert len(sec) == SECT
+        p = (self.off + lsn) * SECT
+        self.img[p:p + SECT] = sec
+
+    # -- the header
+    def read_header(self):
+        h = self.rd(0)
+        if bytes(h[0:4]) != HDR_MAGIC:
+            raise RIBFError("not an RIBF volume")
+        if h[4] != 1:
+            raise RIBFError("RIBF version %d: this reads version 1" % h[4])
+        if not sound(h):
+            raise RIBFError("the volume header's CRC is wrong")
+        self.h = h
+        self.shift = h[6]
+        self.spc = 1 << self.shift
+        self.sectors = struct.unpack(">I", h[8:12])[0]
+        self.root = struct.unpack(">I", h[12:16])[0]
+        z = h[0x80:0x90]
+        self.z_start = struct.unpack(">I", z[0:4])[0]
+        self.z_clusters = u24(z[4:7])
+        self.z_free = u24(z[7:10])
+        self.z_map = struct.unpack(">I", z[10:14])[0]
+        self.z_groups = struct.unpack(">H", z[14:16])[0]
+
+    def write_header(self):
+        h = self.h
+        h[0x80 + 7:0x80 + 10] = p24(self.z_free)
+        seal(h)
+        self.wr(0, h)
+        self.wr(self.sectors - 1, h)
+
+    # -- clusters
+    def c_lsn(self, c):
+        return self.z_start + (c << self.shift)
+
+    def addr(self, c):
+        return c                        # zone 0: the address is the number
+
+    def used(self, c):
+        s = self.rd(self.z_map + c // GROUP)
+        i = c % GROUP
+        return bool(s[i >> 3] & (0x80 >> (i & 7)))
+
+    def _mark(self, c, n, on):
+        g_touched = set()
+        while n:
+            g = c // GROUP
+            s = self.rd(self.z_map + g)
+            while n and c // GROUP == g:
+                i = c % GROUP
+                bit = 0x80 >> (i & 7)
+                was = bool(s[i >> 3] & bit)
+                if was == on:
+                    raise RIBFError("cluster %d already %s" % (c, "used" if on else "free"))
+                s[i >> 3] = (s[i >> 3] | bit) if on else (s[i >> 3] & ~bit)
+                self.z_free += -1 if on else 1
+                c += 1
+                n -= 1
+            self.wr(self.z_map + g, s)
+            g_touched.add(g)
+        for g in g_touched:
+            self.summarise(g)
+        self.write_header()             # (its free count)
+
+    def summarise(self, g):
+        """a group's free count and longest free run, from its map sector"""
+        s = self.rd(self.z_map + g)
+        free = run = best = 0
+        for i in range(GROUP):
+            if s[i >> 3] & (0x80 >> (i & 7)):
+                run = 0
+            else:
+                free += 1
+                run += 1
+                best = max(best, run)
+        gt = self.z_map + self.z_groups + (g * 4) // SECT
+        t = self.rd(gt)
+        o = (g * 4) % SECT
+        t[o:o + 4] = struct.pack(">HH", free, min(best, 0xFFFF))
+        self.wr(gt, t)
+
+    def group_info(self, g):
+        gt = self.z_map + self.z_groups + (g * 4) // SECT
+        t = self.rd(gt)
+        o = (g * 4) % SECT
+        return struct.unpack(">HH", t[o:o + 4])
+
+    def alloc(self, n, near=0):
+        """n clusters: the smallest free run of n or more in a group whose
+        summary says it has one (the groups from near's on); else the free
+        clusters from the start, as several extents"""
+        if n <= 0:
+            return []
+        if n > self.z_free:
+            raise RIBFError("the volume is full")
+        g0 = near // GROUP
+        for g in list(range(g0, self.z_groups)) + list(range(0, g0)):
+            free, longest = self.group_info(g)
+            if longest < n and longest != 0xFFFF:
+                continue
+            s = self.rd(self.z_map + g)
+            runs, run_s = [], None
+            for i in range(GROUP + 1):
+                c = g * GROUP + i
+                busy = i == GROUP or c >= self.z_clusters or (s[i >> 3] & (0x80 >> (i & 7)))
+                if not busy and run_s is None:
+                    run_s = c
+                elif busy and run_s is not None:
+                    runs.append((c - run_s, run_s))
+                    run_s = None
+            fits = [x for x in runs if x[0] >= n]
+            if fits:
+                ln, st = min(fits)
+                self._mark(st, n, True)
+                return [(st, n)]
+        # no one run: the longest ones, as several extents
+        out = []
+        left = n
+        for g in range(self.z_groups):
+            if not left:
+                break
+            s = self.rd(self.z_map + g)
+            for i in range(GROUP):
+                c = g * GROUP + i
+                if c >= self.z_clusters:
+                    break
+                if not (s[i >> 3] & (0x80 >> (i & 7))):
+                    if out and out[-1][0] + out[-1][1] == c:
+                        out[-1] = (out[-1][0], out[-1][1] + 1)
+                    else:
+                        out.append((c, 1))
+                    left -= 1
+                    if not left:
+                        break
+        for st, ln in out:
+            self._mark(st, ln, True)
+        return out
+
+    def free(self, extents):
+        for st, ln in extents:
+            self._mark(st, ln & ~UNWRITTEN, False)
+
+    # -- descriptors
+    def rd_desc(self, a):
+        d = self.rd(self.c_lsn(a))
+        if bytes(d[0:2]) != b"RD" or not sound(d):
+            raise RIBFError("descriptor %d is damaged" % a)
+        return d
+
+    def wr_desc(self, a, d):
+        self.wr(self.c_lsn(a), seal(d))
+
+    def new_desc(self, kind, parent, when, gtype=0, owner=0, perms=0o750):
+        a = self.alloc(1)[0][0]
+        d = bytearray(SECT)
+        d[0:2] = b"RD"
+        d[2] = 1
+        d[3] = kind
+        d[4:6] = struct.pack(">H", owner)
+        d[6:8] = struct.pack(">H", perms)
+        for o in (0x0A, 0x11, 0x18):
+            d[o:o + 7] = when
+        d[0x20:0x24] = struct.pack(">I", parent if parent is not None else a)
+        d[0x24] = gtype
+        d[0x27] = T_INLINE
+        self.wr_desc(a, d)
+        return a
+
+    # -- records
+    def _entries(self, d):
+        """[(record number, its 24 bytes, where: ('d', offset) or ('i', cluster, offset))]"""
+        out = []
+        if d[0x27] == T_HERE:
+            for r in range(REC_HERE):
+                o = 0x40 + 24 * r
+                out.append((r, bytes(d[o:o + 24]), ("d", o)))
+        elif d[0x27] == T_INDEX:
+            c = u24(d[0x28:0x2B])
+            while c:
+                s = self.rd(self.c_lsn(c))
+                if bytes(s[0:2]) != b"RI" or not sound(s):
+                    raise RIBFError("index block %d is damaged" % c)
+                for k in range(REC_PER_INDEX):
+                    o = 8 + 24 * k
+                    out.append((s[2] + k, bytes(s[o:o + 24]), ("i", c, o)))
+                c = u24(s[3:6])
+        return out
+
+    def _extents(self, e):
+        n = e[8]
+        if n == 0:
+            return []
+        if n in (1, 2):
+            ex = [(u24(e[10:13]), u24(e[13:16]))]
+            if n == 2:
+                ex.append((u24(e[16:19]), u24(e[19:22])))
+            return ex
+        if n == 0x80:
+            out = []
+            c = u24(e[10:13])
+            while c:
+                s = self.rd(self.c_lsn(c))
+                if bytes(s[0:2]) != b"RX" or not sound(s):
+                    raise RIBFError("extent block %d is damaged" % c)
+                for k in range(s[2]):
+                    o = 8 + 6 * k
+                    out.append((u24(s[o:o + 3]), u24(s[o + 3:o + 6])))
+                c = u24(s[3:6])
+            return out
+        raise RIBFError("a record entry with %d extents" % n)
+
+    def _ext_blocks(self, e):
+        out = []
+        if e[8] == 0x80:
+            c = u24(e[10:13])
+            while c:
+                out.append(c)
+                c = u24(self.rd(self.c_lsn(c))[3:6])
+        return out
+
+    def sync_entry(self, a):
+        """a file's entry in its folder brought up to date (size, type)"""
+        d = self.rd_desc(a)
+        if d[3] == K_FOLDER:
+            return
+        fa = struct.unpack(">I", d[0x20:0x24])[0]
+        ents = self.entries(fa)
+        for i, e in enumerate(ents):
+            if e[1] == a:
+                ents[i] = (e[0], a, d[3], e[3], d[0x24], struct.unpack(">I", d[0x2B:0x2F])[0])
+                if ents[i] != e:
+                    self._set_entries(fa, ents)
+                return
+
+    def records(self, a):
+        d = self.rd_desc(a)
+        if d[0x27] == T_INLINE:
+            n = struct.unpack(">I", d[0x2B:0x2F])[0]
+            return {0: (b"\0\0\0\0", n)} if d[0x26] else {}
+        out = {}
+        for r, e, _ in self._entries(d):
+            if e[9] & 1:
+                out[r] = (e[4:8], struct.unpack(">I", e[0:4])[0])
+        return out
+
+    def read_record(self, a, r=0):
+        d = self.rd_desc(a)
+        if d[0x27] == T_INLINE:
+            if r != 0 or not d[0x26]:
+                raise RIBFError("no record %d" % r)
+            n = struct.unpack(">I", d[0x2B:0x2F])[0]
+            return bytes(d[0x40:0x40 + n])
+        for rr, e, _ in self._entries(d):
+            if rr == r and e[9] & 1:
+                size = struct.unpack(">I", e[0:4])[0]
+                data = bytearray()
+                for st, ln in self._extents(e):
+                    if ln & UNWRITTEN:
+                        data += bytes((ln & ~UNWRITTEN) * self.spc * SECT)
+                        continue
+                    for k in range(ln * self.spc):
+                        data += self.rd(self.c_lsn(st) + k)
+                    if len(data) >= size:
+                        break
+                return bytes(data[:size])
+        raise RIBFError("no record %d" % r)
+
+    def _write_entry(self, a, d, where, e):
+        if where[0] == "d":
+            d[where[1]:where[1] + 24] = e
+        else:
+            s = self.rd(self.c_lsn(where[1]))
+            s[where[2]:where[2] + 24] = e
+            self.wr(self.c_lsn(where[1]), seal(s))
+
+    def _to_table(self, a, d):
+        """an inline descriptor's record 0 into a table of its own"""
+        if d[0x27] != T_INLINE:
+            return d
+        n = struct.unpack(">I", d[0x2B:0x2F])[0]
+        old = bytes(d[0x40:0x40 + n]) if d[0x26] else None
+        d[0x40:0xFE] = bytes(0xFE - 0x40)
+        d[0x27] = T_HERE
+        d[0x26] = 0
+        d[0x2B:0x2F] = bytes(4)
+        self.wr_desc(a, d)
+        if old is not None:
+            self.write_record(a, 0, old, sync=False)
+            d = self.rd_desc(a)
+        return d
+
+    def _need_index(self, a, d, r):
+        """the table grown into index blocks until record r has a place"""
+        if d[0x27] == T_HERE and r < REC_HERE:
+            return d
+        if d[0x27] == T_HERE:          # move records 0-6 into index blocks
+            here = [bytes(d[0x40 + 24 * k:0x40 + 24 * k + 24]) for k in range(REC_HERE)]
+            blocks = []
+            for b in range((max(r, REC_HERE - 1)) // REC_PER_INDEX + 1):
+                c = self.alloc(1, a)[0][0]
+                s = bytearray(SECT)
+                s[0:2] = b"RI"
+                s[2] = b * REC_PER_INDEX
+                blocks.append([c, s])
+            for k, e in enumerate(here):
+                b, i = divmod(k, REC_PER_INDEX)
+                blocks[b][1][8 + 24 * i:8 + 24 * i + 24] = e
+            for k in range(len(blocks)):
+                if k + 1 < len(blocks):
+                    blocks[k][1][3:6] = p24(blocks[k + 1][0])
+                self.wr(self.c_lsn(blocks[k][0]), seal(blocks[k][1]))
+            d[0x40:0x40 + 24 * REC_HERE] = bytes(24 * REC_HERE)
+            d[0x27] = T_INDEX
+            d[0x28:0x2B] = p24(blocks[0][0])
+            self.wr_desc(a, d)
+            return d
+        # index blocks: more at the end while r is past them
+        c = u24(d[0x28:0x2B])
+        last = None
+        while c:
+            s = self.rd(self.c_lsn(c))
+            last = (c, s)
+            c = u24(s[3:6])
+        while last[1][2] + REC_PER_INDEX <= r:
+            nc = self.alloc(1, a)[0][0]
+            s = bytearray(SECT)
+            s[0:2] = b"RI"
+            s[2] = last[1][2] + REC_PER_INDEX
+            self.wr(self.c_lsn(nc), seal(s))
+            last[1][3:6] = p24(nc)
+            self.wr(self.c_lsn(last[0]), seal(last[1]))
+            last = (nc, s)
+        return d
+
+    def write_record(self, a, r, data, tag=b"\0\0\0\0", sync=True):
+        """record r's bytes replaced (new clusters, switched in, the old ones freed)"""
+        if not 0 <= r <= 254:
+            raise RIBFError("records are 0-254")
+        d = self.rd_desc(a)
+        if d[0x27] == T_INLINE and r == 0 and len(data) <= INLINE_MAX and tag == b"\0\0\0\0":
+            d[0x40:0xFE] = bytes(0xFE - 0x40)
+            d[0x40:0x40 + len(data)] = data
+            d[0x26] = 1
+            d[0x2B:0x2F] = struct.pack(">I", len(data))
+            self.wr_desc(a, d)
+            if sync:
+                self.sync_entry(a)
+            return
+        d = self._to_table(a, d)
+        d = self._need_index(a, d, r)
+        csz = self.spc * SECT
+        nclus = (len(data) + csz - 1) // csz
+        exts = self.alloc(nclus, a) if nclus else []
+        pos = 0
+        for st, ln in exts:              # the data first
+            for k in range(ln * self.spc):
+                chunk = data[pos + k * SECT:pos + (k + 1) * SECT]
+                self.wr(self.c_lsn(st) + k, bytearray(chunk) + bytearray(SECT - len(chunk)))
+            pos += ln * csz
+        e = bytearray(24)
+        e[0:4] = struct.pack(">I", len(data))
+        e[4:8] = tag
+        e[9] = 1
+        if len(exts) <= 2:
+            e[8] = len(exts)
+            for k, (st, ln) in enumerate(exts):
+                e[10 + 6 * k:16 + 6 * k] = p24(st) + p24(ln)
+        else:
+            blocks = []
+            for b in range(0, len(exts), EXT_PER_BLOCK):
+                c = self.alloc(1, a)[0][0]
+                s = bytearray(SECT)
+                s[0:2] = b"RX"
+                part = exts[b:b + EXT_PER_BLOCK]
+                s[2] = len(part)
+                for k, (st, ln) in enumerate(part):
+                    s[8 + 6 * k:14 + 6 * k] = p24(st) + p24(ln)
+                blocks.append([c, s])
+            for k in range(len(blocks)):
+                if k + 1 < len(blocks):
+                    blocks[k][1][3:6] = p24(blocks[k + 1][0])
+                self.wr(self.c_lsn(blocks[k][0]), seal(blocks[k][1]))
+            e[8] = 0x80
+            e[10:13] = p24(blocks[0][0])
+        d = self.rd_desc(a)
+        old = None
+        for rr, oe, where in self._entries(d):
+            if rr == r:
+                old = oe
+                self._write_entry(a, d, where, bytes(e))
+                break
+        d[0x26] = max(d[0x26], r + 1)
+        total = sum(struct.unpack(">I", ee[0:4])[0] for _, ee, _ in self._entries(d) if ee[9] & 1)
+        d[0x2B:0x2F] = struct.pack(">I", total)
+        self.wr_desc(a, d)              # the switch: one write
+        if old is not None and old[9] & 1:
+            self.free(self._extents(old))
+            self.free([(c, 1) for c in self._ext_blocks(old)])
+        if sync:
+            self.sync_entry(a)
+
+    def delete_record(self, a, r):
+        d = self.rd_desc(a)
+        if d[0x27] == T_INLINE:
+            if r == 0:
+                d[0x26] = 0
+                d[0x2B:0x2F] = bytes(4)
+                self.wr_desc(a, d)
+            return
+        for rr, e, where in self._entries(d):
+            if rr == r and e[9] & 1:
+                self._write_entry(a, d, where, bytes(24))
+                self.wr_desc(a, d)
+                d = self.rd_desc(a)
+                total = sum(n for _, n in self.records(a).values())
+                d[0x2B:0x2F] = struct.pack(">I", total)
+                self.wr_desc(a, d)
+                self.free(self._extents(e))
+                self.free([(c, 1) for c in self._ext_blocks(e)])
+                self.sync_entry(a)
+                return
+
+    def all_clusters(self, a):
+        """every cluster the file at a uses (its descriptor too)"""
+        out = [(a, 1)]
+        d = self.rd_desc(a)
+        if d[0x27] == T_INDEX:
+            c = u24(d[0x28:0x2B])
+            while c:
+                out.append((c, 1))
+                c = u24(self.rd(self.c_lsn(c))[3:6])
+        if d[0x27] != T_INLINE:
+            for _, e, _ in self._entries(d):
+                if e[9] & 1:
+                    out += [(s, l & ~UNWRITTEN) for s, l in self._extents(e)]
+                    out += [(c, 1) for c in self._ext_blocks(e)]
+        return out
+
+    # -- folders
+    def entries(self, fa):
+        """a folder's entries: [(name, descriptor, kind, flags, gtype, size)]"""
+        d = self.rd_desc(fa)
+        if d[3] != K_FOLDER:
+            raise RIBFError("not a folder")
+        raw = self.read_record(fa, 0) if d[0x26] else b""
+        out = []
+        if d[0x27] == T_INLINE:
+            blocks = [raw]
+        else:
+            blocks = [raw[i:i + SECT] for i in range(0, len(raw), SECT)]
+            for b in blocks:
+                if not sound(b):
+                    raise RIBFError("a folder block of %d is damaged" % fa)
+        for b in blocks:
+            o = 0
+            lim = len(b) if d[0x27] == T_INLINE else 0xFE
+            while o < lim and b[o]:
+                ln, nl = b[o], b[o + 1]
+                da = struct.unpack(">I", b[o + 4:o + 8])[0]
+                if da:
+                    out.append((bytes(b[o + 15:o + 15 + nl]), da, b[o + 8], b[o + 9],
+                                b[o + 10], struct.unpack(">I", b[o + 11:o + 15])[0]))
+                o += ln
+        return out
+
+    def _pack(self, ents):
+        """entries -> blocks of 256 bytes, CRC'd, or the inline bytes"""
+        raw = [self._entry(*e) for e in ents]
+        if sum(map(len, raw)) + 0 <= INLINE_MAX:
+            return b"".join(raw), True
+        blocks = []
+        cur = bytearray()
+        for r in raw:
+            if len(cur) + len(r) > 0xFE:
+                blocks.append(seal(cur + bytearray(SECT - len(cur))))
+                cur = bytearray()
+            cur += r
+        blocks.append(seal(cur + bytearray(SECT - len(cur))))
+        return b"".join(blocks), False
+
+    @staticmethod
+    def _entry(name, da, kind, flags, gtype, size):
+        e = bytearray(15)
+        e[0] = 15 + len(name)
+        e[1] = len(name)
+        e[2:4] = struct.pack(">H", name_hash(name))
+        e[4:8] = struct.pack(">I", da)
+        e[8] = kind
+        e[9] = flags
+        e[10] = gtype
+        e[11:15] = struct.pack(">I", size)
+        return bytes(e) + name
+
+    def _set_entries(self, fa, ents):
+        data, inline = self._pack(ents)
+        d = self.rd_desc(fa)
+        if inline:
+            if d[0x27] != T_INLINE:      # back into the descriptor
+                for _, e, _ in self._entries(d):
+                    if e[9] & 1:
+                        self.free(self._extents(e))
+                        self.free([(c, 1) for c in self._ext_blocks(e)])
+                if d[0x27] == T_INDEX:
+                    c = u24(d[0x28:0x2B])
+                    while c:
+                        nxt = u24(self.rd(self.c_lsn(c))[3:6])
+                        self.free([(c, 1)])
+                        c = nxt
+                d[0x27] = T_INLINE
+            d[0x40:0xFE] = bytes(0xFE - 0x40)
+            d[0x40:0x40 + len(data)] = data
+            d[0x26] = 1 if data else 0
+            d[0x2B:0x2F] = struct.pack(">I", len(data))
+            d[0x38:0x3C] = struct.pack(">I", len(ents))
+            self.wr_desc(fa, d)
+        else:
+            if d[0x27] == T_INLINE:
+                d[0x27] = T_HERE
+                d[0x40:0xFE] = bytes(0xFE - 0x40)
+                d[0x26] = 0
+                self.wr_desc(fa, d)
+            self.write_record(fa, 0, data, sync=False)
+            d = self.rd_desc(fa)
+            d[0x38:0x3C] = struct.pack(">I", len(ents))
+            self.wr_desc(fa, d)
+
+    def find(self, fa, name):
+        for e in self.entries(fa):
+            if same_name(e[0], name):
+                return e
+        return None
+
+    def walk(self, path):
+        a = self.root
+        for part in [p for p in path.encode().split(b"/") if p]:
+            e = self.find(a, part)
+            if e is None:
+                raise RIBFError("%s: not found" % path)
+            a = e[1]
+        return a
+
+    def _parent(self, path):
+        parts = [p for p in path.encode().split(b"/") if p]
+        if not parts:
+            raise RIBFError("no name")
+        fa = self.walk("/" + "/".join(p.decode() for p in parts[:-1]))
+        name = parts[-1]
+        if len(name) > 255 or b"/" in name or b"\0" in name:
+            raise RIBFError("a name of 1-255 bytes, no / or 0")
+        return fa, name
+
+    def _add(self, fa, name, da, kind, gtype, size):
+        ents = self.entries(fa)
+        if any(same_name(e[0], name) for e in ents):
+            raise RIBFError("%s is there already" % name.decode(errors="replace"))
+        ents.append((name, da, kind, 0, gtype, size))
+        self._set_entries(fa, ents)
+
+    def mkdir(self, path, when=bytes(7)):
+        fa, name = self._parent(path)
+        if self.find(fa, name):
+            e = self.find(fa, name)
+            if e[2] == K_FOLDER:
+                return e[1]
+            raise RIBFError("%s is a file" % path)
+        da = self.new_desc(K_FOLDER, fa, when, perms=0o755)
+        self._add(fa, name, da, K_FOLDER, 0, 0)
+        return da
+
+    def makedirs(self, path, when=bytes(7)):
+        cur = ""
+        a = self.root
+        for p in [p for p in path.split("/") if p]:
+            cur += "/" + p
+            a = self.mkdir(cur, when)
+        return a
+
+    def put(self, path, data, gtype=0, tag=b"\0\0\0\0", when=bytes(7), records=None):
+        """a file: record 0 = data, or records = {n: (bytes, tag)}"""
+        fa, name = self._parent(path)
+        old = self.find(fa, name)
+        if old:
+            self.remove(path)
+        da = self.new_desc(K_FILE, fa, when, gtype, perms=0o640)
+        if records is None:
+            records = {0: (data, tag)}
+        for r in sorted(records):
+            dat, tg = records[r]
+            self.write_record(da, r, dat, tg, sync=False)
+        if len(records) > 1:
+            d = self.rd_desc(da)
+            d[0x25] = 1
+            self.wr_desc(da, d)
+        size = struct.unpack(">I", self.rd_desc(da)[0x2B:0x2F])[0]
+        self._add(fa, name, da, K_FILE, gtype, size)
+        return da
+
+    def get(self, path, r=0):
+        return self.read_record(self.walk(path), r)
+
+    def remove(self, path):
+        fa, name = self._parent(path)
+        ents = self.entries(fa)
+        for i, e in enumerate(ents):
+            if same_name(e[0], name):
+                if e[2] == K_FOLDER and self.entries(e[1]):
+                    raise RIBFError("the folder is not empty")
+                self.free(self.all_clusters(e[1]))
+                del ents[i]
+                self._set_entries(fa, ents)
+                return
+        raise RIBFError("%s: not found" % path)
+
+    # -- the check
+    def check(self):
+        """every structure sound; the map as the files use it. A list of
+        problems (empty: sound)"""
+        probs = []
+        if not sound(self.rd(self.sectors - 1)) or self.rd(self.sectors - 1) != self.rd(0):
+            probs.append("the header's copy differs")
+        seen = {}
+
+        def take(c, n, who):
+            for k in range(n):
+                if c + k in seen:
+                    probs.append("cluster %d used by %s and %s" % (c + k, seen[c + k], who))
+                seen[c + k] = who
+
+        def visit(a, path, parent):
+            try:
+                d = self.rd_desc(a)
+            except RIBFError as e:
+                probs.append("%s: %s" % (path, e))
+                return
+            if struct.unpack(">I", d[0x20:0x24])[0] != parent:
+                probs.append("%s: its folder address is wrong" % path)
+            try:
+                for c, n in self.all_clusters(a):
+                    take(c, n, path)
+                for r, (tag, size) in self.records(a).items():
+                    if len(self.read_record(a, r)) != size:
+                        probs.append("%s: record %d is short" % (path, r))
+            except RIBFError as e:
+                probs.append("%s: %s" % (path, e))
+                return
+            if d[3] == K_FOLDER:
+                try:
+                    ents = self.entries(a)
+                except RIBFError as e:
+                    probs.append("%s: %s" % (path, e))
+                    return
+                if struct.unpack(">I", d[0x38:0x3C])[0] != len(ents):
+                    probs.append("%s: its count of entries is wrong" % path)
+                for name, da, kind, fl, gt, size in ents:
+                    sub = path.rstrip("/") + "/" + name.decode(errors="replace")
+                    try:
+                        dd = self.rd_desc(da)
+                        if dd[3] != kind:
+                            probs.append("%s: the entry's kind differs" % sub)
+                        if kind != K_FOLDER and struct.unpack(">I", dd[0x2B:0x2F])[0] != size:
+                            probs.append("%s: the entry's size differs" % sub)
+                    except RIBFError:
+                        pass
+                    visit(da, sub, a)
+
+        visit(self.root, "/", self.root)
+        free = 0
+        for c in range(self.z_clusters):
+            u = self.used(c)
+            if u and c not in seen:
+                probs.append("cluster %d marked used, in no file" % c)
+            if not u and c in seen:
+                probs.append("cluster %d in %s, marked free" % (c, seen[c]))
+            free += not u
+        if free != self.z_free:
+            probs.append("free clusters: the header says %d, the map %d" % (self.z_free, free))
+        for g in range(self.z_groups):
+            have = self.group_info(g)
+            self.summarise(g)
+            if self.group_info(g) != have:
+                probs.append("group %d's summary was wrong" % g)
+        return probs
+
+
+def fmt_time(t):
+    return bytes(struct.pack(">HBBBBB", *t)) if t else bytes(7)
+
+
+def format_volume(img, sectors, name=b"Hard disk", shift=0, offset=0, when=bytes(7), vid=None):
+    """an empty volume of `sectors` sectors at `offset` in img (grown if short)"""
+    spc = 1 << shift
+    need = (offset + sectors) * SECT
+    if len(img) < need:
+        img.extend(bytes(need - len(img)))
+    for lsn in range(sectors):          # (the metadata area cleared below)
+        pass
+    # the map's size depends on the clusters, which depend on the map's size:
+    groups = 1
+    while True:
+        gt = (groups * 4 + SECT - 1) // SECT
+        meta = 1 + groups + gt
+        start = (meta + spc - 1) // spc * spc
+        clusters = (sectors - 1 - start) // spc
+        if clusters <= 0:
+            raise RIBFError("too small for a volume")
+        if clusters > 0xFFFFFF:
+            raise RIBFError("more than one zone: version 1 makes one (use a larger cluster)")
+        g2 = (clusters + GROUP - 1) // GROUP
+        if g2 <= groups:
+            break
+        groups = g2
+    base = offset * SECT
+    img[base:base + start * SECT] = bytes(start * SECT)
+    img[base + (sectors - 1) * SECT:base + sectors * SECT] = bytes(SECT)
+    for g in range(groups):             # the map: bits past the end used
+        s = bytearray(SECT)
+        for i in range(GROUP):
+            if g * GROUP + i >= clusters:
+                s[i >> 3] |= 0x80 >> (i & 7)
+        img[base + (1 + g) * SECT:base + (2 + g) * SECT] = s
+    h = bytearray(SECT)
+    h[0:4] = HDR_MAGIC
+    h[4] = 1
+    h[6] = shift
+    h[7] = 1
+    h[8:12] = struct.pack(">I", sectors)
+    h[0x14:0x1B] = when
+    h[0x1B:0x22] = when
+    h[0x23:0x27] = struct.pack(">I", vid if vid is not None else random.getrandbits(32))
+    h[0x27] = 13
+    nm = name[:63]
+    h[0x40:0x40 + len(nm)] = nm
+    z = h[0x80:0x90]
+    z[0:4] = struct.pack(">I", start)
+    z[4:7] = p24(clusters)
+    z[7:10] = p24(clusters)
+    z[10:14] = struct.pack(">I", 1)
+    z[14:16] = struct.pack(">H", groups)
+    h[0x80:0x90] = z
+    seal(h)
+    img[base:base + SECT] = h
+    img[base + (sectors - 1) * SECT:base + sectors * SECT] = h
+    v = Volume(img, offset)
+    for g in range(groups):
+        v.summarise(g)
+    root = v.new_desc(K_FOLDER, None, when, perms=0o755)
+    v.h[0x0C:0x10] = struct.pack(">I", root)
+    v.root = root
+    v.write_header()
+    return v
+
+
+def main():
+    a = sys.argv[1:]
+    def opt(name, conv=str, default=None):
+        if name in a:
+            i = a.index(name)
+            v = conv(a[i + 1])
+            del a[i:i + 2]
+            return v
+        return default
+    offset = opt("--offset", lambda s: int(s, 0), 0)
+    if not a:
+        sys.exit(__doc__)
+    cmd = a[0]
+    if cmd == "format":
+        name = opt("--name", str, "Hard disk").encode()
+        shift = opt("--shift", int, 0)
+        img_path, sectors = a[1], int(a[2], 0)
+        try:
+            img = bytearray(open(img_path, "rb").read())
+        except FileNotFoundError:
+            img = bytearray()
+        v = format_volume(img, sectors, name, shift, offset)
+        open(img_path, "wb").write(img)
+        print("%s: RIBF, %d sectors, %d clusters of %d bytes" % (img_path, sectors, v.z_clusters, v.spc * SECT))
+        return
+    img = bytearray(open(a[1], "rb").read())
+    v = Volume(img, offset)
+    if cmd == "mkdir":
+        v.makedirs(a[2])
+    elif cmd == "put":
+        gtype = opt("--type", lambda s: int(s, 0), 0)
+        tag = opt("--tag", lambda s: s.encode().ljust(4)[:4], b"\0\0\0\0")
+        v.put(a[2], open(a[3], "rb").read(), gtype, tag)
+    elif cmd == "get":
+        open(a[3], "wb").write(v.get(a[2]))
+        return
+    elif cmd == "ls":
+        fa = v.walk(a[2] if len(a) > 2 else "/")
+        for name, da, kind, fl, gt, size in v.entries(fa):
+            print("%s %8d  %s" % ("d" if kind == K_FOLDER else "-", size, name.decode(errors="replace")))
+        return
+    elif cmd == "check":
+        p = v.check()
+        for x in p:
+            print(x)
+        print("sound" if not p else "%d problems" % len(p))
+        sys.exit(1 if p else 0)
+    else:
+        sys.exit(__doc__)
+    open(a[1], "wb").write(img)
+
+
+if __name__ == "__main__":
+    main()
