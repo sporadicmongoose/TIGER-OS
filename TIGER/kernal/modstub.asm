@@ -14,7 +14,7 @@
 ;
 ;   VM Manager (apps/vmmgr.asm): VMAlloc, VMFree, VMMap, VMUnmap; its 5th
 ;   routine resets its tables before it is let go.
-;   Video (drivers/video3.asm, docs/drivers.md): VidSettings, VidApply,
+;   Video (drivers/video.asm, docs/drivers.md; GIME Video its own): VidSettings, VidApply,
 ;   VidModes, VidFull, VidGUI, VidPhase.
 ;   File Selector (apps/fsel.asm): DBGETFILES in a dialog box; loaded when
 ;   the box is drawn, let go when it closes (RstrFrmDialogue).

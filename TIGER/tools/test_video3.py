@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""test_video3.py - the video driver (drivers/video3.asm) on the 6809
+"""test_video3.py - the video driver ("Video", drivers/video.asm, and the
+Color Computer 3's "GIME Video" it loads, drivers/video3.asm) on the 6809
 simulator, with a model of the GIME's registers, its MMU's paging window
 (segment 1) and 512K or 128K of RAM. The Kernal calls it makes (MouseOff,
 MouseUp, RecoverRectangle, ArtPhase) are returns here; the 60 Hz tick
@@ -14,7 +15,10 @@ MouseUp, RecoverRectangle, ArtPhase) are returns here; the 60 Hz tick
 - VidPalette (one, all, read back), VidApply's monitor change;
 - VidGUI: the GIME, the GUI's colours from the table, the window and the
   blocks as before; nothing read back from the palette;
-- the mode list; without the GIME, PMODE 0-4 only and the Dv calls refused."""
+- the mode list; without the GIME, PMODE 0-4 only and the Dv calls refused;
+- GIME Video loaded (md_load) only for a GIME screen, let go (md_free) by
+  VidGUI or a refused VidFull; never on a Color Computer 2; not there:
+  VidFull refused, nothing else changed."""
 import os
 import random
 import re
@@ -25,7 +29,7 @@ sys.path.insert(0, HERE)
 from sim6809 import CPU                                      # noqa: E402
 
 BUILD = os.path.join(HERE, "..", "build", "coco2")
-DONE, STACK_TOP, MOD_BASE = 0xDEAD, 0x8000, 0x5000
+DONE, STACK_TOP, MOD_BASE, MOD2_BASE = 0xDEAD, 0x8000, 0x5000, 0x6800
 SRC = 0x6000                                                 # a buffer
 
 
@@ -47,10 +51,23 @@ TICKRATE, VM_SB, WIN3 = sym(MEMMAP, "tickRate"), sym(MEMMAP, "VM_SB"), sym(MEMMA
 STUBS = [sym(os.path.join(BUILD, "geosjt.inc"), n) for n in ("MouseOff", "MouseUp", "RecoverRectangle")]
 STUBS.append(sym(os.path.join(BUILD, "tigerjt.inc"), "ArtPhase"))
 LST = open(os.path.join(BUILD, "video3.lst")).read()
+KSYMS = os.path.join(BUILD, "ksyms.inc")
+MD_LOAD, MD_FREE, MDL_D = (sym(KSYMS, n) for n in ("md_load", "md_free", "mdl_d"))
+FILE_NOT_FOUND = 10
 
 
 def lsym(name):
+    """a GIME Video symbol, where the test loads it"""
     m = re.search(r"^([0-9A-F]{4}) \S*\s+\(.*?\):\d+\s+%s\s" % name, LST, re.M)
+    return MOD2_BASE + int(m.group(1), 16)
+
+
+VLST = open(os.path.join(BUILD, "video.lst")).read()
+
+
+def lsym_v(name):
+    """a Video symbol"""
+    m = re.search(r"^([0-9A-F]{4}) \S*\s+\(.*?\):\d+\s+%s\s" % name, VLST, re.M)
     return MOD_BASE + int(m.group(1), 16)
 
 
@@ -92,10 +109,16 @@ class Bus:
         self.m[WIN_TR] = 0x39
         self.m[WIN3] = 0x39
         self.cpu = CPU(self)
-        mod = open(os.path.join(BUILD, "video3.mod"), "rb").read()
+        mod = open(os.path.join(BUILD, "video.mod"), "rb").read()
         self.m[MOD_BASE:MOD_BASE + len(mod)] = mod
         exp = (mod[9] << 8) | mod[10]
         self.exports = [MOD_BASE + ((mod[exp + 2 * i] << 8) | mod[exp + 2 * i + 1]) for i in range(17)]
+        g = open(os.path.join(BUILD, "video3.mod"), "rb").read()  # (in place; md_load
+        self.m[MOD2_BASE:MOD2_BASE + len(g)] = g                  #   fills the vectors)
+        gexp = (g[9] << 8) | g[10]
+        self.gvec = [MOD2_BASE + ((g[gexp + 2 * i] << 8) | g[gexp + 2 * i + 1]) for i in range(9)]
+        self.loads = self.frees = 0
+        self.gfail = False
 
     def read(self, a):
         if 0x2000 <= a < 0x4000:
@@ -130,10 +153,36 @@ class Bus:
         for i in range(4000000):
             if c.pc == DONE:
                 return c
+            if c.pc in (MD_LOAD, MD_FREE):
+                self.kernal(c)
+                continue
             c.step()
             if i % 3000 == 2999:
                 self.put16(TICKS, (self.w16(TICKS) + 1) & 0xFFFF)
         raise RuntimeError("export %d did not return" % n)
+
+    def kernal(self, c):
+        """md_load (mdl_d's module: GIME Video) and md_free (X)"""
+        if c.pc == MD_LOAD:
+            d = self.w16(MDL_D)
+            name = bytes(self.m[self.w16(d + 2):self.w16(d + 2) + 10])
+            if self.gfail or name != b"GIME Video" or self.m[d + 1] != 9:
+                c.x, c.cc = FILE_NOT_FOUND, c.cc | 1
+            else:
+                self.m[d] = 0x20
+                for i, v in enumerate(self.gvec):
+                    self.put16(d + 4 + 2 * i, v)
+                c.x, c.cc = 0, c.cc & 0xFE
+                self.loads += 1
+        else:
+            if self.m[c.x] != 0xFF:
+                self.m[c.x] = 0xFF
+                self.frees += 1
+        c.pc = self.w16(c.s)
+        c.s += 2
+
+    def loaded(self):
+        return self.m[lsym_v("v_gd")] != 0xFF
 
     def sb_used(self):
         return [s for s in range(self.m[MOOHN]) if self.m[VM_SB + s // 8] & (0x80 >> (s % 8))]
@@ -305,6 +354,8 @@ def every_mode(ram, monitor):
                         list(bus.m[0xFFB0:0xFFC0]) == (GPAL_CMP if monitor else GPAL_RGB)
                         and bus.m[WIN_TR] == 0x39 and bus.m[WIN3] == 0x39
                         and bus.sb_used() == [0] and bus.m[VIDFULL] == 0)
+            ok &= check(tag + ": VidGUI: GIME Video let go", not bus.loaded() and bus.loads == bus.frees,
+                        (bus.loads, bus.frees))
             done += ok
     check("the palette never read back", bus.pal_reads == 0, bus.pal_reads)
     print("  %d of %d modes x lines right" % (done, len(MODES) * 3))
@@ -389,6 +440,8 @@ def specials():
     c = bus.call(3, a=0x1D, b=2)
     check("128K, 6 blocks in use: no room for 5, nothing taken",
           c.cc & 1 and c.x == 3 and bus.m[VM_SB] == 0xFC and bus.m[VIDFULL] == 0)
+    check("128K, no room: GIME Video let go again", not bus.loaded() and bus.loads == 1 and bus.frees == 1,
+          (bus.loads, bus.frees))
     bus.m[VM_SB] = 0
     c = bus.call(3, a=0x1D, b=2)
     check("128K: 640 x 225 x 4 in blocks $33-$37", not (c.cc & 1) and bus.m[V["v_b0"]] == 0x33)
@@ -404,6 +457,18 @@ def specials():
           and not any(k in bus.gime for k in (0xFF90, 0xFF98, 0xFF99)))
     check("a GIME mode while a PMODE is on refused", bus.call(3, a=0x10).cc & 1)
     check("Dv calls in a PMODE: refused", bus.call(9, a=0).cc & 1)
+    check("a PMODE: GIME Video not loaded", not bus.loaded())
+    bus.call(4)
+    bus = Bus(2, 512)
+    bus.gfail = True
+    c = bus.call(3, a=0x12, b=0)
+    check("no GIME Video on the disk: VidFull refused, its error, nothing changed",
+          c.cc & 1 and c.x == FILE_NOT_FOUND and bus.m[VIDFULL] == 0 and not bus.gime
+          and not bus.loaded() and bus.sb_used() == [])
+    check("no GIME Video: the Dv calls refused", bus.call(9, a=0).cc & 1 and bus.call(8).cc & 1)
+    bus.gfail = False
+    c = bus.call(3, a=0x12, b=0)
+    check("then there: loaded once, VidFull works", not (c.cc & 1) and bus.loaded() and bus.loads == 1)
     bus.call(4)
     for kind, name in ((0, "a Color Computer 2"), (1, "a MOOH")):
         bus = Bus(kind)
@@ -416,9 +481,17 @@ def specials():
         check(name + ": two screens refused in a PMODE", bus.call(3, a=1, b=0x80).cc & 1)
         check(name + ": the Dv calls refused", bus.call(9).cc & 1 and bus.call(12).cc & 1)
         bus.call(4)
+        check(name + ": GIME Video never loaded", bus.loads == 0)
+
+
+def sizes():
+    v = os.path.getsize(os.path.join(BUILD, "video.mod"))
+    check("Video, the part every machine loads, 6 pages at most", v <= 6 * 256, v)
+    print(" Video %d bytes, GIME Video %d bytes" % (v, os.path.getsize(os.path.join(BUILD, "video3.mod"))))
 
 
 def main():
+    sizes()
     every_mode(512, 0)
     every_mode(128, 1)
     specials()

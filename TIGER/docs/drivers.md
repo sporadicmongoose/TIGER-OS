@@ -82,6 +82,14 @@ the program's exit (or EnterDeskTop).
 **CoCo 3 driver (later):** the same calls; GUI modes at 200 lines and more, CoCo 2 programs letterboxed in
 256 x 200 x 4 with their phase, and the GIME's own modes as full-screen modes.
 
+**Two modules (2026-12-20):** "Video" (drivers/video.asm) is what every machine loads: the settings, the mode
+list, PMODE 0-4 through the VDG, VidGUI and VidPhase, about 4 pages. The Color Computer 3's GIME screens are in
+"GIME Video" (drivers/video3.asm): Video loads it when a GIME screen is asked for (a GIME mode, or mode 4 on a
+Color Computer 3) and lets it go when the GUI comes back (VidGUI, or a VidFull that could not show the mode). While
+it is loaded, Video's VidPalette and Dv* exports go to it; otherwise they return carry set. One descriptor and the
+same export numbers for the Display manager either way. Both files are on every disk but the 156K test disk,
+which has Video alone. A Color Computer 2 or MOOH never loads GIME Video.
+
 ## 4. The input driver
 
 Panels (2026-11-02): **Keyboard Mouse** (the Kernal's: its keys, its own speed, the key repeat) stands

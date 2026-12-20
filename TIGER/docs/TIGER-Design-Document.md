@@ -316,7 +316,7 @@ The interface adjusts to the resolution without changing its look, as Windows 3.
 
 **No direct screen access (decided 2026-12-19)**
 Programs never read or write screen memory, on any machine. The **Display manager** owns the screen and stands between programs and the hardware, as DirectX does on Windows. Programs draw only through its calls, and the Display manager drives the video driver underneath. A program never calls the driver for drawing.
-- **Layers:** program → Display manager (drawing, surfaces, the GUI's screen) → video driver (the hardware: drivers/video3.asm on every machine) → VDG or GIME. The driver is the only code that knows where the screen is, how it is packed and how many colours it has; the Display manager asks it and does the rest.
+- **Layers:** program → Display manager (drawing, surfaces, the GUI's screen) → video driver (the hardware: "Video", drivers/video.asm, on every machine, and on a Color Computer 3 "GIME Video", drivers/video3.asm, loaded by it for a GIME screen) → VDG or GIME. The driver is the only code that knows where the screen is, how it is packed and how many colours it has; the Display manager asks it and does the rest.
 - **The Display manager's calls** cover:
   - the Kernal's graphics routines as today (rectangles, patterns, lines, BitmapUp, text, the pointer);
   - modes (full screen and back to the GUI) and the palette;

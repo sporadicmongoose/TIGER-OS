@@ -1,0 +1,525 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+;----------------------------------------------------------------------
+; video.asm - the video driver ("Video", docs/drivers.md section 3), for
+; every machine. (2026-12-20) The Color Computer 3's GIME screens are in a
+; second module, "GIME Video" (drivers/video3.asm), which this one loads
+; when such a screen is asked for and lets go when the GUI comes back, so a
+; Color Computer 2 or MOOH carries none of it.
+;
+; The driver is the hardware layer under the Display manager (2026-12-19:
+; no direct screen access). Programs never call it and never see where the
+; screen is: the Display manager calls VidFull, VidGUI and the Dv* calls,
+; which take buffers in the caller's memory and draw them.
+;
+; The GUI stays 256 x 192 x 1 (on a Color Computer 3 through the GIME's
+; Color Computer 2 mode). Full-screen modes (VidFull):
+;   0-3   PMODE 0-3, every machine;
+;   4     PMODE 4 (256 x 192, 1 bit a dot): the VDG's; on a Color Computer
+;         3 a GIME screen with the artifact pairs turned into colours (00
+;         black, 01 blue, 10 orange, 11 white);
+;   $10-$24 the GIME's graphics modes, Color Computer 3 only (B = the
+;         lines: 0 192, 1 200, 2 225); the list in v_mlist.
+; B + $80: two screens, drawn one while the other shows (DvFlip); GIME
+; screens (and mode 4 on a Color Computer 3) only.
+;
+; VidFull answers X = the mode's record (V3_*): mode, width, lines,
+; colours, bytes a row and size, as a program's buffers are packed for it
+; (mode 4: 1 bit a dot, 32 bytes a row, on every machine). No addresses.
+;
+; The Dv* calls (exports 8-16; a GIME screen only, carry set otherwise):
+;   DvInfo    X = the record.
+;   DvBlit    r0 = the source, r1 = its bytes a row, r2 = width, r3 =
+;             height, r4 = x, r5 = y (dots). A = the format: 0 the mode's
+;             own packing (mode 4: 1 bit, translated); 1 one bit a dot, B's
+;             high nibble the colour of set dots, its low nibble of clear
+;             ones; 2 one bit a dot by artifact pairs (4-colour modes only).
+;             x is taken back to a whole byte of the screen (format 0) or
+;             to 8 dots (1, 2). Clipped at the screen's edges.
+;   DvFill    r2-r5 as DvBlit, A's low nibble the colour, its high nibble
+;             the colour of a pattern's clear dots, X = 8 pattern bytes
+;             (one a line, set dots in the colour) or 0 for solid.
+;   DvScroll  r2-r5 as DvBlit, A = lines (signed: + up), B = 0 clears the
+;             lines left behind (colour 0), 1 leaves them.
+;   DvFlip    two screens: the one drawn on is shown from the next frame,
+;             and drawing goes to the other.
+;   DvPalette as VidPalette (6).
+;   DvDirty, DvSave, DvRestore: not yet (carry set).
+;
+; The palette: the driver owns it and never reads it back. A program's
+; colours are RGB codes (R1 G1 B1 R0 G0 B0), whatever the monitor (on a
+; composite one GIME Video writes the nearest composite codes).
+; VidPalette: A = 0-15 and B = a code; A = $FF and X = 16 codes; A = $FE
+; and X = 16 bytes for the program's palette; a GIME screen only. The
+; GUI's palette is this driver's table for the monitor, written by VidGUI
+; and when VidApply is told of a new monitor.
+;----------------------------------------------------------------------
+                include "hw.inc"
+                include "geosregs.inc"
+                include "geosconst.inc"
+                include "module.inc"
+                include "geosapi.inc"
+                include "memmap.inc"
+                include "ksyms.inc"
+
+GIME_PAL        equ     $FFB0
+V3_COUNT        equ     21              ; the GIME's modes in v_mlist
+; a mode's record (VidFull's X, DvInfo's X)
+V3_MODE         equ     0               ; its number
+V3_WIDTH        equ     1               ; (2) dots
+V3_SIZE         equ     10
+; kernal/modstub.asm's module descriptor
+MD_H            equ     0               ; its pages ($FF: not loaded)
+MD_N            equ     1               ; routines
+MD_NAME         equ     2
+MD_VEC          equ     4
+G_N             equ     9               ; GIME Video's routines
+
+                org     0
+mod_start       fdb     M_SYNC
+                fdb     mod_end
+                fdb     mod_name
+                fcb     MT_PRGRM|ML_6809
+                fcb     $81
+                fcb     0
+                fdb     v_exports       ; (the "entry": the export table)
+                fdb     0
+mod_name        fcs     "Video"
+v_exports       fdb     v_settings,v_apply,v_modes,v_full,v_gui,v_phase
+                fdb     v_palette,v_none
+                fdb     d_info,d_blit,d_fill,d_scroll,d_flip,v_palette
+                fdb     v_none,v_none,v_none
+                                        ; 6 VidPalette; 7 (VidMap: no longer a
+                                        ;   call); 8 DvInfo, 9 DvBlit, 10 DvFill,
+                                        ;   11 DvScroll, 12 DvFlip, 13 DvPalette,
+                                        ;   14 DvDirty, 15 DvSave, 16 DvRestore
+v_none          ldx     #INV_PARAM
+                orcc    #$01
+                rts
+
+;----------------------------------------------------------------------
+; VidPalette and the Dv calls: GIME Video's, when a GIME screen is on
+v_palette       bsr     v_gq
+                jmp     [v_gd+MD_VEC+2*2,pcr]
+d_info          bsr     v_gq
+                jmp     [v_gd+MD_VEC+2*4,pcr]
+d_blit          bsr     v_gq
+                jmp     [v_gd+MD_VEC+2*5,pcr]
+d_fill          bsr     v_gq
+                jmp     [v_gd+MD_VEC+2*6,pcr]
+d_scroll        bsr     v_gq
+                jmp     [v_gd+MD_VEC+2*7,pcr]
+d_flip          bsr     v_gq
+                jmp     [v_gd+MD_VEC+2*8,pcr]
+; v_gq: back if GIME Video is loaded (every register kept); else the
+; call is refused (carry set, X = INV_PARAM)
+v_gq            pshs    a
+                lda     v_gd+MD_H,pcr
+                inca
+                puls    a
+                beq     vgq_no
+                rts
+vgq_no          leas    2,s
+                bra     v_none
+
+; v_gload: GIME Video loaded (the caller's r0-r15 kept). Carry set, X =
+; the error (FILE_NOT_FOUND, INSUFF_SPACE).
+v_gload         ldy     #r0
+                ldb     #16
+vgl_s           ldu     ,y++
+                pshs    u
+                decb
+                bne     vgl_s
+                leax    v_gd,pcr
+                lda     #$FF
+                sta     MD_H,x
+                lda     #G_N
+                sta     MD_N,x
+                leay    s_gime,pcr
+                sty     MD_NAME,x
+                stx     mdl_d
+                jsr     md_load
+                ldy     #r0+32          ; (the carry survives these)
+                ldb     #16
+vgl_r           puls    u
+                stu     ,--y
+                decb
+                bne     vgl_r
+                rts
+; v_gfree: GIME Video's pages back
+v_gfree         leax    v_gd,pcr
+                jmp     md_free
+v_gd            fcb     $FF,G_N         ; GIME Video's descriptor
+                fdb     0
+                zmb     2*G_N
+s_gime          fcn     "GIME Video"
+
+;----------------------------------------------------------------------
+; VidSettings, VidApply: as the Color Computer 2's (the GUI is the same)
+v_settings      leax    v_tab,pcr
+                andcc   #$FE
+                rts
+
+ST_CHOICE       equ     2
+ST_TILES        equ     6
+ST_PICTURE      equ     8
+ST_IF           equ     $80             ; (2026-12-19) + kind: shown only if
+v_tab           fdb     vidCfg
+                fcb     24,8
+                fcb     ST_CHOICE,0
+                fcn     "Screen:"
+                fcb     2
+                fcn     "Black and white"
+                fcn     "Green"
+; (2026-12-19) the Color Computer 3's monitor, vidCfg+6: asked once after
+; the start-up clock (apps/clock.asm mon_ask), changed here; shown only on
+; a Color Computer 3 (vidCfg+7 = 3, set by Start-up)
+                fcb     ST_CHOICE|ST_IF,6,7,3
+                fcn     "Monitor:"
+                fcb     2
+                fcn     "RGB"
+                fcn     "Composite"
+                fcb     ST_TILES,2
+                fcn     "Background:"
+                fcb     8
+                fcb     7,2,5,3,15,17,19,0
+                fcb     ST_PICTURE,5
+                fcn     "Wallpaper:"
+                fcn     "Wallpaper "
+                fcb     9
+                fcn     "None"
+                fcn     "Ripples"
+                fcn     "Horizon"
+                fcn     "Dusk"
+                fcn     "Stripes"
+                fcn     "Tora"
+                fcn     "Lake"
+                fcn     "Parrot"
+                fcn     "Parrot B&W"
+                fcb     0
+
+v_apply         tsta
+                bne     va_1
+                lda     PIA1_DB
+                ora     #VDG_CSS
+                ldb     vidCfg
+                beq     va_c
+                anda    #~VDG_CSS
+va_c            sta     PIA1_DB
+va_1            cmpa    #2
+                bne     va_2
+                ldb     vidCfg+2
+                cmpb    #8
+                bhs     va_x
+                clr     vidCfg+5
+                bra     va_x
+va_2            cmpa    #5
+                bne     va_6
+                tst     vidCfg+5
+                beq     va_x
+                lda     #8
+                sta     vidCfg+2
+va_6            cmpa    #6              ; the monitor: the colours again
+                bne     va_x
+                lbsr    v_repal
+va_x            andcc   #$FE
+                rts
+
+;----------------------------------------------------------------------
+; VidModes: X = the modes: a count, then 6 bytes each: its number
+; (VidFull's A), width (2), lines, colours, flags (bit 7 a GUI mode,
+; 5 artifact pairs turned into colours, 4 the lines a choice: VidFull's B,
+; listed at 225). Without the GIME, the GUI and PMODE 0-4 only.
+v_modes         lbsr    v_c3set
+                leax    v_mlist,pcr
+                lda     #6
+                clrb
+                tst     v_c3,pcr
+                beq     vm_n
+                lda     #6+V3_COUNT
+                ldb     #$20
+vm_n            sta     ,x
+                stb     1+5*6+5,x       ; (PMODE 4's flags)
+                andcc   #$FE
+                rts
+
+; v_c3: 1 on a Color Computer 3 (mmuKind 2)
+v_c3            fcb     0
+v_c3set         clr     v_c3,pcr
+                lda     mmuKind
+                cmpa    #2
+                bne     vc3_x
+                inc     v_c3,pcr
+vc3_x           rts
+
+v_mlist         fcb     6
+                fcb     $80
+                fdb     256
+                fcb     192,2,$80           ; the GUI
+                fcb     0
+                fdb     128
+                fcb     96,2,0             ; PMODE 0
+                fcb     1
+                fdb     128
+                fcb     96,4,0             ; PMODE 1
+                fcb     2
+                fdb     128
+                fcb     192,2,0             ; PMODE 2
+                fcb     3
+                fdb     128
+                fcb     192,4,0             ; PMODE 3
+                fcb     4
+                fdb     256
+                fcb     192,2,0             ; PMODE 4 (flags: v_modes)
+                fcb     $10
+                fdb     128
+                fcb     225,2,$10
+                fcb     $11
+                fdb     160
+                fcb     225,2,$10
+                fcb     $12
+                fdb     256
+                fcb     225,2,$10
+                fcb     $13
+                fdb     320
+                fcb     225,2,$10
+                fcb     $14
+                fdb     512
+                fcb     225,2,$10
+                fcb     $15
+                fdb     640
+                fcb     225,2,$10
+                fcb     $16
+                fdb     64
+                fcb     225,4,$10
+                fcb     $17
+                fdb     80
+                fcb     225,4,$10
+                fcb     $18
+                fdb     128
+                fcb     225,4,$10
+                fcb     $19
+                fdb     160
+                fcb     225,4,$10
+                fcb     $1A
+                fdb     256
+                fcb     225,4,$10
+                fcb     $1B
+                fdb     320
+                fcb     225,4,$10
+                fcb     $1C
+                fdb     512
+                fcb     225,4,$10
+                fcb     $1D
+                fdb     640
+                fcb     225,4,$10
+                fcb     $1E
+                fdb     40
+                fcb     225,16,$10
+                fcb     $1F
+                fdb     64
+                fcb     225,16,$10
+                fcb     $20
+                fdb     80
+                fcb     225,16,$10
+                fcb     $21
+                fdb     128
+                fcb     225,16,$10
+                fcb     $22
+                fdb     160
+                fcb     225,16,$10
+                fcb     $23
+                fdb     256
+                fcb     225,16,$10
+                fcb     $24
+                fdb     320
+                fcb     225,16,$10
+
+; the PMODE modes' records' tail: width, lines, colours, bytes a row, size
+v_ptab          fdb     128,96
+                fcb     2
+                fdb     16,1536
+                fdb     128,96
+                fcb     4
+                fdb     32,3072
+                fdb     128,192
+                fcb     2
+                fdb     16,3072
+                fdb     128,192
+                fcb     4
+                fdb     32,6144
+                fdb     256,192
+                fcb     2
+                fdb     32,6144
+v_vdg           fcb     $B0,$C0,$D0,$E0,$F0
+v_sam           fcb     3,4,5,6,6
+
+; the GUI's colours on a Color Computer 3 (written as they are: the
+; monitor's own codes; the Color Computer 2 mode uses 8 and 9 for green, 10
+; and 11 for black and white)
+v_gpalr         fcb     18,36,11,7,63,31,9,38,0,18,0,63,0,18,0,38
+v_gpalc         fcb     18,54,9,36,63,27,45,38,0,18,0,63,0,18,0,38
+
+;----------------------------------------------------------------------
+; VidFull: A = the mode, B = the lines (GIME modes) + $80 for two screens:
+; that mode, the GUI hidden; X = its record. Carry set, X = INV_PARAM: no
+; such mode here (or one already on); INSUFF_SPACE: no room for its
+; screen; or GIME Video could not be loaded (md_load's error).
+v_full          stb     v_bin,pcr
+                pshs    a
+                lbsr    v_c3set
+                puls    a
+                cmpa    #4
+                bhi     vf_g
+                bne     vf_vdg          ; PMODE 0-3: the VDG's (the SAM's)
+                tst     v_c3,pcr        ; PMODE 4 on a Color Computer 3: a GIME
+                bne     vf_g            ;   screen, the pairs turned into colours
+vf_vdg          tst     v_bin,pcr       ; (no two screens there)
+                bmi     vf_bad
+                pshs    a               ; (a GIME screen on: it goes first)
+                lda     v_gd+MD_H,pcr
+                inca
+                puls    a
+                beq     vf_pm
+vf_bad          ldx     #INV_PARAM
+                orcc    #$01
+                rts
+vf_g            tst     v_c3,pcr        ; a GIME screen: a Color Computer 3,
+                beq     vf_bad          ;   none on yet
+                tst     vidFull
+                bne     vf_bad
+                pshs    a
+                lbsr    v_gload
+                puls    a
+                bcs     vf_x            ; (X: md_load's error)
+                ldb     v_bin,pcr
+                jsr     [v_gd+MD_VEC,pcr]
+                bcc     vf_x
+                pshs    x               ; not shown: GIME Video let go
+                lbsr    v_gfree
+                puls    x
+                orcc    #$01
+vf_x            rts
+
+; PMODE 0-4 through the VDG
+vf_pm           pshs    a
+                jsr     MouseOff
+                lda     ,s
+                inca
+                sta     vidFull
+                lda     ,s
+                leax    v_vdg,pcr
+                ldb     a,x
+                lda     v_bin,pcr       ; (the colour set)
+                beq     vf_c
+                orb     #VDG_CSS
+vf_c            pshs    b
+                lda     PIA1_DB
+                anda    #$07
+                ora     ,s+
+                sta     PIA1_DB
+                lda     ,s
+                leax    v_sam,pcr
+                lda     a,x
+                lbsr    v_samv
+                puls    a               ; its record
+                leax    v_rec,pcr
+                sta     V3_MODE,x
+                ldb     #9
+                mul
+                leau    v_ptab,pcr
+                leau    d,u
+                leay    V3_WIDTH,x
+                ldb     #9
+vf_pr           lda     ,u+
+                sta     ,y+
+                decb
+                bne     vf_pr
+                andcc   #$FE
+                rts
+
+; v_gpout: the GUI's colours for the monitor to the GIME
+v_gpout         leay    v_gpalr,pcr
+                tst     vidCfg+6
+                beq     vgo_1
+                leay    v_gpalc,pcr
+vgo_1           ldx     #GIME_PAL
+                ldb     #16
+vgo_l           lda     ,y+
+                sta     ,x+
+                decb
+                bne     vgo_l
+                rts
+; v_repal: the monitor changed (VidApply 6): the colours showing again
+v_repal         pshs    a
+                tst     v_c3,pcr        ; (v_c3 not set yet: look)
+                bne     vr_1
+                lbsr    v_c3set
+                tst     v_c3,pcr
+                beq     vr_x
+vr_1            lda     v_gd+MD_H,pcr   ; a GIME screen: the program's colours
+                inca
+                beq     vr_g
+                jsr     [v_gd+MD_VEC+2*3,pcr]
+                bra     vr_x
+vr_g            bsr     v_gpout
+vr_x            puls    a,pc
+
+
+; A = the SAM's video mode (V2 V1 V0)
+v_samv          ldx     #SAM_V0C
+                ldb     #3
+vs_l            lsra
+                bcc     vs_cc
+                sta     1,x
+                bra     vs_n
+vs_cc           sta     ,x
+vs_n            leax    2,x
+                decb
+                bne     vs_l
+                rts
+
+; VidGUI: back to the GUI (PMODE 4, the screen from the back screen, the
+; pointer back); nothing if not in a full-screen mode. From a GIME screen
+; GIME Video puts the GIME back and is let go, and the GUI's colours are
+; written first.
+v_gui           tst     vidFull
+                lbeq    vg_x
+                lda     v_gd+MD_H,pcr
+                inca
+                beq     vg_pm
+                jsr     [v_gd+MD_VEC+2*1,pcr]
+                lbsr    v_gfree
+                lbsr    v_gpout         ; its colours
+vg_pm           clr     vidFull
+                lda     PIA1_DB
+                anda    #$07
+                ora     #VDG_PMODE4|VDG_CSS
+                ldb     vidCfg
+                beq     vg_c
+                anda    #~VDG_CSS
+vg_c            sta     PIA1_DB
+                lda     #6              ; 256 x 192 x 1 bit
+                lbsr    v_samv
+                clr     <r2L            ; the whole screen back
+                lda     #191
+                sta     <r2H
+                ldd     #0
+                std     <r3
+                ldd     #255
+                std     <r4
+                jsr     RecoverRectangle
+                jsr     MouseUp
+vg_x            andcc   #$FE
+                rts
+
+; VidPhase: A = 0 normal, 1 swapped: the artifact colours' phase
+v_phase         anda    #1
+                sta     vidCfg+1
+                jsr     ArtPhase
+                andcc   #$FE
+                rts
+
+v_rec           zmb     V3_SIZE         ; the mode on
+v_bin           fcb     0               ; VidFull's B
+mod_end         equ     *
