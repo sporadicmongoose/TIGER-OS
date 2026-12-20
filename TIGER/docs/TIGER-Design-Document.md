@@ -339,6 +339,23 @@ What lies under menus, dialog boxes and windows is kept packed, not as a plain c
 - **Color Computer 2:** the save-under stack (3K at $1C00) holds packed entries, so far more menus and dialogs fit before the fallbacks are needed. This is a Kernal change (saveunder.asm), so it waits for Kernal room to be freed.
 - **Color Computer 3, stage C (640 x 225 x 4, 320 x 225 x 16):** there is no full plain back copy, on 128K as on 512K. The driver saves and restores packed rectangles in the screen's own format, into VM blocks, as primitives for the Display manager (DvSave, DvRestore). This keeps the screen's 5 blocks affordable on a 128K machine.
 
+**Menu bars: a theme's choice (decided 2026-12-20)**
+- **Two styles:**
+  - **One bar across the top** of the screen, which the running program fills: Apple's and GEOS's
+    way, and today's.
+  - **Each program window has its own menu bar** under its title: Windows', KDE's and OS/2's way.
+- **The choice is the theme's** (`TH_MENUS`, byte 15 of the theme record; 0 the top bar).
+- **The clock** is its own object either way (0.770). With per-window menus it stays on the desk's
+  top line, with the TIGER menu.
+- **"If memory permits":** a window's own bar needs its menu drawn, and kept under, inside the window,
+  and its pull-downs saved and restored there. A machine short of memory (a stock 64K with a large
+  program) falls back to the top bar on its own, so the choice never stops a program from running.
+- **Programs don't change.** They hand the same menu table to DoMenu. The menu code places the bar at
+  the top of the screen or inside the program's window, by the theme, and moves the pull-downs with it.
+- **What's needed:** the Kernal's menu placement takes an origin (the window's top-left), and the
+  deskTop and UI Library draw the window's bar line. This comes after the Kernal-room work, since the
+  menu code is in the Kernal.
+
 ## Visual design
 **Decided 2026-10-31:** the menu-bar clock matches GEOS's 40-column deskTop (date and time), falling back to time only with a fuller view on a click if the bar is too crowded at 256×192. Icons are designed in four colours and reduce to black and white without losing their intent, as OS/2 and Windows icons did between CGA and EGA/VGA. The reduction happens while drawing: in black-and-white mode each icon byte passes through a 256-entry table that maps each colour pixel to a black-and-white pixel pair, a few cycles per byte, so a file needs only its one 4-colour icon. On the CoCo 2 the four colours are the artifact colours, so the 16×20 icon takes the same 40 bytes as a monochrome one. Screen layouts take their positions from the display driver's width and height rather than fixed 256-pixel numbers.
 

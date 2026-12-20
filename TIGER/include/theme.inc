@@ -36,7 +36,16 @@ TH_CLOCK        equ     14              ; (2026-12-20) the menu bar's clock: bit
                                         ;   0, shown at the bar's right, as wide as
                                         ;   the screen lets it (desktop dt_layout,
                                         ;   the UI Library's UI_CLOCK)
-TH_RES          equ     15              ; 15 kept for more fields
+TH_MENUS        equ     15              ; (2026-12-20) where a program's menus are:
+                                        ;   0 one bar across the top of the screen
+                                        ;   (Apple's and GEOS's: today's); bit 0 set,
+                                        ;   each program's window has its own bar
+                                        ;   under its title (Windows, KDE, OS/2), if
+                                        ;   memory permits (else the top bar). Not
+                                        ;   yet acted on: the design document,
+                                        ;   "Menu bars"
+TH_RES          equ     16              ; (none left in the header: a new field
+                                        ;   needs TH_VER 4 and the scripts moved)
 TH_SCR          equ     16              ; (2) TigerDraw's scripts: TD_NS bytes,
                                         ;   script n's offset in the record (0 =
                                         ;   none: the Kernal's own), then the
