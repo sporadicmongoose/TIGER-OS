@@ -9,14 +9,18 @@
 ; Buffers: 1 bit a dot, rows in order, each r1L bytes; bit 7 the left dot,
 ; a set bit black. Every register is kept; carry clear.
 ;   DM_BLIT    X = the buffer, r1L = its width in bytes, r1H = its height,
-;              r3 = x (dots, any), r2L = y, B = the mode: 0 copy (white
-;              where clear), 1 black where set (the rest untouched), 2
-;              through the mask at U (as the buffer: where it is set the
-;              buffer's dot, elsewhere the screen kept). r5 = a clip box:
-;              4 bytes, top and bottom lines, left and right byte columns
-;              (dots / 8); 0: the whole screen.
-;   DM_READ    X = the buffer, r1L, r1H, r3, r2L as DM_BLIT: that part of
-;              the screen copied into it (outside the screen: white).
+;              r3 = x (dots; signed: -32768..32767, what is left of 0 or
+;              right of the screen is not drawn), r2L = y, B = the mode: 0
+;              copy (white where clear), 1 black where set (the rest
+;              untouched), 2 through the mask at U (as the buffer: where it
+;              is set the buffer's dot, elsewhere the screen kept); (2026-12-20)
+;              + $80: r2L is signed (-128..127) and what is above line 0 is
+;              not drawn (without it r2L is 0-255, as before). r5 = a clip
+;              box: 4 bytes, top and bottom lines, left and right byte
+;              columns (dots / 8); 0: the whole screen.
+;   DM_READ    X = the buffer, r1L, r1H, r3, r2L and B bit 7 as DM_BLIT (the
+;              rest of B is not used): that part of the screen copied into
+;              it (outside the screen, left, right, above or below: white).
 ;   DM_SCROLL  r2L/r2H = the top and bottom lines, r3/r4 = the left and
 ;              right dots (whole bytes: r3 & 7 = 0, r4 & 7 = 7), A = rows
 ;              (+ up, - down): moved; the rows left filled with the
