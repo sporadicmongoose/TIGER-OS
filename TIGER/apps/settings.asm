@@ -205,8 +205,8 @@ sd_e            lbsr    s_inv           ; the chosen one
 ; s_row: row s_i's name
 s_row           lda     s_i,pcr
                 bsr     s_rowy
-                adda    #7
-                sta     <r1H
+                adda    #6              ; (2026-12-20: 1 line of the bar above
+                sta     <r1H            ;   the capitals, the descenders in it)
                 ldd     #LX0
                 std     <r11
                 lda     s_i,pcr
@@ -226,8 +226,7 @@ s_rowy          ldb     #LH
 
 ; s_inv: the chosen row inverted (again: back)
 s_inv           lda     s_sel,pcr
-                bsr     s_rowy
-                suba    #2
+                bsr     s_rowy          ; (2026-12-20: the whole row, 10 lines)
                 sta     <r2L
                 adda    #LH-1
                 sta     <r2H
@@ -321,7 +320,7 @@ stc_l           ldd     <mouseXPos      ; a name in the list
                 cmpd    #LX1
                 bhs     stc_x
                 lda     <mouseYPos
-                suba    #LY0-1
+                suba    #LY0
                 bcs     stc_x
                 clrb                    ; / LH
 stc_d           cmpa    #LH
