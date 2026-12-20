@@ -14,8 +14,10 @@
 ;
 ; The GUI stays 256 x 192 x 1 (on a Color Computer 3 through the GIME's
 ; Color Computer 2 mode). Full-screen modes (VidFull):
-;   0-3   PMODE 0-3, every machine;
-;   4     PMODE 4 (256 x 192, 1 bit a dot): the VDG's; on a Color Computer
+;   0-4   the VDG's graphics modes (the MC6847's names), every machine:
+;         0 RG2 128 x 96 x 2, 1 CG3 128 x 96 x 4, 2 RG3 128 x 192 x 2,
+;         3 CG6 128 x 192 x 4, 4 RG6 256 x 192 x 2 (the GUI's own);
+;   4     RG6 (256 x 192, 1 bit a dot): the VDG's; on a Color Computer
 ;         3 a GIME screen with the artifact pairs turned into colours (00
 ;         black, 01 blue, 10 orange, 11 white);
 ;   $10-$24 the GIME's graphics modes, Color Computer 3 only (B = the
@@ -25,7 +27,7 @@
 ;
 ; VidFull answers X = the mode's record (V3_*): mode, width, lines,
 ; colours, bytes a row and size, as a program's buffers are packed for it
-; (mode 4: 1 bit a dot, 32 bytes a row, on every machine). No addresses.
+; (mode 4, RG6: 1 bit a dot, 32 bytes a row, on every machine). No addresses.
 ;
 ; The Dv* calls (exports 8-16; a GIME screen only, carry set otherwise):
 ;   DvInfo    X = the record.
@@ -229,7 +231,7 @@ va_x            andcc   #$FE
 ; VidModes: X = the modes: a count, then 6 bytes each: its number
 ; (VidFull's A), width (2), lines, colours, flags (bit 7 a GUI mode,
 ; 5 artifact pairs turned into colours, 4 the lines a choice: VidFull's B,
-; listed at 225). Without the GIME, the GUI and PMODE 0-4 only.
+; listed at 225). Without the GIME, the GUI and the VDG modes 0-4 only.
 v_modes         lbsr    v_c3set
                 leax    v_mlist,pcr
                 lda     #6
@@ -239,7 +241,7 @@ v_modes         lbsr    v_c3set
                 lda     #6+V3_COUNT
                 ldb     #$20
 vm_n            sta     ,x
-                stb     1+5*6+5,x       ; (PMODE 4's flags)
+                stb     1+5*6+5,x       ; (RG6's flags)
                 andcc   #$FE
                 rts
 
@@ -258,19 +260,19 @@ v_mlist         fcb     6
                 fcb     192,2,$80           ; the GUI
                 fcb     0
                 fdb     128
-                fcb     96,2,0             ; PMODE 0
+                fcb     96,2,0             ; 0 RG2
                 fcb     1
                 fdb     128
-                fcb     96,4,0             ; PMODE 1
+                fcb     96,4,0             ; 1 CG3
                 fcb     2
                 fdb     128
-                fcb     192,2,0             ; PMODE 2
+                fcb     192,2,0             ; 2 RG3
                 fcb     3
                 fdb     128
-                fcb     192,4,0             ; PMODE 3
+                fcb     192,4,0             ; 3 CG6
                 fcb     4
                 fdb     256
-                fcb     192,2,0             ; PMODE 4 (flags: v_modes)
+                fcb     192,2,0             ; 4 RG6 (flags: v_modes)
                 fcb     $10
                 fdb     128
                 fcb     225,2,$10
@@ -335,7 +337,7 @@ v_mlist         fcb     6
                 fdb     320
                 fcb     225,16,$10
 
-; the PMODE modes' records' tail: width, lines, colours, bytes a row, size
+; the VDG modes' records' tail: width, lines, colours, bytes a row, size
 v_ptab          fdb     128,96
                 fcb     2
                 fdb     16,1536
@@ -371,8 +373,8 @@ v_full          stb     v_bin,pcr
                 puls    a
                 cmpa    #4
                 bhi     vf_g
-                bne     vf_vdg          ; PMODE 0-3: the VDG's (the SAM's)
-                tst     v_c3,pcr        ; PMODE 4 on a Color Computer 3: a GIME
+                bne     vf_vdg          ; 0-3: the VDG's (the SAM's)
+                tst     v_c3,pcr        ; RG6 on a Color Computer 3: a GIME
                 bne     vf_g            ;   screen, the pairs turned into colours
 vf_vdg          tst     v_bin,pcr       ; (no two screens there)
                 bmi     vf_bad
@@ -401,7 +403,7 @@ vf_g            tst     v_c3,pcr        ; a GIME screen: a Color Computer 3,
                 orcc    #$01
 vf_x            rts
 
-; PMODE 0-4 through the VDG
+; the VDG modes 0-4 (RG2 CG3 RG3 CG6 RG6) through the VDG and SAM
 vf_pm           pshs    a
                 jsr     MouseOff
                 lda     ,s
@@ -479,7 +481,7 @@ vs_n            leax    2,x
                 bne     vs_l
                 rts
 
-; VidGUI: back to the GUI (PMODE 4, the screen from the back screen, the
+; VidGUI: back to the GUI (RG6, the screen from the back screen, the
 ; pointer back); nothing if not in a full-screen mode. From a GIME screen
 ; GIME Video puts the GIME back and is let go, and the GUI's colours are
 ; written first.

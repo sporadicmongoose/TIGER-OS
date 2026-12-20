@@ -15,7 +15,7 @@ MouseUp, RecoverRectangle, ArtPhase) are returns here; the 60 Hz tick
 - VidPalette (one, all, read back), VidApply's monitor change;
 - VidGUI: the GIME, the GUI's colours from the table, the window and the
   blocks as before; nothing read back from the palette;
-- the mode list; without the GIME, PMODE 0-4 only and the Dv calls refused;
+- the mode list; without the GIME, the VDG modes 0-4 only and the Dv calls refused;
 - GIME Video loaded (md_load) only for a GIME screen, let go (md_free) by
   VidGUI or a refused VidFull; never on a Color Computer 2; not there:
   VidFull refused, nothing else changed."""
@@ -294,8 +294,8 @@ def every_mode(ram, monitor):
     bus = Bus(2, ram, monitor)
     print(" a %dK Color Computer 3, %s:" % (ram, "composite" if monitor else "RGB"))
     lst = modes_list(bus)
-    check("VidModes: the GUI, PMODE 0-4 and 21 GIME modes", len(lst) == 27, len(lst))
-    check("VidModes: PMODE 4 flagged as pairs to colours",
+    check("VidModes: the GUI, the VDG modes 0-4 and 21 GIME modes", len(lst) == 27, len(lst))
+    check("VidModes: RG6 flagged as pairs to colours",
           lst[5][:4] == (4, 256, 192, 2) and lst[5][4] == 0x20, lst[5])
     check("VidModes: the GIME modes", [(w, c) for (_, w, _, c, _) in lst[6:]] == MODES
           and [n for (n, _, _, _, _) in lst[6:]] == list(range(0x10, 0x25))
@@ -388,7 +388,7 @@ def specials():
     bus.gime.clear()
     c = bus.call(3, a=4, b=0)
     r = c.x
-    check("mode 4: a PMODE 4 record", not (c.cc & 1) and (
+    check("mode 4: an RG6 record", not (c.cc & 1) and (
         bus.m[r], bus.w16(r + 1), bus.w16(r + 3), bus.m[r + 5], bus.w16(r + 6), bus.w16(r + 8))
         == (4, 256, 192, 2, 32, 6144), [bus.m[r + k] for k in range(10)])
     check("mode 4: the GIME's 256 x 192 x 4", bus.gime.get(0xFF99) == 0x11 and bus.gime.get(0xFF90) == 0x4C
@@ -452,12 +452,12 @@ def specials():
     bus.call(4)
     bus.gime.clear()
     c = bus.call(3, a=3, b=1)
-    check("PMODE 3 on a Color Computer 3: the VDG's, a record, the GIME left alone",
+    check("CG6 on a Color Computer 3: the VDG's, a record, the GIME left alone",
           not (c.cc & 1) and bus.m[VIDFULL] == 4 and bus.w16(c.x + 6) == 32
           and not any(k in bus.gime for k in (0xFF90, 0xFF98, 0xFF99)))
-    check("a GIME mode while a PMODE is on refused", bus.call(3, a=0x10).cc & 1)
-    check("Dv calls in a PMODE: refused", bus.call(9, a=0).cc & 1)
-    check("a PMODE: GIME Video not loaded", not bus.loaded())
+    check("a GIME mode while a VDG mode is on refused", bus.call(3, a=0x10).cc & 1)
+    check("Dv calls in a VDG mode: refused", bus.call(9, a=0).cc & 1)
+    check("a VDG mode: GIME Video not loaded", not bus.loaded())
     bus.call(4)
     bus = Bus(2, 512)
     bus.gfail = True
@@ -473,12 +473,12 @@ def specials():
     for kind, name in ((0, "a Color Computer 2"), (1, "a MOOH")):
         bus = Bus(kind)
         lst = modes_list(bus)
-        check(name + ": VidModes lists the GUI and PMODE 0-4", len(lst) == 6 and lst[5][4] == 0, lst)
+        check(name + ": VidModes lists the GUI and the VDG modes 0-4", len(lst) == 6 and lst[5][4] == 0, lst)
         check(name + ": a GIME mode refused", bus.call(3, a=0x12).cc & 1 and bus.m[VIDFULL] == 0)
         c = bus.call(3, a=4, b=1)
-        check(name + ": PMODE 4 through the VDG", not (c.cc & 1) and bus.m[VIDFULL] == 5
+        check(name + ": RG6 through the VDG", not (c.cc & 1) and bus.m[VIDFULL] == 5
               and bus.m[0xFF22] & 0xF8 == 0xF8, hex(bus.m[0xFF22]))
-        check(name + ": two screens refused in a PMODE", bus.call(3, a=1, b=0x80).cc & 1)
+        check(name + ": two screens refused in a VDG mode", bus.call(3, a=1, b=0x80).cc & 1)
         check(name + ": the Dv calls refused", bus.call(9).cc & 1 and bus.call(12).cc & 1)
         bus.call(4)
         check(name + ": GIME Video never loaded", bus.loads == 0)

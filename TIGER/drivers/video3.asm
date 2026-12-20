@@ -18,16 +18,25 @@
 ; The calls themselves are as drivers/video.asm describes them.
 ;
 ; Full-screen GIME modes:
-;   4     PMODE 4 (256 x 192, 1 bit a dot), shown in a GIME 256 x 192
+;   4     the VDG's RG6 (256 x 192, 1 bit a dot), shown in a GIME 256 x 192
 ;         4-colour mode, each pair of dots turned into one colour as a Color
 ;         Computer 2's artifact colours are seen with its "Red" answer: 00
 ;         black, 01 blue, 10 orange, 11 white, on RGB and composite alike;
-;   $10-$24 the GIME's graphics modes (B = the lines: 0 192, 1 200, 2 225):
-;     2 colours  $10 128  $11 160  $12 256  $13 320  $14 512  $15 640
-;     4 colours  $16 64   $17 80   $18 128  $19 160  $1A 256  $1B 320
-;                $1C 512  $1D 640
-;     16 colours $1E 40   $1F 64   $20 80   $21 128  $22 160  $23 256
-;                $24 320
+;   $10-$24 the GIME's graphics modes, named by its video resolution
+;         register's fields ($FF99): HRES (bytes a row), CRES (colours), and
+;         LPF (lines, VidFull's B: 0 192, 1 200, 2 225):
+;     CRES 0, 2 colours:  $10 HRES 0 (128)  $11 HRES 1 (160)
+;                         $12 HRES 2 (256)  $13 HRES 3 (320)
+;                         $14 HRES 4 (512)  $15 HRES 5 (640)
+;     CRES 1, 4 colours:  $16 HRES 0 (64)   $17 HRES 1 (80)
+;                         $18 HRES 2 (128)  $19 HRES 3 (160)
+;                         $1A HRES 4 (256)  $1B HRES 5 (320)
+;                         $1C HRES 6 (512)  $1D HRES 7 (640)
+;     CRES 2, 16 colours: $1E HRES 1 (40)   $1F HRES 2 (64)
+;                         $20 HRES 3 (80)   $21 HRES 4 (128)
+;                         $22 HRES 5 (160)  $23 HRES 6 (256)
+;                         $24 HRES 7 (320)
+;     (the dots across in brackets)
 ;   (The 32 x 16-colour mode is left out: the GIME shows only half of each
 ;   row in it. 1024 and 1280 dots are past the visible line.)
 ; B + $80: two screens, drawn one while the other shows (DvFlip).
@@ -156,7 +165,7 @@ v_gtab          fcb     $00,16
                 fcb     16
 v_lpf           fcb     $00,192,$20,200,$60,225   ; LPF bits, lines (B = 0-2)
 
-; mode 4's record's tail (PMODE 4's): width, lines, colours, bytes a row,
+; mode 4's record's tail (RG6's): width, lines, colours, bytes a row,
 ; size
 v_p4            fdb     256,192
                 fcb     2
@@ -199,7 +208,7 @@ vf_bad          ldx     #INV_PARAM
                 orcc    #$01
                 rts
 
-; mode 4: the GIME's 256 x 192 x 4, the record a PMODE 4's
+; mode 4: the GIME's 256 x 192 x 4, the record an RG6's
 vf_m4           leax    v_rec,pcr
                 sta     V3_MODE,x
                 leau    v_p4,pcr
