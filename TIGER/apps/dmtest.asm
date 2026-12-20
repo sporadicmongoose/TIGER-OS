@@ -22,7 +22,7 @@
                 include "displib.inc"
 
 k_ticks         equ     $40
-HOLD            equ     600
+HOLD            equ     180
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -144,7 +144,96 @@ dt_w            jsr     GetNextChar
                 ldd     <k_ticks
                 subd    t_end,pcr
                 bmi     dt_w
-dt_x            jmp     EnterDeskTop
+dt_x            lda     #3              ; (2026-12-19) full screen: PMODE 3
+                clrb                    ;   (4 colours, 128 x 192)
+                DM      DM_FULL
+                bcs     dt_g3
+                leay    bands4,pcr      ; three bands of colours 1, 2, 3
+                lbsr    dt_bands
+                lda     #2              ; a 2-bit arrow (8 dots x 8)
+                sta     <r1L
+                lda     #8
+                sta     <r1H
+                lda     #100
+                sta     <r2L
+                ldd     #61             ; (an odd dot: shifted by 2 bits)
+                std     <r3
+                ldd     #0
+                std     <r5
+                leax    arrow2,pcr
+                clrb
+                DM      DM_BLIT
+                lbsr    dt_hold
+                DM      DM_GUI
+dt_g3           lda     mmuKind         ; a Color Computer 3: 320 x 225 x 16
+                cmpa    #2
+                bne     dt_end
+                lda     #$24
+                ldb     #2
+                DM      DM_FULL
+                bcs     dt_end
+                leay    bands16,pcr
+                lbsr    dt_bands
+                lda     #4              ; a 4-bit arrow (8 dots x 8)
+                sta     <r1L
+                lda     #8
+                sta     <r1H
+                lda     #180
+                sta     <r2L
+                ldd     #151
+                std     <r3
+                ldd     #0
+                std     <r5
+                leax    arrow4,pcr
+                clrb
+                DM      DM_BLIT
+                DM      DM_VSYNC
+                lbsr    dt_hold
+                DM      DM_GUI
+dt_end          jmp     EnterDeskTop
+; three bands across the whole width (r3/r4 0..319: the mode's dots; X
+; patterns from Y, 8 bytes each), 64 lines each
+dt_bands        ldd     #0
+                std     <r3
+                ldd     #319
+                std     <r4
+                clr     <r2L
+                lda     #63
+                sta     <r2H
+                tfr     y,x
+                DM      DM_FILL
+                lda     #64
+                sta     <r2L
+                lda     #127
+                sta     <r2H
+                leax    8,y
+                DM      DM_FILL
+                lda     #128
+                sta     <r2L
+                lda     #191
+                sta     <r2H
+                leax    16,y
+                DM      DM_FILL
+                rts
+dt_hold         ldd     <k_ticks
+                addd    #180
+                std     t_end,pcr
+dth_l           ldd     <k_ticks
+                subd    t_end,pcr
+                bmi     dth_l
+                rts
+bands4          fcb     $55,$55,$55,$55,$55,$55,$55,$55
+                fcb     $AA,$AA,$AA,$AA,$AA,$AA,$AA,$AA
+                fcb     $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+bands16         fcb     $55,$55,$55,$55,$55,$55,$55,$55
+                fcb     $66,$66,$66,$66,$66,$66,$66,$66
+                fcb     $77,$77,$77,$77,$77,$77,$77,$77
+arrow2          fcb     $C0,$00,$F0,$00,$FC,$00,$FF,$00
+                fcb     $FF,$C0,$FC,$00,$F0,$00,$C0,$00
+arrow4          fcb     $F0,$00,$00,$00,$FF,$00,$00,$00
+                fcb     $FF,$F0,$00,$00,$FF,$FF,$00,$00
+                fcb     $FF,$FF,$F0,$00,$FF,$FF,$00,$00
+                fcb     $FF,$F0,$00,$00,$FF,$00,$00,$00
 
 t_end           fdb     0
 my_pat          fcb     $81,$42,$24,$18,$18,$24,$42,$81   ; crosses

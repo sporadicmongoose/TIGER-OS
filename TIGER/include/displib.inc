@@ -25,10 +25,41 @@
 ;              bytes: the program's own 8 x 8 pattern (as GEOS patterns:
 ;              aligned to the screen).
 ;----------------------------------------------------------------------
+;   (2026-12-19) Full-screen graphics, DirectDraw's model: while a mode
+;   is on, DM_BLIT, DM_READ, DM_SCROLL and DM_FILL draw in it, buffers in
+;   the mode's own packing (1, 2 or 4 bits a dot, bytes as the screen holds
+;   them; DM_FILL and DM_SCROLL in whole bytes); CLEAR+BREAK always comes
+;   back to the GUI.
+;   DM_FULL    A = the mode (0-3 PMODE, B = the colour set; $10-$24 a GIME
+;              mode, B = the lines: 0 192, 1 200, 2 225) -> X = its record
+;              (DMR_*, no addresses). Carry set: not on this machine (X =
+;              the error). (+$80 in B, two screens to flip: not yet.)
+;              For now on a stock Color Computer 2 only (a MOOH or a Color
+;              Computer 3: carry set, X = INV_PARAM, until the Display
+;              manager has a module of its own outside the paging window).
+;   DM_GUI     back to the GUI.
+;   DM_PALETTE A = 0-15, B = an RGB code (R1 G1 B1 R0 G0 B0); A = $FF, X =
+;              16 codes: a GIME mode's colours. Carry set: no palette.
+;   DM_FLIP    (two screens: not yet; carry set)
+;   DM_MODES   X = the mode list (the video driver's).
+;   DM_VSYNC   waits for the next frame: draw then, for movement without
+;              tearing.
+DMR_MODE        equ     0               ; DM_FULL's record
+DMR_WIDTH       equ     1               ; (2) dots
+DMR_LINES       equ     3               ; (2)
+DMR_COLS        equ     5               ; 2, 4 or 16
+DMR_BPR         equ     6               ; (2) bytes a row
+DMR_BYTES       equ     8               ; (2) the screen's size
 DM_BLIT         equ     96
 DM_READ         equ     99
 DM_SCROLL       equ     102
 DM_FILL         equ     105
+DM_FULL         equ     108
+DM_GUI          equ     111
+DM_PALETTE      equ     114
+DM_FLIP         equ     117
+DM_MODES        equ     120
+DM_VSYNC        equ     123
 
 DM              macro
                 jsr     IOCall

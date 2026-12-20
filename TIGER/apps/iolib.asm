@@ -86,6 +86,12 @@ io_tab          lbra    io_getmem       ; 0
                 lbra    dm_read         ; 99   manager's calls: iodisp.asm,
                 lbra    dm_scroll       ; 102  include/displib.inc
                 lbra    dm_fill         ; 105
+                lbra    dm_full         ; 108 full screen (DirectDraw's
+                lbra    dm_guicall      ; 111   exclusive mode), back
+                lbra    dm_palette      ; 114
+                lbra    dm_flip         ; 117
+                lbra    dm_modes        ; 120
+                lbra    dm_vsync        ; 123
 
 ;----------------------------------------------------------------------
 ; IO_GETMEM (from Disk Copy's and File Copy's getmem, 0.567)
