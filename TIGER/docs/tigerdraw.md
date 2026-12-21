@@ -91,7 +91,21 @@ ESC_PUTSTRING, FRAME_RECTO, the pen deltas), in screen coordinates. TIGER's:
 | 22 | TD_CIRCLE | x, y, d, fill, frame | a circle d dots across (at most 31), its top left at x, y; fill and frame as TD_BOX's. A radio button: d 9, fill 0, frame $FF; its dot: d 5, fill 1 |
 | 23 | TD_TRI | x, y, s, dir, ink | a filled triangle s rows deep and 2s-1 across, its bounding box's top left at x, y; dir 0 up, 1 down, 2 left, 3 right. Scroll arrows: s 4; a pop-up's: s 3, dir 1 |
 | 24 | TD_TEXT | x0, y, x1, mode, string, 0 | text in the current font, its baseline on row y. Mode bits 0-1: 0 from x0, 1 centred between x0 and x1, 2 ending at x1; bit 7 bold, bit 6 reversed (white on black). The width is measured first, so a button's label is centred whatever its length |
+| 25 | TD_MEASURE | n, pad, string, 0 | (0.779) Pn = the string's width in the current font + 2 x pad (pad bit 7: bold, as TD_TEXT measures it); at most 255. A button's width from its label |
+| 26 | TD_PARAM | n, value | (0.779) Pn = value: a default inside a script |
+| 27 | TD_PADD | n, m | (0.779) Pn = Pn + Pm, at most 255: a scroll bar's thumb, top + length |
+| 28 | TD_IFP | n, skip | (0.779) skips the next `skip` bytes unless Pn is not 0: a check that is on, a pressed button, a chosen row |
 | 0 | | | the script's end |
+
+## Parameters (0.779)
+
+P0-P3 are four bytes (0-255) that the caller passes in **r5L, r5H, r6L
+and r6H** when it calls TigerDraw; TD_PARAM, TD_PADD and TD_MEASURE can
+change them inside a script. In a rectangle's coordinate (and TD_BITMAP's
+x, y), bits 0-6 = $40-$43 (TD_P0-TD_P3) mean "Pn from this edge": Pn in
+from the left or top with bit 7 clear, Pn in from the right or bottom with
+bit 7 set. Plain offsets are therefore -60..63. Example, a button as wide
+as its label: `TD_MEASURE 0, 4, "Cancel", 0` then `TD_BOX 0, 0, TD_P0, $FF, ...`.
 
 ## TIGER's own scripts (tools/mkroundbox.py)
 
@@ -107,7 +121,7 @@ ESC_PUTSTRING, FRAME_RECTO, the pen deltas), in screen coordinates. TIGER's:
 ## Coming
 
 Planned and not built yet:
-- a number stack, parameters (P0-P3, so a button's width, a thumb's place and a check's state come from the caller) and loops; TD_MEASURE waits for them;
+- loops (a list's rows, a scroll bar's ticks);
 - more scripts (the UI side's): title bars, check marks, scroll bars and the
   controls;
 - a faster TD_BOX: today each row is up to three HorizontalLine calls, and a

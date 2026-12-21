@@ -65,6 +65,8 @@ td_table        fdb     td_rects-td_table,td_frame-td_table,td_grey-td_table
                 fdb     td_inv-td_table,td_bitmap-td_table,td_box-td_table
                 fdb     td_line-td_table,td_pset-td_table,td_poly-td_table
                 fdb     td_circ-td_table,td_tri-td_table,td_text-td_table
+                fdb     td_meas-td_table,td_parm-td_table,td_padd-td_table
+                fdb     td_ifp-td_table
 
 ;----------------------------------------------------------------------
 ; TigerDraw (TIGER, 0.713): A = a script (TDS_*), B = its flags (what its
@@ -86,6 +88,12 @@ tdf_b           ldb     #TDF_ORB        ; phase 1: the $55 dots orange
 tdf_bw          ldb     #TDF_BW
 tdf_s           orb     td_fl,pcr
                 stb     td_fl,pcr
+                lda     <r5L            ; (2026-12-20) the caller's P0-P3:
+                ldb     <r5H            ;   r5L, r5H, r6L, r6H
+                std     td_p,pcr
+                lda     <r6L
+                ldb     <r6H
+                std     td_p+2,pcr
                 ldx     <r0
                 pshs    x
                 ldx     <curPattern
@@ -648,23 +656,9 @@ tx_1            bitb    #$40
                 beq     tx_2
                 ora     #SET_REVERSE
 tx_2            sta     <currentMode
-                ldd     #0              ; the width
-                std     td_tw,pcr
                 ldx     <r0
-tw_l            lda     ,x+
-                beq     tw_x
-                pshs    x
-                jsr     GetCharWidth
-                puls    x
-                tfr     a,b
-                clra
-                tst     tx_e,pcr        ; (bold: a dot wider)
-                bpl     tw_1
-                incb
-tw_1            addd    td_tw,pcr
-                std     td_tw,pcr
-                bra     tw_l
-tw_x            lda     tx_e,pcr
+                bsr     tx_w
+                lda     tx_e,pcr
                 anda    #3
                 beq     tx_l0
                 deca
@@ -688,6 +682,102 @@ tx_go           std     <r11
                 jsr     PutString       ; (r0 left after the string's 0)
                 puls    a
                 sta     <currentMode
+                rts
+
+; tx_w: X = a string -> td_tw = its width in the current font (tx_e bit 7:
+; bold, a dot more a letter); X after its 0
+tx_w            ldd     #0
+                std     td_tw,pcr
+tw_l            lda     ,x+
+                beq     tw_x
+                pshs    x
+                jsr     GetCharWidth
+                puls    x
+                tfr     a,b
+                clra
+                tst     tx_e,pcr        ; (bold: a dot wider)
+                bpl     tw_1
+                incb
+tw_1            addd    td_tw,pcr
+                std     td_tw,pcr
+                bra     tw_l
+tw_x            rts
+
+;----------------------------------------------------------------------
+; Parameters (2026-12-20): P0-P3 come from the caller (r5L, r5H, r6L,
+; r6H). In a coordinate, bits 0-6 = $40-$43 mean Pn from that edge: Pn
+; in from the left or top, Pn in from the right or bottom (offsets are
+; -60..63). They are bytes, 0-255; sums stop at 255.
+;----------------------------------------------------------------------
+; X -> a parameter's number byte: Y = its place (X after it)
+tp_pn           ldb     ,x+
+                andb    #3
+                leay    td_p,pcr
+                leay    b,y
+                rts
+
+; TD_MEASURE n, pad, string, 0: Pn = the string's width + 2 x pad (pad
+; bit 7: bold), as TD_TEXT will draw it; a button's width from its label
+td_meas         ldx     <r0
+                bsr     tp_pn
+                pshs    y
+                lda     <currentMode    ; (as TD_TEXT measures: bold set)
+                pshs    a
+                lda     ,x+
+                sta     tx_e,pcr
+                anda    #$7F
+                pshs    a
+                clra
+                tst     tx_e,pcr
+                bpl     tm_1
+                lda     #SET_BOLD
+tm_1            sta     <currentMode
+                bsr     tx_w
+                stx     <r0
+                puls    b
+                puls    a
+                sta     <currentMode
+                clra
+                lslb
+                rola
+                addd    td_tw,pcr
+                tsta
+                beq     tm_s
+                ldb     #255
+tm_s            stb     [,s++]
+                rts
+
+; TD_PARAM n, value: Pn = value (a default inside a script)
+td_parm         ldx     <r0
+                bsr     tp_pn
+                lda     ,x+
+                sta     ,y
+                stx     <r0
+                rts
+
+; TD_PADD n, m: Pn = Pn + Pm (a scroll bar's thumb: top + length)
+td_padd         ldx     <r0
+                bsr     tp_pn
+                ldb     ,x+
+                andb    #3
+                stx     <r0
+                leax    td_p,pcr
+                ldb     b,x
+                addb    ,y
+                bcc     tpa_s
+                ldb     #255
+tpa_s           stb     ,y
+                rts
+
+; TD_IFP n, skip: past the next skip bytes unless Pn is not 0 (a check
+; that is on, a pressed button, a chosen row)
+td_ifp          ldx     <r0
+                bsr     tp_pn
+                ldb     ,x+
+                tst     ,y
+                bne     tip_x
+                abx
+tip_x           stx     <r0
                 rts
 
 ; the next rectangle in the script (x0, y0, x1, y1, each from an edge of
@@ -731,12 +821,31 @@ rb_cy           bsr     rb_off
                 rts
 rcy_b           addb    rb_b,pcr
                 rts
-; B = a code -> D = its offset; N = from the right or bottom
+; B = a code -> D = its offset; N = from the right or bottom. Bits 0-6
+; $40-$43: parameter Pn, + from the left or top, - from the right or
+; bottom (2026-12-20)
 rb_off          pshs    b
+                andb    #$7F
+                subb    #$40
+                cmpb    #3
+                bhi     rbo_n
+                pshs    x
+                leax    td_p,pcr
+                ldb     b,x
+                puls    x
+                clra
+                tst     ,s
+                bpl     rbo_x
+                coma
+                negb
+                bne     rbo_x
+                inca
+                bra     rbo_x
+rbo_n           ldb     ,s
                 lslb
                 asrb
                 sex
-                tst     ,s+
+rbo_x           tst     ,s+
                 rts
 
 rb_l            fdb     0
@@ -767,6 +876,7 @@ td_px           fdb     0               ;   and the last
 td_py           fcb     0
 td_pc           fcb     0               ;   the ink
 td_tw           fdb     0               ;   TD_TEXT's width
+td_p            fcb     0,0,0,0         ; (2026-12-20) P0-P3
                 include "tdkernal.inc"  ; the Kernal's own scripts (tools/mkroundbox.py)
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py

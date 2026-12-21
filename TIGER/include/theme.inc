@@ -81,4 +81,12 @@ TD_POLY         equ     21              ; n, ink, n points: lines joining them
 TD_CIRCLE       equ     22              ; x, y, d, fill, frame: a circle (d <= 31)
 TD_TRI          equ     23              ; x, y, s, dir, ink: a filled triangle
 TD_TEXT         equ     24              ; x0, y, x1, mode, string, 0: text placed
-TD_LAST         equ     24
+TD_MEASURE      equ     25              ; (2026-12-20) n, pad, string, 0: Pn = its width + 2 x pad
+TD_PARAM        equ     26              ; n, value: Pn = value
+TD_PADD         equ     27              ; n, m: Pn = Pn + Pm (at most 255)
+TD_IFP          equ     28              ; n, skip: skip bytes unless Pn is not 0
+TD_P0           equ     $40             ; in a coordinate: P0-P3 from the
+TD_P1           equ     $41             ;   left or top edge (OR $80: in
+TD_P2           equ     $42             ;   from the right or bottom)
+TD_P3           equ     $43
+TD_LAST         equ     28
