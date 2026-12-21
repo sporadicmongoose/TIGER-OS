@@ -12,4 +12,6 @@ One folder per release, named by TIGER's version (`0.720/` and on). Earlier rele
 - `tiger-0NNN-ttgo.zip` (from 0.753): the same disks set up for the TTGO VGA32 board's mouse.
 
 Each zip has a README.TXT saying which file is which. File names inside are 8.3, as the CoCo SDC
-needs. What changed: `TIGER/docs/changelog-0.6-on.md`.
+needs. What changed: each folder's `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed) cover
+the versions since the folder before it. Both are made by `TIGER/tools/relnotes.py` from
+`TIGER/docs/release-notes/whatsnew.md`; the technical log is `TIGER/docs/changelog-0.6-on.md`.

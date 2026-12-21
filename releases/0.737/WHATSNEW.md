@@ -1,6 +1,9 @@
-# What's new in TIGER 0.737 (13 December)
+# What's new in TIGER 0.737
 
-- **The Trash opens again.** On a disk whose Trash folder had not been looked at yet, *file > delete* and double-clicking the waste basket did nothing. That is fixed.
-- **The deskTop has more room.** The Trash's rarely used parts (opening it, put back, empty, eject) now load only when used.
+## 0.737 (13 December)
+
+### Changed
+
+- The Trash's rarely used parts load only when used, giving the deskTop more room.
 
 This page is licensed under [Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/).
