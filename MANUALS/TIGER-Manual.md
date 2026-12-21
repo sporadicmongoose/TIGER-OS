@@ -48,7 +48,6 @@ TIGER's source is open source under the GNU General Public License, version 2 or
 
 The fonts that ship with TIGER keep their own licences.
 
-
 # Part 1: Introduction
 
 Part 1 explains what TIGER is, what you need to run it, how to start it and how a first session goes.
@@ -130,7 +129,6 @@ This short session shows the deskTop. You need TIGER started and the deskTop ope
 8. **Open the Task Manager.** Press SHIFT+CLEAR+BREAK once. It shows what is running and how much memory is in use. Press BREAK, or close it, to return.
 
 You have now opened a folder, made a folder, copied a file, used the Trash and seen the Task Manager. Part 2 covers each in detail.
-
 
 # Part 2: Using TIGER
 
@@ -356,7 +354,6 @@ If a program stops answering, press SHIFT+CLEAR+BREAK twice within two seconds t
 | The disk will not eject | TIGER keeps memory in that disk's swap file. Free the memory first, or move the swap file to another disk |
 
 Appendix B lists every error message.
-
 
 # Part 3: Programming TIGER
 
@@ -593,7 +590,7 @@ A volume is at most 65,536 sectors (16MB) until the file system's sector numbers
 
 ### File systems
 
-TIGER's disks use the standard RBF file system. RBF is never extended, so floppies, the boot volume and exchange with NitrOS-9 stay compatible. A native file system for hard drive and SD partitions, HyFS (Hybrid File System), is planned: larger volumes, files up to 4GB made of records, names up to 255 bytes and file permissions. It is not built yet, and programs should not depend on it.
+TIGER's disks use the standard RBF file system. RBF is never extended, so floppies, the boot volume and exchange with NitrOS-9 stay compatible. A native file system for hard drive and SD partitions, HyFS (Hybrid File System), offers larger volumes, files up to 4GB made of records, names up to 255 bytes and file permissions. TIGER can read HyFS volumes (read only for now); writing is planned. The layout is in the file hyfs.md in the TIGER documents.
 
 ## Programs and modules
 
@@ -1073,7 +1070,6 @@ The copyright holder is "The TIGER contributors". Each source file names its lic
 
 This manual is licensed CC BY-SA 4.0. Its sample code is CC0, so you can copy it into your own work freely. The full text of every licence is in `LICENSES/`.
 
-
 # Part 4: API reference
 
 Part 4 lists every call TIGER provides, each in the same entry, exit and error format, with an example.
@@ -1393,7 +1389,6 @@ Call names, error code names and file formats keep GEOS's own names.
 Appendix B lists every error code, its name and its message, and explains the ranges.
 
 In short, a failed call returns carry set. GEOS calls put the code in B and the library calls put it in X. Hand the code to `ErrorBox` to show it to the user, or to `ErrorText` to get the message as a line of text.
-
 
 # Appendices
 
@@ -1730,5 +1725,3 @@ The "What's new in TIGER" page gives the changes release by release.
 **VLIR:** GEOS's record-based file format.
 
 **Volume:** a disk or other store with a name of its own.
-
-
