@@ -39,11 +39,15 @@ cluster's **address** is 4 bytes: its zone, then its 24-bit number in the
 zone. Its first sector is the zone's first sector + number x 2^S.
 
 Version 1 keeps a file's descriptor in a cluster of its own, so small
-clusters suit volumes of many files. TIGER formats with 512-byte clusters
-(S = 1): its first reader (below, "TIGER's RBF view") keeps a small file's
-or folder's bytes in the second sector of the descriptor's cluster when it
-shows them, and needs that sector. S = 0 volumes are valid; that reader
-leaves them alone.
+clusters suit volumes of many files.
+
+**TIGER formats with 256-byte clusters (S = 0), its zone's first sector a
+multiple of 8, and nothing kept in a descriptor ($27 = 2 is not made)**
+(2026-12-21; it was 512-byte clusters). Then a cluster is a sector, and
+the RBF view below can be written to as well as read (next section).
+Volumes with larger clusters, or with records kept in their descriptors
+(as `tools/hyfs.py` may make them with `--shift 1` and up), are read
+through the view and are read only on TIGER for now.
 
 **TIGER's RBF view (version 1).** Until the Kernal's file calls have an
 HyFS path of their own, TIGER reads a HyFS volume through the "HyFS"
@@ -52,10 +56,44 @@ identification sector, LSNs 1 up as an RBF allocation map (one bit a
 sector), a descriptor's sector as an RBF file descriptor, a folder's
 blocks as RBF folder sectors. Two rules of the format keep that exact:
 the zone's clusters start no lower than LSN 1 + sectors / 2048 (rounded
-up), where an RBF map of the whole volume ends; and a folder block, or a
-folder kept in its descriptor, holds at most 8 entries (an RBF folder
-sector's 8). Volumes of up to 65535 sectors (16MB) while the Kernal's
-sector numbers are 16 bits.
+up), where an RBF map of the whole volume ends; and a folder block holds
+at most 8 entries (an RBF folder sector's 8). With 512-byte clusters and
+up, a small file's or folder's bytes kept in its descriptor are shown
+as the second sector of the descriptor's cluster. Volumes of up to 65535
+sectors (16MB) while the Kernal's sector numbers are 16 bits.
+
+**Writing through the view (2026-12-21; 256-byte clusters only).** The
+Kernal and File Tools write RBF sectors; the view turns each back into
+HyFS as it is written, so every write path (SaveFile, WriteRecord,
+DeleteFile, RenameFile, MakeDir, MoveFile, a program's own PutBlock)
+works unchanged:
+
+- **The map.** With S = 0 the RBF map is exact: a bit a sector, the
+  sectors below the zone used, the zone's bits the HyFS map's bits
+  (moved by the zone's first sector / 8 bytes), the bits past its end
+  used. A map sector written is copied into the HyFS map, and the groups
+  it touched summarised again (free clusters, longest run), with the
+  zone's free count in both headers.
+- **Data** sectors are written as they are.
+- **A file descriptor** written to a sector that holds a HyFS descriptor
+  updates it: the size, the modified time, the attributes and record
+  0's extents from the RBF segments (more than two: an extent block,
+  its cluster taken from the map, the Kernal's copy of that map sector
+  marked too). Written anywhere else it is kept as it is (an RBF FD not
+  yet in a folder, or a file's data: the view cannot tell them apart).
+- **A folder sector** written (a remembered folder block) is turned into
+  HyFS entries. An entry whose sector holds an RBF FD is first made a
+  HyFS descriptor from it (its folder at $20 the folder written); an
+  entry already a HyFS descriptor gets its folder at $20 set (a move).
+  "." and ".." are not stored. Entries that the RBF sector cannot show
+  (in the Trash, names over 29 bytes) are kept after the others if they
+  fit, and the block may not hold more than its 254 bytes: names of 16
+  bytes (GEOS's) always fit eight.
+- **A descriptor whose entry goes** is remembered; when the map then
+  frees its sector, its "RD" mark is cleared, so a stale descriptor is
+  never taken for a new file's.
+- **The order** stays as "Making a file, safely" asks: the Kernal writes
+  the data, then the FD, then the folder's entry.
 
 ## The volume header (LSN 0, and a copy in the last sector)
 

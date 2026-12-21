@@ -40,7 +40,8 @@ DS_NS           equ     6               ; sectors
 DS_RM           equ     8               ; the RBF map's last sector (LSN)
 DS_T            equ     10              ; the sectors shown used: all but the
                                         ;   free ones, at the end
-DS_SZ           equ     12
+DS_MP           equ     12              ; (2026-12-21) the HyFS map's first
+DS_SZ           equ     14              ;   sector
 NRANGE          equ     8               ; folders' blocks remembered
 ; RBF
 FD_ATT          equ     $00
@@ -164,9 +165,8 @@ rv_lsn0         lbsr    raw
                 lda     4,x             ; format 1
                 cmpa    #1
                 lbne    ok
-                lda     6,x             ; S 1-7 (TIGER's view: the second
-                lbeq    ok              ;   sector of a descriptor's cluster)
-                cmpa    #7
+                lda     6,x             ; S 0-7 (2026-12-21: 0 too, TIGER's
+                cmpa    #7              ;   format; its map shown exactly)
                 lbhi    ok
                 ldd     8,x             ; 65535 sectors at most
                 lbne    ok
@@ -182,17 +182,20 @@ rv_lsn0         lbsr    raw
                 std     DS_ZS,u
                 ldd     $80+5,x         ; its clusters (low word)
                 std     DS_NC,u
+                ldd     $80+12,x        ; its map's first sector (low word)
+                std     DS_MP,u
                 ldd     $80+8,x         ; its free clusters (low word)
                 std     DS_T,u          ;   x 2^S: free sectors
                 ldb     DS_SH,u
                 stb     cl_k,pcr
+                beq     l0_f0           ; (S = 0: sectors = clusters)
 l0_f            ldd     DS_T,u
                 lslb
                 rola
                 std     DS_T,u
                 dec     cl_k,pcr
                 bne     l0_f
-                ldd     DS_NS,u         ; T = sectors - free ones
+l0_f0           ldd     DS_NS,u         ; T = sectors - free ones
                 subd    DS_T,u
                 std     DS_T,u
                 ldd     DS_NS,u         ; the RBF map: sectors / 2048, up
@@ -259,7 +262,10 @@ l0_m
 ; need only count right (CalcBlksFree): the volume's free sectors shown at
 ; its end, every sector before them used
 ;----------------------------------------------------------------------
-rv_map          ldd     rv_lsn,pcr
+rv_map          ldu     rv_ds,pcr       ; (2026-12-21) S = 0: exactly
+                tst     DS_SH,u
+                lbeq    xm_map
+                ldd     rv_lsn,pcr
                 subd    #1
                 tfr     b,a             ; its first sector: (n - 1) x 2048
                 clrb
@@ -292,6 +298,78 @@ mp_s            sta     ,x+
                 cmpd    #256
                 blo     mp_l
                 lbra    ok
+
+;----------------------------------------------------------------------
+; xm_map (2026-12-21): the RBF map exactly, for 256-byte clusters: map
+; byte g (LSNs 8g-8g+7) is $FF below the zone (its first sector a
+; multiple of 8) and past its clusters, else the HyFS map's byte g - zs/8
+;----------------------------------------------------------------------
+xm_map          lda     #$FF            ; (no HyFS map sector in rw1 yet)
+                sta     xm_s,pcr
+                ldd     rv_lsn,pcr      ; g = (n - 1) x 256
+                subd    #1
+                tfr     b,a
+                clrb
+                std     mp_n,pcr
+                ldx     rv_buf,pcr
+xm_l            ldu     rv_ds,pcr
+                ldd     DS_ZS,u         ; k = g - zs / 8
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                pshs    d
+                ldd     mp_n,pcr
+                subd    ,s++
+                blo     xm_ff           ; below the zone
+                pshs    d               ; past the clusters: k >= nc / 8
+                ldd     DS_NC,u
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                cmpd    ,s
+                bhi     xm_in
+                bne     xm_ff2
+                lda     DS_NC+1,u       ; (k = nc / 8: a part byte?)
+                anda    #7
+                beq     xm_ff2
+xm_in           puls    d               ; the HyFS map sector of k
+                pshs    b
+                cmpa    xm_s,pcr
+                beq     xm_g
+                sta     xm_s,pcr
+                pshs    x
+                tfr     a,b
+                clra
+                addd    DS_MP,u
+                leax    rw1,pcr
+                lbsr    raw_at
+                bcs     xm_e
+                puls    x
+xm_g            puls    b
+                clra                    ; (B unsigned)
+                leau    rw1,pcr
+                leau    d,u
+                lda     ,u
+                bra     xm_s0
+xm_ff2          leas    2,s
+xm_ff           lda     #$FF
+xm_s0           sta     ,x+
+                ldd     mp_n,pcr
+                addd    #1
+                std     mp_n,pcr
+                tfr     x,d
+                subd    rv_buf,pcr
+                cmpd    #256
+                blo     xm_l
+                lbra    ok
+xm_e            leas    3,s             ; (X = the error, carry set)
+                rts
 
 ;----------------------------------------------------------------------
 ; mk_fd: rw1 = a descriptor: an RBF FD of it into rv_buf
@@ -746,6 +824,7 @@ rv_buf          fdb     0
 rv_rd           fdb     0
 rv_ds           fdb     0
 mp_n            fdb     0
+xm_s            fcb     0               ; the HyFS map sector in rw1 ($FF none)
 mf_seg          fdb     0
 mf_ns           fcb     0
 mf_c            fdb     0

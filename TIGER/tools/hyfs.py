@@ -259,7 +259,7 @@ class Volume:
             d[o:o + 7] = when
         d[0x20:0x24] = struct.pack(">I", parent if parent is not None else a)
         d[0x24] = gtype
-        d[0x27] = T_INLINE
+        d[0x27] = T_INLINE if self.spc > 1 else T_HERE   # (2026-12-21)
         self.wr_desc(a, d)
         return a
 
@@ -434,7 +434,8 @@ class Volume:
         if not 0 <= r <= 254:
             raise HyFSError("records are 0-254")
         d = self.rd_desc(a)
-        if d[0x27] == T_INLINE and r == 0 and len(data) <= INLINE_MAX and tag == b"\0\0\0\0":
+        if d[0x27] == T_INLINE and r == 0 and len(data) <= INLINE_MAX and tag == b"\0\0\0\0" \
+                and self.spc > 1:
             d[0x40:0xFE] = bytes(0xFE - 0x40)
             d[0x40:0x40 + len(data)] = data
             d[0x26] = 1
@@ -563,8 +564,10 @@ class Volume:
     def _pack(self, ents):
         """entries -> blocks of 256 bytes, CRC'd, or the inline bytes"""
         raw = [self._entry(*e) for e in ents]
-        if sum(map(len, raw)) <= INLINE_MAX and len(raw) <= BLOCK_ENTS:
-            return b"".join(raw), True
+        if sum(map(len, raw)) <= INLINE_MAX and len(raw) <= BLOCK_ENTS and self.spc > 1:
+            return b"".join(raw), True      # (2026-12-21: S = 0, never: TIGER's view)
+        if not raw:
+            return b"", False               # (an empty folder: no block)
         blocks = []
         cur = bytearray()
         k = 0
@@ -800,6 +803,8 @@ def format_volume(img, sectors, name=b"Hard disk", shift=0, offset=0, when=bytes
         gt = (groups * 4 + SECT - 1) // SECT
         meta = max(1 + groups + gt, 1 + (sectors + GROUP - 1) // GROUP)  # (TIGER's RBF view's map)
         start = (meta + spc - 1) // spc * spc
+        if shift == 0:                  # (2026-12-21) TIGER's writable view:
+            start = (start + 7) // 8 * 8  #   the zone's first sector a multiple of 8
         clusters = (sectors - 1 - start) // spc
         if clusters <= 0:
             raise HyFSError("too small for a volume")
@@ -865,7 +870,7 @@ def main():
     cmd = a[0]
     if cmd == "format":
         name = opt("--name", str, "Hard disk").encode()
-        shift = opt("--shift", int, 1)
+        shift = opt("--shift", int, 0)
         img_path, sectors = a[1], int(a[2], 0)
         try:
             img = bytearray(open(img_path, "rb").read())

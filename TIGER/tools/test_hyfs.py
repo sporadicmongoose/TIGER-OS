@@ -47,7 +47,10 @@ for shift in (0, 1, 3):
     v.put("/USER/Pete/hi.txt", small, gtype=0x07)
     ok(v.get("/user/pete/HI.TXT") == small, "a small file, found without case")
     d = v.rd_desc(v.walk("/USER/Pete/hi.txt"))
-    ok(d[0x27] == hyfs.T_INLINE, "a small file in its descriptor")
+    ok(d[0x27] == (hyfs.T_INLINE if shift else hyfs.T_HERE),
+       "a small file in its descriptor (S >= 1; S = 0 never: TIGER's view)")
+    if shift == 0:
+        ok(v.z_start % 8 == 0, "S = 0: the zone's first sector a multiple of 8")
     mid = bytes(rnd.randrange(256) for _ in range(3000))
     v.put("/USER/Pete/Documents/mid.bin", mid, tag=b"TEXT")
     ok(v.get("/USER/Pete/Documents/mid.bin") == mid, "a file of several clusters")
@@ -74,7 +77,8 @@ for shift in (0, 1, 3):
     sound(v, "records changed (S=%d)" % shift)
     for i in range(60):
         v.remove("/System/file %02d with a longer name" % i)
-    ok(v.rd_desc(v.walk("/System"))[0x27] == hyfs.T_INLINE, "the folder back in its descriptor")
+    ok(v.rd_desc(v.walk("/System"))[0x27] == (hyfs.T_INLINE if shift else hyfs.T_HERE),
+       "the folder back in its descriptor (S >= 1)")
     for p in ("/USER/Pete/Documents/vlir", "/USER/Pete/Documents/mid.bin", "/USER/Pete/hi.txt"):
         v.remove(p)
     for p in ("/USER/Pete/Documents", "/USER/Pete", "/USER", "/System"):
