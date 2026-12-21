@@ -2,14 +2,17 @@
 SPDX-FileCopyrightText: 2026 The TIGER contributors
 SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 -->
-# RIBF, version 1 (2026-12-20)
+# HyFS, version 1 (2026-12-20)
 
-RIBF (Record-Indexed Block File) is TIGER's native file system for hard
+(2026-12-21: named RIBF, Record-Indexed Block File, until 0.780; the
+header's mark changed from "RIBF" to "HyFS" with the name.)
+
+HyFS (Hybrid File System) is TIGER's native file system for hard
 drive and SD partitions. Its aims and choices are in
 `TIGER-Design-Document.md`, "Two file systems"; this is the layout, byte
-by byte, so any program can read and write it. `tools/ribf.py` is the
+by byte, so any program can read and write it. `tools/hyfs.py` is the
 reference implementation (format, folders, files, records, a check), and
-`tools/test_ribf.py` its tests.
+`tools/test_hyfs.py` its tests.
 
 All numbers are big-endian. Sectors are 256 bytes. "LSN" is a sector's
 number from the volume's start (the partition's first sector is LSN 0).
@@ -43,7 +46,7 @@ shows them, and needs that sector. S = 0 volumes are valid; that reader
 leaves them alone.
 
 **TIGER's RBF view (version 1).** Until the Kernal's file calls have an
-RIBF path of their own, TIGER reads an RIBF volume through the "RIBF"
+HyFS path of their own, TIGER reads a HyFS volume through the "HyFS"
 module, which shows it to the Kernal as an RBF volume: LSN 0 as an RBF
 identification sector, LSNs 1 up as an RBF allocation map (one bit a
 sector), a descriptor's sector as an RBF file descriptor, a folder's
@@ -58,7 +61,7 @@ sector numbers are 16 bits.
 
 | Offset | Size | |
 |---|---|---|
-| $00 | 4 | "RIBF" |
+| $00 | 4 | "HyFS" |
 | $04 | 1 | the format's version: 1 |
 | $05 | 1 | flags: bit 0 in use (set at mount, cleared at a clean unmount: set when mounted means "check first") |
 | $06 | 1 | S, the cluster's size: 2^S sectors |
@@ -126,7 +129,7 @@ the cluster's.
 | $0A | 7 | created |
 | $11 | 7 | modified (the contents) |
 | $18 | 7 | changed (the name, permissions, owner, Trash) |
-| $1F | 1 | reserved (0) |
+| $1F | 1 | compression: reserved for version 2 (see "Planned: compression"); 0 in version 1 |
 | $20 | 4 | its folder's descriptor (the root's: its own) |
 | $24 | 1 | its GEOS type (0 none) |
 | $25 | 1 | its GEOS structure: 0 sequential, 1 VLIR |
@@ -209,7 +212,7 @@ An entry:
 | +2 | 2 | the name's hash (below) |
 | +4 | 4 | the descriptor's address (0: a free entry, its room reusable) |
 | +8 | 1 | kind (as the descriptor's) |
-| +9 | 1 | flags: bit 0 in the Trash, bit 1 hidden |
+| +9 | 1 | flags: bit 0 in the Trash, bit 1 hidden (bit 2 compressed: version 2, see "Planned: compression") |
 | +10 | 1 | its GEOS type |
 | +11 | 4 | its size (a folder's: 0) |
 | +15 | n | the name, UTF-8 |
@@ -230,8 +233,69 @@ The order of writes: the data, then the descriptor, then the folder's
 entry. A record replaced is written to new clusters, then switched in its
 descriptor with one write, then the old clusters freed. The header's "in
 use" bit is set at mount and cleared at a clean unmount; found set, a
-check runs before anything is written (`tools/ribf.py check` is the
+check runs before anything is written (`tools/hyfs.py check` is the
 reference).
+
+## Planned: compression (version 2, 2026-12-21)
+
+Per file, folder and volume, as NTFS's: "good enough", not the best.
+Nothing here is written by version 1; the bytes named are kept 0 for it.
+
+- **Where it is set:** the descriptor's $1F. Bits 0-3 the method (0 none,
+  1 LZSA2's block format, see below; 2 up kept for later ones);
+  bits 4-5 the unit (0 2K, 1 4K, 2 8K); bit 7, on a folder, "new files
+  here are compressed". A new file takes its folder's byte; a new folder
+  likewise. The volume header's reserved bytes at $28 will carry the
+  root's default.
+- **The method (2026-12-21: the tightest that still unpacks in real
+  time):** LZSA2's open block format: tokens packed in nibbles, a
+  "same offset as last time" match, literals and offsets byte-aligned.
+  It packs tighter than LZSS or LZ4 and unpacks about as fast, with no
+  bit-by-bit decoding, which a 6809 does slowly. Formats with better
+  ratios (Exomizer, aPLib, ZX0) decode bit by bit and are too slow to
+  read through. TIGER's packer and unpacker are its own, written from
+  the format's description. On the machine, a quick greedy search packs
+  as you save; `tools/hyfs.py` packs disk images with a slower, optimal
+  search into the same format, so files made on a PC come out smaller
+  and read the same way.
+- **Units:** a record is compressed in units of a fixed size, each on its
+  own, so reading the middle of a file unpacks one unit. A unit that does
+  not shrink is kept as it is. Each record's units are listed in a unit
+  block ("RZ", one cluster: each unit's first cluster and its packed
+  length), named from the record's entry; a record flag (bit 1) says
+  the record is compressed.
+- **Sizes:** the record's size stays the unpacked size; the space used
+  comes from its clusters. The deskTop and Info boxes show both.
+- **Writing:** a changed unit is packed again and written to new
+  clusters (its size changes), then the unit block, then the
+  descriptor: the order "Making a file, safely" keeps.
+- **Speed and memory:** a buffer of one unit. Unpacking is quick on a
+  6809 (on a floppy-speed device, faster than reading the unpacked
+  bytes); packing is slower, so saving takes the time. A 6309 copies the
+  back-references with TFM. On a 64K Color Computer 2 it works too, since
+  HyFS is a hard drive file system and the drive already holds the swap:
+  the unpacker is a small part of the HyFS module, the packer a module of
+  its own loaded only to save, and the unit's buffer (2K units there)
+  comes from virtual memory when the pool has no room. Slower than on a
+  machine with more memory, but usable. The same unpacker serves the Kernal's and the modules'
+  packing.
+- **Never compressed:** swap files (kind 3: the swap file in System is
+  read and written by block number, at speed, and must stay one
+  contiguous extent) and the files the Kernal reads before the HyFS
+  module is loaded. A swap file ignores its folder's and the volume's
+  setting; asking to compress one is refused.
+- **Telling the OS and the deskTop, as Windows does:** a folder entry's
+  flags gain bit 2 "compressed" (the file's or folder's $1F method is not
+  0), so a folder list shows it without reading descriptors. The file
+  system's information call returns it with the other attributes, and
+  the packed size beside the real one. The deskTop marks such files and
+  folders (Windows draws their names in blue; on a black-and-white screen
+  TIGER's theme chooses the mark, such as the name in italics or a small
+  badge on the icon), the Info box has a "Compressed" check box with
+  "Apply to the files inside too" for a folder, and a change of the
+  setting is reported to the deskTop so open windows redraw.
+- **Version 1 readers** leave a version 2 volume alone (the header's
+  version), so a compressed file is never read as packed bytes.
 
 ## Not in version 1
 

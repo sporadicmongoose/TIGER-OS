@@ -1,14 +1,14 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
-"""test_ribf.py - RIBF version 1's reference (tools/ribf.py, docs/ribf.md):
+"""test_hyfs.py - HyFS version 1's reference (tools/hyfs.py, docs/hyfs.md):
 a volume made, filled, changed and checked."""
 import os
 import random
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
-import ribf  # noqa: E402
+import hyfs  # noqa: E402
 
 n = 0
 
@@ -25,20 +25,20 @@ def sound(v, what):
     ok(not p, what + ": " + "; ".join(p[:3]))
 
 
-ok(ribf.crc16(b"123456789") == 0x29B1, "CRC-16/CCITT check value")
-ok(ribf.name_hash(b"Letter") == ribf.name_hash(b"LETTER"), "the hash folds case")
-ok(ribf.same_name(b"caf\xe9", b"CAF\xc9"), "Latin-1 folds case")
-ok(not ribf.same_name(b"a", b"b"), "different names differ")
+ok(hyfs.crc16(b"123456789") == 0x29B1, "CRC-16/CCITT check value")
+ok(hyfs.name_hash(b"Letter") == hyfs.name_hash(b"LETTER"), "the hash folds case")
+ok(hyfs.same_name(b"caf\xe9", b"CAF\xc9"), "Latin-1 folds case")
+ok(not hyfs.same_name(b"a", b"b"), "different names differ")
 
 rnd = random.Random(7)
 for shift in (0, 1, 3):
     img = bytearray()
-    when = ribf.fmt_time((2026, 12, 20, 12, 0, 0))
-    v = ribf.format_volume(img, 9000, b"Work", shift, offset=3, when=when, vid=1234)
+    when = hyfs.fmt_time((2026, 12, 20, 12, 0, 0))
+    v = hyfs.format_volume(img, 9000, b"Work", shift, offset=3, when=when, vid=1234)
     ok(len(img) == 9003 * 256, "the image grown to the volume")
     sound(v, "an empty volume (S=%d)" % shift)
     free0 = v.z_free
-    v = ribf.Volume(img, 3)
+    v = hyfs.Volume(img, 3)
     ok(v.entries(v.root) == [], "the root empty")
     v.makedirs("/USER/Pete/Documents")
     v.mkdir("/System")
@@ -47,7 +47,7 @@ for shift in (0, 1, 3):
     v.put("/USER/Pete/hi.txt", small, gtype=0x07)
     ok(v.get("/user/pete/HI.TXT") == small, "a small file, found without case")
     d = v.rd_desc(v.walk("/USER/Pete/hi.txt"))
-    ok(d[0x27] == ribf.T_INLINE, "a small file in its descriptor")
+    ok(d[0x27] == hyfs.T_INLINE, "a small file in its descriptor")
     mid = bytes(rnd.randrange(256) for _ in range(3000))
     v.put("/USER/Pete/Documents/mid.bin", mid, tag=b"TEXT")
     ok(v.get("/USER/Pete/Documents/mid.bin") == mid, "a file of several clusters")
@@ -64,7 +64,7 @@ for shift in (0, 1, 3):
     for i in range(60):                 # a folder grows into blocks
         v.put("/System/file %02d with a longer name" % i, bytes([i]) * (i * 7))
     ok(len(v.entries(v.walk("/System"))) == 60, "sixty entries")
-    ok(v.rd_desc(v.walk("/System"))[0x27] != ribf.T_INLINE, "the folder in blocks")
+    ok(v.rd_desc(v.walk("/System"))[0x27] != hyfs.T_INLINE, "the folder in blocks")
     ok(v.get("/System/FILE 42 WITH A LONGER NAME") == bytes([42]) * 294, "found in a block")
     sound(v, "a large folder (S=%d)" % shift)
     v.write_record(a, 3, b"replaced")
@@ -74,7 +74,7 @@ for shift in (0, 1, 3):
     sound(v, "records changed (S=%d)" % shift)
     for i in range(60):
         v.remove("/System/file %02d with a longer name" % i)
-    ok(v.rd_desc(v.walk("/System"))[0x27] == ribf.T_INLINE, "the folder back in its descriptor")
+    ok(v.rd_desc(v.walk("/System"))[0x27] == hyfs.T_INLINE, "the folder back in its descriptor")
     for p in ("/USER/Pete/Documents/vlir", "/USER/Pete/Documents/mid.bin", "/USER/Pete/hi.txt"):
         v.remove(p)
     for p in ("/USER/Pete/Documents", "/USER/Pete", "/USER", "/System"):
@@ -84,7 +84,7 @@ for shift in (0, 1, 3):
 
 # fragmentation: a file across many runs uses extent blocks
 img = bytearray()
-v = ribf.format_volume(img, 720, b"Frag")
+v = hyfs.format_volume(img, 720, b"Frag")
 for i in range(300):
     v.put("/f%03d" % i, b"x" * 256)
 for i in range(0, 300, 2):
@@ -99,12 +99,12 @@ sound(v, "fragmented")
 
 # the check finds damage
 img2 = bytearray(img)
-w = ribf.Volume(img2)
+w = hyfs.Volume(img2)
 p = (w.c_lsn(a)) * 256
 img2[p + 0x30] ^= 0xFF
 ok(any("damaged" in x for x in w.check()), "a damaged descriptor found")
 img3 = bytearray(img)
-w = ribf.Volume(img3)
+w = hyfs.Volume(img3)
 w._mark(next(c for c in range(w.z_clusters) if not w.used(c)), 1, True)
 w.write_header()
 ok(any("in no file" in x for x in w.check()), "a lost cluster found")
@@ -113,23 +113,23 @@ ok(any("in no file" in x for x in w.check()), "a lost cluster found")
 try:
     v.put("/a/b", b"")
     ok(False, "a missing folder refused")
-except ribf.RIBFError:
+except hyfs.HyFSError:
     ok(True, "")
 try:
     v.put("/BIG", b"again")
     ok(v.get("/big") == b"again", "the same name, another case: replaced")
-except ribf.RIBFError:
+except hyfs.HyFSError:
     ok(False, "replace")
 try:
-    ribf.Volume(bytearray(512 * 256))
-    ok(False, "not RIBF refused")
-except ribf.RIBFError:
+    hyfs.Volume(bytearray(512 * 256))
+    ok(False, "not HyFS refused")
+except hyfs.HyFSError:
     ok(True, "")
 
 # TIGER's RBF view's rules: the clusters after an RBF map of the volume;
 # 8 entries a folder block at most
 img = bytearray()
-v = ribf.format_volume(img, 65535, b"Big", 1)
+v = hyfs.format_volume(img, 65535, b"Big", 1)
 ok(v.z_start >= 1 + (65535 + 2047) // 2048, "the clusters past an RBF map's room")
 for i in range(30):
     v.put("/%d" % i, b"")
@@ -143,4 +143,4 @@ for b in range(0, len(raw), 256):
     ok(k <= 8, "8 entries a block at most")
 sound(v, "a 16MB volume")
 
-print("test_ribf: %d checks. All passed." % n)
+print("test_hyfs: %d checks. All passed." % n)

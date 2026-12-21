@@ -1,15 +1,15 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
-; ribfview.asm - "RIBF" (2026-12-20): TIGER's first reader of RIBF volumes
-; (docs/ribf.md, "TIGER's RBF view"). Until the Kernal's file calls have
-; an RIBF path of their own, an RIBF volume is shown to them as an RBF
+; hyfsview.asm - "HyFS" (2026-12-20): TIGER's first reader of HyFS volumes
+; (docs/hyfs.md, "TIGER's RBF view"). Until the Kernal's file calls have
+; a HyFS path of their own, a HyFS volume is shown to them as an RBF
 ; volume, sector by sector, under the I/O Manager's ReadLSN (bv_fs: the
 ; I/O Manager calls here first when this is loaded):
 ;
 ;   LSN 0                an RBF identification sector, made from the header
 ;   LSN 1 .. sectors/2048  an RBF allocation map, a bit a sector, from the
-;                          RIBF map (the metadata and the header's copy used)
+;                          HyFS map (the metadata and the header's copy used)
 ;   below the clusters   zeros
 ;   a descriptor's sector  an RBF file descriptor: its record 0's extents as
 ;                          RBF segments; a folder's, its blocks
@@ -18,10 +18,10 @@
 ;   a folder's blocks    RBF folder sectors: 8 entries of 32 bytes
 ;   anything else        as it is on the disk (files' data)
 ;
-; Read only: WriteLSN on an RIBF volume answers WR_PR_ON. Loaded by the
+; Read only: WriteLSN on a HyFS volume answers WR_PR_ON. Loaded by the
 ; Drivers module (apps/drivers.asm) into pages of its own when a drive of
 ; another kind than a floppy is set up; never let go. A drive's LSN 0 read
-; tells it whether the drive holds an RIBF volume (its "RIBF" mark, format
+; tells it whether the drive holds a HyFS volume (its "HyFS" mark, format
 ; 1, clusters of 512 bytes or more, 65535 sectors at most).
 ;----------------------------------------------------------------------
                 include "geosregs.inc"
@@ -32,7 +32,7 @@
                 include "rbsyms.inc"
 
 ; a drive's state (dv_ent: 12 bytes each)
-DS_ON           equ     0               ; 1: an RIBF volume
+DS_ON           equ     0               ; 1: a HyFS volume
 DS_ZS           equ     1               ; its clusters' first sector
 DS_SH           equ     3               ; S (2^S sectors a cluster)
 DS_NC           equ     4               ; clusters
@@ -61,7 +61,7 @@ mod_start       fdb     M_SYNC
                 fcb     0
                 fdb     rv_exports
                 fdb     0
-mod_name        fcs     "RIBF"
+mod_name        fcs     "HyFS"
 rv_exports      fdb     rv_start
 
 ; its start: the I/O Manager's hook to the table below
@@ -72,7 +72,7 @@ rv_tab          bra     rv_read         ; D = LSN, X = buffer, Y = the plain
                 bra     rv_write        ;   read (write): the I/O Manager's
 
 ;----------------------------------------------------------------------
-; WriteLSN: an RIBF volume is read only (for now)
+; WriteLSN: a HyFS volume is read only (for now)
 ;----------------------------------------------------------------------
 rv_write        pshs    d,x,y
                 lbsr    ds_cur
@@ -97,7 +97,7 @@ rv_read         std     rv_lsn,pcr
                 lbeq    rv_lsn0
                 tst     DS_ON,u
                 bne     rvr_v
-                ldx     rv_buf,pcr      ; not RIBF: as it is
+                ldx     rv_buf,pcr      ; not HyFS: as it is
                 jmp     [rv_rd,pcr]
 rvr_v           cmpd    DS_RM,u         ; the RBF map
                 lbls    rv_map
@@ -146,8 +146,8 @@ rvr_fb          lbsr    in_rng          ; a folder's block?
                 lbra    ok
 
 ;----------------------------------------------------------------------
-; LSN 0: read; an RIBF header makes the drive RIBF and becomes an RBF
-; identification sector; anything else, the drive not RIBF
+; LSN 0: read; a HyFS header makes the drive HyFS and becomes an RBF
+; identification sector; anything else, the drive not HyFS
 ;----------------------------------------------------------------------
 rv_lsn0         lbsr    raw
                 lbcs    rv_x
@@ -156,10 +156,10 @@ rv_lsn0         lbsr    raw
                 lbsr    rng_clr
                 ldx     rv_buf,pcr
                 ldd     ,x
-                cmpd    #$5249          ; "RI"
+                cmpd    #$4879          ; "Hy"
                 lbne    ok
                 ldd     2,x
-                cmpd    #$4246          ; "BF"
+                cmpd    #$4653          ; "FS"
                 lbne    ok
                 lda     4,x             ; format 1
                 cmpa    #1
@@ -475,7 +475,7 @@ mi_d            leax    rw1+$40,pcr      ; a folder: its entries
                 lbra    ok
 
 ;----------------------------------------------------------------------
-; dir_sec: X = RIBF folder entries, B = their bytes at most: as an RBF
+; dir_sec: X = HyFS folder entries, B = their bytes at most: as an RBF
 ; folder sector (8 entries of 32 bytes) into rv_buf
 ;----------------------------------------------------------------------
 dir_sec         stx     ds_p,pcr
@@ -655,7 +655,7 @@ z_l             clr     ,x+
                 decb
                 bne     z_l
                 puls    x,b,pc
-; X = a sector: carry clear if it is a sound RIBF descriptor
+; X = a sector: carry clear if it is a sound HyFS descriptor
 isdesc          ldd     ,x
                 cmpd    #$5244          ; "RD"
                 bne     id_n
@@ -706,7 +706,7 @@ cp_l            ldy     ,x++
                 decb
                 bne     cp_l
                 puls    x,pc
-; Y -> an RIBF time (7) -> U: RBF's YY MM DD HH MM (5)
+; Y -> a HyFS time (7) -> U: RBF's YY MM DD HH MM (5)
 rtime           bsr     rtime3
                 ldd     4,y
                 std     3,u

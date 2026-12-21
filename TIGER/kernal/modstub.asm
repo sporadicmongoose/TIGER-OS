@@ -280,6 +280,11 @@ mdl_u           lbsr    md_free         ;   deskTop can stay (2026-
                 sta     FM_H
 mdl_ft          lbsr    mm_noft         ; and File Tools (memory.asm)
                 bcc     mdl_got
+                lbsr    td_evict        ; (2026-12-21) and TigerDraw, idle in
+                bcs     mdl_dt          ;   the pool: with the deskTop running
+                ldb     mdl_pg          ;   nothing else could go, and a drive's
+                lbsr    mm_new          ;   window gave INSUFF_SPACE (error 3)
+                bcc     mdl_got         ;   until something was let go
 mdl_dt          lda     dt_h
                 cmpa    #$FF
                 beq     mdl_nm

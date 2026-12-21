@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
-"""ribf.py - RIBF version 1 (docs/ribf.md), the reference implementation:
+"""hyfs.py - HyFS version 1 (docs/hyfs.md), the reference implementation:
 make a volume, folders, files of records, read them back, check a volume.
 
-  ribf.py format IMAGE SECTORS [--name NAME] [--shift S] [--offset LSN]
-  ribf.py mkdir IMAGE /PATH [--offset LSN]
-  ribf.py put IMAGE /PATH HOSTFILE [--type GEOSTYPE] [--tag TAG] [--offset LSN]
-  ribf.py get IMAGE /PATH HOSTFILE [--offset LSN]
-  ribf.py ls IMAGE [/PATH] [--offset LSN]
-  ribf.py check IMAGE [--offset LSN]
+  hyfs.py format IMAGE SECTORS [--name NAME] [--shift S] [--offset LSN]
+  hyfs.py mkdir IMAGE /PATH [--offset LSN]
+  hyfs.py put IMAGE /PATH HOSTFILE [--type GEOSTYPE] [--tag TAG] [--offset LSN]
+  hyfs.py get IMAGE /PATH HOSTFILE [--offset LSN]
+  hyfs.py ls IMAGE [/PATH] [--offset LSN]
+  hyfs.py check IMAGE [--offset LSN]
 
 --offset: the volume's first sector in the image (a partition's start)."""
 import random
@@ -18,7 +18,7 @@ import sys
 
 SECT = 256
 GROUP = 2048                    # clusters a map sector covers
-HDR_MAGIC = b"RIBF"
+HDR_MAGIC = b"HyFS"
 K_FILE, K_FOLDER, K_SWAP, K_TEMP, K_SYSTEM = 1, 2, 3, 4, 5
 T_HERE, T_INDEX, T_INLINE = 0, 1, 2
 INLINE_MAX = 190
@@ -29,7 +29,7 @@ UNWRITTEN = 0x800000
 BLOCK_ENTS = 8                  # entries a folder block (or inline) holds at most
 
 
-class RIBFError(Exception):
+class HyFSError(Exception):
     pass
 
 
@@ -90,7 +90,7 @@ class Volume:
     def rd(self, lsn):
         p = (self.off + lsn) * SECT
         if p + SECT > len(self.img):
-            raise RIBFError("sector %d past the image" % lsn)
+            raise HyFSError("sector %d past the image" % lsn)
         return bytearray(self.img[p:p + SECT])
 
     def wr(self, lsn, sec):
@@ -102,11 +102,11 @@ class Volume:
     def read_header(self):
         h = self.rd(0)
         if bytes(h[0:4]) != HDR_MAGIC:
-            raise RIBFError("not an RIBF volume")
+            raise HyFSError("not a HyFS volume")
         if h[4] != 1:
-            raise RIBFError("RIBF version %d: this reads version 1" % h[4])
+            raise HyFSError("HyFS version %d: this reads version 1" % h[4])
         if not sound(h):
-            raise RIBFError("the volume header's CRC is wrong")
+            raise HyFSError("the volume header's CRC is wrong")
         self.h = h
         self.shift = h[6]
         self.spc = 1 << self.shift
@@ -148,7 +148,7 @@ class Volume:
                 bit = 0x80 >> (i & 7)
                 was = bool(s[i >> 3] & bit)
                 if was == on:
-                    raise RIBFError("cluster %d already %s" % (c, "used" if on else "free"))
+                    raise HyFSError("cluster %d already %s" % (c, "used" if on else "free"))
                 s[i >> 3] = (s[i >> 3] | bit) if on else (s[i >> 3] & ~bit)
                 self.z_free += -1 if on else 1
                 c += 1
@@ -189,7 +189,7 @@ class Volume:
         if n <= 0:
             return []
         if n > self.z_free:
-            raise RIBFError("the volume is full")
+            raise HyFSError("the volume is full")
         g0 = near // GROUP
         for g in list(range(g0, self.z_groups)) + list(range(0, g0)):
             free, longest = self.group_info(g)
@@ -241,7 +241,7 @@ class Volume:
     def rd_desc(self, a):
         d = self.rd(self.c_lsn(a))
         if bytes(d[0:2]) != b"RD" or not sound(d):
-            raise RIBFError("descriptor %d is damaged" % a)
+            raise HyFSError("descriptor %d is damaged" % a)
         return d
 
     def wr_desc(self, a, d):
@@ -276,7 +276,7 @@ class Volume:
             while c:
                 s = self.rd(self.c_lsn(c))
                 if bytes(s[0:2]) != b"RI" or not sound(s):
-                    raise RIBFError("index block %d is damaged" % c)
+                    raise HyFSError("index block %d is damaged" % c)
                 for k in range(REC_PER_INDEX):
                     o = 8 + 24 * k
                     out.append((s[2] + k, bytes(s[o:o + 24]), ("i", c, o)))
@@ -298,13 +298,13 @@ class Volume:
             while c:
                 s = self.rd(self.c_lsn(c))
                 if bytes(s[0:2]) != b"RX" or not sound(s):
-                    raise RIBFError("extent block %d is damaged" % c)
+                    raise HyFSError("extent block %d is damaged" % c)
                 for k in range(s[2]):
                     o = 8 + 6 * k
                     out.append((u24(s[o:o + 3]), u24(s[o + 3:o + 6])))
                 c = u24(s[3:6])
             return out
-        raise RIBFError("a record entry with %d extents" % n)
+        raise HyFSError("a record entry with %d extents" % n)
 
     def _ext_blocks(self, e):
         out = []
@@ -344,7 +344,7 @@ class Volume:
         d = self.rd_desc(a)
         if d[0x27] == T_INLINE:
             if r != 0 or not d[0x26]:
-                raise RIBFError("no record %d" % r)
+                raise HyFSError("no record %d" % r)
             n = struct.unpack(">I", d[0x2B:0x2F])[0]
             return bytes(d[0x40:0x40 + n])
         for rr, e, _ in self._entries(d):
@@ -360,7 +360,7 @@ class Volume:
                     if len(data) >= size:
                         break
                 return bytes(data[:size])
-        raise RIBFError("no record %d" % r)
+        raise HyFSError("no record %d" % r)
 
     def _write_entry(self, a, d, where, e):
         if where[0] == "d":
@@ -432,7 +432,7 @@ class Volume:
     def write_record(self, a, r, data, tag=b"\0\0\0\0", sync=True):
         """record r's bytes replaced (new clusters, switched in, the old ones freed)"""
         if not 0 <= r <= 254:
-            raise RIBFError("records are 0-254")
+            raise HyFSError("records are 0-254")
         d = self.rd_desc(a)
         if d[0x27] == T_INLINE and r == 0 and len(data) <= INLINE_MAX and tag == b"\0\0\0\0":
             d[0x40:0xFE] = bytes(0xFE - 0x40)
@@ -538,7 +538,7 @@ class Volume:
         """a folder's entries: [(name, descriptor, kind, flags, gtype, size)]"""
         d = self.rd_desc(fa)
         if d[3] != K_FOLDER:
-            raise RIBFError("not a folder")
+            raise HyFSError("not a folder")
         raw = self.read_record(fa, 0) if d[0x26] else b""
         out = []
         if d[0x27] == T_INLINE:
@@ -547,7 +547,7 @@ class Volume:
             blocks = [raw[i:i + SECT] for i in range(0, len(raw), SECT)]
             for b in blocks:
                 if not sound(b):
-                    raise RIBFError("a folder block of %d is damaged" % fa)
+                    raise HyFSError("a folder block of %d is damaged" % fa)
         for b in blocks:
             o = 0
             lim = len(b) if d[0x27] == T_INLINE else 0xFE
@@ -635,24 +635,24 @@ class Volume:
         for part in [p for p in path.encode().split(b"/") if p]:
             e = self.find(a, part)
             if e is None:
-                raise RIBFError("%s: not found" % path)
+                raise HyFSError("%s: not found" % path)
             a = e[1]
         return a
 
     def _parent(self, path):
         parts = [p for p in path.encode().split(b"/") if p]
         if not parts:
-            raise RIBFError("no name")
+            raise HyFSError("no name")
         fa = self.walk("/" + "/".join(p.decode() for p in parts[:-1]))
         name = parts[-1]
         if len(name) > 255 or b"/" in name or b"\0" in name:
-            raise RIBFError("a name of 1-255 bytes, no / or 0")
+            raise HyFSError("a name of 1-255 bytes, no / or 0")
         return fa, name
 
     def _add(self, fa, name, da, kind, gtype, size):
         ents = self.entries(fa)
         if any(same_name(e[0], name) for e in ents):
-            raise RIBFError("%s is there already" % name.decode(errors="replace"))
+            raise HyFSError("%s is there already" % name.decode(errors="replace"))
         ents.append((name, da, kind, 0, gtype, size))
         self._set_entries(fa, ents)
 
@@ -662,7 +662,7 @@ class Volume:
             e = self.find(fa, name)
             if e[2] == K_FOLDER:
                 return e[1]
-            raise RIBFError("%s is a file" % path)
+            raise HyFSError("%s is a file" % path)
         da = self.new_desc(K_FOLDER, fa, when, perms=0o755)
         self._add(fa, name, da, K_FOLDER, 0, 0)
         return da
@@ -704,12 +704,12 @@ class Volume:
         for i, e in enumerate(ents):
             if same_name(e[0], name):
                 if e[2] == K_FOLDER and self.entries(e[1]):
-                    raise RIBFError("the folder is not empty")
+                    raise HyFSError("the folder is not empty")
                 self.free(self.all_clusters(e[1]))
                 del ents[i]
                 self._set_entries(fa, ents)
                 return
-        raise RIBFError("%s: not found" % path)
+        raise HyFSError("%s: not found" % path)
 
     # -- the check
     def check(self):
@@ -729,7 +729,7 @@ class Volume:
         def visit(a, path, parent):
             try:
                 d = self.rd_desc(a)
-            except RIBFError as e:
+            except HyFSError as e:
                 probs.append("%s: %s" % (path, e))
                 return
             if struct.unpack(">I", d[0x20:0x24])[0] != parent:
@@ -740,13 +740,13 @@ class Volume:
                 for r, (tag, size) in self.records(a).items():
                     if len(self.read_record(a, r)) != size:
                         probs.append("%s: record %d is short" % (path, r))
-            except RIBFError as e:
+            except HyFSError as e:
                 probs.append("%s: %s" % (path, e))
                 return
             if d[3] == K_FOLDER:
                 try:
                     ents = self.entries(a)
-                except RIBFError as e:
+                except HyFSError as e:
                     probs.append("%s: %s" % (path, e))
                     return
                 if struct.unpack(">I", d[0x38:0x3C])[0] != len(ents):
@@ -759,7 +759,7 @@ class Volume:
                             probs.append("%s: the entry's kind differs" % sub)
                         if kind != K_FOLDER and struct.unpack(">I", dd[0x2B:0x2F])[0] != size:
                             probs.append("%s: the entry's size differs" % sub)
-                    except RIBFError:
+                    except HyFSError:
                         pass
                     visit(da, sub, a)
 
@@ -802,9 +802,9 @@ def format_volume(img, sectors, name=b"Hard disk", shift=0, offset=0, when=bytes
         start = (meta + spc - 1) // spc * spc
         clusters = (sectors - 1 - start) // spc
         if clusters <= 0:
-            raise RIBFError("too small for a volume")
+            raise HyFSError("too small for a volume")
         if clusters > 0xFFFFFF:
-            raise RIBFError("more than one zone: version 1 makes one (use a larger cluster)")
+            raise HyFSError("more than one zone: version 1 makes one (use a larger cluster)")
         g2 = (clusters + GROUP - 1) // GROUP
         if g2 <= groups:
             break
@@ -873,7 +873,7 @@ def main():
             img = bytearray()
         v = format_volume(img, sectors, name, shift, offset)
         open(img_path, "wb").write(img)
-        print("%s: RIBF, %d sectors, %d clusters of %d bytes" % (img_path, sectors, v.z_clusters, v.spc * SECT))
+        print("%s: HyFS, %d sectors, %d clusters of %d bytes" % (img_path, sectors, v.z_clusters, v.spc * SECT))
         return
     img = bytearray(open(a[1], "rb").read())
     v = Volume(img, offset)

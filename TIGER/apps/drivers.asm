@@ -191,7 +191,7 @@ drm_z           lbsr    dr_sxr          ; (0.693) Swap Windows' unused: back
                 ldx     dr_fx,pcr
                 jsr     mm_rel
 drm_zz          lbsr    dr_low          ; (0.691) a MOOH: a driver out of the pool
-                lbsr    dr_ribf         ; (2026-12-20) an RIBF volume: its reader
+                lbsr    dr_hyfs         ; (2026-12-20) a HyFS volume: its reader
                 lda     #$FF            ; (0.554) the search path found again
                 sta     sp_drv          ;   (File Tools, with the pool free and
                 lbra    dr_wd           ;   from the system drive now); (0.707)
@@ -586,11 +586,11 @@ dra_put         pshs    d
                 std     ,x
                 rts
 
-; dr_ribf (2026-12-20): a drive (not a floppy) holding an RIBF volume
-; (its LSN 0 marked "RIBF", docs/ribf.md): the "RIBF" module (drivers/
-; ribfview.asm) at the pool's top, kept, and started; it shows such volumes
+; dr_hyfs (2026-12-20): a drive (not a floppy) holding a HyFS volume
+; (its LSN 0 marked "HyFS", docs/hyfs.md): the "HyFS" module (drivers/
+; hyfsview.asm) at the pool's top, kept, and started; it shows such volumes
 ; to the Kernal as RBF ones. None: nothing loaded (its 8 pages kept free).
-dr_ribf         lda     curDrive
+dr_hyfs         lda     curDrive
                 pshs    a
                 clr     dr_d,pcr
 drf_l           ldb     dr_d,pcr
@@ -609,10 +609,10 @@ drf_l           ldb     dr_d,pcr
                 jsr     rbf_read_lsn
                 bcs     drf_n
                 ldd     diskBlkBuf
-                cmpd    #$5249          ; "RI"
+                cmpd    #$4879          ; "Hy"
                 bne     drf_n
                 ldd     diskBlkBuf+2
-                cmpd    #$4246          ; "BF"
+                cmpd    #$4653          ; "FS"
                 bne     drf_n
                 ldx     #rb_desc        ; one is enough: loaded
                 jsr     ld_res

@@ -2,7 +2,7 @@
 
 As of 21 December 2026
 
-TIGER went from 0.720 to 0.779 between 12 and 21 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, a first reader for TIGER's own file system (RIBF), and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.780 between 12 and 21 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, a first reader for TIGER's own file system (HyFS), and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -19,11 +19,19 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 - **One launch disk for any hard drive** (LNCHHD.DSK), in 156K, 180K and 360K sizes.
 - **The Color Computer 3's own screens.** Every GIME graphics mode is available to programs full screen, and the start-up asks once whether your monitor is RGB or composite.
 - **The Display manager.** Programs draw, copy, scroll and fill through TIGER instead of writing to screen memory, so the same program works on every screen.
-- **RIBF, TIGER's own file system,** can be read: an RIBF hard drive volume opens on the deskTop like any other.
+- **HyFS, TIGER's own file system,** can be read: a HyFS hard drive volume opens on the deskTop like any other.
 
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.780 (21 December, Kernal 0.2.22)
+
+#### Changed
+- **TIGER's own file system is renamed HyFS, the Hybrid File System** (it was RIBF). Its module is called "HyFS", and a volume is marked "HyFS" at its start. No released disk used the old mark.
+
+#### Fixed
+- **"Error 3" (not enough room) when opening a hard drive's window** on a 64K Color Computer 2, which then worked a little later. The box-drawing module, kept in memory after the first box, is now let go when a program or the deskTop needs its room.
 
 ### 0.779 (21 December)
 
@@ -51,7 +59,7 @@ Newest first. The Kernal's number is in brackets where it changed.
 ### 0.775 (20 December, Kernal 0.2.20)
 
 #### Added
-- **RIBF volumes can be read.** A hard drive volume in RIBF, TIGER's own file system, opens on the deskTop and in programs like any other: its folders, its files and their contents. The RIBF module is loaded only when a drive holds such a volume. Writing to an RIBF volume comes later; for now it answers "write protected".
+- **RIBF volumes can be read.** A hard drive volume in RIBF (renamed HyFS in 0.780), TIGER's own file system, opens on the deskTop and in programs like any other: its folders, its files and their contents. The RIBF module is loaded only when a drive holds such a volume. Writing to an RIBF volume comes later; for now it answers "write protected".
 
 ### 0.774 (20 December, Kernal 0.2.19)
 

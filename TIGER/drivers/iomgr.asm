@@ -164,9 +164,9 @@ dcc_l           ldu     ,y++
 ; Carry set, X = the error. Y and U kept.
 ;----------------------------------------------------------------------
 m_rd            pshs    y,u
-                ldu     bv_fs           ; (2026-12-20) the RIBF module first,
+                ldu     bv_fs           ; (2026-12-20) the HyFS module first,
                 beq     mrd_p           ;   if loaded: it reads through rrl_c
-                leay    rrl_c,pcr       ;   (drivers/ribfview.asm)
+                leay    rrl_c,pcr       ;   (drivers/hyfsview.asm)
                 jsr     ,u
                 puls    y,u,pc
 mrd_p           bsr     rrl_c
@@ -234,7 +234,7 @@ rr0_x           rts
 ;----------------------------------------------------------------------
 m_wr            clr     gde_ok          ; (0.573: a folder may change)
                 pshs    y,u
-                ldu     bv_fs           ; (2026-12-20) the RIBF module first
+                ldu     bv_fs           ; (2026-12-20) the HyFS module first
                 beq     mwr_p
                 leay    m_xcrwl,pcr
                 jsr     3,u

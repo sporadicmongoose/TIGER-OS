@@ -28,11 +28,11 @@ Left, in this order:
 1. Character devices.
 2. The sound manager with loadable drivers (the manager exists; the drivers still live in the library).
 3. The file-system layer (2026-12-14; design document, "Two file systems"): RBF kept standard (only a
-   rebuildable per-folder icon cache added); RIBF, TIGER's native file system (24+8 zones, VLIR-style typed
+   rebuildable per-folder icon cache added); HyFS, TIGER's native file system (24+8 zones, VLIR-style typed
    records, the Trash bit, file kinds, ext4-style permissions with Linux groups), after section 1 and before
-   accounts; Format's "Type" choice (RIBF, RBF, NitrOS-9, RS-DOS, DragonDOS once its layout is checked); a
+   accounts; Format's "Type" choice (HyFS, RBF, NitrOS-9, RS-DOS, DragonDOS once its layout is checked); a
    Defragment tool; then FAT12/16 with VFAT, FAT32, exFAT; ext2/ext4 and NTFS reading only, if at all. When
-   RIBF is done, publish its specification. Later, optional: a NitrOS-9 RIBF.mn file manager.
+   HyFS is done, publish its specification. Later, optional: a NitrOS-9 HyFS.mn file manager.
 4. The font loader (section 3 below).
 5. The memory manager.
 6. The Kernal laid out as OS-9's (2026-12-14; design document, "Kernal structure"): the I/O side (device

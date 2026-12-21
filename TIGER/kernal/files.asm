@@ -1351,7 +1351,8 @@ dte_1           lda     #$FF            ;   would call into freed pages)
                 sta     dt_h
                 andcc   #~CC_C
                 rts
-dte_no          lda     td_desc+MD_H    ; (2026-12-20) no deskTop: TigerDraw's
+dte_no                                  ; (2026-12-21: td_evict, md_load's too)
+td_evict        lda     td_desc+MD_H    ; (2026-12-20) no deskTop: TigerDraw's
                 cmpa    #WL_H           ;   pages, if it is in the pool (it is
                 bhs     dte_n2          ;   kept there until room is wanted;
                 ldx     #td_desc        ;   loaded again at the next box)

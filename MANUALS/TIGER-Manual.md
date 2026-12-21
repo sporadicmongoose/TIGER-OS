@@ -593,7 +593,7 @@ A volume is at most 65,536 sectors (16MB) until the file system's sector numbers
 
 ### File systems
 
-TIGER's disks use the standard RBF file system. RBF is never extended, so floppies, the boot volume and exchange with NitrOS-9 stay compatible. A native file system for hard drive and SD partitions, RIBF (Record-Indexed Block File), is planned: larger volumes, files up to 4GB made of records, names up to 255 bytes and file permissions. It is not built yet, and programs should not depend on it.
+TIGER's disks use the standard RBF file system. RBF is never extended, so floppies, the boot volume and exchange with NitrOS-9 stay compatible. A native file system for hard drive and SD partitions, HyFS (Hybrid File System), is planned: larger volumes, files up to 4GB made of records, names up to 255 bytes and file permissions. It is not built yet, and programs should not depend on it.
 
 ## Programs and modules
 

@@ -1,8 +1,8 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
-; rbtest.asm - "RIBF Test" (2026-12-20; test disks only): drive C (an RIBF
-; volume, docs/ribf.md) opened through the Kernal's own calls, as any
+; hytest.asm - "HyFS Test" (2026-12-20; test disks only): drive C (a HyFS
+; volume, docs/hyfs.md) opened through the Kernal's own calls, as any
 ; program would: its name, its top folder's files, the USER folder's, and
 ; the first bytes of a file read with ReadFile. Each on a line of the
 ; screen; then held.
@@ -24,7 +24,7 @@ mod_start       fdb     M_SYNC
                 fcb     0
                 fdb     app_start
                 fdb     256
-mod_name        fcs     "RIBF Test"
+mod_name        fcs     "HyFS Test"
 
 app_start       bsr     cls
                 lbra    at_go
@@ -72,7 +72,7 @@ at_ok           ldx     #r0             ; its name
                 lbcs    at_hold
                 lbsr    list
                 leax    s_big,pcr
-                ldd     #6360
+                ldd     #6160           ; (2026-12-21: the file is 6200 bytes now)
                 lbsr    readf
 at_hold         bra     at_hold
 
