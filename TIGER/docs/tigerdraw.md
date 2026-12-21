@@ -55,8 +55,14 @@ dot a row changes colour every row. A caller's flags above bit 4 are ignored.
 | 1 | TDS_GREY | a dimmed menu item (ITEM_DIM) | the item's row, the menu's width |
 | 2 | TDS_FOCUS | the focus (the button ENTER presses) | the control |
 
-A theme may hold up to 8 (TD_NS); 3-7 are free for the UI side's next parts
-(3: the title bar, the UI side's).
+| 3 | TDS_TITLE | the title bar | the bar, 11 rows |
+| 4 | TDS_BUTTON | a push button; flag 1: the default (filled black, its label white) | the button, 11 rows; the caller draws the label (TD_MEASURE sizes it) |
+| 5 | TDS_CHECK | flag 1: a check box, 2: a radio button; 4: checked, 8: chosen | the 9 x 9 control |
+| 6 | TDS_VSCROLL | a vertical scroll bar: arrow buttons 8 high at each end, the thumb from P0 rows below the bar's top to P1 rows above its bottom | the bar, 8 wide |
+
+A theme may hold up to 8 (TD_NS); 7 is free. TIGER's theme with all seven is 230 of its
+256 bytes; a horizontal scroll bar, slider, tab and resize grip need more room (a larger
+record or scripts in a file of their own).
 Script n is found through the theme's table at TH_SCR (16): one byte each,
 the script's offset in the record, 0 = none (the Kernal's own is used).
 Until Start-up loads the theme the Kernal's own scripts draw: square boxes,
@@ -122,8 +128,8 @@ as its label: `TD_MEASURE 0, 4, "Cancel", 0` then `TD_BOX 0, 0, TD_P0, $FF, ...`
 
 Planned and not built yet:
 - loops (a list's rows, a scroll bar's ticks);
-- more scripts (the UI side's): title bars, check marks, scroll bars and the
-  controls;
+- more scripts: the horizontal scroll bar, slider, tab and resize grip, once
+  there is room for them;
 - a faster TD_BOX: today each row is up to three HorizontalLine calls, and a
   shadow means a second pass under the box.
 

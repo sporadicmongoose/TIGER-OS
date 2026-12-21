@@ -19,6 +19,14 @@ NEWPATTERN, TD_RECTS, TD_FRAME, TD_GREY, TD_IF, TD_CALL = 5, 11, 12, 13, 14, 15
 TD_INVERT, TD_BITMAP, TD_BOX = 16, 17, 18                    # (0.714)
 PILL = 0xFF                                                 # radius: half the height
 TDS_BOX, TDS_GREY, TDS_FOCUS = 0, 1, 2
+TD_LINE, TD_PSET, TD_POLY, TD_CIRCLE, TD_TRI, TD_TEXT = 19, 20, 21, 22, 23, 24   # (2026-12-20)
+TD_P0, TD_P1 = 0x40, 0x41                                  # a coordinate: Pn from the edge
+TDS_TITLE, TDS_BUTTON, TDS_CHECK, TDS_VSCROLL = 3, 4, 5, 6
+
+
+def p(base, n):
+    """a coordinate: parameter Pn in from the left/top (L, T) or the right/bottom (R, B)"""
+    return (base << 7) | (TD_P0 + n)
 
 
 def rects(rs):
@@ -71,16 +79,60 @@ def title_script():
     (theme field TH_STRIPW)."""
     s = bytes([NEWPATTERN, 1]) + rects([(c(L, 0), c(T, 0), c(R, 0), c(B, 0))])
     s += bytes([TD_BOX, c(L, 3), c(T, 1), c(L, 11), c(T, 9), 2, 0, 0])        # close box
-    s += rects([(c(L, 5), c(T, 5), c(L, 9), c(T, 5))])                         # its dash
+    s += bytes([NEWPATTERN, 1]) + rects([(c(L, 5), c(T, 5), c(L, 9), c(T, 5))])  # its dash
     s += bytes([TD_INVERT, c(R, -28), c(T, 1), c(R, -5), c(T, 9)])            # stripes' ground
     s += bytes([TD_BITMAP, c(R, -28), c(T, 1), 3, 9]) + stripe_rows()
     return s + b"\0"
 
 
+def button_script(radius=3):
+    """(2026-12-21) script 4, a push button. Its box is the button (11 rows;
+    the caller sizes it, TD_MEASURE helps). Flag 1: the default button,
+    filled black (its label then drawn white). The label is the caller's."""
+    s = bytes([TD_BOX, c(L, 0), c(T, 0), c(R, 0), c(B, 0), radius, 0, 0xFF])
+    on = bytes([TD_BOX, c(L, 0), c(T, 0), c(R, 0), c(B, 0), radius, 1, 0xFF])
+    return s + bytes([TD_IF, 1, len(on)]) + on + b"\0"
+
+
+TICK = ["......#", ".....##", "#...##.", "##.##..", ".###...", "..#...."]
+
+
+def check_script():
+    """(2026-12-21) script 5, a check box or a radio button. Its box is the
+    9 x 9 control. Flags: 1 a check box (rounded square), 2 a radio button
+    (circle), 4 checked (a 2-dot tick), 8 chosen (a round 5-dot dot). A caller
+    sets 1 or 2, and 4 or 8 when on."""
+    sq = bytes([TD_BOX, c(L, 0), c(T, 0), c(R, 0), c(B, 0), 1, 0, 0xFF])
+    ci = bytes([TD_CIRCLE, c(L, 0), c(T, 0), 9, 0, 0xFF])
+    rows = bytes(int(r.replace(".", "0").replace("#", "1").ljust(8, "0"), 2) for r in TICK)
+    tk = bytes([TD_BITMAP, c(L, 1), c(T, 2), 1, len(TICK)]) + rows
+    dot = bytes([TD_BITMAP, c(L, 2), c(T, 2), 1, 5, 0x70, 0xF8, 0xF8, 0xF8, 0x70])
+    s = b""
+    for flag, part in ((1, sq), (2, ci), (4, tk), (8, dot)):
+        s += bytes([TD_IF, flag, len(part)]) + part
+    return s + b"\0"
+
+
+def vscroll_script():
+    """(2026-12-21) script 6, a vertical scroll bar. Its box is the bar, 8
+    wide. Arrow buttons 8 high at each end; the thumb from P0 rows below the
+    bar's top to P1 rows above its bottom (the caller works both out from
+    the list's length and place)."""
+    s = bytes([TD_BOX, c(L, 0), c(T, 0), c(R, 0), c(B, 0), 0, 0, 0xFF])
+    s += bytes([TD_LINE, c(L, 0), c(T, 7), c(R, 0), c(T, 7), 1])
+    s += bytes([TD_LINE, c(L, 0), c(B, -7), c(R, 0), c(B, -7), 1])
+    s += bytes([TD_TRI, c(L, 2), c(T, 2), 3, 0, 0xFF])
+    s += bytes([TD_TRI, c(L, 2), c(B, -5), 3, 1, 0xFF])
+    s += bytes([TD_BOX, c(L, 1), p(T, 0), c(R, -1), p(B, 1), 2, 1, 0xFF])
+    return s + b"\0"
+
+
 def scripts(focus_line=0xAA, grey=(0x55, 0xAA), radius=3):
     """TIGER's own scripts, as the theme carries them: box, grey, focus,
-    title bar (3: drawn once the UI Library calls it)"""
-    return [box_script(radius), grey_script(grey), focus_script(focus_line), title_script()]
+    title bar (3: drawn once the UI Library calls it), and the controls
+    (4 button, 5 check box / radio button, 6 vertical scroll bar)"""
+    return [box_script(radius), grey_script(grey), focus_script(focus_line), title_script(),
+            button_script(radius), check_script(), vscroll_script()]
 
 
 # the Kernal's own (0.713), for when no theme is loaded (before Start-up):

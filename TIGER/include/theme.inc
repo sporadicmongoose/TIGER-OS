@@ -57,6 +57,13 @@ TD_NS           equ     8               ; how many a theme may have
 TDS_BOX         equ     0               ; a box (RoundBox); flag 1: its shadow
 TDS_GREY        equ     1               ; a dimmed menu item (the box: the item)
 TDS_FOCUS       equ     2               ; the focus (the box: the control)
+TDS_TITLE       equ     3               ; (2026-12-12) a title bar (the box: the bar)
+TDS_BUTTON      equ     4               ; (2026-12-21) a push button; flag 1: the default
+TDS_CHECK       equ     5               ; a check box (flag 1) or radio button (2);
+                                        ;   4 checked, 8 chosen
+TDS_VSCROLL     equ     6               ; a vertical scroll bar: P0 the thumb's top
+                                        ;   below the bar's top, P1 its bottom above
+                                        ;   the bar's bottom
 ; (0.730) TigerDraw's flags: bits 0-4 the caller's, bits 5-7 the screen's
 ; (set by TigerDraw; exactly one): TD_IF can pick a picture for each
 TDF_CALLER      equ     $1F             ; the caller's bits
