@@ -377,54 +377,28 @@ uwp_1           lbsr    sb_thumb        ; (2026-12-22) the theme's scroll bar
 sb_draw         jsr     TigerDraw       ; (0.788: carry set, not drawn: no
                 bcc     sbp_x           ;   room for TigerDraw just now)
 ; sb_plain (2026-12-22): the bar drawn plainly when TigerDraw can't come:
-; white, framed, the arrows' rules SB_A+1 in from each end, the thumb
-; black. The box as TigerDraw's (r2L top, r2H bottom, r3 left, r4
-; right), r5L P0, r5H P1.
-sb_plain        ldd     <r3
-                std     sp_l,pcr
-                ldd     <r4
-                std     sp_r,pcr
-                ldd     <r2
-                std     sp_tb,pcr
-                ldd     <r5
-                std     sp_p,pcr
-                clra
+; white, framed, the thumb black (no arrows: kept small for 64K). The box
+; as TigerDraw's (r2L top, r2H bottom, r3 left, r4 right), r5L P0, r5H P1.
+sb_plain        clra
                 jsr     SetPattern
                 jsr     Rectangle
                 lda     #$FF
                 jsr     FrameRectangle
-                lda     sp_tb+1,pcr     ; (r2L: the top)
-                adda    #SB_A
-                bsr     sp_hl
-                lda     sp_tb,pcr       ; (r2H: the bottom)
-                suba    #SB_A
-                bsr     sp_hl
-                lda     sp_tb+1,pcr     ; the thumb
-                adda    sp_p+1,pcr      ;   (r5L: P0)
-                sta     <r2L
-                lda     sp_tb,pcr
-                suba    sp_p,pcr        ;   (r5H: P1)
-                sta     <r2H
-                ldd     sp_l,pcr
+                lda     <r2L            ; the thumb: P0 below the top to P1
+                adda    <r5L            ;   above the bottom, inside the frame
+                ldb     <r2H
+                subb    <r5H
+                exg     a,b             ; (r2H is the first byte: the
+                std     <r2             ;   bottom to r2H, the top to r2L)
+                ldd     <r3
                 addd    #1
                 std     <r3
-                ldd     sp_r,pcr
+                ldd     <r4
                 subd    #1
                 std     <r4
                 lda     #1
                 jsr     SetPattern
                 jmp     Rectangle
-sp_hl           sta     <r11L
-                ldd     sp_l,pcr
-                std     <r3
-                ldd     sp_r,pcr
-                std     <r4
-                lda     #$FF
-                jmp     HorizontalLine
-sp_l            fdb     0
-sp_r            fdb     0
-sp_tb           fdb     0               ; (r2: r2H then r2L, as the bytes lie)
-sp_p            fdb     0               ; (r5: r5H then r5L)
 sbp_x           rts
 ; D = the bar's line's x
 sb_x            ldd     uw_pgr,pcr
