@@ -17,6 +17,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import mkdsk                                            # noqa: E402
+import mkpub                                            # noqa: E402
 import mkmod                                            # noqa: E402
 import mkrbf                                            # noqa: E402
 import rbf                                              # noqa: E402
@@ -75,12 +76,25 @@ def main():
 
         # every header in one program, no name defined twice
         t = os.path.join(tmp, "all.asm")
+        inc = os.listdir(os.path.join(kit, "include"))
+        check("tigerpub.inc" in inc and not {"memmap.inc", "hw.inc"} & set(inc), "private headers in the kit")
+        check(os.path.exists(os.path.join(tmp, "README.TXT")), "no README.TXT at the top")
         extra = ("devtab", "fontlib", "soundlib", "sprites")
         open(t, "w").write('                include "tiger.inc"\n' + "".join(
             '                include "%s.inc"\n' % h for h in extra) + "                rts\n")
         run(os.environ.get("LWASM", "lwasm"), "--6809", "--raw", "-I", os.path.join(kit, "include"),
             "-o", os.path.join(tmp, "all.bin"), t)
         check(open(os.path.join(tmp, "all.bin"), "rb").read() == b"\x39", "the headers make code")
+
+        # tigerpub.inc against memmap.inc and hw.inc, as lwasm works them out
+        names = [n for _, g in mkpub.PUBLIC for n, _ in g]
+        for f, i in (("pub", ["tigerpub.inc"]), ("sys", ["hw.inc", "memmap.inc"])):
+            open(t, "w").write("".join('                include "%s"\n' % x for x in i)
+                               + "".join("                fdb     %s\n" % n for n in names))
+            run(os.environ.get("LWASM", "lwasm"), "--6809", "--raw", "-I", os.path.join(kit, "include"),
+                "-I", os.path.join(HERE, "..", "include"), "-o", os.path.join(tmp, f), t)
+        check(open(os.path.join(tmp, "pub"), "rb").read() == open(os.path.join(tmp, "sys"), "rb").read(),
+              "tigerpub.inc differs from the system's")
 
         src = os.path.join(tmp, "a disk.dsk")           # (a space in its name)
         shutil.copy(os.path.join(BUILD, "tigeros.dsk"), src)

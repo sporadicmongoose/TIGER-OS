@@ -55,6 +55,16 @@ They are CC0: copy from them freely.
 
 On a stock 64K machine a program and its data share a pool of about 21K with the libraries it uses.
 
+## What trips people up
+
+- **"Byte overflow" from lwasm** means a short branch cannot reach. Use the long form: `lbra`, `lbeq`, `lbsr`.
+- **A call may change U.** If you keep an address there, load it again after each call.
+- **Labels are shared by every file you include.** Give each file's labels a prefix of their own.
+- **A program that worked until it grew.** Aim to stay under about 10K, code and data together, if you use the Display Manager: TIGER loads it beside your program at your first `DM` call.
+- **Full-screen graphics may be refused.** `DM_FULL` returns carry set when the machine has no such mode or there is no room. Have something to fall back on.
+- **`ReadFile` adds no 0 after a text.** Clear the buffer first, or put the 0 there yourself.
+- **Keys:** LEFT is also backspace (8), and TAB is SHIFT+RIGHT (9). With CLEAR held, a key's code has $80 added.
+
 ## The headers
 
 `include "tiger.inc"` brings in all of the usual ones. These are added when you need them:
@@ -65,6 +75,8 @@ On a stock 64K machine a program and its data share a pool of about 21K with the
 | `fontlib.inc` | Fonts by size and name |
 | `sprites.inc` | Sprites |
 | `devtab.inc` | A device's descriptor (with `IO_DEVFIND`) |
+
+`tigerpub.inc`, which comes with `tiger.inc`, names the system memory a program may read: the screen's size, what the machine can do, the document to open. Anything not in it may move in the next version.
 
 The comments at the top of each header are its reference.
 

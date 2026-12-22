@@ -6,7 +6,7 @@
 Usage: mksdk.py BUILD OUT.zip
 
 The kit is sdk/ as it stands, the public headers (HEADERS, and the two the
-build makes: geosapi.inc and geosvars.inc), mkmod.py, a list of the calls
+build makes: geosapi.inc and geosvars.inc), tigerpub.inc (mkpub.py), mkmod.py, a list of the calls
 made from the jump tables (docs/calls.md) and the licences. It is built from
 the same files the system is, so it cannot fall behind them.
 """
@@ -15,9 +15,11 @@ import re
 import sys
 import zipfile
 
+import mkpub
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(HERE)
-HEADERS = ["geosregs", "geosconst", "memmap", "module", "displib", "uilib",
+HEADERS = ["geosregs", "geosconst", "module", "displib", "uilib",
            "iolib", "devtab", "fontlib", "soundlib", "sprites"]
 LICENCES = ["LGPL-2.1-or-later.txt", "GPL-2.0-or-later.txt", "CC0-1.0.txt", "CC-BY-SA-4.0.txt",
             "LicenseRef-TIGER-program-exception.txt",
@@ -67,14 +69,20 @@ def main():
         files["include/%s.inc" % h] = open(os.path.join(TOP, "include", h + ".inc"), "rb").read()
     for h in ("geosapi", "geosvars"):
         files["include/%s.inc" % h] = open(os.path.join(build, h + ".inc"), "rb").read()
+    files["include/tigerpub.inc"] = mkpub.text().encode()
     files["tools/mkmod.py"] = open(os.path.join(HERE, "mkmod.py"), "rb").read()
     files["docs/calls.md"] = calls(build).encode()
     files["VERSION"] = (version() + "\n").encode()
     for l in LICENCES:
         files["LICENSES/" + l] = open(os.path.join(TOP, "..", "LICENSES", l), "rb").read()
+    readme = ("TIGER SDK %s\r\n\r\nEverything needed to write programs for TIGER on a PC.\r\n"
+              "Unpack it anywhere, then read %s/README.md.\r\n\r\n"
+              "https://github.com/sporadicmongoose/TIGER-OS\r\n" % (version(), root))
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        files = {root + "/" + n.replace(os.sep, "/"): d for n, d in files.items()}
+        files["README.TXT"] = readme.encode()
         for n in sorted(files):
-            i = zipfile.ZipInfo(root + "/" + n.replace(os.sep, "/"), STAMP)
+            i = zipfile.ZipInfo(n, STAMP)
             i.compress_type = zipfile.ZIP_DEFLATED
             i.external_attr = 0o644 << 16
             z.writestr(i, files[n])
