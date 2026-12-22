@@ -5,6 +5,13 @@ the hardware, how to test them, and what is still open. The general design is in
 `TIGER-Design-Document.md`; memory and maps are in `memory-map.md`, `separate-maps.md` and
 `virtual-memory.md`.
 
+## Speed
+A Color Computer 3 always runs TIGER at 1.79 MHz or faster (start.asm sets the fast rate; only
+Speech drops it, for its own timing). Nothing in these drivers times itself by counting cycles:
+slices, samples and frames come from the GIME timer and the 60 Hz IRQ. So a faster processor
+(a 6309, an accelerated board) only adds headroom. The costs given below are at 1.79 MHz, the
+worst case.
+
 ## The rule
 One TIGER runs on every machine. The Kernal finds a GIME at start-up (`mmuKind` = 2), and the
 Color Computer 3's parts are modules loaded only there. They sit under the shared managers, and
@@ -71,7 +78,8 @@ How it works:
 - It plays three square voices on the DAC from the GIME timer's FIRQ, so songs play while
   programs run (`SN_BGPLAY`, `SNF_BGSONG`, `SN_STAT` bit 1, `DV_BG`).
 - **Rates:** 4986 samples a second, or 8860 while the library itself plays.
-- **Cost:** about 43% of the processor while anything sounds, and nothing when quiet.
+- **Cost:** about 43% of the processor at 1.79 MHz while anything sounds (less on a faster
+  processor), and nothing when quiet.
 - **The 60 Hz step:** every 60th the FIRQ also runs the Sound Library's step, in its own block
   through the window.
 - **Before its handler** (the protocol other modules read):
