@@ -41,8 +41,12 @@ DS_RM           equ     8               ; the RBF map's last sector (LSN)
 DS_T            equ     10              ; the sectors shown used: all but the
                                         ;   free ones, at the end
 DS_MP           equ     12              ; (2026-12-21) the HyFS map's first
-DS_SZ           equ     14              ;   sector
+                                        ;   sector
+DS_GR           equ     14              ; its groups (the group table follows)
+DS_SZ           equ     16
 NRANGE          equ     8               ; folders' blocks remembered
+RG_SZ           equ     7               ;   (drive + 1, first LSN, sectors,
+                                        ;   the folder's descriptor)
 ; RBF
 FD_ATT          equ     $00
 FD_OWN          equ     $01
@@ -69,22 +73,80 @@ rv_exports      fdb     rv_start
 rv_start        leax    rv_tab,pcr
                 stx     bv_fs
                 rts
-rv_tab          bra     rv_read         ; D = LSN, X = buffer, Y = the plain
-                bra     rv_write        ;   read (write): the I/O Manager's
+rv_tab          lbra    rv_read        ; D = LSN, X = buffer, Y = the plain
+                lbra    rv_write        ;   read (write): the I/O Manager's
+                lbra    rv_isw          ; (2026-12-21) File Tools': a drive
+                lbra    rv_setw         ;   to write to?; the writer
 
 ;----------------------------------------------------------------------
-; WriteLSN: a HyFS volume is read only (for now)
+; WriteLSN (2026-12-21): written through the view (docs/hyfs.md, "Writing
+; through the view"): each RBF sector the Kernal writes is turned back
+; into HyFS. 256-byte clusters only; volumes with larger ones, LSN 0 and
+; the header's copy are read only (WR_PR_ON).
+;   the RBF map           wm_map: into the HyFS map, the groups, the header
+;   a HyFS descriptor     wd_fd: its size, times and record 0's extents
+;   a folder's block      wd_dir: HyFS entries (an FD not yet one made one)
+;   anything else         as it is (data, or an FD not yet in a folder)
 ;----------------------------------------------------------------------
-rv_write        pshs    d,x,y
+rv_write        std     wv_lsn,pcr
+                stx     wv_buf,pcr
+                sty     wv_wr,pcr
                 lbsr    ds_cur
+                stu     rv_ds,pcr
                 tst     DS_ON,u
-                bne     rvw_ro
-                puls    d,x,y
+                bne     rvw_h
+                ldd     wv_lsn,pcr      ; not HyFS: as it is
+                ldx     wv_buf,pcr
                 jmp     ,y
-rvw_ro          puls    d,x,y
-                ldx     #WR_PR_ON
+rvw_h           ldx     hw_ptr,pcr      ; the writer: loaded by File Tools for
+                beq     rvw_ro          ;   its calls (rv_setw), or not at
+                lda     ,x              ;   all: it sorts the sector and
+                cmpa    #$FF            ;   writes it
+                beq     rvw_ro
+                lda     #1              ; (A = 1: a write; 0 the load alone)
+                leau    wv_ctx,pcr      ; (U = this module's part)
+                jmp     [4,x]
+rvw_ro          ldx     #WR_PR_ON
                 orcc    #1
+wv_x            rts
+
+;----------------------------------------------------------------------
+; rv_isw, rv_setw (2026-12-21): File Tools' calls (apps/filetools.asm):
+; rv_isw: Z set if the current drive is HyFS with 256-byte clusters (a
+; writer wanted); rv_setw: X = the writer's descriptor ("HyFS Write",
+; drivers/hyfswrite.asm, loaded by File Tools), 0 none. Registers kept.
+;----------------------------------------------------------------------
+rv_isw          pshs    d,x,u
+                lbsr    ds_cur
+                lda     DS_ON,u         ; (1: on)
+                deca
+                bne     rvi_x
+                tst     DS_SH,u
+rvi_x           puls    d,x,u,pc
+rv_setw         stx     hw_ptr,pcr
                 rts
+hw_ptr          fdb     0
+; nsegs: X = an RBF FD -> B = its segments (to the first empty one)
+nsegs           leay    FD_SEG,x
+                clrb
+ns_l            ldu     3,y
+                beq     ns_x
+                incb
+                leay    5,y
+                cmpb    #FD_NSEG
+                blo     ns_l
+ns_x            rts
+; rv_rngw (the writer's): X = a folder's RBF FD, D = its LSN: its
+; sectors remembered as its blocks
+rv_rngw         std     rv_lsn,pcr
+                stx     rv_buf,pcr
+                bsr     nsegs
+                stb     mf_ns,pcr
+                lbra    rng_fd
+; rv_inrw (the writer's): D = an LSN: carry clear if a folder's block,
+; U its entry (5,u its folder's FD)
+rv_inrw         std     rv_lsn,pcr
+                lbra    in_rng
 
 ;----------------------------------------------------------------------
 ; ReadLSN
@@ -184,6 +246,8 @@ rv_lsn0         lbsr    raw
                 std     DS_NC,u
                 ldd     $80+12,x        ; its map's first sector (low word)
                 std     DS_MP,u
+                ldd     $80+14,x        ; its groups
+                std     DS_GR,u
                 ldd     $80+8,x         ; its free clusters (low word)
                 std     DS_T,u          ;   x 2^S: free sectors
                 ldb     DS_SH,u
@@ -264,7 +328,7 @@ l0_m
 ;----------------------------------------------------------------------
 rv_map          ldu     rv_ds,pcr       ; (2026-12-21) S = 0: exactly
                 tst     DS_SH,u
-                lbeq    xm_map
+                beq    xm_map
                 ldd     rv_lsn,pcr
                 subd    #1
                 tfr     b,a             ; its first sector: (n - 1) x 2048
@@ -627,7 +691,7 @@ rf_l            tstb
                 inca
                 anda    #NRANGE-1
                 sta     rg_nx,pcr
-                ldb     #5
+                ldb     #RG_SZ
                 mul
                 leau    rg_tab,pcr
                 leau    d,u
@@ -639,12 +703,14 @@ rf_l            tstb
                 std     1,u
                 ldd     3,x
                 std     3,u
+                ldd     rv_lsn,pcr      ; (2026-12-21) its folder's descriptor
+                std     5,u
                 puls    b,x
                 leax    5,x
                 decb
                 bra     rf_l
 rf_x            rts
-; carry clear if rv_lsn is in one
+; carry clear if rv_lsn is in one (U: its entry; 5,u its folder's FD)
 in_rng          leau    rg_tab,pcr
                 ldb     #NRANGE
                 lda     curDrive
@@ -659,7 +725,7 @@ ir_l            cmpa    ,u
                 cmpd    3,u
                 blo     ir_y
 ir_n2           puls    a,b
-ir_n            leau    5,u
+ir_n            leau    RG_SZ,u
                 decb
                 bne     ir_l
                 orcc    #1
@@ -676,7 +742,7 @@ rng_clr         leau    rg_tab,pcr
 rc_l            cmpa    ,u
                 bne     rc_n
                 clr     ,u
-rc_n            leau    5,u
+rc_n            leau    RG_SZ,u
                 decb
                 bne     rc_l
                 rts
@@ -745,7 +811,21 @@ isdesc          ldd     ,x
 id_n            orcc    #1
                 rts
 ; X = a sector: carry clear if its CRC-16 (bytes 0-253) is bytes 254-255
-crc_ok          pshs    x
+crc_ok          bsr     crc_c
+                ldd     254,x
+                cmpd    cr_v,pcr
+                bne     cr_bad
+                andcc   #$FE
+                rts
+cr_bad          orcc    #1
+                rts
+; seal (2026-12-21): X = a sector: its CRC-16 into bytes 254-255 (X kept)
+seal            bsr     crc_c
+                ldd     cr_v,pcr
+                std     254,x
+                rts
+; crc_c: X = a sector -> cr_v = the CRC-16 of bytes 0-253 (X kept)
+crc_c           pshs    x
                 ldd     #$FFFF
                 std     cr_v,pcr
                 ldb     #254
@@ -767,14 +847,7 @@ cr_nx           decb
                 bne     cr_bit
                 dec     cr_n,pcr
                 bne     cr_byte
-                ldd     ,x
-                cmpd    cr_v,pcr
-                puls    x
-                bne     cr_bad
-                andcc   #$FE
-                rts
-cr_bad          orcc    #1
-                rts
+                puls    x,pc
 ; X = a sector -> rw1, X kept
 cp_w1           leau    rw1,pcr
 cp_go           pshs    x
@@ -839,10 +912,19 @@ cl_k            fcb     0
 cr_v            fdb     0
 cr_n            fcb     0
 rg_nx           fcb     0
-rg_tab          zmb     5*NRANGE
+rg_tab          zmb     RG_SZ*NRANGE
 dv_ent          zmb     DS_SZ*4
 rent            zmb     24
 rw1             zmb     256
+; (2026-12-21) the writer's context: hyfswrite.asm's C_* (this order)
+wv_ctx
+wv_lsn          fdb     0               ; C_LSN    the sector written
+wv_buf          fdb     0               ; C_BUF    its bytes (RBF's)
+wv_wr           fdb     0               ; C_WR     the plain write
+                fdb     rv_rd-wv_ctx    ; C_RD     (offsets from here:)
+                fdb     rv_ds-wv_ctx    ; C_DS
+                fdb     rv_rngw-wv_ctx  ; C_RNGW
+                fdb     rv_inrw-wv_ctx  ; C_INRW
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

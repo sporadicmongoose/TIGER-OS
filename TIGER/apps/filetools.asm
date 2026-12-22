@@ -33,18 +33,90 @@ ft_exports      fdb     ft_main
 ; ft_main: to the call's LBRA in ft_tab, every register as it came
 ; (2026-12-15) the routine called, not jumped to, with ft_busy counted
 ; round it, so the Kernal never lets File Tools go while it runs
-ft_main         pshs    d,x
-                leax    ft_tab,pcr
-                ldb     tkIx
+ft_main         inc     ft_busy
+                pshs    d,x
+                ldb     tkIx            ; (2026-12-21) the call's number kept:
+                pshs    b               ;   HyFS's writer, loaded first, may
+                lbsr    ft_hy0          ;   call File Tools on the way (the
+                puls    b               ;   search path), which sets tkIx
+                leax    ft_tab,pcr      ;   and ft_tgt anew
                 abx
                 stx     ft_tgt,pcr
-                inc     ft_busy
                 puls    d,x
                 jsr     [ft_tgt,pcr]
-                pshs    cc
-                dec     ft_busy
-                puls    cc,pc
+                pshs    cc,a
+                lda     ft_busy         ; (the outermost call: let go)
+                cmpa    #1
+                bne     ftm_2
+                lbsr    ft_hy1
+ftm_2           dec     ft_busy
+                puls    cc,a,pc
 ft_tgt          fdb     0
+
+;----------------------------------------------------------------------
+; (2026-12-21) a call on a HyFS drive of 256-byte clusters (the HyFS
+; module's rv_isw) that may write: the "HyFS Write" module loaded for it
+; (drivers/hyfswrite.asm), and given to the HyFS module (rv_setw); after
+; it, taken back and let go. Every register kept. Not for 3 (the search
+; path), 11 (FindFTypes), 14 (BldGDirEntry), 16 (SwapScan): they only read,
+; and the deskTop calls them as it starts, when memory is short.
+;----------------------------------------------------------------------
+ft_hy0          pshs    d,x,y,u
+                ldu     bv_fs
+                beq     fh0_x
+                jsr     6,u
+                bne     fh0_x
+                ldb     tkIx
+                cmpb    #3*3
+                beq     fh0_x
+                cmpb    #11*3
+                beq     fh0_x
+                cmpb    #14*3
+                beq     fh0_x
+                cmpb    #16*3
+                beq     fh0_x
+                leax    ft_hw,pcr
+                lda     ,x
+                cmpa    #$FF
+                bne     fh0_x           ; (loaded: an outer call's)
+                leay    s_hwmod,pcr     ; (its name: this module may be
+                sty     2,x             ;   anywhere)
+                lda     curDrive        ; (loading reads the system drive:
+                ldx     rbf_dir         ;   this drive and its folder kept)
+                pshs    a,x
+                clra                    ; loaded; its routine with A = 0
+                bsr     fh0_go
+                pshs    cc
+                lda     1,s
+                jsr     SetDevice
+                ldx     2,s
+                stx     rbf_dir
+                puls    cc
+                leas    3,s
+                bcs     fh0_x           ; (no room: writes refused)
+                leax    ft_hw,pcr
+                ldu     bv_fs
+                jsr     9,u
+fh0_x           puls    d,x,y,u,pc
+fh0_go          pshs    d,x,y,u
+                clrb
+                leax    ft_hw,pcr
+                jmp     md_go
+ft_hy1          pshs    d,x,y,u
+                leax    ft_hw,pcr
+                lda     ,x
+                cmpa    #$FF
+                beq     fh1_x
+                ldu     bv_fs
+                ldx     #0
+                jsr     9,u
+                leax    ft_hw,pcr
+                jsr     md_free
+fh1_x           puls    d,x,y,u,pc
+ft_hw           fcb     $FF,1           ; "HyFS Write": one routine
+                fdb     0
+                fdb     0
+s_hwmod         fcn     "HyFS Write"
 
 ft_tab          lbra    tk_mkdir        ; 0: MakeDir
                 lbra    tk_movef        ; 1: MoveFile

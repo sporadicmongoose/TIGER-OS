@@ -760,8 +760,10 @@ class Volume:
                         dd = self.rd_desc(da)
                         if dd[3] != kind:
                             probs.append("%s: the entry's kind differs" % sub)
-                        if kind != K_FOLDER and struct.unpack(">I", dd[0x2B:0x2F])[0] != size:
-                            probs.append("%s: the entry's size differs" % sub)
+                        # (2026-12-21) an entry's size may lag its descriptor's
+                        # (TIGER's view writes the descriptor; the entry is
+                        # brought up to date when its block is next written):
+                        # the descriptor counts, so it is not a fault
                     except HyFSError:
                         pass
                     visit(da, sub, a)

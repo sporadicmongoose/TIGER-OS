@@ -38,18 +38,30 @@ lst, raw = os.path.join(tmp, "hv.lst"), os.path.join(tmp, "hv.raw")
 subprocess.run(["lwasm", "--6809", "--pragma=forwardrefmax", "-I", "include", "-I", "build/coco2",
                 "-I", "drivers", "-DTARGET=2", "--format=raw", "--list=" + lst, "-o", raw,
                 "drivers/hyfsview.asm"], cwd=ROOT, check=True)
-SY = {}
-for line in open(lst, errors="replace"):
-    m = re.match(r"^([0-9A-F]{4}) [0-9A-F]*\s+\([^)]*\):\d+\s+(\w+)\s", line)
-    if m and m.group(2) not in SY:
-        SY[m.group(2)] = int(m.group(1), 16)
+def syms(path):
+    out = {}
+    for line in open(path, errors="replace"):
+        m = re.match(r"^([0-9A-F]{4}) [0-9A-F]*\s+\([^)]*\):\d+\s+(\w+)\s", line)
+        if m and m.group(2) not in out:
+            out[m.group(2)] = int(m.group(1), 16)
+    return out
+
+
+SY = syms(lst)
+# (2026-12-21) its writer, "HyFS Write" (drivers/hyfswrite.asm), as File
+# Tools' calls load it
+wlst, wraw = os.path.join(tmp, "hw.lst"), os.path.join(tmp, "hw.raw")
+subprocess.run(["lwasm", "--6809", "--pragma=forwardrefmax", "-I", "include", "-I", "build/coco2",
+                "-I", "drivers", "-DTARGET=2", "--format=raw", "--list=" + wlst, "-o", wraw,
+                "drivers/hyfswrite.asm"], cwd=ROOT, check=True)
+WS = syms(wlst)
 GV = {}
 for line in open(os.path.join(B, "geosvars.inc")):
     m = re.match(r"(\w+)\s+equ\s+\$([0-9A-Fa-f]+)", line)
     if m:
         GV[m.group(1)] = int(m.group(2), 16)
 
-BASE, BUF, STUB_R, STUB_W, RET = 0x5000, 0x2000, 0xF000, 0xF010, 0xDEAD
+BASE, WBASE, BUF, STUB_R, STUB_W, RET = 0x5000, 0x6800, 0x2000, 0xF000, 0xF010, 0xDEAD
 
 
 class Bus:
@@ -73,6 +85,20 @@ class View:
         self.bus.m[BASE:BASE + len(mod)] = mod
         self.bus.m[GV["curDrive"]] = 8          # drive A (anda #3: 0)
         self.writes = []
+        self.writer(True)
+
+    def writer(self, on):
+        """HyFS Write loaded (as md_go leaves it: its descriptor's handle
+        and routine set) or not"""
+        d, hp = 0x7F00, BASE + SY["hw_ptr"]   # (a descriptor in File Tools)
+        if on:
+            w = open(wraw, "rb").read()
+            self.bus.m[WBASE:WBASE + len(w)] = w
+            e = WBASE + WS["hw_main"]
+            self.bus.m[d], self.bus.m[d + 4], self.bus.m[d + 5] = 0x10, e >> 8, e & 255
+            self.bus.m[hp], self.bus.m[hp + 1] = d >> 8, d & 255
+        else:
+            self.bus.m[hp] = self.bus.m[hp + 1] = 0
 
     def _sec(self, lsn):
         return self.img[lsn * 256:(lsn + 1) * 256]
@@ -110,6 +136,11 @@ class View:
     def read(self, lsn):
         cpu = self.call(0, lsn)
         return cpu, bytes(self.bus.m[BUF:BUF + 256])
+
+    def write(self, lsn, data):
+        """WriteLSN through the module: carry clear -> True"""
+        cpu = self.call(3, lsn, bytes(data))
+        return not cpu.cc & 1, cpu.x
 
 
 def rbf_map_expected(v, sectors):
@@ -184,6 +215,217 @@ check("f07's FD.SIZ = 701", struct.unpack(">I", ffd[9:13])[0] == 701)
 st = ffd[0x10] << 16 | ffd[0x11] << 8 | ffd[0x12]
 _, data = hv.read(st)
 check("its data as it is", data == bytes([7]) * 256)
+
+
+# ---------------------------------------------------------------------
+# writing (2026-12-21): the sectors the Kernal and File Tools write, in
+# their order, through the module; then tools/hyfs.py checks the volume
+# ---------------------------------------------------------------------
+def runs(lsns):
+    out = []
+    for n in lsns:
+        if out and out[-1][0] + out[-1][1] == n:
+            out[-1] = (out[-1][0], out[-1][1] + 1)
+        else:
+            out.append((n, 1))
+    return out
+
+
+def segs_of(fd):
+    out = []
+    for k in range(48):
+        st = fd[0x10 + 5 * k] << 16 | fd[0x11 + 5 * k] << 8 | fd[0x12 + 5 * k]
+        n = fd[0x13 + 5 * k] << 8 | fd[0x14 + 5 * k]
+        if not n:
+            break
+        out.append((st, n))
+    return out
+
+
+class Kernal:
+    """the RBF side, as rbf.asm and apps/filetools.asm do it"""
+
+    def __init__(self, hv):
+        self.hv = hv
+        _, s0 = hv.read(0)
+        self.total = s0[1] << 8 | s0[2]
+
+    def setnextfree(self, start=4):
+        """the first free sector from start: its bit set, its map sector
+        written back (SetNextFree)"""
+        n = start
+        while n < self.total:
+            m = 1 + n // 2048
+            _, ms = self.hv.read(m)
+            ms = bytearray(ms)
+            i = (n % 2048) >> 3
+            bit = 0x80 >> (n & 7)
+            if not ms[i] & bit:
+                ms[i] |= bit
+                ok, x = self.hv.write(m, ms)
+                assert ok, "map write refused (%d)" % x
+                return n
+            n += 1
+        raise SystemExit("full")
+
+    def freeblock(self, n):
+        m = 1 + n // 2048
+        _, ms = self.hv.read(m)
+        ms = bytearray(ms)
+        ms[(n % 2048) >> 3] &= ~(0x80 >> (n & 7)) & 255
+        ok, x = self.hv.write(m, ms)
+        assert ok
+
+    def fd(self, att, size, segs, when=(126, 12, 21, 10, 30)):
+        f = bytearray(256)
+        f[0] = att
+        f[3:8] = bytes(when)
+        f[8] = 1
+        f[9:13] = struct.pack(">I", size)
+        f[13:16] = bytes(when[:3])
+        for k, (st, n) in enumerate(segs):
+            f[0x10 + 5 * k:0x15 + 5 * k] = bytes([st >> 16, st >> 8 & 255, st & 255, n >> 8, n & 255])
+        return f
+
+    def dir_lsns(self, fd_lsn):
+        _, fd = self.hv.read(fd_lsn)        # (as FindFile: remembered)
+        out = []
+        for st, n in segs_of(fd):
+            out += range(st, st + n)
+        return out
+
+    def add_entry(self, dir_fd, name, fd_lsn):
+        """GetFreeDirBlk then SetGDirEntry's write: a free slot in the
+        folder's sectors"""
+        for l in self.dir_lsns(dir_fd):
+            _, ds = self.hv.read(l)
+            ds = bytearray(ds)
+            for k in range(8):
+                if ds[k * 32] == 0:
+                    e = bytearray(32)
+                    e[0:len(name)] = name
+                    e[len(name) - 1] |= 0x80
+                    e[0x1D:0x20] = bytes([0, fd_lsn >> 8, fd_lsn & 255])
+                    ds[k * 32:k * 32 + 32] = e
+                    return self.hv.write(l, ds)
+        return False, None
+
+    def find(self, dir_fd, name):
+        for l in self.dir_lsns(dir_fd):
+            _, ds = self.hv.read(l)
+            for k in range(8):
+                if ds[k * 32] and rbf_name(ds[k * 32:k * 32 + 29]) == name:
+                    return l, k, ds[k * 32 + 0x1E] << 8 | ds[k * 32 + 0x1F]
+        return None
+
+    def remove_entry(self, dir_fd, name):
+        l, k, f = self.find(dir_fd, name)
+        _, ds = self.hv.read(l)
+        ds = bytearray(ds)
+        ds[k * 32:k * 32 + 32] = bytes(32)
+        assert self.hv.write(l, ds)[0]
+        return f
+
+
+print("writing: no writer loaded: refused")
+hv.writer(False)
+_, m1 = hv.read(1)
+ok, x = hv.write(1, m1)
+check("a map sector: WR_PR_ON ($26)", not ok and x == 0x26)
+hv.writer(True)
+
+print("writing: a record file made as File Tools makes one (tk_newrec)")
+k = Kernal(hv)
+user = v.c_lsn(v.walk("/USER"))
+pete = v.c_lsn(v.walk("/USER/Pete"))
+free0 = v.z_free
+want = [n for n in range(4, 9000) if n >= v.z_start and not v.used(n - v.z_start)][:5]
+blk = [k.setnextfree() for _ in range(5)]
+check("five sectors taken through the map, the first free ones (%s)" % blk,
+      blk == want)
+v2 = hyfs.Volume(img)
+check("the HyFS map and header follow (free %d -> %d)" % (free0, v2.z_free), v2.z_free == free0 - 5)
+geo = bytearray(256)
+geo[0:6] = b"GEO\x01\x01\x83"
+geo[5 + 3:5 + 3 + 16] = b"Letter".ljust(16, b"\xa0")
+geo[5 + 21] = 1
+geo[5 + 22] = 7
+hdr = bytearray(256)
+hdr[1] = 0xFF
+for n, sec in zip(blk[1:], (geo, hdr, bytes(256), bytes(256))):
+    check("data sector %d written as it is" % n, hv.write(n, sec)[0] and img[n * 256:n * 256 + 256] == sec)
+check("the FD written (not yet in a folder: as it is)",
+      hv.write(blk[0], k.fd(0x03, 1024, runs(blk[1:])))[0])
+ok, _ = k.add_entry(pete, b"Letter", blk[0])
+check("its entry written to Pete's block", ok)
+v2 = hyfs.Volume(img)
+probs = v2.check()
+check("the volume sound (%s)" % "; ".join(probs[:3]), probs == [])
+a = v2.walk("/USER/Pete/Letter")
+d = v2.rd_desc(a)
+check("Letter a HyFS descriptor: a file, in Pete", d[3] == 1 and v2.c_lsn(a) == blk[0]
+      and struct.unpack(">I", d[0x20:0x24])[0] == v2.walk("/USER/Pete"))
+check("its GEOS type (7) and structure (VLIR) from TIGER's block", d[0x24] == 7 and d[0x25] == 1)
+check("its bytes: TIGER's block, the header, the table", v2.get("/USER/Pete/Letter") == bytes(geo + hdr) + bytes(512))
+check("Pete counts 2 entries", struct.unpack(">I", v2.rd_desc(v2.walk("/USER/Pete"))[0x38:0x3C])[0] == 2)
+_, ffd = hv.read(blk[0])
+check("read back as an RBF FD: 1024 bytes, its segments", struct.unpack(">I", ffd[9:13])[0] == 1024
+      and segs_of(ffd) == runs(blk[1:]))
+
+print("writing: the file grows (WriteRecord: more sectors, the FD again)")
+more = [k.setnextfree(blk[-1]) for _ in range(3)]
+for n in more:
+    hv.write(n, bytes([0x5A]) * 256)
+ok, _ = hv.write(blk[0], k.fd(0x03, 1024 + 768, runs(blk[1:] + more)))
+check("the FD over the descriptor: taken", ok)
+v2 = hyfs.Volume(img)
+check("its size 1792, its data", v2.get("/USER/Pete/Letter")[1024:] == bytes([0x5A]) * 768)
+check("still sound", v2.check() == [])
+
+print("writing: a folder made (MakeDir)")
+fl = k.setnextfree()
+bl = k.setnextfree()
+dots = bytearray(256)
+dots[0:2] = b".\xae"
+dots[0x1F] = fl & 255
+dots[32:33] = b"\xae"
+hv.write(bl, dots)
+hv.write(fl, k.fd(0xBF, 64, [(bl, 1)]))
+check("its entry in USER", k.add_entry(user, b"Letters", fl)[0])
+v2 = hyfs.Volume(img)
+check("Letters a folder, empty", v2.rd_desc(v2.walk("/USER/Letters"))[3] == 2
+      and v2.entries(v2.walk("/USER/Letters")) == [])
+probs = v2.check()
+check("sound (%s)" % "; ".join(probs[:3]), probs == [])
+
+print("writing: a move (MoveFile), a rename (RenameFile), a delete")
+f = k.remove_entry(pete, b"Letter")
+check("moved into Letters", k.add_entry(fl, b"Letter", f)[0])
+v2 = hyfs.Volume(img)
+check("found there, its folder address Letters", struct.unpack(">I", v2.rd_desc(
+      v2.walk("/USER/Letters/Letter"))[0x20:0x24])[0] == v2.walk("/USER/Letters"))
+check("sound after the move", v2.check() == [])
+l, kk, f = k.find(fl, b"Letter")
+_, ds = hv.read(l)
+ds = bytearray(ds)
+ds[kk * 32:kk * 32 + 29] = bytes(29)
+ds[kk * 32:kk * 32 + 7] = b"Lette\xf2" + b"\0"
+ds[kk * 32 + 5] = ord("r") | 0x80
+ds[kk * 32 + 4] = ord("e")
+ds[kk * 32:kk * 32 + 6] = b"Notes\xa1"
+hv.write(l, ds)
+v2 = hyfs.Volume(img)
+check("renamed Notes!", v2.walk("/USER/Letters/Notes!") == f - v2.z_start)
+f = k.remove_entry(fl, b"Notes!")
+for st, n in segs_of(hv.read(f)[1]):
+    for q in range(st, st + n):
+        k.freeblock(q)
+k.freeblock(f)
+v2 = hyfs.Volume(img)
+check("deleted: its descriptor's mark cleared", bytes(img[f * 256:f * 256 + 2]) != b"RD")
+probs = v2.check()
+check("sound after the delete (%s)" % "; ".join(probs[:3]), probs == [])
+check("the clusters back but the folder's two", v2.z_free == free0 - 2)
 
 if FAIL:
     print("%d failed" % len(FAIL))

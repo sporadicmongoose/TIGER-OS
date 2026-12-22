@@ -92,8 +92,17 @@ works unchanged:
 - **A descriptor whose entry goes** is remembered; when the map then
   frees its sector, its "RD" mark is cleared, so a stale descriptor is
   never taken for a new file's.
-- **The order** stays as "Making a file, safely" asks: the Kernal writes
+- **The order** stays as "Making a file, safely" asks: File Tools writes
   the data, then the FD, then the folder's entry.
+- **Where it runs (0.782):** the "HyFS" module sorts nothing itself; the
+  "HyFS Write" module (`drivers/hyfswrite.asm`) does all of the above. File
+  Tools loads it for each of its calls that may write on such a drive
+  (not the search path, FindFTypes, BldGDirEntry or SwapScan) and lets it
+  go after the outermost call. A write with no writer loaded (a
+  program's own PutBlock, the Kernal's SaveFile or WriteFile outside File
+  Tools) answers WR_PR_ON. On a 64K machine the writer needs about 15
+  pages of the pool; with less free it is not loaded and the call's
+  writes answer WR_PR_ON.
 
 ## The volume header (LSN 0, and a copy in the last sector)
 
@@ -255,9 +264,11 @@ An entry:
 | +11 | 4 | its size (a folder's: 0) |
 | +15 | n | the name, UTF-8 |
 
-So a list of a folder reads no descriptor. The entry's kind, flags, type
-and size are kept the same as the descriptor's, which is the one that
-counts if they ever differ.
+So a list of a folder reads no descriptor. The entry's kind, flags and
+type are kept the same as the descriptor's, which is the one that counts
+if they ever differ. The entry's size may lag behind the descriptor's
+(2026-12-21: TIGER's view updates the descriptor as a file grows, the
+entry when its block is next written), so a check does not report it.
 
 **Names:** any bytes but 0 and `/`, up to 255; kept as written, matched
 without case for ASCII and Latin-1 (a-z as A-Z; $E0-$FE but $F7 as $C0-$DE).

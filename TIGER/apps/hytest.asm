@@ -14,6 +14,7 @@
                 include "geosapi.inc"
                 include "geosvars.inc"
                 include "memmap.inc"
+                include "aksyms.inc"    ; (2026-12-21) File Tools' gate
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -74,7 +75,151 @@ at_ok           ldx     #r0             ; its name
                 leax    s_big,pcr
                 ldd     #6160           ; (2026-12-21: the file is 6200 bytes now)
                 lbsr    readf
+                lbsr    wtest           ; (2026-12-21) then writing
 at_hold         bra     at_hold
+
+;----------------------------------------------------------------------
+; wtest (2026-12-21): writing through the Kernal's own calls, after a
+; key (the screen read first): a folder made in the top, a record file
+; made in it (as TigerPAINT makes one) and its record 0 written, the
+; folder listed and the record read back
+;----------------------------------------------------------------------
+wtest           jsr     GetNextChar     ; (a key, or 2 s)
+                ldd     #120
+                std     wt_t,pcr
+wt_k            jsr     GetNextChar
+                tsta
+                bne     wt_go
+                ldx     #1000
+wt_d            leax    -1,x
+                bne     wt_d
+                ldd     wt_t,pcr
+                subd    #1
+                std     wt_t,pcr
+                bne     wt_k
+wt_go           lbsr    cls
+                ldd     #0              ; the top
+                jsr     SetCurDir
+                leax    s_mk,pcr        ; MakeDir
+                stx     <r0
+                jsr     MakeDir
+                stx     w_er,pcr
+                leax    s_mkd,pcr
+                lbsr    res
+                leax    s_mk,pcr
+                lbsr    cdin
+                lbcs    wt_x
+                leax    s_pap,pcr       ; a record file (File Tools' 8)
+                stx     <r0
+                leax    w_hdr,pcr
+                stx     <r1
+                lda     #APPL_DATA
+                sta     <r2L
+                lbsr    w_ft
+                stx     w_er,pcr
+                leax    s_nr,pcr
+                lbsr    res
+                leax    s_pap,pcr
+                stx     <r0
+                jsr     OpenRecordFile
+                stx     w_er,pcr
+                leax    s_or,pcr
+                lbsr    res
+                bcs     wt_x
+                clra
+                jsr     PointRecord
+                leax    s_wdat,pcr      ; record 0: a line, 600 times over
+                stx     <r7
+                ldd     #s_wend-s_wdat
+                std     <r2
+                jsr     WriteRecord
+                stx     w_er,pcr
+                leax    s_wr,pcr
+                lbsr    res
+                jsr     CloseRecordFile
+                stx     w_er,pcr
+                leax    s_cl,pcr
+                lbsr    res
+                lbsr    list            ; the folder
+                leax    s_pap,pcr       ; record 0 read back
+                stx     <r0
+                jsr     OpenRecordFile
+                bcs     wt_x
+                clra
+                jsr     PointRecord
+                leax    buf,pcr
+                stx     <r7
+                ldd     #6250
+                std     <r2
+                jsr     ReadRecord
+                pshs    cc
+                jsr     CloseRecordFile
+                puls    cc
+                leax    s_rr,pcr
+                lbsr    res
+                bcs     wt_x
+                leax    buf,pcr
+                clr     30,x
+                lbsr    line
+wt_x            rts
+; X = a label: "label ok" or "label: error n" on a line (carry kept)
+res             pshs    cc,x
+                bcs     res_e
+                lbsr    line
+                puls    cc,x,pc
+res_e           lbsr    line
+                lda     w_er+1,pcr      ; "  error $nn"
+                lsra
+                lsra
+                lsra
+                lsra
+                bsr     hx
+                sta     s_err+9,pcr
+                lda     w_er+1,pcr
+                anda    #15
+                bsr     hx
+                sta     s_err+10,pcr
+                leax    s_err,pcr
+                lbsr    line
+                puls    cc,x,pc
+hx              adda    #'0
+                cmpa    #'9
+                bls     hx_x
+                adda    #7
+hx_x            rts
+w_er            fdb     0
+; File Tools' routine 8, as the Kernal's own entries call it
+w_ft            leas    -2,s
+                pshs    d,x,y,u
+                ldb     #8*3
+                jmp     ftg_ix
+w_hdr           fcb     $44,3,$83,APPL_DATA,1
+                fcb     $4D,16
+                fcc     "HyFS Test V1.0  "
+                fcb     0
+wt_t            fdb     0
+s_mk            fcn     "Made here"
+s_mkd           fcn     "MakeDir"
+s_pap           fcn     "Paper"
+s_nr            fcn     "a record file"
+s_or            fcn     "OpenRecordFile"
+s_wr            fcn     "WriteRecord"
+s_cl            fcn     "CloseRecordFile"
+s_rr            fcn     "ReadRecord"
+s_err           fcn     "  error $??"
+s_wdat          fcc     "Written on HyFS by TIGER. "
+                fcc     "Written on HyFS by TIGER. "
+                fcc     "Written on HyFS by TIGER. "
+                fcc     "Written on HyFS by TIGER. "
+                fcc     "Written on HyFS by TIGER. "
+                fcc     "Written on HyFS by TIGER. "
+                fcc     "Written on HyFS by TIGER. "
+                fcc     "Written on HyFS by TIGER. "
+                fcc     "Written on HyFS by TIGER. "
+                fcc     "Written on HyFS by TIGER. "
+                fcc     "Written on HyFS by TIGER. "
+                fcc     "Written on HyFS by TIGER. "
+s_wend          equ     *
 
 ; X = a folder's name: into it (a line saying so); carry set if not there
 cdin            stx     <r6
@@ -102,7 +247,7 @@ readf           std     rd_off,pcr
                 stb     <r1H
                 leax    buf,pcr
                 stx     <r7
-                ldd     #7000
+                ldd     #6250
                 std     <r2
                 jsr     ReadFile
                 bcs     rf_er
@@ -166,7 +311,7 @@ s_rerr          fcn     "ReadFile: error"
 s_fd            fcn     "found"
 ln_y            fcb     0
 nm              zmb     18
-buf             zmb     7050
+buf             zmb     6300
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *
