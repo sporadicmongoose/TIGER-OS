@@ -1,36 +1,40 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
-; snd_c3.asm - the Sound Library's driver for a CoCo 3's own sound (0.606;
-; 2026-11-12): the same three square
-; voices as snd_soft.asm, made in the background. The GIME's timer counts
-; its 3.58 MHz clock (INIT1's TINS set) and raises a FIRQ every 404 counts
-; (8860 a second, snd_soft.asm's rate, so its steps serve unchanged); the
-; FIRQ makes one sample (about 140 cycles of the 202 at 1.79 MHz). Interrupts stay on meanwhile, so the 60 a second
-; IRQ keeps the keyboard, the mouse and the clock going, and DV_RUN waits
-; on the VSYNC count, as for a sound chip, calling sm_tick.
-; While it runs: FIRQ's secondary vector ($010F) is the driver's; INIT0
-; has its FIRQ enable set; the GIME's FIRQ sources are the timer alone.
-; All put back after (TIGER runs task 0 with TINS clear; INIT0 GIME_INIT0).
+; snd_c3.asm - the Sound Library's driver for a Color Computer 3's own
+; sound (0.606; 2026-11-12; 2026-12-20 in the background): the same three
+; square voices as snd_soft.asm, made by "GIME Sound" (drivers/sound3.asm)
+; from the GIME timer's FIRQ while the program runs.
+;
+; The driver loads GIME Sound into pool pages when it opens (not there,
+; or no room: the device is not found, and the library takes the CoCo's
+; DAC in software instead) and lets it go when it closes. A note sounds as
+; soon as it is given and goes on until it is let go (SNF_BACKGND, as a
+; sound cartridge's); a song started by SN_BGPLAY plays by itself, a 60th
+; at a time from the FIRQ (c3_step), until it ends or SN_QUIET. SN_RUN and
+; SN_PLAY still wait, as before, at the old rate (8860 samples a second).
+; Speech (the Speech Library, its own loop) holds the background sound
+; while it speaks.
 ;----------------------------------------------------------------------
-GIME_INIT1      equ     $FF91           ; bit 5 TINS (the timer's clock)
-GIME_FIRQEN     equ     $FF93           ; FIRQ sources (bit 5 the timer); a
-                                        ;   read answers (clears) them
-GIME_TMRH       equ     $FF94           ; the timer (12 bits; the MSB's
-GIME_TMRL       equ     $FF95           ;   write starts it)
-C3_COUNT        equ     404             ; 3579545 / 404 = 8860 a second
+C3_MD_N         equ     3               ; GIME Sound's routines
+C3_H            equ     0               ; (kernal/modstub.asm's descriptor)
+C3_N            equ     1
+C3_NAME         equ     2
+C3_VEC          equ     4
 
 c3_drv          fcb     3
-                fcb     SNF_SOFT|SNF_SPEECH
+                fcb     SNF_SPEECH|SNF_BACKGND|SNF_BGSONG
                 lbra    c3_find
-                lbra    dac_open
-                lbra    soft_close
-                lbra    soft_note
-                lbra    soft_quiet
+                lbra    c3_open
+                lbra    c3_close
+                lbra    c3_note
+                lbra    c3_quiet
                 lbra    c3_run
-                lbra    dac_say         ; (the Speech Library slows the CoCo 3)
+                lbra    c3_say
                 lbra    soft_stat
                 lbra    soft_none
+                lbra    soft_none
+                lbra    c3_bg           ; DV_BG (SNF_BGSONG drivers)
 
 ; a CoCo 3 only
 c3_find         lda     mmuKind
@@ -39,75 +43,105 @@ c3_find         lda     mmuKind
                 orcc    #1
                 rts
 
-; the FIRQ: one sample (its state found through U, the steps snd_soft.asm's
-; soft_note keeps: the phases here)
-c3_firq         pshs    d,u
-                lda     GIME_FIRQEN     ; (answered)
-                leau    c3_v,pcr
-                ldd     ,u
-                addd    2,u
-                std     ,u
-                anda    #$80
-                lsra
-                sta     12,u
-                ldd     4,u
-                addd    6,u
-                std     4,u
-                anda    #$80
-                lsra
-                adda    12,u
-                sta     12,u
-                ldd     8,u
-                addd    10,u
-                std     8,u
-                anda    #$80
-                lsra
-                adda    12,u
-                sta     $FF20
-                puls    d,u
-                rti
-
-; c3_copy: the steps in (a silent voice's phase 0), between samples
-c3_copy         leax    sf_inc,pcr
-                leau    c3_v,pcr
-                ldb     #3
-c3c_l           ldy     ,x++
-                pshs    cc
-                orcc    #CC_F
-                sty     2,u
-                bne     c3c_n
-                sty     ,u
-c3c_n           puls    cc
-                leau    4,u
+; DV_OPEN: the DAC as the CoCo's own driver opens it; GIME Sound loaded
+; and told where the library's step is (its block: the window's now, if
+; the library runs in it). Carry set: GIME Sound could not be loaded.
+c3_open         lbsr    dac_open
+                leax    c3_ed,pcr
+                lda     C3_H,x
+                cmpa    #$FF
+                bne     c3o_i
+                lda     #C3_MD_N
+                sta     C3_N,x
+                leay    c3_name,pcr
+                sty     C3_NAME,x
+                ldy     #r0             ; (the caller's r0-r15 kept: the
+                ldb     #16             ;   read uses some)
+c3o_s           ldu     ,y++
+                pshs    u
                 decb
-                bne     c3c_l
+                bne     c3o_s
+                stx     mdl_d
+                jsr     md_load
+                ldy     #r0+32
+                ldb     #16
+c3o_r           puls    u
+                stu     ,--y
+                decb
+                bne     c3o_r
+                bcs     c3o_x
+c3o_i           clra                    ; the library's block, if it is in
+                leax    c3_step,pcr     ;   the window
+                cmpx    #WIN_ADDR
+                blo     c3o_b
+                cmpx    #WIN_ADDR+$2000
+                bhs     c3o_b
+                lda     win3
+c3o_b           jsr     [c3_ed+C3_VEC,pcr]
+                stx     c3_bp,pcr
+                andcc   #$FE
+c3o_x           rts
+
+; DV_CLOSE: quiet, GIME Sound let go, the CoCo's sound as it was
+c3_close        clr     sm_bg,pcr
+                bsr     c3_stop
+                leax    c3_ed,pcr
+                jsr     md_free
+                ldd     #0
+                std     c3_bp,pcr
+                lbra    soft_close
+c3_stop         lda     c3_ed+C3_H,pcr
+                cmpa    #$FF
+                beq     c3s_x
+                jsr     [c3_ed+C3_VEC+4,pcr]
+c3s_x           rts
+
+; DV_NOTE, DV_QUIET: as the CoCo's own, then the steps to GIME Sound
+c3_note         lbsr    soft_note
+                bra     c3_upd
+c3_quiet        lbsr    soft_quiet
+; c3_upd: the steps to GIME Sound (it starts, or stops with nothing to
+; sound); B's bit 1 while c3_run plays at the old rate
+c3_upd          pshs    d,x
+                lda     c3_ed+C3_H,pcr
+                cmpa    #$FF
+                beq     c3u_x
+                leax    sf_inc,pcr
+                ldb     sm_bg,pcr
+                orb     c3_fast,pcr
+                jsr     [c3_ed+C3_VEC+2,pcr]
+c3u_x           puls    d,x
+                andcc   #$FE
                 rts
 
-; DV_RUN
-c3_run          pshs    cc
-                orcc    #CC_I|CC_F
-                leau    c3_v,pcr        ; the phases 0
-                ldb     #13
-c3r_z           clr     ,u+
-                decb
-                bne     c3r_z
-                bsr     c3_copy
-                lbsr    snd_on          ; (0.617: heard only while it plays)
-                ldx     SV_FIRQ+1       ; the FIRQ's vector: the driver's
-                stx     c3_svec,pcr
-                leax    c3_firq,pcr
-                stx     SV_FIRQ+1
-                lda     #$20            ; the timer on the 3.58 MHz clock
-                sta     GIME_INIT1      ;   (task 0)
-                sta     GIME_FIRQEN     ; its FIRQ, the only one
-                lda     #GIME_INIT0|$10 ; FIRQs from the GIME
-                sta     MOOH_INIT0
-                ldd     #C3_COUNT
-                stb     GIME_TMRL
-                sta     GIME_TMRH
-                lda     GIME_FIRQEN
-                puls    cc              ; (as it was: IRQ on)
-                andcc   #~CC_F          ; FIRQ on
+; DV_BG (SN_BGPLAY, the song set up): played from here on by c3_step
+c3_bg           lda     #1
+                sta     sm_bg,pcr
+                bra     c3_upd
+
+; c3_step: GIME Sound's FIRQ, a 60th on (the library in the window, the
+; Kernal's direct page): the background song a 60th on, the steps back
+c3_step         tst     sm_bg,pcr
+                beq     c3_upd
+                lbsr    sp_tick
+                bcc     c3_upd
+                clr     sm_bg,pcr       ; (it has ended)
+                lbsr    sp_quiet
+                bra     c3_upd
+
+; DV_SAY: GIME Sound held while the Speech Library speaks
+c3_say          bsr     c3_stop
+                lbsr    dac_say
+                pshs    cc
+                bsr     c3_upd
+                puls    cc,pc
+
+; DV_RUN (SN_RUN, SN_PLAY): at the old rate, sm_tick each VSYNC (the
+; library busy: GIME Sound makes only the samples meanwhile)
+c3_run          lda     #2
+                sta     c3_fast,pcr
+                bsr     c3_upd
+                andcc   #~CC_F          ; (the samples)
                 ldd     k_ticks
                 std     hw_t,pcr
 c3r_l           ldd     k_ticks         ; each VSYNC: sm_tick
@@ -118,25 +152,16 @@ c3r_l           ldd     k_ticks         ; each VSYNC: sm_tick
                 std     hw_t,pcr
                 lbsr    sm_tick
                 bcs     c3r_x
-                bsr     c3_copy
+                bsr     c3_upd
                 bra     c3r_l
-c3r_x           pshs    cc              ; all as it was
-                orcc    #CC_F
-                clr     GIME_FIRQEN
-                ldd     #0
-                stb     GIME_TMRL
-                sta     GIME_TMRH
-                clr     GIME_INIT1
-                lda     #GIME_INIT0
-                sta     MOOH_INIT0
-                lda     GIME_FIRQEN
-                ldx     c3_svec,pcr
-                stx     SV_FIRQ+1
-                clr     $FF20
-                lbsr    snd_off
-                puls    cc
-                orcc    #CC_F           ; (TIGER keeps FIRQ masked)
-                rts
+c3r_x           pshs    cc
+                clr     c3_fast,pcr
+                bsr     c3_upd
+                puls    cc,pc
 
-c3_v            rmb     13              ; phase, step x 3; a sample's sum
-c3_svec         fdb     0
+c3_ed           fcb     $FF,C3_MD_N     ; GIME Sound's descriptor
+                fdb     0
+                zmb     2*C3_MD_N
+c3_name         fcn     "GIME Sound"
+c3_bp           fdb     0               ; its "library busy" byte (0: none)
+c3_fast         fcb     0               ; 2 while c3_run plays

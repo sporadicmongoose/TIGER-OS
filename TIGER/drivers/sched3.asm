@@ -43,6 +43,15 @@
 ;            B = the slice in lines (0: none); sched.asm has no function
 ;            6 (carry set), which tells a program it is cooperative only
 ;
+; (2026-12-20) Sharing the timer with GIME Sound (drivers/sound3.asm, the
+; Color Computer 3's background sound): if, when a pass starts, the FIRQ's
+; vector is GIME Sound's handler with its timer running ("SND3" in the 8
+; bytes before it), the timer is left to it and each slice is asked for in
+; samples instead (E_SLC, S3_SAMP of them); GIME Sound calls s3_slice when
+; they are used up. If GIME Sound takes the timer in the middle of a pass,
+; that pass's tasks are cooperative only, and nothing of the timer or the
+; vector is put back that is not this Scheduler's.
+;
 ; A task's entry: the shared part (TR_STATE, TR_LEVEL, TR_NAME, TR_CPU) at
 ; the same places as sched.asm's, so the Task Manager reads either.
 ;----------------------------------------------------------------------
@@ -63,6 +72,13 @@ GIME_TMR        equ     $20             ; the timer's bit in FIRQR
 GIME_FEN        equ     $10             ; INIT0's FIRQ enable
 
 S3_SLICE        equ     63              ; a slice: 63 lines, about 4 ms
+S3_SAMP         equ     20              ; the same in GIME Sound's samples (4986
+                                        ;   a second; 8860 while the library plays)
+E_CHN           equ     -10             ; GIME Sound: before its handler
+E_MAG           equ     -8
+E_SLV           equ     -4
+E_SLC           equ     -2
+E_ON            equ     -1
 S3_RETRY        equ     2               ; past its slice but not at a safe point:
                                         ;   looked at again every 2 lines, so a
                                         ;   task that spends its time in Kernal
@@ -260,7 +276,11 @@ sc_yield        pshs    x
 ; the FIRQ masked: back to the main loop's pass
 sc_sw           ldu     sc_cur,pcr
                 sts     TR_SP,u
-                ldd     <k_ticks        ; the ticks it ran
+                tst     s3_sh,pcr       ; (GIME Sound's: its count stopped, then
+                beq     sw_c            ;   its samples go on through the rest:
+                lbsr    s3_stop         ;   no gap in the sound for a switch)
+                andcc   #~CC_F
+sw_c                ldd     <k_ticks        ; the ticks it ran
                 subd    sc_t0,pcr
                 addd    TR_CPU,u
                 std     TR_CPU,u
@@ -277,10 +297,11 @@ sw_r            lda     ,x+
                 anda    #$3F
                 sta     TR_WIN,u
                 lda     sc_mwin,pcr
-                sta     WIN_TR
-                clr     GIME_TMRL       ; (the timer stopped until the next)
-                clr     GIME_TMRH
-sw_m            lds     sc_msp,pcr      ; the main loop's stack again
+                sta     win3            ; (win3 first: GIME Sound's FIRQ puts
+                sta     WIN_TR          ;   win3 back in the window)
+                lbsr    s3_stop         ; (the slice stopped until the next)
+sw_m            orcc    #CC_F
+                lds     sc_msp,pcr      ; the main loop's stack again
                 lda     #1              ; (its time is idle again: the
                 sta     ml_idle         ;   CPU samples)
                 puls    cc,a,b,dp,x,y,u,pc
@@ -326,7 +347,7 @@ s3_firq         sta     s3_ta,pcr       ; (A)
                 lda     GIME_FIRQR      ; which source (and answered)
                 bita    #GIME_TMR
                 beq     s3_other
-                ldu     sc_cur,pcr      ; a task running?
+s3_tmr          ldu     sc_cur,pcr      ; a task running?
                 beq     s3_rti
                 lda     TR_FLG,u
                 bita    #TF_PRE
@@ -341,10 +362,26 @@ s3_firq         sta     s3_ta,pcr       ; (A)
                 beq     s3_sw           ;   leaves it)
                 sta     TR_NPRE,u
 s3_sw           lbra    sc_sw
-s3_later        ldd     #S3_RETRY       ; in the Kernal or a library: look
-                stb     GIME_TMRL       ;   again shortly
+s3_later        tst     s3_sh,pcr       ; in the Kernal or a library: look
+                bne     s3_ls           ;   again shortly
+                ldd     #S3_RETRY
+                stb     GIME_TMRL
                 sta     GIME_TMRH
 s3_rti          rti
+s3_ls           ldx     s3_ex,pcr       ; (GIME Sound's: the next sample)
+                lda     #1
+                sta     E_SLC,x
+                rti
+; s3_slice: from GIME Sound, its slice's samples used up (the stack as the
+; GIME's FIRQ leaves it: CC, PC)
+s3_slice        sta     s3_ta,pcr
+                lda     ,s+
+                ora     #CC_E
+                pshs    u,y,x,dp,b
+                ldb     s3_ta,pcr
+                pshs    b
+                pshs    a
+                bra     s3_tmr
 s3_other        jmp     [s3_ovec,pcr]   ; another FIRQ (a cartridge's): to the
                                         ;   handler there was (its RTI puts
                                         ;   back the whole frame)
@@ -423,23 +460,42 @@ si_r            lda     ,x+
                 bne     si_r
                 tst     s3_on,pcr
                 beq     si_go
-                lda     TR_WIN,u        ; its window
+                lda     TR_WIN,u        ; its window (win3 first)
+                sta     win3
                 sta     WIN_TR
-                ldd     #S3_SLICE       ; its slice starts
+                tst     s3_sh,pcr       ; its slice starts
+                bne     si_sh
+                ldd     #S3_SLICE
                 stb     GIME_TMRL
                 sta     GIME_TMRH
                 lda     GIME_FIRQR      ; (none left over)
+                bra     si_go
+si_sh           lbsr    s3_live         ; (GIME Sound's samples, if it still
+                bcs     si_go           ;   runs)
+                lda     #S3_SAMP
+                sta     E_SLC,x
 si_go           lds     TR_SP,u         ; (its frame's CC has the FIRQ on)
                 puls    cc,a,b,dp,x,y,u,pc
 
 ; s3_arm: the timer's FIRQ ours for the pass (the FIRQ stays masked here;
-; only a task's own CC unmasks it). s3_off: everything as it was.
+; only a task's own CC unmasks it), or GIME Sound's slices if it has the
+; timer. s3_off: everything as it was.
 s3_arm          tst     s3_on,pcr
                 beq     s3a_x
                 lda     WIN_TR          ; the main loop's window
                 anda    #$3F
                 sta     sc_mwin,pcr
-                ldx     SV_FIRQ+1       ; the vector: ours (the one there was
+                clr     s3_sh,pcr
+                ldx     SV_FIRQ+1       ; GIME Sound's, running?
+                stx     s3_ex,pcr
+                lbsr    s3_live
+                bcs     s3a_n
+                inc     s3_sh,pcr       ; yes: its samples count the slices
+                leay    s3_slice,pcr
+                sty     E_SLV,x
+                clr     E_SLC,x
+                rts
+s3a_n           ldx     SV_FIRQ+1       ; the vector: ours (the one there was
                 stx     s3_ovec,pcr     ;   kept, for other sources)
                 leax    s3_firq,pcr
                 stx     SV_FIRQ+1
@@ -453,6 +509,19 @@ s3_arm          tst     s3_on,pcr
 s3a_x           rts
 s3_off          tst     s3_on,pcr
                 beq     s3o_x
+                tst     s3_sh,pcr
+                beq     s3o_n
+                lbsr    s3_live         ; GIME Sound's: no slice, no call
+                bcs     s3o_w
+                clr     E_SLC,x
+                ldd     #0
+                std     E_SLV,x
+                bra     s3o_w
+s3o_n           ldx     SV_FIRQ+1       ; still ours?
+                leay    s3_firq,pcr
+                pshs    y
+                cmpx    ,s++
+                bne     s3o_g
                 clr     GIME_TMRL
                 clr     GIME_TMRH
                 clr     GIME_FIRQR
@@ -461,10 +530,51 @@ s3_off          tst     s3_on,pcr
                 lda     GIME_FIRQR
                 ldx     s3_ovec,pcr
                 stx     SV_FIRQ+1
-                lda     sc_mwin,pcr
+                bra     s3o_w
+s3o_g           stx     s3_ex,pcr       ; (GIME Sound took it during the pass:
+                lbsr    s3_live         ;   the timer is its own now; what it
+                bcs     s3o_w           ;   passes other FIRQs to was this
+                ldd     E_CHN,x         ;   pass's handler: the one before it)
+                pshs    y
+                cmpd    ,s++
+                bne     s3o_w
+                ldd     s3_ovec,pcr
+                std     E_CHN,x
+s3o_w           lda     sc_mwin,pcr
                 sta     WIN_TR
 s3o_x           rts
+; s3_stop: the slice stopped (the timer, or GIME Sound's count)
+s3_stop         tst     s3_sh,pcr
+                bne     s3s_s
+                clr     GIME_TMRL
+                clr     GIME_TMRH
+                rts
+s3s_s           pshs    a,x
+                lbsr    s3_live
+                bcs     s3s_x
+                clr     E_SLC,x
+s3s_x           puls    a,x,pc
+; s3_live: X = s3_ex: carry clear if it is GIME Sound's handler, its
+; timer running
+s3_live         ldx     s3_ex,pcr
+                pshs    d
+                ldd     E_MAG,x
+                cmpd    #$534E          ; "SN"
+                bne     s3l_n
+                ldd     E_MAG+2,x
+                cmpd    #$4433          ; "D3"
+                bne     s3l_n
+                tst     E_ON,x
+                beq     s3l_n
+                puls    d
+                andcc   #~CC_C
+                rts
+s3l_n           puls    d
+                orcc    #CC_C
+                rts
 
+s3_sh           fcb     0               ; 1: GIME Sound has the timer this pass
+s3_ex           fdb     0               ;   its handler
 s3_on           fcb     0               ; 1: a Color Computer 3, the timer used
 s3_ta           fcb     0
 s3_ovec         fdb     0               ; the FIRQ's handler before the pass

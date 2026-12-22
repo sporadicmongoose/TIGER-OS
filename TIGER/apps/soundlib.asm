@@ -51,6 +51,9 @@ DV_STAT         equ     23              ; A: bit 0 speaking
 DV_REG          equ     26              ; A = register, B = value
 DV_VOICE        equ     29              ; (0.679) A = voice, B = VS_, X = value
                                         ;   (SNF_SYNTH drivers only)
+DV_BG           equ     32              ; (2026-12-20) the song set up: played
+                                        ;   in the background from now
+                                        ;   (SNF_BGSONG drivers only)
 
 MOUSE_BIT       equ     %00100000       ; pressFlag: the button changed
 
@@ -89,8 +92,25 @@ mod_start       fdb     M_SYNC
 mod_name        fcs     "Sound Library"
 sn_exports      fdb     sn_main
 
-; sn_main: to the call's LBRA in sn_tab, every register as it came
-sn_main         leas    -2,s
+; sn_main: to the call's LBRA in sn_tab, every register as it came.
+; (2026-12-20) With GIME Sound loaded (a Color Computer 3, apps/snd_c3.asm)
+; the library is marked busy meanwhile (its FIRQ leaves the library alone
+; then), and the caller gets the FIRQ on (the background sound's samples).
+sn_main         pshs    x
+                ldx     c3_bp,pcr
+                beq     snm_0
+                inc     ,x
+snm_0           puls    x
+                bsr     snm_go
+                pshs    cc,a,x
+                ldx     c3_bp,pcr
+                beq     snm_1
+                clr     ,x
+                lda     ,s
+                anda    #~CC_F
+                sta     ,s
+snm_1           puls    cc,a,x,pc
+snm_go          leas    -2,s
                 pshs    d,x
                 leax    sn_tab,pcr
                 ldb     tkIx
@@ -111,6 +131,7 @@ sn_tab          lbra    sm_open         ; 0  SN_OPEN
                 lbra    sm_prep         ; 30 SN_PREP (0.619)
                 lbra    sm_voice        ; 33 SN_VOICE (0.679)
                 lbra    sm_amb          ; 36 SN_AMBIENT (0.701)
+                lbra    sm_bgplay       ; 39 SN_BGPLAY (2026-12-20)
 
 ; the drivers, numbered as Settings > Sound names them (sndCfg)
 drvtab          fdb     ssc_drv-drvtab  ; 1 the Speech/Sound Cartridge
@@ -229,13 +250,19 @@ smn_ok          jmp     DV_NOTE,u
 
 sm_quiet        lbsr    sm_need
                 bcs     sm_none
+                clr     sm_bg,pcr       ; (a background song stops too)
                 jmp     DV_QUIET,u
 smq_x           andcc   #$FE
                 rts
 
 sm_stat         lbsr    sm_need
                 bcs     sm_none
-                jmp     DV_STAT,u
+                jsr     DV_STAT,u
+                tst     sm_bg,pcr       ; (bit 1: a background song plays)
+                beq     sms_x
+                ora     #2
+sms_x           andcc   #$FE
+                rts
 
 ; SN_VOICE (0.679): A = voice, B = the setting, X = its value (a device
 ; with SNF_SYNTH: the CoCo's own sound, the Orchestra-90)
@@ -283,12 +310,21 @@ sm_song         lbsr    sg_parse
                 andcc   #$FE
                 rts
 
-; SN_PLAY: X = song, D = length, Y = the tempo (64ths of the song's)
-sm_play         sty     sm_fac,pcr
+; SN_BGPLAY (2026-12-20): as SN_PLAY, but it returns at once and the song
+; plays in the background (SNF_BGSONG devices; else carry set, X =
+; DEV_NOT_FOUND) until it ends or SN_QUIET; SN_STAT's bit 1 meanwhile. The
+; song stays where it is: its memory is the program's to keep till then.
+sm_bgplay       sty     sm_fac,pcr
                 lbsr    sg_parse
                 lbcs    sm_none
                 lbsr    sm_need
                 lbcs    sm_none
+                lda     DV_FLAGS,u
+                bita    #SNF_BGSONG
+                lbeq    sm_none
+                clr     sm_bg,pcr
+                jsr     DV_QUIET,u
+                lbsr    sm_drv
                 lda     DV_VOICES,u
                 sta     sm_nv,pcr
                 lbsr    sp_plan
@@ -296,7 +332,23 @@ sm_play         sty     sm_fac,pcr
                 lda     #1
                 sta     sm_mode,pcr
                 lbsr    sm_drv
-                bsr     sm_go
+                jmp     DV_BG,u
+
+; SN_PLAY: X = song, D = length, Y = the tempo (64ths of the song's)
+sm_play         sty     sm_fac,pcr
+                lbsr    sg_parse
+                lbcs    sm_none
+                lbsr    sm_need
+                lbcs    sm_none
+                clr     sm_bg,pcr       ; (a background song gives way)
+                lda     DV_VOICES,u
+                sta     sm_nv,pcr
+                lbsr    sp_plan
+                lbsr    sp_start
+                lda     #1
+                sta     sm_mode,pcr
+                lbsr    sm_drv
+                lbsr    sm_go
                 pshs    cc
                 lbsr    sm_drv
                 jsr     DV_QUIET,u
@@ -1173,6 +1225,7 @@ sm_arm          fcb     0               ; all keys were up (a press counts)
 sm_why          fcb     0               ; 1: a press stopped it
 sm_cnt          fdb     0               ; SN_RUN's 60ths left
 sm_fac          fdb     64              ; SN_PLAY's tempo, 64ths
+sm_bg           fcb     0               ; (2026-12-20) a background song plays
 sg_beg          fdb     0               ; the song
 sg_lim          fdb     0
 s_end           fdb     0
