@@ -105,10 +105,23 @@ win3            equ     $84A0           ; $84A0        (0.600) what the window (
                                         ;   shows between uses: the CoCo's own RAM, or a
                                         ;   window library's block while it runs (kernal/
                                         ;   fontx.asm); every use of the window puts it back
+;----------------------------------------------------------------------
+; (2026-12-22) Platform capabilities, platCaps (below; set by
+; plat_init in kernal/util.asm). Ask for the capability, not the machine.
+; (2026-12-22: moved here from hw.inc, so programs can test them)
+;----------------------------------------------------------------------
+PC_MMU          equ     $01             ; an MMU maps 8K blocks into the CPU's 64K
+PC_TWO_TASKS    equ     $02             ; two maps, switched by one register
+PC_CONST_RAM    equ     $04             ; $E000-$FEFF is the same RAM in every map
+PC_GIME_VIDEO   equ     $08             ; the GIME's video modes
+PC_PALETTE      equ     $10             ; programmable palette registers
+PC_FAST_CLOCK   equ     $20             ; the 1.79 MHz clock is safe (set)
+PC_CPU_6309     equ     $40             ; (not set yet) a 6309
+PC_RAM_BANKS    equ     $80             ; RAM past the 64K for virtual memory
 platID          equ     $848A           ; $848A        (2026-12-22) the machine, set at start-up (plat_init):
                                         ;   0 Color Computer 2 as it is, 1 with a MOOH cartridge, 2 a
                                         ;   Color Computer 3; bit 7: a Dragon (-DDRAGON)
-platCaps        equ     $848C           ; $848C        (2026-12-22) what the machine can do (PC_* in hw.inc):
+platCaps        equ     $848C           ; $848C        (2026-12-22) what the machine can do (PC_* above):
                                         ;   code asks for a capability, never for the machine
 isGEOS          equ     $848B           ; $848B        GEOS format flag ($FF = GEOS)
 numDrives       equ     $848D           ; $848D        GEOS: drives on the system (1-4)

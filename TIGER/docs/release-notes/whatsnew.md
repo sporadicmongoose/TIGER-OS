@@ -25,6 +25,14 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.799 (22 December)
+
+#### Added
+- **The TIGER SDK,** for writing TIGER programs on a PC: the headers, a module builder, a tool that puts a program on a TIGER floppy or hard drive image, three examples to start from and a guide. It comes with each release as `tiger-0NNN-sdk.zip`. Programs made with it can have any licence.
+
+#### Changed
+- **Programs can test what the machine can do** (an MMU, the GIME's modes, a palette and more) with the names in memmap.inc, without the hardware header.
+
 ### 0.798 (22 December) [Kernal 0.2.28]
 
 #### Fixed

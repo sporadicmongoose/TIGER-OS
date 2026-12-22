@@ -81,8 +81,10 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/tigerhdlaunch180.dsk $(BUILD)/tiger
 		$(BUILD)/ttgovhdlaunch.dsk LNCHVHD.DSK "156K launch disk: the board's virtual hard disk, TIGERHD.VHD" \
 		$(BUILD)/ttgohd.vhd TIGERHD.VHD "15MB hard drive image for the board's virtual hard disk" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
+	# (2026-12-22) the SDK, from the same tree: headers, tools, examples
+	$(PYTHON) tools/mksdk.py $(BUILD) $(REL)-sdk.zip
 	mkdir -p ../releases/0.$(VER)
-	cp $(REL)-hdd.zip $(REL)-720k.zip $(REL)-360k.zip $(REL)-ttgo.zip ../releases/0.$(VER)/
+	cp $(REL)-hdd.zip $(REL)-720k.zip $(REL)-360k.zip $(REL)-ttgo.zip $(REL)-sdk.zip ../releases/0.$(VER)/
 	# (2026-12-15) each release folder's WHATSNEW.md, made from
 	# docs/release-notes/whatsnew.md (its entry for this version written first)
 	$(PYTHON) tools/relnotes.py

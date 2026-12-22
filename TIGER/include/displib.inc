@@ -38,9 +38,9 @@
 ;              mode, B = the lines: 0 192, 1 200, 2 225) -> X = its record
 ;              (DMR_*, no addresses). Carry set: not on this machine (X =
 ;              the error). (+$80 in B, two screens to flip: not yet.)
-;              For now on a stock Color Computer 2 only (a MOOH or a Color
-;              Computer 3: carry set, X = INV_PARAM, until the Display
-;              manager has a module of its own outside the paging window).
+;              (2026-12-22: on a stock Color Computer 2, a MOOH and a Color
+;              Computer 3 since 0.798, the Display Manager module at the
+;              pool's top.)
 ;   DM_GUI     back to the GUI.
 ;   DM_PALETTE A = 0-15, B = an RGB code (R1 G1 B1 R0 G0 B0); A = $FF, X =
 ;              16 codes: a GIME mode's colours. Carry set: no palette.

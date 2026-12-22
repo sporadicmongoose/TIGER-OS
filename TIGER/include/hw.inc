@@ -201,16 +201,6 @@ WIN_SEG         equ     1
 WIN_ADDR        equ     WIN_SEG*$2000
 WIN_TR          equ     MOOH_TR0+WIN_SEG
 
-;----------------------------------------------------------------------
-; (2026-12-22) Platform capabilities, platCaps (memmap.inc; set by
-; plat_init in kernal/util.asm). Ask for the capability, not the machine.
-;----------------------------------------------------------------------
-PC_MMU          equ     $01             ; an MMU maps 8K blocks into the CPU's 64K
-PC_TWO_TASKS    equ     $02             ; two maps, switched by one register
-PC_CONST_RAM    equ     $04             ; $E000-$FEFF is the same RAM in every map
-PC_GIME_VIDEO   equ     $08             ; the GIME's video modes
-PC_PALETTE      equ     $10             ; programmable palette registers
-PC_FAST_CLOCK   equ     $20             ; the 1.79 MHz clock is safe (set)
-PC_CPU_6309     equ     $40             ; (not set yet) a 6309
-PC_RAM_BANKS    equ     $80             ; RAM past the 64K for virtual memory
+; (2026-12-22) The platform capabilities (PC_*) are in memmap.inc, beside
+; platCaps: programs may test them, and programs never include this file.
 PLAT_DRAGON     equ     $80             ; platID bit 7
