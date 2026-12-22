@@ -8,7 +8,9 @@ SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exceptio
 header's mark changed from "RIBF" to "HyFS" with the name.)
 
 HyFS (Hybrid File System) is TIGER's native file system for hard
-drive and SD partitions. Its aims and choices are in
+drive and SD partitions (and DriveWire volumes). It is never used on
+floppies (2026-12-22): floppies stay RBF, and RS-DOS or DragonDOS for
+exchanging disks. Its aims and choices are in
 `TIGER-Design-Document.md`, "Two file systems"; this is the layout, byte
 by byte, so any program can read and write it. `tools/hyfs.py` is the
 reference implementation (format, folders, files, records, a check), and
