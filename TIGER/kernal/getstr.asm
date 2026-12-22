@@ -30,6 +30,8 @@ hi_init         ldx     #sl_tab
 hii_lp          clr     ,x+
                 cmpx    #sl_tab+SL_MAX*4
                 blo     hii_lp
+                clr     sl_any
+                clr     sl_any+1
                 clr     pr_en
                 clr     pr_vis
                 lda     #8
@@ -135,6 +137,7 @@ ksl_put         pshs    cc
                 ldd     <r0
                 std     ,u
                 stx     2,u
+                stx     sl_any          ; (2026-12-22) a sleeper to look for
                 puls    cc
                 rts                     ; to the caller's caller
 
@@ -151,20 +154,28 @@ slt_nx          leau    4,u
                 blo     slt_lp
                 rts
 
-; from MainLoop: wake those whose time is up
-sl_run          ldu     #sl_tab
+; from MainLoop: wake those whose time is up. (2026-12-22) With no one
+; asleep the table is not walked: the walk was about a quarter of an idle
+; MainLoop's time. sl_any is set by Sleep, and here by each one still asleep.
+sl_run          ldx     sl_any
+                beq     slr_x
+                ldx     #0
+                stx     sl_any
+                ldu     #sl_tab
 slr_lp          ldx     2,u
                 beq     slr_nx
                 ldd     ,u
-                bne     slr_nx
-                std     2,u             ; (D = 0) slot free again
+                beq     slr_due
+                stx     sl_any          ; still asleep
+                bra     slr_nx
+slr_due         std     2,u             ; (D = 0) slot free again
                 pshs    u
                 jsr     ,x
                 puls    u
 slr_nx          leau    4,u
                 cmpu    #sl_tab+SL_MAX*4
                 blo     slr_lp
-                rts
+slr_x           rts
 
 ; state
 pr_en           fcb     0
@@ -172,5 +183,6 @@ pr_vis          fcb     0
 pr_h            fcb     8
 pr_next         fdb     0
 sl_tab          zmb     SL_MAX*4
+sl_any          fdb     0               ; not 0: someone may be asleep
 gs_x            fdb     0               ; where the text cursor is (GetString
 gs_y            fcb     0               ;   sets it; the Toolkit since 0.522)
