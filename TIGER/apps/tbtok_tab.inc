@@ -1,5 +1,3 @@
-; SPDX-FileCopyrightText: 2026 The TIGER contributors
-; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; tbtok_tab.inc - made by tools/mktbtok.py: do not edit
 ;
 T_PRINT           equ     $80
@@ -89,7 +87,8 @@ T_TAB             equ     $D3
 T_SPC             equ     $D4
 T_TIMER           equ     $D5
 T_INKEYS          equ     $D6
-T_LAST          equ     $D6
+T_REPEAT          equ     $D7
+T_LAST          equ     $D7
 ; the keywords in token order, each one's last character + $80
 tk_kw
                 fcb     $50,$52,$49,$4E,$D4   ; PRINT
@@ -179,6 +178,7 @@ tk_kw
                 fcb     $53,$50,$C3   ; SPC
                 fcb     $54,$49,$4D,$45,$D2   ; TIMER
                 fcb     $49,$4E,$4B,$45,$59,$A4   ; INKEY$
+                fcb     $52,$45,$50,$45,$41,$D4   ; REPEAT
                 fcb     0
 ; a bit for each token from $80: 1 for a function or a value
 tk_fn

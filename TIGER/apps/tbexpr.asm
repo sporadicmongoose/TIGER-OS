@@ -29,7 +29,9 @@ RT_ESP          equ     72              ; the stack to go back to on an error
 RT_VT           equ     74              ; the value's kind: 0 number, $80 string
 RT_VS           equ     75              ; a string value's descriptor
 RT_RND          equ     77              ; RND's state (4 bytes, never all 0)
-RT_ESIZE        equ     81
+RT_HKEY         equ     81              ; INKEY$'s hook: A = a key, 0 none
+RT_HTIM         equ     83              ; TIMER's: FA = seconds (hooks keep Y, U)
+RT_ESIZE        equ     85
 
 FE_TYPE         equ     9               ; a number where a string must be, or
 FE_CPLX         equ     10              ;   the reverse; too many strings at once
@@ -544,7 +546,18 @@ etf_x           ldx     RT_TMPLO,u
                 rts
 
 ; a variable, or an array's element
-ev_var          ldd     1,y
+ev_var          bsr     ev_ref
+                tsta
+                beq     evv_n
+                lbmi    ev_sv
+                clr     RT_VT,u         ; an integer
+                ldd     ,x
+                lbra    fp_fint
+evv_n           clr     RT_VT,u
+                lbra    fp_lda
+; the name at Y (its TK_VAR), subscripts and all: X = the value's place, A =
+; its type (0 a number, $40 an integer, $80 a string), Y past it
+ev_ref          ldd     1,y
                 leay    3,y
                 pshs    d               ; its token: the type bits, its number
                 lda     ,y
@@ -563,15 +576,7 @@ ev_var          ldd     1,y
                 tfr     d,x
 evv_get         puls    a               ; X the value's place, A the type
                 anda    #$C0
-                beq     evv_n
-                cmpa    #$40
-                beq     evv_i
-                lbra    ev_sv
-evv_n           clr     RT_VT,u
-                lbra    fp_lda
-evv_i           clr     RT_VT,u
-                ldd     ,x
-                lbra    fp_fint
+                rts
 evv_ar          leay    1,y             ; the subscripts onto the stack
                 clrb
                 pshs    b               ; 0 how many, then each, the last
@@ -648,6 +653,12 @@ ev_ill          lda     #FE_ILL
 ev_fn           leay    1,y             ; A = the function's token
                 cmpa    #T_RND
                 lbeq    efn_rnd
+                cmpa    #T_INKEYS
+                lbeq    efn_key
+                cmpa    #T_TIMER
+                lbeq    efn_tim
+                cmpa    #T_STRINGS
+                lbeq    efn_sgs
                 pshs    a
                 lda     #'('
                 lbsr    ev_want
@@ -1006,6 +1017,46 @@ efr_2           lbsr    fp_str
                 lbsr    ev_mkstr
                 andcc   #$FE
                 rts
+
+efn_tim         clr     RT_VT,u         ; TIMER
+                jmp     [RT_HTIM,u]
+efn_key         jsr     [RT_HKEY,u]     ; INKEY$: one character or none
+                tfr     a,b
+                tsta
+                beq     efn_rep
+                lda     #1
+; a string of A characters B
+efn_rep         pshs    b
+                tfr     a,b
+                lbra    efc_mk
+efn_sgs         lda     #'('            ; STRING$(n, code or string)
+                lbsr    ev_want
+                clrb
+                lbsr    ev_e
+                lbsr    ev_num
+                lbsr    ev_cint
+                tsta
+                lbne    ev_ill
+                pshs    b
+                lda     #','
+                lbsr    ev_want
+                clrb
+                lbsr    ev_e
+                tst     RT_VT,u
+                bmi     efg_s
+                lbsr    ev_cint
+                tsta
+                lbne    ev_ill
+                bra     efg_m
+efg_s           ldx     RT_VS,u
+                ldb     ,x
+                lbeq    ev_ill
+                ldb     [1,x]
+                lbsr    ev_drop
+efg_m           puls    a
+                bsr     efn_rep
+                lda     #')'
+                lbra    ev_want
 
 ; X = text, B = its length: a new temporary string of it, the value
 ev_mkstr        pshs    b,x,y           ; 0 length, 1 the text, 3 y

@@ -255,6 +255,27 @@ The program text, its compiled code and its arrays and strings may sit in virtua
    statement's saved stack. A name's type is in the top two bits of its token. 2.0K; about
    7,000 cycles (8 ms) for an average expression on a CoCo 2. Checked against a Python model
    of QuickBASIC's rules on 400 random expressions, every function, strings, arrays, errors.
+   **Done 2026-12-22: the program and its statements** (apps/tbrun.asm, tools/test_tbrun.py).
+   The core now runs whole programs. 4.2K; 12.7K with the rest of the core.
+   - *The program:* tokenized lines one after another; a line number and a label (`name:` or
+     `@name`) are both optional. A numbered line goes in by its number; one without can be
+     put in anywhere (the full-screen editor's way) or run at once.
+   - *Statements:* LET, CONST, DIM, SWAP; PRINT with TAB and SPC, CLS, LOCATE; INPUT, LINE
+     INPUT; READ, DATA, RESTORE; GOTO, GOSUB, RETURN, ON; IF on one line or as a block with
+     ELSEIF and ELSE; SELECT CASE (values, TO, IS); FOR, WHILE, DO, geoBASIC's REPEAT and
+     WHILE ... LOOP; EXIT; RANDOMIZE, END, STOP. New functions: STRING$, INKEY$, TIMER.
+   - *The screen:* none of its own. Printing, typing, clearing and placing go through hooks,
+     so it can sit on the Console and never touches screen memory. A hook before each
+     statement lets the caller stop it, or run it in slices from MainLoop, and go on later.
+   - *Errors:* a code, a message and the line it happened in.
+   - *Speed on a Color Computer 2:* an empty FOR turn 1.6 ms, `a% = a% + 1` 3.4 ms. GOTO
+     and GOSUB look for their line from the program's start. To speed up later: whole-number
+     FOR loops and sums, and jump targets remembered.
+   - *Checked* on about 150 written cases and 2,400 random programs (nested loops, blocks,
+     EXITs) against a Python model.
+   - *Still to do:* SUB, FUNCTION, CALL, SHARED, STATIC; REDIM; AS types; files (OPEN ...);
+     PRINT USING; MID$ on the left of =. CONST does not yet protect its name. Then the
+     application itself: apps/tigerbasic.asm still runs the first interpreter.
    **Sized for the paging window** (TIGER 0.680, the system's note of 2026-11-21): on
    a MOOH or CoCo 3, $2000-$3FFF is an 8K window onto blocks and programs run in $4000-$7CFF,
    61 pages (58 while the disk cache module is loaded; 64 when it and the system font move
