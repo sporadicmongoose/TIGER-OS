@@ -87,7 +87,17 @@ list, the VDG modes 0-4 (RG2, CG3, RG3, CG6, RG6), VidGUI and VidPhase, about 4 
 "GIME Video" (drivers/video3.asm): Video loads it when a GIME screen is asked for (a GIME mode, or mode 4 on a
 Color Computer 3) and lets it go when the GUI comes back (VidGUI, or a VidFull that could not show the mode). While
 it is loaded, Video's VidPalette and Dv* exports go to it; otherwise they return carry set. One descriptor and the
-same export numbers for the Display manager either way. Both files are on every disk but the 156K test disk,
+same export numbers for the Display manager either way. (2026-12-20) GIME Video also packs and puts back parts of the screen (DvSave,
+DvRestore: run-length rows in the screen's own bytes, in base memory or a VM handle) and draws from a VM
+handle (DvBlit, A + $80).
+
+**The Color Computer 3's sound in the background (2026-12-20):** "GIME Sound" (drivers/sound3.asm), loaded by
+the Sound Library's Color Computer 3 driver (apps/snd_c3.asm) when the device opens, makes the three voices from
+the GIME timer's FIRQ (4986 samples a second; 8860 while SN_RUN or SN_PLAY waits). Notes sound as soon as they
+are given, and SN_BGPLAY plays a song while the program runs; a 60th's step of the song runs from the FIRQ, the
+Sound Library's block put in the window as win3 and put back. With nothing sounding the timer stops. The Color
+Computer 3's Scheduler (drivers/sched3.asm) shares the timer: while GIME Sound has it, the slices are counted in
+its samples, and a task switch keeps the samples going. Both files are on every disk but the 156K test disk,
 which has Video alone. A Color Computer 2 or MOOH never loads GIME Video.
 
 **The DvDirty hook (2026-12-20, Kernal 0.2.21).** For a driver that shows the GUI's 1-bit screen another way (the

@@ -32,7 +32,8 @@
 ; The Dv* calls (exports 8-16; a GIME screen only, carry set otherwise):
 ;   DvInfo    X = the record.
 ;   DvBlit    r0 = the source, r1 = its bytes a row, r2 = width, r3 =
-;             height, r4 = x, r5 = y (dots). A = the format: 0 the mode's
+;             height, r4 = x, r5 = y (dots). A + $80: the source is in the
+;             VM handle X, r0 its place there. A = the format: 0 the mode's
 ;             own packing (mode 4: 1 bit, translated); 1 one bit a dot, B's
 ;             high nibble the colour of set dots, its low nibble of clear
 ;             ones; 2 one bit a dot by artifact pairs (4-colour modes only).
@@ -46,7 +47,13 @@
 ;   DvFlip    two screens: the one drawn on is shown from the next frame,
 ;             and drawing goes to the other.
 ;   DvPalette as VidPalette (6).
-;   DvDirty, DvSave, DvRestore: not yet (carry set).
+;   DvSave    r2-r5 as DvBlit (x to a whole screen byte): that part of the
+;             screen packed into X, a buffer of Y bytes (A + $80: the VM
+;             handle X, Y the room in it). D = its size; carry set if it
+;             did not fit (X = INSUFF_SPACE, D the size it needs).
+;   DvRestore r2-r5 the same rectangle, X the packed data (A + $80: in the
+;             VM handle X): put back. drivers/video3.asm has the packing.
+;   DvDirty: not yet (carry set).
 ;
 ; The palette: the driver owns it and never reads it back. A program's
 ; colours are RGB codes (R1 G1 B1 R0 G0 B0), whatever the monitor (on a
@@ -75,7 +82,7 @@ MD_H            equ     0               ; its pages ($FF: not loaded)
 MD_N            equ     1               ; routines
 MD_NAME         equ     2
 MD_VEC          equ     4
-G_N             equ     9               ; GIME Video's routines
+G_N             equ     11              ; GIME Video's routines
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -90,7 +97,7 @@ mod_name        fcs     "Video"
 v_exports       fdb     v_settings,v_apply,v_modes,v_full,v_gui,v_phase
                 fdb     v_palette,v_none
                 fdb     d_info,d_blit,d_fill,d_scroll,d_flip,v_palette
-                fdb     v_none,v_none,v_none
+                fdb     v_none,d_save,d_rest
                                         ; 6 VidPalette; 7 (VidMap: no longer a
                                         ;   call); 8 DvInfo, 9 DvBlit, 10 DvFill,
                                         ;   11 DvScroll, 12 DvFlip, 13 DvPalette,
@@ -113,6 +120,10 @@ d_scroll        bsr     v_gq
                 jmp     [v_gd+MD_VEC+2*7,pcr]
 d_flip          bsr     v_gq
                 jmp     [v_gd+MD_VEC+2*8,pcr]
+d_save          bsr     v_gq
+                jmp     [v_gd+MD_VEC+2*9,pcr]
+d_rest          bsr     v_gq
+                jmp     [v_gd+MD_VEC+2*10,pcr]
 ; v_gq: back if GIME Video is loaded (every register kept); else the
 ; call is refused (carry set, X = INV_PARAM)
 v_gq            pshs    a
@@ -524,4 +535,5 @@ v_phase         anda    #1
 
 v_rec           zmb     V3_SIZE         ; the mode on
 v_bin           fcb     0               ; VidFull's B
+                fcb     0,0,0           ; (the CRC: tools/mkmod.py)
 mod_end         equ     *

@@ -14,7 +14,12 @@ lines of 63.5 us). Checks:
   its module (the Kernal's, a library's);
 - a task spawned with +$80 is never stopped;
 - the FIRQ's vector, INIT0 and the timer are as they were after a pass;
-- Caps; and on a machine without the GIME (mmuKind 0), no timer at all."""
+- Caps; and on a machine without the GIME (mmuKind 0), no timer at all;
+- (2026-12-20) with GIME Sound (drivers/sound3.asm) playing: the timer and
+  the vector left to it, the slices counted in its samples, tasks stopped
+  in their own code as before, no sample late by more than a fraction of
+  its period while tasks are switched, and GIME Sound still playing after
+  the pass."""
 import os
 import re
 import sys
@@ -62,6 +67,8 @@ class Bus:
         self.m[WIN_TR] = 0x39
         self.init0, self.fen_src, self.pending = 0xCC, 0, 0
         self.tmr, self.count, self.lines_left = 0, 0, 0
+        self.tins = False
+        self.dac = []
         self.timer_writes = 0
         self.fired = 0
         self.preempt_pcs = []
@@ -80,6 +87,10 @@ class Bus:
         v &= 0xFF
         if a == 0xFF90:
             self.init0 = v
+        elif a == 0xFF91:
+            self.tins = bool(v & 0x20)
+        elif a == 0xFF20:
+            self.dac.append(self.cpu.cycles)
         elif a == 0xFF93:
             self.fen_src = v
         elif a == 0xFF95:
@@ -87,9 +98,12 @@ class Bus:
             self.timer_writes += 1
         elif a == 0xFF94:
             self.tmr = (self.tmr & 0xFF) | ((v & 0xF) << 8)
-            self.count = self.tmr * CYC_LINE        # the MSB's write starts it
+            self.count = self.period()              # the MSB's write starts it
             self.timer_writes += 1
         self.m[a] = v
+
+    def period(self):
+        return (self.tmr + 1) / 2 if self.tins else self.tmr * CYC_LINE
 
     def w16(self, a):
         return (self.m[a] << 8) | self.m[a + 1]
@@ -99,18 +113,18 @@ class Bus:
             return
         self.count -= cycles
         if self.count <= 0:
-            self.count += self.tmr * CYC_LINE
+            self.count += self.period()
             if self.fen_src & 0x20:
                 self.pending = 0x20
                 self.fired += 1
         self.cpu.firq_line = bool(self.pending and self.init0 & 0x10)
 
-    def call(self, pc, a=0, b=0, x=0, y=0, steps=400000):
+    def call(self, pc, a=0, b=0, x=0, y=0, steps=400000, cc=0x50):
         c = self.cpu
         c.dp, c.s = 0, STACK_TOP - 2
         self.m[c.s], self.m[c.s + 1] = DONE >> 8, DONE & 0xFF
         c.a, c.b, c.x, c.y, c.pc = a, b, x, y, pc
-        c.cc = 0x50                             # (interrupts masked, as TIGER runs)
+        c.cc = cc                               # (interrupts masked, as TIGER runs)
         for _ in range(steps):
             if c.pc == DONE:
                 return c
@@ -121,8 +135,8 @@ class Bus:
             self.tick(c.cycles - before)
         raise RuntimeError("did not return from $%04X" % pc)
 
-    def pass_(self):
-        return self.call(self.w16(syms["sc_lpv"]))
+    def pass_(self, cc=0x50):
+        return self.call(self.w16(syms["sc_lpv"]), cc=cc)
 
 
 def asm(bus, at, code):
@@ -215,6 +229,63 @@ def coco3():
           bus.m[tab + c.b * size + 14] == 0, bus.m[tab + c.b * size + 14])
 
 
+SND_BASE, STEP_RTS = 0x6000, 0x0121
+
+
+def with_sound():
+    print(" a Color Computer 3 with GIME Sound playing:")
+    bus = Bus(2)
+    load(bus)
+    bus.m[STEP_RTS] = 0x39                      # (the library's step: nothing)
+    g = open(os.path.join(BUILD, "sound3.mod"), "rb").read()
+    bus.m[SND_BASE:SND_BASE + len(g)] = g
+    gexp = (g[9] << 8) | g[10]
+    ev = [SND_BASE + ((g[gexp + 2 * i] << 8) | g[gexp + 2 * i + 1]) for i in range(3)]
+    c = bus.call(ev[0], a=0, x=STEP_RTS)        # e_init
+    bus.m[c.x] = 0                              # (the library not busy)
+    bus.m[0x0200:0x0206] = bytes([0x0B, 0x00, 0x00, 0x00, 0x00, 0x00])
+    bus.call(ev[1], x=0x0200, b=0)              # e_steps: one voice
+    vec = bus.w16(SV_FIRQ + 1)
+    check("GIME Sound has the timer (4986 a second) and the vector",
+          bus.tins and bus.tmr == 717 and bus.init0 & 0x10 and vec != 0x0120, (bus.tmr, hex(vec)))
+    S = syms["Sched"]
+    hi, lo = S >> 8, S & 0xFF
+    asm(bus, 0x3000, [0x87, 0xCD, 0x01, 0x00])
+    asm(bus, 0x3010, [0x30, 0x01, 0xBF, 0x31, 0x04, 0x20, 0xF9])        # A: X+1 forever
+    asm(bus, 0x3030, [0x7C, 0x31, 0x02, 0x86, 0x01, 0xBD, hi, lo, 0x20, 0xF6])   # B: yields
+    asm(bus, 0x3050, [0x10, 0x8E, 0x00, 0x00, 0x31, 0x21, 0x10, 0xBF, 0x31, 0x0C, 0x20, 0xF8])
+    asm(bus, 0x30C0, b"A\0B\0C\0")
+    for e, nm in ((0x3010, 0x30C0), (0x3030, 0x30C2), (0x3050, 0x30C4)):
+        bus.call(S, a=0, b=2, x=e, y=nm)
+    bus.dac.clear()
+    bus.fired = 0
+    bus.pass_(cc=0x10)                          # (the main loop's FIRQ on: the
+                                                #   Sound Library gives it so)
+    check("pass 1: A stopped (by GIME Sound's count), B and C ran",
+          bus.w16(0x3104) > 0 and bus.m[0x3102] == 1 and bus.preempt_pcs,
+          (bus.w16(0x3104), bus.m[0x3102], len(bus.preempt_pcs)))
+    check("stopped only in a task's own code",
+          all(0x3000 <= p < 0x3100 for p in bus.preempt_pcs), ["%04X" % p for p in bus.preempt_pcs])
+    gaps = [b - a for a, b in zip(bus.dac, bus.dac[1:])]
+    check("%d samples, none late by much (the longest gap %d of 359 cycles)"
+          % (len(bus.dac), max(gaps) if gaps else 0),
+          len(gaps) > 20 and max(gaps) < 359 * 1.6, gaps[:8])
+    check("slices of about 20 samples each (%d samples, %d stops)" % (len(bus.dac), len(bus.preempt_pcs)),
+          bus.preempt_pcs and 10 <= len(bus.dac) / (len(bus.preempt_pcs) + 1) <= 40)
+    check("after the pass: GIME Sound still has the timer and the vector, still playing",
+          bus.w16(SV_FIRQ + 1) == vec and bus.tmr == 717 and bus.tins and bus.init0 & 0x10,
+          (hex(bus.w16(SV_FIRQ + 1)), bus.tmr, bus.tins, hex(bus.init0)))
+    check("  and no slice asked of it", bus.m[vec - 2] == 0 and bus.w16(vec - 4) == 0)
+    a1 = bus.w16(0x3104)
+    bus.pass_()
+    check("pass 2: A went on where it was", bus.w16(0x3104) > a1, (a1, bus.w16(0x3104)))
+    bus.call(ev[2])                             # e_stop
+    bus.preempt_pcs.clear()
+    bus.pass_()
+    check("GIME Sound stopped: the Scheduler's own timer again, the vector back after",
+          bus.preempt_pcs and bus.w16(SV_FIRQ + 1) == 0x0120 and bus.tmr == 0, len(bus.preempt_pcs))
+
+
 def coco2():
     print(" a Color Computer 2 (no GIME):")
     bus = Bus(0)
@@ -233,6 +304,7 @@ def coco2():
 
 def main():
     coco3()
+    with_sound()
     coco2()
     print("test_sched3: %d failed" % len(fails))
     sys.exit(1 if fails else 0)

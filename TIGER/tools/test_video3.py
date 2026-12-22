@@ -16,6 +16,9 @@ MouseUp, RecoverRectangle, ArtPhase) are returns here; the 60 Hz tick
 - VidGUI: the GIME, the GUI's colours from the table, the window and the
   blocks as before; nothing read back from the palette;
 - the mode list; without the GIME, the VDG modes 0-4 only and the Dv calls refused;
+- DvSave / DvRestore (packed rows) to and from base memory and a VM
+  handle, whole screens and parts, no room, another rectangle; DvBlit
+  from a VM handle; the caller's r0-r5, v1 and window kept;
 - GIME Video loaded (md_load) only for a GIME screen, let go (md_free) by
   VidGUI or a refused VidFull; never on a Color Computer 2; not there:
   VidFull refused, nothing else changed."""
@@ -50,6 +53,8 @@ VIDFULL, VIDCFG, MMUKIND, MOOHN, MOOHB0 = (sym(MEMMAP, n) for n in
 TICKRATE, VM_SB, WIN3 = sym(MEMMAP, "tickRate"), sym(MEMMAP, "VM_SB"), sym(MEMMAP, "win3")
 STUBS = [sym(os.path.join(BUILD, "geosjt.inc"), n) for n in ("MouseOff", "MouseUp", "RecoverRectangle")]
 STUBS.append(sym(os.path.join(BUILD, "tigerjt.inc"), "ArtPhase"))
+VREAD, VWRITE, VFLUSH = (sym(os.path.join(BUILD, "tigerjt.inc"), n) for n in ("VRead", "VWrite", "VFlush"))
+V1, INV_RECORD = 0x78, 8
 LST = open(os.path.join(BUILD, "video3.lst")).read()
 KSYMS = os.path.join(BUILD, "ksyms.inc")
 MD_LOAD, MD_FREE, MDL_D = (sym(KSYMS, n) for n in ("md_load", "md_free", "mdl_d"))
@@ -116,9 +121,11 @@ class Bus:
         g = open(os.path.join(BUILD, "video3.mod"), "rb").read()  # (in place; md_load
         self.m[MOD2_BASE:MOD2_BASE + len(g)] = g                  #   fills the vectors)
         gexp = (g[9] << 8) | g[10]
-        self.gvec = [MOD2_BASE + ((g[gexp + 2 * i] << 8) | g[gexp + 2 * i + 1]) for i in range(9)]
+        self.gvec = [MOD2_BASE + ((g[gexp + 2 * i] << 8) | g[gexp + 2 * i + 1]) for i in range(11)]
         self.loads = self.frees = 0
         self.gfail = False
+        self.vm = {}                    # VM handles: bytes
+        self.vmcalls = 0
 
     def read(self, a):
         if 0x2000 <= a < 0x4000:
@@ -156,6 +163,9 @@ class Bus:
             if c.pc in (MD_LOAD, MD_FREE):
                 self.kernal(c)
                 continue
+            if c.pc in (VREAD, VWRITE, VFLUSH):
+                self.vmcall(c)
+                continue
             c.step()
             if i % 3000 == 2999:
                 self.put16(TICKS, (self.w16(TICKS) + 1) & 0xFFFF)
@@ -166,7 +176,7 @@ class Bus:
         if c.pc == MD_LOAD:
             d = self.w16(MDL_D)
             name = bytes(self.m[self.w16(d + 2):self.w16(d + 2) + 10])
-            if self.gfail or name != b"GIME Video" or self.m[d + 1] != 9:
+            if self.gfail or name != b"GIME Video" or self.m[d + 1] != 11:
                 c.x, c.cc = FILE_NOT_FOUND, c.cc | 1
             else:
                 self.m[d] = 0x20
@@ -178,6 +188,33 @@ class Bus:
             if self.m[c.x] != 0xFF:
                 self.m[c.x] = 0xFF
                 self.frees += 1
+        c.pc = self.w16(c.s)
+        c.s += 2
+
+    def vmcall(self, c):
+        """VRead / VWrite / VFlush on stream register X (v1 here): r0, r1;
+        r2-r4 changed, as the VM Manager may"""
+        self.vmcalls += 1
+        if c.pc != VFLUSH:
+            x = c.x
+            h, pos = self.m[x], (self.m[x + 1] << 16) | self.w16(x + 2)
+            mem, n = self.w16(0), self.w16(2)
+            buf = self.vm.get(h)
+            if buf is None or pos + n > len(buf):
+                c.x, c.cc = INV_RECORD, c.cc | 1
+            else:
+                if c.pc == VREAD:
+                    self.m[mem:mem + n] = buf[pos:pos + n]
+                else:
+                    buf[pos:pos + n] = self.m[mem:mem + n]
+                pos += n
+                self.m[x + 1] = pos >> 16
+                self.put16(x + 2, pos & 0xFFFF)
+                self.put16(0, mem + n)
+                self.put16(2, 0)
+                c.cc &= 0xFE
+            for k in (4, 6, 8):
+                self.put16(k, 0xA5A5)
         c.pc = self.w16(c.s)
         c.s += 2
 
@@ -484,6 +521,116 @@ def specials():
         check(name + ": GIME Video never loaded", bus.loads == 0)
 
 
+def screen_put(bus, rows):
+    for r, data in enumerate(rows):
+        mem, a = bus.scr(r, 0)
+        mem[a:a + len(data)] = data
+
+
+def screen_get(bus, lines, bpr):
+    return [bus.peek_row(r, 0, bpr) for r in range(lines)]
+
+
+def content(rnd, lines, bpr):
+    rows, prev = [], bytes(bpr)
+    for r in range(lines):
+        k = r % 7
+        if k == 0:
+            row = bytes([rnd.randrange(256)]) * bpr               # one colour
+        elif k in (1, 2):
+            row = prev                                            # as above
+        elif k == 3:
+            row = bytes(rnd.randrange(256) for _ in range(bpr))   # all literal
+        elif k == 4:
+            row = b"".join(bytes([rnd.randrange(4)]) * rnd.randrange(1, 9) for _ in range(bpr))[:bpr]
+        else:
+            row = bytes((i // 5) & 0xFF for i in range(bpr))      # runs of 5
+        rows.append(row)
+        prev = row
+    return rows
+
+
+SAVE, ROOM = 0xC400, 0x2C00                 # (clear of the Kernal's variables)
+
+
+def save_tests():
+    print(" DvSave, DvRestore, DvBlit from VM:")
+    rnd = random.Random(7)
+    for mode, (w, cols) in ((0x1D, (640, 4)), (0x24, (320, 16)), (0x10, (128, 2)), (0x1A, (256, 4))):
+        bus = Bus(2, 512)
+        c = bus.call(3, a=mode, b=2)
+        lines, bpr = 225, w * {2: 1, 4: 2, 16: 4}[cols] // 8
+        tag = "%dx225x%d" % (w, cols)
+        rows = content(rnd, lines, bpr)
+        screen_put(bus, rows)
+        bus.m[SAVE:SAVE + ROOM] = b"\xEE" * ROOM
+        c = bus.call(15, x=SAVE, y=ROOM, regs={2: w, 3: lines, 4: 0, 5: 0})
+        size = (c.a << 8) | c.b
+        ok = check(tag + ": DvSave, the whole screen", not (c.cc & 1) and bus.w16(SAVE) == size
+                   and bytes(bus.m[SAVE + 2:SAVE + 6]) == bytes([0, bpr, 0, lines]), (c.cc, size))
+        ok &= check(tag + ": packed smaller (%d of %d)" % (size, lines * bpr), size < lines * bpr // 2)
+        ok &= check(tag + ": nothing written past it", bus.m[SAVE + size] == 0xEE)
+        screen_put(bus, [bytes(bpr)] * lines)
+        c = bus.call(16, x=SAVE, regs={2: w, 3: lines, 4: 0, 5: 0})
+        ok &= check(tag + ": DvRestore puts it back", not (c.cc & 1) and screen_get(bus, lines, bpr) == rows,
+                    c.cc)
+        # a part: x 3 bytes in, lines 10-49, 20 bytes wide; the rest left alone
+        dpb = 8 // {2: 1, 4: 2, 16: 4}[cols]
+        reg = {2: 20 * dpb, 3: 40, 4: 3 * dpb, 5: 10}
+        c = bus.call(15, x=SAVE, y=ROOM, regs=reg)
+        screen_put(bus, [b"\x11" * bpr] * lines)
+        c = bus.call(16, x=SAVE, regs=reg)
+        got = screen_get(bus, lines, bpr)
+        want = [b"\x11" * 3 + rows[r][3:23] + b"\x11" * (bpr - 23) if 10 <= r < 50
+                else b"\x11" * bpr for r in range(lines)]
+        ok &= check(tag + ": a part saved and put back, the rest untouched", not (c.cc & 1) and got == want)
+        # too little room: refused, the size it needs, nothing past the room
+        bus.m[SAVE:SAVE + 64] = b"\xEE" * 64
+        c = bus.call(15, x=SAVE, y=10, regs={2: w, 3: lines, 4: 0, 5: 0})
+        ok &= check(tag + ": no room: carry, INSUFF_SPACE, the size needed",
+                    c.cc & 1 and c.x == 3 and (c.a << 8 | c.b) > 10 and bus.m[SAVE + 10] == 0xEE,
+                    (c.cc, hex(c.x), c.a << 8 | c.b))
+        # a VM handle; r0-r1 and v1 as they were
+        bus.vm[5] = bytearray(0x10000)
+        screen_put(bus, rows)
+        for k in range(6):
+            bus.put16(2 * k, 0x1000 + k)
+        bus.m[V1:V1 + 4] = b"\x09\x00\x12\x34"
+        keep = bytes(bus.m[0:12])
+        c = bus.call(15, a=0x80, x=5, y=0xFFFF, regs={2: w, 3: lines, 4: 0, 5: 0})
+        vsize = (c.a << 8) | c.b
+        ok &= check(tag + ": DvSave into a VM handle", not (c.cc & 1) and vsize == size
+                    and bus.vm[5][0:2] == bytes([size >> 8, size & 255]), (c.cc, vsize, size))
+        screen_put(bus, [bytes(bpr)] * lines)
+        for k in range(6):
+            bus.put16(2 * k, 0x1000 + k)
+        c = bus.call(16, a=0x80, x=5, regs={2: w, 3: lines, 4: 0, 5: 0})
+        ok &= check(tag + ": DvRestore from it", not (c.cc & 1) and screen_get(bus, lines, bpr) == rows)
+        ok &= check(tag + ": r0-r1 and v1 kept over VM calls",
+                    bytes(bus.m[0:4]) == keep[0:4] and bytes(bus.m[V1:V1 + 4]) == b"\x09\x00\x12\x34",
+                    (bytes(bus.m[0:12]).hex(), bytes(bus.m[V1:V1 + 4]).hex()))
+        c = bus.call(16, x=SAVE, regs={2: w, 3: lines - 1, 4: 0, 5: 0})
+        ok &= check(tag + ": DvRestore, another rectangle: refused", c.cc & 1 and c.x == 17, hex(c.x))
+        # DvBlit from VM: format 0 and format 1, as from base memory
+        src = bytes(rnd.randrange(256) for _ in range(4 * 30))
+        bus.vm[7] = bytearray(256) + bytearray(src) + bytearray(256)
+        c = bus.call(9, a=0x80, x=7, regs={0: 256, 1: 30, 2: 12 * dpb, 3: 4, 4: 0, 5: 100})
+        ok &= check(tag + ": DvBlit format 0 from VM", not (c.cc & 1) and all(
+            bus.peek_row(100 + r, 0, 12) == src[30 * r:30 * r + 12] for r in range(4)), c.cc)
+        fg, bg = (1, 0) if cols == 2 else (3, 2)
+        lb = LB[cols]
+        c = bus.call(9, a=0x81, b=fg << 4 | bg, x=7, regs={0: 256, 1: 30, 2: 16, 3: 2, 4: 0, 5: 110})
+        want1 = [b"".join(expand1(v, lb, fg, bg) for v in src[30 * r:30 * r + 2]) for r in range(2)]
+        ok &= check(tag + ": DvBlit format 1 from VM", not (c.cc & 1) and all(
+            bus.peek_row(110 + r, 0, len(want1[r])) == want1[r] for r in range(2)), c.cc)
+        c = bus.call(9, a=0x80, x=9, regs={0: 0, 1: 30, 2: 8, 3: 2, 4: 0, 5: 0})
+        ok &= check(tag + ": DvBlit from a missing handle: its error", c.cc & 1 and c.x == INV_RECORD, hex(c.x))
+        bus.call(4)
+        ok &= check(tag + ": the window as the caller had it", bus.m[WIN_TR] == 0x39 and bus.m[WIN3] == 0x39)
+        if ok:
+            print("  %s: all right" % tag)
+
+
 def sizes():
     v = os.path.getsize(os.path.join(BUILD, "video.mod"))
     check("Video, the part every machine loads, 6 pages at most", v <= 6 * 256, v)
@@ -495,6 +642,7 @@ def main():
     every_mode(512, 0)
     every_mode(128, 1)
     specials()
+    save_tests()
     print("test_video3: %d failed" % len(fails))
     sys.exit(1 if fails else 0)
 

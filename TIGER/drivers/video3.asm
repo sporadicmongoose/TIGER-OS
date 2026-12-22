@@ -14,7 +14,8 @@
 ;               VDG and the screen)
 ;   2 v_palette VidPalette
 ;   3 v_ppout   the program's colours again (the monitor changed)
-;   4 DvInfo, 5 DvBlit, 6 DvFill, 7 DvScroll, 8 DvFlip
+;   4 DvInfo, 5 DvBlit, 6 DvFill, 7 DvScroll, 8 DvFlip, 9 DvSave,
+;   10 DvRestore
 ; The calls themselves are as drivers/video.asm describes them.
 ;
 ; Full-screen GIME modes:
@@ -97,6 +98,7 @@ mod_start       fdb     M_SYNC
 mod_name        fcs     "GIME Video"
 g_exports       fdb     g_full,g_gui,v_palette,v_ppout
                 fdb     dv_info,dv_blit,dv_fill,dv_scroll,dv_flip
+                fdb     dv_save,dv_rest
 
 ; each GIME mode: VRES without the lines (HRES << 2 | CRES), bytes a row,
 ; width, colours
@@ -332,6 +334,7 @@ vs_p            lda     ,u+
                 pshs    cc
                 orcc    #CC_I|CC_F
                 lda     #GIME_INIT0&$7F ; the GIME's own modes
+                lbsr    v_fen
                 sta     GIME_INIT0R
                 lda     #$80            ; graphics (50 Hz: bit 3)
                 ldb     tickRate
@@ -541,11 +544,37 @@ von_no          orcc    #$01
 
 
 ;----------------------------------------------------------------------
+; v_fen: A = INIT0's value, its FIRQ enable added while GIME Sound plays
+; (drivers/sound3.asm: "SND3" and its "on" byte just before the FIRQ's
+; handler), so a full-screen mode leaves the background sound playing
+v_fen           pshs    a,x
+                ldx     SV_FIRQ+1
+                lda     -8,x
+                cmpa    #'S
+                bne     vfe_x
+                lda     -7,x
+                cmpa    #'N
+                bne     vfe_x
+                lda     -6,x
+                cmpa    #'D
+                bne     vfe_x
+                lda     -5,x
+                cmpa    #'3
+                bne     vfe_x
+                tst     -1,x
+                beq     vfe_x
+                lda     ,s
+                ora     #$10
+                sta     ,s
+vfe_x           puls    a,x,pc
+
+;----------------------------------------------------------------------
 ; g_gui: the GIME back to the Color Computer 2 mode (the GUI's base), the
 ; window as it was, the screens' blocks free again
 g_gui           pshs    cc
                 orcc    #CC_I|CC_F
                 lda     #GIME_INIT0     ; the Color Computer 2 mode
+                lbsr    v_fen
                 sta     GIME_INIT0R
                 clr     GIME_VMODE
                 clr     v_sh98,pcr
@@ -671,11 +700,18 @@ dg_no           orcc    #$01
 
 ; DvBlit: see the header
 dv_blit         pshs    d,x,y,u
+                lda     win3            ; (the window as the caller has it,
+                sta     v_win,pcr       ;   put back after: v_unmap)
                 lbsr    v_on
                 lbcs    db_bad
-                lda     ,s              ; the format
-                bmi     db_bad          ; (a VM source: not yet)
-                anda    #3
+                clr     v_vm,pcr
+                lda     ,s              ; the format (bit 7: the source is a
+                bpl     db_m            ;   VM handle's, X)
+                inc     v_vm,pcr
+                ldb     3,s             ; (the handle: X's low byte)
+                stb     v_vh,pcr
+                anda    #$7F
+db_m            anda    #3
                 cmpa    #3
                 beq     db_bad
                 tst     v_art,pcr       ; mode 4: its own packing is pairs
@@ -693,26 +729,106 @@ db_g            lbsr    d_geom
                 bcs     db_ok
                 ldb     1,s             ; (format 1's colours)
                 lbsr    d_tab
-                ldx     <r0             ; the source
-                stx     v_src,pcr
+                ldx     <r0             ; the source (VM: its place in the
+                stx     v_src,pcr       ;   handle)
+                ldx     <r1
+                stx     v_pit,pcr
+                tst     v_vm,pcr
+                beq     d_rows
+                lbsr    v_vin           ; (the caller's r0-r5 and v1 kept)
 d_rows          ldu     v_src,pcr       ; each line: made, then put
-                lbsr    d_exp
+                tst     v_vm,pcr
+                beq     d_rw
+                lbsr    d_vrow          ; (a VM source: the line read first)
+                lbcs    db_ve
+d_rw            lbsr    d_exp
                 lbsr    d_off
                 leau    v_row,pcr
                 clr     v_dir,pcr
                 lbsr    v_io
                 ldd     v_src,pcr
-                addd    <r1
+                addd    v_pit,pcr
                 std     v_src,pcr
                 inc     v_y,pcr
                 dec     v_h,pcr
                 bne     d_rows
                 lbsr    v_unmap
+                lbsr    v_vout
 db_ok           puls    d,x,y,u
                 andcc   #$FE
                 rts
 db_bad          puls    d,x,y,u
                 lbra    dv_bad
+db_ve           stx     2,s             ; a VM read failed: its error
+                lbsr    v_unmap
+                lbsr    v_vout
+                puls    d,x,y,u
+                orcc    #$01
+                rts
+
+; d_vrow: a source line from the VM handle (v_vh, at v_src) into v_vbuf, as
+; many bytes as d_exp takes; U = v_vbuf. Carry set: X = VRead's error.
+d_vrow          lbsr    d_need
+                clra
+                std     <r1
+                leax    v_vbuf,pcr
+                stx     <r0
+                lda     v_vh,pcr
+                sta     <v1H
+                clr     <v1P
+                ldd     v_src,pcr
+                std     <v1P+1
+                ldx     #v1
+                jsr     VRead
+                leau    v_vbuf,pcr
+                rts
+; d_need: B = the source bytes a line takes (format 0: v_n; 1, 2: v_n
+; screen bytes from v_n >> lb source bytes, rounded up)
+d_need          ldb     v_n,pcr
+                lda     v_fmt,pcr
+                beq     dn_x
+                lda     v_lb,pcr
+                beq     dn_x
+                addb    #1
+                lsrb
+                cmpa    #1
+                beq     dn_x
+                addb    #1
+                lsrb
+dn_x            rts
+; v_vin: the caller's r0-r5 and stream register v1 kept (VM calls change
+; them); v_vout: put back, v1's page let go first
+v_vin           pshs    d,x,y
+                ldx     #r0
+                leay    v_rsv,pcr
+                ldb     #12
+vvi_l           lda     ,x+
+                sta     ,y+
+                decb
+                bne     vvi_l
+                ldd     <v1H
+                std     v_v1s,pcr
+                ldd     <v1P+1
+                std     v_v1s+2,pcr
+                puls    d,x,y,pc
+v_vout          tst     v_vm,pcr
+                beq     vvo_x
+                pshs    cc,d,x,y
+                ldx     #v1
+                jsr     VFlush
+                ldd     v_v1s,pcr
+                std     <v1H
+                ldd     v_v1s+2,pcr
+                std     <v1P+1
+                leax    v_rsv,pcr
+                ldy     #r0
+                ldb     #12
+vvo_l           lda     ,x+
+                sta     ,y+
+                decb
+                bne     vvo_l
+                puls    cc,d,x,y
+vvo_x           rts
 
 ; d_off: v_off = v_y x bytes a row + v_xb
 d_off           lda     v_y,pcr
@@ -892,6 +1008,8 @@ de_al           lda     ,u
 
 ; DvFill: see the header
 dv_fill         pshs    d,x,y,u
+                lda     win3            ; (the window as the caller has it,
+                sta     v_win,pcr       ;   put back after: v_unmap)
                 lbsr    v_on
                 lbcs    db_bad
                 lda     #1              ; one bit a dot: colours by format 1,
@@ -947,6 +1065,8 @@ df_bl           sta     ,u+
 
 ; DvScroll: see the header
 dv_scroll       pshs    d,x,y,u
+                lda     win3            ; (the window as the caller has it,
+                sta     v_win,pcr       ;   put back after: v_unmap)
                 lbsr    v_on
                 lbcs    db_bad
                 clr     v_fmt,pcr
@@ -1116,6 +1236,418 @@ v_unmap         tst     v_ppg,pcr
 vu_x            rts
 
 ;----------------------------------------------------------------------
+; DvSave: the rectangle r2-r5 (dots, as DvBlit's; x taken back to a whole
+; screen byte) packed into X: a buffer of Y bytes in base memory, or with
+; A's bit 7 set the VM handle X (from its start; Y the room in it).
+; D = the bytes it takes; carry set if they are more than Y (X =
+; INSUFF_SPACE; D still the whole size, for a second try) or a VM write
+; failed (X = its error). The caller's r0-r5 and v1 are kept.
+;
+; The packing, in the screen's own bytes (any mode): 2 bytes the whole
+; length, then the rectangle as screen bytes and lines (the first byte in a
+; line, bytes a line, the first line, lines: 1 byte each), then each line:
+;   $FF                 the same as the line above
+;   or items until the line is full:
+;     $00-$7F n         n + 1 bytes as they are, after it
+;     $80-$FE n         n - $80 + 2 copies (2-128) of the byte after it
+; A line of one colour costs 2 bytes; a line the same as the one above, 1.
+dv_save         pshs    d,x,y,u
+                lda     win3
+                sta     v_win,pcr
+                lbsr    v_on
+                lbcs    db_bad
+                clr     v_vm,pcr
+                clr     v_serr,pcr
+                lda     ,s
+                bpl     dsv_b
+                inc     v_vm,pcr
+                ldb     3,s
+                stb     v_vh,pcr
+dsv_b           sty     v_room,pcr
+                stx     v_outp,pcr
+                ldd     #0
+                std     v_used,pcr
+                std     v_vpos,pcr
+                clr     v_obn,pcr
+                clr     v_fmt,pcr
+                lbsr    d_geom
+                bcc     dsv_g
+                lbsr    v_none0         ; (nothing on the screen: an empty one)
+dsv_g           tst     v_vm,pcr
+                beq     dsv_h
+                lbsr    v_vin
+dsv_h           clra                    ; the length, written at the end
+                lbsr    v_put
+                lbsr    v_put
+                lda     v_xb,pcr
+                lbsr    v_put
+                lda     v_n,pcr
+                lbsr    v_put
+                lda     v_y,pcr
+                lbsr    v_put
+                lda     v_h,pcr
+                lbsr    v_put
+                tsta
+                beq     dsv_e
+                lda     #1
+                sta     v_frst,pcr
+dsv_r           lbsr    d_off           ; a line from the screen
+                leau    v_row,pcr
+                lda     #1
+                sta     v_dir,pcr
+                lbsr    v_io
+                tst     v_frst,pcr
+                bne     dsv_c
+                leax    v_row,pcr       ; the same as the one above?
+                leay    v_prv,pcr
+                ldb     v_n,pcr
+dsv_m           lda     ,x+
+                cmpa    ,y+
+                bne     dsv_c
+                decb
+                bne     dsv_m
+                lda     #$FF
+                lbsr    v_put
+                bra     dsv_n
+dsv_c           clr     v_frst,pcr
+                lbsr    v_code
+                leax    v_row,pcr       ; kept, for the next
+                leay    v_prv,pcr
+                ldb     v_n,pcr
+dsv_k           lda     ,x+
+                sta     ,y+
+                decb
+                bne     dsv_k
+dsv_n           inc     v_y,pcr
+                dec     v_h,pcr
+                bne     dsv_r
+                lbsr    v_unmap
+dsv_e           ldd     v_used,pcr      ; the length, at the start
+                tst     v_vm,pcr
+                beq     dsv_bm
+                lbsr    v_oflush
+                ldd     v_used,pcr
+                cmpd    v_room,pcr
+                bhi     dsv_v
+                std     v_vbuf,pcr
+                ldd     #0
+                std     v_vpos,pcr
+                lda     #2
+                sta     v_obn,pcr
+                lbsr    v_oflush
+dsv_v           lbsr    v_vout
+                bra     dsv_x
+dsv_bm          cmpd    v_room,pcr
+                bhi     dsv_x
+                ldx     2,s
+                std     ,x
+dsv_x           ldd     v_used,pcr
+                std     ,s
+                tst     v_serr,pcr
+                bne     dsv_er
+                cmpd    v_room,pcr
+                bhi     dsv_ov
+                puls    d,x,y,u
+                andcc   #$FE
+                rts
+dsv_ov          ldx     #INSUFF_SPACE
+                stx     2,s
+                puls    d,x,y,u
+                orcc    #$01
+                rts
+dsv_er          ldx     v_serx,pcr
+                stx     2,s
+                puls    d,x,y,u
+                orcc    #$01
+                rts
+; v_none0: an empty rectangle (nothing of it on the screen)
+v_none0         clr     v_xb,pcr
+                clr     v_n,pcr
+                clr     v_y,pcr
+                clr     v_h,pcr
+                rts
+
+; v_code: v_row's v_n bytes as items
+v_code          leax    v_row,pcr
+                ldb     v_n,pcr
+                abx
+                stx     v_end,pcr
+                leax    v_row,pcr
+vc_n            cmpx    v_end,pcr
+                bhs     vcd_x
+                lda     ,x              ; a run here: how long?
+                leay    1,x
+                ldb     #1
+vcd_r           cmpy    v_end,pcr
+                bhs     vcd_rx
+                cmpa    ,y
+                bne     vcd_rx
+                cmpb    #128
+                bhs     vcd_rx
+                incb
+                leay    1,y
+                bra     vcd_r
+vcd_rx          cmpb    #3
+                blo     vcd_lit
+                pshs    a               ; 3 or more: a run
+                tfr     b,a
+                adda    #$80-2
+                bsr     v_put
+                puls    a
+                bsr     v_put
+                tfr     y,x
+                bra     vc_n
+vcd_lit         stx     v_lst,pcr       ; else bytes as they are, up to a run
+                clrb                    ;   of 3 (or 128 of them)
+                tfr     x,y
+vcl_l           cmpy    v_end,pcr
+                bhs     vcl_x
+                cmpb    #128
+                bhs     vcl_x
+                leau    2,y
+                cmpu    v_end,pcr
+                bhs     vcl_t
+                lda     ,y
+                cmpa    1,y
+                bne     vcl_t
+                cmpa    2,y
+                beq     vcl_x
+vcl_t           incb
+                leay    1,y
+                bra     vcl_l
+vcl_x           tfr     b,a
+                deca
+                bsr     v_put
+                ldx     v_lst,pcr
+vcl_p           lda     ,x+
+                bsr     v_put
+                decb
+                bne     vcl_p
+                bra     vc_n
+vcd_x           rts
+
+; v_put: A, the packed data's next byte (counted; written while there is
+; room); every register kept
+v_put           pshs    d,x
+                ldd     v_used,pcr
+                addd    #1
+                std     v_used,pcr
+                cmpd    v_room,pcr
+                bhi     vpt_x
+                tst     v_vm,pcr
+                bne     vpt_v
+                ldx     v_outp,pcr
+                lda     ,s
+                sta     ,x+
+                stx     v_outp,pcr
+                bra     vpt_x
+vpt_v           ldb     v_obn,pcr       ; VM: 128 at a time
+                leax    v_vbuf,pcr
+                abx
+                lda     ,s
+                sta     ,x
+                incb
+                stb     v_obn,pcr
+                cmpb    #128
+                blo     vpt_x
+                bsr     v_oflush
+vpt_x           puls    d,x,pc
+; v_oflush: v_vbuf's v_obn bytes to the handle at v_vpos
+v_oflush        pshs    d,x,y,u
+                ldb     v_obn,pcr
+                beq     vof_x
+                clra
+                std     <r1
+                leax    v_vbuf,pcr
+                stx     <r0
+                lda     v_vh,pcr
+                sta     <v1H
+                clr     <v1P
+                ldd     v_vpos,pcr
+                std     <v1P+1
+                ldx     #v1
+                jsr     VWrite
+                bcc     vof_k
+                stx     v_serx,pcr
+                lda     #1
+                sta     v_serr,pcr
+vof_k           ldd     v_vpos,pcr
+                addb    v_obn,pcr
+                adca    #0
+                std     v_vpos,pcr
+                clr     v_obn,pcr
+vof_x           puls    d,x,y,u,pc
+
+;----------------------------------------------------------------------
+; DvRestore: packed data from DvSave put back: X its address in base
+; memory, or with A's bit 7 set the VM handle X; r2-r5 the rectangle it
+; was saved from. Carry set: X = INV_PARAM (not that rectangle, or not
+; packed data), or a VM read's error. The caller's r0-r5 and v1 are kept.
+dv_rest         pshs    d,x,y,u
+                lda     win3
+                sta     v_win,pcr
+                lbsr    v_on
+                lbcs    db_bad
+                clr     v_vm,pcr
+                lda     ,s
+                bpl     drs_b
+                inc     v_vm,pcr
+                ldb     3,s
+                stb     v_vh,pcr
+drs_b           stx     v_inp,pcr
+                ldd     #0
+                std     v_vpos,pcr
+                clr     v_ibn,pcr
+                clr     v_ibi,pcr
+                ldd     #2
+                std     v_rem,pcr
+                clr     v_fmt,pcr
+                lbsr    d_geom
+                bcc     drs_g
+                lbsr    v_none0
+drs_g           tst     v_vm,pcr
+                beq     drs_h
+                lbsr    v_vin
+drs_h           lbsr    v_get           ; the length
+                lbcs    drs_e
+                sta     v_t,pcr
+                lbsr    v_get
+                lbcs    drs_e
+                tfr     a,b
+                lda     v_t,pcr
+                subd    #6
+                lbcs    drs_bad
+                addd    #4
+                std     v_rem,pcr
+                lbsr    v_get           ; the rectangle: the same?
+                lbcs    drs_e
+                cmpa    v_xb,pcr
+                lbne    drs_bad
+                lbsr    v_get
+                lbcs    drs_e
+                cmpa    v_n,pcr
+                lbne    drs_bad
+                lbsr    v_get
+                lbcs    drs_e
+                cmpa    v_y,pcr
+                lbne    drs_bad
+                lbsr    v_get
+                lbcs    drs_e
+                cmpa    v_h,pcr
+                lbne    drs_bad
+                tsta
+                lbeq    drs_x
+drs_r           lbsr    v_get           ; a line
+                lbcs    drs_e
+                cmpa    #$FF
+                beq     drs_p           ; (the same: v_row as it is)
+                leay    v_row,pcr
+                ldb     v_n,pcr
+                stb     v_k,pcr
+                bra     drs_i1
+drs_i           lbsr    v_get
+                lbcs    drs_e
+drs_i1          tsta
+                bmi     drs_run
+                inca                    ; bytes as they are
+                sta     v_k2,pcr
+drs_l           lbsr    v_get
+                lbcs    drs_e
+                tst     v_k,pcr
+                lbeq    drs_bad
+                sta     ,y+
+                dec     v_k,pcr
+                dec     v_k2,pcr
+                bne     drs_l
+                bra     drs_c
+drs_run         suba    #$80-2          ; a run
+                sta     v_k2,pcr
+                lbsr    v_get
+                lbcs    drs_e
+drs_rl          tst     v_k,pcr
+                lbeq    drs_bad
+                sta     ,y+
+                dec     v_k,pcr
+                dec     v_k2,pcr
+                bne     drs_rl
+drs_c           tst     v_k,pcr
+                bne     drs_i
+drs_p           lbsr    d_off           ; the line to the screen
+                leau    v_row,pcr
+                clr     v_dir,pcr
+                lbsr    v_io
+                inc     v_y,pcr
+                dec     v_h,pcr
+                lbne    drs_r
+drs_x           lbsr    v_unmap
+                lbsr    v_vout
+                puls    d,x,y,u
+                andcc   #$FE
+                rts
+drs_bad         ldx     #INV_PARAM
+drs_e           stx     2,s
+                lbsr    v_unmap
+                lbsr    v_vout
+                puls    d,x,y,u
+                orcc    #$01
+                rts
+
+; v_get: A = the packed data's next byte (B, X, Y, U kept). Carry set: X =
+; the error (a VM read's; INV_PARAM past the data's end)
+v_get           tst     v_vm,pcr
+                bne     vgt_v
+                pshs    x
+                ldx     v_inp,pcr
+                lda     ,x+
+                stx     v_inp,pcr
+                puls    x
+                andcc   #$FE
+                rts
+vgt_v           pshs    b,x,y,u
+                ldb     v_ibi,pcr
+                cmpb    v_ibn,pcr
+                blo     vgt_h
+                ldd     v_rem,pcr       ; read more: 128, or what is left
+                beq     vgt_end
+                cmpd    #128
+                bls     vgt_n
+                ldd     #128
+vgt_n           stb     v_ibn,pcr
+                std     <r1
+                leax    v_vbuf,pcr
+                stx     <r0
+                lda     v_vh,pcr
+                sta     <v1H
+                clr     <v1P
+                ldd     v_vpos,pcr
+                std     <v1P+1
+                ldx     #v1
+                jsr     VRead
+                bcs     vgt_e
+                ldd     v_vpos,pcr
+                addb    v_ibn,pcr
+                adca    #0
+                std     v_vpos,pcr
+                ldd     v_rem,pcr
+                subb    v_ibn,pcr
+                sbca    #0
+                std     v_rem,pcr
+                clr     v_ibi,pcr
+                clrb
+vgt_h           leax    v_vbuf,pcr
+                lda     b,x
+                incb
+                stb     v_ibi,pcr
+                puls    b,x,y,u
+                andcc   #$FE
+                rts
+vgt_end         ldx     #INV_PARAM
+vgt_e           stx     1,s             ; (X: the error)
+                puls    b,x,y,u
+                orcc    #$01
+                rts
+
+;----------------------------------------------------------------------
 v_rec           zmb     V3_SIZE         ; the mode on
 v_bin           fcb     0               ; VidFull's B
 v_vres          fcb     0
@@ -1158,4 +1690,28 @@ v_tx            zmb     32              ; format 1's table
 v_row           zmb     ROWMAX          ; a line for the screen
 v_srow          zmb     ROWMAX/2        ; a source line (DvFill)
                 fcb     0,0,0           ; CRC: tools/mkmod.py
+v_vm            fcb     0               ; (DvBlit, DvSave, DvRestore) 1: VM
+v_vh            fcb     0               ;   its handle
+v_pit           fdb     0               ; DvBlit's source: bytes a line
+v_rsv           zmb     12              ; the caller's r0-r5
+v_v1s           zmb     4               ;   and v1
+v_room          fdb     0               ; DvSave: the room, the bytes so far,
+v_used          fdb     0
+v_outp          fdb     0               ;   where (base memory)
+v_vpos          fdb     0               ; a VM handle's place
+v_obn           fcb     0               ; bytes in v_vbuf to write
+v_serr          fcb     0               ; a VM write failed (v_serx: why)
+v_serx          fdb     0
+v_end           fdb     0
+v_lst           fdb     0
+v_frst          fcb     0
+v_inp           fdb     0               ; DvRestore: where (base memory)
+v_ibn           fcb     0               ;   v_vbuf's bytes read, used
+v_ibi           fcb     0
+v_rem           fdb     0               ;   the data's bytes left in VM
+v_t             fcb     0
+v_vbuf          zmb     ROWMAX          ; a VM line (DvBlit), the packed
+                                        ;   data's 128 (DvSave, DvRestore)
+v_prv           zmb     ROWMAX          ; the line above (DvSave)
+                fcb     0,0,0           ; (the CRC: tools/mkmod.py)
 mod_end         equ     *

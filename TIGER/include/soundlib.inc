@@ -27,7 +27,8 @@
 ;             C8; 0 = off). On a device that makes its sound in software the
 ;             note is heard during SN_RUN or SN_PLAY only.
 ;   SN_QUIET  every voice off
-;   SN_STAT   A = status: bit 0 set while it speaks
+;   SN_STAT   A = status: bit 0 set while it speaks, bit 1 while a
+;             background song plays (SN_BGPLAY)
 ;   SN_RUN    D = 60ths of a second: the notes set sound that long. Carry
 ;             set: a key or a button pressed (not one already held at the
 ;             start) ended it early.
@@ -40,6 +41,12 @@
 ;             played, repeats, endings and tempo changes as written, until it
 ;             ends or a key or a button is pressed (carry set; the press is
 ;             used up). Carry set and X = DEV_NOT_FOUND if not a song.
+;   SN_BGPLAY (2026-12-20) as SN_PLAY, but it returns at once: the song
+;             plays in the background while the program runs, until it
+;             ends or SN_QUIET (SN_STAT bit 1 meanwhile). Keep the song in
+;             memory until then. Devices with SNF_BGSONG only (a Color
+;             Computer 3's own sound); else carry set, X = DEV_NOT_FOUND.
+;             SN_PLAY or SN_CLOSE stop it too.
 ;   SN_PREP   (0.619) speech made ready ahead: on a device that speaks in
 ;             TIGER's own voice, the Speech Library read and its tables
 ;             made now (a program that speaks calls it when it opens; the
@@ -83,6 +90,7 @@ SN_AMBIENT      equ     $E4             ; (0.701) X = up to 8 counts of 60ths
                                         ;   single-bit sound clicks as each runs
                                         ;   out, in the 60 Hz interrupt, under
                                         ;   everything; stopped at EnterDeskTop
+SN_BGPLAY       equ     $E7             ; (2026-12-20) a song in the background
 SN_PREP         equ     $DE             ; (0.619) speech made ready ahead (TIGER's
                                         ;   own voice read from disk now, not at
                                         ;   the first SN_SAY); nothing for a
@@ -93,6 +101,8 @@ SNF_NOISE       equ     %00000010       ; it has a noise generator
 SNF_BACKGND     equ     %00000100       ; it plays while the program runs
 SNF_SOFT        equ     %00001000       ; sound made in software: heard only
                                         ;   in SN_RUN and SN_PLAY
+SNF_BGSONG      equ     %00100000       ; (2026-12-20) SN_BGPLAY: songs in the
+                                        ;   background (a Color Computer 3's own)
 SNF_SYNTH       equ     %00010000       ; (0.679) SN_VOICE works; voice 3 is
                                         ;   a pitched noise
 
