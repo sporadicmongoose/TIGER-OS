@@ -176,12 +176,12 @@ $(BUILD)/tiger.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $(
 # system build makes both (it is in charge of the application disks
 # too). Zork (the Z-machine) waits for a story file; the DAF Player is a test.
 APPSET := $(TWAPP) --app TigerBASIC=$(BUILD)/tigerbasic.mod --app Solitaire=$(BUILD)/solitaire.mod \
-	--app Commander=$(BUILD)/commander.mod --app TigerPAINT=$(BUILD)/tigerpaint.mod
+	--app Chess=$(BUILD)/chess.mod --app Commander=$(BUILD)/commander.mod --app TigerPAINT=$(BUILD)/tigerpaint.mod
 $(BUILD)/tigeros.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x0F,0,0 --notes 64 $(DSKFILES) $@
 $(BUILD)/applications.dsk: $(BUILD)/boot.bin $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) tools/gwdoc.py \
-		$(BUILD)/tigerbasic.mod $(BUILD)/solitaire.mod $(BUILD)/commander.mod $(BUILD)/tigerpaint.mod tools/mkdsk.py tools/mkrbf.py
+		$(BUILD)/tigerbasic.mod $(BUILD)/solitaire.mod $(BUILD)/chess.mod $(BUILD)/commander.mod $(BUILD)/tigerpaint.mod tools/mkdsk.py tools/mkrbf.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--name Applications --runtime --swap -1 $(APPSET) $@
 
@@ -203,13 +203,13 @@ $(BUILD)/tigertest.dsk: $(BUILD)/tiger.dsk $(BUILD)/prcheck.mod $(BUILD)/hytest.
 # the apps from the 2026-11-21 import, an in-house test disk only
 # (not for release): the 720K set and the six programs
 GAPPS := --app TigerBASIC=$(BUILD)/tigerbasic.mod --app Solitaire=$(BUILD)/solitaire.mod \
-	--app Commander=$(BUILD)/commander.mod --app TigerPAINT=$(BUILD)/tigerpaint.mod \
+	--app Chess=$(BUILD)/chess.mod --app Commander=$(BUILD)/commander.mod --app TigerPAINT=$(BUILD)/tigerpaint.mod \
 	--app Zork=$(BUILD)/zmachine.mod --da "DAF Player=$(BUILD)/dafplayer.mod" \
 	--file USER:DAGGORAT.DAF=$(BUILD)/DAGGORAT.DAF --file USER:INVENTIO.DAF=$(BUILD)/INVENTIO.DAF \
 	--file USER:STARFGHT.DAF=$(BUILD)/STARFGHT.DAF $(if $(wildcard stories/zork1.z3),--file USER:ZORK1.Z3=stories/zork1.z3)
 $(BUILD)/DAGGORAT.DAF: tools/mkdaf.py | $(BUILD)
 	$(PYTHON) tools/mkdaf.py $(BUILD)
-$(BUILD)/tigerapps.dsk: $(BUILD)/tiger.dsk $(BUILD)/tigerbasic.mod $(BUILD)/solitaire.mod $(BUILD)/commander.mod \
+$(BUILD)/tigerapps.dsk: $(BUILD)/tiger.dsk $(BUILD)/tigerbasic.mod $(BUILD)/solitaire.mod $(BUILD)/chess.mod $(BUILD)/commander.mod \
 		$(BUILD)/tigerpaint.mod $(BUILD)/zmachine.mod $(BUILD)/dafplayer.mod $(BUILD)/DAGGORAT.DAF
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 64 $(DSKFILES) $(TWAPP) $(GAPPS) $@
@@ -251,7 +251,7 @@ $(BUILD)/tiger360.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal360.img $(MODS)
 		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x06,0x06,0 \
 		--swap 24 --notes 16 --fonts California,University $(DSK360) $@
 $(BUILD)/apps360.dsk: $(BUILD)/boot.bin $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) tools/gwdoc.py \
-		$(BUILD)/tigerbasic.mod $(BUILD)/solitaire.mod $(BUILD)/commander.mod $(BUILD)/tigerpaint.mod tools/mkdsk.py tools/mkrbf.py
+		$(BUILD)/tigerbasic.mod $(BUILD)/solitaire.mod $(BUILD)/chess.mod $(BUILD)/commander.mod $(BUILD)/tigerpaint.mod tools/mkdsk.py tools/mkrbf.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
 		--name Applications --runtime --swap -1 $(APPSET) $@
 
@@ -711,6 +711,10 @@ $(BUILD)/filemgr.mod: apps/filemgr.asm apps/fm/*.asm $(BUILD)/fmsyms.inc $(BUILD
 $(BUILD)/solitaire.mod: $(BUILD)/solcards.inc
 $(BUILD)/solcards.inc: tools/solcards.py | $(BUILD)
 	$(PYTHON) tools/solcards.py $@
+# Chess (2026-12-22): its engine, its pieces and 3D board (generated)
+$(BUILD)/chess.mod: apps/chesseng.asm $(BUILD)/chesspcs.inc
+$(BUILD)/chesspcs.inc: tools/chesspcs.py | $(BUILD)
+	$(PYTHON) tools/chesspcs.py $@
 # the video driver (2026-12-19: on every disk as "Video", in place of apps/video.asm; the GIME's
 # graphics modes as full-screen modes; 2026-12-20: those in "GIME Video", loaded by Video on a
 # Color Computer 3 only); tools/test_video3.py
@@ -739,7 +743,7 @@ $(BUILD)/%.mod: apps/%.asm $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.i
 # test_tbmath needs Python's mpmath
 tests: $(BUILD)/tiger156.dsk $(BUILD)/tiger.dsk $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin $(BUILD)/sched.mod $(BUILD)/sched3.mod $(BUILD)/video.mod $(BUILD)/video3.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/tigerhd.vhd
 	@$(PYTHON) tools/hwcheck.py --strict || exit 1   # (2026-12-22: no new direct hardware use outside hw.asm and drivers/)
-	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_plat test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_sound3 test_video3 test_vhd test_psg test_part test_mkpart test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr test_hyfs test_hyfsview test_tdraw; do \
+	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_plat test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_sound3 test_video3 test_vhd test_psg test_part test_mkpart test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr test_chess test_hyfs test_hyfsview test_tdraw; do \
 		printf "%s: " $$t; $(PYTHON) tools/$$t.py > $(BUILD)/$$t.log 2>&1 || fail=1; tail -1 $(BUILD)/$$t.log; done; \
 		if [ $$fail = 1 ]; then echo "tests: FAILED (build/coco2/<test>.log)"; exit 1; fi
 
