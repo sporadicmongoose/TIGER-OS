@@ -22,7 +22,7 @@ MENUS = [
                       ("close", "close", None, "gw_close"),
                       ("save", "save", "s", "gw_save"),
                       ("saveas", "save as..", None, "gw_svas"),
-                      ("print", "print", "p", NY),
+                      ("print", "print", "p", "gw_print"),
                       ("quit", "quit", "q", "gw_quit")]),
     ("edit", "edit", [("cut", "cut", "x", "gw_cut"),
                       ("copy", "copy", "c", "gw_copy"),

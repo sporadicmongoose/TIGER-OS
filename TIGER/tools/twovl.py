@@ -39,7 +39,7 @@ with tempfile.TemporaryDirectory() as t:
     subprocess.check_call(lw.split() + ["--format=raw", "-o", raw, src])
     copier = open(raw, "rb").read()
 recs = {}
-for n, c in enumerate("abcdefghijklm"):
+for n, c in enumerate("abcdefghijklmno"):
     body = open(os.path.join(out, f"twov_{c}.bin"), "rb").read()
     assert len(body) <= OV_MAX, (c, len(body))
     recs[n] = body.ljust(OV_MAX, b"\0") + copier

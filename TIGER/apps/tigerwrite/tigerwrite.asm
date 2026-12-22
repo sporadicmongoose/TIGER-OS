@@ -25,6 +25,7 @@
                 include "uilib.inc"
                 include "aksyms.inc"    ; (0.012) pool pages for the fonts
                 include "fontlib.inc"   ; (0.025) the Font Library's calls
+                include "iolib.inc"     ; (0.050) printing: PR_ calls
                 include "hw.inc"        ; (0.032) the MOOH's registers
 
                 org     0
@@ -1750,6 +1751,14 @@ ov_area         equ     *
                 ifeq    OVL-13          ; (0.049) repagination's cut
                 lbra    o_rp_cut
                 include "ovm.asm"
+                endc
+                ifeq    OVL-14          ; (0.050) printing
+                lbra    o_gw_print
+                include "ovn.asm"
+                endc
+                ifeq    OVL-15          ; (0.050) a page printed
+                lbra    pn_page
+                include "ovo.asm"
                 endc
 ov_end          equ     *
                 ifgt    OV_MAX-(ov_end-ov_area)
