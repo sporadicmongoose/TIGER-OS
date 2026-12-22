@@ -147,11 +147,17 @@ spg_c           clr     ,x+
                 lda     mdl_drv         ;   call it is for are kept across
                 pshs    d,x,y,u         ;   this one (File Copy's MakeSubDir
                 bsr     sp_bld          ;   on a hard drive jumped wild)
-                ldx     #ft_desc        ; (no File Tools, as on a launch disk:
-                lbsr    md_free         ;   System alone; File Tools' pages
-                puls    d,x,y,u         ;   back at once: kept, they left too
-                sta     mdl_drv         ;   little for a desk accessory
-                stb     tkIx            ;   beside the deskTop)
+                tst     ft_busy         ; (2026-12-22: not from under a File
+                bne     spg_k           ;   Tools call: MakeDir's entry write
+                ldx     #ft_desc        ;   built the path, freed File Tools
+                lbsr    md_free         ;   and returned into its next copy,
+                                        ;   which emptied a HyFS volume)
+                ; (no File Tools otherwise, as on a launch disk: System
+                ;   alone; its pages back at once: kept, they left too
+                ;   little for a desk accessory beside the deskTop)
+spg_k           puls    d,x,y,u
+                sta     mdl_drv
+                stb     tkIx
                 stx     tk_cur
                 sty     mdl_cd
                 stu     mdl_d
