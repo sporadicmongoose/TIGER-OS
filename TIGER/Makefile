@@ -159,9 +159,9 @@ DSKSLIM := --app "DESK TOP=$(BUILD)/desktop.mod" --util "File Manager=$(BUILD)/f
 
 # (0.578; 2026-11-11) TigerWRITE and its sample document on the
 # 720K and 360K system disks too: started from the deskTop, it quits to it
-TWOV := $(BUILD)/twovl.bin $(BUILD)/twov_a.bin $(BUILD)/twov_b.bin $(BUILD)/twov_c.bin $(BUILD)/twov_d.bin $(BUILD)/twov_e.bin $(BUILD)/twov_f.bin $(BUILD)/twov_g.bin $(BUILD)/twov_h.bin $(BUILD)/twov_i.bin $(BUILD)/twov_j.bin $(BUILD)/twov_k.bin $(BUILD)/twov_l.bin $(BUILD)/twov_m.bin
+TWOV := $(BUILD)/twovl.bin $(BUILD)/twov_a.bin $(BUILD)/twov_b.bin $(BUILD)/twov_c.bin $(BUILD)/twov_d.bin $(BUILD)/twov_e.bin $(BUILD)/twov_f.bin $(BUILD)/twov_g.bin $(BUILD)/twov_h.bin $(BUILD)/twov_i.bin $(BUILD)/twov_j.bin $(BUILD)/twov_k.bin $(BUILD)/twov_l.bin $(BUILD)/twov_m.bin $(BUILD)/twov_n.bin $(BUILD)/twov_o.bin
 TWOVF := --file "SYSTEM:TW Ov A=$(BUILD)/twov_a.bin" --file "SYSTEM:TW Ov B=$(BUILD)/twov_b.bin" \
-	--file "SYSTEM:TW Ov C=$(BUILD)/twov_c.bin" --file "SYSTEM:TW Ov D=$(BUILD)/twov_d.bin" --file "SYSTEM:TW Ov E=$(BUILD)/twov_e.bin" --file "SYSTEM:TW Ov F=$(BUILD)/twov_f.bin" --file "SYSTEM:TW Ov G=$(BUILD)/twov_g.bin" --file "SYSTEM:TW Ov H=$(BUILD)/twov_h.bin" --file "SYSTEM:TW Ov I=$(BUILD)/twov_i.bin" --file "SYSTEM:TW Ov J=$(BUILD)/twov_j.bin" --file "SYSTEM:TW Ov K=$(BUILD)/twov_k.bin" --file "SYSTEM:TW Ov L=$(BUILD)/twov_l.bin" --file "SYSTEM:TW Ov M=$(BUILD)/twov_m.bin"
+	--file "SYSTEM:TW Ov C=$(BUILD)/twov_c.bin" --file "SYSTEM:TW Ov D=$(BUILD)/twov_d.bin" --file "SYSTEM:TW Ov E=$(BUILD)/twov_e.bin" --file "SYSTEM:TW Ov F=$(BUILD)/twov_f.bin" --file "SYSTEM:TW Ov G=$(BUILD)/twov_g.bin" --file "SYSTEM:TW Ov H=$(BUILD)/twov_h.bin" --file "SYSTEM:TW Ov I=$(BUILD)/twov_i.bin" --file "SYSTEM:TW Ov J=$(BUILD)/twov_j.bin" --file "SYSTEM:TW Ov K=$(BUILD)/twov_k.bin" --file "SYSTEM:TW Ov L=$(BUILD)/twov_l.bin" --file "SYSTEM:TW Ov M=$(BUILD)/twov_m.bin" --file "SYSTEM:TW Ov N=$(BUILD)/twov_n.bin" --file "SYSTEM:TW Ov O=$(BUILD)/twov_o.bin"
 TWOVLF := --file "SYSTEM:TW Overlays=$(BUILD)/twovl.bin"
 TWAPP := --app TigerWRITE=$(BUILD)/tigerwrite.mod --file "SYSTEM:TW Code=$(BUILD)/twcode.bin" $(TWOVF) $(TWOVLF) --gwdoc
 $(BUILD)/tiger.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) tools/gwdoc.py $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
@@ -654,7 +654,7 @@ $(BUILD)/taskmgr.mod: apps/uitabs.inc $(BUILD)/tmsyms.inc
 # (TigerWRITE 0.032) its drawing and editing code as "TW Code" too
 $(BUILD)/twov_a.bin: $(BUILD)/tigerwrite.mod tools/twov.py
 	$(PYTHON) tools/twov.py "$(LWASM) $(APPFLAGS)" apps/tigerwrite/tigerwrite.asm $(BUILD)
-$(BUILD)/twov_b.bin $(BUILD)/twov_c.bin $(BUILD)/twov_d.bin $(BUILD)/twov_e.bin $(BUILD)/twov_f.bin $(BUILD)/twov_g.bin $(BUILD)/twov_h.bin $(BUILD)/twov_i.bin $(BUILD)/twov_j.bin $(BUILD)/twov_k.bin $(BUILD)/twov_l.bin $(BUILD)/twov_m.bin: $(BUILD)/twov_a.bin
+$(BUILD)/twov_b.bin $(BUILD)/twov_c.bin $(BUILD)/twov_d.bin $(BUILD)/twov_e.bin $(BUILD)/twov_f.bin $(BUILD)/twov_g.bin $(BUILD)/twov_h.bin $(BUILD)/twov_i.bin $(BUILD)/twov_j.bin $(BUILD)/twov_k.bin $(BUILD)/twov_l.bin $(BUILD)/twov_m.bin $(BUILD)/twov_n.bin $(BUILD)/twov_o.bin: $(BUILD)/twov_a.bin
 $(BUILD)/twovl.bin: $(BUILD)/twov_a.bin tools/twovl.py tools/geosfonts.py
 	$(PYTHON) tools/twovl.py "$(LWASM)" $(BUILD)
 $(BUILD)/twcode.bin: $(BUILD)/tigerwrite.mod tools/twtail.py

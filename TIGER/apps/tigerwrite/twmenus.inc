@@ -54,7 +54,7 @@ m_file          fcb     12,89
                 fdb     gw_svas
                 fdb     mi_print
                 fcb     MENU_ACTION
-                fdb     gw_notyet
+                fdb     gw_print
                 fdb     mi_quit
                 fcb     MENU_ACTION
                 fdb     gw_quit
@@ -246,7 +246,7 @@ gw_keys
                 fcb     $F3
                 fdb     gw_save
                 fcb     $F0
-                fdb     gw_notyet
+                fdb     gw_print
                 fcb     $F1
                 fdb     gw_quit
                 fcb     $F8

@@ -26,6 +26,8 @@ OV_J            equ     10              ; search (0.043)
 OV_K            equ     11              ; change (0.043)
 OV_L            equ     12              ; the pages in memory (0.044)
 OV_M            equ     13              ; repagination's cut (0.049)
+OV_N            equ     14              ; printing (0.050)
+OV_O            equ     15              ; a page printed (0.050)
 
 gw_start        ldd     #OV_A*256+0
                 bra     ov_go

@@ -112,12 +112,7 @@ es_1            std     <r3
                 sta     <r2L
                 lda     gw_cy1,pcr
                 sta     <r2H
-                lbsr    es_save         ; (0.032: what it covers kept)
-                lda     #1
-                jsr     SetPattern
-                jsr     Rectangle
-                clra
-                jsr     SetPattern
+                lbsr    es_save         ; (inverted: taken off the same way)
 es_x            rts
 
 ; the page drawn with the cursor on show: the window moved to it, down
@@ -363,57 +358,39 @@ efc_3           sta     <r2H
                 jsr     Rectangle
 efc_x           rts
 ;----------------------------------------------------------------------
-; (TigerWRITE 0.032) The cursor's mark is a line a dot wide: the screen's
-; bytes under it kept as it is drawn (es_save: r3 its column, r2L-r2H its
-; rows) and put back to take it off (es_rest) - nothing drawn again.
-; es_ok is cleared by anything that draws over the text (gw_render,
-; eq_core, the window moved on the screen).
+; The cursor's mark: a line a dot wide, inverted (es_save: r3 = r4 its
+; column, r2L-r2H its rows; kept) and inverted again to take it off
+; (es_rest) - nothing drawn again (2026-12-19: InvertRectangle, the
+; Display manager's; the screen's memory is never read). es_ok is cleared
+; by anything that draws over the text (gw_render, eq_core, the window
+; moved on the screen).
 ;----------------------------------------------------------------------
 es_save         jsr     TempHideMouse
-                ldd     <r3             ; its byte in each row
-                lsra
-                rorb
-                lsra
-                rorb
-                lsra
-                rorb
-                pshs    b
-                lda     <r2L
-                ldb     #SCR_BPR
-                mul
-                addd    #SCREEN
-                addb    ,s+
-                adca    #0
+                ldd     <r3
                 std     esv_a,pcr
-                lda     <r2H
-                suba    <r2L
-                inca
-                cmpa    #32
-                bls     ess_1
-                lda     #32
-ess_1           sta     esv_n,pcr
-                ldx     esv_a,pcr
-                leau    esv_b,pcr
-ess_l           ldb     ,x
-                stb     ,u+
-                leax    SCR_BPR,x
-                deca
-                bne     ess_l
+                ldd     <r2
+                std     esv_b,pcr
                 lda     #1
                 sta     es_ok,pcr
-                rts
+                jmp     InvertRectangle
 es_rest         tst     es_ok,pcr
                 beq     esr_x
                 jsr     TempHideMouse
                 clr     es_ok,pcr
-                ldx     esv_a,pcr
-                leau    esv_b,pcr
-                lda     esv_n,pcr
-esr_l           ldb     ,u+
-                stb     ,x
-                leax    SCR_BPR,x
-                deca
-                bne     esr_l
+                ldd     <r2             ; (the caller's r2-r4 kept)
+                ldx     <r3
+                ldu     <r4
+                pshs    d,x,u
+                ldd     esv_a,pcr
+                std     <r3
+                std     <r4
+                ldd     esv_b,pcr
+                std     <r2
+                jsr     InvertRectangle
+                puls    d,x,u
+                std     <r2
+                stx     <r3
+                stu     <r4
 esr_x           rts
 
 ; a click in the text
@@ -1216,3 +1193,21 @@ eqs_l           lda     ,x+
 ; it has none, a copy of the old one, so that only this paragraph changes.
 ; Byte 23 of a ruler: bits 0-1 the alignment, bits 2-3 the spacing.
 ;----------------------------------------------------------------------
+
+; (0.050, in the tail: the part that stays is full)
+; (0.050) A = an overlay, B = its entry: run, then the overlay that asked
+; read back (an overlay can call another and go on); the carry kept
+ov_call         pshs    d
+                lda     ov_cur,pcr
+                pshs    a
+                ldd     1,s
+                lbsr    ov_go
+                puls    a
+                leas    2,s
+                pshs    cc
+                cmpa    ov_cur,pcr
+                beq     ovc_x
+                lbsr    ov_load
+ovc_x           puls    cc,pc
+gw_print        ldd     #OV_N*256+0     ; (0.050) file > print
+                lbra    ov_go
