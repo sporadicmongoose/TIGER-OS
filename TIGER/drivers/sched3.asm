@@ -125,7 +125,8 @@ TR_WIN          equ     16              ; its paging window's block
 TR_REGS         equ     17              ; its r0-r15
 TR_TOP          equ     49              ; (2026-12-22) its stack's top
 TR_RET          equ     51              ; the return a trap took (0: none)
-TR_SIZE         equ     53
+TR_W            equ     53              ; (2026-12-22) its W, on a 6309
+TR_SIZE         equ     55
 TF_PRE          equ     1
 SC_NFN          equ     7
 
@@ -141,7 +142,13 @@ mod_start       fdb     M_SYNC
 mod_name        fcs     "Scheduler"
 sc_exports      fdb     sc_start
 
-sc_start        leax    sc_fn,pcr
+sc_start        clr     s3_63,pcr       ; (2026-12-22) a 6309? COMD on it, COMA
+                clrb                    ;   on a 6809 (which ignores the $10):
+                fcb     $10,$43         ;   then each task's W is its own (a
+                tstb                    ;   TFM stopped in one task must find
+                beq     scs_6           ;   its count again)
+                inc     s3_63,pcr
+scs_6           leax    sc_fn,pcr
                 stx     sc_vec
                 leax    sc_run,pcr
                 stx     sc_lpv
@@ -301,6 +308,10 @@ sc_yield        pshs    x
 ; the FIRQ masked: back to the main loop's pass
 sc_sw           ldu     sc_cur,pcr
                 sts     TR_SP,u
+                tst     s3_63,pcr       ; (a 6309: its W kept)
+                beq     sw_w
+                fcb     $10,$A7,$C8,TR_W ; STW TR_W,U
+sw_w
                 tst     s3_sh,pcr       ; (GIME Sound's: its count stopped, then
                 beq     sw_c            ;   its samples go on through the rest:
                 lbsr    s3_stop         ;   no gap in the sound for a switch)
@@ -329,7 +340,10 @@ sw_m            orcc    #CC_F
                 lds     sc_msp,pcr      ; the main loop's stack again
                 lda     #1              ; (its time is idle again: the
                 sta     ml_idle         ;   CPU samples)
-                puls    cc,a,b,dp,x,y,u,pc
+                tst     s3_63,pcr       ; (a 6309: the main loop's W back)
+                beq     sw_x
+                fcb     $10,$39         ; PULSW
+sw_x            puls    cc,a,b,dp,x,y,u,pc
 
 ; Exit (and a task's entry returning)
 sc_exit         ldu     sc_cur,pcr
@@ -360,18 +374,23 @@ sc_kill         cmpb    #SC_MAX
 
 ; the GIME's FIRQ (its vector is this while the main loop's pass runs).
 ; The FIRQ stacked only CC and PC: the rest is stacked here, as an IRQ
-; would have, with E set, so RTI puts every register back and the frame is
-; the same as Yield's.
+; would have, with E set, and the frame is the same as Yield's. (2026-12-22)
+; It is left with PULS, never RTI: on a 6309 in native mode RTI would take
+; E and F from this 6809 frame too. Another source's FIRQ is passed on
+; before any frame is made. On a 6309 each task's W is kept (TR_W) and the
+; main loop's on its stack. (FIRQ must stay the fast kind: MD's FM clear.)
 s3_firq         sta     s3_ta,pcr       ; (A)
-                lda     ,s+             ; CC as stacked
+                lda     GIME_FIRQR      ; which source (and answered)
+                bita    #GIME_TMR
+                bne     s3_f1
+                lda     s3_ta,pcr       ; (another: on, with the FIRQ's own
+                jmp     [s3_ovec,pcr]   ;   frame, CC and PC)
+s3_f1           lda     ,s+             ; CC as stacked
                 ora     #CC_E
                 pshs    u,y,x,dp,b      ; (above the PC already there)
                 ldb     s3_ta,pcr
                 pshs    b               ; A
                 pshs    a               ; CC, E set: a whole frame
-                lda     GIME_FIRQR      ; which source (and answered)
-                bita    #GIME_TMR
-                lbeq    s3_other
 s3_tmr          ldu     sc_cur,pcr      ; a task running?
                 beq     s3_rti
                 lda     TR_FLG,u
@@ -394,11 +413,11 @@ s3_later        tst     s3_sh,pcr       ; in the Kernal or a library: look
                 ldd     #S3_RETRY
                 stb     GIME_TMRL
                 sta     GIME_TMRH
-s3_rti          rti
-s3_ls           ldx     s3_ex,pcr       ; (GIME Sound's: the next sample)
-                lda     #1
-                sta     E_SLC,x
-                rti
+s3_rti          puls    cc,a,b,dp,x,y,u,pc ; (2026-12-22: not RTI, which on a
+s3_ls           ldx     s3_ex,pcr       ;   6309 in native mode would take E
+                lda     #1              ;   and F from this 6809 frame too)
+                sta     E_SLC,x         ; (GIME Sound's: the next sample)
+                puls    cc,a,b,dp,x,y,u,pc
 ; s3_trap (2026-12-22): the task is in a call (the Kernal, a library);
 ; rather than look again every few lines, find on its stack the return
 ; into its own code that the call will take (the nearest word above the
@@ -497,9 +516,6 @@ s3_slice        sta     s3_ta,pcr
                 pshs    b
                 pshs    a
                 lbra    s3_tmr
-s3_other        jmp     [s3_ovec,pcr]   ; another FIRQ (a cartridge's): to the
-                                        ;   handler there was (its RTI puts
-                                        ;   back the whole frame)
 
 ; the main loop's pass (sc_lpv): each ready task, and each asleep whose time
 ; has come, runs until it gives the processor back, or (on a Color Computer
@@ -561,7 +577,10 @@ scr_b           lda     ,x+
 ; sc_in: U = a task: it runs, until it gives the processor back or its
 ; slice ends (sc_sw comes back here, every register as it was)
 sc_in           pshs    u,y,x,dp,b,a,cc
-                stu     sc_cur,pcr
+                tst     s3_63,pcr       ; (a 6309: the main loop's W kept)
+                beq     si_w
+                fcb     $10,$38         ; PSHSW
+si_w            stu     sc_cur,pcr
                 clr     s3_try,pcr      ; (a new slice: s3_trap may look)
                 sts     sc_msp,pcr
                 ldd     <k_ticks
@@ -591,7 +610,10 @@ si_sh           lbsr    s3_live         ; (GIME Sound's samples, if it still
                 bcs     si_go           ;   runs)
                 lda     s3_sam,pcr
                 sta     E_SLC,x
-si_go           lds     TR_SP,u         ; (its frame's CC has the FIRQ on)
+si_go           tst     s3_63,pcr       ; (a 6309: its own W)
+                beq     si_g2
+                fcb     $10,$A6,$C8,TR_W ; LDW TR_W,U
+si_g2           lds     TR_SP,u         ; (its frame's CC has the FIRQ on)
                 puls    cc,a,b,dp,x,y,u,pc
 
 ; s3_arm: the timer's FIRQ ours for the pass (the FIRQ stays masked here;
@@ -755,6 +777,7 @@ s3_bud          fcb     S3_SLICE        ; the pass's budget, lines
 s3_lt           fdb     0               ; k_ticks at the last pass
 s3_len          fcb     S3_SLICE        ; a slice this pass: lines
 s3_sam          fcb     S3_SAMP         ;   and GIME Sound's samples
+s3_63           fcb     0               ; 1: a 6309 (W kept for each task)
 s3_on           fcb     0               ; 1: a Color Computer 3, the timer used
 s3_ta           fcb     0
 s3_ovec         fdb     0               ; the FIRQ's handler before the pass

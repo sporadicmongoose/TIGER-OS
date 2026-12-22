@@ -181,7 +181,7 @@ def coco3():
         check("Spawn %s: task %d" % ("ABCD"[n], n), not (c.cc & 1) and c.b == n, (c.cc, c.b))
     c = bus.call(S, a=4)
     tab, size = c.x, c.a
-    check("List: 6 entries of 53", c.b == 6 and size == 53, (c.b, size))
+    check("List: 6 entries of 55", c.b == 6 and size == 55, (c.b, size))
     check("A, B, C preemptible, D not (its level without the flag)",
           [bus.m[tab + i * size + 14] for i in range(4)] == [1, 1, 1, 0]
           and bus.m[tab + 3 * size + 1] == 2)
@@ -261,6 +261,33 @@ def trap():
           bus.w16(0x3104) == 0x3010, hex(bus.w16(0x3104)))
 
 
+def h6309():
+    print(" a Color Computer 3 with a 6309: each task's W its own, the main loop's kept:")
+    bus = Bus(2)
+    bus.cpu.h6309 = True
+    load(bus)
+    S = syms["Sched"]
+    asm(bus, 0x3000, [0x87, 0xCD, 0x01, 0x00])
+    # P ($3010): LDW #$1234; loop: STW $3104; inc $3108; bra loop
+    asm(bus, 0x3010, [0x10, 0x86, 0x12, 0x34, 0x10, 0xB7, 0x31, 0x04, 0x7C, 0x31, 0x08, 0x20, 0xF7])
+    # Q ($3020): LDW #$5678; loop: STW $3106; inc $3109; bra loop
+    asm(bus, 0x3020, [0x10, 0x86, 0x56, 0x78, 0x10, 0xB7, 0x31, 0x06, 0x7C, 0x31, 0x09, 0x20, 0xF7])
+    asm(bus, 0x30C0, b"P\0")
+    bus.call(S, a=0, b=2, x=0x3010, y=0x30C0)
+    bus.call(S, a=0, b=2, x=0x3020, y=0x30C0)
+    good = True
+    for i in range(6):
+        bus.cpu.w = 0xABCD
+        bus.m[0x3104:0x3108] = bytes(4)
+        bus.pass_()
+        good &= bus.cpu.w == 0xABCD
+        if i:
+            good &= bus.w16(0x3104) == 0x1234 and bus.w16(0x3106) == 0x5678
+    check("six passes, both tasks stopped in their loops: W never mixed",
+          good and bus.m[0x3108] > 1 and bus.m[0x3109] > 1,
+          (hex(bus.cpu.w), hex(bus.w16(0x3104)), hex(bus.w16(0x3106)), bus.m[0x3108], bus.m[0x3109]))
+
+
 SND_BASE, STEP_RTS = 0x6000, 0x0121
 
 
@@ -337,6 +364,7 @@ def coco2():
 def main():
     coco3()
     trap()
+    h6309()
     with_sound()
     coco2()
     print("test_sched3: %d failed" % len(fails))
