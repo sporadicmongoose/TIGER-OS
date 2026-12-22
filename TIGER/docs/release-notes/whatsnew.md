@@ -2,7 +2,7 @@
 
 As of 21 December 2026
 
-TIGER went from 0.720 to 0.789 between 12 and 22 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, a first reader for TIGER's own file system (HyFS), and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.790 between 12 and 22 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, a first reader for TIGER's own file system (HyFS), and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -24,6 +24,17 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.790 (22 December) [Kernal 0.2.26]
+
+#### Added
+- **Two sharper desks on the Color Computer 3:** Settings > Display > Screen offers 640 x 225 and 320 x 225, shown in the GIME's own modes.
+- **A Color Computer 3 with a 6309** copies screen rows several times faster, and Scheduler 3 keeps the 6309's extra register across task switches.
+- **TIGER records which machine it runs on and what it can do** (memory mapping, GIME video, fast clock and so on), so programs and drivers can ask for a feature rather than a machine.
+
+#### Changed
+- **Background tasks on a Color Computer 3 no longer slow the deskTop to half speed.** Scheduler 3 shares one time budget between its tasks and switches a task out as soon as a system call it was in returns.
+- **TigerPaint, TigerBASIC and Zork update at once on the colour desks.**
 
 ### 0.789 (22 December) [Kernal 0.2.25]
 
