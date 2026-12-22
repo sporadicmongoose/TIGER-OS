@@ -17,8 +17,6 @@
 o_gw_print      jsr     GotoFirstMenu
                 tst     gw_isopen,pcr
                 lbeq    pn_x
-                IO      PR_OPEN         ; no printer chosen: said so
-                lbcs    pn_err
                 leax    pn_s,pcr        ; which pages: "2", "2-5", "" (all)
                 clr     ,x
                 stx     <r5
@@ -27,7 +25,16 @@ o_gw_print      jsr     GotoFirstMenu
                 jsr     DoDlgBox
                 lda     <r0L
                 cmpa    #CANCEL
-                lbeq    pn_cl
+                lbeq    pn_x
+                ldx     #tk_desc        ; the Toolkit (the field's), the fonts,
+                jsr     md_free         ;   the Font Library and UI Library let
+                lbsr    gf_drop         ;   go, as save-as does, so the Print
+                ldx     #fn_desc        ;   Library has room on a 64K CoCo 2
+                jsr     md_free         ;   (they are read again when next
+                ldx     #ui_desc        ;   called)
+                jsr     md_free
+                IO      PR_OPEN         ; no printer chosen: said so
+                lbcs    pn_err
                 lda     usedRecords     ; the last page
                 tst     gw_unt,pcr      ; (untitled: the one page)
                 beq     pn_c
@@ -93,7 +100,6 @@ pn_e1           stx     <r5
                 leax    dlg_pne,pcr
                 stx     <r0
                 jmp     DoDlgBox
-pn_cl           IO      PR_CLOSE
 pn_x            rts
 
 ; X = text: a number -> B (1-255), X past it; carry set: none
