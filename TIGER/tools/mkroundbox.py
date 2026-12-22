@@ -22,6 +22,8 @@ TDS_BOX, TDS_GREY, TDS_FOCUS = 0, 1, 2
 TD_LINE, TD_PSET, TD_POLY, TD_CIRCLE, TD_TRI, TD_TEXT = 19, 20, 21, 22, 23, 24   # (2026-12-20)
 TD_P0, TD_P1 = 0x40, 0x41                                  # a coordinate: Pn from the edge
 TDS_TITLE, TDS_BUTTON, TDS_CHECK, TDS_VSCROLL = 3, 4, 5, 6
+TDS_HSCROLL, TDS_SLIDER, TDS_TAB, TDS_GRIP, TDS_POPUP = 7, 8, 9, 10, 11       # (2026-12-22)
+TD_PARAM, TD_PADD = 26, 27
 
 
 def p(base, n):
@@ -127,12 +129,65 @@ def vscroll_script():
     return s + b"\0"
 
 
+def hscroll_script():
+    """(2026-12-22) script 7, a horizontal scroll bar. Its box is the bar, 8
+    high. Arrow buttons 8 wide at each end; the thumb from P0 columns right
+    of the bar's left to P1 columns left of its right."""
+    s = bytes([TD_BOX, c(L, 0), c(T, 0), c(R, 0), c(B, 0), 0, 0, 0xFF])
+    s += bytes([TD_LINE, c(L, 7), c(T, 0), c(L, 7), c(B, 0), 1])
+    s += bytes([TD_LINE, c(R, -7), c(T, 0), c(R, -7), c(B, 0), 1])
+    s += bytes([TD_TRI, c(L, 2), c(T, 1), 3, 2, 0xFF])
+    s += bytes([TD_TRI, c(R, -5), c(T, 1), 3, 3, 0xFF])
+    s += bytes([TD_BOX, p(L, 0), c(T, 1), p(R, 1), c(B, -1), 2, 1, 0xFF])
+    return s + b"\0"
+
+
+def slider_script():
+    """(2026-12-22) script 8, a slider. Its box is the slider, 12 rows. A
+    track 4 rows high across the middle, filled black up to the knob; the
+    knob, 9 wide, with its left P0 columns from the box's left."""
+    s = bytes([TD_BOX, c(L, 0), c(T, 4), c(R, 0), c(T, 7), 1, 0, 0xFF])           # the track
+    s += bytes([TD_BOX, c(L, 0), c(T, 4), p(L, 0), c(T, 7), 1, 1, 0xFF])          # filled to the knob
+    s += bytes([TD_PARAM, 1, 8, TD_PADD, 1, 0, TD_PARAM, 2, 4, TD_PADD, 2, 0])    # P1 = P0+8, P2 = P0+4
+    s += bytes([TD_BOX, p(L, 0), c(T, 0), p(L, 1), c(B, 0), 3, 0, 0xFF])          # the knob
+    s += bytes([TD_LINE, p(L, 2), c(T, 3), p(L, 2), c(B, -3), 1])                 # its grip line
+    return s + b"\0"
+
+
+def tab_script():
+    """(2026-12-22) script 9, a tab: a pill. Flag 1: the chosen tab, filled
+    black (its label then drawn white). The label is the caller's."""
+    s = bytes([TD_BOX, c(L, 0), c(T, 0), c(R, 0), c(B, 0), PILL, 0, 0xFF])
+    on = bytes([TD_BOX, c(L, 0), c(T, 0), c(R, 0), c(B, 0), PILL, 1, 0xFF])
+    return s + bytes([TD_IF, 1, len(on)]) + on + b"\0"
+
+
+def grip_script():
+    """(2026-12-22) script 10, the resize grip: three diagonal lines in the
+    bottom right of its box (8 x 8, the window's corner)."""
+    s = b""
+    for n in (2, 5, 8):
+        s += bytes([TD_LINE, c(R, -1), c(B, -n), c(R, -n), c(B, -1), 1])
+    return s + b"\0"
+
+
+def popup_script(radius=3):
+    """(2026-12-22) script 11, a pop-up: a text field's rounded box with a
+    filled triangle pointing down at its right. Its box is the pop-up, 13
+    rows; the caller draws the chosen item's text."""
+    s = bytes([TD_BOX, c(L, 0), c(T, 0), c(R, 0), c(B, 0), radius, 0, 0xFF])
+    s += bytes([TD_TRI, c(R, -9), c(T, 5), 3, 1, 0xFF])
+    return s + b"\0"
+
+
 def scripts(focus_line=0xAA, grey=(0x55, 0xAA), radius=3):
     """TIGER's own scripts, as the theme carries them: box, grey, focus,
     title bar (3: drawn once the UI Library calls it), and the controls
-    (4 button, 5 check box / radio button, 6 vertical scroll bar)"""
+    (4 button, 5 check box / radio button, 6 and 7 the scroll bars, 8 slider,
+    9 tab, 10 resize grip, 11 pop-up)"""
     return [box_script(radius), grey_script(grey), focus_script(focus_line), title_script(),
-            button_script(radius), check_script(), vscroll_script()]
+            button_script(radius), check_script(), vscroll_script(), hscroll_script(),
+            slider_script(), tab_script(), grip_script(), popup_script(radius)]
 
 
 # the Kernal's own (0.713), for when no theme is loaded (before Start-up):

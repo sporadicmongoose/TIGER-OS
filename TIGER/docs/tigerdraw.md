@@ -60,11 +60,16 @@ dot a row changes colour every row. A caller's flags above bit 4 are ignored.
 | 5 | TDS_CHECK | flag 1: a check box, 2: a radio button; 4: checked, 8: chosen | the 9 x 9 control |
 | 6 | TDS_VSCROLL | a vertical scroll bar: arrow buttons 8 high at each end, the thumb from P0 rows below the bar's top to P1 rows above its bottom | the bar, 8 wide |
 
-A theme may hold up to 8 (TD_NS); 7 is free. TIGER's theme with all seven is 230 of its
-256 bytes; a horizontal scroll bar, slider, tab and resize grip need more room (a larger
-record or scripts in a file of their own).
-Script n is found through the theme's table at TH_SCR (16): one byte each,
-the script's offset in the record, 0 = none (the Kernal's own is used).
+| 7 | TDS_HSCROLL | a horizontal scroll bar: arrow buttons 8 wide at each end, the thumb from P0 columns right of the bar's left to P1 columns left of its right | the bar, 8 high |
+| 8 | TDS_SLIDER | a slider: a 4-row track filled black up to the knob; the knob 9 wide, its left P0 columns from the box's left (P1, P2 used inside) | the slider, 12 rows |
+| 9 | TDS_TAB | a tab, a pill; flag 1: the chosen one, filled black | the tab, 12 rows |
+| 10 | TDS_GRIP | the resize grip: three diagonal lines in the box's bottom right | the window's corner, 8 x 8 |
+| 11 | TDS_POPUP | a pop-up: a rounded box with a triangle pointing down at its right; the caller draws the item's text | the pop-up, 13 rows |
+
+A theme may hold up to 16 (TD_NS; 8 before version 4, 2026-12-22), 12-15 free. TIGER's
+theme with all twelve is 392 of its 512 bytes.
+Script n is found through the theme's table at TH_SCR (16): one word each from
+version 4 (a byte in version 3), the script's offset in the record, 0 = none (the Kernal's own is used).
 Until Start-up loads the theme the Kernal's own scripts draw: square boxes,
 the same grey and focus.
 
@@ -128,8 +133,7 @@ as its label: `TD_MEASURE 0, 4, "Cancel", 0` then `TD_BOX 0, 0, TD_P0, $FF, ...`
 
 Planned and not built yet:
 - loops (a list's rows, a scroll bar's ticks);
-- more scripts: the horizontal scroll bar, slider, tab and resize grip, once
-  there is room for them;
+- the UI Library calling scripts 4-11 for its controls;
 - a faster TD_BOX: today each row is up to three HorizontalLine calls, and a
   shadow means a second pass under the box.
 

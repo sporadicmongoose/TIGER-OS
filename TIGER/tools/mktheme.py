@@ -15,8 +15,8 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import mkroundbox  # noqa: E402
 
-TH_VERSION = 3
-TD_NS = 8
+TH_VERSION = 4
+TD_NS = 16
 THEMES = {
     "TIGER": dict(
         swin=1, sbtn=1, spart=0,   # shadows: windows, buttons, small parts
@@ -50,12 +50,14 @@ def record(t):
                  t.get("stripw", 28), t["focus"], t["barh"], t["itemh"], t["border"], t["accent"],
                  t["sel"], {"centre": 0, "left": 1}[t.get("titlealign", "centre")], 0, 0])
     ss = mkroundbox.scripts(t["focus"], t["grey"], t["radius"])
-    tab, body, o = [0] * TD_NS, b"", 16 + TD_NS
+    # (TH_VER 4, 2026-12-22) the table: TD_NS words, script n's offset in the
+    # record (big-endian, 0 = the Kernal's own); the record up to 512 bytes
+    tab, body, o = [0] * TD_NS, b"", 16 + 2 * TD_NS
     for i, x in enumerate(ss):
         tab[i] = o + len(body)
         body += x
-    rec = hdr + bytes(tab) + body
-    assert len(hdr) == 16 and len(rec) <= 256, len(rec)
+    rec = hdr + b"".join(bytes([v >> 8, v & 255]) for v in tab) + body
+    assert len(hdr) == 16 and len(rec) <= 512, len(rec)
     return rec                  # (Start-up builds it in: no padding)
 
 

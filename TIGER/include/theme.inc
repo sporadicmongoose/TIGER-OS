@@ -46,14 +46,16 @@ TH_MENUS        equ     15              ; (2026-12-20) where a program's menus a
                                         ;   "Menu bars"
 TH_RES          equ     16              ; (none left in the header: a new field
                                         ;   needs TH_VER 4 and the scripts moved)
-TH_SCR          equ     16              ; (2) TigerDraw's scripts: TD_NS bytes,
+TH_SCR          equ     16              ; (2; words from 4) TigerDraw's scripts: TD_NS words,
                                         ;   script n's offset in the record (0 =
                                         ;   none: the Kernal's own), then the
                                         ;   scripts (docs/tigerdraw.md)
-TH_VERSION      equ     3               ; (1 had RoundBox's rectangles at 16; 2 a TD_GREY with no masks)
+TH_VERSION      equ     4               ; (1 had RoundBox's rectangles at 16; 2 a TD_GREY with no masks;
+                                        ;   3 a byte table, 256 bytes; 4 a word table, 512 bytes)
+TH_SIZE         equ     512             ; (4) the record's largest size
 
 ; TigerDraw (0.713; kernal/uidraw.asm, docs/tigerdraw.md): the scripts
-TD_NS           equ     8               ; how many a theme may have
+TD_NS           equ     16              ; how many a theme may have (8 before TH_VER 4)
 TDS_BOX         equ     0               ; a box (RoundBox); flag 1: its shadow
 TDS_GREY        equ     1               ; a dimmed menu item (the box: the item)
 TDS_FOCUS       equ     2               ; the focus (the box: the control)
@@ -64,6 +66,13 @@ TDS_CHECK       equ     5               ; a check box (flag 1) or radio button (
 TDS_VSCROLL     equ     6               ; a vertical scroll bar: P0 the thumb's top
                                         ;   below the bar's top, P1 its bottom above
                                         ;   the bar's bottom
+TDS_HSCROLL     equ     7               ; (2026-12-22) a horizontal scroll bar: P0 the
+                                        ;   thumb's left from the bar's left, P1 its
+                                        ;   right from the bar's right
+TDS_SLIDER      equ     8               ; a slider: P0 the knob's left (it uses P1, P2)
+TDS_TAB         equ     9               ; a tab; flag 1: the chosen one
+TDS_GRIP        equ     10              ; the resize grip (the box: the window's corner)
+TDS_POPUP       equ     11              ; a pop-up (the caller draws its text)
 ; (0.730) TigerDraw's flags: bits 0-4 the caller's, bits 5-7 the screen's
 ; (set by TigerDraw; exactly one): TD_IF can pick a picture for each
 TDF_CALLER      equ     $1F             ; the caller's bits
