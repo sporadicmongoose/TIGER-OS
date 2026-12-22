@@ -398,6 +398,10 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             prefs[8:24] = bytes([27, 28, 29, 30, 31, 2, 2, 2, 2, 30, 0, 0, 0,
                                  int(port) if port else 4, 2, ord("J")])   # defaults, the port "Right
             prefs = bytes(prefs)        #   mouse" (the TTGO VGA32 board)
+        if os.environ.get("TPREFS_PRN"):  # (2026-12-21, testing) Prefs 48-51:
+            prefs = bytearray(prefs)    #   the printer, its speed, busy line,
+            prefs[48:52] = bytes(int(v) for v in os.environ["TPREFS_PRN"].split(","))
+            prefs = bytes(prefs)        #   line ends (docs/printing.md)
         if os.environ.get("TPREFS_WP"):  # (0.661, testing) a wallpaper set
             prefs = bytearray(prefs)
             prefs[29] = int(os.environ["TPREFS_WP"])

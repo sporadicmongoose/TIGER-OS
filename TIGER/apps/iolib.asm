@@ -21,10 +21,8 @@
                 include "aksyms.inc"
                 include "devtab.inc"
 
-PR_LEFT         equ     6*80            ; (iolprn.asm) a Tandy printer's
-                                        ;   lines kept for its next pass
 MARGIN          equ     6               ; base pages left to the system
-IO_DATA         equ     1314+PR_LEFT ; (2026-12-19) the printer's lines            ; its data: a sector on its way
+IO_DATA         equ     1314            ; its data: a sector on its way
                                         ;   to or from VM; (0.703) the
                                         ;   registry's three (iolreg.asm); (0.722) a disk's sector 0 and
                                         ;   its volume name (ioldev.asm)
@@ -64,12 +62,12 @@ io_tab          lbra    io_getmem       ; 0
                 lbra    io_devfind      ; 33 (0.722) the device table:
                 lbra    io_devinfo      ; 36   ioldev.asm
                 lbra    io_devlist      ; 39
-                lbra    io_propen       ; 42 (2026-12-19) printing:
-                lbra    io_prclose      ; 45   iolprn.asm
-                lbra    io_prpage       ; 48
-                lbra    io_prtext       ; 51
-                lbra    io_prgfx        ; 54
-                lbra    io_prdims       ; 57
+                lbra    io_none         ; 42-57: printing, the Print Library
+                lbra    io_none         ;   since 2026-12-22 (apps/printer.asm;
+                lbra    io_none         ;   the Kernal's IOCall sends them
+                lbra    io_none         ;   there)
+                lbra    io_none
+                lbra    io_none
                 lbra    io_none         ; 60-93 (free)
                 lbra    io_none
                 lbra    io_none
@@ -318,7 +316,6 @@ i_slot          fdb     0
 
                 include "iolreg.asm"
                 include "ioldev.asm"    ; (0.722)
-                include "iolprn.asm"    ; (2026-12-19) printing
                 include "iodisp.asm"    ; (2026-12-19) the Display manager's
 ; a number with no routine: carry set
 io_none         orcc    #1

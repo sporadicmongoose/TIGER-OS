@@ -6,8 +6,12 @@ SPDX-License-Identifier: CC-BY-SA-4.0
 
 A program never names a printer. It opens "the printer", sends text and
 graphics rows, and closes it; the printer set in Settings > Printer decides
-what goes out. The calls are the I/O Library's (`include/iolib.inc`,
-`apps/iolprn.asm`).
+what goes out. The calls are numbered with the I/O Library's
+(`include/iolib.inc`), but since 0.785 they are the Print Library's
+(`apps/printer.asm`, `apps/iolprn.asm`): a module of their own, about 7
+pages with its data, loaded into the pool at the first call and let go at
+EnterDeskTop. The Kernal's IOCall sends 42-57 there. (In the I/O Library
+they needed all of its 26 pages beside the printing program.)
 
 ## The calls
 
@@ -51,7 +55,7 @@ prints.
 down; the Tandy printers print 480 columns of 7 dots. Every fourth column is
 left out (the picture stays 8 inches wide, at 60 dots an inch), and the
 lines go out 7 a pass: the lines a pass does not take wait for the next row
-(the I/O Library keeps up to 6), and `PR_TEXT`, `PR_PAGE` and `PR_CLOSE`
+(the Print Library keeps up to 6), and `PR_TEXT`, `PR_PAGE` and `PR_CLOSE`
 print any left over before they leave graphics mode. The line-end setting
 follows the printer's own DIP switch (the DMP 132's switch 1-2: carriage
 return only, or with a line feed); the DMP 132 takes 600, 1200 and 2400

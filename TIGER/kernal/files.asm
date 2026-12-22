@@ -2130,6 +2130,8 @@ tk_unload       ldx     #0              ; (0.701) the ambient sound stops
                 lbsr    md_free
                 ldx     #io_desc        ; (0.570: the I/O Library's)
                 lbsr    md_free
+                ldx     #pr_desc        ; (2026-12-22: the Print Library's)
+                lbsr    md_free
                 tst     <t_fblk         ; (0.952: a font in extended RAM: the
                 beq     tku_s           ;   system font again)
                 lbsr    k_UseSystemFont
@@ -2189,6 +2191,9 @@ sn_desc         fcb     $FF,$E1         ; (0.693: block D of its own: $E0+1)
 gs_desc         fcb     $FF,1
                 fdb     s_gsmod
                 fdb     0
+pr_desc         fcb     $FF,1           ; (2026-12-22) Print Library: pool
+                fdb     s_prmod
+                fdb     0
 kd_end
 s_ftmod         fcn     "File Tools"
 tk_cur          fdb     0               ; the module being called, then its
@@ -2212,6 +2217,7 @@ s_psmod         fcn     "Speech"
 ; IOCall (TIGER, 0.570): JSR IOCall / FCB n: the I/O Library's routine n
 ; (apps/iolib.asm, include/iolib.inc), as UICall is the UI Library's
 s_iomod         fcn     "I/O Library"
+s_prmod         fcn     "Print Library"
 k_IOCall        leas    -2,s
                 pshs    d,x,y,u
                 ldx     10,s            ; the routine's number, inline
@@ -2219,7 +2225,7 @@ k_IOCall        leas    -2,s
                 stx     10,s
                 ldx     #io_desc
                 tstb                    ; (0.951) $80-$BF: the Font
-                bpl     ioc_g           ;   Library's (apps/fontlib.asm,
+                bpl     ioc_p           ;   Library's (apps/fontlib.asm,
                 ldx     #fn_desc        ;   include/fontlib.inc); (0.599)
                 bitb    #$40            ;   $C0 up: the Sound Library's
                 beq     ioc_f           ;   (apps/soundlib.asm,
@@ -2228,6 +2234,13 @@ k_IOCall        leas    -2,s
                 beq     ioc_c           ;   pool pages: let go after it
 ioc_f           andb    #$3F
 ioc_g           lbra    tkg_d
+ioc_p           cmpb    #42             ; (2026-12-22) 42-57, printing: the
+                blo     ioc_g           ;   Print Library's (apps/printer.asm)
+                cmpb    #57
+                bhi     ioc_g
+                subb    #42
+                ldx     #pr_desc
+                bra     ioc_g
 ; (0.696; the applications' note: Music's file box after a song,
 ; the Sound Library's 32 pages still held) SN_CLOSE lets the Sound Library
 ; go when it is in the pool (a stock CoCo 2: read again at the next call;
