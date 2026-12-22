@@ -25,6 +25,11 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.800 (22 December) [Kernal 0.2.29]
+
+#### Fixed
+- **Writing to a HyFS hard drive on a stock 64K Color Computer 2 hung after making a folder, and could empty the whole volume.** TIGER unloaded File Tools while one of its own calls was still running. A HyFS volume written on a 64K machine with 0.793 to 0.799 may be damaged: check it with `tools/hyfs.py check`, or make it again.
+
 ### 0.799 (22 December)
 
 #### Added
