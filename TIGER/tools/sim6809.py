@@ -28,6 +28,8 @@ class CPU:
         self.cc = I | F
         self.cycles = 0
         self.irq_line = False
+        self.h6309 = False          # (2026-12-22) a 6309, emulation mode: COMD,
+        self.w = 0                  #   W (LDW/STW, PSHSW/PULSW) and TFM only
         self.firq_line = False
         self.nmi_pending = False
         self.waiting = False        # CWAI / SYNC
@@ -588,6 +590,29 @@ class CPU:
 
     def page2(self, op):
         hi, lo = op >> 4, op & 0x0F
+        if self.h6309 and op in (0x43, 0x38, 0x39, 0x86, 0xA6, 0xA7, 0xB6, 0xB7):
+            if op == 0x43:                              # COMD
+                d = ((self.a << 8) | self.b) ^ 0xFFFF
+                self.a, self.b = d >> 8, d & 0xFF
+                self.nz16(d)
+                self.cc = (self.cc & ~V & 0xFF) | C
+            elif op == 0x38:                            # PSHSW
+                self.push16('s', self.w)
+            elif op == 0x39:                            # PULSW
+                self.w = self.pull16('s')
+            elif op == 0x86:                            # LDW #
+                self.w = self.fetch16()
+                self.nz16(self.w)
+            elif op in (0xA6, 0xB6):                    # LDW
+                ea = self.ea_indexed() if op == 0xA6 else self.ea_extended()
+                self.w = self.rd16(ea)
+                self.nz16(self.w)
+            else:                                       # STW
+                ea = self.ea_indexed() if op == 0xA7 else self.ea_extended()
+                self.wr16(ea, self.w)
+                self.nz16(self.w)
+            self.cycles += 6
+            return
         if hi == 0x2:                                   # long branches
             off = _s16(self.fetch16())
             if self.cond(lo):
@@ -625,6 +650,20 @@ class CPU:
 
     def page3(self, op):
         hi, lo = op >> 4, op & 0x0F
+        if self.h6309 and 0x38 <= op <= 0x3B:          # TFM (all at once)
+            pb = self.fetch()
+            regs = ('d', 'x', 'y', 'u', 's')
+            rs, rd = regs[pb >> 4], regs[pb & 15]
+            step = {0x38: (1, 1), 0x39: (-1, -1), 0x3A: (1, 0), 0x3B: (0, 1)}[op]
+            while self.w:
+                sa, da = self.reg16(rs), self.reg16(rd)
+                self.wr(da, self.rd(sa))
+                self.set16(rs, (sa + step[0]) & 0xFFFF)
+                self.set16(rd, (da + step[1]) & 0xFFFF)
+                self.w -= 1
+                self.cycles += 3
+            self.cycles += 6
+            return
         if op == 0x3F:                                  # SWI3
             self.interrupt(0xFFF2, True, 0)
             self.cycles -= 19
@@ -705,3 +744,18 @@ def _tables():
 
 
 CYC1, CYC2, CYC3 = _tables()
+
+
+def _reg16_get(self, r):
+    return (self.a << 8) | self.b if r == 'd' else getattr(self, r)
+
+
+def _reg16_set(self, r, v):
+    if r == 'd':
+        self.a, self.b = v >> 8, v & 0xFF
+    else:
+        setattr(self, r, v)
+
+
+CPU.reg16 = _reg16_get
+CPU.set16 = _reg16_set
