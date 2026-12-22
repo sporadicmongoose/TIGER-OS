@@ -111,4 +111,7 @@ wt_dg           pshs    a
                 orb     #DG_SIDE1
 wt_s            jsr     dg_dx_go
                 bra     wt_x
+
+                fcb     0,0,0           ; (2026-12-22) the CRC's room (tools/mkmod.py):
+                                        ;   it went over this path's last bytes
 mod_end
