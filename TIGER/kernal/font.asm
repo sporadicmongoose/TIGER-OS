@@ -474,6 +474,9 @@ pf_dir          lda     <t_y        ; all rows inside the window? (else
                 lda     <t_tmp3
                 cmpa    <windowBottom
                 bhi     pf_slow
+                lda     <t_y        ; (the rows to the video driver's
+                ldb     <t_tmp3     ;   DvDirty, IRQs held, before they
+                lbsr    g_dirty     ;   are written)
                 pshs    u
                 ldb     <t_y
                 lbsr    g_row

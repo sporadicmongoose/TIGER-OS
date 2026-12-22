@@ -15,7 +15,7 @@
 ;   2 v_palette VidPalette
 ;   3 v_ppout   the program's colours again (the monitor changed)
 ;   4 DvInfo, 5 DvBlit, 6 DvFill, 7 DvScroll, 8 DvFlip, 9 DvSave,
-;   10 DvRestore
+;   10 DvRestore, 11 g_desk (the four-colour desk on or off: below)
 ; The calls themselves are as drivers/video.asm describes them.
 ;
 ; Full-screen GIME modes:
@@ -60,6 +60,8 @@
                 include "geosapi.inc"
                 include "geosvars.inc"
                 include "memmap.inc"
+                include "gimedesk.inc"
+                include "v3k.inc"
 
 GIME_INIT0R     equ     $FF90
 GIME_VMODE      equ     $FF98           ; bit 7 graphics, bit 3 50 Hz
@@ -98,7 +100,7 @@ mod_start       fdb     M_SYNC
 mod_name        fcs     "GIME Video"
 g_exports       fdb     g_full,g_gui,v_palette,v_ppout
                 fdb     dv_info,dv_blit,dv_fill,dv_scroll,dv_flip
-                fdb     dv_save,dv_rest
+                fdb     dv_save,dv_rest,g_desk
 
 ; each GIME mode: VRES without the lines (HRES << 2 | CRES), bytes a row,
 ; width, colours
@@ -1648,6 +1650,428 @@ vgt_e           stx     1,s             ; (X: the error)
                 rts
 
 ;----------------------------------------------------------------------
+; The four-colour desk (2026-12-22, export 11): the GUI's 1-bit screen
+; ($0400) shown on a Color Computer 3 in the GIME's 256 x 192 x 4, each
+; pair of dots in the colour a Color Computer 2's composite picture gives
+; it (00 black, 01 blue, 10 orange, 11 white; the phase, vidCfg+1, swaps
+; blue and orange): artifact colour on an RGB monitor too. Display's
+; "Screen: Colour" (vidCfg 2).
+;
+; The Kernal keeps drawing into the 1-bit screen; every row it writes is
+; named to the g_dirty hook (kernal/mouse.asm), which marks it. Each 60th
+; the IRQ (chained in front of the Kernal's) turns up to DK_N marked rows
+; into the GIME screen (two blocks of VM's, taken while the desk is on),
+; through the paging window as win3; not while a disk waits for a sector
+; (dk_live) or a full-screen mode is on (vidFull). A row takes about 1000
+; cycles, so a whole screen shows in a fifth of a second.
+;
+; This part is resident: dk_beg to dk_end is copied into DK_PG pool pages
+; (include/gimedesk.inc: its layout), with its 512-byte table after it,
+; and stays there while the desk is on: GIME Video itself is let go.
+;
+; g_desk: A = 1: the desk on (on already: its colours again, for the
+; monitor or the phase). A = 0: off, everything given back. Carry set, X
+; = INSUFF_SPACE: no room for it.
+g_desk          pshs    d,x,y,u
+                lbsr    dk_find         ; X = the resident part, if it is on
+                tst     ,s
+                lbeq    gdk_off
+                lbcc    gdk_pal
+                lda     #2              ; the two blocks
+                sta     v_need,pcr
+                lbsr    v_take
+                lbcs    gdk_nr
+                sta     v_dkb,pcr
+                ldb     #DK_PG          ; the pages: at the pool's top (below
+                jsr     mm_newtop       ;   the drivers), so the pool stays in
+                lbcs    gdk_nb          ;   one piece for the programs
+                sta     v_dkh,pcr
+                jsr     mm_lock
+                stx     v_dkx,pcr
+                tfr     x,u             ; the code
+                leay    dk_beg,pcr
+                ldx     #dk_end-dk_beg
+gdk_c           lda     ,y+
+                sta     ,u+
+                leax    -1,x
+                bne     gdk_c
+                ldx     v_dkx,pcr       ; the table: a byte of the 1-bit screen
+                leax    dk_tab-dk_beg,x ;   -> its 8 dots as 4 pairs, each pair
+                leay    v_tart,pcr      ;   two dots of its colour
+                clrb
+gdk_t           pshs    b
+                lsrb
+                lsrb
+                lsrb
+                lsrb
+                lda     b,y
+                ldb     ,s
+                andb    #15
+                ldb     b,y
+                std     ,x++
+                puls    b
+                incb
+                bne     gdk_t
+                ldx     v_dkx,pcr
+                lda     v_dkb,pcr
+                sta     DK_B0,x
+                lda     v_dkh,pcr
+                sta     DK_HND,x
+                lbsr    dk_pal
+                pshs    cc              ; in: the IRQ's handler and g_dirty
+                orcc    #CC_I|CC_F
+                ldd     SV_IRQ+1
+                std     DK_OIRQ,x
+                leay    dk_irq-dk_beg,x
+                sty     SV_IRQ+1
+                leay    DK_MARK,x
+                sty     g_dirty+1
+                lda     #$7E            ; (the JMP last: its address is there)
+                sta     g_dirty
+                puls    cc
+                jsr     DK_SHOW,x
+                bra     gdk_ok
+gdk_pal         lbsr    dk_pal          ; on: the colours again
+                tst     vidFull         ;   (shown now unless a full-screen
+                bne     gdk_ok          ;   mode is: VidGUI shows them then)
+                jsr     DK_SHOW,x
+gdk_ok          puls    d,x,y,u
+                andcc   #$FE
+                rts
+gdk_off         bcs     gdk_ok          ; (off already)
+                pshs    cc
+                orcc    #CC_I|CC_F
+                lda     #$39            ; g_dirty an RTS again
+                sta     g_dirty
+                ldd     SV_IRQ+1        ; the IRQ's handler back, if it is
+                leay    dk_irq-dk_beg,x ;   still ours
+                pshs    y
+                cmpd    ,s++
+                bne     gdk_k
+                ldd     DK_OIRQ,x
+                std     SV_IRQ+1
+                clr     DK_MAG,x
+                puls    cc
+                jsr     DK_HIDE,x
+                lbsr    dk_give
+                lda     DK_HND,x
+                jsr     mm_dispose
+                bra     gdk_ok
+gdk_k           clr     DK_MAG,x        ; (another chained after it: its pages
+                puls    cc              ;   stay, the IRQ part passing on)
+                jsr     DK_HIDE,x
+                lbsr    dk_give
+                bra     gdk_ok
+gdk_nb          lda     v_dkb,pcr       ; (no pages: the blocks back)
+                lbsr    dk_give1
+gdk_nr          ldx     #INSUFF_SPACE
+                stx     2,s
+                puls    d,x,y,u
+                orcc    #$01
+                rts
+; dk_give: X = the resident part: its blocks free again (dk_give1: A = the
+; first block)
+dk_give         lda     DK_B0,x
+dk_give1        pshs    a,x
+                suba    moohB0
+                tfr     a,b
+                lbsr    v_bit
+                coma
+                anda    ,x
+                sta     ,x
+                lda     ,s
+                suba    moohB0
+                inca
+                tfr     a,b
+                lbsr    v_bit
+                coma
+                anda    ,x
+                sta     ,x
+                puls    a,x,pc
+; dk_find: X = the desk's resident part (carry clear), from g_dirty's JMP
+dk_find         lda     g_dirty
+                cmpa    #$7E
+                bne     dkf_n
+                ldx     g_dirty+1
+                leax    -DK_MARK,x
+                ldd     DK_MAG,x
+                cmpd    #$4453          ; "DS"
+                bne     dkf_n
+                ldd     DK_MAG+2,x
+                cmpd    #$4B33          ; "K3"
+                bne     dkf_n
+                andcc   #$FE
+                rts
+dkf_n           orcc    #$01
+                rts
+; dk_pal: X = the resident part: its colours for the monitor and the phase
+dk_pal          pshs    d,x,y,u
+                leau    DK_PAL,x
+                leay    v_palart,pcr    ; black, blue, orange, white
+                ldd     ,y
+                std     ,u
+                ldd     2,y
+                std     2,u
+                tst     vidCfg+1        ; the phase swapped: orange, blue
+                beq     dkp_m
+                lda     2,u
+                ldb     1,u
+                std     1,u
+dkp_m           tst     vidCfg+6        ; composite: its codes
+                beq     dkp_x
+                leay    v_cmp,pcr
+                ldb     #4
+dkp_c           lda     ,u
+                lda     a,y
+                sta     ,u+
+                decb
+                bne     dkp_c
+dkp_x           puls    d,x,y,u,pc
+
+;----------------------------------------------------------------------
+; The resident part (copied; position-independent; include/gimedesk.inc
+; gives the offsets the code below must keep)
+DK_N            equ     16              ; rows turned each 60th, at most
+dk_beg          lbra    dk_show
+                lbra    dk_hide
+                fdb     0               ; DK_OIRQ
+                fcb     0               ; DK_B0
+                fcb     0               ; DK_ON
+                zmb     4               ; DK_PAL
+                fcb     0               ; DK_ANY
+                fcb     0               ; DK_LAST
+                zmb     24              ; DK_MAP
+                fcc     "DSK3"          ; DK_MAG
+                fcb     0               ; DK_HND
+; g_dirty's routine: A = the first row, B = the last: marked (every
+; register and CC kept)
+dk_mark         pshs    cc,d,x,y,u
+                orcc    #CC_I|CC_F
+                cmpa    #191
+                bhi     dkm_x
+                cmpb    #191
+                bls     dkm_b
+                ldb     #191
+dkm_b           stb     dk_beg+DK_LAST,pcr
+                leau    dk_beg+DK_MAP,pcr
+                leay    dk_bits,pcr
+dkm_l           tfr     a,b
+                lsrb
+                lsrb
+                lsrb
+                leax    b,u
+                tfr     a,b
+                andb    #7
+                ldb     b,y
+                orb     ,x
+                stb     ,x
+                cmpa    dk_beg+DK_LAST,pcr
+                bhs     dkm_d
+                inca
+                bra     dkm_l
+dkm_d           lda     #1
+                sta     dk_beg+DK_ANY,pcr
+dkm_x           puls    cc,d,x,y,u,pc
+dk_bits         fcb     $80,$40,$20,$10,$08,$04,$02,$01
+
+; the IRQ: marked rows turned (and one row of the sweep), then the
+; Kernal's (or whoever's) handler
+dk_irq          tst     dk_beg+DK_ON,pcr
+                beq     dki_x
+                tst     >dk_live        ; (a disk waiting for a sector: not
+                bne     dki_x           ;   now)
+                tst     >vidFull        ; (a full-screen mode: not shown)
+                bne     dki_x
+                bsr     dk_conv
+dki_x           jmp     [dk_beg+DK_OIRQ,pcr]
+
+; dk_conv: up to DK_N marked rows turned (the window as win3, put back)
+dk_conv         lda     >win3
+                pshs    a
+                clr     dk_beg+DK_ANY,pcr
+                lda     #DK_N
+                sta     dk_n,pcr
+                leau    dk_beg+DK_MAP,pcr
+                clrb
+dkc_b           lda     b,u             ; a byte of the map: rows marked?
+                bne     dkc_r
+dkc_nb          incb
+                cmpb    #24
+                blo     dkc_b
+                bra     dkc_x
+dkc_r           pshs    b
+                lda     #$80
+                sta     dk_bit,pcr
+                lslb
+                lslb
+                lslb
+                stb     dk_rw,pcr
+dkc_i           ldb     ,s
+                lda     b,u
+                bita    dk_bit,pcr
+                beq     dkc_nx
+                eora    dk_bit,pcr      ; (unmarked first: a mark while it is
+                sta     b,u             ;   turned is kept)
+                lda     dk_rw,pcr
+                bsr     dk_row
+                dec     dk_n,pcr
+                beq     dkc_f
+dkc_nx          inc     dk_rw,pcr
+                lsr     dk_bit,pcr
+                bne     dkc_i
+                puls    b
+                bra     dkc_nb
+dkc_f           puls    b
+                lda     #1              ; (more, perhaps: next time)
+                sta     dk_beg+DK_ANY,pcr
+dkc_x           lda     dk_sw,pcr       ; and one row more each time, round
+                bsr     dk_row          ;   the screen (3 s): what a program
+                lda     dk_sw,pcr       ;   wrote itself, without DvDirty,
+                inca                    ;   shown too
+                cmpa    #192
+                blo     dkc_s
+                clra
+dkc_s           sta     dk_sw,pcr
+                puls    a
+                sta     >win3
+                sta     >WIN_TR
+                rts
+
+; dk_row: A = a row: its 32 bytes -> 64 on the GIME screen
+dk_row          pshs    a,u
+                ldb     #SCR_BPR
+                mul
+                addd    #SCR_BASE
+                tfr     d,x
+                lda     ,s
+                ldb     dk_beg+DK_B0,pcr
+                tsta
+                bpl     dkr_0           ; (rows 128-191: the second block)
+                incb
+dkr_0           stb     >win3
+                stb     >WIN_TR
+                anda    #$7F
+                ldb     #64
+                mul
+                addd    #WIN_ADDR
+                tfr     d,y
+                leau    dk_tab,pcr
+                lda     #8
+                sta     dk_k,pcr
+dkr_l           ldb     ,x+
+                clra
+                lslb
+                rola
+                ldd     d,u
+                std     ,y++
+                ldb     ,x+
+                clra
+                lslb
+                rola
+                ldd     d,u
+                std     ,y++
+                ldb     ,x+
+                clra
+                lslb
+                rola
+                ldd     d,u
+                std     ,y++
+                ldb     ,x+
+                clra
+                lslb
+                rola
+                ldd     d,u
+                std     ,y++
+                dec     dk_k,pcr
+                bne     dkr_l
+                puls    a,u,pc
+
+; DK_SHOW: the GIME on the desk's screen, its colours, every row marked
+dk_show         pshs    cc,d,x
+                orcc    #CC_I|CC_F
+                lda     #GIME_INIT0&$7F ; the GIME's own modes
+                bsr     dk_fen
+                sta     GIME_INIT0R
+                lda     #$80            ; graphics (50 Hz where the ticks are)
+                ldb     >tickRate
+                cmpb    #55
+                bhs     dks_6
+                ora     #$08
+dks_6           sta     GIME_VMODE
+                lda     #$11            ; 192 lines, 64 bytes a row, 4 colours
+                sta     GIME_VRES
+                clr     GIME_BRDR
+                clr     GIME_VSC
+                clr     GIME_HOFF
+                lda     dk_beg+DK_B0,pcr ; its first block: address / 8
+                lsla
+                lsla
+                clrb
+                std     GIME_VOFF
+                ldd     dk_beg+DK_PAL,pcr
+                std     GIME_PAL
+                ldd     dk_beg+DK_PAL+2,pcr
+                std     GIME_PAL+2
+                leax    dk_beg+DK_MAP,pcr
+                ldb     #24
+                lda     #$FF
+dks_m           sta     ,x+
+                decb
+                bne     dks_m
+                lda     #1
+                sta     dk_beg+DK_ON,pcr
+                sta     dk_beg+DK_ANY,pcr
+                puls    cc,d,x,pc
+; DK_HIDE: the GIME as the Color Computer 2 mode has it (Video writes the
+; GUI's colours after); nothing turned
+dk_hide         pshs    cc,d
+                orcc    #CC_I|CC_F
+                clr     dk_beg+DK_ON,pcr
+                lda     #GIME_INIT0
+                bsr     dk_fen
+                sta     GIME_INIT0R
+                clr     GIME_VMODE
+                clr     GIME_VRES
+                clr     GIME_VSC
+                clr     GIME_HOFF
+                ldd     #GUI_VOFF
+                std     GIME_VOFF
+                puls    cc,d,pc
+; dk_fen: A = INIT0's value, its FIRQ enable added while GIME Sound plays
+; (as v_fen)
+dk_fen          pshs    a,x
+                ldx     SV_FIRQ+1
+                ldd     -8,x
+                cmpd    #$534E          ; "SN"
+                bne     dkn_x
+                ldd     -6,x
+                cmpd    #$4433          ; "D3"
+                bne     dkn_x
+                tst     -1,x
+                beq     dkn_x
+                lda     ,s
+                ora     #$10
+                sta     ,s
+dkn_x           puls    a,x,pc
+dk_n            fcb     0
+dk_bit          fcb     0
+dk_rw           fcb     0
+dk_k            fcb     0
+dk_sw           fcb     0
+dk_end          equ     *
+dk_tab          equ     dk_end          ; (the table: 512 bytes, after it in
+                                        ;   the pages, made by g_desk)
+                ifne    dk_mark-dk_beg-DK_MARK
+                error   "dk_mark: not at DK_MARK"
+                endc
+                ifne    dk_beg+DK_MAG+5-dk_mark
+                error   "DK_MAG"
+                endc
+                ifgt    dk_end-dk_beg+512-DK_PG*256
+                error   "DK_PG: too few pages"
+                endc
+
+;----------------------------------------------------------------------
 v_rec           zmb     V3_SIZE         ; the mode on
 v_bin           fcb     0               ; VidFull's B
 v_vres          fcb     0
@@ -1710,6 +2134,9 @@ v_ibn           fcb     0               ;   v_vbuf's bytes read, used
 v_ibi           fcb     0
 v_rem           fdb     0               ;   the data's bytes left in VM
 v_t             fcb     0
+v_dkb           fcb     0               ; (g_desk) its blocks, its pages
+v_dkx           fdb     0
+v_dkh           fcb     0
 v_vbuf          zmb     ROWMAX          ; a VM line (DvBlit), the packed
                                         ;   data's 128 (DvSave, DvRestore)
 v_prv           zmb     ROWMAX          ; the line above (DvSave)

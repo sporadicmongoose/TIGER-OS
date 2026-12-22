@@ -402,6 +402,10 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             prefs = bytearray(prefs)    #   the printer, its speed, busy line,
             prefs[48:52] = bytes(int(v) for v in os.environ["TPREFS_PRN"].split(","))
             prefs = bytes(prefs)        #   line ends (docs/printing.md)
+        if os.environ.get("TPREFS_SCR"):  # (2026-12-22, testing) Display's
+            prefs = bytearray(prefs)    #   Screen (Prefs 24, vidCfg): 2
+            prefs[24] = int(os.environ["TPREFS_SCR"])   #   Colour on a Color
+            prefs = bytes(prefs)        #   Computer 3 (the four-colour desk)
         if os.environ.get("TPREFS_WP"):  # (0.661, testing) a wallpaper set
             prefs = bytearray(prefs)
             prefs[29] = int(os.environ["TPREFS_WP"])

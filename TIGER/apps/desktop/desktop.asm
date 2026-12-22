@@ -1354,6 +1354,10 @@ tbr_st          anda    b,y
                 leax    3,x
                 dec     dt_tb_n,pcr
                 bne     tb_row
+                lda     <r1H            ; (its rows to the video driver's
+                tfr     a,b             ;   DvDirty: written)
+                addb    #20
+                jsr     g_dirty
                 jsr     MouseUp
                 puls    u,pc
 tb_put          clrb                    ; screen = screen outside the mask,
