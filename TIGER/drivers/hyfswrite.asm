@@ -19,6 +19,8 @@
                 include "memmap.inc"
                 include "module.inc"
                 include "geosvars.inc"
+                include "tksyms.inc"    ; (2026-12-22) rbf_msec: the Kernal's
+                                        ;   map sector in MAPBUF
 
 ; a drive's state (as hyfsview.asm's)
 DS_ON           equ     0
@@ -39,6 +41,7 @@ FD_SIZ          equ     $09
 FD_DCR          equ     $0D
 FD_SEG          equ     $10
 FD_NSEG         equ     48
+NX              equ     41              ; (2026-12-22) extents in one block
 ; the HyFS module's context (hyfsview.asm, wv_ctx)
 C_LSN           equ     0
 C_BUF           equ     2
@@ -134,10 +137,8 @@ raw_at          jmp     [w_rd,pcr]
 ; wd_fd: an RBF FD (wv_buf) over a HyFS descriptor (rw2): its size, times
 ; and record 0 brought up to date; a folder's blocks remembered again
 ;----------------------------------------------------------------------
-wd_fd           lda     rw2+$27,pcr     ; (index blocks, extent blocks: not
-                bne    rvw_ro          ;   written yet)
-                lda     rw2+$40+8,pcr
-                bmi    rvw_ro
+wd_fd           lda     rw2+$27,pcr     ; (index blocks: not written yet;
+                bne    rvw_ro          ;   2026-12-22: extent blocks are)
                 ldx     wv_buf,pcr
                 leau    rw2,pcr
                 bsr    fd2d            ; size, times, record 0
@@ -146,7 +147,11 @@ wd_fd           lda     rw2+$27,pcr     ; (index blocks, extent blocks: not
                 ldd     wv_lsn,pcr
                 bsr     wseal
                 bcs    wv_x
-                lda     rw2+3,pcr       ; a folder: its blocks remembered
+                ldd     wx_old,pcr      ; (2026-12-22) an extent block no
+                beq     wdf_k           ;   longer used: freed
+                lbsr    w_freec
+                bcs     wv_x
+wdf_k           lda     rw2+3,pcr       ; a folder: its blocks remembered
                 cmpa    #2
                 bne    wv_ok
                 ldd     wv_lsn,pcr      ; (the view keeps them)
@@ -172,6 +177,13 @@ ns_x            rts
 ;----------------------------------------------------------------------
 fd2d            stx     wf_fd,pcr
                 stu     wf_d,pcr
+                ldd     #0              ; (2026-12-22) its extent block now
+                std     wx_old,pcr      ;   (0 none)
+                tst     $48,u
+                bpl     f2_o
+                ldd     $4B,u
+                std     wx_old,pcr
+f2_o
                 leay    FD_DAT,x        ; the times
                 leax    $11,u
                 lbsr    wtime
@@ -210,7 +222,7 @@ f2_l            tst     wf_k,pcr
                 std     2,u
                 bra     f2_nx
 f2_nw           lda     wf_ne,pcr       ; a new extent
-                cmpa    #2
+                cmpa    #NX
                 bhs     f2_full
                 lsla
                 lsla
@@ -244,13 +256,15 @@ f2_s            ldd     $40,u           ; (the descriptor's size the same)
                 std     $2B,u
                 ldd     $42,u
                 std     $2D,u
-                lda     wf_ne,pcr
-                sta     $48,u
-                leax    $4A,u           ; extents A and B
+                leax    $4A,u           ; extents A and B cleared
                 ldb     #12
 f2_z            clr     ,x+
                 decb
                 bne     f2_z
+                lda     wf_ne,pcr
+                sta     $48,u
+                cmpa    #2
+                lbhi    f2_xb           ; (2026-12-22) more: an extent block
                 tsta
                 beq     f2_u
                 ldd     wf_e,pcr
@@ -279,6 +293,52 @@ f2_iu           lda     #1
                 sta     $26,u
                 andcc   #$FE
                 rts
+
+; f2_xb (2026-12-22): wf_ne (3-NX) extents into an extent block ("RX", the
+; first sector of a cluster: the one it had, else one taken), written
+; before the descriptor; record 0's entry then says $80, extent A's
+; cluster the block's. The one it had is kept (wx_old: 0 after).
+f2_xb           ldd     wx_old,pcr
+                bne     fx_c
+                lbsr    w_take
+                bcs     fx_e
+fx_c            std     wx_c,pcr
+                ldd     #0
+                std     wx_old,pcr
+                leax    rw4,pcr
+                lbsr    zero
+                ldd     #$5258          ; "RX"
+                std     ,x
+                lda     wf_ne,pcr
+                sta     2,x
+                leay    wf_e,pcr        ; each: cluster (3), count (3)
+                leax    8,x
+                ldb     wf_ne,pcr
+fx_l            pshs    b
+                clr     ,x
+                ldd     ,y
+                std     1,x
+                clr     3,x
+                ldd     2,y
+                std     4,x
+                leax    6,x
+                leay    4,y
+                puls    b
+                decb
+                bne     fx_l
+                leax    rw4,pcr
+                ldd     wx_c,pcr
+                ldu     rv_ds,pcr
+                addd    DS_ZS,u
+                lbsr    wseal
+                bcs     fx_e
+                ldu     wf_d,pcr
+                lda     #$80
+                sta     $48,u
+                ldd     wx_c,pcr
+                std     $4B,u
+                lbra    f2_u
+fx_e            rts
 
 ; wtime: Y -> RBF's YY MM DD HH MM, X -> a HyFS time (7): set (Y kept)
 wtime           ldb     ,y              ; the year: 0 not known
@@ -735,6 +795,8 @@ wm_map          ldd     wv_lsn,pcr      ; g0
                 ldd     #0
                 std     wm_df,pcr
                 clr     wm_i,pcr
+                leax    rw2,pcr         ; (wm_fl's map sector: here rw2)
+                stx     wm_mb,pcr
 wmm_l           ldu     rv_ds,pcr       ; k = g - zs / 8
                 ldd     DS_ZS,u
                 lsra
@@ -822,38 +884,211 @@ wmm_n           ldd     wm_g,pcr
                 lbne    wmm_l
                 lbsr    wm_fl           ; the last sector, the headers
                 lbcs    wv_x
-                ldd     wm_df,pcr
-                beq     wmm_ok
-                ldd     #0
-                leax    rw2,pcr
-                lbsr    raw_at
+                lbsr    w_hdr
                 lbcs    wv_x
-                leax    rw2,pcr
-                lbsr    crc_ok          ; (a header not sound: left alone)
-                bcs    wmm_ok
-                ldb     rw2+$87,pcr     ; the zone's free clusters (3)
+wmm_ok          lbra    wv_ok
+
+; w_hdr: wm_df (signed) added to the zone's free clusters in both headers
+; (rw4; a header not sound: left alone)
+w_hdr           ldd     wm_df,pcr
+                beq     wh_ok
+                ldd     #0
+                leax    rw4,pcr
+                lbsr    raw_at
+                bcs     wh_e
+                leax    rw4,pcr
+                lbsr    crc_ok
+                bcs     wh_ok
+                ldb     rw4+$87,pcr     ; the zone's free clusters (3)
                 clra
                 pshs    d               ;   (24 bits + 16, signed)
-                ldd     rw2+$88,pcr
+                ldd     rw4+$88,pcr
                 addd    wm_df,pcr
-                std     rw2+$88,pcr
+                std     rw4+$88,pcr
                 puls    d
                 adcb    #0
                 tst     wm_df,pcr
-                bpl     wmm_p
+                bpl     wh_p
                 decb
-wmm_p           stb     rw2+$87,pcr
-                leax    rw2,pcr
+wh_p            stb     rw4+$87,pcr
+                leax    rw4,pcr
                 ldd     #0
                 lbsr    wseal
-                lbcs    wv_x
+                bcs     wh_e
                 ldu     rv_ds,pcr
                 ldd     DS_NS,u
                 subd    #1
-                leax    rw2,pcr
+                leax    rw4,pcr
                 lbsr    wraw
-                lbcs    wv_x
-wmm_ok          lbra    wv_ok
+                bcs     wh_e
+wh_ok           andcc   #$FE
+wh_e            rts
+
+;----------------------------------------------------------------------
+; (2026-12-22) a cluster taken or freed outside the Kernal's map writes
+; (an extent block's): its bit in the HyFS map, the group summarised, the
+; headers' free count, and the Kernal's map sector in MAPBUF too when it
+; holds it (else the Kernal's next write of that sector would undo it)
+;----------------------------------------------------------------------
+; w_take: -> D = a free cluster, taken. Carry set: none (X INSUFF_SPACE)
+w_take          clr     wt_g,pcr
+wtk_g           ldu     rv_ds,pcr       ; past the last group?
+                ldd     DS_NC,u
+                subd    #1
+                cmpa    #0
+                lsra
+                lsra
+                lsra
+                cmpa    wt_g,pcr
+                blo     wtk_no
+                ldb     wt_g,pcr
+                clra
+                addd    DS_MP,u
+                leax    rw4,pcr
+                lbsr    raw_at
+                bcs     wtk_e
+                leax    rw4,pcr
+                clrb
+wtk_b           lda     b,x
+                coma
+                bne     wtk_f
+                incb
+                bne     wtk_b
+                inc     wt_g,pcr
+                bra     wtk_g
+wtk_f           pshs    b               ; a byte with a 0 bit: which
+                clrb
+wtk_bt          lsla
+                bcs     wtk_h
+                incb
+                bra     wtk_bt
+wtk_h           stb     wt_b,pcr        ; cluster = g x 2048 + byte x 8 + bit
+                puls    b
+                clra
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                addb    wt_b,pcr
+                pshs    d
+                lda     wt_g,pcr
+                lsla
+                lsla
+                lsla
+                adda    ,s
+                sta     ,s
+                ldu     rv_ds,pcr       ; within the zone's clusters?
+                ldd     ,s
+                cmpd    DS_NC,u
+                bhs     wtk_n2
+                lda     #1
+                sta     wt_op,pcr
+                puls    d
+                pshs    d
+                bsr     w_bit
+                puls    d
+                rts
+wtk_n2          leas    2,s
+wtk_no          ldx     #INSUFF_SPACE
+                orcc    #1
+wtk_e           rts
+; w_freec: D = a cluster: freed
+w_freec         clr     wt_op,pcr
+; w_bit: D = a cluster, wt_op 1 take, 0 free (its map sector in rw4)
+w_bit           std     wt_c,pcr
+                lsra                    ; its group: c / 2048
+                lsra
+                lsra
+                sta     wm_j,pcr
+                tfr     a,b
+                clra
+                ldu     rv_ds,pcr
+                addd    DS_MP,u
+                leax    rw4,pcr
+                lbsr    raw_at
+                bcs     wb_e
+                ldd     wt_c,pcr        ; its byte: (c / 8) mod 256
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                leax    rw4,pcr
+                abx
+                lda     wt_c+1,pcr
+                bsr     w_mask          ; A = its bit
+                tst     wt_op,pcr
+                beq     wb_f
+                ora     ,x
+                bra     wb_s
+wb_f            coma
+                anda    ,x
+wb_s            sta     ,x
+                leax    rw4,pcr
+                stx     wm_mb,pcr
+                ldd     #0
+                std     wm_df,pcr
+                lbsr    wm_fl
+                bcs     wb_e
+                lbsr    w_hdr
+                bcs     wb_e
+                ldd     wt_c,pcr        ; the Kernal's map sector: its LSN
+                ldu     rv_ds,pcr       ;   zs + c, sector LSN / 2048
+                addd    DS_ZS,u
+                std     wt_c,pcr
+                lsra
+                lsra
+                lsra
+                cmpa    rbf_msec
+                bne     wb_ok
+                ldd     wt_c,pcr
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                clra
+                addd    #MAPBUF
+                tfr     d,x
+                lda     wt_c+1,pcr
+                bsr     w_mask
+                tst     wt_op,pcr
+                beq     wb_kf
+                ora     ,x
+                bra     wb_ks
+wb_kf           coma
+                anda    ,x
+wb_ks           sta     ,x
+wb_ok           andcc   #$FE
+wb_e            rts
+; w_mask: A (low 3 bits) -> A = $80 >> it
+w_mask          anda    #7
+                pshs    a
+                lda     #$80
+wm_ml           tst     ,s
+                beq     wm_mx
+                lsra
+                dec     ,s
+                bra     wm_ml
+wm_mx           leas    1,s
+                rts
+; w_rxq: the extent blocks queued by wm_free (descriptors gone) freed
+w_rxq           ldb     wq_n,pcr
+                beq     wq_x
+                decb
+                stb     wq_n,pcr
+                lslb
+                leax    wq_tab,pcr
+                ldd     b,x
+                lbsr    w_freec
+                bcc     w_rxq
+                rts
+wq_x            andcc   #$FE
+                rts
 
 ; wm_free: wm_fr = the bits freed in HyFS map byte wm_k: each cluster
 ; checked (a remembered descriptor's mark cleared, a folder forgotten)
@@ -869,7 +1104,7 @@ wm_free         ldd     wm_k,pcr        ; the first: k x 8
                 sta     wm_b,pcr
 wf_l1           lda     wm_fr,pcr
                 anda    wm_b,pcr
-                beq     wf_n1
+                lbeq    wf_n1
                 ldd     wf_c,pcr        ; remembered?
                 leax    wo_tab,pcr
                 ldb     #8
@@ -895,7 +1130,17 @@ wf_y1           leas    1,s
                 ldd     rw1,pcr
                 cmpd    #$5244          ; "RD"
                 bne     wf_r1
-                ldd     #0
+                tst     rw1+$48,pcr     ; (2026-12-22) record 0 in an
+                bpl     wf_nq           ;   extent block: its cluster freed
+                ldb     wq_n,pcr        ;   after the map (w_rxq)
+                cmpb    #4
+                bhs     wf_nq
+                inc     wq_n,pcr
+                lslb
+                leax    wq_tab,pcr
+                ldy     rw1+$4B,pcr
+                sty     b,x
+wf_nq           ldd     #0
                 std     rw1,pcr
                 leax    rw1,pcr
                 ldd     wf_l,pcr
@@ -923,14 +1168,14 @@ wm_fl           lda     wm_j,pcr
                 clra
                 ldu     rv_ds,pcr
                 addd    DS_MP,u
-                leax    rw2,pcr
+                ldx     wm_mb,pcr       ; (rw2, or rw4: w_bit's)
                 lbsr    wraw
                 lbcs     wfl_e
                 ldd     #0              ; count: free and the longest run
                 std     wm_fc,pcr
                 std     wm_rn,pcr
                 std     wm_bs,pcr
-                leax    rw2,pcr
+                ldx     wm_mb,pcr
 wfl_by          lda     ,x+
                 ldb     #8
 wfl_bi          lsla
@@ -955,7 +1200,8 @@ wfl_nx          decb
                 bne     wfl_bi
                 tfr     x,d
                 pshs    d
-                leax    rw2+256,pcr
+                ldx     wm_mb,pcr
+                leax    256,x
                 cmpx    ,s
                 puls    x
                 bhi     wfl_by
@@ -1077,7 +1323,7 @@ wf_t            fdb     0
 wf_c            fdb     0
 wf_q            fdb     0
 wf_n            fdb     0
-wf_e            zmb     8
+wf_e            zmb     NX*4            ; (2026-12-22) up to NX extents
 wf_f            fdb     0
 wf_fc           fdb     0
 wf_o            fdb     0
@@ -1101,9 +1347,21 @@ wm_fc           fdb     0
 wm_rn           fdb     0
 wm_bs           fdb     0
 wm_gl           fdb     0
+wm_mb           fdb     0               ; (2026-12-22) wm_fl's map sector
+wt_g            fcb     0
+wt_b            fcb     0
+wt_op           fcb     0
+wt_c            fdb     0
+wq_n            fcb     0
+wq_tab          zmb     8
+wx_old          fdb     0               ; the extent block it had (0 none)
+wx_c            fdb     0               ; the one written
 rw1             zmb     256
 rw2             zmb     256
 rw3             zmb     256
+rw4             zmb     256             ; (2026-12-22) clusters taken and freed,
+                                        ;   the header, an extent block: the
+                                        ;   folder path keeps rw1-rw3 busy
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

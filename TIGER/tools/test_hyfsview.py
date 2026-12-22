@@ -427,6 +427,58 @@ probs = v2.check()
 check("sound after the delete (%s)" % "; ".join(probs[:3]), probs == [])
 check("the clusters back but the folder's two", v2.z_free == free0 - 2)
 
+print("writing: more than two extents: an extent block (2026-12-22)")
+free1 = hyfs.Volume(img).z_free
+fdl = k.setnextfree()
+got = [k.setnextfree() for _ in range(12)]
+for q in got[1::2]:                         # every other one given back:
+    k.freeblock(q)                          #   six runs
+frag = got[0::2]
+for i, q in enumerate(frag):
+    hv.write(q, bytes([0x30 + i]) * 256)
+ok, x = hv.write(fdl, k.fd(0x03, 6 * 256, runs(frag)))
+check("the FD over six runs: written (it was refused past two)", ok)
+check("its entry in USER", k.add_entry(user, b"Pieces", fdl)[0])
+v2 = hyfs.Volume(img)
+a = v2.walk("/USER/Pieces")
+d = v2.rd_desc(a)
+check("record 0 in an extent block ($80)", d[0x48] == 0x80)
+rx = d[0x4B] << 8 | d[0x4C]
+blk_rx = img[(v2.z_start + rx) * 256:(v2.z_start + rx) * 256 + 256]
+check("the block: RX, six extents", bytes(blk_rx[0:2]) == b"RX" and blk_rx[2] == 6)
+check("its bytes in order", v2.get("/USER/Pieces") == b"".join(bytes([0x30 + i]) * 256 for i in range(6)))
+check("read back through the view: six segments", segs_of(hv.read(fdl)[1]) == runs(frag))
+probs = v2.check()
+check("sound (%s)" % "; ".join(probs[:3]), probs == [])
+check("free: 7 sectors and the block's cluster taken (%d -> %d)" % (free1, v2.z_free), v2.z_free == free1 - 8)
+print("writing: back to two runs: the extent block let go")
+for q in frag[2:]:
+    k.freeblock(q)
+ok, _ = hv.write(fdl, k.fd(0x03, 2 * 256, runs(frag[:2])))
+v2 = hyfs.Volume(img)
+d = v2.rd_desc(v2.walk("/USER/Pieces"))
+check("two extents here again", ok and d[0x48] == 2)
+probs = v2.check()
+check("sound (%s)" % "; ".join(probs[:3]), probs == [])
+check("free: the block's cluster back (%d)" % v2.z_free, v2.z_free == free1 - 3)
+print("writing: a file with an extent block deleted")
+more = [k.setnextfree() for _ in range(4)]
+for q in more[1::2]:
+    k.freeblock(q)
+segs = runs(frag[:2]) + runs(more[0::2])
+hv.write(fdl, k.fd(0x03, 4 * 256, segs))
+v2 = hyfs.Volume(img)
+check("four runs: an extent block again", v2.rd_desc(v2.walk("/USER/Pieces"))[0x48] == 0x80)
+f = k.remove_entry(user, b"Pieces")
+for st, n in segs_of(hv.read(f)[1]):
+    for q in range(st, st + n):
+        k.freeblock(q)
+k.freeblock(f)
+v2 = hyfs.Volume(img)
+probs = v2.check()
+check("sound after the delete (%s)" % "; ".join(probs[:3]), probs == [])
+check("every cluster back, the block's too (%d -> %d)" % (free1, v2.z_free), v2.z_free == free1)
+
 if FAIL:
     print("%d failed" % len(FAIL))
     sys.exit(1)
