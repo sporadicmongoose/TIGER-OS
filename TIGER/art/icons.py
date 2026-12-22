@@ -645,6 +645,19 @@ c.v(16, 6, 13)
 c.v(18, 4, 15)
 ICONS["sound"] = c.rows()
 
+# (2026-12-22) the Look Book's drawings for the files it shows; the rest stay
+# TIGER's own until the Look Book draws them
+import os as _os                                          # noqa: E402
+sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import lookbook_icons as _lb                              # noqa: E402
+for _n in ("doc", "write", "calc", "notepad", "folder", "printer", "trash"):
+    ICONS[_n] = _lb.desk(_n)
+# the full Trash: the Look Book's can with crumpled paper over its rim
+_t = [list(r) for r in ICONS["trash"]]
+for _x, _y in ((5, 0), (6, 0), (7, 1), (16, 0), (17, 1), (18, 0), (11, 0)):
+    _t[_y][_x] = "#"
+ICONS["trashfull"] = ["".join(r) for r in _t]
+
 # the icons the deskTop module itself carries (dticons.inc)
 DESK_ICONS = ["doc", "write", "paint", "calc", "notepad", "term", "desk", "app",
               "trash", "trashfull", "folder", "printer",
