@@ -10,6 +10,9 @@ every version after the folder before it, up to its own number:
 - WHATSNEW.md: each version's Added, Changed and Known issue lists;
 - FIXES.md: each version's Fixed list ("No fixes" if there were none).
 (2026-12-21: FIXES.md added; a folder covers the versions since the last.)
+(2026-12-22: versions are MAJOR.MINOR.REVISION from 0.8.1 on, each series
+in a folder of its own: releases/0.8/0.8.1/. The old 0.NNN numbers sort as
+0.N.NN, so 0.798 is before 0.800 = 0.8.0 and 0.8.1.)
 Run it from anywhere inside the repository; run it again after the page changes.
 """
 import re
@@ -21,11 +24,23 @@ LICENCE = ("This page is licensed under [Creative Commons Attribution-ShareAlike
            "International (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/).")
 
 
+VER_RE = r"0\.\d{3}|\d+\.\d+\.\d+"
+
+
+def vkey(v):
+    """a version's place in order: 0.798 -> (0, 7, 98), 0.8.1 -> (0, 8, 1)"""
+    p = v.split(".")
+    if len(p) == 2:
+        n = int(p[1])
+        return (int(p[0]), n // 100, n % 100)
+    return tuple(int(x) for x in p)
+
+
 def versions():
     """{"0.7xx": (heading, {part: [lines]})}"""
     out, cur, part = {}, None, None
     for line in SRC.read_text().splitlines():
-        m = re.match(r"### (0\.\d{3})\b(.*)", line)
+        m = re.match(r"### (" + VER_RE + r")\b(.*)", line)
         if m:
             cur, part = m.group(1), "Changed"
             out[cur] = (m.group(1) + m.group(2), {})
@@ -66,22 +81,32 @@ def page(title, vers, notes, parts, empty):
 
 def main():
     notes = versions()
-    folders = sorted(d.name for d in (ROOT / "releases").iterdir()
-                     if d.is_dir() and re.fullmatch(r"0\.\d{3}", d.name))
+    found = {}                          # version -> its folder
+    for d in (ROOT / "releases").iterdir():
+        if not d.is_dir():
+            continue
+        if re.fullmatch(r"0\.\d{3}", d.name):
+            found[d.name] = d
+        elif re.fullmatch(r"\d+\.\d+", d.name):      # a series' folder
+            for e in d.iterdir():
+                if e.is_dir() and re.fullmatch(r"\d+\.\d+\.\d+", e.name):
+                    found[e.name] = e
+    folders = sorted(found, key=vkey)
     prev = None
     for f in folders:
-        vers = sorted((v for v in notes if (prev is None or v > prev) and v <= f), reverse=True)
+        vers = sorted((v for v in notes if (prev is None or vkey(v) > vkey(prev)) and vkey(v) <= vkey(f)),
+                      key=vkey, reverse=True)
         prev = f
         if not vers:
-            print(f"no notes for releases/{f}")
+            print(f"no notes for {found[f].relative_to(ROOT)}")
             continue
-        d = ROOT / "releases" / f
+        d = found[f]
         (d / "WHATSNEW.md").write_text(page(f"What's new in TIGER {f}", vers, notes,
                                             ["Added", "Changed", "Known issue"],
                                             "Fixes only (see FIXES.md)."))
         (d / "FIXES.md").write_text(page(f"Fixes in TIGER {f}", vers, notes, ["Fixed"],
                                          "No fixes."))
-        print(f"wrote releases/{f}/WHATSNEW.md and FIXES.md ({len(vers)} version(s))")
+        print(f"wrote {found[f].relative_to(ROOT)}/WHATSNEW.md and FIXES.md ({len(vers)} version(s))")
 
 
 main()

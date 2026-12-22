@@ -25,6 +25,11 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.1 (22 December)
+
+#### Changed
+- **TIGER's version is numbered as the Kernal's: MAJOR.MINOR.REVISION.** 0.800 is 0.8.0; each change now adds 1 to the last number (0.8.1, 0.8.2, ...), so the numbers never run out. The middle number marks the milestones: 0.9.0 when HyFS is the default on hard drives, 0.95.0 with full Color Computer 3 support, and 1.0.0, TIGER 1.0. Each series' releases are in a folder of their own in the repository, such as `releases/0.8/0.8.1/`.
+
 ### 0.800 (22 December) [Kernal 0.2.29]
 
 #### Fixed

@@ -18,7 +18,7 @@ and added there, with their FM_ equates in the deskTop."""
 import os, re, subprocess, sys
 first, last, name = sys.argv[1:4]
 nostub = set(sys.argv[4:])
-VER = re.search(r'fcc\s+"(\d+\.\d+)"', open("include/version.inc").read()).group(1)
+VER = re.search(r'fcc\s+"([\d.]+)"', open("include/version.inc").read()).group(1)
 D = os.environ.get("FMCUT_SRC", "apps/desktop/desktop.asm")  # (0.737) another deskTop file
 DT = "apps/desktop/desktop.asm"
 src = open(D).read().split("\n")

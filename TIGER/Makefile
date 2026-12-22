@@ -32,8 +32,12 @@ svcheck: $(MODS) tools/svcheck.py
 WALLP := $(BUILD)/paper/wallpaper1-ripples.scr
 # make release: the disks to hand out, named as the releases
 # (tiger-0NNN-..., NNN from TIGER's version in include/version.inc)
-VER := $(shell sed -n 's/.*fcc *"0\.\([0-9]*\)".*/\1/p' include/version.inc | head -1)
-REL := $(BUILD)/release/tiger-0$(VER)
+# (2026-12-22) TIGER's version is MAJOR.MINOR.REVISION from 0.8.1 on, as the
+# Kernal's: the release folder releases/0.8.1/, its zips tiger-0.8.1-*.zip
+VER := $(shell sed -n 's/.*fcc *"\([0-9][0-9.]*\)".*/\1/p' include/version.inc | head -1)
+REL := $(BUILD)/release/tiger-$(VER)
+# the series (MAJOR.MINOR) has a folder of its own: releases/0.8/0.8.1/
+SERIES := $(shell echo $(VER) | cut -d. -f1,2)
 .PHONY: release
 release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/tigerhdlaunch180.dsk $(BUILD)/tigerhdlaunch360.dsk $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdlaunch.dsk $(BUILD)/tigerfnlaunch.dsk $(BUILD)/tigerbklaunch.dsk \
 		$(BUILD)/tigerhd.vhd $(BUILD)/tigersdclaunch.dsk $(BUILD)/tigersdc2.dsk \
@@ -47,7 +51,7 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/tigerhdlaunch180.dsk $(BUILD)/tiger
 	mkdir -p $(BUILD)/release
 	# (0.717; 2026-12-07: the CoCo SDC takes 8.3 names only) the
 	# files inside are named 8.3; the zip and README.TXT say which is which
-	$(PYTHON) tools/mkrelzip.py $(REL)-hdd.zip 0.$(VER) \
+	$(PYTHON) tools/mkrelzip.py $(REL)-hdd.zip $(VER) \
 		$(BUILD)/tigerhd.vhd TIGERHD.VHD "15MB hard drive image (IDE, DriveWire, CoCo SDC, VCC/MAME virtual hard disk; boots on its own on the SDC)" \
 		$(BUILD)/tigersdc2.dsk TIGER2MB.DSK "2MB hard drive image, boots on its own on the CoCo SDC (and XRoar's)" \
 		$(BUILD)/tigerhdlaunch.dsk LNCHHD.DSK "156K launch disk for any hard drive: HD0: is the first that answers (virtual hard disk, IDE, MOOH SD, CoCo SDC, Becker port, else DriveWire)" \
@@ -63,13 +67,13 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/tigerhdlaunch180.dsk $(BUILD)/tiger
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	# (0.720; 2026-12-12: the images go on GitHub, not Drive) a copy
 	# for the repository's releases/ folder, committed with the release
-	$(PYTHON) tools/mkrelzip.py $(REL)-720k.zip 0.$(VER) \
+	$(PYTHON) tools/mkrelzip.py $(REL)-720k.zip $(VER) \
 		$(BUILD)/tigeros.dsk TIGEROS.DSK "720K TIGER OS disk (drive A; boots)" \
 		$(BUILD)/applications.dsk APPS.DSK "720K Applications disk (drive B)" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	# (0.723) the 360K pair (40 tracks, two sides): smaller floppy systems
 	# and CoCo SDC-type devices; the 156K images are no longer made for it
-	$(PYTHON) tools/mkrelzip.py $(REL)-360k.zip 0.$(VER) \
+	$(PYTHON) tools/mkrelzip.py $(REL)-360k.zip $(VER) \
 		$(BUILD)/tiger360.dsk OS360.DSK "360K TIGER OS disk (drive A; boots; 40 tracks, two sides)" \
 		$(BUILD)/apps360.dsk APPS360.DSK "360K Applications disk (drive B)" \
 		$(BUILD)/extras360.dsk EXTRA360.DSK "360K Extras disk: wallpapers and more fonts, to copy from" \
@@ -77,14 +81,14 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/tigerhdlaunch180.dsk $(BUILD)/tiger
 	# (2026-12-15) the TTGO VGA32 board's set: the pointer a mouse;
 	# (2026-12-19) a hard drive install: the 156K launch disk and the
 	# image only (the image holds the system and the programs)
-	$(PYTHON) tools/mkrelzip.py $(REL)-ttgo.zip 0.$(VER) \
+	$(PYTHON) tools/mkrelzip.py $(REL)-ttgo.zip $(VER) \
 		$(BUILD)/ttgovhdlaunch.dsk LNCHVHD.DSK "156K launch disk: the board's virtual hard disk, TIGERHD.VHD" \
 		$(BUILD)/ttgohd.vhd TIGERHD.VHD "15MB hard drive image for the board's virtual hard disk" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	# (2026-12-22) the SDK, from the same tree: headers, tools, examples
 	$(PYTHON) tools/mksdk.py $(BUILD) $(REL)-sdk.zip
-	mkdir -p ../releases/0.$(VER)
-	cp $(REL)-hdd.zip $(REL)-720k.zip $(REL)-360k.zip $(REL)-ttgo.zip $(REL)-sdk.zip ../releases/0.$(VER)/
+	mkdir -p ../releases/$(SERIES)/$(VER)
+	cp $(REL)-hdd.zip $(REL)-720k.zip $(REL)-360k.zip $(REL)-ttgo.zip $(REL)-sdk.zip ../releases/$(SERIES)/$(VER)/
 	# (2026-12-15) each release folder's WHATSNEW.md, made from
 	# docs/release-notes/whatsnew.md (its entry for this version written first)
 	$(PYTHON) tools/relnotes.py
