@@ -17,16 +17,24 @@ DK_ON           equ     9               ; converting
 DK_PAL          equ     10              ; (4) its colours, as written
 DK_ANY          equ     14              ; rows marked
 DK_LAST         equ     15              ; (dk_mark's)
-DK_MAP          equ     16              ; (24) a bit a row: to convert
-DK_MAG          equ     40              ; "DSK3"
-DK_HND          equ     44              ; its pages' handle (mm_newtop)
-DK_KIND         equ     45              ; (2026-12-22) 1 four-colour 256 x 192;
+DK_MAP          equ     16              ; (32) a bit a row: to convert
+DK_MAG          equ     48              ; "DSK3"
+DK_HND          equ     52              ; its pages' handle (mm_newtop)
+DK_KIND         equ     53              ; (2026-12-22) 1 four-colour 256 x 192;
                                         ;   2 640 x 225 x 4, 3 320 x 225 x 16
                                         ;   (the 1-bit screen dot for dot, 2
-                                        ;   or 1 wide, in the middle)
-DK_NB           equ     46              ; its blocks (2 or 5)
-DK_VR           equ     47              ; VRES for it
-DK_MARK         equ     48              ; g_dirty's routine
-DK_PGW          equ     4               ; pages for kinds 2 and 3 (the code,
+                                        ;   or 1 wide, in the middle); 4 and 5
+                                        ;   the same modes at full resolution
+                                        ;   (a 640 or 320 x 225 1-bit screen
+                                        ;   in 4 VM blocks, 128-byte rows)
+DK_NB           equ     54              ; the GIME screen's blocks (2 or 5)
+DK_VR           equ     55              ; VRES for it
+DK_LR           equ     56              ; the last row (191, or 224)
+DK_MB           equ     57              ; DK_MAP's bytes in use (24 or 29)
+DK_S0           equ     58              ; kinds 4, 5: the 1-bit screen's first
+                                        ;   block (DK_B0 + 5; 0 for 1-3)
+DK_SB           equ     59              ; its bytes a row (32, 80 or 40)
+DK_MARK         equ     60              ; g_dirty's routine
+DK_PGW          equ     5               ; pages for kinds 2 and 3 (the code,
                                         ;   then 32 bytes of table)
-DK_PG           equ     6               ; pages (the code, then 512 bytes of table)
+DK_PG           equ     7               ; pages (the code, then 512 bytes of table)

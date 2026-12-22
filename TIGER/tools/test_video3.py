@@ -32,7 +32,7 @@ sys.path.insert(0, HERE)
 from sim6809 import CPU                                      # noqa: E402
 
 BUILD = os.path.join(HERE, "..", "build", "coco2")
-DONE, STACK_TOP, MOD_BASE, MOD2_BASE = 0xDEAD, 0x8000, 0x5000, 0x6800
+DONE, STACK_TOP, MOD_BASE, MOD2_BASE = 0xDEAD, 0x8000, 0x5000, 0x6400
 SRC = 0x6000                                                 # a buffer
 
 
@@ -187,7 +187,7 @@ class Bus:
                 continue
             if c.pc in (MM_NEWTOP, MM_LOCK, MM_DISPOSE):
                 if c.pc == MM_NEWTOP:
-                    if self.nopool or c.b not in (6, 4):
+                    if self.nopool or c.b not in (7, 5):
                         c.cc |= 1
                     else:
                         c.a, c.cc = DK_HANDLE, c.cc & 0xFE
@@ -736,6 +736,69 @@ def wide_tests():
         if ok:
             print("  %s: all right" % tag)
 
+
+def full_tests():
+    print(" stage C part 2's driver side: 640 x 225 x 4 and 320 x 225 x 16 at full resolution (kinds 4, 5):")
+    for cfg, vres, bits, sb in ((5, 0x7D, 2, 80), (6, 0x7E, 4, 40)):
+        bus = Bus(2, 512)
+        tag = "kind %d" % (cfg - 1)
+        bus.m[VIDCFG] = cfg                     # (Video: vidCfg - 1 is the kind)
+        c = bus.call(1, a=0)
+        irq = bus.w16(SV_IRQ + 1)
+        b0, s0 = bus.m[POOL + 8], bus.m[POOL + 58]
+        sb_ = bus.sb_used()
+        ok = check(tag + ": on, nine blocks next to each other (5 GIME, 4 the 1-bit screen)",
+                   not (c.cc & 1) and len(sb_) == 9 and sb_ == list(range(sb_[0], sb_[0] + 9))
+                   and s0 == b0 + 5 and bus.m[POOL + 54] == 5, (c.cc, sb_, b0, s0))
+        ok &= check(tag + ": VRES, 225 rows, its row bytes",
+                    bus.m[0xFF99] == vres and bus.m[POOL + 56] == 224 and bus.m[POOL + 57] == 29
+                    and bus.m[POOL + 59] == sb, (hex(bus.m[0xFF99]), bus.m[POOL + 56], bus.m[POOL + 59]))
+        src = s0 * 8192
+        ok &= check(tag + ": the 1-bit screen white at first",
+                    bus.phys[src] == 0xFF and bus.phys[src + 4 * 8192 - 1] == 0xFF)
+        rnd = random.Random(cfg)
+        for r in range(225):                    # (as the Kernal would draw: rows of 128 bytes)
+            o = src + r * 128
+            bus.phys[o:o + sb] = bytes(rnd.randrange(256) for _ in range(sb))
+        bus.call_at(G_DIRTY, a=0, b=224)
+        n = 0
+        while bus.m[POOL + 14] and n < 30:
+            bus.call_at(irq)
+            n += 1
+
+        def want(r):
+            out, acc, nb = bytearray(), 0, 0
+            for v in bus.phys[src + r * 128:src + r * 128 + sb]:
+                for i in range(8):
+                    acc = (acc << bits) | (1 if v & (0x80 >> i) else 0)
+                    nb += bits
+                    if nb == 8:
+                        out.append(acc)
+                        acc, nb = 0, 0
+            return bytes(out)
+
+        def got(r):
+            o = b0 * 8192 + r * 160
+            return bytes(bus.phys[o:o + 160])
+
+        bad = [r for r in range(225) if got(r) != want(r)]
+        ok &= check(tag + ": all 225 rows turned (%d 60ths), across the blocks' ends" % n, not bad and n in (15, 16), (bad[:8], n))
+        ok &= check(tag + ": the window as it was", bus.m[WIN_TR] == 0x39 and bus.m[WIN3] == 0x39)
+        for _ in range(225):
+            bus.call_at(irq)
+        bus.phys[b0 * 8192 + 200 * 160] ^= 0xFF                 # (the GIME's copy only)
+        bus.phys[src + 210 * 128] ^= 0x0F                       # (a write without g_dirty)
+        for _ in range(225):
+            bus.call_at(irq)
+        ok &= check(tag + ": the sweep: row 210 changed, turned; row 200 the same, left",
+                    got(210) == want(210) and got(200) != want(200), (got(210) == want(210), got(200) != want(200)))
+        bus.m[VIDCFG] = 0
+        c = bus.call(1, a=0)
+        ok &= check(tag + ": off: all nine blocks and the pages back",
+                    bus.sb_used() == [] and bus.rels == 1 and bus.m[G_DIRTY] == 0x39, (bus.sb_used(), bus.rels))
+        if ok:
+            print("  %s: all right" % tag)
+
 def desk_tests():
     print(" the four-colour desk (Screen: Colour):")
     for ram in (512, 128):
@@ -748,10 +811,10 @@ def desk_tests():
         c = bus.call(1, a=0)                    # VidApply 0
         jmp = bus.w16(G_DIRTY + 1)
         ok = check(tag + ": VidApply 0: g_dirty a JMP into its pages",
-                   not (c.cc & 1) and bus.m[G_DIRTY] == 0x7E and POOL <= jmp < POOL + 1536, (c.cc, hex(jmp)))
+                   not (c.cc & 1) and bus.m[G_DIRTY] == 0x7E and POOL <= jmp < POOL + 1792, (c.cc, hex(jmp)))
         irq = bus.w16(SV_IRQ + 1)
         ok &= check(tag + ": the IRQ chained in front, the old one kept",
-                    POOL <= irq < POOL + 1536 and bus.w16(POOL + 6) == IRQ_RTS, hex(irq))
+                    POOL <= irq < POOL + 1792 and bus.w16(POOL + 6) == IRQ_RTS, hex(irq))
         b0 = bus.m[POOL + 8]
         ok &= check(tag + ": two blocks of VM's, contiguous", bus.sb_used() == [b0 - bus.m[MOOHB0], b0 - bus.m[MOOHB0] + 1],
                     (b0, bus.sb_used()))
@@ -878,11 +941,13 @@ def main():
     save_tests()
     desk_tests()
     wide_tests()
+    full_tests()
     print(" again on a 6309 (rows and desk fills by TFM, W kept):")
     H6309[0] = True
     every_mode(512, 0)
     save_tests()
     wide_tests()
+    full_tests()
     print("test_video3: %d failed" % len(fails))
     sys.exit(1 if fails else 0)
 
