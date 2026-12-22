@@ -1,0 +1,31 @@
+# hwcheck.allow: the most direct hardware uses each file may have (2026-12-22: the baseline at 0.789).
+# Lower a count when a leak moves behind the platform services; never raise one.
+apps/dafplayer.asm 43
+apps/startup.asm 41
+apps/drivers.asm 29
+kernal/start.asm 26
+apps/snd_soft.asm 22
+apps/soundlib.asm 18
+kernal/kernal.asm 16
+kernal/mouse.asm 16
+apps/sysinfo.asm 15
+apps/speech.asm 14
+apps/zmachine.asm 10
+kernal/kbd.asm 9
+apps/vmupper.asm 9
+apps/iolprn.asm 5
+apps/vmatask.asm 5
+kernal/util.asm 4
+apps/snd_gmc.asm 4
+apps/toolkit.asm 4
+apps/vmtest.asm 4
+apps/tigerwrite/ova.asm 3
+kernal/graph.asm 2
+apps/maps.asm 2
+apps/vmmgr.asm 2
+apps/desktop/desktop.asm 2
+kernal/autostart.asm 1
+kernal/xcstub.asm 1
+apps/settings.asm 1
+apps/xcache.asm 1
+apps/tigerwrite/tigerwrite.asm 1
