@@ -2,7 +2,7 @@
 
 As of 21 December 2026
 
-TIGER went from 0.720 to 0.795 between 12 and 22 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, a first reader for TIGER's own file system (HyFS), and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.796 between 12 and 22 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, a first reader for TIGER's own file system (HyFS), and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -24,6 +24,17 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.796 (22 December)
+
+#### Added
+- **Chess:** a full application, against the computer (three levels) or for two players, on a 2D board or a 3D one, with promotion, taking back a move, check, checkmate and stalemate.
+
+#### Changed
+- **TIGER's built-in theme is the TIGER Look Book's** (the title at the left); the old one stays as "Classic". Every deskTop, Settings and Disk Utilities icon is now drawn in the Look Book's style.
+
+#### Fixed
+- **The File Selector shows its list on a 64K Color Computer 2 again** (since 0.789 it said "Not enough memory for the list").
 
 ### 0.795 (22 December)
 

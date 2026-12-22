@@ -45,6 +45,9 @@ def finish(mod):
     for b in mod[:8]:
         p ^= b
     mod[8] = p ^ 0xFF
+    if any(mod[-3:]):                               # (2026-12-22) the CRC's room:
+        print("mkmod: warning: %s: its last 3 bytes are not 0 (no 'fcb 0,0,0' "
+              "before mod_end?): the CRC goes over them" % sys.argv[1], file=sys.stderr)
     c = os9_crc(mod[:-3])
     mod[-3:] = bytes(x ^ 0xFF for x in c)
     assert os9_crc(mod) == (0x80, 0x0F, 0xE3)       # OS-9's check value
