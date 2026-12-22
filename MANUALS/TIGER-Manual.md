@@ -1,6 +1,6 @@
 # TIGER Manual
 
-As of 19 December 2026, TIGER 0.757
+As of 22 December 2026, TIGER 0.798
 
 This manual covers TIGER, the GEOS-like operating system for the Color Computer 2, with the Color Computer 3 and the Dragon 64 versions in development: what it is, how to use it, how to write programs for it, and every call in its API.
 
@@ -97,6 +97,8 @@ TIGER comes as a hard drive image and a small launch floppy for each way of reac
 
 A launch disk holds only what is needed to start the machine. Everything else comes from the hard drive.
 
+Two more disks help. **LNCHHD.DSK** is one launch disk for any hard drive: HD0: is the first hard drive that answers at start-up, whether an emulator’s virtual hard disk, IDE, the MOOH’s SD card, the CoCo SDC, the Becker port, or else DriveWire on the serial port. It also comes for 40-track drives: LNCHHD40.DSK (180K, one side) and LNCHHD36.DSK (360K, two sides). **EXTRA360.DSK** holds the eight wallpapers and six fonts that the 360K system disk has no room for; copy one into that disk’s System folder to use it.
+
 ## Starting TIGER
 
 Every launch disk starts in one of three ways.
@@ -138,7 +140,7 @@ Part 2 is the user's guide: the deskTop, your files and drives, the keyboard, th
 
 The deskTop is TIGER's file manager and home screen. It is an ordinary program on the system disk, not part of the Kernal.
 
-A window shows the files and folders of a disk. The icons down the right are the drives, with the Trash below them. The printer icon sits at the lower left. The menu bar runs across the top, with the date and time at the right.
+A window shows the files and folders of a disk. The icons down the right are the drives, with the Trash below them. The printer icon sits at the lower left. The menu bar runs across the top, with the clock at the right end, showing the date, the time and AM or PM when there is room.
 
 ### The menus
 
@@ -283,7 +285,7 @@ When a program needs a file, it shows the File Selector: a list of the files on 
 
 ### System Info
 
-System Info, in the TIGER menu, shows the machine, its memory, its drives and the cartridges it found. Its memory page shows how much of the pool is free and how much extended memory there is. If the deskTop cannot read the File Manager to list a folder, it shows an error box that says why, such as NO\_MEMORY.
+System Info, in the TIGER menu, shows the machine, its memory, its drives and the cartridges it found. It names the screen’s mode as the chips do, such as 256 x 192, RG6. Its memory page shows how much of the pool is free and how much extended memory there is. If the deskTop cannot read the File Manager to list a folder, it shows an error box that says why, such as NO\_MEMORY.
 
 ### Settings
 
@@ -305,13 +307,13 @@ Nothing is written until you choose Apply. Undo takes back the last change, up t
 
 ### Settings
 
-Settings is one window. The categories are listed at the left: Display, Keyboard, Joystick, Sound, Printer, Clock, Drives, Memory, Multi-Pak (if there is one) and System Info. The chosen category’s name and a short summary show at the right, with Open and Close at the bottom. UP and DOWN choose, ENTER (or a second click) opens the category’s panel, and BREAK closes the window. Settings keeps its choices in TIGER Prefs on the boot disk, and in the registry on a hard drive. The panels are:
+Settings is one window. The categories are listed at the left: Display, Keyboard, Joystick, Sound, Printer, Clock, Drives, Memory, Multi-Pak (if there is one) and System Info. The chosen category’s name and a short summary show at the right, with Open and Close at the bottom. UP and DOWN choose, ENTER (or a second click) opens the category’s page inside the window (OK or Cancel returns to the list), and BREAK closes the window. Settings keeps its choices in TIGER Prefs on the boot disk, and in the registry on a hard drive. The panels are:
 
-- **Drives:** what kind of drive each of the four is: a floppy, a hard drive image, DriveWire, Becker, IDE, an SD card or a RAM disk.
+- **Drives:** a list of up to four floppy drives, each with its tracks, sides and size, then every other drive by its device name, scrolling when there are more than fit. “Add a drive...” is at the end. A chosen drive’s settings show under the list, with Change kind and Remove for drives that are not floppies. A drive can be a floppy, a hard drive (auto, or an image), DriveWire, Becker, IDE, an SD card or a RAM disk. The arrow keys move the choice.
 - **Swap Files:** the size of the swap file on each disk. A disk can hold a swap file of 0K or more, in steps of 8K.
 - **Clock:** the time and date, and how they are shown: 12 or 24 hours, and the order of the date.
-- **Display:** black and white or artifact colour, and the desk's background.
-- **Input:** the joystick and the keyboard mouse: its keys, speed and the double-click time.
+- **Display:** black and white or artifact colour, on a Color Computer 3 the kind of monitor, RGB or composite (start-up asks once, and the answer is kept), and the desk's background.
+- **Input:** the joystick, the hi-res mouse interfaces (the CoCo Max 3 adapter on the right or left port, and Colorware’s CoCo Max Hi-Res Input Module) and the keyboard mouse: its keys, speed and the double-click time.
 - **Sound:** the sound device, and the voice used for speech.
 
 Settings that change what the hardware does take effect when you leave the panel.
@@ -320,12 +322,22 @@ Settings that change what the hardware does take effect when you leave the panel
 
 TIGER prints to a printer on the serial port. Choose *Settings > Printer*, or click the Printer on the desk, and set:
 
-- **The printer:** None, Text only, or Epson ESC/P and compatibles.
+- **The printer:** None, Text only, Epson ESC/P and compatibles, or Tandy’s DMP 100 to 430 and LP VII and VIII printers in graphics mode.
 - **Its speed:** 600 to 9600 baud.
 - **Its busy line:** wait for it, or ignore it.
 - **Line ends:** CR, or CR+LF.
 
 When you choose OK with a printer set, TIGER offers a test page. The None printer takes everything and sends nothing, so a program’s File > print can be tried without a printer. If a printer stays busy, or is off, for about 10 seconds, TIGER shows an error. A Text only printer leaves graphics out. Programmers: see “Printing” in Part 3.
+
+### Users and signing in
+
+A system that starts from a hard drive, an SD card or DriveWire has user accounts. At the first start TIGER asks for your name and makes your account: an admin, with a home folder at `USER/your name` holding Documents, Pictures and Downloads. With one account TIGER starts straight to the deskTop. With two or more, a sign-in box lists them.
+
+*Settings > Users* (the User Manager) adds accounts, makes an account an admin or a standard user, and deletes accounts. At least one admin always stays, and the account you are signed in to cannot be deleted. A deleted account’s home folder is kept. Passwords are planned.
+
+### The screen
+
+On a Color Computer 3, *Settings > Display > Screen* chooses how the deskTop is shown. Colour shows it in black, blue, orange and white, as artifact colours look on a Color Computer 2. 640 x 225 and 320 x 225 give sharper desks in the GIME’s own modes. A Color Computer 3 with a 6309 copies screen rows several times faster.
 
 ### The Task Manager
 
@@ -386,6 +398,18 @@ From the hardware up:
 The deskTop is an ordinary program on the system disk. It is not part of the Kernal.
 
 *Diagram: A program sees only the jump tables; the managers and drivers sit behind them (architecture · 2 jump tables, 4 managers, their drivers, the Kernal core)*
+
+Programs: the deskTop, applications and desk accessories\
+Jump tables · GEOS table at \$9810, TIGER table at \$9A10. Each entry points straight into its manager.\
+Memory Manager · the pool · virtual memory · swap, caches\
+I/O Manager · device table and names · storage and files · character devices\
+UI Manager · drawing, pointer · menus, dialogs · fonts\
+Sound Manager · Sound Library · speech\
+Drivers · none\
+Drivers · floppy, CoCo SDC, IDE, · DriveWire, Becker, MOOH SD · keyboard, joystick, mouse, · clock, printer, serial\
+Drivers · 6847 video · GIME on TIGER/3\
+Drivers · DAC · Speech/Sound Cartridge · Orchestra-90 · Games Master Cartridge\
+Kernal core · interrupts, start-up and reset, the module loader, MainLoop and dispatch · The Scheduler is a module it loads the first time a program starts a task
 
 A program reaches the system only through the two jump tables. Each entry points into the manager that serves it, and each manager reaches its hardware only through its own drivers.
 
@@ -590,7 +614,7 @@ A volume is at most 65,536 sectors (16MB) until the file system's sector numbers
 
 ### File systems
 
-TIGER's disks use the standard RBF file system. RBF is never extended, so floppies, the boot volume and exchange with NitrOS-9 stay compatible. A native file system for hard drive and SD partitions, HyFS (Hybrid File System), offers larger volumes, files up to 4GB made of records, names up to 255 bytes and file permissions. TIGER can read HyFS volumes (read only for now); writing is planned. The layout is in the file hyfs.md in the TIGER documents.
+TIGER's disks use the standard RBF file system. RBF is never extended, so floppies, the boot volume and exchange with NitrOS-9 stay compatible. A native file system for hard drive and SD partitions, HyFS (Hybrid File System), offers larger volumes, files up to 4GB made of records, names up to 255 bytes and file permissions. TIGER reads and writes HyFS volumes: folders and files can be made, written, moved, renamed and deleted, as on any other disk. The writer is a module, HyFS Write, loaded only while a file operation runs; on a 64K Color Computer 2 it needs about 15 pages of free memory, and with less the operation reports the volume as write-protected. A HyFS file may be in many pieces (up to 41 runs of the disk). Volumes use 256-byte clusters, and volumes made with larger clusters can still be read. Compression is planned for a later version of HyFS, set per file, folder or volume as on NTFS; swap files will never be compressed. The layout is in the file hyfs.md in the TIGER documents.
 
 ## Programs and modules
 
@@ -874,9 +898,45 @@ Open a file with the GEOS file calls (`FindFile`, `OpenRecordFile`, `ReadRecord`
 2. Take memory from the Memory Manager. Do not use fixed addresses in the pool.
 3. Use the jump table only. A program that follows these rules runs on both machines.
 
+## Drawing and full-screen graphics
+
+A program never reads or writes screen memory. It draws with the Kernal’s graphics routines (GEOS’s lines, rectangles, patterns, text and bitmaps) and with the Display manager’s calls. That lets TIGER draw on any screen the machine has, and lets a program written for the Color Computer 2 run unchanged on the Color Computer 3.
+
+### Drawing from a program
+
+Four calls move pictures in and out of the screen. They live in the Display Manager, one module that also holds TigerDraw; it loads on first use and is let go when the deskTop starts. Programs reach them through `IOCall` with the `DM` macro in `include/displib.inc`: `DM DM_BLIT`.
+
+A picture is a buffer of 1-bit dots, its rows in order, each `r1L` bytes wide. Bit 7 is the left dot, and a set bit is black. Positions are in dots, with x in a word and y in a byte. A clip box in `r5` keeps a picture out of an area, such as the menu bar: it points to four bytes, the top and bottom lines and the left and right columns (the dot column divided by 8). With `r5` zero the whole screen is the box. A picture partly past the left or top edge draws its visible part.
+
+- **DM\_BLIT** draws a buffer. Mode 0 copies it, mode 1 draws only its black dots, and mode 2 copies it through a mask, leaving the screen as it was where the mask is clear.
+- **DM\_READ** copies a rectangle of the screen into a buffer, to save what a moving picture covers.
+- **DM\_SCROLL** moves an area up or down by whole rows, and fills the rows it frees with the current pattern.
+- **DM\_FILL** fills a rectangle with a pattern of your own, eight bytes, aligned to the screen as GEOS patterns are.
+
+To bounce a card across the screen: DM\_READ what is under the card, DM\_BLIT the card in mode 2 with its mask and a clip box that avoids the menu bar, then DM\_BLIT the saved picture back before the next move. Part 4 gives each call’s registers.
+
+### Full-screen graphics
+
+A game, a paint program or a slide show may take the whole screen in a mode the machine offers. It still never sees screen memory: it asks the Display manager, draws through the same four calls, and gives the screen back.
+
+1. `DM_MODES` returns the list of modes this machine has, so a program picks one that exists.
+2. `DM_FULL` switches to a mode and returns a record of its width, lines, colours, bytes a row and size. It sets carry if the machine cannot show the mode.
+3. Draw. While a full-screen mode is on, DM\_BLIT, DM\_READ, DM\_SCROLL and DM\_FILL draw in that mode, with buffers in its own packing (1, 2 or 4 bits a dot, as the screen holds them). DM\_FILL and DM\_SCROLL work in whole bytes. `DM_VSYNC` waits for the next frame, so movement does not tear, and `DM_PALETTE` sets the colours on a screen that has a palette.
+4. `DM_GUI` brings back the deskTop, with the screen, the palette, the pointer and the menus as they were.
+
+Whatever a program does, CLEAR+BREAK returns to the deskTop. A program should still call `DM_GUI` before it ends. On the Color Computer 2, the modes are the VDG’s RG2, CG3, RG3 and CG6. On the Color Computer 3, they are the GIME’s: 2 colours at 128 to 640 dots across, 4 colours at up to 640, and 16 colours at up to 320, at 192, 200 or 225 lines. Full-screen modes work on the Color Computer 2, on a MOOH and on the Color Computer 3. A program must still be ready for carry set, if a machine cannot show the mode. Showing one screen while drawing in another (`DM_FLIP`) is planned.
+
+### The video drivers
+
+Program authors do not call the video driver; the Display manager does. Two drivers share the work. “Video” is loaded on every machine. “GIME Video” is loaded only when a program asks for one of the Color Computer 3’s own screens, so a Color Computer 2 keeps that memory. The Kernal reports each screen row it changes through a hook that a video driver can take over, which is how a driver for a different screen follows what the deskTop draws.
+
+### How the interface is drawn
+
+The windows, menus, dialog boxes and buttons are drawn from small scripts held in the theme, not from code. TigerDraw, a module that loads with the first box, runs them. A script is a GEOS graphics string with TIGER’s commands added: filled and framed boxes with rounded corners, lines, dots, circles, triangles, placed text, and tests that choose a picture for the screen in use. Four values passed by the caller let one script draw a button as wide as its label, a scroll bar’s thumb in its place, or a check box on or off. A theme can change the look of every control by changing its scripts. A theme is up to 512 bytes and holds up to 16 shapes: boxes, title bars, push buttons, check boxes, radio buttons, vertical and horizontal scroll bars, sliders, tabs, a window’s resize grip and pop-up menus. TIGER’s built-in theme is drawn from the TIGER Look Book; the earlier one stays as “Classic”, and themes made for earlier versions still work. The commands are listed in Part 4.
+
 ## Printing
 
-A program never names a printer. It opens “the printer”, sends text and graphics rows, and closes it. The printer set in *Settings > Printer* decides what goes out. The calls are in the I/O Library and are made with the `IO` macro.
+A program never names a printer. It opens “the printer”, sends text and graphics rows, and closes it. The printer set in *Settings > Printer* decides what goes out. The calls are in the Print Library, a small module of its own, and are made with the `IO` macro.
 
 | Call | In | Does |
 | --- | --- | --- |
@@ -1173,6 +1233,56 @@ The calls are made with the `UI` macro, which loads the window record into U, ca
 
 The list calls (`UI_LIST`, `UI_LROWS`, `UI_LROW`, `UI_LSEL`, `UI_LHIT`, `UI_LSCROLL`) take a list's record in U, made with the `UIL` macro.
 
+### Display manager calls
+
+Made with the `DM` macro (`JSR IOCall` followed by the function byte), from `include/displib.inc`. Every register is kept and carry is clear on success. A picture is 1 bit a dot, its rows in order, each `r1L` bytes wide, bit 7 the left dot, a set bit black. In a full-screen mode the buffers use that mode’s own packing.
+
+| Call | Number | In | Does |
+| --- | --- | --- | --- |
+| `DM_BLIT` | 96 | X = buffer, `r1L` = width in bytes, `r1H` = height, `r3` = x (dots, signed), `r2L` = y, B = mode, U = mask buffer (mode 2), `r5` = clip box or 0 | Draws the buffer. B = 0 copies, 1 draws the black dots only, 2 copies through the mask. B bit 7: `r2L` is signed and what is above line 0 is not drawn |
+| `DM_READ` | 99 | X = buffer, `r1L`, `r1H`, `r3`, `r2L` as DM\_BLIT, B bit 7 as DM\_BLIT | Copies that part of the screen into the buffer. Outside the screen it reads white |
+| `DM_SCROLL` | 102 | `r2L`/`r2H` = top and bottom lines, `r3`/`r4` = left and right dots (`r3` AND 7 = 0, `r4` AND 7 = 7), A = rows (+ up, − down) | Moves the rectangle. The rows left are filled with the current pattern (SetPattern) |
+| `DM_FILL` | 105 | `r2L`/`r2H`, `r3`/`r4` = the rectangle (as Rectangle), X = 8 bytes | Fills the rectangle with your own 8 x 8 pattern, aligned to the screen |
+| `DM_FULL` | 108 | A = mode (0 to 3: RG2, CG3, RG3, CG6, with B = the colour set; $10 to $24: a GIME mode, with B = lines: 0 for 192, 1 for 200, 2 for 225) | Starts a full-screen mode. X = its record. Carry set if this machine cannot show it (X = the error) |
+| `DM_GUI` | 111 |  | Back to the deskTop |
+| `DM_PALETTE` | 114 | A = 0 to 15 with B = an RGB code (R1 G1 B1 R0 G0 B0); or A = $FF with X = 16 codes | Sets the colours of a full-screen mode. Carry set if it has no palette |
+| `DM_FLIP` | 117 |  | Two screens, one shown while you draw in the other. Not built yet: carry set |
+| `DM_MODES` | 120 |  | X = the list of modes this machine has |
+| `DM_VSYNC` | 123 |  | Waits for the next frame |
+
+DM\_FULL’s record is read with these offsets: `DMR_MODE` 0, `DMR_WIDTH` 1 (2 bytes, dots), `DMR_LINES` 3 (2), `DMR_COLS` 5 (2, 4 or 16), `DMR_BPR` 6 (2, bytes a row) and `DMR_BYTES` 8 (2, the screen’s size). It holds no addresses.
+
+### TigerDraw
+
+TigerDraw draws the interface from the scripts in the theme (Part 3, “How the interface is drawn”). It is called with the script number in A (TDS\_BOX 0, TDS\_GREY 1, TDS\_FOCUS 2; a theme holds up to 8), the script’s flags in B, the box’s top and bottom rows in `r2L` and `r2H`, its left and right columns in `r3` and `r4`, and four caller values P0 to P3 in `r5L`, `r5H`, `r6L` and `r6H`. B’s bits 5 to 7 are set by TigerDraw itself, and name the screen: black and white, or artifact colour of one phase or the other.
+
+A rectangle in a script is four bytes, x0, y0, x1, y1. Each is measured from an edge of the box: bit 7 clear is from the left or top, set is from the right or bottom, and bits 0 to 6 are a signed offset. Offsets $40 to $43 mean P0 to P3.
+
+| Code | Name | Then | Does |
+| --- | --- | --- | --- |
+| 0 |  |  | End of the script |
+| 1 to 10 |  |  | GEOS’s graphics string commands |
+| 11 | `TD_RECTS` | n, n rectangles | Fills each with the pattern |
+| 12 | `TD_FRAME` | rectangle, line byte | Draws its frame ($FF solid, $AA dotted) |
+| 13 | `TD_GREY` | rectangle, 2 masks | Greys what is there, one mask for even rows and one for odd |
+| 14 | `TD_IF` | mask, skip | Skips the next `skip` bytes unless a flag in the mask is set |
+| 15 | `TD_CALL` | n | Runs script n, then goes on |
+| 16 | `TD_INVERT` | rectangle | Inverts it |
+| 17 | `TD_BITMAP` | x, y, w, h, picture | Draws a 1-bit picture |
+| 18 | `TD_BOX` | rectangle, radius, fill, frame | A box with rounded corners, in one pass |
+| 19 | `TD_LINE` | x0, y0, x1, y1, ink | A line |
+| 20 | `TD_PSET` | x, y, ink | A dot |
+| 21 | `TD_POLY` | n, ink, n points | Lines joining the points in turn |
+| 22 | `TD_CIRCLE` | x, y, d, fill, frame | A circle, at most 31 dots across |
+| 23 | `TD_TRI` | x, y, s, dir, ink | A filled triangle s rows deep, pointing up, down, left or right |
+| 24 | `TD_TEXT` | x0, y, x1, mode, string, 0 | Text in the current font, from x0, centred or ending at x1 |
+| 25 | `TD_MEASURE` | n, pad, string, 0 | Sets Pn to the string’s width plus twice the padding |
+| 26 | `TD_PARAM` | n, value | Sets Pn to a value |
+| 27 | `TD_PADD` | n, m | Pn = Pn + Pm, at most 255 |
+| 28 | `TD_IFP` | n, skip | Skips the next `skip` bytes unless Pn is not 0 |
+
+The list grows by adding codes at the end, and never by changing one. A button as wide as its label is `TD_MEASURE 0, 4, "Cancel", 0`, then `TD_BOX` with its right edge at P0.
+
 ### Font Library calls
 
 A font is named as GEOS names it: an ID word equal to the font's number times 64 plus its point size. These calls are made with the `FONT` macro. They do not keep `r0` to `r15` when they read the disk.
@@ -1213,7 +1323,7 @@ The file calls are GEOS's (`FindFile`, `OpenRecordFile`, `ReadRecord` and the re
 
 ### Printing
 
-These I/O Library calls (TIGER 0.757) print through the printer set in Settings. Part 3 explains them and gives an example. Errors: carry set and X = `DEV_NOT_FOUND` (no printer set up) or `DEV_TIMEOUT` (the printer stayed busy for about 10 seconds).
+These calls, in the Print Library (a small module of about 7 pages, from TIGER 0.785), print through the printer set in Settings. Part 3 explains them and gives an example. Errors: carry set and X = `DEV_NOT_FOUND` (no printer set up) or `DEV_TIMEOUT` (the printer stayed busy for about 10 seconds).
 
 | Call | In | Out |
 | --- | --- | --- |
@@ -1350,6 +1460,7 @@ A program never names a sound device. It asks how many voices there are and play
 | `SN_VOICE` | A = voice (0 to 2, or 3 for the noise), B = the setting, X = its value | Sets a voice's sound, on devices with `SNF_SYNTH` |
 | `SN_REG` | A = an AY-3-8913 register (0 to 13), B = its value | The Speech/Sound Cartridge only |
 | `SN_AMBIENT` | X = up to 8 counts of 60ths, or 0 for off | The single-bit sound clicks as each count runs out, under everything. Stopped at `EnterDeskTop` |
+| `SN_BGPLAY` | As SN\_PLAY | Returns at once and plays the song in the background, until it ends or SN\_QUIET. Keep the song in memory until then. Only on a device with SNF\_BGSONG, a Color Computer 3’s own sound; otherwise carry set, X = DEV\_NOT\_FOUND |
 
 The `SNF_` bits are `SNF_SPEECH`, `SNF_NOISE`, `SNF_BACKGND` (it plays while the program runs), `SNF_SOFT` (made in software) and `SNF_SYNTH`.
 
@@ -1647,7 +1758,7 @@ The screen is 256 by 192 pixels, 32 bytes a row, in PMODE 4.
 
 ## Appendix E: Version history
 
-Every change to any part of TIGER adds 0.001 to its number. The Kernal has its own number, in the form MAJOR.MINOR.REVISION. The earlier series 0.001 to 0.999 is 0.1.1 to 0.1.999. This manual follows TIGER 0.757 (Kernal 0.2.18).
+Every change to any part of TIGER adds 0.001 to its number. The Kernal has its own number, in the form MAJOR.MINOR.REVISION. The earlier series 0.001 to 0.999 is 0.1.1 to 0.1.999. This manual follows TIGER 0.798 (Kernal 0.2.28).
 
 | TIGER | What changed |
 | --- | --- |
@@ -1671,6 +1782,49 @@ Every change to any part of TIGER adds 0.001 to its number. The Kernal has its o
 | 0.755 | Keyboard control of dialog boxes, menus and the deskTop’s windows. Text Box routine 2 (Kernal 0.2.18) |
 | 0.756 | Partitions stage 2: New, Delete, Name, Type, Undo and Apply. Arrow keys reach a program’s own icons in a dialog box |
 | 0.757 | Printing: the PR\_ calls and the Printer panel. A redesigned Settings window. Task Manager in the TIGER menu |
+
+| TIGER | What changed |
+| --- | --- |
+| 0.758 | Tandy’s printers (DMP 100 to 430, LP VII and VIII) in graphics mode |
+| 0.759 | Settings is one control panel: a category’s page opens inside the window |
+| 0.760 | EXTRA360.DSK, with the wallpapers and fonts the 360K system disk has no room for |
+| 0.761 | LNCHHD.DSK, one launch disk for any hard drive |
+| 0.762 | The any-hard-drive launch disk for 40-track disks |
+| 0.763 | RGB or composite monitor on the Color Computer 3. The Task Manager in the System folder |
+| 0.764 | The deskTop lays out its desk from the screen’s size |
+| 0.765 | Hi-res mouse interfaces: CoCo Max 3 and Colorware’s CoCo Max Hi-Res Input Module |
+| 0.766 | The Color Computer 3’s graphics modes as full-screen modes |
+| 0.767 | The Display manager’s drawing calls: DM\_BLIT, DM\_READ, DM\_SCROLL, DM\_FILL |
+| 0.768 | Full-screen graphics for programs: DM\_FULL, DM\_GUI, DM\_PALETTE, DM\_MODES |
+| 0.769 | The Color Computer 3’s video driver draws, fills, scrolls and sets the palette for the Display manager |
+| 0.770 | The clock is an object of its own on the menu bar |
+| 0.771 | A window’s folder line leaves out the volume’s name |
+| 0.772 | Settings > Drives is a list |
+| 0.773 | TigerPaint saves pictures as record files. The Settings highlight covers the whole row |
+| 0.774 | TigerDraw is a module of its own (Kernal 0.2.19) |
+| 0.775 | HyFS volumes can be read, then named RIBF (Kernal 0.2.20) |
+| 0.777 | The video driver is split in two. Video modes are named as the chips name them. TigerDraw gains lines, shapes and text |
+| 0.778 | The Kernal reports each changed screen row through a hook a video driver can take over (Kernal 0.2.21) |
+| 0.779 | TigerDraw takes four values from the caller (P0 to P3): TD\_MEASURE, TD\_PARAM, TD\_PADD, TD\_IFP |
+| 0.780 | RIBF is renamed HyFS, the Hybrid File System (Kernal 0.2.22) |
+| 0.781 | HyFS volumes use 256-byte clusters |
+| 0.782 | HyFS volumes can be written to (module HyFS Write) |
+| 0.783 | Themes carry shapes for buttons, check boxes, radio buttons and scroll bars |
+| 0.784 | Themes may be 512 bytes with 16 shapes, adding a horizontal scroll bar, slider, tab, resize grip and pop-up menu |
+| 0.785 | The Print Library: printing needs much less memory (Kernal 0.2.23) |
+| 0.786 | Background music on the Color Computer 3 (SN\_BGPLAY). The printer chosen in Settings is used at last |
+| 0.787 | TigerWRITE prints. Scroll bars are 8 dots wide |
+| 0.788 | HyFS writes on a 64K Color Computer 2. Scheduler 3 for the Color Computer 3 (Kernal 0.2.24) |
+| 0.789 | A four-colour desk on the Color Computer 3 (Kernal 0.2.25) |
+| 0.790 | 640 x 225 and 320 x 225 desks. A 6309 is used. TIGER records what the machine can do (Kernal 0.2.26) |
+| 0.791 | The colour and wide desks take less of the processor |
+| 0.792 | User accounts, sign-in and Settings > Users |
+| 0.793 | The Display Manager is one module, with TigerDraw. Full-screen modes work on a MOOH and a Color Computer 3 (Kernal 0.2.27) |
+| 0.794 | New icons from the TIGER Look Book |
+| 0.795 | HyFS writes files in many pieces |
+| 0.796 | The TIGER Look Book is the built-in theme; the earlier one is Classic |
+| 0.797 | A checksum overwrote Floppy Format’s last bytes: fixed |
+| 0.798 | The Display Manager loads above the memory window on a MOOH and a Color Computer 3 (Kernal 0.2.28) |
 
 The "What's new in TIGER" page gives the changes release by release.
 
