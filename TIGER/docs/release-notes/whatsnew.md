@@ -2,7 +2,7 @@
 
 As of 21 December 2026
 
-TIGER went from 0.720 to 0.786 between 12 and 21 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, a first reader for TIGER's own file system (HyFS), and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.787 between 12 and 21 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, a first reader for TIGER's own file system (HyFS), and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -24,6 +24,17 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.787 (22 December)
+
+#### Added
+- **TigerWRITE can print** (File > Print, draft quality), on a 64K Color Computer 2 too. TigerWRITE is now version 0.050.
+
+#### Changed
+- **Scroll bars are 8 dots wide,** as in the Look Book, and drawn by the theme. Windows and lists gain 4 dots for their contents.
+
+#### Fixed
+- **Dialog boxes and windows were drawn without their white box and frame** (since 0.779). The Clock panel, the deskTop's windows and other boxes show properly again.
 
 ### 0.786 (22 December)
 
