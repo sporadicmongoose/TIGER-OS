@@ -88,12 +88,14 @@ tdf_b           ldb     #TDF_ORB        ; phase 1: the $55 dots orange
 tdf_bw          ldb     #TDF_BW
 tdf_s           orb     td_fl,pcr
                 stb     td_fl,pcr
-                lda     <r5L            ; (2026-12-20) the caller's P0-P3:
-                ldb     <r5H            ;   r5L, r5H, r6L, r6H
-                std     td_p,pcr
-                lda     <r6L
-                ldb     <r6H
+                pshs    d               ; (2026-12-22: A, the script, kept:
+                lda     <r5L            ;   without it any P0 but 0 drew
+                ldb     <r5H            ;   another script, so boxes went
+                std     td_p,pcr        ;   missing since 0.779)
+                lda     <r6L            ; (2026-12-20) the caller's P0-P3:
+                ldb     <r6H            ;   r5L, r5H, r6L, r6H
                 std     td_p+2,pcr
+                puls    d
                 ldx     <r0
                 pshs    x
                 ldx     <curPattern

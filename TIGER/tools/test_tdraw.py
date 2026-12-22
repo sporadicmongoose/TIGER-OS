@@ -121,6 +121,14 @@ check("currentMode put back", bus.m[0xB8] == 0x40)
 run([C["TD_MEASURE"], 2, 120] + list(b"Composite") + [0, 0])
 check("past 255: 255 (%d)" % param(2), param(2) == 255)
 
+print("the script asked for, whatever P0-P3 hold (2026-12-22)")
+# r5L used to land in A, the script's number: with any P0 but 0 another
+# script ran, and RoundBox's boxes went missing (0.779-0.786)
+box = [C["TD_RECTS"], 1, 0, 0, 0x80, 0x80, 0]
+white()
+run(box, p=(0x12, 0x34, 0x56, 0x78))
+check("script 0 drawn with P0 $12", bus.m[T.SCREEN + 60 * 32 + 16] == 0)
+
 if T.FAIL:
     print("%d failed" % len(T.FAIL)); sys.exit(1)
 print("test_tdraw: all passed.")
