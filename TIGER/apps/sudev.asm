@@ -76,26 +76,32 @@ sd_prn          lda     #DK_CHAR
                 stx     <r6
                 jsr     k_FindFile
                 bcs     sdp_r
-                ldd     #256
-                std     <r2
-                ldx     #diskBlkBuf
-                stx     <r7
-                jsr     ReadFile
-                bcs     sdp_r
-                ldd     <r7             ; (past what was read)
-                subd    #diskBlkBuf
-                cmpd    #52
-                blo     sdp_r
+                ldd     #0              ; (2026-12-22) a shorter, older file:
+                std     fileHeader+48   ;   no printer
+                std     fileHeader+50
+                lda     dirEntryBuf+OFF_DE_TR_SC ; (its FD, for ReadFile)
+                sta     <r1L
+                lda     dirEntryBuf+OFF_DE_TR_SC+1
+                sta     <r1H
+                ldd     #64             ; into fileHeader, as the Kernal reads
+                std     <r2             ;   it (ReadFile reads through
+                ldx     #fileHeader     ;   diskBlkBuf); and no count from r7:
+                stx     <r7             ;   ReadFile leaves it alone for a
+                jsr     ReadFile        ;   whole file, so the printer was
+                bcs     sdp_r           ;   never set
+                ldd     fileHeader      ; "T", version 2
+                cmpd    #$5402
+                bne     sdp_r
                 ldu     2,s
-                lda     diskBlkBuf+48
+                lda     fileHeader+48
                 cmpa    #PM_DMP
                 bhi     sdp_r
                 sta     DE_PMODEL,u
-                lda     diskBlkBuf+49
+                lda     fileHeader+49
                 cmpa    #4
                 bhi     sdp_r
                 sta     DE_PBAUD,u
-                ldd     diskBlkBuf+50   ; the busy line, the line ends
+                ldd     fileHeader+50   ; the busy line, the line ends
                 anda    #1
                 andb    #1
                 std     DE_PNOBUSY,u
