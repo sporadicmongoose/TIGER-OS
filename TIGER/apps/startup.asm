@@ -42,8 +42,10 @@ su_main         lbsr    sd_build        ; (0.722) the I/O manager's device table
                 lda     vidCfg          ; Green (Display): the VDG's other
                 beq     su_g            ;   colour set (1; older TIGER Prefs
                 cmpa    #2              ;   said 1 colour, 2 green: both now
-                bne     su_1            ;   green; 2026-12-22: on a Color
-                lda     mmuKind         ;   Computer 3, 2 is Colour, the
+                blo     su_1            ;   green; 2026-12-22: on a Color
+                cmpa    #4              ;   Computer 3, 2 is Colour, the
+                bhi     su_1            ;   four-colour desk, 3 and 4 the
+                lda     mmuKind         ;   GIME's 640 and 320 x 225; the
                 cmpa    #2              ;   four-colour desk: Video's, at
                 beq     su_g            ;   the end of Start-up)
 su_1            lda     #1
@@ -65,7 +67,8 @@ su_m            stb     vidCfg+7
                 lbsr    hr_load         ; (0.717) a hi-res interface's reader
                 lda     vidCfg          ; (2026-12-22) Colour on a Color
                 cmpa    #2              ;   Computer 3: the four-colour desk
-                bne     su_d            ;   (Video's VidApply 0)
+                blo     su_d            ;   (Video's VidApply 0; 3 and 4 the
+                                        ;   GIME's 640 or 320 x 225)
                 clra
                 jsr     VidApply
 su_d            bsr     as_boot         ; Autostart (a runtime disk: no deskTop)

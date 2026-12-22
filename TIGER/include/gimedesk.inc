@@ -20,5 +20,13 @@ DK_LAST         equ     15              ; (dk_mark's)
 DK_MAP          equ     16              ; (24) a bit a row: to convert
 DK_MAG          equ     40              ; "DSK3"
 DK_HND          equ     44              ; its pages' handle (mm_newtop)
-DK_MARK         equ     45              ; g_dirty's routine
-DK_PG           equ     4               ; pages (the code, then 512 bytes of table)
+DK_KIND         equ     45              ; (2026-12-22) 1 four-colour 256 x 192;
+                                        ;   2 640 x 225 x 4, 3 320 x 225 x 16
+                                        ;   (the 1-bit screen dot for dot, 2
+                                        ;   or 1 wide, in the middle)
+DK_NB           equ     46              ; its blocks (2 or 5)
+DK_VR           equ     47              ; VRES for it
+DK_MARK         equ     48              ; g_dirty's routine
+DK_PGW          equ     3               ; pages for kinds 2 and 3 (the code,
+                                        ;   then 32 bytes of table)
+DK_PG           equ     5               ; pages (the code, then 512 bytes of table)

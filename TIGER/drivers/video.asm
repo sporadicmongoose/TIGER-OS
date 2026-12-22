@@ -187,12 +187,16 @@ v_tab           fdb     vidCfg
                 fcn     "Green"
 ; (2026-12-22) on a Color Computer 3, a third: Colour, the four-colour desk
 ; (GIME Video's g_desk: artifact colour on any monitor)
+; (2026-12-22, stage C1) and the GIME's own 640 x 225 x 4 and 320 x 225 x
+; 16: the 1-bit screen dot for dot (2 or 1 wide), sharp, in the middle
                 fcb     ST_CHOICE|ST_IF,0,7,3
                 fcn     "Screen:"
-                fcb     3
+                fcb     5
                 fcn     "Black and white"
                 fcn     "Green"
                 fcn     "Colour"
+                fcn     "640 x 225"
+                fcn     "320 x 225"
 ; (2026-12-19) the Color Computer 3's monitor, vidCfg+6: asked once after
 ; the start-up clock (apps/clock.asm mon_ask), changed here; shown only on
 ; a Color Computer 3 (vidCfg+7 = 3, set by Start-up)
@@ -571,12 +575,12 @@ v_desk          pshs    d,x,y,u
                 beq     vdk_x
                 lda     vidCfg
                 cmpa    #2
-                beq     vdk_on
+                bhs     vdk_on
                 bsr     v_dfind         ; off: only if it is on
                 bcs     vdk_x
                 clra
                 bra     vdk_go
-vdk_on          lda     #1
+vdk_on          deca                    ; (the kind: Screen 2-4 -> 1-3)
 vdk_go          sta     v_dka,pcr
                 lda     v_gd+MD_H,pcr   ; GIME Video here already?
                 inca

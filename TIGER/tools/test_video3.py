@@ -185,7 +185,7 @@ class Bus:
                 continue
             if c.pc in (MM_NEWTOP, MM_LOCK, MM_DISPOSE):
                 if c.pc == MM_NEWTOP:
-                    if self.nopool or c.b != 4:
+                    if self.nopool or c.b not in (5, 3):
                         c.cc |= 1
                     else:
                         c.a, c.cc = DK_HANDLE, c.cc & 0xFE
@@ -670,6 +670,58 @@ def desk_word(b):
     return TART[b >> 4] << 8 | TART[b & 15]
 
 
+
+def wide_tests():
+    print(" the GIME's own 640 x 225 x 4 and 320 x 225 x 16 desks (Screen 3, 4):")
+    for cfg, vres, white, fill in ((3, 0x7D, 5, 0xAA), (4, 0x7E, 1, 0x22)):
+        bus = Bus(2, 512)
+        tag = "Screen %d" % cfg
+        rnd = random.Random(cfg)
+        bus.m[0x0400:0x0400 + 6144] = bytes(rnd.randrange(256) for _ in range(6144))
+        bus.m[VIDCFG] = cfg
+        c = bus.call(1, a=0)
+        irq = bus.w16(SV_IRQ + 1)
+        b0 = bus.m[POOL + 8]
+        sb = bus.sb_used()
+        ok = check(tag + ": on, five blocks next to each other",
+                   not (c.cc & 1) and bus.m[G_DIRTY] == 0x7E and len(sb) == 5
+                   and sb == list(range(sb[0], sb[0] + 5)) and b0 - bus.m[MOOHB0] == sb[0], (c.cc, sb))
+        ok &= check(tag + ": the GIME: VRES, the border, its colours",
+                    bus.m[0xFF99] == vres and bus.m[0xFF9A] == 0x07
+                    and list(bus.m[0xFFB0:0xFFB3]) == [0x00, 0x3F, 0x07], (hex(bus.m[0xFF99]), list(bus.m[0xFFB0:0xFFB4])))
+        base = b0 * 8192
+        ok &= check(tag + ": the border's index everywhere outside the desk",
+                    bus.phys[base] == fill and bus.phys[base + 36000 - 1] == fill
+                    and bus.phys[base + 16 * 160 + 15] == fill)
+        n = 0
+        while bus.m[POOL + 14] and n < 20:
+            bus.call_at(irq)
+            n += 1
+
+        def want(r):
+            out = bytearray()
+            for v in bus.m[0x0400 + 32 * r:0x0400 + 32 * r + 32]:
+                for nib in (v >> 4, v & 15):
+                    w = 0
+                    for i in range(4):
+                        w = (w << 4) | (white if nib & (8 >> i) else 0)
+                    out += w.to_bytes(2, "big")
+            return bytes(out)
+
+        def got(r):
+            o = base + (r + 16) * 160 + 16
+            return bytes(bus.phys[o:o + 128])
+
+        bad = [r for r in range(192) if got(r) != want(r)]
+        ok &= check(tag + ": every row, across the blocks' ends too", not bad, bad[:8])
+        ok &= check(tag + ": the window as it was", bus.m[WIN_TR] == 0x39 and bus.m[WIN3] == 0x39)
+        bus.m[VIDCFG] = 0
+        c = bus.call(1, a=0)
+        ok &= check(tag + ": off: the blocks and pages back", bus.sb_used() == [] and bus.rels == 1
+                    and bus.m[G_DIRTY] == 0x39, (bus.sb_used(), bus.rels))
+        if ok:
+            print("  %s: all right" % tag)
+
 def desk_tests():
     print(" the four-colour desk (Screen: Colour):")
     for ram in (512, 128):
@@ -682,10 +734,10 @@ def desk_tests():
         c = bus.call(1, a=0)                    # VidApply 0
         jmp = bus.w16(G_DIRTY + 1)
         ok = check(tag + ": VidApply 0: g_dirty a JMP into its pages",
-                   not (c.cc & 1) and bus.m[G_DIRTY] == 0x7E and POOL <= jmp < POOL + 1024, (c.cc, hex(jmp)))
+                   not (c.cc & 1) and bus.m[G_DIRTY] == 0x7E and POOL <= jmp < POOL + 1280, (c.cc, hex(jmp)))
         irq = bus.w16(SV_IRQ + 1)
         ok &= check(tag + ": the IRQ chained in front, the old one kept",
-                    POOL <= irq < POOL + 1024 and bus.w16(POOL + 6) == IRQ_RTS, hex(irq))
+                    POOL <= irq < POOL + 1280 and bus.w16(POOL + 6) == IRQ_RTS, hex(irq))
         b0 = bus.m[POOL + 8]
         ok &= check(tag + ": two blocks of VM's, contiguous", bus.sb_used() == [b0 - bus.m[MOOHB0], b0 - bus.m[MOOHB0] + 1],
                     (b0, bus.sb_used()))
@@ -790,6 +842,7 @@ def main():
     specials()
     save_tests()
     desk_tests()
+    wide_tests()
     print("test_video3: %d failed" % len(fails))
     sys.exit(1 if fails else 0)
 
