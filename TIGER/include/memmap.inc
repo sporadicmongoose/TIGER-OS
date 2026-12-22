@@ -116,7 +116,7 @@ PC_CONST_RAM    equ     $04             ; $E000-$FEFF is the same RAM in every m
 PC_GIME_VIDEO   equ     $08             ; the GIME's video modes
 PC_PALETTE      equ     $10             ; programmable palette registers
 PC_FAST_CLOCK   equ     $20             ; the 1.79 MHz clock is safe (set)
-PC_CPU_6309     equ     $40             ; (not set yet) a 6309
+PC_CPU_6309     equ     $40             ; a 6309 (the CPU, not the machine)
 PC_RAM_BANKS    equ     $80             ; RAM past the 64K for virtual memory
 platID          equ     $848A           ; $848A        (2026-12-22) the machine, set at start-up (plat_init):
                                         ;   0 Color Computer 2 as it is, 1 with a MOOH cartridge, 2 a

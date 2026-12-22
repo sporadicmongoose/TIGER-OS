@@ -22,7 +22,7 @@ img = open(B + "/kernal.img", "rb").read()
 FAIL = []
 
 
-def run(kind):
+def run(kind, h6309=False):
     m = bytearray(65536)
     m[0x9500:0x9500 + len(img)] = img
     m[SYM["mmuKind"]] = kind
@@ -31,6 +31,7 @@ def run(kind):
         def read(self, a): return m[a]
         def write(self, a, v): m[a] = v
     cpu = CPU(Bus())
+    cpu.h6309 = h6309
     cpu.s = 0x03FE
     m[0x3FE], m[0x3FF] = 0xDE, 0xAD
     cpu.pc = SYM["plat_init"]
@@ -52,6 +53,8 @@ print("plat_init")
 check("Color Computer 2: platID 0, no capability", run(0), (0, 0x00))
 check("Color Computer 2 with a MOOH: platID 1, MMU/tasks/RAM", run(1), (1, 0x87))
 check("Color Computer 3: platID 2, plus GIME/palette/fast", run(2), (2, 0xBF))
+check("a 6309 in a Color Computer 2: its bit alone", run(0, True), (0, 0x40))
+check("a 6309 in a Color Computer 3", run(2, True), (2, 0xFF))
 if FAIL:
     sys.exit("FAILED: " + ", ".join(FAIL))
 print("all platform profile tests passed")

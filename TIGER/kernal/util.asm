@@ -671,6 +671,13 @@ plat_init       ldb     mmuKind
                 ora     #PLAT_DRAGON
                 endc
                 sta     platID
-                rts
+                ldd     #0              ; (2026-12-22) the CPU: $10 $43 is
+                fcb     $10,$43         ;   COMD on a 6309, COMA on a 6809 (which
+                tstb                    ;   ignores the $10): B tells
+                beq     pi_6809
+                lda     platCaps
+                ora     #PC_CPU_6309
+                sta     platCaps
+pi_6809         rts
 plat_tab        fcb     0,PC_MMU|PC_TWO_TASKS|PC_CONST_RAM|PC_RAM_BANKS
                 fcb     PC_MMU|PC_TWO_TASKS|PC_CONST_RAM|PC_RAM_BANKS|PC_GIME_VIDEO|PC_PALETTE|PC_FAST_CLOCK
