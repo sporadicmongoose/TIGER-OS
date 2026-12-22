@@ -433,7 +433,7 @@ tc_l            ldd     a_n,pcr
                 sta     WIN_TR
                 puls    a
                 anda    #$1F
-                ora     #WIN_ADDR>>8
+                ora     #WIN_ADDR/256   ; (2026-12-22: "/256": lwtools 4.24 takes it, not ">>")
 tc_d            tfr     d,x
                 ldy     a_t0,pcr
                 tst     a_dir,pcr
