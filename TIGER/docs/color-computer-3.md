@@ -12,6 +12,18 @@ slices, samples and frames come from the GIME timer and the 60 Hz IRQ. So a fast
 (a 6309, an accelerated board) only adds headroom. The costs given below are at 1.79 MHz, the
 worst case.
 
+## The 6309
+Every 6309 path sits beside the 6809 one and is chosen by the COMD test (`$10 $43`: COMD on a
+6309, COMA on a 6809).
+- **Scheduler 3** keeps each task's W (TR_W) and the main loop's W. It never leaves its FIRQ
+  frame with RTI, so native mode can't take E and F from a 6809 frame. FIRQ must stay the fast
+  kind (MD's FM clear).
+- **GIME Video** copies screen rows (every Dv call and the full-screen modes) and fills the wide
+  desks by TFM, keeping W around each.
+- **GIME Sound** needs nothing. It is safe in native mode, and native mode is where its gain is.
+- **Tests.** `tools/sim6809.py` has a 6309 mode (COMD, LDW/STW, PSHSW/PULSW, TFM); test_sched3 and
+  test_video3 run their 6309 cases with it. In XRoar, add `-machine-cpu 6309`.
+
 ## The rule
 One TIGER runs on every machine. The Kernal finds a GIME at start-up (`mmuKind` = 2), and the
 Color Computer 3's parts are modules loaded only there. They sit under the shared managers, and
@@ -104,7 +116,7 @@ The same calls and task table as `drivers/sched.asm`, plus preemption by the GIM
   When the trap can't be used, the task is looked at again every 2 lines.
 - **Sharing the timer.** While GIME Sound has the timer, slices are counted in its samples
   instead. The trap is not used then.
-- **The task table.** TR_SIZE is 53. The Task Manager reads it through List.
+- **The task table.** TR_SIZE is 55. The Task Manager reads it through List.
 
 ## Start-up (the system's file)
 - It keeps vidCfg 2-4 on a Color Computer 3 and calls VidApply 0 after the drivers, so the desk
