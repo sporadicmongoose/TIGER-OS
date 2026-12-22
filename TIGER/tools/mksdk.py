@@ -1,0 +1,85 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+"""mksdk.py - the SDK (sdk/) packed for people who write programs.
+
+Usage: mksdk.py BUILD OUT.zip
+
+The kit is sdk/ as it stands, the public headers (HEADERS, and the two the
+build makes: geosapi.inc and geosvars.inc), mkmod.py, a list of the calls
+made from the jump tables (docs/calls.md) and the licences. It is built from
+the same files the system is, so it cannot fall behind them.
+"""
+import os
+import re
+import sys
+import zipfile
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+TOP = os.path.dirname(HERE)
+HEADERS = ["geosregs", "geosconst", "memmap", "module", "displib", "uilib",
+           "iolib", "devtab", "fontlib", "soundlib", "sprites"]
+LICENCES = ["LGPL-2.1-or-later.txt", "GPL-2.0-or-later.txt", "CC0-1.0.txt", "CC-BY-SA-4.0.txt",
+            "LicenseRef-TIGER-program-exception.txt",
+            "LicenseRef-TIGER-static-linking-exception.txt"]
+SKIP = (".mod", ".raw", ".lst", ".dsk", ".vhd", ".pyc")
+STAMP = (2026, 1, 1, 0, 0, 0)           # fixed: two builds give the same zip
+
+
+def version():
+    t = open(os.path.join(TOP, "include", "version.inc")).read()
+    return re.search(r'VER_TIGER\s+macro\s+fcc\s+"([\d.]+)"', t).group(1)
+
+
+def calls(build):
+    """docs/calls.md, from geosapi.inc and the jump tables"""
+    undone = set()
+    for f in ("geosjt.inc", "tigerjt.inc"):
+        undone |= {l.split()[0] for l in open(os.path.join(build, f)) if "k_unimpl" in l}
+    geos, own = [], []
+    for l in open(os.path.join(build, "geosapi.inc")):
+        m = re.match(r"(\w+)\s+equ\s+(\$[0-9A-F]{4})(?:\s+; C64 (\$[0-9A-F]{4}))?", l)
+        if m and not m.group(1).startswith("JT_"):
+            (geos if m.group(3) else own).append(m.groups())
+    out = ["# TIGER %s: the calls" % version(), "",
+           "Call each by name (`jsr DoDlgBox`), never by address. What each one takes and",
+           "returns is in Part 4 of the TIGER manual. *Not yet* means TIGER answers with",
+           "carry set and X = `NOT_AVAILABLE`.", "",
+           "## GEOS's calls", "", "| Call | TIGER | C64 GEOS | |", "|---|---|---|---|"]
+    out += ["| %s | %s | %s | %s |" % (n, a, c, "not yet" if n in undone else "")
+            for n, a, c in geos]
+    out += ["", "## TIGER's own", "", "| Call | TIGER | |", "|---|---|---|"]
+    out += ["| %s | %s | %s |" % (n, a, "not yet" if n in undone else "") for n, a, _ in own]
+    return "\n".join(out) + "\n"
+
+
+def main():
+    build, out = sys.argv[1:3]
+    root = "tiger-sdk-" + version()
+    files = {}
+    sdk = os.path.join(TOP, "sdk")
+    for d, _, names in os.walk(sdk):
+        for n in names:
+            p = os.path.join(d, n)
+            if not n.endswith(SKIP) and "__pycache__" not in d:
+                files[os.path.relpath(p, sdk)] = open(p, "rb").read()
+    for h in HEADERS:
+        files["include/%s.inc" % h] = open(os.path.join(TOP, "include", h + ".inc"), "rb").read()
+    for h in ("geosapi", "geosvars"):
+        files["include/%s.inc" % h] = open(os.path.join(build, h + ".inc"), "rb").read()
+    files["tools/mkmod.py"] = open(os.path.join(HERE, "mkmod.py"), "rb").read()
+    files["docs/calls.md"] = calls(build).encode()
+    files["VERSION"] = (version() + "\n").encode()
+    for l in LICENCES:
+        files["LICENSES/" + l] = open(os.path.join(TOP, "..", "LICENSES", l), "rb").read()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        for n in sorted(files):
+            i = zipfile.ZipInfo(root + "/" + n.replace(os.sep, "/"), STAMP)
+            i.compress_type = zipfile.ZIP_DEFLATED
+            i.external_attr = 0o644 << 16
+            z.writestr(i, files[n])
+    print("%s: %d files, %d bytes" % (out, len(files), os.path.getsize(out)))
+
+
+if __name__ == "__main__":
+    main()

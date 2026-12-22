@@ -91,3 +91,10 @@ path = "releases/**"
 precedence = "aggregate"
 SPDX-FileCopyrightText = "2026 The TIGER contributors"
 SPDX-License-Identifier = "GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception"
+
+# The SDK's default program icon: copied into people's programs, as the examples
+[[annotations]]
+path = "TIGER/sdk/icons/**"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 The TIGER contributors"
+SPDX-License-Identifier = "CC0-1.0"

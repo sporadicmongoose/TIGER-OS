@@ -1,0 +1,92 @@
+# The TIGER SDK
+
+Everything you need to write programs for TIGER on a PC: the headers, a module builder, a tool that puts your program on a TIGER disk, and three examples to start from.
+
+You do not need TIGER's source. Your program can have any licence you like, closed source included.
+
+## What you need
+
+- **lwasm**, the 6809 assembler from [lwtools](http://www.lwtools.ca/).
+- **Python 3** and **make**.
+- **A TIGER disk image** from a [release](https://github.com/sporadicmongoose/TIGER-OS/releases), such as `OS360.DSK` from the 360K set.
+- To run it on the PC: **XRoar** or [xroar-dev](https://github.com/milliluk/xroar-dev), with the Color Computer's ROMs.
+
+## Your first program
+
+```
+cd examples/hello
+make                              # hello.mod
+make disk DISK=~/OS360.DSK        # hello.dsk: a copy of that disk, with Hello in Applications
+make run  DISK=~/OS360.DSK        # the same, then the emulator
+```
+
+Your own `DISK` is never changed. With `make run` an application starts by itself in place of the deskTop, which saves time while you work. Its Quit goes to the deskTop as usual. `make run AUTO=` starts the deskTop instead. `make run` needs a floppy image that starts TIGER; `make disk` takes a hard drive image too.
+
+For another emulator, set `XROAR` to the program, or `RUN` to the whole command: `make run RUN="xroar-dev counter.dsk"`.
+
+**To start a program of your own**, copy `examples/hello` beside the others, rename `hello.asm`, and set `PROG` and `NAME` in its Makefile. If you move it out of `examples/`, change the path on the `include` line too.
+
+## The examples
+
+| Example | Shows |
+|---|---|
+| `hello` | The smallest program: a dialog box |
+| `counter` | A full application: menu bar, keyboard, pointer, redrawing, MainLoop |
+| `today` | A desk accessory: opens over any program and ends with `RstrAppl` |
+
+They are CC0: copy from them freely.
+
+## How a program is made
+
+- **It is a module.** It starts with a 13-byte header, then its name, and ends with three zero bytes. `mkmod.py` fills in the header's parity and turns those three bytes into a CRC. If you leave them out, the CRC goes over your last three bytes; mkmod warns you.
+- **It runs anywhere in memory.** Assemble at `org 0`. Reach your own code with `bsr`, `lbsr` and `bra`, and your own data with `,pcr`. **`jsr`, `jmp` and `ldx #label` on your own labels will crash.** Use `jsr` for TIGER's calls only.
+- **Tables hold offsets.** In menu and dialog tables, write `fdb label`. TIGER adds your program's address when it reads them.
+- **It hands control over.** Set your vectors (`keyVector`, `otherPressVec`, `appMain`), then `jmp MainLoop`. TIGER calls you when something happens; you answer with `rts`.
+- **It leaves cleanly.** An application ends with `jmp EnterDeskTop`, an accessory with `jmp RstrAppl`.
+
+## Rules that keep a program working on every machine
+
+1. **Call by name**, never by address. The calls are listed in `docs/calls.md`; the TIGER manual says what each one does.
+2. **Never write to the screen's memory or to the hardware.** Draw with the calls and the Display Manager (`DM`, in `displib.inc`).
+3. **Never assume 256 x 192.** Read `scrWidth` and `scrHeight`.
+4. **Set `recoverVector`** to a routine that draws your screen again. TIGER calls it when it had no room to keep what a menu or box covered.
+5. **Test the carry after a call that can fail.** The error is in X; `ErrorBox` shows it to the user.
+6. **Say "Color Computer"** on the screen.
+
+On a stock 64K machine a program and its data share a pool of about 21K with the libraries it uses.
+
+## The headers
+
+`include "tiger.inc"` brings in all of the usual ones. These are added when you need them:
+
+| Header | For |
+|---|---|
+| `soundlib.inc` | Sound, music and speech |
+| `fontlib.inc` | Fonts by size and name |
+| `sprites.inc` | Sprites |
+| `devtab.inc` | A device's descriptor (with `IO_DEVFIND`) |
+
+The comments at the top of each header are its reference.
+
+## The disk tool
+
+```
+tools/tigerdisk.py ls    DISK.DSK Applications
+tools/tigerdisk.py put   DISK.DSK game.mod "My Game" --icon game.txt --info "By me."
+tools/tigerdisk.py copy  DISK.DSK level1.bin "Level 1" --folder USER
+tools/tigerdisk.py start DISK.DSK "My Game"
+tools/tigerdisk.py get   DISK.DSK "USER/Level 1" level1.bin
+```
+
+It works on floppy and hard drive images (`.dsk`, `.vhd`) in TIGER's standard format. It does not handle HyFS volumes or partitioned drives yet.
+
+**Icons** are plain text, 21 rows of 24 characters, `#` for black: see `icons/program.txt`. Set `ICON` in your Makefile.
+
+## Licences
+
+| Part | Licence |
+|---|---|
+| `examples/`, `icons/` | CC0-1.0 |
+| `include/`, `tiger.mk` | LGPL-2.1-or-later with TIGER's static-linking exception: no conditions on your program |
+| `tools/` | GPL-2.0-or-later; what they make is yours |
+| This guide | CC BY-SA 4.0 |
