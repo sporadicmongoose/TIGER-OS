@@ -260,7 +260,7 @@ mdl_go          lda     curDrive
                 tsta                    ;   (A = 0: no; else an error, X)
                 bne     mdl_wer
                 ldb     mdl_pg
-                lbsr    mm_new
+                lbsr    mdl_nw
                 bcc     mdl_got
                 ldx     #ui_desc        ; (0.559) no room: the UI Library goes
                 cmpx    mdl_d           ;   first (read again when next used;
@@ -272,7 +272,7 @@ mdl_go          lda     curDrive
 mdl_uf          ldx     #ft_desc
 mdl_u           lbsr    md_free         ;   deskTop can stay (2026-
                 ldb     mdl_pg          ;   11-09: Tora beside it on a MOOH).
-                lbsr    mm_new          ; (0.969) The UI Library itself: File
+                lbsr    mdl_nw          ; (0.969) The UI Library itself: File
                 bcc     mdl_got         ;   Tools goes (it calls no UI; it split
                                         ;   the pool on 64K: 2026-11-15)
                 lda     FM_H            ; (0.741) the deskTop's File Manager,
@@ -287,7 +287,7 @@ mdl_ft          lbsr    mm_noft         ; and File Tools (memory.asm)
                 lbsr    td_evict        ; (2026-12-21) and TigerDraw, idle in
                 bcs     mdl_dt          ;   the pool: with the deskTop running
                 ldb     mdl_pg          ;   nothing else could go, and a drive's
-                lbsr    mm_new          ;   window gave INSUFF_SPACE (error 3)
+                lbsr    mdl_nw          ;   window gave INSUFF_SPACE (error 3)
                 bcc     mdl_got         ;   until something was let go
 mdl_dt          lda     dt_h
                 cmpa    #$FF
@@ -300,7 +300,7 @@ mdl_dt          lda     dt_h
                 inc     da_evdt         ;   when the accessory ends (as
 mdl_ev          lbsr    dt_evict        ;   LdDeskAcc lets it go)
                 ldb     mdl_pg
-                lbsr    mm_new
+                lbsr    mdl_nw
                 bcc     mdl_got
 mdl_nm          ldx     #INSUFF_SPACE
 mdl_wer         orcc    #CC_C
@@ -542,6 +542,16 @@ mdl_d           fdb     0
 mdl_ix          fcb     0
 mdl_drv         fcb     0
 mdl_pg          fcb     0
+; mdl_nw (2026-12-22): B pages for the module being loaded (mm_new); the
+; Display Manager on a MOOH or Color Computer 3 at the pool's top
+; (mm_newtop): it maps the GIME's or MOOH's blocks into the window at
+; $2000-$3FFF, and the pool's bottom is inside it
+mdl_nw          ldx     mdl_d
+                cmpx    #td_desc
+                bne     mdn_l
+                tst     mmuKind
+                lbne    mm_newtop
+mdn_l           lbra    mm_new
 mdl_jmp         fdb     0
 mdl_cd          fdb     0
 mdl_r1          fdb     0
