@@ -105,6 +105,11 @@ win3            equ     $84A0           ; $84A0        (0.600) what the window (
                                         ;   shows between uses: the CoCo's own RAM, or a
                                         ;   window library's block while it runs (kernal/
                                         ;   fontx.asm); every use of the window puts it back
+platID          equ     $848A           ; $848A        (2026-12-22) the machine, set at start-up (plat_init):
+                                        ;   0 Color Computer 2 as it is, 1 with a MOOH cartridge, 2 a
+                                        ;   Color Computer 3; bit 7: a Dragon (-DDRAGON)
+platCaps        equ     $848C           ; $848C        (2026-12-22) what the machine can do (PC_* in hw.inc):
+                                        ;   code asks for a capability, never for the machine
 isGEOS          equ     $848B           ; $848B        GEOS format flag ($FF = GEOS)
 numDrives       equ     $848D           ; $848D        GEOS: drives on the system (1-4)
 driveType       equ     $848E           ; $848E-$8491  GEOS: each drive's type (DRV_*,

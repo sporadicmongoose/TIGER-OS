@@ -693,3 +693,21 @@ am_i            fcb     0
 am_c            fcb     0
 am_pat          zmb     AM_N+1
 
+
+;----------------------------------------------------------------------
+; plat_init (2026-12-22; after mooh_init): platID and platCaps from what
+; start-up found (mmuKind). The platform layer reads these, never the
+; hardware.
+;----------------------------------------------------------------------
+plat_init       ldb     mmuKind
+                ldx     #plat_tab
+                lda     b,x
+                sta     platCaps
+                tfr     b,a
+                ifdef   DRAGON
+                ora     #PLAT_DRAGON
+                endc
+                sta     platID
+                rts
+plat_tab        fcb     0,PC_MMU|PC_TWO_TASKS|PC_CONST_RAM|PC_RAM_BANKS
+                fcb     PC_MMU|PC_TWO_TASKS|PC_CONST_RAM|PC_RAM_BANKS|PC_GIME_VIDEO|PC_PALETTE|PC_FAST_CLOCK

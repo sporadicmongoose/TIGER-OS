@@ -195,5 +195,5 @@ mo_m            sta     ,x+             ;   where the VDG reads the screen)
                 sta     moohN
                 lda     #1
                 sta     mmuKind
-mo_x            rts
+mo_x            lbra    plat_init       ; (2026-12-22) platID and platCaps, then back
 
