@@ -57,7 +57,11 @@ VREAD, VWRITE, VFLUSH = (sym(os.path.join(BUILD, "tigerjt.inc"), n) for n in ("V
 V1, INV_RECORD = 0x78, 8
 LST = open(os.path.join(BUILD, "video3.lst")).read()
 KSYMS = os.path.join(BUILD, "ksyms.inc")
+V3K = os.path.join(BUILD, "v3k.inc")
 MD_LOAD, MD_FREE, MDL_D = (sym(KSYMS, n) for n in ("md_load", "md_free", "mdl_d"))
+MM_NEWTOP, MM_LOCK, MM_DISPOSE, G_DIRTY, DK_LIVE = (sym(V3K, n) for n in ("mm_newtop", "mm_lock", "mm_dispose", "g_dirty", "dk_live"))
+DK_HANDLE = 7                                       # (the handle the trap hands out)
+SV_IRQ, IRQ_RTS, POOL = 0x010C, 0x0131, 0xD000   # (the desk: its old handler, its pages)
 FILE_NOT_FOUND = 10
 
 
@@ -121,11 +125,16 @@ class Bus:
         g = open(os.path.join(BUILD, "video3.mod"), "rb").read()  # (in place; md_load
         self.m[MOD2_BASE:MOD2_BASE + len(g)] = g                  #   fills the vectors)
         gexp = (g[9] << 8) | g[10]
-        self.gvec = [MOD2_BASE + ((g[gexp + 2 * i] << 8) | g[gexp + 2 * i + 1]) for i in range(11)]
+        self.gvec = [MOD2_BASE + ((g[gexp + 2 * i] << 8) | g[gexp + 2 * i + 1]) for i in range(12)]
         self.loads = self.frees = 0
         self.gfail = False
         self.vm = {}                    # VM handles: bytes
         self.vmcalls = 0
+        self.m[G_DIRTY] = 0x39          # (the Kernal's hook: an RTS)
+        self.m[SV_IRQ], self.m[SV_IRQ + 1], self.m[SV_IRQ + 2] = 0x7E, IRQ_RTS >> 8, IRQ_RTS & 255
+        self.m[IRQ_RTS] = 0x39          # (the Kernal's IRQ, here an RTS)
+        self.allocs = self.rels = 0
+        self.nopool = False
 
     def read(self, a):
         if 0x2000 <= a < 0x4000:
@@ -149,6 +158,14 @@ class Bus:
     def put16(self, a, v):
         self.m[a], self.m[a + 1] = (v >> 8) & 0xFF, v & 0xFF
 
+    def call_at(self, pc, a=0, b=0):
+        """a routine at pc (the desk's), as call"""
+        self.exports.append(pc)
+        try:
+            return self.call(len(self.exports) - 1, a=a, b=b)
+        finally:
+            self.exports.pop()
+
     def call(self, n, a=0, b=0, x=0, y=0, regs=None):
         if regs:
             for k, v in regs.items():
@@ -166,6 +183,20 @@ class Bus:
             if c.pc in (VREAD, VWRITE, VFLUSH):
                 self.vmcall(c)
                 continue
+            if c.pc in (MM_NEWTOP, MM_LOCK, MM_DISPOSE):
+                if c.pc == MM_NEWTOP:
+                    if self.nopool or c.b != 4:
+                        c.cc |= 1
+                    else:
+                        c.a, c.cc = DK_HANDLE, c.cc & 0xFE
+                        self.allocs += 1
+                elif c.pc == MM_LOCK:
+                    c.x, c.cc = (POOL if c.a == DK_HANDLE else 0), c.cc & 0xFE
+                else:
+                    self.rels += 1 if c.a == DK_HANDLE else 100
+                c.pc = self.w16(c.s)
+                c.s += 2
+                continue
             c.step()
             if i % 3000 == 2999:
                 self.put16(TICKS, (self.w16(TICKS) + 1) & 0xFFFF)
@@ -176,7 +207,7 @@ class Bus:
         if c.pc == MD_LOAD:
             d = self.w16(MDL_D)
             name = bytes(self.m[self.w16(d + 2):self.w16(d + 2) + 10])
-            if self.gfail or name != b"GIME Video" or self.m[d + 1] != 11:
+            if self.gfail or name != b"GIME Video" or self.m[d + 1] != 12:
                 c.x, c.cc = FILE_NOT_FOUND, c.cc | 1
             else:
                 self.m[d] = 0x20
@@ -331,12 +362,13 @@ def every_mode(ram, monitor):
     bus = Bus(2, ram, monitor)
     print(" a %dK Color Computer 3, %s:" % (ram, "composite" if monitor else "RGB"))
     lst = modes_list(bus)
-    check("VidModes: the GUI, the VDG modes 0-4 and 21 GIME modes", len(lst) == 27, len(lst))
+    check("VidModes: the GUI, the VDG modes 0-4, 21 GIME modes, the four-colour desk",
+          len(lst) == 28 and lst[27] == (0x81, 256, 192, 4, 0xA0), (len(lst), lst[-1]))
     check("VidModes: RG6 flagged as pairs to colours",
           lst[5][:4] == (4, 256, 192, 2) and lst[5][4] == 0x20, lst[5])
-    check("VidModes: the GIME modes", [(w, c) for (_, w, _, c, _) in lst[6:]] == MODES
-          and [n for (n, _, _, _, _) in lst[6:]] == list(range(0x10, 0x25))
-          and all(ln == 225 and f == 0x10 for (_, _, ln, _, f) in lst[6:]), lst[6:8])
+    check("VidModes: the GIME modes", [(w, c) for (_, w, _, c, _) in lst[6:27]] == MODES
+          and [n for (n, _, _, _, _) in lst[6:27]] == list(range(0x10, 0x25))
+          and all(ln == 225 and f == 0x10 for (_, _, ln, _, f) in lst[6:27]), lst[6:8])
     cmp = [bus.m[V["v_cmp"] + i] for i in range(64)]
     bus.m[VM_SB] = 0x80                 # (the VM Manager's lowest slot in use)
     done = 0
@@ -631,6 +663,120 @@ def save_tests():
             print("  %s: all right" % tag)
 
 
+TART = [((n >> 2) * 5) << 4 | (n & 3) * 5 for n in range(16)]
+
+
+def desk_word(b):
+    return TART[b >> 4] << 8 | TART[b & 15]
+
+
+def desk_tests():
+    print(" the four-colour desk (Screen: Colour):")
+    for ram in (512, 128):
+        bus = Bus(2, ram)
+        tag = "%dK" % ram
+        rnd = random.Random(ram)
+        scr = bytes(rnd.randrange(256) for _ in range(6144))
+        bus.m[0x0400:0x0400 + 6144] = scr
+        bus.m[VIDCFG] = 2
+        c = bus.call(1, a=0)                    # VidApply 0
+        jmp = bus.w16(G_DIRTY + 1)
+        ok = check(tag + ": VidApply 0: g_dirty a JMP into its pages",
+                   not (c.cc & 1) and bus.m[G_DIRTY] == 0x7E and POOL <= jmp < POOL + 1024, (c.cc, hex(jmp)))
+        irq = bus.w16(SV_IRQ + 1)
+        ok &= check(tag + ": the IRQ chained in front, the old one kept",
+                    POOL <= irq < POOL + 1024 and bus.w16(POOL + 6) == IRQ_RTS, hex(irq))
+        b0 = bus.m[POOL + 8]
+        ok &= check(tag + ": two blocks of VM's, contiguous", bus.sb_used() == [b0 - bus.m[MOOHB0], b0 - bus.m[MOOHB0] + 1],
+                    (b0, bus.sb_used()))
+        ok &= check(tag + ": the GIME: 256 x 192 x 4 on its blocks, the colours",
+                    bus.m[0xFF90] == 0x4C and bus.m[0xFF98] == 0x80 and bus.m[0xFF99] == 0x11
+                    and bus.m[0xFF9D] == (b0 * 4) & 255 and bus.m[0xFF9E] == 0
+                    and list(bus.m[0xFFB0:0xFFB4]) == [0x00, 0x0B, 0x26, 0x3F], (hex(bus.m[0xFF99]), list(bus.m[0xFFB0:0xFFB4])))
+        ok &= check(tag + ": GIME Video let go after (the desk's own part stays)",
+                    not bus.loaded() and bus.loads == 1 and bus.frees == 1 and bus.allocs == 1)
+
+        def gime_row(r):
+            base = (b0 + (r >> 7)) * 8192 + (r & 127) * 64
+            return bytes(bus.phys[base:base + 64])
+
+        def want_row(r):
+            return b"".join(desk_word(v).to_bytes(2, "big") for v in bus.m[0x0400 + 32 * r:0x0400 + 32 * r + 32])
+
+        n = 0
+        while bus.m[POOL + 14] and n < 20:      # DK_ANY
+            bus.call_at(irq)
+            n += 1
+        ok &= check(tag + ": every row turned in %d 60ths (16 rows each)" % n,
+                    n in (12, 13) and all(gime_row(r) == want_row(r) for r in range(192)), n)
+        ok &= check(tag + ": the window as it was", bus.m[WIN_TR] == 0x39 and bus.m[WIN3] == 0x39)
+        # a write: g_dirty names rows 50-52 (every register kept), the next 60th turns them
+        for r in (50, 51, 52):
+            bus.m[0x0400 + 32 * r:0x0400 + 32 * r + 32] = bytes([0x5A ^ r]) * 32
+        c = bus.call_at(G_DIRTY, a=50, b=52)
+        ok &= check(tag + ": g_dirty keeps A, B, X, Y and CC", c.a == 50 and c.b == 52 and c.cc == 0x50
+                    and c.x == 0 and c.y == 0, (c.a, c.b, hex(c.cc)))
+        bus.m[DK_LIVE] = 1
+        bus.call_at(irq)
+        ok &= check(tag + ": not while a disk waits (dk_live)", gime_row(51) != want_row(51))
+        bus.m[DK_LIVE] = 0
+        bus.call_at(irq)
+        ok &= check(tag + ": the rows named, turned at the next 60th",
+                    all(gime_row(r) == want_row(r) for r in (50, 51, 52)) and bus.m[POOL + 14] == 0)
+        # a full-screen GIME mode: other blocks; the desk paused; VidGUI shows it again
+        c = bus.call(3, a=0x1D, b=2)
+        ok &= check(tag + ": a full-screen mode meanwhile", not (c.cc & 1) and bus.m[0xFF99] == 0x7D, hex(c.x))
+        bus.m[0x0400] ^= 0xFF
+        bus.call_at(G_DIRTY, a=0, b=0)
+        bus.call_at(irq)
+        ok &= check(tag + ": not turned while it shows", gime_row(0) != want_row(0))
+        bus.call(4)
+        ok &= check(tag + ": VidGUI: the desk again, every row marked",
+                    bus.m[0xFF99] == 0x11 and bus.m[0xFF9D] == (b0 * 4) & 255 and bus.m[POOL + 9] == 1
+                    and all(bus.m[POOL + 16 + i] == 0xFF for i in range(24)) and not bus.loaded())
+        while bus.m[POOL + 14]:
+            bus.call_at(irq)
+        ok &= check(tag + ": and turned", gime_row(0) == want_row(0))
+        # a VDG mode: the GIME as the Color Computer 2 mode has it, the GUI's colours
+        c = bus.call(3, a=3, b=0)
+        ok &= check(tag + ": a VDG mode (CG6): the Color Computer 2 mode, the desk paused",
+                    not (c.cc & 1) and bus.m[0xFF90] == 0xCC and bus.m[0xFF99] == 0 and bus.m[POOL + 9] == 0
+                    and list(bus.m[0xFFB0:0xFFB4]) == [18, 36, 11, 7], list(bus.m[0xFFB0:0xFFB4]))
+        bus.call(4)
+        ok &= check(tag + ": VidGUI: the desk again", bus.m[0xFF99] == 0x11 and bus.m[POOL + 9] == 1)
+        # the monitor, the phase
+        bus.m[VIDCFG + 6] = 1
+        bus.call(1, a=6)
+        cmp = [bus.m[V["v_cmp"] + i] for i in range(64)]
+        ok &= check(tag + ": composite: its codes", list(bus.m[0xFFB0:0xFFB4]) == [cmp[v] for v in (0x00, 0x0B, 0x26, 0x3F)],
+                    list(bus.m[0xFFB0:0xFFB4]))
+        bus.m[VIDCFG + 6] = 0
+        bus.call(1, a=6)
+        bus.call(5, a=1)                        # VidPhase 1
+        ok &= check(tag + ": the phase swapped: orange and blue", list(bus.m[0xFFB0:0xFFB4]) == [0x00, 0x26, 0x0B, 0x3F],
+                    list(bus.m[0xFFB0:0xFFB4]))
+        bus.call(5, a=0)
+        # off
+        bus.m[VIDCFG] = 0
+        bus.call(1, a=0)
+        ok &= check(tag + ": VidApply 0, Black and white: off, all given back",
+                    bus.m[G_DIRTY] == 0x39 and bus.w16(SV_IRQ + 1) == IRQ_RTS and bus.sb_used() == []
+                    and bus.rels == 1 and bus.m[0xFF90] == 0xCC and bus.m[0xFF99] == 0
+                    and bus.w16(0xFF9D) == 0xE000, (bus.rels, bus.sb_used()))
+        if ok:
+            print("  %s: all right" % tag)
+    bus = Bus(2, 512)
+    bus.nopool = True
+    bus.m[VIDCFG] = 2
+    bus.call(1, a=0)
+    check("no pool pages: the setting back to black and white, the blocks back",
+          bus.m[VIDCFG] == 0 and bus.m[G_DIRTY] == 0x39 and bus.sb_used() == [])
+    bus = Bus(0)
+    bus.m[VIDCFG] = 2
+    bus.call(1, a=0)
+    check("a Color Computer 2: nothing (no GIME Video, no hook)", bus.loads == 0 and bus.m[G_DIRTY] == 0x39)
+
+
 def sizes():
     v = os.path.getsize(os.path.join(BUILD, "video.mod"))
     check("Video, the part every machine loads, 6 pages at most", v <= 6 * 256, v)
@@ -643,6 +789,7 @@ def main():
     every_mode(128, 1)
     specials()
     save_tests()
+    desk_tests()
     print("test_video3: %d failed" % len(fails))
     sys.exit(1 if fails else 0)
 

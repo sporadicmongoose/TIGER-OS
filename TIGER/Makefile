@@ -717,7 +717,10 @@ $(BUILD)/solcards.inc: tools/solcards.py | $(BUILD)
 $(BUILD)/video.mod: drivers/video.asm $(BUILD)/ksyms.inc $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
 	$(LWASM) $(APPFLAGS) --format=raw --list=$(BUILD)/video.lst -o $(BUILD)/video.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/video.raw $@
-$(BUILD)/video3.mod: drivers/video3.asm drivers/video3cmp.inc $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
+# (2026-12-22) the Kernal's symbols GIME Video uses (the desk)
+$(BUILD)/v3k.inc: $(BUILD)/kernal720.bin tools/ksyms.py
+	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst g_dirty dk_live mm_newtop mm_lock mm_dispose > $@
+$(BUILD)/video3.mod: drivers/video3.asm $(BUILD)/v3k.inc drivers/video3cmp.inc $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
 	$(LWASM) $(APPFLAGS) --format=raw --list=$(BUILD)/video3.lst -o $(BUILD)/video3.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/video3.raw $@
 

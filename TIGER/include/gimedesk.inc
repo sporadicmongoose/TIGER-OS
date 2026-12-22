@@ -1,0 +1,24 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+;----------------------------------------------------------------------
+; gimedesk.inc - the Color Computer 3's four-colour desk (2026-12-22): the
+; layout of its resident pages (drivers/video3.asm's dk_beg, copied into
+; DK_PG pool pages by GIME Video's export 11). Video (drivers/video.asm)
+; finds them from the Kernal's g_dirty hook: a JMP to DK_MARK, with
+; "DSK3" at DK_MAG.
+;----------------------------------------------------------------------
+DK_SHOW         equ     0               ; (lbra) the desk's screen shown: its
+                                        ;   registers, colours, every row again
+DK_HIDE         equ     3               ; (lbra) the GIME back to the Color
+                                        ;   Computer 2 mode; no converting
+DK_OIRQ         equ     6               ; (2) the IRQ's handler before
+DK_B0           equ     8               ; the first of its two blocks
+DK_ON           equ     9               ; converting
+DK_PAL          equ     10              ; (4) its colours, as written
+DK_ANY          equ     14              ; rows marked
+DK_LAST         equ     15              ; (dk_mark's)
+DK_MAP          equ     16              ; (24) a bit a row: to convert
+DK_MAG          equ     40              ; "DSK3"
+DK_HND          equ     44              ; its pages' handle (mm_newtop)
+DK_MARK         equ     45              ; g_dirty's routine
+DK_PG           equ     4               ; pages (the code, then 512 bytes of table)

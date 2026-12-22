@@ -70,6 +70,7 @@
                 include "geosapi.inc"
                 include "memmap.inc"
                 include "ksyms.inc"
+                include "gimedesk.inc"
 
 GIME_PAL        equ     $FFB0
 V3_COUNT        equ     21              ; the GIME's modes in v_mlist
@@ -82,7 +83,7 @@ MD_H            equ     0               ; its pages ($FF: not loaded)
 MD_N            equ     1               ; routines
 MD_NAME         equ     2
 MD_VEC          equ     4
-G_N             equ     11              ; GIME Video's routines
+G_N             equ     12              ; GIME Video's routines
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -179,11 +180,19 @@ ST_PICTURE      equ     8
 ST_IF           equ     $80             ; (2026-12-19) + kind: shown only if
 v_tab           fdb     vidCfg
                 fcb     24,8
-                fcb     ST_CHOICE,0
+                fcb     ST_CHOICE|ST_IF,0,7,0
                 fcn     "Screen:"
                 fcb     2
                 fcn     "Black and white"
                 fcn     "Green"
+; (2026-12-22) on a Color Computer 3, a third: Colour, the four-colour desk
+; (GIME Video's g_desk: artifact colour on any monitor)
+                fcb     ST_CHOICE|ST_IF,0,7,3
+                fcn     "Screen:"
+                fcb     3
+                fcn     "Black and white"
+                fcn     "Green"
+                fcn     "Colour"
 ; (2026-12-19) the Color Computer 3's monitor, vidCfg+6: asked once after
 ; the start-up clock (apps/clock.asm mon_ask), changed here; shown only on
 ; a Color Computer 3 (vidCfg+7 = 3, set by Start-up)
@@ -213,12 +222,14 @@ v_tab           fdb     vidCfg
 
 v_apply         tsta
                 bne     va_1
-                lda     PIA1_DB
+                lbsr    v_desk          ; (Colour: the four-colour desk; no room:
+                lda     PIA1_DB         ;   black and white)
                 ora     #VDG_CSS
                 ldb     vidCfg
                 beq     va_c
                 anda    #~VDG_CSS
 va_c            sta     PIA1_DB
+                clra
 va_1            cmpa    #2
                 bne     va_2
                 ldb     vidCfg+2
@@ -235,6 +246,9 @@ va_2            cmpa    #5
 va_6            cmpa    #6              ; the monitor: the colours again
                 bne     va_x
                 lbsr    v_repal
+                lbsr    v_dfind         ; (and the desk's)
+                bcs     va_x
+                lbsr    v_desk
 va_x            andcc   #$FE
                 rts
 
@@ -249,7 +263,7 @@ v_modes         lbsr    v_c3set
                 clrb
                 tst     v_c3,pcr
                 beq     vm_n
-                lda     #6+V3_COUNT
+                lda     #6+V3_COUNT+1   ; (+1: the four-colour desk, last)
                 ldb     #$20
 vm_n            sta     ,x
                 stb     1+5*6+5,x       ; (RG6's flags)
@@ -347,6 +361,9 @@ v_mlist         fcb     6
                 fcb     $24
                 fdb     320
                 fcb     225,16,$10
+                fcb     $81             ; (2026-12-22) the GUI in four colours:
+                fdb     256             ;   the desk (Display's Screen: Colour),
+                fcb     192,4,$A0       ;   artifact pairs as colours
 
 ; the VDG modes' records' tail: width, lines, colours, bytes a row, size
 v_ptab          fdb     128,96
@@ -415,7 +432,11 @@ vf_g            tst     v_c3,pcr        ; a GIME screen: a Color Computer 3,
 vf_x            rts
 
 ; the VDG modes 0-4 (RG2 CG3 RG3 CG6 RG6) through the VDG and SAM
-vf_pm           pshs    a
+vf_pm           lbsr    v_dfind         ; (the four-colour desk: the GIME as the
+                bcs     vf_pm1          ;   Color Computer 2 mode has it, the GUI's
+                jsr     DK_HIDE,x       ;   colours, for the VDG)
+                lbsr    v_gpout
+vf_pm1          pshs    a
                 jsr     MouseOff
                 lda     ,s
                 inca
@@ -522,7 +543,10 @@ vg_c            sta     PIA1_DB
                 ldd     #255
                 std     <r4
                 jsr     RecoverRectangle
-                jsr     MouseUp
+                lbsr    v_dfind         ; (the four-colour desk shown again)
+                bcs     vg_m
+                jsr     DK_SHOW,x
+vg_m            jsr     MouseUp
 vg_x            andcc   #$FE
                 rts
 
@@ -530,8 +554,71 @@ vg_x            andcc   #$FE
 v_phase         anda    #1
                 sta     vidCfg+1
                 jsr     ArtPhase
+                lbsr    v_dfind         ; (the desk's blue and orange)
+                bcs     vph_x
+                lbsr    v_desk
+vph_x           andcc   #$FE
+                rts
+
+; v_desk (2026-12-22): the four-colour desk on (vidCfg 2 on a Color
+; Computer 3) or off (else), through GIME Video's g_desk; on already: its
+; colours again. GIME Video is loaded for it if a GIME screen does not
+; have it already, and let go after: the desk's own part is resident.
+; Every register kept; no room: the Screen setting back to black and white.
+v_desk          pshs    d,x,y,u
+                lbsr    v_c3set
+                tst     v_c3,pcr
+                beq     vdk_x
+                lda     vidCfg
+                cmpa    #2
+                beq     vdk_on
+                bsr     v_dfind         ; off: only if it is on
+                bcs     vdk_x
+                clra
+                bra     vdk_go
+vdk_on          lda     #1
+vdk_go          sta     v_dka,pcr
+                lda     v_gd+MD_H,pcr   ; GIME Video here already?
+                inca
+                bne     vdk_c
+                lbsr    v_gload
+                bcs     vdk_f
+                lda     v_dka,pcr
+                jsr     [v_gd+MD_VEC+2*11,pcr]
+                pshs    cc
+                lbsr    v_gfree
+                puls    cc
+                bra     vdk_r
+vdk_c           lda     v_dka,pcr
+                jsr     [v_gd+MD_VEC+2*11,pcr]
+vdk_r           bcc     vdk_x
+vdk_f           tst     v_dka,pcr       ; (on, but no room or no file)
+                beq     vdk_x
+                clr     vidCfg
+vdk_x           puls    d,x,y,u
                 andcc   #$FE
                 rts
+; v_dfind: X = the desk's resident part, carry clear if it is on (found
+; from the Kernal's g_dirty: a JMP to it, "DSK3" before it)
+v_dfind         pshs    d
+                lda     g_dirty
+                cmpa    #$7E
+                bne     vdf_n
+                ldx     g_dirty+1
+                leax    -DK_MARK,x
+                ldd     DK_MAG,x
+                cmpd    #$4453
+                bne     vdf_n
+                ldd     DK_MAG+2,x
+                cmpd    #$4B33
+                bne     vdf_n
+                puls    d
+                andcc   #$FE
+                rts
+vdf_n           puls    d
+                orcc    #$01
+                rts
+v_dka           fcb     0
 
 v_rec           zmb     V3_SIZE         ; the mode on
 v_bin           fcb     0               ; VidFull's B

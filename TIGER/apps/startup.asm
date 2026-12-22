@@ -41,8 +41,13 @@ su_main         lbsr    sd_build        ; (0.722) the I/O manager's device table
                 jsr     xc_start        ; (a MOOH, a CoCo 3: the disk cache)
                 lda     vidCfg          ; Green (Display): the VDG's other
                 beq     su_g            ;   colour set (1; older TIGER Prefs
-                lda     #1              ;   said 1 colour, 2 green: both now
-                sta     vidCfg          ;   green)
+                cmpa    #2              ;   said 1 colour, 2 green: both now
+                bne     su_1            ;   green; 2026-12-22: on a Color
+                lda     mmuKind         ;   Computer 3, 2 is Colour, the
+                cmpa    #2              ;   four-colour desk: Video's, at
+                beq     su_g            ;   the end of Start-up)
+su_1            lda     #1
+                sta     vidCfg
                 lda     PIA1_DB
                 anda    #~VDG_CSS
                 sta     PIA1_DB
@@ -58,7 +63,12 @@ su_m            stb     vidCfg+7
                                         ;   asks in color mode)
                 lbsr    th_load         ; (0.713) the theme
                 lbsr    hr_load         ; (0.717) a hi-res interface's reader
-                bsr     as_boot         ; Autostart (a runtime disk: no deskTop)
+                lda     vidCfg          ; (2026-12-22) Colour on a Color
+                cmpa    #2              ;   Computer 3: the four-colour desk
+                bne     su_d            ;   (Video's VidApply 0)
+                clra
+                jsr     VidApply
+su_d            bsr     as_boot         ; Autostart (a runtime disk: no deskTop)
                 lbsr    rg_sync         ; (0.703) the registry, a hard drive's
                 lbra    ks_clock        ; a cold start: the Clock panel first
 
