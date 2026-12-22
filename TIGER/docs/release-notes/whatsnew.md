@@ -2,7 +2,7 @@
 
 As of 21 December 2026
 
-TIGER went from 0.720 to 0.791 between 12 and 22 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, a first reader for TIGER's own file system (HyFS), and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.792 between 12 and 22 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, a first reader for TIGER's own file system (HyFS), and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -24,6 +24,15 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.792 (22 December)
+
+#### Added
+- **User accounts,** on a system that starts from a hard drive, an SD card or DriveWire:
+  - At the first start, TIGER asks for your name and makes your account, an admin, with a home folder (USER/your name, with Documents, Pictures and Downloads).
+  - With one account TIGER starts straight to the deskTop; with two or more, a sign-in box lists them.
+  - **Settings > Users** (the User Manager) adds accounts, makes an account an admin or a standard user, and deletes accounts. At least one admin always stays, and the signed-in account can't be deleted. A deleted account's home folder is kept.
+  - Passwords come later.
 
 ### 0.791 (22 December)
 

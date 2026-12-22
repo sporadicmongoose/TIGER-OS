@@ -328,6 +328,7 @@ kc_p            leax    kc_pats,pcr
 kc_c            clr     dataFileName    ; (0.950: no document named at start-
                                         ;   up: a program started by Autostart
                                         ;   took what was in memory for one)
+                bsr     ku_users        ; (2026-12-22) the accounts: sign in
                 lda     #1              ; (the panel: offered at start-up)
                 leax    kc_name,pcr
 ; kc_run: X = a panel's name (a SYSTEM file), A = utilCmd: run as a desk
@@ -342,6 +343,16 @@ kc_run          sta     utilCmd
                 stx     <r9
                 jsr     k_LdDeskAcc     ; (comes back when it closes)
 kc_x            rts
+; ku_users (2026-12-22): with a registry (the system drive not a floppy),
+; the User Manager at start-up: the first account made, or one signed in
+ku_users        lda     sysDrv
+                ldx     #driveType
+                ldb     a,x
+                andb    #DRV_KIND
+                beq     kc_x
+                lda     #$55            ; (users.asm's UC_START)
+                leax    ku_name,pcr
+                bra     kc_run
 ; kc_paper (0.687, the fixes list: "show the wallpaper before the start-up
 ; clock"): Display's wallpaper (vidCfg+5: n, "Wallpaper n" in System, the
 ; raw 6144-byte screen in its first 24 sectors) read straight onto the
@@ -381,6 +392,7 @@ kp_nm           fcn     "Wallpaper n"
 kc_swap         fcn     "Swap Files"
 kc_pats         fcb     7,2,5,3,15,17,19,0  ; (the deskTop's dt_bg_bw)
 kc_name         fcn     "Clock"
+ku_name         fcn     "User Manager"
 
                 include "sudev.asm"     ; (0.722)
 

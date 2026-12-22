@@ -61,7 +61,10 @@ mod_name        fcs     "Settings"
 da_start        clr     daReply
                 clr     s_n,pcr         ; the categories to show
                 clr     s_i,pcr
-dsl_l           lda     s_i,pcr
+dsl_l           lda     s_n,pcr         ; (2026-12-22: no more than the
+                cmpa    #NROW           ;   rows: with a Multi-Pak, the
+                bhs     dsl_d           ;   last, System Info, is left out)
+                lda     s_i,pcr
                 cmpa    #NCAT
                 bhs     dsl_d
                 lbsr    s_ent           ; X -> the entry
@@ -387,7 +390,7 @@ sk_x            rts
 ; Multi-Pak and its file), the panel's file, the name shown, three lines
 ;----------------------------------------------------------------------
 E_FILE          equ     1
-NCAT            equ     10
+NCAT            equ     11
 s_cat           fcb     0
                 fcn     "Display"
                 fcn     "Display"
@@ -436,6 +439,12 @@ s_cat           fcb     0
                 fcn     "Swap files; where"
                 fcn     "the screen behind"
                 fcn     "windows is kept."
+                fcb     1               ; (2026-12-22)
+                fcn     "User Manager"
+                fcn     "Users"
+                fcn     "The accounts: add,"
+                fcn     "make an admin,"
+                fcn     "delete."
                 fcb     2
                 fcn     "Multi-Pak"
                 fcn     "Multi-Pak"

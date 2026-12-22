@@ -479,7 +479,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             system.append(("Font Licences", lic))
         mod_icons = {"DESK TOP": "desk", "Calculator": "calc", "Notepad": "notepad", "Drives": "drives", "Disk Copy": "diskcopy",
                      "Rename Disk": "rename", "Verify Disk": "verify", "Format": "format", "File Copy": "filecopy", "System Info": "sysinfo", "Swap Files": "swapset", "Clock": "clockset", "Display": "display", "Video": "display", "Keyboard Mouse": "kbdmouse",
-                     "Clock Info": "clockset", "TIGER Info": "sysinfo", "Task Manager": "taskmgr", "Settings": "display", "Joystick": "joystick", "File Name": "rename", "Tora": "tora",
+                     "Clock Info": "clockset", "TIGER Info": "sysinfo", "Task Manager": "taskmgr", "User Manager": "sysinfo", "Settings": "display", "Joystick": "joystick", "File Name": "rename", "Tora": "tora",
                      # TIGER's own system modules (0.534; TIGER has its own
                      # system icons; "OS9" is for genuine OS-9 files)
                      "Toolkit": "system", "Text Box": "system", "File Tools": "system", "VM Manager": "system", "Disk Cache": "system",
