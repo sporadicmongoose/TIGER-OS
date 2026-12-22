@@ -2006,6 +2006,8 @@ dki_x           jmp     [dk_beg+DK_OIRQ,pcr]
 ; dk_conv: up to DK_N marked rows turned (the window as win3, put back)
 dk_conv         lda     >win3
                 pshs    a
+                lda     #1              ; (marked rows: always turned, the
+                sta     dk_frc,pcr      ;   hash kept for the sweep)
                 clr     dk_beg+DK_ANY,pcr
                 lda     #DK_N
                 sta     dk_n,pcr
@@ -2042,12 +2044,18 @@ dkc_nx          inc     dk_rw,pcr
 dkc_f           puls    b
                 lda     #1              ; (more, perhaps: next time)
                 sta     dk_beg+DK_ANY,pcr
-dkc_x           lda     dk_sw,pcr       ; and one row more each time, round
+dkc_x           clr     dk_frc,pcr      ; (the sweep: by the hash; every 16th
+                lda     dk_rnd,pcr      ;   round whatever the hash)
+                anda    #15
+                bne     dkc_y
+                inc     dk_frc,pcr
+dkc_y           lda     dk_sw,pcr       ; and one row more each time, round
                 bsr     dk_row          ;   the screen (3 s): what a program
                 lda     dk_sw,pcr       ;   wrote itself, without DvDirty,
-                inca                    ;   shown too
+                inca                    ;   shown too (if its hash changed)
                 cmpa    #192
                 blo     dkc_s
+                inc     dk_rnd,pcr
                 clra
 dkc_s           sta     dk_sw,pcr
                 puls    a
@@ -2061,6 +2069,8 @@ dk_row          pshs    a,u
                 mul
                 addd    #SCR_BASE
                 tfr     d,x
+                lbsr    dk_same         ; (2026-12-22) the same as when last
+                lbcc    dkr_s           ;   turned: nothing to do
                 ldb     dk_beg+DK_KIND,pcr
                 cmpb    #1
                 bne     dk_rw2
@@ -2106,6 +2116,7 @@ dkr_l           ldb     ,x+
                 dec     dk_k,pcr
                 bne     dkr_l
                 puls    a,u,pc
+dkr_s           puls    a,u,pc
 ; kinds 2 and 3: the row at (row + 16) x 160 + 16 (the 1-bit screen in the
 ; middle of 160-byte rows, 225 lines); 4 bytes a source byte, never across
 ; a block's end (the offset is a multiple of 16), the next block mapped
@@ -2156,6 +2167,79 @@ dkw_l           ldb     ,x+
 dkw_n           dec     dk_k,pcr
                 bne     dkw_l
                 puls    a,u,pc
+; dk_same (2026-12-22): X = a row of the 1-bit screen, the row at 0,s+2 (in
+; dk_row's frame): carry clear if it is the same as when it was last
+; turned (its hash and a valid mark, kept in the last screen block at
+; $1000, past what the GIME shows: 2 bytes a row, then a byte a row at
+; $1180), so dk_row skips it; else carry set, the new hash kept. A
+; changed row always gives a new hash for a change in one word (each step
+; is one to one); dk_frc turns the row whatever its hash: rows g_dirty
+; marked (always turned; their hash kept for the sweep) and every 16th
+; round of the sweep. So the sweep, a row each 60th, costs a hash (about
+; 210 cycles) instead of a turn (about 770, or 1,600 for the wide desks)
+; for a row that hasn't changed. Leaves the window on that block: dk_conv puts it
+; back. Keeps X.
+dk_same         pshs    x               ; the hash: 16 words, each added, then
+                lda     #16             ;   the sum turned a bit
+                sta     dk_hk,pcr
+                ldd     #$5AA5
+dks_h           addd    ,x++
+                rolb
+                rola
+                dec     dk_hk,pcr
+                bne     dks_h
+                std     dk_hv,pcr
+                lda     dk_beg+DK_B0,pcr ; the last screen block
+                adda    dk_beg+DK_NB,pcr
+                deca
+                sta     >win3
+                sta     >WIN_TR
+                clra
+                ldb     4,s             ; (the row: dk_row's A)
+                lslb
+                rola
+                addd    #WIN_ADDR+$1000
+                tfr     d,x
+                clra
+                ldb     4,s
+                addd    #WIN_ADDR+$1180
+                tfr     d,y
+                tst     dk_frc,pcr
+                bne     dks_n
+                tst     ,y
+                beq     dks_n
+                ldd     ,x
+                cmpd    dk_hv,pcr
+                bne     dks_n
+                puls    x               ; (carry clear: the same)
+                andcc   #~CC_C
+                rts
+dks_n           ldd     dk_hv,pcr
+                std     ,x
+                lda     #1
+                sta     ,y
+                puls    x
+                orcc    #CC_C
+                rts
+; dk_inv: IRQs held: no row's hash valid (every row turned again)
+dk_inv          pshs    d,y
+                lda     >win3
+                pshs    a
+                lda     dk_beg+DK_B0,pcr
+                adda    dk_beg+DK_NB,pcr
+                deca
+                sta     >win3
+                sta     >WIN_TR
+                ldy     #WIN_ADDR+$1180
+                ldb     #192
+dki_l           clr     ,y+
+                decb
+                bne     dki_l
+                puls    a
+                sta     >win3
+                sta     >WIN_TR
+                puls    d,y,pc
+
 ; dk_fill (called by g_desk, IRQs on): A = a byte: the desk's blocks full
 ; of it (through the window, put back)
 dk_fill         pshs    cc,d,x
@@ -2196,6 +2280,7 @@ dkf_e
 ; DK_SHOW: the GIME on the desk's screen, its colours, every row marked
 dk_show         pshs    cc,d,x
                 orcc    #CC_I|CC_F
+                lbsr    dk_inv          ; (every row turned again)
                 lda     #GIME_INIT0&$7F ; the GIME's own modes
                 lbsr    dk_fen
                 sta     GIME_INIT0R
@@ -2272,6 +2357,10 @@ dk_k            fcb     0
 dk_sw           fcb     0
 dk_blk          fcb     0
 dk_63           fcb     0               ; a 6309 (g_desk sets it)
+dk_frc          fcb     0               ; turn rows whatever their hash
+dk_rnd          fcb     1               ; the sweep's rounds
+dk_hk           fcb     0
+dk_hv           fdb     0               ; the row's hash
 dk_end          equ     *
 dk_tab          equ     dk_end          ; (the table: 512 bytes, after it in
                                         ;   the pages, made by g_desk)

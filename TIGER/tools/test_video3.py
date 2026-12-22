@@ -187,7 +187,7 @@ class Bus:
                 continue
             if c.pc in (MM_NEWTOP, MM_LOCK, MM_DISPOSE):
                 if c.pc == MM_NEWTOP:
-                    if self.nopool or c.b not in (5, 3):
+                    if self.nopool or c.b not in (6, 4):
                         c.cc |= 1
                     else:
                         c.a, c.cc = DK_HANDLE, c.cc & 0xFE
@@ -716,6 +716,18 @@ def wide_tests():
 
         bad = [r for r in range(192) if got(r) != want(r)]
         ok &= check(tag + ": every row, across the blocks' ends too", not bad, bad[:8])
+        for _ in range(192):
+            bus.call_at(irq)
+        o = base + (60 + 16) * 160 + 16
+        bus.phys[o] ^= 0xFF                     # (the GIME's copy only: the same hash)
+        bus.m[0x0400 + 32 * 70] ^= 0x0F         # (a write without g_dirty)
+        for _ in range(192):
+            bus.call_at(irq)
+        ok &= check(tag + ": the sweep: a changed row turned, one the same left alone",
+                    got(70) == want(70) and got(60) != want(60))
+        for _ in range(192 * 16):
+            bus.call_at(irq)
+        ok &= check(tag + ": every 16th round, every row turned", got(60) == want(60))
         ok &= check(tag + ": the window as it was", bus.m[WIN_TR] == 0x39 and bus.m[WIN3] == 0x39)
         bus.m[VIDCFG] = 0
         c = bus.call(1, a=0)
@@ -736,10 +748,10 @@ def desk_tests():
         c = bus.call(1, a=0)                    # VidApply 0
         jmp = bus.w16(G_DIRTY + 1)
         ok = check(tag + ": VidApply 0: g_dirty a JMP into its pages",
-                   not (c.cc & 1) and bus.m[G_DIRTY] == 0x7E and POOL <= jmp < POOL + 1280, (c.cc, hex(jmp)))
+                   not (c.cc & 1) and bus.m[G_DIRTY] == 0x7E and POOL <= jmp < POOL + 1536, (c.cc, hex(jmp)))
         irq = bus.w16(SV_IRQ + 1)
         ok &= check(tag + ": the IRQ chained in front, the old one kept",
-                    POOL <= irq < POOL + 1280 and bus.w16(POOL + 6) == IRQ_RTS, hex(irq))
+                    POOL <= irq < POOL + 1536 and bus.w16(POOL + 6) == IRQ_RTS, hex(irq))
         b0 = bus.m[POOL + 8]
         ok &= check(tag + ": two blocks of VM's, contiguous", bus.sb_used() == [b0 - bus.m[MOOHB0], b0 - bus.m[MOOHB0] + 1],
                     (b0, bus.sb_used()))
@@ -777,6 +789,24 @@ def desk_tests():
         bus.call_at(irq)
         ok &= check(tag + ": the rows named, turned at the next 60th",
                     all(gime_row(r) == want_row(r) for r in (50, 51, 52)) and bus.m[POOL + 14] == 0)
+        # (2026-12-22) the sweep turns a row only when its hash changed; every
+        # 16th round whatever the hash
+        for _ in range(192):
+            bus.call_at(irq)
+        g = gime_row(100)
+        bus.phys[(b0 + (100 >> 7)) * 8192 + (100 & 127) * 64] ^= 0xFF    # (the GIME's copy only)
+        bus.m[0x0400 + 32 * 120] ^= 0xFF                                 # (a write without g_dirty)
+        rnd = None
+        for _ in range(192):
+            bus.call_at(irq)
+        ok &= check(tag + ": the sweep: a changed row turned, one the same left alone",
+                    gime_row(120) == want_row(120) and gime_row(100) != g)
+        for _ in range(192 * 16):
+            bus.call_at(irq)
+        ok &= check(tag + ": every 16th round, every row turned whatever its hash",
+                    all(gime_row(r) == want_row(r) for r in range(192)))
+        ok &= check(tag + ": the window as it was (the hashes' block put back)",
+                    bus.m[WIN_TR] == 0x39 and bus.m[WIN3] == 0x39)
         # a full-screen GIME mode: other blocks; the desk paused; VidGUI shows it again
         c = bus.call(3, a=0x1D, b=2)
         ok &= check(tag + ": a full-screen mode meanwhile", not (c.cc & 1) and bus.m[0xFF99] == 0x7D, hex(c.x))

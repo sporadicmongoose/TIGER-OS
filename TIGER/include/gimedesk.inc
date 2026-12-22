@@ -27,6 +27,6 @@ DK_KIND         equ     45              ; (2026-12-22) 1 four-colour 256 x 192;
 DK_NB           equ     46              ; its blocks (2 or 5)
 DK_VR           equ     47              ; VRES for it
 DK_MARK         equ     48              ; g_dirty's routine
-DK_PGW          equ     3               ; pages for kinds 2 and 3 (the code,
+DK_PGW          equ     4               ; pages for kinds 2 and 3 (the code,
                                         ;   then 32 bytes of table)
-DK_PG           equ     5               ; pages (the code, then 512 bytes of table)
+DK_PG           equ     6               ; pages (the code, then 512 bytes of table)
