@@ -118,6 +118,8 @@ class Bus:
         self.m[WIN_TR] = 0x39
         self.m[WIN3] = 0x39
         self.cpu = CPU(self)
+        self.cpu.h6309 = H6309[0]                   # (2026-12-22: TFM paths)
+        self.cpu.w = 0x5A5A
         mod = open(os.path.join(BUILD, "video.mod"), "rb").read()
         self.m[MOD_BASE:MOD_BASE + len(mod)] = mod
         exp = (mod[9] << 8) | mod[10]
@@ -835,6 +837,9 @@ def sizes():
     print(" Video %d bytes, GIME Video %d bytes" % (v, os.path.getsize(os.path.join(BUILD, "video3.mod"))))
 
 
+H6309 = [False]
+
+
 def main():
     sizes()
     every_mode(512, 0)
@@ -842,6 +847,11 @@ def main():
     specials()
     save_tests()
     desk_tests()
+    wide_tests()
+    print(" again on a 6309 (rows and desk fills by TFM, W kept):")
+    H6309[0] = True
+    every_mode(512, 0)
+    save_tests()
     wide_tests()
     print("test_video3: %d failed" % len(fails))
     sys.exit(1 if fails else 0)

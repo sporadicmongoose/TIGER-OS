@@ -532,7 +532,8 @@ vpa_no          puls    d,x,y,u
 
 ; v_on: carry clear if a GIME screen is on (a GIME mode, or mode 4 on a
 ; Color Computer 3)
-v_on            lda     vidFull
+v_on            lbsr    v_cpu
+                lda     vidFull
                 cmpa    #V3_FIRST+1
                 bhs     von_y
                 cmpa    #5
@@ -1209,7 +1210,20 @@ vio_m           ldd     v_cur,pcr       ; the GUI screen's memory
 vio_a           lda     v_left,pcr
                 sta     v_cnt,pcr
 vio_c           ldb     v_cnt,pcr
+                tst     v_63,pcr        ; (a 6309: TFM, about 3 cycles a byte
+                beq     vio_8           ;   in place of 13; W kept)
+                fcb     $10,$38         ; PSHSW
+                clra
+                pshs    d
+                fcb     $10,$39         ; PULSW (W = the count)
                 tst     v_dir,pcr
+                bne     vio_6g
+                fcb     $11,$38,$32     ; TFM U+,Y+
+                bra     vio_6x
+vio_6g          fcb     $11,$38,$23     ; TFM Y+,U+
+vio_6x          fcb     $10,$39         ; PULSW
+                bra     vio_n
+vio_8           tst     v_dir,pcr
                 bne     vio_g
 vio_p           lda     ,u+
                 sta     ,y+
@@ -1672,7 +1686,19 @@ vgt_e           stx     1,s             ; (X: the error)
 ; g_desk: A = 1: the desk on (on already: its colours again, for the
 ; monitor or the phase). A = 0: off, everything given back. Carry set, X
 ; = INSUFF_SPACE: no room for it.
+; v_cpu (2026-12-22): v_63 = 1 on a 6309 (COMD there, COMA on a 6809):
+; rows then copied (vio_p, vio_g) and the desks filled by TFM
+v_cpu           pshs    d
+                clr     v_63,pcr
+                clrb
+                fcb     $10,$43
+                tstb
+                beq     vcp_x
+                inc     v_63,pcr
+vcp_x           puls    d,pc
+
 g_desk          pshs    d,x,y,u
+                bsr     v_cpu
                 lbsr    dk_find         ; X = the resident part, if it is on
                 lda     ,s              ; (A: the kind, 1-3; 0 off)
                 lbeq    gdk_off
@@ -1755,7 +1781,10 @@ gdk_v           stb     DK_VR,x
                 beq     gdk_f
                 ldb     #$22
 gdk_f           tfr     b,a
-                jsr     dk_fill-dk_beg,x
+                tst     v_63,pcr        ; (a 6309: the fill by TFM)
+                beq     gdk_f6
+                inc     dk_63-dk_beg,x
+gdk_f6          jsr     dk_fill-dk_beg,x
 gdk_in          pshs    cc              ; in: the IRQ's handler and g_dirty
                 orcc    #CC_I|CC_F
                 ldd     SV_IRQ+1
@@ -2143,9 +2172,19 @@ dkf_b           lda     dk_blk,pcr
                 ldx     #WIN_ADDR
                 lda     2,s
                 tfr     a,b
+                tst     dk_63,pcr       ; (2026-12-22, a 6309: TFM from the
+                beq     dkf_l           ;   first byte to the rest, W kept)
+                sta     ,x
+                leay    1,x
+                fcb     $10,$38         ; PSHSW
+                fcb     $10,$86,$1F,$FF ; LDW #$1FFF
+                fcb     $11,$3B,$12     ; TFM X,Y+
+                fcb     $10,$39         ; PULSW
+                bra     dkf_e
 dkf_l           std     ,x++
                 cmpx    #WIN_ADDR+$2000
                 blo     dkf_l
+dkf_e
                 inc     dk_blk,pcr
                 dec     dk_k,pcr
                 bne     dkf_b
@@ -2232,6 +2271,7 @@ dk_rw           fcb     0
 dk_k            fcb     0
 dk_sw           fcb     0
 dk_blk          fcb     0
+dk_63           fcb     0               ; a 6309 (g_desk sets it)
 dk_end          equ     *
 dk_tab          equ     dk_end          ; (the table: 512 bytes, after it in
                                         ;   the pages, made by g_desk)
@@ -2319,6 +2359,7 @@ v_dkv           fcb     0               ; (the wide table: a white dot)
 v_dkn           fcb     0
 v_dkm           fcb     0
 v_dkw           fdb     0
+v_63            fcb     0               ; 1: a 6309 (v_cpu)
 v_vbuf          zmb     ROWMAX          ; a VM line (DvBlit), the packed
                                         ;   data's 128 (DvSave, DvRestore)
 v_prv           zmb     ROWMAX          ; the line above (DvSave)
