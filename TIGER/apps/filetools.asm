@@ -56,7 +56,7 @@ ft_tgt          fdb     0
 ;----------------------------------------------------------------------
 ; (2026-12-21) a call on a HyFS drive of 256-byte clusters (the HyFS
 ; module's rv_isw) that may write: the "HyFS Write" module loaded for it
-; (drivers/hyfswrite.asm), and given to the HyFS module (rv_setw); after
+; (drivers/hyfswrite.asm), and given to the HyFS module (hw_ptr, its +9); after
 ; it, taken back and let go. Every register kept. Not for 3 (the search
 ; path), 11 (FindFTypes), 14 (BldGDirEntry), 16 (SwapScan): they only read,
 ; and the deskTop calls them as it starts, when memory is short.
@@ -75,12 +75,10 @@ ft_hy0          pshs    d,x,y,u
                 beq     fh0_x
                 cmpb    #16*3
                 beq     fh0_x
-                leax    ft_hw,pcr
-                lda     ,x
+                ldx     #hw_desc        ; (2026-12-22: the Kernal's, so a
+                lda     ,x              ;   File Tools loaded again finds it)
                 cmpa    #$FF
-                bne     fh0_x           ; (loaded: an outer call's)
-                leay    s_hwmod,pcr     ; (its name: this module may be
-                sty     2,x             ;   anywhere)
+                bne     fh0_s           ; (loaded: an outer call's)
                 lda     curDrive        ; (loading reads the system drive:
                 ldx     rbf_dir         ;   this drive and its folder kept)
                 pshs    a,x
@@ -94,29 +92,25 @@ ft_hy0          pshs    d,x,y,u
                 puls    cc
                 leas    3,s
                 bcs     fh0_x           ; (no room: writes refused)
-                leax    ft_hw,pcr
-                ldu     bv_fs
-                jsr     9,u
+fh0_s           ldx     #hw_desc        ; given to the HyFS module (its
+                ldu     bv_fs           ;   hw_ptr, +9)
+                stx     9,u
 fh0_x           puls    d,x,y,u,pc
 fh0_go          pshs    d,x,y,u
                 clrb
-                leax    ft_hw,pcr
+                ldx     #hw_desc
                 jmp     md_go
 ft_hy1          pshs    d,x,y,u
-                leax    ft_hw,pcr
+                ldx     #hw_desc
                 lda     ,x
                 cmpa    #$FF
                 beq     fh1_x
-                ldu     bv_fs
+                ldu     bv_fs           ; taken back
                 ldx     #0
-                jsr     9,u
-                leax    ft_hw,pcr
+                stx     9,u
+                ldx     #hw_desc
                 jsr     md_free
 fh1_x           puls    d,x,y,u,pc
-ft_hw           fcb     $FF,1           ; "HyFS Write": one routine
-                fdb     0
-                fdb     0
-s_hwmod         fcn     "HyFS Write"
 
 ft_tab          lbra    tk_mkdir        ; 0: MakeDir
                 lbra    tk_movef        ; 1: MoveFile

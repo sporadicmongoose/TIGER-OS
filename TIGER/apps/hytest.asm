@@ -73,7 +73,8 @@ at_ok           ldx     #r0             ; its name
                 lbcs    at_hold
                 lbsr    list
                 leax    s_big,pcr
-                ldd     #6160           ; (2026-12-21: the file is 6200 bytes now)
+                ldd     #2000           ; (2026-12-22: its first 2100 bytes, so
+                                        ;   the test leaves a 64K machine room)
                 lbsr    readf
                 lbsr    wtest           ; (2026-12-21) then writing
 at_hold         bra     at_hold
@@ -149,7 +150,7 @@ wt_go           lbsr    cls
                 jsr     PointRecord
                 leax    buf,pcr
                 stx     <r7
-                ldd     #6250
+                ldd     #2100
                 std     <r2
                 jsr     ReadRecord
                 pshs    cc
@@ -247,10 +248,13 @@ readf           std     rd_off,pcr
                 stb     <r1H
                 leax    buf,pcr
                 stx     <r7
-                ldd     #6250
+                ldd     #2100
                 std     <r2
                 jsr     ReadFile
-                bcs     rf_er
+                bcc     rf_ok
+                cmpx    #BFR_OVERFLOW   ; (more than the buffer: its start)
+                bne     rf_er
+rf_ok
                 ldd     rd_off,pcr
                 leax    buf,pcr
                 leax    d,x
@@ -311,7 +315,7 @@ s_rerr          fcn     "ReadFile: error"
 s_fd            fcn     "found"
 ln_y            fcb     0
 nm              zmb     18
-buf             zmb     6300
+buf             zmb     2150
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

@@ -264,8 +264,12 @@ mdl_go          lda     curDrive
                 bcc     mdl_got
                 ldx     #ui_desc        ; (0.559) no room: the UI Library goes
                 cmpx    mdl_d           ;   first (read again when next used;
-                bne     mdl_u           ;   it never calls the program, so it
-                ldx     #ft_desc        ;   is not under this call), so the
+                beq     mdl_uf          ;   it never calls the program, so it
+                ldy     #td_desc        ;   is not under this call), so the
+                cmpy    mdl_d           ; (2026-12-22: not for TigerDraw: the
+                bne     mdl_u           ;   UI Library calls it - its scroll
+                                        ;   bars - and would be read over)
+mdl_uf          ldx     #ft_desc
 mdl_u           lbsr    md_free         ;   deskTop can stay (2026-
                 ldb     mdl_pg          ;   11-09: Tora beside it on a MOOH).
                 lbsr    mm_new          ; (0.969) The UI Library itself: File

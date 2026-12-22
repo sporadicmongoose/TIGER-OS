@@ -25,7 +25,8 @@ k_RoundBox      pshs    a
 ; (apps/tdraw.asm), loaded on the first box and kept (in the pool, let go
 ; only when room is wanted: dt_evict, after the deskTop); if it cannot
 ; be loaded, a box is drawn plain (white, a black frame) and the other
-; scripts not at all.
+; scripts not at all: then carry set (2026-12-22: the caller can draw its
+; own plain shape; md_load never lets the UI Library go for it).
 ;----------------------------------------------------------------------
 k_TigerDraw     pshs    d
                 bsr     tdk_go

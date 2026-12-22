@@ -499,7 +499,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             if bd and all(nm != bd[0] for nm, f in system):   # their own
                 system.append((bd[0], bytes(bd[1])))
         drvs = ("Video", "Disk Cache", "VM Manager", "Drivers", "DriveWire", "Becker", "IDE", "Virtual HD",
-                "SDC", "MOOH SD", "Swap Windows", "Floppy Format", "I/O Manager", "HyFS", "HyFS Write", "Scheduler") + BOOT_DRIVERS   # (0.675: the Kernal's parts
+                "SDC", "MOOH SD", "Swap Windows", "Floppy Format", "I/O Manager", "HyFS", "HyFS Write", "Scheduler", "Scheduler 3") + BOOT_DRIVERS   # (0.675: the Kernal's parts
         # (2026-12-15) Start-up in System itself, not System/Drivers: on a
         # launch disk's hard drive the search path is not yet built when the
         # Kernal looks for it (a 64K machine: no room for File Tools), and

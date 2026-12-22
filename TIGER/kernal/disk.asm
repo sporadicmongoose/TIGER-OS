@@ -134,6 +134,7 @@ sc_desc         fcb     $FF,1
                 fdb     s_scmod
                 fdb     0
 s_scmod         fcn     "Scheduler"
+s_sc3mod        fcn     "Scheduler 3"
 ; (0.733) the scheduler's two vectors: Sched's functions (none: carry set,
 ; X = $FF) and the main loop's pass over the tasks (none: returns); set by
 ; the Scheduler module (drivers/sched.asm)
@@ -146,6 +147,12 @@ k_Sched         jmp     [sc_vec]
 sc_load         tsta                    ; (any other function: none yet)
                 bne     k_unimpl
                 pshs    d,x,y,u
+                ldx     #s_scmod        ; (2026-12-22) a Color Computer 3: its
+                lda     mmuKind         ;   own, on the GIME timer
+                cmpa    #2              ;   (drivers/sched3.asm)
+                bne     scl_n
+                ldx     #s_sc3mod
+scl_n           stx     sc_desc+2
                 ldx     #sc_desc
                 lbsr    ld_res
                 bcs     scl_no

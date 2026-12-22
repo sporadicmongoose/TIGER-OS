@@ -76,7 +76,9 @@ rv_start        leax    rv_tab,pcr
 rv_tab          lbra    rv_read        ; D = LSN, X = buffer, Y = the plain
                 lbra    rv_write        ;   read (write): the I/O Manager's
                 lbra    rv_isw          ; (2026-12-21) File Tools': a drive
-                lbra    rv_setw         ;   to write to?; the writer
+                                        ;   to write to?
+hw_ptr          fdb     0               ; +9: the writer's descriptor, File
+                                        ;   Tools' (0 none), set there
 
 ;----------------------------------------------------------------------
 ; WriteLSN (2026-12-21): written through the view (docs/hyfs.md, "Writing
@@ -99,7 +101,7 @@ rv_write        std     wv_lsn,pcr
                 ldx     wv_buf,pcr
                 jmp     ,y
 rvw_h           ldx     hw_ptr,pcr      ; the writer: loaded by File Tools for
-                beq     rvw_ro          ;   its calls (rv_setw), or not at
+                beq     rvw_ro          ;   its calls (hw_ptr, +9), or not at
                 lda     ,x              ;   all: it sorts the sector and
                 cmpa    #$FF            ;   writes it
                 beq     rvw_ro
@@ -111,9 +113,9 @@ rvw_ro          ldx     #WR_PR_ON
 wv_x            rts
 
 ;----------------------------------------------------------------------
-; rv_isw, rv_setw (2026-12-21): File Tools' calls (apps/filetools.asm):
+; rv_isw, hw_ptr (2026-12-21): File Tools' calls (apps/filetools.asm):
 ; rv_isw: Z set if the current drive is HyFS with 256-byte clusters (a
-; writer wanted); rv_setw: X = the writer's descriptor ("HyFS Write",
+; writer wanted); hw_ptr (rv_tab+9): the writer's descriptor ("HyFS Write",
 ; drivers/hyfswrite.asm, loaded by File Tools), 0 none. Registers kept.
 ;----------------------------------------------------------------------
 rv_isw          pshs    d,x,u
@@ -123,9 +125,6 @@ rv_isw          pshs    d,x,u
                 bne     rvi_x
                 tst     DS_SH,u
 rvi_x           puls    d,x,u,pc
-rv_setw         stx     hw_ptr,pcr
-                rts
-hw_ptr          fdb     0
 ; nsegs: X = an RBF FD -> B = its segments (to the first empty one)
 nsegs           leay    FD_SEG,x
                 clrb
@@ -894,8 +893,6 @@ rn_e            lda     -1,u
 ;----------------------------------------------------------------------
 rv_lsn          fdb     0
 rv_buf          fdb     0
-rv_rd           fdb     0
-rv_ds           fdb     0
 mp_n            fdb     0
 xm_s            fcb     0               ; the HyFS map sector in rw1 ($FF none)
 mf_seg          fdb     0
@@ -921,10 +918,12 @@ wv_ctx
 wv_lsn          fdb     0               ; C_LSN    the sector written
 wv_buf          fdb     0               ; C_BUF    its bytes (RBF's)
 wv_wr           fdb     0               ; C_WR     the plain write
-                fdb     rv_rd-wv_ctx    ; C_RD     (offsets from here:)
-                fdb     rv_ds-wv_ctx    ; C_DS
-                fdb     rv_rngw-wv_ctx  ; C_RNGW
+rv_rd           fdb     0               ; C_RD     the plain read
+rv_ds           fdb     0               ; C_DS     the drive's state
+                fdb     rv_rngw-wv_ctx  ; C_RNGW   (offsets from here)
                 fdb     rv_inrw-wv_ctx  ; C_INRW
+                                        ; (rw1, just before: the writer's
+                                        ;   too; not used here then)
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

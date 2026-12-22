@@ -43,9 +43,9 @@ FD_NSEG         equ     48
 C_LSN           equ     0
 C_BUF           equ     2
 C_WR            equ     4
-C_RD            equ     6               ; (offsets from the context)
+C_RD            equ     6               ; (values)
 C_DS            equ     8
-C_RNGW          equ     10
+C_RNGW          equ     10              ; (offsets from the context)
 C_INRW          equ     12
 
                 org     0
@@ -72,11 +72,9 @@ hm_go           ldd     C_LSN,u
                 std     wv_buf,pcr
                 ldd     C_WR,u
                 std     wv_wr,pcr
-                ldd     C_RD,u          ; (values at offsets)
-                ldd     d,u
+                ldd     C_RD,u
                 std     w_rd,pcr
                 ldd     C_DS,u
-                ldd     d,u
                 std     rv_ds,pcr
                 ldd     C_RNGW,u        ; (routines at offsets)
                 leax    d,u
@@ -84,25 +82,27 @@ hm_go           ldd     C_LSN,u
                 ldd     C_INRW,u
                 leax    d,u
                 stx     w_inrw,pcr
+                leax    -256,u          ; (the HyFS module's rw1, just before
+                stx     w_b4,pcr        ;   its context)
                 ldu     rv_ds,pcr       ; 256-byte clusters only; not LSN 0
                 tst     DS_SH,u         ;   or the header's copy
-                lbne    rvw_ro
+                bne    rvw_ro
                 ldd     wv_lsn,pcr
-                lbeq    rvw_ro
+                beq    rvw_ro
                 cmpd    DS_RM,u         ; the map
                 lbls    wm_map
                 cmpd    DS_ZS,u
-                lblo    rvw_ro
+                blo    rvw_ro
                 addd    #1
                 cmpd    DS_NS,u
-                lbhs    rvw_ro
+                bhs    rvw_ro
                 ldd     wv_lsn,pcr      ; what is there now
                 leax    rw2,pcr
-                lbsr    raw_at
-                lbcs    wv_x
+                bsr    raw_at
+                bcs    wv_x
                 leax    rw2,pcr
                 lbsr    isdesc
-                lbcc    wd_fd           ; a descriptor
+                bcc    wd_fd           ; a descriptor
                 ldd     wv_lsn,pcr
                 jsr     [w_inrw,pcr]
                 lbcc    wd_dir          ; a folder's block (U its range)
@@ -135,24 +135,24 @@ raw_at          jmp     [w_rd,pcr]
 ; and record 0 brought up to date; a folder's blocks remembered again
 ;----------------------------------------------------------------------
 wd_fd           lda     rw2+$27,pcr     ; (index blocks, extent blocks: not
-                lbne    rvw_ro          ;   written yet)
+                bne    rvw_ro          ;   written yet)
                 lda     rw2+$40+8,pcr
-                lbmi    rvw_ro
+                bmi    rvw_ro
                 ldx     wv_buf,pcr
                 leau    rw2,pcr
-                lbsr    fd2d            ; size, times, record 0
-                lbcs    wv_x
+                bsr    fd2d            ; size, times, record 0
+                bcs    wv_x
                 leax    rw2,pcr
                 ldd     wv_lsn,pcr
                 bsr     wseal
-                lbcs    wv_x
+                bcs    wv_x
                 lda     rw2+3,pcr       ; a folder: its blocks remembered
                 cmpa    #2
-                lbne    wv_ok
+                bne    wv_ok
                 ldd     wv_lsn,pcr      ; (the view keeps them)
                 ldx     wv_buf,pcr
                 jsr     [w_rngw,pcr]
-                lbra    wv_ok
+                bra    wv_ok
 
 ; nsegs: X = an RBF FD -> B = its segments (to the first empty one)
 nsegs           leay    FD_SEG,x
@@ -178,7 +178,7 @@ fd2d            stx     wf_fd,pcr
                 leax    $18,u
                 lbsr    wtime
                 ldx     wf_fd,pcr       ; the segments as extents
-                lbsr    nsegs
+                bsr    nsegs
                 stb     wf_k,pcr
                 clr     wf_ne,pcr
                 ldd     #0
@@ -320,7 +320,7 @@ wdd_l           lda     wf_j,pcr        ; each RBF entry
                 tfr     d,x
                 stx     wf_s,pcr
                 lda     ,x
-                lbeq    wdd_n           ; (empty)
+                beq    wdd_n           ; (empty)
                 leau    wn,pcr          ; its name, bit 7 off
                 clrb
 wdd_nm          lda     ,x+
@@ -338,19 +338,19 @@ wdd_ne          stb     wnl,pcr
                 cmpa    #'.
                 bne     wdd_fd
                 cmpb    #2
-                lbhi    wdd_fd
+                bhi    wdd_fd
                 cmpb    #1
-                lbeq    wdd_n
+                beq    wdd_n
                 lda     wn+1,pcr
                 cmpa    #'.
-                lbeq    wdd_n
+                beq    wdd_n
 wdd_fd          ldx     wf_s,pcr        ; its FD: a cluster
                 ldd     $1E,x
                 std     wf_l,pcr
                 ldu     rv_ds,pcr
                 subd    DS_ZS,u
                 std     wf_c,pcr
-                lbsr    wo_find         ; kept as it was?
+                bsr    wo_find         ; kept as it was?
                 bcs     wdd_mk
                 lbsr    wput            ; yes: copied
                 lbcs    wv_x
@@ -375,7 +375,7 @@ wdd_tl          leax    rw2+254,pcr     ; (past the block: done)
                 ldd     6,y
                 beq     wdd_tn
 wdd_tk          pshs    y
-                lbsr    wput
+                bsr    wput
                 puls    y
                 lbcs    wv_x
                 inc     wf_cn,pcr
@@ -463,7 +463,7 @@ wmk             ldd     wf_l,pcr
                 lbcc     wmk_d
                 lda     rw1+FD_ATT,pcr  ; an RBF FD: a folder's blocks first
                 bpl     wmk_f
-                leax    rw4,pcr         ;   (empty and sealed)
+                ldx     w_b4,pcr         ;   (empty and sealed)
                 lbsr    zero
                 lbsr    seal
                 leax    rw1,pcr
@@ -476,7 +476,7 @@ wmk_bl          tst     wf_k,pcr
                 std     wf_n,pcr
                 ldd     1,y
 wmk_bs          pshs    d,y
-                leax    rw4,pcr
+                ldx     w_b4,pcr
                 lbsr    wraw
                 puls    d,y
                 lbcs    wm_x
@@ -490,7 +490,7 @@ wmk_bs          pshs    d,y
                 leay    5,y
                 dec     wf_k,pcr
                 bra     wmk_bl
-wmk_f           leax    rw4,pcr         ; the descriptor
+wmk_f           ldx     w_b4,pcr         ; the descriptor
                 lbsr    zero
                 ldd     #$5244          ; "RD", version 1
                 std     ,x
@@ -513,16 +513,17 @@ wmk_k           sta     3,x
 wmk_y           std     $0A,x
                 ldd     1,y
                 std     $0C,x
-                leau    rw4,pcr
+                ldu     w_b4,pcr
                 leax    rw1,pcr
                 lbsr    fd2d            ; size, times, record 0
                 lbcs    wm_x
-                ldd     rw4+$4B,pcr     ; a file's first sector: TIGER's
-                beq     wmk_w           ;   block ("GEO"): its GEOS type and
-                lda     rw4+3,pcr       ;   structure
+                ldy     w_b4,pcr        ; a file's first sector: TIGER's
+                ldd     $4B,y           ;   block ("GEO"): its GEOS type and
+                beq     wmk_w           ;   structure
+                lda     3,y
                 cmpa    #1
                 bne     wmk_w
-                ldd     rw4+$4B,pcr
+                ldd     $4B,y
                 ldu     rv_ds,pcr
                 addd    DS_ZS,u
                 leax    rw1,pcr
@@ -534,17 +535,18 @@ wmk_y           std     $0A,x
                 lda     rw1+2,pcr
                 cmpa    #'O
                 bne     wmk_w
+                ldy     w_b4,pcr
                 lda     rw1+5+22,pcr
-                sta     rw4+$24,pcr
+                sta     $24,y
                 lda     rw1+5+21,pcr
-                sta     rw4+$25,pcr
-wmk_w           leax    rw4,pcr         ; in this folder
+                sta     $25,y
+wmk_w           ldx     w_b4,pcr         ; in this folder
                 ldd     wf_fc,pcr
                 std     $22,x
                 ldd     wf_l,pcr
                 lbsr    wseal
-                lbcs    wm_x
-                leay    rw4,pcr
+                bcs    wm_x
+                ldy     w_b4,pcr
                 bra     wmk_e
 wmk_d           leay    rw1,pcr         ; a descriptor: in this folder
                 ldd     $20,y
@@ -561,7 +563,7 @@ wmk_m           clr     $20,y
                 ldd     wf_l,pcr
                 lbsr    wseal
                 puls    y
-                lbcs    wm_x
+                bcs    wm_x
 wmk_e           ldb     wnl,pcr         ; the entry: 15 + its name
                 addb    #15
                 clra
@@ -569,7 +571,7 @@ wmk_e           ldb     wnl,pcr         ; the entry: 15 + its name
                 pshs    d
                 leax    rw3+254,pcr
                 cmpx    ,s++
-                lbhs    wmk_ok
+                bhs    wmk_ok
                 ldx     #DIR_FULL
                 orcc    #1
 wm_x            rts
@@ -580,7 +582,7 @@ wmk_ok          ldx     wf_o,pcr
                 ldb     wnl,pcr
                 stb     1,x
                 pshs    x,y
-                lbsr    whash
+                bsr    whash
                 puls    x,y
                 std     2,x
                 clr     4,x
@@ -658,7 +660,7 @@ wo_l            leax    rw2+254,pcr
                 beq     wo_n
 wo_u            inc     wf_k,pcr
                 ldd     6,y             ; in the new block?
-                lbsr    wo_in
+                bsr    wo_in
                 bcc     wo_n
                 ldd     6,y             ; no: remembered
                 pshs    d
@@ -828,7 +830,7 @@ wmm_n           ldd     wm_g,pcr
                 lbcs    wv_x
                 leax    rw2,pcr
                 lbsr    crc_ok          ; (a header not sound: left alone)
-                lbcs    wmm_ok
+                bcs    wmm_ok
                 ldb     rw2+$87,pcr     ; the zone's free clusters (3)
                 clra
                 pshs    d               ;   (24 bits + 16, signed)
@@ -1062,6 +1064,9 @@ w_rd            fdb     0
 rv_ds           fdb     0
 w_rngw          fdb     0
 w_inrw          fdb     0
+w_b4            fdb     0               ; (2026-12-22) the HyFS module's rw1:
+                                        ;   a buffer it doesn't use while
+                                        ;   writing (a page less here)
 cr_v            fdb     0
 cr_n            fcb     0
 wf_fd           fdb     0
@@ -1099,7 +1104,6 @@ wm_gl           fdb     0
 rw1             zmb     256
 rw2             zmb     256
 rw3             zmb     256
-rw4             zmb     256
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

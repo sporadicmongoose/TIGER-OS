@@ -2132,6 +2132,8 @@ tk_unload       ldx     #0              ; (0.701) the ambient sound stops
                 lbsr    md_free
                 ldx     #pr_desc        ; (2026-12-22: the Print Library's)
                 lbsr    md_free
+                ldx     #hw_desc        ; (2026-12-22: HyFS Write)
+                lbsr    md_free
                 tst     <t_fblk         ; (0.952: a font in extended RAM: the
                 beq     tku_s           ;   system font again)
                 lbsr    k_UseSystemFont
@@ -2191,6 +2193,9 @@ sn_desc         fcb     $FF,$E1         ; (0.693: block D of its own: $E0+1)
 gs_desc         fcb     $FF,1
                 fdb     s_gsmod
                 fdb     0
+hw_desc         fcb     $FF,1           ; (2026-12-22) HyFS Write: File Tools
+                fdb     s_hwmod         ;   loads it for a call on a HyFS
+                fdb     0               ;   drive and lets it go after
 pr_desc         fcb     $FF,1           ; (2026-12-22) Print Library: pool
                 fdb     s_prmod
                 fdb     0
@@ -2218,6 +2223,7 @@ s_psmod         fcn     "Speech"
 ; (apps/iolib.asm, include/iolib.inc), as UICall is the UI Library's
 s_iomod         fcn     "I/O Library"
 s_prmod         fcn     "Print Library"
+s_hwmod         fcn     "HyFS Write"
 k_IOCall        leas    -2,s
                 pshs    d,x,y,u
                 ldx     10,s            ; the routine's number, inline
