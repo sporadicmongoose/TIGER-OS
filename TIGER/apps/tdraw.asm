@@ -121,9 +121,26 @@ tdf_s           orb     td_fl,pcr
 ; A = a script: run it (as GraphicsString; r0 after it)
 td_run          ldx     thmPtr          ; the theme's, if it has that one
                 beq     tdr_k
-                leax    TH_SCR,x
+                ldb     TH_VER,x        ; (2026-12-22) version 4: 16 words;
+                cmpb    #4              ;   3: 8 bytes
+                blo     tdr_3
                 cmpa    #TD_NS-1
                 bhi     tdr_k
+                pshs    a
+                lsla
+                leax    TH_SCR,x
+                ldd     a,x             ; its offset in the record
+                beq     tdr_kp
+                ldx     thmPtr
+                leax    d,x
+                puls    a
+                stx     <r0
+                lbra    gs_run
+tdr_kp          puls    a
+                bra     tdr_k
+tdr_3           cmpa    #7
+                bhi     tdr_k
+                leax    TH_SCR,x
                 ldb     a,x
                 beq     tdr_k
                 ldx     thmPtr

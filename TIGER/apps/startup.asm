@@ -137,27 +137,59 @@ th_load         leax    th_file,pcr
                 bcs     thl_own
                 ldx     #diskBlkBuf
                 lda     TH_VER,x
-                cmpa    #TH_VERSION     ; (an older layout: not used; a newer
-                blo     thl_own         ;   one kept, if it only adds fields)
-                cmpa    #TH_VERSION+8
+                cmpa    #3              ; (2026-12-22: 3 (256 bytes) or 4 (512)
+                blo     thl_own         ;   taken; older not used; newer kept
+                cmpa    #TH_VERSION+8   ;   if it only adds fields)
                 blo     thl_put
 thl_own         leax    th_own,pcr      ; (0.713) TIGER's own, built in, so a
-thl_put         pshs    x               ;   disk needs no theme file
-                ldb     #1
+                clr     thl_2,pcr       ;   disk needs no theme file
+                bra     thl_p1
+thl_put         lda     #1              ; a file: its second sector, if it
+                sta     thl_2,pcr       ;   has one, read below
+thl_p1          pshs    x
+                ldb     #2              ; (TH_SIZE: two pages)
                 jsr     mm_newtop
                 puls    x
                 bcs     thl_x
                 lda     mm_start
                 clrb
                 tfr     d,y
-thl_c           lda     ,x+
+                pshs    y
+thl_c           lda     ,x+             ; the first 256 (the built-in one: all
+                sta     ,y+             ;   512, its bytes past the record
+                decb                    ;   unused)
+                bne     thl_c
+                tst     thl_2,pcr
+                bne     thl_s2
+thl_c2          lda     ,x+
                 sta     ,y+
                 decb
-                bne     thl_c
-                lda     mm_start
-                clrb
+                bne     thl_c2
+                bra     thl_ok
+thl_s2          lda     dirEntryBuf+OFF_DE_TR_SC ; its FD again (diskBlkBuf
+                deca                    ;   held the record since)
+                ldb     dirEntryBuf+OFF_DE_TR_SC+1
+                ldx     #diskBlkBuf
+                jsr     rbf_read_lsn
+                bcs     thl_ok
+                ldd     diskBlkBuf+TH_FDSIZ+2 ; over 256 bytes?
+                cmpd    #256
+                bls     thl_ok
+                ldd     diskBlkBuf+RBF_FD_SEG+3 ; its second sector: in the
+                cmpd    #2              ;   first segment, or the second's
+                blo     thl_sg          ;   first
+                ldd     diskBlkBuf+RBF_FD_SEG+1
+                addd    #1
+                bra     thl_rd
+thl_sg          ldd     diskBlkBuf+RBF_FD_SEG+5+1
+thl_rd          ldx     ,s
+                leax    256,x
+                jsr     rbf_read_lsn
+thl_ok          puls    d
                 std     thmPtr
 thl_x           rts
+thl_2           fcb     0
+TH_FDSIZ        equ     $09             ; (RBF's FD.SIZ: 4 bytes)
 th_file         fcn     "TIGER Theme"
 
 ;----------------------------------------------------------------------
