@@ -181,7 +181,7 @@ def coco3():
         check("Spawn %s: task %d" % ("ABCD"[n], n), not (c.cc & 1) and c.b == n, (c.cc, c.b))
     c = bus.call(S, a=4)
     tab, size = c.x, c.a
-    check("List: 6 entries of 49", c.b == 6 and size == 49, (c.b, size))
+    check("List: 6 entries of 53", c.b == 6 and size == 53, (c.b, size))
     check("A, B, C preemptible, D not (its level without the flag)",
           [bus.m[tab + i * size + 14] for i in range(4)] == [1, 1, 1, 0]
           and bus.m[tab + 3 * size + 1] == 2)
@@ -227,6 +227,38 @@ def coco3():
     c = bus.call(S, a=0, b=2, x=0x5000, y=0x30C0)
     check("an entry in no module: cooperative only",
           bus.m[tab + c.b * size + 14] == 0, bus.m[tab + c.b * size + 14])
+
+
+def trap():
+    print(" a Color Computer 3, a task in a jump-table call (the return trap):")
+    bus = Bus(2)
+    load(bus)
+    S = syms["Sched"]
+    JT = 0x9897                                 # (GetRandom's entry: a JMP to a
+    asm(bus, JT, [0x7E, 0x40, 0x00])            #   slow routine at $4000 here)
+    asm(bus, 0x4000, [0x34, 0x10, 0x8E, 0x02, 0x58, 0x30, 0x1F, 0x26, 0xFC,
+                      0x35, 0x10, 0x39])        # pshs x; ldx #600; loop; puls x; rts
+    asm(bus, 0x3000, [0x87, 0xCD, 0x01, 0x00])
+    # E ($3010): ldx #$3010 (a word in the module on its stack, not a return);
+    # pshs x; jsr JT; puls x; stx $3104; inc $3102; bra
+    asm(bus, 0x3010, [0x8E, 0x30, 0x10, 0x34, 0x10, 0xBD, JT >> 8, JT & 0xFF,
+                      0x35, 0x10, 0xBF, 0x31, 0x04, 0x7C, 0x31, 0x02, 0x20, 0xEE])
+    asm(bus, 0x30C0, b"E\0")
+    bus.call(S, a=0, b=2, x=0x3010, y=0x30C0)
+    tab = bus.call(S, a=4).x
+    bus.pass_()
+    n1 = bus.m[0x3102]
+    check("the pass returned; E stopped at its call's return ($3018)",
+          bus.preempt_pcs == [] and bus.m[tab + 15] >= 1, (bus.preempt_pcs, bus.m[tab + 15]))
+    check("few FIRQs: no looking again every 2 lines", bus.fired <= 3, bus.fired)
+    stk = bus.w16(tab + 8)
+    check("its frame's PC: s3_ret's, the trap's return kept ($3018)",
+          bus.w16(tab + 51) == 0 and bus.w16(stk + 10) == 0x3018, (hex(bus.w16(stk + 10)), hex(bus.w16(tab + 51))))
+    bus.pass_()
+    bus.pass_()
+    check("it goes on: the call's return taken, its count up", bus.m[0x3102] > n1, (n1, bus.m[0x3102]))
+    check("its pushed X (a module address, not a return) untouched",
+          bus.w16(0x3104) == 0x3010, hex(bus.w16(0x3104)))
 
 
 SND_BASE, STEP_RTS = 0x6000, 0x0121
@@ -304,6 +336,7 @@ def coco2():
 
 def main():
     coco3()
+    trap()
     with_sound()
     coco2()
     print("test_sched3: %d failed" % len(fails))
