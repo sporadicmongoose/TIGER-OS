@@ -276,6 +276,7 @@ ao_cl           pshs    cc
                 jsr     CloseRecordFile
                 puls    cc
                 bcs     ao_err
+                lbsr    pt_dirall
                 lbsr    draw_chrome
                 jsr     ReDoMenu
 ao_x            rts
@@ -426,6 +427,9 @@ ptr_b           lda     ,x+
                 inca
                 bra     ptr_row
 ptr_x           leas    2,s
+                ldd     <r2             ; rows r2L to r2H (A = r2H here)
+                exg     a,b
+                lbsr    pt_dirty
                 puls    d,x,y,u,pc
 
 dlg_two         fcb     DEF_DB_POS|1
@@ -461,6 +465,7 @@ du_l            ldu     ,x++
                 stu     ,y++
                 subd    #2
                 bne     du_l
+                lbsr    pt_dirall
                 lbsr    draw_chrome
                 jsr     ReDoMenu
                 rts
@@ -810,6 +815,9 @@ plot_pat_px     pshs    a,b,x,y
                 anda    b,y
                 ora     tmp_a,pcr
                 sta     b,y
+                lda     ,s              ; the row written, for a colour desk
+                tfr     a,b
+                lbsr    pt_dirty
                 puls    a,b,x,y,pc
 
 ;----------------------------------------------------------------------
@@ -1437,11 +1445,24 @@ di8_sk          incb
                 leay    32,y
                 dec     tmp_cnt,pcr
                 bne     di8_r
+                lda     ,s              ; rows y to y+7
+                tfr     a,b
+                addb    #7
+                lbsr    pt_dirty
                 puls    a,b,x,y,pc
 
 ;----------------------------------------------------------------------
 ; Static Tables & Icons
 ;----------------------------------------------------------------------
+; (0.789) rows A to B written straight to the screen: tell the video
+; driver, so a colour desk on a Color Computer 3 shows them now (g_dirty
+; is an RTS otherwise). IRQs held for the call, as it asks.
+pt_dirall       ldd     #191
+pt_dirty        pshs    cc
+                orcc    #$50
+                jsr     g_dirty
+                puls    cc,pc
+
 bit_masks       fcb     $80,$40,$20,$10,$08,$04,$02,$01
 
 ; 8x8 tool icons (Pencil, Brush, Eraser, Spray, Line, Circle, Rect, FillRect, Text, Undo)

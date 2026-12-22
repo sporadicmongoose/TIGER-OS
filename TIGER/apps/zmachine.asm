@@ -20,6 +20,7 @@
                 include "geosapi.inc"
                 include "geosvars.inc"
                 include "memmap.inc"
+                include "aksyms.inc"    ; g_dirty
 
 SCR_W           equ     256
 SCR_H           equ     192
@@ -2931,6 +2932,11 @@ cs_cp           ldd     ,y++
                 std     ,x++
                 cmpx    #SCREEN+((CON_BOT-CON_LH)*32)
                 blo     cs_cp
+                pshs    cc              ; (0.789) the rows copied up, for a
+                orcc    #$50            ;   colour desk on a Color Computer 3
+                ldd     #CON_TOP*256+CON_BOT-CON_LH-1
+                jsr     g_dirty
+                puls    cc
                 clra
                 jsr     SetPattern
                 lda     #CON_BOT-CON_LH
