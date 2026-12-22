@@ -60,7 +60,7 @@
 ;              bottom-10..bottom-1, a rule above it), white
 ;   UI_STCLR   the status line cleared (white), no rule
 ;   UI_PAGER   A = the position (a page, or the first row), B = the last:
-;              the scroll bar (0.551): its line at UR_PGR-12, rows UR_PGT..
+;              the scroll bar (0.551): its line at UR_PGR-7 (8 wide; 12 before 2026-12-22), rows UR_PGT..
 ;              UR_PGB (UI_WIN/UI_FRAME set them: under the title bar to the
 ;              status line's rule), arrows, the grey track, the thumb
 ;   UI_PGHIT   on a press or a release: A = the position asked for (0..

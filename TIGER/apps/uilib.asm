@@ -332,9 +332,13 @@ uw_stclr        clra                    ; the line, white (0.632;
                 std     <r4
                 jmp     Rectangle
 
+SB_W            equ     8               ; (2026-12-22, the Look Book) a scroll
+SB_A            equ     7               ;   bar's width, its line included, and
+                                        ;   its arrow boxes' rows below/above
+                                        ;   the ends (their rule on the 8th)
 ; UI_PAGER (0.551: a scroll bar, no longer "< 1/8 >"; 2026-11-09):
 ; A = the position (a page, or the first row showing), B = the last: the
-; bar down the right of the window's content: its line at UR_PGR-12, rows
+; bar down the right of the window's content: its line at UR_PGR-7 (SB_W 8; 12 before 2026-12-22), rows
 ; UR_PGT..UR_PGB (the lines there: the title bar's or a rule), an arrow at
 ; each end, a grey track and a thumb, its size the view's share (one of
 ; last+1) and its place the position's
@@ -352,60 +356,29 @@ uw_pager        std     uw_pg,pcr
                 subd    #1
                 std     <r3
                 jmp     Rectangle
-uwp_1           clra
-                clrb
-                std     ul_x,pcr        ; (the glyphs: from the screen's corner)
-                sta     ul_y,pcr
-                jsr     SetPattern      ; inside: white
+uwp_1           lbsr    sb_thumb        ; (2026-12-22) the theme's scroll bar
+                pshs    d               ;   (TDS_VSCROLL): the box the bar,
+                suba    uw_pgt,pcr      ;   P0 the thumb's top below the
+                sta     <r5L            ;   bar's top, P1 its bottom above
+                lda     uw_pgb,pcr      ;   the bar's bottom
+                suba    1,s
+                sta     <r5H
+                leas    2,s
                 lda     uw_pgt,pcr
-                inca
-                ldb     uw_pgb,pcr
-                decb
-                lbsr    sb_rect
-                jsr     Rectangle
-                lda     uw_pgb,pcr      ; its line at the left (r3L the top,
-                ldb     uw_pgt,pcr      ;   r3H the bottom: r3H comes first)
+                sta     <r2L
+                lda     uw_pgb,pcr
+                sta     <r2H
+                bsr     sb_x
                 std     <r3
-                bsr     sb_x
+                ldd     uw_pgr,pcr
                 std     <r4
-                lda     #$FF
-                jsr     VerticalLine
-                lda     uw_pgt,pcr      ; across: the ends, the arrows' boxes
-                bsr     sb_hl
-                lda     uw_pgt,pcr
-                adda    #11
-                bsr     sb_hl
-                lda     uw_pgb,pcr
-                suba    #11
-                bsr     sb_hl
-                lda     uw_pgb,pcr
-                bsr     sb_hl
-                bsr     sb_x            ; the arrows
-                tfr     b,a
-                ldb     uw_pgt,pcr
-                leay    ug_up,pcr
-                lbsr    ul_glyph
-                bsr     sb_x
-                tfr     b,a
-                ldb     uw_pgb,pcr
-                subb    #11
-                leay    ug_dn,pcr
-                lbsr    ul_glyph
-                tst     uw_pg+1,pcr     ; one page: no thumb, the track white
-                beq     sbp_x
-                lda     #2              ; the track, grey
-                jsr     SetPattern
-                bsr     sb_trk
-                bsr     sb_rect
-                jsr     Rectangle
-                lbsr    sb_thumb        ; the thumb
-                bsr     sb_rect
-                ldb     #TH_PART
-                lbra    uw_rbx
+                lda     #TDS_VSCROLL
+                clrb
+                jmp     TigerDraw
 sbp_x           rts
 ; D = the bar's line's x
 sb_x            ldd     uw_pgr,pcr
-                subd    #12
+                subd    #SB_W-1
                 rts
 ; a line across the bar at row A
 sb_hl           sta     <r11L
@@ -417,9 +390,9 @@ sb_hl           sta     <r11L
                 jmp     HorizontalLine
 ; A = the track's first row, B = its last
 sb_trk          lda     uw_pgt,pcr
-                adda    #12
+                adda    #SB_A+1
                 ldb     uw_pgb,pcr
-                subb    #12
+                subb    #SB_A+1
                 rts
 ; A = top, B = bottom -> r2, r3/r4 the bar's inside
 sb_rect         sta     <r2L
@@ -435,7 +408,7 @@ sb_rect         sta     <r2L
 ; track's spare rows (height - the thumb's)
 sb_thumb        lda     uw_pgb,pcr      ; the track's height
                 suba    uw_pgt,pcr
-                suba    #23
+                suba    #2*SB_A+1
                 sta     uw_tr,pcr
                 ldb     uw_pg+1,pcr     ; / (last + 1): the thumb, 10 at least
                 incb
@@ -459,7 +432,7 @@ sbt_2           stb     uw_th,pcr
                 puls    d
                 bsr     sb_div
                 lda     uw_pgt,pcr
-                adda    #12
+                adda    #SB_A+1
                 pshs    b
                 adda    ,s+
                 tfr     a,b
@@ -511,7 +484,7 @@ uwh_go          lda     uw_pgd,pcr
                 bsr     sb_inv
                 ldb     uw_th,pcr       ; the position there: (y - the
                 lsrb                    ;   track's top - half the thumb)
-                addb    #12             ;   x last / the spare rows
+                addb    #SB_A+1         ;   x last / the spare rows
                 addb    uw_pgt,pcr
                 lda     <mouseYPos
                 pshs    b
@@ -544,7 +517,7 @@ uwh_p           anda    #$7F            ; a press
                 ldd     <mouseXPos
                 subd    ,s++
                 bcs     uwh_n
-                cmpd    #12
+                cmpd    #SB_W
                 bhs     uwh_n
                 lda     <mouseYPos
                 cmpa    uw_pgt,pcr
@@ -552,12 +525,12 @@ uwh_p           anda    #$7F            ; a press
                 cmpa    uw_pgb,pcr
                 bhs     uwh_n
                 ldb     uw_pgt,pcr      ; the arrows
-                addb    #11
+                addb    #SB_A
                 pshs    b
                 cmpa    ,s+
                 bls     uwh_up
                 ldb     uw_pgb,pcr
-                subb    #11
+                subb    #SB_A
                 pshs    b
                 cmpa    ,s+
                 bhs     uwh_dn
@@ -706,7 +679,7 @@ upr_x           rts
 ; an entry's first byte marks a folder, drawn with the folder glyph. All
 ; positions are from the list's corner (UL_X, UL_Y: the frame's top left).
 ;----------------------------------------------------------------------
-UL_SBX          equ     13              ; the scroll bar: this far in from
+UL_SBX          equ     SB_W            ; the scroll bar: this far in from
                                         ;   the right edge
 ; UI_LIST: the frame, the scroll bar, the rows, the thumb
 ul_list         lda     ul_rh,pcr       ; the frame: rounded, white
@@ -724,30 +697,8 @@ ul_list         lda     ul_rh,pcr       ; the frame: rounded, white
                 lbsr    ul_white
                 ldb     #TH_PART
                 lbsr    uw_rbx
-                lbsr    ul_sbx          ; the scroll bar's line
-                tfr     d,x
-                tfr     d,u
-                lda     #1
-                ldb     ,s
-                decb
-                lbsr    ul_box
-                lda     <r2H            ; (0.551: r3H is the first byte)
-                ldb     <r2L
-                std     <r3             ; (r3L top, r3H bottom; r4 the x)
-                lda     #$FF
-                jsr     VerticalLine
-                lda     #11             ; the arrows' lines
-                bsr     ul_hl
-                lda     ,s
-                suba    #11
-                bsr     ul_hl
-                leay    ug_up,pcr
-                lda     #1
-                bsr     ul_gsb
-                leay    ug_dn,pcr
-                puls    a
-                suba    #11
-                bsr     ul_gsb
+                leas    1,s             ; (2026-12-22: the bar is the theme's,
+                                        ;   drawn whole by ul_thumb)
                 ; (falls into UI_LROWS)
 ; UI_LROWS: every row showing, and the thumb
 ul_lrows         clra
@@ -759,28 +710,6 @@ ulr_l           pshs    a
                 cmpa    ul_rows,pcr
                 blo     ulr_l
                 lbra    ul_thumb
-; a glyph Y at the scroll bar, row A
-ul_gsb          pshs    a
-                lbsr    ul_sbx
-                puls    a
-                exg     a,b
-                lbra    ul_glyph
-; a line across the scroll bar at row A
-ul_hl           pshs    a
-                lbsr    ul_sbx
-                tfr     d,x
-                ldb     ul_w,pcr
-                decb
-                clra
-                tfr     d,u
-                puls    a
-                tfr     a,b
-                lbsr    ul_box
-                lda     <r2L
-                sta     <r11L
-                lda     #$FF
-                jmp     HorizontalLine
-
 ; D = the scroll bar's x (from the corner)
 ul_sbx          clra
                 ldb     ul_w,pcr
@@ -833,8 +762,6 @@ ulg_l           lda     ,y+
                 puls    y
                 bra     ulg_l
 ulg_x           rts
-ug_up           fcb     2,6,6,3,5,7,4,4,8,5,3,9,6,5,7,7,5,7,$FF
-ug_dn           fcb     2,5,7,3,5,7,4,3,9,5,4,8,6,5,7,7,6,6,$FF
 ug_fold         fcb     0,0,3,1,0,8,2,0,0,2,8,8,3,0,0,3,8,8
                 fcb     4,0,0,4,8,8,5,0,0,5,8,8,6,0,8,$FF
 
@@ -936,23 +863,15 @@ ul_rowr         lbsr    ul_sbx
 ul_trk          lda     ul_rh,pcr
                 ldb     ul_rows,pcr
                 mul
-                subb    #22
-                lda     #12
+                subb    #2*SB_A+1
+                lda     #SB_A+1
                 rts
 ; the scroll bar's track and thumb
-ul_thumb        lda     ul_cnt,pcr
+ul_thumb        lda     #SB_A+1         ; (2026-12-22) the theme's bar
+                sta     ul_thy,pcr      ;   (TDS_VSCROLL), its thumb 10 rows
+                lda     ul_cnt,pcr      ;   at top * travel / (count - rows)
                 cmpa    ul_rows,pcr
-                bhi     ult_on
-                bsr     ul_trk          ; (a short list: no thumb)
-                bsr     ult_rect
-                lbra    ul_white
-ult_on          lda     #2              ; grey, and the thumb at
-                jsr     SetPattern      ;   top * travel / (count - rows)
-                bsr     ul_trk
-                bsr     ult_rect
-                lbsr    ul_box
-                jsr     Rectangle
-                lda     ul_cnt,pcr
+                bls     ult_dr
                 suba    ul_rows,pcr
                 sta     ul_tmp,pcr
                 clr     ul_tmp+1,pcr
@@ -966,22 +885,36 @@ ultd_l          subb    ul_tmp,pcr
                 inc     ul_tmp+1,pcr
                 bra     ultd_l
 ultd_x          ldb     ul_tmp+1,pcr
-                addb    #12
+                addb    #SB_A+1
                 stb     ul_thy,pcr
-                tfr     b,a
-                addb    #9
-                pshs    d
+ult_dr          lda     ul_thy,pcr      ; P0: the thumb's top row
+                sta     <r5L
+                lda     ul_rh,pcr       ; P1: the frame's bottom row less
+                ldb     ul_rows,pcr     ;   the thumb's last
+                mul
+                pshs    b
+                subb    ul_thy,pcr
+                subb    #9
+                stb     <r5H
                 lbsr    ul_sbx
-                addd    #1
                 tfr     d,x
                 ldb     ul_w,pcr
-                subb    #2
+                decb
                 clra
                 tfr     d,u
-                puls    d
+                clra
+                puls    b
                 lbsr    ul_box
-                ldb     #TH_PART
-                lbra    uw_rbx
+                lda     #TDS_VSCROLL
+                clrb
+                jsr     TigerDraw
+                lda     ul_cnt,pcr      ; a short list: no thumb (the track
+                cmpa    ul_rows,pcr     ;   white again)
+                bhi     ult_x
+                lbsr    ul_trk
+                bsr     ult_rect
+                lbra    ul_white
+ult_x           rts
 ; A = the track's top, B = its height -> A, B, X, U for ul_box
 ult_rect        pshs    a
                 addb    ,s+
@@ -1110,12 +1043,12 @@ ulh_d           incb
 ulh_n           clra
                 rts
 ulh_sb          lda     ul_gy,pcr       ; the scroll bar: the arrows (rows
-                cmpa    #10             ;   0-9 and the last 10), else the
+                cmpa    #SB_A+1         ;   0-7 and the last 8), else the
                 blo     ulh_up          ;   track: a page
                 ldb     ul_rh,pcr
                 lda     ul_rows,pcr
                 mul
-                subb    #11
+                subb    #SB_A+1
                 cmpb    ul_gy,pcr
                 bls     ulh_dn
                 lda     ul_cnt,pcr
