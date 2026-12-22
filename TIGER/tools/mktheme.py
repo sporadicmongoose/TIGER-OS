@@ -4,7 +4,7 @@
 """mktheme.py (0.713; include/theme.inc, docs/themes.md) - a theme file: the
 record Start-up loads into a pool page and points thmPtr at. One sector.
 
-    mktheme.py OUT [--name NAME]      (NAME: "TIGER", the default, or "Look Book")
+    mktheme.py OUT [--name NAME]      (NAME: "TIGER", the default (the Look Book's), "Look Book" or "Classic")
 
 TIGER's own theme today: the values the system draws with, written down.
 The UI side changes the values (and adds fields after TH_SEL, raising
@@ -18,7 +18,10 @@ import mkroundbox  # noqa: E402
 TH_VERSION = 4
 TD_NS = 16
 THEMES = {
-    "TIGER": dict(
+    # (2026-12-22) TIGER's built-in theme is now the Look Book's (the title at
+    # the left, cut before the stripes); the earlier one, its title centred,
+    # stays as "Classic"
+    "Classic": dict(
         swin=1, sbtn=1, spart=0,   # shadows: windows, buttons, small parts
         desk=0xFF,                 # the desk: Display's own choice
         focus=0xAA,                # the focus outline: dotted
@@ -43,6 +46,7 @@ THEMES = {
         accent=0, sel=0,
         titlealign="left", titlel=16, stripw=28),
 }
+THEMES["TIGER"] = THEMES["Look Book"]
 
 
 def record(t):

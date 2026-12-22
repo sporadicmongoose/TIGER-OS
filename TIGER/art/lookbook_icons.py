@@ -34,3 +34,20 @@ def desk(name):
 def drives():
     """the 5 1/4" and 3 1/2" floppies and the hard drive, the Look Book's"""
     return rows_of(_m.drive525()), rows_of(_m.drive35()), rows_of(_m.hdd())
+
+
+def _grid_rows(g):
+    import look_defaults as _ld
+    return _ld.one_bit_rows(g.p if hasattr(g, "p") else g)
+
+
+def default(name):
+    """art/look_defaults.py's icons (deskacc, unknown, picture, ...)"""
+    import look_defaults as _ld
+    return _grid_rows(_ld.DEFAULTS[name]())
+
+
+def device(name):
+    """art/look_devices.py's icons (mouse, keyboard, joystick, clock, screen, ...)"""
+    import look_devices as _lv
+    return _grid_rows(_lv.DEVICES[name]())

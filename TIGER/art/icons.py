@@ -657,6 +657,33 @@ _t = [list(r) for r in ICONS["trash"]]
 for _x, _y in ((5, 0), (6, 0), (7, 1), (16, 0), (17, 1), (18, 0), (11, 0)):
     _t[_y][_x] = "#"
 ICONS["trashfull"] = ["".join(r) for r in _t]
+# desk accessories and the Settings box's panels: the Look Book's default and
+# device drawings (art/look_defaults.py, art/look_devices.py)
+ICONS["desk"] = _lb.default("deskacc")
+for _n, _d in (("kbdmouse", "mouse"), ("joystick", "joystick"), ("clockset", "clock"),
+               ("display", "screen")):
+    ICONS[_n] = _lb.device(_d)
+ICONS["sound"] = _lb.desk("musicapp")
+ICONS["drives"] = _lb.drives()[2]
+ICONS["tora"] = _lb.desk("tora")
+import look_devices as _lv                                # noqa: E402
+ICONS["taskmgr"] = _lb._grid_rows(_lv.TOOLS["taskmgr"]())
+
+
+def unframed(rows):
+    """the Look Book draws programs as objects, not in a framed window: the
+    frame and shadow of framed() taken away, the drawing kept"""
+    g = [list(r) for r in rows]
+    for y in range(H):
+        for x in range(W):
+            if y in (0, 19, 20) or x in (0, 22, 23) or (x, y) in ((1, 1), (21, 1), (1, 18), (21, 18)):
+                g[y][x] = "."
+    return ["".join(r) for r in g]
+
+
+for _n in ("paint", "term", "app", "diskcopy", "rename", "verify", "format", "filecopy",
+           "sysinfo", "swapset", "system", "multipak", "os9prog", "rsbin"):
+    ICONS[_n] = unframed(ICONS[_n])
 
 # the icons the deskTop module itself carries (dticons.inc)
 DESK_ICONS = ["doc", "write", "paint", "calc", "notepad", "term", "desk", "app",
