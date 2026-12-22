@@ -129,6 +129,38 @@ white()
 run(box, p=(0x12, 0x34, 0x56, 0x78))
 check("script 0 drawn with P0 $12", bus.m[T.SCREEN + 60 * 32 + 16] == 0)
 
+print("the Display Manager's two ways in (2026-12-22)")
+TKIX = 0x91FE
+def enter(tkix, a=0, b=0, x=0):
+    cpu = T.CPU(bus)
+    cpu.dp, cpu.a, cpu.b, cpu.x, cpu.s = 0, a, b, x, 0x03FE
+    bus.m[0x3FE], bus.m[0x3FF] = 0xDE, 0xAD
+    bus.m[TKIX] = tkix
+    cpu.pc = BASE + TD["dm_entry"]
+    for _ in range(5000000):
+        if cpu.pc == 0xDEAD:
+            return cpu
+        cpu.step()
+    raise SystemExit("the Display Manager did not return")
+# tkIx $FF: a script (TigerDraw), as the Kernal's stub calls it
+white()
+bus.m[THEME + 32:THEME + 32 + len(box)] = bytes(box)
+T.rect(bus, 50, 80, 100, 199)
+enter(0xFF, a=0, b=0)
+check("tkIx $FF: script 0 drawn", bus.m[T.SCREEN + 60 * 32 + 16] == 0)
+# tkIx 105: DM_FILL, rows 10-19, dots 64-127, a black pattern
+white()
+pat = 0x7000
+bus.m[pat:pat + 8] = b"\xff" * 8
+T.rect(bus, 10, 19, 64, 127)
+bus.m[MM["r5L"]] = bus.m[MM["r5H"]] = 0
+cpu = enter(105, x=pat)
+check("DM_FILL: carry clear", (cpu.cc & 1) == 0)
+check("DM_FILL: rows 10-19, bytes 8-15 black", all(bus.m[T.SCREEN + r * 32 + c] == 0
+      for r in range(10, 20) for c in range(8, 16)))
+check("DM_FILL: byte 7 and row 9 untouched", bus.m[T.SCREEN + 12 * 32 + 7] == 0xFF
+      and bus.m[T.SCREEN + 9 * 32 + 10] == 0xFF)
+
 if T.FAIL:
     print("%d failed" % len(T.FAIL)); sys.exit(1)
 print("test_tdraw: all passed.")

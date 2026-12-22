@@ -1352,7 +1352,9 @@ dte_1           lda     #$FF            ;   would call into freed pages)
                 andcc   #~CC_C
                 rts
 dte_no                                  ; (2026-12-21: td_evict, md_load's too)
-td_evict        lda     td_desc+MD_H    ; (2026-12-20) no deskTop: TigerDraw's
+td_evict        tst     vidFull         ; (2026-12-22: not while a full-screen
+                bne     dte_n2          ;   mode is on: its state is there)
+                lda     td_desc+MD_H    ; (2026-12-20) no deskTop: TigerDraw's
                 cmpa    #WL_H           ;   pages, if it is in the pool (it is
                 bhs     dte_n2          ;   kept there until room is wanted;
                 ldx     #td_desc        ;   loaded again at the next box)
@@ -2240,7 +2242,11 @@ k_IOCall        leas    -2,s
                 beq     ioc_c           ;   pool pages: let go after it
 ioc_f           andb    #$3F
 ioc_g           lbra    tkg_d
-ioc_p           cmpb    #42             ; (2026-12-22) 42-57, printing: the
+ioc_p           cmpb    #96             ; (2026-12-22) 96-125: the Display
+                blo     ioc_q           ;   Manager's (apps/tdraw.asm), with
+                ldx     #td_desc        ;   the number as it is
+                bra     ioc_g
+ioc_q           cmpb    #42             ; (2026-12-22) 42-57, printing: the
                 blo     ioc_g           ;   Print Library's (apps/printer.asm)
                 cmpb    #57
                 bhi     ioc_g

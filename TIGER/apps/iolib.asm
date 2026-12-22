@@ -80,16 +80,10 @@ io_tab          lbra    io_getmem       ; 0
                 lbra    io_none
                 lbra    io_none
                 lbra    io_none
-                lbra    dm_blit         ; 96 (2026-12-19) the Display
-                lbra    dm_read         ; 99   manager's calls: iodisp.asm,
-                lbra    dm_scroll       ; 102  include/displib.inc
-                lbra    dm_fill         ; 105
-                lbra    dm_full         ; 108 full screen (DirectDraw's
-                lbra    dm_guicall      ; 111   exclusive mode), back
-                lbra    dm_palette      ; 114
-                lbra    dm_flip         ; 117
-                lbra    dm_modes        ; 120
-                lbra    dm_vsync        ; 123
+                                        ; (96-125: the Display manager's
+                                        ;   calls, in the Display Manager
+                                        ;   module since 2026-12-22; the
+                                        ;   Kernal's IOCall sends them there)
 
 ;----------------------------------------------------------------------
 ; IO_GETMEM (from Disk Copy's and File Copy's getmem, 0.567)
@@ -316,7 +310,6 @@ i_slot          fdb     0
 
                 include "iolreg.asm"
                 include "ioldev.asm"    ; (0.722)
-                include "iodisp.asm"    ; (2026-12-19) the Display manager's
 ; a number with no routine: carry set
 io_none         orcc    #1
                 rts

@@ -1,8 +1,9 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
 ; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ;----------------------------------------------------------------------
-; iodisp.asm - the Display manager's calls for programs (2026-12-19; part
-; of the I/O Library module for now: IOCall 96 and up, include/displib.inc).
+; iodisp.asm - the Display manager's calls for programs (2026-12-19; in
+; the Display Manager module since 2026-12-22, apps/tdraw.asm: IOCall 96-125,
+; include/displib.inc).
 ; No program touches screen memory (the design document, "No direct screen
 ; access"): these draw a program's own pictures, read them back, scroll and
 ; fill, take the whole screen in a mode of the program's choosing and give
@@ -611,12 +612,10 @@ DMR_BYTES       equ     8               ; (2)
 dm_full         pshs    cc,d,x,y,u
                 tstb                    ; (two screens: not yet)
                 lbmi    dm_no
-                tst     mmuKind         ; (2026-12-19) a MOOH or a Color
-                beq     dmu_0           ;   Computer 3: not yet. This library
-                ldx     #INV_PARAM      ;   runs in the paging window there,
-                stx     3,s             ;   and a mode's screen and the GUI's
-                lbra    dm_no           ;   put-back use the window too: the
-dmu_0                                   ;   Display manager's own module first
+                                        ; (2026-12-22: on a MOOH or Color
+                                        ;   Computer 3 too, now that this is
+                                        ;   the Display Manager's, in the
+                                        ;   pool, not the paging window)
                 sta     dm_rec+DMR_MODE,pcr
                 tst     vidFull         ; the GUI's screen kept first (its
                 bne     dmu_v           ;   whole screen: VidGUI puts it back

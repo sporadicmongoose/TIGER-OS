@@ -1,5 +1,17 @@
 ;----------------------------------------------------------------------
-; tdraw.asm - TigerDraw (2026-12-20: out of the Kernal, its room freed).
+; tdraw.asm - the Display Manager (2026-12-22, item 2: TigerDraw and the
+; Display manager's calls in one module; docs/TIGER-Design-Document.md,
+; "No direct screen access"). Two ways in:
+;   - the Kernal's TigerDraw stub (kernal/uidraw.asm), tkIx = $FF: A = a
+;     script, B = its flags (td_main);
+;   - IOCall 96-125 (include/displib.inc: DM_BLIT ... DM_VSYNC), sent here
+;     by the Kernal's IOCall with tkIx = the number (iodisp.asm, out of the
+;     I/O Library).
+; In the pool on every machine (2026-12-22: not the window, so DM_FULL's
+; GIME screens can use it on a MOOH or Color Computer 3); let go only when
+; room is wanted and no full-screen mode is on (the Kernal's td_evict).
+;
+; TigerDraw (2026-12-20: out of the Kernal, its room freed).
 ; The Kernal keeps RoundBox and a stub (kernal/uidraw.asm); the stub loads
 ; this module on the first box drawn (a window library: on a MOOH or Color
 ; Computer 3 in block A beside File Tools, else in the pool, kept until
@@ -30,12 +42,39 @@ mod_start       fdb     M_SYNC
                 fcb     0
                 fdb     td_exports      ; (the "entry": the export table)
                 fdb     0
-mod_name        fcs     "TigerDraw"
-td_exports      fdb     td_main
+mod_name        fcs     "Display Manager"
+td_exports      fdb     dm_entry
 g_lm            equ     $84             ; (the Kernal's drawing scratch, kernal/kvars.inc)
 g_rm            equ     $85
 g_cnt           equ     $86
 g_tmp           equ     $87
+
+; dm_entry: TigerDraw (tkIx $FF) or a Display manager call (tkIx 96-125),
+; every register as it came
+dm_entry        pshs    a
+                lda     tkIx
+                inca
+                puls    a
+                lbeq    td_main
+                pshs    d,x
+                leax    dm_tab,pcr
+                ldb     tkIx
+                subb    #96
+                abx
+                stx     dm_tgt,pcr
+                puls    d,x
+                jmp     [dm_tgt,pcr]
+dm_tgt          fdb     0
+dm_tab          lbra    dm_blit         ; 96 (2026-12-19) the Display
+                lbra    dm_read         ; 99   manager's calls: iodisp.asm,
+                lbra    dm_scroll       ; 102  include/displib.inc
+                lbra    dm_fill         ; 105
+                lbra    dm_full         ; 108 full screen (DirectDraw's
+                lbra    dm_guicall      ; 111   exclusive mode), back
+                lbra    dm_palette      ; 114
+                lbra    dm_flip         ; 117
+                lbra    dm_modes        ; 120
+                lbra    dm_vsync        ; 123
 
 ; r0 = a script: its commands to its 0 (as GraphicsString), r0 after it
 gs_run          ldx     <r0
@@ -897,6 +936,7 @@ td_pc           fcb     0               ;   the ink
 td_tw           fdb     0               ;   TD_TEXT's width
 td_p            fcb     0,0,0,0         ; (2026-12-20) P0-P3
                 include "tdkernal.inc"  ; the Kernal's own scripts (tools/mkroundbox.py)
+                include "iodisp.asm"    ; (2026-12-22) the Display manager's calls
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

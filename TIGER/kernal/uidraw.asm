@@ -33,7 +33,9 @@ k_TigerDraw     pshs    d
                 bcs     tdk_f
                 puls    d,pc
 tdk_go          pshs    d,x,y,u         ; (md_go's stack: the caller's
-                clrb                    ;   registers, then the return)
+                lda     #$FF            ; (2026-12-22: the Display Manager
+                sta     tkIx            ;   module: $FF a script, 96-125
+                clrb                    ;   its calls; registers, return)
                 ldx     #td_desc
                 lbra    md_go
 tdk_f           puls    d
@@ -49,10 +51,10 @@ tdk_f           puls    d
                 puls    x
                 stx     <curPattern
 tdk_x           rts
-td_desc         fcb     $FF,WL_A        ; (dt_evict lets it go, if in the pool)
-                fdb     s_tdmod
+td_desc         fcb     $FF,1           ; (2026-12-22: the pool, every machine;
+                fdb     s_tdmod         ;   td_evict lets it go)
                 fdb     0
-s_tdmod         fcn     "TigerDraw"
+s_tdmod         fcn     "Display Manager"
 
 ; db_shrink (0.533; 2026-11-08: no wasted space in a dialog box
 ; on the CoCo 2): a default box that fits 160 wide is shrink-wrapped. Its
