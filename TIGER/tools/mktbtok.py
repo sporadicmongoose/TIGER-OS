@@ -34,7 +34,9 @@ def table():
 def main():
     rows = table()
     assert T_FIRST + len(rows) <= 0x100
-    L = ["; tbtok_tab.inc - made by tools/mktbtok.py: do not edit", ";"]
+    L = ["; SPDX-FileCopyrightText: 2026 The TIGER contributors",
+         "; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception",
+         "; tbtok_tab.inc - made by tools/mktbtok.py: do not edit", ";"]
     for name, tok, _ in rows:
         L.append(f"T_{name.replace('$', 'S'):<16}equ     ${tok:02X}")
     L.append(f"T_LAST          equ     ${T_FIRST + len(rows) - 1:02X}")
