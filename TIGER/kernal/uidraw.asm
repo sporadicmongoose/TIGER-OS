@@ -51,8 +51,10 @@ tdk_f           puls    d
                 puls    x
                 stx     <curPattern
 tdk_x           rts
-td_desc         fcb     $FF,1           ; (2026-12-22: the pool, every machine;
-                fdb     s_tdmod         ;   td_evict lets it go)
+td_desc         fcb     $FF,1           ; (2026-12-22: the pool; 2026-12-23: a
+                fdb     s_tdmod         ;   MOOH makes it a window library,
+                                        ;   start.asm; td_evict lets a pool
+                                        ;   copy go)
                 fdb     0
 s_tdmod         fcn     "Display Manager"
 

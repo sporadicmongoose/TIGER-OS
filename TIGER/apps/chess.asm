@@ -60,11 +60,16 @@ mod_name        fcs     "Chess"
 ch_start        jsr     UseSystemFont
                 lda     #$C0
                 sta     <dispBufferOn
-                DM      DM_MODES        ; (2026-12-23) the Display manager
-                bcc     chs_dm          ;   draws the board and pieces: if it
-                leax    s_nomem1,pcr    ;   can't be loaded (no room beside
-                leay    s_nomem2,pcr    ;   Chess, as on a MOOH for now), say
-                lbsr    msg_box         ;   so and go back to the deskTop
+                andcc   #$FE            ; (2026-12-23) the Display manager
+                DM      DM_VSYNC        ;   draws the board and pieces: if it
+                bcc     chs_dm          ;   can't be loaded (no room beside
+                                        ;   Chess), say so and go back to the
+                                        ;   deskTop. DM_VSYNC needs no video
+                                        ;   driver: DM_MODES does, and failed
+                                        ;   when only that did not fit
+                leax    s_nomem1,pcr
+                leay    s_nomem2,pcr
+                lbsr    msg_box
                 jmp     EnterDeskTop
 chs_dm
                 leax    ws_start,pcr

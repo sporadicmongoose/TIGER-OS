@@ -11,10 +11,12 @@ from 11; out of the Kernal since 0.774), `kernal/uidraw.asm` (RoundBox and
 the Kernal's stub), `kernal/graph2.asm` (GraphicsString's commands 1-10,
 which the module calls), `include/theme.inc` (the numbers).
 
-The stub loads the module on the first box drawn. On a MOOH or Color
-Computer 3 it sits in a block of the paging window and stays there; on a
-64K machine it is in the pool and stays until room is wanted for a program
-(it is let go after the resident deskTop), then comes back at the next box.
+The stub loads the module on the first box drawn. (2026-12-23) On a MOOH
+with enough RAM (11 spare blocks) it is a window library in a block of its
+own, E, loaded once and kept, so it takes no pool pages from programs or the
+resident deskTop. Elsewhere (64K, Color Computer 3, a small MOOH) it is in
+the pool and stays until room is wanted for a program (it is let go after
+the resident deskTop), then comes back at the next box.
 If it cannot be loaded, RoundBox draws a plain box (white, a black frame)
 and the other scripts draw nothing.
 
