@@ -98,3 +98,13 @@ panel offers a test page.
 
 XRoar decodes the serial port into a file:
 `-serial-out FILE -serial-out-baud 2400` (the speed set in the panel).
+
+**A virtual Tandy DMP-132.** With the printer set to Tandy DMP, the file
+XRoar writes can be turned into pages, as the DMP-132 would print them:
+
+    tools/dmp132.py FILE page.pdf          (or page.png: page-1.png, ...)
+
+It reads the text (10 characters an inch, a line 1/6"), the graphics mode
+(CHR$(18) in, CHR$(30) out, columns of 7 dots at 60 an inch, a line 7/72")
+and form feeds (a new page) on an 8.5 x 11 inch page. `--lf` makes CR feed
+a line too, for the panel's line-feed setting.
