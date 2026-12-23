@@ -629,6 +629,13 @@ $(BUILD)/imsyms.inc: $(BUILD)/kernal.bin tools/ksyms.py
 $(BUILD)/iomgr.mod: drivers/iomgr.asm include/*.inc $(BUILD)/imsyms.inc $(BUILD)/geosvars.inc tools/mkmod.py
 	$(LWASM) $(ASFLAGS) -I drivers --format=raw -o $(BUILD)/iomgr.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/iomgr.raw $@
+# (2026-12-23) the 64K HyFS write check's disk (tools/check_hyfs64.sh): the
+# 360K OS set starting HyFS Test, drive C an IDE hard drive; no swap file
+$(BUILD)/hyfs64.dsk: $(BUILD)/tiger360.dsk $(BUILD)/hytest.mod
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 3,0x06,0x33,0 \
+		--notes 16 --fonts California,University $(DSK360) --app "HyFS Test=$(BUILD)/hytest.mod" --autostart "HyFS Test" $@
+
 # (2026-12-20) HyFS Test's hard drive (apps/hytest.asm; not a release file)
 $(BUILD)/hyfstest.vhd: tools/mkhyfstest.py tools/hyfs.py tools/mkpart.py
 	$(PYTHON) tools/mkhyfstest.py $@

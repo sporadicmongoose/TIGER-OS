@@ -126,7 +126,7 @@ wt_go           lbsr    cls
                 stx     w_er,pcr
                 leax    s_or,pcr
                 lbsr    res
-                bcs     wt_x
+                lbcs    wt_x
                 clra
                 jsr     PointRecord
                 leax    s_wdat,pcr      ; record 0: a line, 600 times over
@@ -145,7 +145,7 @@ wt_go           lbsr    cls
                 leax    s_pap,pcr       ; record 0 read back
                 stx     <r0
                 jsr     OpenRecordFile
-                bcs     wt_x
+                lbcs    wt_x
                 clra
                 jsr     PointRecord
                 leax    buf,pcr
@@ -158,7 +158,22 @@ wt_go           lbsr    cls
                 puls    cc
                 leax    s_rr,pcr
                 lbsr    res
-                bcs     wt_x
+                lbcs    wt_x
+                leax    buf,pcr         ; (2026-12-23) read back as written: a
+                leay    s_wdat,pcr      ;   folder "Read back" says so on the
+                ldd     #s_wend-s_wdat  ;   volume (tools/check_hyfs64.sh)
+                pshs    d
+wt_c            lda     ,x+
+                cmpa    ,y+
+                bne     wt_nm
+                ldd     ,s
+                subd    #1
+                std     ,s
+                bne     wt_c
+                leax    s_rb,pcr
+                stx     <r0
+                jsr     MakeDir
+wt_nm           leas    2,s
                 leax    buf,pcr
                 clr     30,x
                 lbsr    line
@@ -207,6 +222,7 @@ s_or            fcn     "OpenRecordFile"
 s_wr            fcn     "WriteRecord"
 s_cl            fcn     "CloseRecordFile"
 s_rr            fcn     "ReadRecord"
+s_rb            fcn     "Read back"
 s_err           fcn     "  error $??"
 s_wdat          fcc     "Written on HyFS by TIGER. "
                 fcc     "Written on HyFS by TIGER. "
