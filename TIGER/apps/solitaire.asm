@@ -1178,9 +1178,10 @@ at_new          lbsr    an_next
 at_x            rts
 
 ;  The captured card at (an_x, an_y/128) through its mask, clipped to the
-; screen below the menu bar. DM_BLIT takes x and y from 0: a card past the
-; top has its first rows left out; one past the left edge is copied
-; shifted left into an_tmp (and its mask into an_tmpm) and drawn at x 0.
+; screen below the menu bar. (2026-12-23) DM_BLIT clips a signed x itself,
+; and with B bit 7 a signed y (-128..127): a card past the left edge or
+; above the top is drawn as it is, the Display manager leaving out what is
+; off the screen.
 an_draw         ldd     an_y,pcr        ; the top row (signed): y / 128
                 asra
                 rorb
@@ -1197,99 +1198,25 @@ an_draw         ldd     an_y,pcr        ; the top row (signed): y / 128
                 asra
                 rorb
                 std     an_row,pcr
-                leax    an_card,pcr
-                leau    an_msk,pcr
-                ldd     an_x,pcr
-                bpl     ad_y
-                lbsr    an_left         ; (X, U: the cut copies)
-                ldd     #0
-ad_y            std     <r3
-                lda     #CARD_H         ; rows above line 0 left out
-                sta     <r1H
-                ldd     an_row,pcr
-                bpl     ad_go
-                cmpd    #-CARD_H
+                cmpd    #-CARD_H        ; wholly above the top: not drawn
                 ble     ad_x
-                pshs    b               ; (B = -rows)
-                nega                    ;   (unused)
-                ldb     ,s
-                negb
-                lda     #4
-                mul
-                leax    d,x
-                leau    d,u
-                ldb     ,s+
-                addb    <r1H
-                stb     <r1H
-                clrb
-ad_go           stb     <r2L
+                stb     <r2L
+                ldd     an_x,pcr
+                std     <r3
+                lda     #CARD_H
+                sta     <r1H
                 lda     #4
                 sta     <r1L
+                leax    an_card,pcr
+                leau    an_msk,pcr
                 leay    an_clip,pcr
                 sty     <r5
-                ldb     #2
-                DM      DM_BLIT
+                ldb     #2              ; through the mask; above the top
+                tst     an_row,pcr      ;   (a negative row): y signed
+                bpl     ad_go
+                orb     #$80
+ad_go           DM      DM_BLIT
 ad_x            rts
-
-; Past the left edge: each row shifted left by -x dots into an_tmp, the
-; mask alike into an_tmpm -> X, U
-an_left         nega
-                negb
-                sbca    #0              ; D = -x (1..29)
-                pshs    b
-                lsrb
-                lsrb
-                lsrb
-                stb     an_k,pcr        ; whole bytes left out
-                puls    b
-                andb    #7
-                stb     an_sh,pcr       ; then bits
-                leax    an_card,pcr
-                leay    an_tmp,pcr
-                bsr     al_cut
-                leax    an_msk,pcr
-                leay    an_tmpm,pcr
-                bsr     al_cut
-                leax    an_tmp,pcr
-                leau    an_tmpm,pcr
-                rts
-al_cut          lda     #CARD_H
-                sta     an_cnt,pcr
-alc_r           clr     an_out,pcr      ; the row's 4 bytes, moved left
-                clr     an_out+1,pcr    ;   an_k bytes (zeros in after)
-                clr     an_out+2,pcr
-                clr     an_out+3,pcr
-                clr     an_out+4,pcr
-                ldb     an_k,pcr
-                clra
-alc_b           cmpb    #4
-                bhs     alc_s
-                pshs    b
-                ldb     b,x
-                pshs    a
-                leau    an_out,pcr
-                lda     ,s+
-                stb     a,u
-                ldb     ,s+
-                inca
-                incb
-                bra     alc_b
-alc_s           ldb     an_sh,pcr       ; then an_sh bits
-                beq     alc_w
-alc_sl          lsl     an_out+3,pcr
-                rol     an_out+2,pcr
-                rol     an_out+1,pcr
-                rol     an_out,pcr
-                decb
-                bne     alc_sl
-alc_w           ldd     an_out,pcr
-                std     ,y++
-                ldd     an_out+2,pcr
-                std     ,y++
-                leax    4,x
-                dec     an_cnt,pcr
-                bne     alc_r
-                rts
 
 an_clip         fcb     MB_H,255,0,255  ; below the menu bar (the rest: the screen)
 
@@ -1876,9 +1803,7 @@ an_mask         equ     an_steps+1      ; 5
 an_out          equ     an_mask+5       ; 5
 an_card         equ     an_out+5        ; 4 x 38 = 152
 an_msk          equ     an_card+4*CARD_H ; 152: its mask
-an_tmp          equ     an_msk+4*CARD_H ; 152: cut at the left edge
-an_tmpm         equ     an_tmp+4*CARD_H ; 152: its mask
-deck_buf        equ     an_tmpm+4*CARD_H ; 52 bytes
+deck_buf        equ     an_msk+4*CARD_H ; 52 bytes
 stock_buf       equ     deck_buf+52     ; 24 bytes
 waste_buf       equ     stock_buf+24    ; 24 bytes
 tab_cards       equ     waste_buf+24    ; 7 * 20 = 140 bytes
