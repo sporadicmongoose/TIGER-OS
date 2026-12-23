@@ -3208,11 +3208,8 @@ act_todos       jsr     GotoFirstMenu
                 lda     <r0L
                 cmpa    #YES
                 bne     atd_x
-                orcc    #$50            ; no interrupts from here on
-                clr     DSKREG          ; motors off, no drive, no HALT
-                clr     RSTFLG          ; not $55: BASIC starts cold
-                sta     SAM_TYC         ; the ROMs back at $8000-$FEFF
-                jmp     [$FFFE]         ; the ROM's reset: Color BASIC
+                jsr     ToBasic         ; (2026-12-23: the Kernal's way out,
+                                        ;   which turns a MOOH's MMU off)
 atd_x           rts
 dlg_todos       fcb     DEF_DB_POS|1
                 fcb     DBTXTSTR,8,22
