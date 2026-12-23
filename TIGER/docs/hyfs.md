@@ -106,6 +106,15 @@ works unchanged:
   pages of the pool; with less free it is not loaded and the call's
   writes answer WR_PR_ON.
 
+**The swap file: memory paged to HyFS (2026-12-23).** A volume's swap file is `/.swap`, a descriptor of kind 3,
+contiguous (one extent, attribute bit 4), named in the header at $10. Its bytes are TIGER's swap layout: a header
+sector ("TIGERSWP", 1, the slots as a word) and then 32 sectors (8K) a slot, so SwapScan finds it through the view as
+an RBF file of one segment. The HyFS module notes its run when the volume is mounted (LSN 0 read: `sw_find`) and reads
+and writes those sectors plainly, past the view: a page written back needs no HyFS Write, no load and no allocation, and
+a page's bytes are never taken for a descriptor. The Drivers module looks at the swap drive again once the HyFS
+module is there (`dr_hysw`), as a HyFS hard drive cannot be opened before. `tools/hyfs.py swap IMAGE N` makes one of
+N slots (`tools/mkhyfstest.py --swap N` for the test volume).
+
 ## The volume header (LSN 0, and a copy in the last sector)
 
 | Offset | Size | |

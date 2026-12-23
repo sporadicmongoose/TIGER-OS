@@ -192,6 +192,7 @@ drm_z           lbsr    dr_sxr          ; (0.693) Swap Windows' unused: back
                 jsr     mm_rel
 drm_zz          lbsr    dr_low          ; (0.691) a MOOH: a driver out of the pool
                 lbsr    dr_hyfs         ; (2026-12-20) a HyFS volume: its reader
+                lbsr    dr_hysw         ; (2026-12-23) and then its swap file
                 lda     #$FF            ; (0.554) the search path found again
                 sta     sp_drv          ;   (File Tools, with the pool free and
                 lbra    dr_wd           ;   from the system drive now); (0.707)
@@ -624,6 +625,23 @@ drf_n           inc     dr_d,pcr
 drf_x           puls    a
                 adda    #8
                 jmp     k_SetDevice
+
+; dr_hysw (2026-12-23): the swap drive looked at again once the HyFS
+; reader is there: a HyFS hard drive could not be opened when drm_sw ran
+; (dr_hyfs comes last), so its swap file - memory paged to HyFS - was never
+; seen. SwapScan passes over a disk it has seen already. The drive that was
+; current is opened again after.
+dr_hysw         lda     swOnly
+                bmi     dhs_x
+                lda     curDrive
+                pshs    a
+                lda     swOnly
+                lbsr    dr_open
+                bcs     dhs_r
+                jsr     SwapScan
+dhs_r           puls    a
+                lbsr    dr_open
+dhs_x           rts
 
 s_desk          fcn     "DESK TOP"
 s_user          fcn     "USER"

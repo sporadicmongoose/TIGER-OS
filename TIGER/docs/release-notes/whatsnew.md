@@ -25,6 +25,14 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.10 (23 December)
+
+#### Added
+- **Memory paged to a HyFS volume, step 1.** A HyFS hard drive can hold the swap file (`/.swap`, made with `tools/hyfs.py swap`). TIGER finds it at start-up and writes pages to it directly, without the HyFS writing module.
+
+#### Changed
+- **Chess says when it can't draw** (not enough memory beside it) instead of showing an empty board.
+
 ### 0.8.9 (23 December) [Kernal 0.2.32]
 
 #### Added

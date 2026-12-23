@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
-"""mkhyfstest.py OUT.vhd - a hard drive image with one HyFS partition (8MB,
+"""mkhyfstest.py OUT.vhd [--swap N] - a hard drive image with one HyFS partition (8MB,
 docs/hyfs.md) holding what "HyFS Test" (apps/hytest.asm) reads: a small
 file (S = 0: TIGER's format, so nothing kept in a descriptor), a folder of more files than one folder block
 holds, and a large file of several sectors. With IDEHD and a boot disk
@@ -23,6 +23,10 @@ v.put("/USER/Pete/Big text", b"Line of text on a HyFS volume.\r" * 200, when=whe
 v.put("/Read me first", b"tiny", when=when)
 for i in range(12):
     v.put("/USER/file %d" % i, bytes([65 + i]) * 300, when=when)
+if "--swap" in sys.argv:                 # (2026-12-23) a swap file of N slots
+    i = sys.argv.index("--swap")        #   of 8K: memory paged to HyFS
+    v.make_swap(int(sys.argv[i + 1]), when)
+    del sys.argv[i:i + 2]
 p = v.check()
 if p:
     sys.exit("mkhyfstest: " + "; ".join(p))

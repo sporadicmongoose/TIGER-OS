@@ -43,7 +43,12 @@ DS_T            equ     10              ; the sectors shown used: all but the
 DS_MP           equ     12              ; (2026-12-21) the HyFS map's first
                                         ;   sector
 DS_GR           equ     14              ; its groups (the group table follows)
-DS_SZ           equ     16
+DS_SW           equ     16              ; (2026-12-23) the swap file's run:
+DS_SE           equ     18              ;   its first LSN, and the one after
+                                        ;   (0, 0: none); read and written
+                                        ;   plainly, past the view: memory
+                                        ;   paged to HyFS (docs/hyfs.md)
+DS_SZ           equ     20
 NRANGE          equ     8               ; folders' blocks remembered
 RG_SZ           equ     7               ;   (drive + 1, first LSN, sectors,
                                         ;   the folder's descriptor)
@@ -100,7 +105,14 @@ rv_write        std     wv_lsn,pcr
                 ldd     wv_lsn,pcr      ; not HyFS: as it is
                 ldx     wv_buf,pcr
                 jmp     ,y
-rvw_h           ldx     hw_ptr,pcr      ; the writer: loaded by File Tools for
+rvw_h           ldd     wv_lsn,pcr      ; (2026-12-23) the swap file: written
+                cmpd    DS_SW,u         ;   as it is, writer or none (a page
+                blo     rvw_w           ;   written back: no HyFS Write, no
+                cmpd    DS_SE,u         ;   load, as the memory manager needs)
+                bhs     rvw_w
+                ldx     wv_buf,pcr
+                jmp     [wv_wr,pcr]
+rvw_w           ldx     hw_ptr,pcr      ; the writer: loaded by File Tools for
                 beq     rvw_ro          ;   its calls (hw_ptr, +9), or not at
                 lda     ,x              ;   all: it sorts the sector and
                 cmpa    #$FF            ;   writes it
@@ -161,7 +173,13 @@ rv_read         std     rv_lsn,pcr
                 bne     rvr_v
                 ldx     rv_buf,pcr      ; not HyFS: as it is
                 jmp     [rv_rd,pcr]
-rvr_v           cmpd    DS_RM,u         ; the RBF map
+rvr_v           cmpd    DS_SW,u         ; (2026-12-23) the swap file: as it
+                blo     rvr_v1          ;   is (a page's bytes are never shown
+                cmpd    DS_SE,u         ;   as a descriptor)
+                bhs     rvr_v1
+                ldx     rv_buf,pcr
+                jmp     [rv_rd,pcr]
+rvr_v1          cmpd    DS_RM,u         ; the RBF map
                 lbls    rv_map
                 cmpd    DS_ZS,u         ; below the clusters: zeros
                 bhs     rvr_c
@@ -276,7 +294,8 @@ l0_f0           ldd     DS_NS,u         ; T = sectors - free ones
 l0_r1           ldd     DS_RM,u
                 addd    #1
                 std     DS_RM,u
-l0_r2           inc     DS_ON,u
+l0_r2           lbsr    sw_find         ; (2026-12-23) its swap file's run
+                inc     DS_ON,u
                 lbsr    cp_w1           ; the header, then the RBF sector
                 ldx     rv_buf,pcr
                 lbsr    zero
@@ -758,6 +777,53 @@ raw             ldd     rv_lsn,pcr
                 ldx     rv_buf,pcr
 ; D = LSN, X = buffer: read plainly (the I/O Manager's own)
 raw_at          jmp     [rv_rd,pcr]
+; sw_find (2026-12-23): the header (rv_buf) names the swap file ($10): a
+; descriptor of kind 3, its extents in it; its first extent's run into
+; DS_SW, DS_SE. 256-byte clusters only, under 64K sectors; else 0, 0.
+; U = the drive's state on the way out.
+sw_find         ldu     rv_ds,pcr
+                ldd     #0
+                std     DS_SW,u
+                std     DS_SE,u
+                tst     DS_SH,u
+                bne     swf_x
+                ldx     rv_buf,pcr
+                ldd     $10,x           ; (zone 0, under 64K clusters)
+                bne     swf_x
+                ldd     $12,x
+                beq     swf_x           ; none
+                lbsr    clsn
+                leax    rw1,pcr
+                lbsr    raw_at
+                bcs     swf_x
+                leax    rw1,pcr
+                lbsr    isdesc
+                bcs     swf_x
+                lda     rw1+3,pcr       ; kind 3: swap
+                cmpa    #3
+                bne     swf_x
+                lda     rw1+$27,pcr     ; its table in the descriptor
+                bne     swf_x
+                lda     rw1+$48,pcr     ; record 0: one or two extents here
+                beq     swf_x
+                bmi     swf_x
+                tst     rw1+$4A,pcr     ; extent A: under 64K, written
+                bne     swf_x
+                lda     rw1+$4D,pcr
+                bne     swf_x
+                ldd     rw1+$4B,pcr
+                lbsr    clsn
+                ldu     rv_ds,pcr
+                pshs    d
+                addd    rw1+$4E,pcr
+                bcs     swf_p
+                std     DS_SE,u
+                puls    d
+                std     DS_SW,u
+                bra     swf_x
+swf_p           puls    d
+swf_x           ldu     rv_ds,pcr
+                rts
 ; U = the current drive's state
 ds_cur          leau    dv_ent,pcr
                 lda     curDrive

@@ -698,6 +698,50 @@ class Volume:
         self._add(fa, name, da, K_FILE, gtype, size)
         return da
 
+    def make_swap(self, slots, when=bytes(7)):
+        """(2026-12-23) the volume's swap file: "/.swap", kind 3, contiguous
+        (one extent), 1 + 32 x slots sectors: "TIGERSWP", 1, the slots (2),
+        then 8K a slot, as TIGER's SwapScan reads it (through the RBF view: one
+        segment); the header's $10 names its descriptor. The memory TIGER
+        pages through it: HyFS-backed RAM."""
+        if self.spc != 1:
+            raise HyFSError("a swap file wants 256-byte clusters")
+        if not 1 <= slots <= 0xFFFF:
+            raise HyFSError("slots: 1 to 65535")
+        n = 1 + 32 * slots
+        if self.find(self.root, b".swap"):
+            self.remove("/.swap")
+        da = self.new_desc(K_SWAP, self.root, when, perms=0o600)
+        run = self.alloc(n, near=a_after(da))
+        if len(run) != 1:
+            self.free(run)
+            raise HyFSError("no free run of %d sectors for the swap file" % n)
+        st, ln = run[0]
+        head = bytearray(SECT)
+        head[0:8] = b"TIGERSWP"
+        head[8] = 1
+        head[9:11] = struct.pack(">H", slots)
+        self.wr(self.c_lsn(st), head)
+        zero = bytes(SECT)
+        for k in range(1, ln):
+            self.wr(self.c_lsn(st + k), zero)
+        d = self.rd_desc(da)
+        d[0x08] = 0x13                          # hidden, system, contiguous
+        e = bytearray(24)
+        e[0:4] = struct.pack(">I", n * SECT)
+        e[8] = 1
+        e[9] = 1
+        e[10:13] = p24(st)
+        e[13:16] = p24(ln)
+        d[0x40:0x58] = e
+        d[0x26] = 1
+        d[0x2B:0x2F] = struct.pack(">I", n * SECT)
+        self.wr_desc(da, d)
+        self._add(self.root, b".swap", da, K_SWAP, 0, n * SECT)
+        self.h[0x10:0x14] = struct.pack(">I", da)
+        self.write_header()
+        return da, st, n
+
     def get(self, path, r=0):
         return self.read_record(self.walk(path), r)
 
@@ -785,6 +829,10 @@ class Volume:
             if self.group_info(g) != have:
                 probs.append("group %d's summary was wrong" % g)
         return probs
+
+
+def a_after(c):
+    return c + 1
 
 
 def fmt_time(t):
@@ -890,6 +938,9 @@ def main():
         gtype = opt("--type", lambda s: int(s, 0), 0)
         tag = opt("--tag", lambda s: s.encode().ljust(4)[:4], b"\0\0\0\0")
         v.put(a[2], open(a[3], "rb").read(), gtype, tag)
+    elif cmd == "swap":                 # (2026-12-23) swap N: N slots of 8K
+        da, st, n = v.make_swap(int(a[2], 0))
+        print("/.swap: %d slots, %d sectors from cluster %d" % (int(a[2], 0), n, st))
     elif cmd == "get":
         open(a[3], "wb").write(v.get(a[2]))
         return
