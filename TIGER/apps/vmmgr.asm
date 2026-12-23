@@ -90,6 +90,18 @@ FR_VP           equ     1               ;   the page in it ($FF none)
 FR_AGE          equ     2               ;   when last mapped
 FR_ENT          equ     4
 
+; (2026-12-23: backed pages) a handle's pages can live in a list of runs of
+; sectors instead of swap slots (docs/virtual-memory.md). Such a page's
+; "slot" is BK_SLOT + its page number; no bit in VM_SB is used.
+BK_SLOT         equ     $0380
+BK_N            equ     4               ; handles backed at once
+BK_RUNS         equ     16              ; runs each
+BK_H            equ     0               ; its handle ($FF free)
+BK_DRV          equ     1
+BK_NR           equ     2
+BK_R            equ     3               ; (first sector 2, sectors 2)
+BK_ENT          equ     BK_R+BK_RUNS*4
+
 ; A = handle -> X its object entry (first page, count); carry set if none
 vm_obj          cmpa    #VM_OBJS
                 bhs     vmo_bad
@@ -125,7 +137,7 @@ vmp_bad         ldx     #INV_RECORD
 ;----------------------------------------------------------------------
 k_VMAlloc       pshs    u
                 tsta
-                beq     vma_bad
+                lbeq    vm_back         ; (0 pages: back a handle)
                 cmpa    #64
                 bhi     vma_bad
                 sta     vm_n
@@ -188,6 +200,10 @@ k_VMFree        pshs    u
                 sta     vm_h
                 lbsr    vm_obj
                 bcs     vmf_x
+                pshs    x
+                lda     vm_h
+                lbsr    bk_drop         ; its backing forgotten
+                puls    x
                 lda     ,x
                 sta     vm_vp
                 lda     1,x
@@ -276,7 +292,7 @@ vmm_g           stx     vm_pp
                 lbsr    vm_fent
                 bra     vmm_on
 vmm_get         lbsr    vm_frame        ; a frame for it (U its entry)
-                bcs     vmm_x
+                lbcs    vmm_x
                 ldx     vm_pp
                 lda     ,x
                 bita    #VP_SWAP
@@ -292,7 +308,14 @@ vmm_get         lbsr    vm_frame        ; a frame for it (U its entry)
                 lbsr    vm_slot_io
                 puls    u,y
                 bcs     vmm_fail
-                lbsr    vm_sfree        ; its slot let go: the entry's second
+                cmpy    #BK_SLOT        ; backed: unchanged until the
+                blo     vmm_sl          ;   program says otherwise
+                ldx     vm_pp
+                lda     ,x
+                anda    #~(VP_SWAP|VP_HI|VP_CHG)
+                sta     ,x
+                bra     vmm_in
+vmm_sl          lbsr    vm_sfree        ; its slot let go: the entry's second
                 ldx     vm_pp           ;   byte will hold the frame, not the
                 lda     ,x              ;   slot (2026-11-03: a page dropped
                 anda    #~(VP_SWAP|VP_HI) ;   unchanged was read back from
@@ -415,7 +438,7 @@ vf_on           ldb     vm_fr
                 blo     vf_o
                 ldb     vm_best
                 cmpb    #$FF
-                beq     vf_none
+                lbeq    vf_none
                 lbsr    vm_fent         ; move its page out
                 ldb     FR_VP,u
                 stb     vm_ovp
@@ -432,7 +455,25 @@ vf_on           ldb     vm_fr
                 ldb     1,x
                 tfr     d,y
                 bra     vf_wr
-vf_w            bsr     vm_salloc       ; a slot for it
+vf_w            ldb     vm_ovp          ; backed: its place is fixed
+                pshs    u               ; (the frame's entry kept)
+                lbsr    bk_find
+                puls    u
+                bcs     vf_sw
+                ldb     vm_ovp
+                clra
+                addd    #BK_SLOT
+                tfr     d,y
+                ldx     vm_op
+                lda     ,x
+                bita    #VP_CHG
+                bne     vf_wr
+                sty     vm_slot         ; unchanged: nothing to write
+                ldd     vm_slot
+                ora     #VP_USED|VP_SWAP
+                std     ,x
+                bra     vf_free
+vf_sw           lbsr    vm_salloc       ; a slot for it
                 bcs     vf_full
 vf_wr           sty     vm_slot
                 lda     FR_PG,u
@@ -441,7 +482,7 @@ vf_wr           sty     vm_slot
                 lda     #1
                 sta     vm_wr
                 pshs    u
-                bsr     vm_slot_io
+                lbsr    vm_slot_io
                 puls    u
                 bcs     vf_err
                 ldx     vm_op           ; its copy is in the slot
@@ -473,6 +514,8 @@ vm_salloc       jsr     k_VMInfo        ; r2 = slots in all
                 ldy     #0
 vsa_l           cmpy    <r2
                 bhs     vsa_no
+                cmpy    #BK_SLOT        ; (those are backed pages')
+                bhs     vsa_no
                 bsr     vm_sbit
                 anda    ,x
                 beq     vsa_got
@@ -485,11 +528,13 @@ vsa_got         bsr     vm_sbit
                 rts
 vsa_no          orcc    #CC_C
                 rts
-vm_sfree        bsr     vm_sbit
+vm_sfree        cmpy    #BK_SLOT
+                bhs     vsf_x
+                bsr     vm_sbit
                 coma
                 anda    ,x
                 sta     ,x
-                rts
+vsf_x           rts
 ; Y = a slot -> X its byte in VM_SB, A its bit
 vm_sbit         tfr     y,d
                 pshs    b
@@ -512,6 +557,207 @@ vsb_l           tstb
 vsb_x           rts
 
 ;----------------------------------------------------------------------
+; Backed pages (2026-12-23). VMAlloc with A = 0, r0 -> a request:
+;   +0 the handle (pages not used yet), +1 the drive (0 = A),
+;   +2 the runs, +3 each run: first sector (3), sectors (3), in order.
+; Page p of the handle is then sectors 32p .. 32p+31 of the runs: read from
+; there when mapped, written back there when changed. A run may end inside
+; a page. Carry set, X = INV_RECORD (handle, pages in use, runs too short
+; or past 16 bits) or INSUFF_SPACE (no entry free, or too many runs).
+;----------------------------------------------------------------------
+vm_back         ldu     <r0
+                lda     ,u
+                sta     vm_h
+                lbsr    vm_obj          ; X = first page, pages
+                lbcs    bkb_x
+                ldd     ,x
+                sta     vm_vp
+                stb     vm_n
+                lda     vm_h
+                lbsr    bk_drop
+                ldb     vm_vp           ; every page fresh
+                lda     vm_n
+                sta     vm_n2
+                ldx     #VM_PT
+                abx
+                abx
+bkb_f           ldd     ,x++
+                cmpa    #VP_USED
+                lbne    bkb_bad
+                dec     vm_n2
+                bne     bkb_f
+                lda     2,u             ; its runs
+                lbeq    bkb_bad
+                cmpa    #BK_RUNS
+                lbhi    bkb_full
+                leax    bk_tab,pcr      ; a free entry
+                ldb     #BK_N
+bkb_e           lda     BK_H,x
+                cmpa    #$FF
+                beq     bkb_got
+                leax    BK_ENT,x
+                decb
+                bne     bkb_e
+bkb_full        ldx     #INSUFF_SPACE
+                bra     bkb_err
+bkb_got         lda     1,u
+                sta     BK_DRV,x
+                ldb     2,u
+                stb     BK_NR,x
+                pshs    x               ; the entry, kept
+                leax    BK_R,x
+                leay    3,u
+                clr     vm_tmp          ; sectors in all
+                clr     vm_tmp+1
+bkb_r           pshs    b
+                lda     ,y              ; the high bytes: none yet
+                ora     3,y
+                bne     bkb_rb
+                ldd     1,y
+                std     ,x++
+                ldd     4,y
+                std     ,x++
+                addd    vm_tmp
+                std     vm_tmp
+                bcs     bkb_rb
+                leay    6,y
+                puls    b
+                decb
+                bne     bkb_r
+                lda     vm_n            ; long enough? 32 a page
+                ldb     #32
+                mul
+                cmpd    vm_tmp
+                puls    x
+                bhi     bkb_bad
+                lda     vm_h
+                sta     BK_H,x
+                ldb     vm_vp           ; each page: in its place already
+                ldx     #VM_PT
+                abx
+                abx
+                addb    #BK_SLOT&255    ; the slot's low byte
+bkb_p           lda     #VP_USED|VP_SWAP|(BK_SLOT/256)
+                std     ,x++
+                incb
+                dec     vm_n
+                bne     bkb_p
+                ldx     #0
+                andcc   #~CC_C
+                puls    u,pc
+bkb_rb          leas    3,s             ; (B and the entry)
+bkb_bad         ldx     #INV_RECORD
+bkb_err         orcc    #CC_C
+bkb_x           puls    u,pc
+
+; A = a handle: its backing entry freed (all kept but X)
+bk_drop         leax    bk_tab,pcr
+                ldb     #BK_N
+bkd_l           cmpa    BK_H,x
+                bne     bkd_n
+                pshs    a
+                lda     #$FF
+                sta     BK_H,x
+                puls    a
+bkd_n           leax    BK_ENT,x
+                decb
+                bne     bkd_l
+                rts
+
+; B = a virtual page -> carry clear, U = its handle's backing entry, A = the
+; page's number in the handle; carry set if it is not backed. B kept.
+bk_find         pshs    b,x
+                leau    bk_tab,pcr
+                lda     #BK_N
+                sta     bk_c,pcr
+bkf_l           lda     BK_H,u
+                cmpa    #$FF
+                beq     bkf_n
+                lbsr    vm_obj
+                bcs     bkf_n
+                lda     ,s
+                suba    ,x
+                blo     bkf_n
+                cmpa    1,x
+                bhs     bkf_n
+                andcc   #~CC_C
+                puls    b,x,pc
+bkf_n           leau    BK_ENT,u
+                dec     bk_c,pcr
+                bne     bkf_l
+                orcc    #CC_C
+                puls    b,x,pc
+
+; D = a sector of the backing (bk_e's) -> D = its sector on the drive;
+; carry set, X the error, past the runs. Y, U kept.
+bk_lsn          pshs    y,u
+                ldu     bk_e,pcr
+                pshs    d
+                lda     BK_NR,u
+                sta     bk_c,pcr
+                leau    BK_R,u
+                puls    d
+bkl_l           cmpd    2,u
+                blo     bkl_in
+                subd    2,u
+                leau    4,u
+                dec     bk_c,pcr
+                bne     bkl_l
+                ldx     #INV_RECORD
+                orcc    #CC_C
+                puls    y,u,pc
+bkl_in          addd    ,u
+                andcc   #~CC_C
+                puls    y,u,pc
+
+; vm_sio's backed side: Y = BK_SLOT + the page. No disk ID is checked (the
+; file's owner holds it open); a floppy is mounted as the swap's is.
+bk_io           pshs    y,u
+                tfr     y,d
+                subd    #BK_SLOT
+                lbsr    bk_find
+                bcs     bki_no
+                stu     bk_e,pcr
+                ldb     #32
+                mul
+                addb    pv_pc,pcr
+                adca    #0
+                std     vm_lsn
+                lda     curDrive
+                sta     vm_odrv
+                lda     BK_DRV,u
+                clr     pv_fix,pcr
+                ldy     #driveType
+                ldb     a,y
+                andb    #$70
+                beq     bki_dv
+                inc     pv_fix,pcr
+bki_dv          adda    #8
+                jsr     k_SetDevice
+                inc     bk_on,pcr
+                puls    y,u
+                tst     pv_fix,pcr
+                lbne    vsi_ok
+                jsr     rbf_mount
+                lbcs    vsi_gone
+                lbra    vsi_ok
+bki_no          puls    y,u
+                ldx     #INV_RECORD
+                orcc    #CC_C
+                rts
+bk_on           fcb     0
+bk_c            fcb     0
+bk_e            fdb     0
+bk_tab          fcb     $FF
+                zmb     BK_ENT-1
+                fcb     $FF
+                zmb     BK_ENT-1
+                fcb     $FF
+                zmb     BK_ENT-1
+                fcb     $FF
+                zmb     BK_ENT-1
+
+;----------------------------------------------------------------------
 ; vm_slot_io: Y = a slot, X = 8K of memory, vm_wr = 0 read / 1 write.
 ; Finds the swap file holding the slot, switches to its drive (its disk
 ; must be the one the pool saw: same ID), moves 32 sectors, and switches
@@ -521,6 +767,9 @@ vm_slot_io      clr     pv_pc,pcr       ; (0.561) the whole page: pieces 0-31
                 lda     #32
                 sta     pv_np,pcr
 vm_sio          stx     vm_mem          ; (pv_pc, pv_np: the pieces)
+                clr     bk_on,pcr
+                cmpy    #BK_SLOT
+                lbhs    bk_io
                 ldb     moohN           ; the MOOH's blocks come first
                 beq     vsi_sw
                 clra
@@ -600,7 +849,11 @@ vsi_chk         jsr     rbf_mount       ; its disk still? If not (another
 vsi_ok          lda     pv_np,pcr
                 sta     vm_n2
 vsi_l           ldd     vm_lsn
-                ldx     vm_mem
+                tst     bk_on,pcr       ; backed: vm_lsn is the sector in
+                beq     vsi_at          ;   the backing, found in its runs
+                lbsr    bk_lsn
+                bcs     vsi_d
+vsi_at          ldx     vm_mem
                 tst     vm_wr
                 bne     vsi_w
                 jsr     rbf_read_lsn
@@ -633,7 +886,7 @@ vsi_ask         ldx     vm_swe          ; "Put back the disk that was in
                 jsr     DoDlgBox
                 lda     <r0L
                 cmpa    #OK
-                beq     vsi_chk
+                lbeq    vsi_chk
 vsi_gone        ldx     #DEV_NOT_FOUND
                 orcc    #CC_C
 vsi_back        pshs    cc,x            ; back to the drive it was
@@ -875,7 +1128,14 @@ vl_h            fcb     0
 vl_i            fcb     0
 vl_w3           fcb     0
 
-vm_reset        clrb
+vm_reset        leax    bk_tab,pcr      ; nothing backed
+                ldb     #BK_N
+                lda     #$FF
+vmr_bk          sta     BK_H,x
+                leax    BK_ENT,x
+                decb
+                bne     vmr_bk
+                clrb
 vmr_l           pshs    b
                 lbsr    vm_fent
                 tst     FR_PG,u

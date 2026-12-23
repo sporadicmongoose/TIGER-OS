@@ -217,6 +217,11 @@ $(BUILD)/atest.aprog: $(BUILD)/atest.mod apps/atest_img.asm tools/mkaprog.py
 	$(LWASM) $(APPFLAGS) --format=raw -o $(BUILD)/atest_img.raw apps/atest_img.asm
 	$(PYTHON) tools/mkaprog.py $(BUILD)/atest.mod $(BUILD)/atest_img.raw $@
 $(BUILD)/lmtest.mod: apps/linmem.asm
+# (2026-12-23) backed pages in the emulator (tools/check_backed.py); not in
+# make tests
+$(BUILD)/bktest.dsk: $(BUILD)/tiger.dsk $(BUILD)/bktest.mod
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 8 $(DSKFILES) --app "Backed Test=$(BUILD)/bktest.mod" $@
 # (2026-12-22) a program bigger than the CPU's map: ten code segments, 80,000
 # bytes, run by far calls (apps/bigcode.asm); its own disk (64K with its swap
 # file, or a MOOH); not in make tests
