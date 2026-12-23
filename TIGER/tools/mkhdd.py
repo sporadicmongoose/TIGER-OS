@@ -68,7 +68,7 @@ BOOT_TRACKS = (34, 68)          # (0.694) LSN 612 (the SDC), 1224 (XRoar)
 
 
 def build(mb=15, swap_k=1024, name="HARD DISK", system=None, drives=None,
-          boot=None, kernal=None, bootdrv=None, mouse=False):
+          boot=None, kernal=None, bootdrv=None, mouse=False, apps=None):
     total = min(mb * 4096, 65536)                       # 256-byte sectors
     tracks = total // SPT                               # (RBF's tracks: the
     img = mkrbf.RBFImage(tracks, SPT, name, 0x4844,     #   Kernal reads LSNs)
@@ -119,9 +119,19 @@ def build(mb=15, swap_k=1024, name="HARD DISK", system=None, drives=None,
                     break
             else:
                 sys_items.append(bootdrv)
+        apps_items = tree(d, d.lookup("Applications"))
+        samples = tree(d, d.lookup("USER"))
+        if apps:                        # (2026-12-23) the Applications disk's
+            a = rbf.Disk(apps)          #   too (TigerWRITE, the games...): the
+            for items, folder in ((sys_items, "System"),    # hard drive had
+                                  (apps_items, "Applications"),  # the system
+                                  (samples, "USER")):       #   disk's alone
+                have = {nm for nm, _ in items}
+                items += [it for it in tree(a, a.lookup(folder))
+                          if it[0] not in have]
         img.add_dir("System", sys_items)
-        img.add_dir("Applications", tree(d, d.lookup("Applications")))
-        user += [it for it in tree(d, d.lookup("USER"))     # (0.667) the system
+        img.add_dir("Applications", apps_items)
+        user += [it for it in samples                       # (0.667) the system
                  if it[0] != "Notepad Notes"]               #   disk's samples too
     else:
         img.add_dir("Applications", [])
@@ -137,6 +147,8 @@ def main():
     ap.add_argument("--swap", type=int, default=1024, help="the swap file, K")
     ap.add_argument("--name", default="HARD DISK")
     ap.add_argument("--system", help="a TIGER disk whose System and Applications to copy")
+    ap.add_argument("--apps", help="with --system: a TIGER Applications disk whose "
+                    "programs to copy too")
     ap.add_argument("--drives", help="TIGER Prefs' drives for the copy: N,B,C,D (as mkdsk.py)")
     ap.add_argument("--boot", help="(0.694) the SDC's loader: boot/boot.asm -DSDCBOOT")
     ap.add_argument("--kernal", help="the Kernal")
@@ -152,7 +164,7 @@ def main():
                     open(a.boot, "rb").read() if a.boot else None,
                     open(a.kernal, "rb").read() if a.kernal else None,
                     (a.bootdrv.split("=", 1)[0], open(a.bootdrv.split("=", 1)[1], "rb").read())
-                    if a.bootdrv else None, a.mouse)
+                    if a.bootdrv else None, a.mouse, a.apps)
     open(a.out, "wb").write(data)
     print("%s: %d sectors (%dK), swap %dK" % (a.out, n, n // 4, a.swap))
 
