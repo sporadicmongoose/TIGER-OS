@@ -230,7 +230,8 @@ td_l            leax    1,x             ; 5
                 blo     td_1
                 lsra
                 rorb
-td_1            ldx     #60
+td_1            std     platSpeed       ; (2026-12-23: as at .89 MHz)
+                ldx     #60
                 cmpd    #1257           ; between NTSC's and PAL's
                 blo     td_2
                 ldx     #50

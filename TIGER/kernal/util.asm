@@ -678,6 +678,15 @@ plat_init       ldb     mmuKind
                 lda     platCaps
                 ora     #PC_CPU_6309
                 sta     platCaps
-pi_6809         rts
+pi_6809         lda     platCaps        ; (2026-12-23) at 1.79 MHz from here
+                bita    #PC_FAST_CLOCK  ;   on: twice the turns
+                beq     pi_slow
+                asl     platSpeed+1
+                rol     platSpeed
+pi_slow         rts
+platSpeed       fdb     0               ; (2026-12-23) the CPU's speed as it
+                                        ;   runs: turns of tick_detect's
+                                        ;   13-cycle loop in one frame (NTSC
+                                        ;   about 1147; 2294 at 1.79 MHz)
 plat_tab        fcb     0,PC_MMU|PC_TWO_TASKS|PC_CONST_RAM|PC_RAM_BANKS
                 fcb     PC_MMU|PC_TWO_TASKS|PC_CONST_RAM|PC_RAM_BANKS|PC_GIME_VIDEO|PC_PALETTE|PC_FAST_CLOCK

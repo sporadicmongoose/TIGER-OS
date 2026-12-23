@@ -22,10 +22,13 @@ img = open(B + "/kernal.img", "rb").read()
 FAIL = []
 
 
-def run(kind, h6309=False):
+def run(kind, h6309=False, turns=None):
     m = bytearray(65536)
     m[0x9500:0x9500 + len(img)] = img
     m[SYM["mmuKind"]] = kind
+    a = SYM["platSpeed"]
+    if turns:
+        m[a:a + 2] = turns.to_bytes(2, "big")
 
     class Bus:
         def read(self, a): return m[a]
@@ -37,6 +40,8 @@ def run(kind, h6309=False):
     cpu.pc = SYM["plat_init"]
     for _ in range(1000):
         if cpu.pc == 0xDEAD:
+            if turns:
+                return int.from_bytes(m[a:a + 2], "big")
             return m[SYM["platID"]], m[SYM["platCaps"]]
         cpu.step()
     raise SystemExit("plat_init did not return")
@@ -55,6 +60,8 @@ check("Color Computer 2 with a MOOH: platID 1, MMU/tasks/RAM", run(1), (1, 0x87)
 check("Color Computer 3: platID 2, plus GIME/palette/fast", run(2), (2, 0xBF))
 check("a 6309 in a Color Computer 2: its bit alone", run(0, True), (0, 0x40))
 check("a 6309 in a Color Computer 3", run(2, True), (2, 0xFF))
+check("platSpeed: a Color Computer 2 keeps its count", run(0, turns=1147), 1147)
+check("platSpeed: a Color Computer 3 runs twice as fast", run(2, turns=1147), 2294)
 if FAIL:
     sys.exit("FAILED: " + ", ".join(FAIL))
 print("all platform profile tests passed")
