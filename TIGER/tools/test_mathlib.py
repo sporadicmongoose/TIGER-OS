@@ -8,9 +8,9 @@ Checked on every call: the answer, the carry and the error's code; the
 numbers unchanged after an error; and that nothing else moved: the
 registers, the whole direct page (r0-r15, a0-a9), the stack. The answers
 are checked against Python's fractions (within one unit of the last place)
-and mpmath; an engine for another processor must give the same answers bit
-for bit on + - * / SQR, so their check sum is printed.
-MATHMOD names another module to test."""
+and mpmath. All of it runs twice, on the 6809's engine and the 6309's
+(H6309), which must give the same answers bit for bit on + - * / SQR.
+ENGINE=6809 or 6309 runs one of them."""
 import os
 import random
 import re
@@ -45,13 +45,28 @@ TKIX = equs(os.path.join(TOP, "include", "memmap.inc"))["tkIx"]
 OVF, DIV0, TEXT = ERR["MATH_OVF"], ERR["MATH_DIV0"], ERR["MATH_TEXT"]
 PARAM, NONE = ERR["INV_PARAM"], ERR["NOT_AVAILABLE"]
 
-mod = os.environ.get("MATHMOD")
-if not mod:
-    mod = os.path.join(tempfile.mkdtemp(), "mathlib.raw")
-    subprocess.run([os.environ.get("LWASM", "lwasm"), "--6809", "--pragma=forwardrefmax",
-                    "-I", os.path.join(TOP, "include"), "-I", os.path.join(TOP, "build", "coco2"),
-                    "-I", os.path.join(TOP, "apps"), "-DTARGET=2", "--format=raw", "-o", mod,
-                    os.path.join(TOP, "apps", "mathlib.asm")], check=True)
+if "ENGINE" not in os.environ:                  # both, and their check sums
+    logs = []
+    for e in ("6809", "6309"):
+        p = subprocess.run([sys.executable, __file__], env=dict(os.environ, ENGINE=e),
+                           capture_output=True, text=True)
+        logs.append(p.stdout)
+        print(p.stdout, end="")
+        if p.returncode:
+            print(p.stderr, end="")
+            sys.exit("test_mathlib: FAILED on the %s's engine" % e)
+    sums = [re.search(r"check sum (\w+)", t).group(1) for t in logs]
+    if sums[0] != sums[1]:
+        sys.exit("test_mathlib: FAILED: the engines' answers differ")
+    print("test_mathlib: both engines, " + ", ".join(re.search(r"\d+ bytes, \d+ checks", t).group(0) for t in logs)
+          + ". All passed.")
+    sys.exit(0)
+H6309 = os.environ["ENGINE"] == "6309"
+mod = os.path.join(tempfile.mkdtemp(), "mathlib.raw")
+subprocess.run([os.environ.get("LWASM", "lwasm")] + (["--6309", "-DH6309=1"] if H6309 else ["--6809"]) +
+               ["--pragma=forwardrefmax", "-I", os.path.join(TOP, "include"), "-I", os.path.join(TOP, "build", "coco2"),
+                "-I", os.path.join(TOP, "apps"), "-DTARGET=2", "--format=raw", "-o", mod,
+                os.path.join(TOP, "apps", "mathlib.asm")], check=True)
 IMG = open(mod, "rb").read()
 ORG, DONE, STACK = 0x5300, 0xDEAD, 0x0F00       # (not a round address: PCR)
 exports = IMG[9] << 8 | IMG[10]
@@ -90,7 +105,7 @@ def call(name, n=None, d=0x1234, x=A, y=B, answers=""):
     code = bytes(M[ORG:ORG + len(IMG)])
     c = CPU(BUS)
     c.dp, c.a, c.b, c.x, c.y, c.u, c.cc = 0, d >> 8, d & 255, x, y, 0x5A5A, random.randrange(2)
-    c.s = STACK - 2
+    c.s, c.h6309 = STACK - 2, H6309
     M[c.s], M[c.s + 1] = DONE >> 8, DONE & 255
     c.pc = ENTRY
     t = c.cycles
@@ -146,8 +161,12 @@ mpf = lambda v: mp.mpf(v.numerator) / v.denominator            # noqa: E731
 random.seed(int(os.environ.get("SEED", "1")))
 crc = 0
 BIG = F(2) ** 127
-for i in range(1500):
+EDGE = [0x80000000, 0x80000001, 0x8000FFFF, 0x80010000, 0x80018000, 0xFFFFFFFF, 0xFFFFFFFE, 0xFFFF0000,
+        0xFFFE0000, 0xFFFEFFFF, 0xFFFF8000, 0xFFFF7FFF, 0xC0000000, 0xBFFFFFFF, 0x7FFFFFFF * 2, 0x80007FFF]
+for i in range(1500 + len(EDGE) ** 2):
     a, b = rnd(60 if i % 3 else 3), rnd(60 if i % 3 else 3)
+    if i >= 1500:                               # every pair of the awkward mantissas
+        a, b = (F(EDGE[k], 2 ** 32) for k in divmod(i - 1500, len(EDGE)))
     if i % 11 == 0:
         a = unpack(pack(-b * (1 + F(random.randint(-3, 3), 2 ** 31))))
     for name, f in (("MA_ADD", lambda: a + b), ("MA_SUB", lambda: a - b),
@@ -244,7 +263,7 @@ for text, e in (("ABC", TEXT), ("", TEXT), ("-", TEXT), ("1E99", OVF)):
 
 c, bad = call("MA_WHO", x=T, answers="A")
 who = bytes(M[T:T + 16]).split(b"\0")[0].decode()
-check("MA_WHO", not bad and who and c.a & ~3 == 0, who)
+check("MA_WHO", not bad and (who, c.a) == (("6309", MA["MAE_6309"]) if H6309 else ("6809", 0)), who)
 c, bad = call("MA_WHO", x=0, answers="A")
 check("MA_WHO", not bad)
 for name in ("MA_UMUL", "MA_SMUL", "MA_UDIV", "MA_SDIV", "MA_USQRT", "MA_SINCOS", "MA_ANGLE",

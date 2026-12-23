@@ -766,6 +766,9 @@ $(BUILD)/%.mod: apps/%.asm $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.i
 
 # (2026-12-22) the Math Library, on TigerBASIC's arithmetic
 $(BUILD)/mathlib.mod: apps/tbfloat.asm apps/tbmath.asm apps/tbmath_tab.inc
+$(BUILD)/math6309.mod: apps/mathlib.asm apps/tbfloat.asm apps/tbf6309.asm apps/tbmath.asm apps/tbmath_tab.inc $(BUILD)/geosjt.inc include/*.inc tools/mkmod.py
+	$(LWASM) $(subst --6809,--6309,$(APPFLAGS)) -DH6309=1 --format=raw -o $(BUILD)/math6309.raw apps/mathlib.asm
+	$(PYTHON) tools/mkmod.py $(BUILD)/math6309.raw $@
 
 # (0.741) a test that fails, or stops on an error, fails the target (it
 # exited 0 whatever happened); test_registry reads the hard drive image,

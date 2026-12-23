@@ -29,7 +29,9 @@ class CPU:
         self.cycles = 0
         self.irq_line = False
         self.h6309 = False          # (2026-12-22) a 6309, emulation mode: COMD,
-        self.w = 0                  #   W (LDW/STW, PSHSW/PULSW) and TFM only
+        self.w = 0                  #   W (LDW/STW, PSHSW/PULSW), TFM, and
+                                    #   (2026-12-22) the 16- and 32-bit sums
+                                    #   (sums6309); no native mode
         self.firq_line = False
         self.nmi_pending = False
         self.waiting = False        # CWAI / SYNC
@@ -611,7 +613,9 @@ class CPU:
                 ea = self.ea_indexed() if op == 0xA7 else self.ea_extended()
                 self.wr16(ea, self.w)
                 self.nz16(self.w)
-            self.cycles += 6
+            self.cycles += {0x43: 3, 0x86: 4, 0xB6: 7, 0xB7: 7}.get(op, 6) - CYC2[op]
+            return
+        if self.h6309 and self.sums6309(op):
             return
         if hi == 0x2:                                   # long branches
             off = _s16(self.fetch16())
@@ -648,6 +652,81 @@ class CPU:
             return                                      #   is COMA here, COMD on a 6309)
         raise CPUError("illegal opcode $10%02X at $%04X" % (op, self.pc))
 
+    def sums6309(self, op):
+        """(2026-12-22) the 6309's 16- and 32-bit instructions behind $10, in
+        emulation mode; False: not one of them"""
+        mode, was, c = (op >> 4) & 3, self.cycles - CYC2[op], self.cc & C
+        inh = {0x44: 'd', 0x46: 'd', 0x49: 'd', 0x4C: 'd', 0x4D: 'd', 0x4F: 'd',
+               0x54: 'w', 0x56: 'w', 0x59: 'w', 0x5C: 'w', 0x5D: 'w', 0x5F: 'w'}
+        if op in inh:                                   # LSR ROR ROL INC TST CLR
+            reg, lo = inh[op], op & 15
+            v = getattr(self, reg)
+            if lo in (4, 6):
+                self.setf(C, v & 1)
+                v = v >> 1 | (0x8000 if lo == 6 and c else 0)
+            elif lo == 9:
+                self.setf(C, v & 0x8000)
+                n = (v << 1 | (1 if c else 0)) & 0xFFFF
+                self.setf(V, (v ^ n) & 0x8000)
+                v = n
+            elif lo == 0xC:
+                self.setf(V, v == 0x7FFF)
+                v = (v + 1) & 0xFFFF
+            else:
+                self.cc &= ~V & 0xFF
+                if lo == 0xF:
+                    v = 0
+                    self.cc &= ~C & 0xFF
+            self.nz16(v)
+            setattr(self, reg, v)
+            self.cycles = was + 3
+            return True
+        lo, extra = op & 15, (0, 1, 1, 2)[mode]
+        if 0x80 <= op <= 0xBF and lo in (0, 1, 2, 6, 9, 11):
+            v = self.operand16(mode)
+            if lo in (0, 1):                            # SUBW, CMPW
+                n = self.sub16(self.w, v)
+                self.w = self.w if lo else n
+            elif lo == 2:                               # SBCD
+                self.d = self.sum16(self.d, v ^ 0xFFFF, 0 if c else 1)
+                self.cc ^= C
+            elif lo == 6:                               # LDW
+                self.w = v
+                self.nz16(v)
+                self.cc &= ~V & 0xFF
+            elif lo == 9:                               # ADCD
+                self.d = self.sum16(self.d, v, 1 if c else 0)
+            else:                                       # ADDW
+                self.w = self.sum16(self.w, v, 0)
+            self.cycles += (4 if lo == 6 else 5) + extra + (0 if mode == 0 or lo == 6 else 1) \
+                + (1 if lo == 6 and mode else 0) - CYC2[op]
+            return True
+        if op in (0x97, 0xDC, 0xDD, 0xEC, 0xED, 0xFC, 0xFD):
+            ea = self.ea(mode)
+            if op == 0x97:                              # STW
+                self.wr16(ea, self.w)
+                v = self.w << 16
+            elif lo == 0xC:                             # LDQ
+                self.d, self.w = self.rd16(ea), self.rd16(ea + 2)
+                v = self.d << 16 | self.w
+            else:                                       # STQ
+                self.wr16(ea, self.d)
+                self.wr16(ea + 2, self.w)
+                v = self.d << 16 | self.w
+            self.cc &= ~(N | Z | V) & 0xFF
+            self.cc |= (N if v >> 31 else 0) | (0 if v else Z)
+            self.cycles += (6 if op == 0x97 else 7 + extra) - CYC2[op]
+            return True
+        return False
+
+    def sum16(self, a, b, c):
+        r = a + b + c
+        self.setf(V, ~(a ^ b) & (a ^ r) & 0x8000)
+        self.setf(C, r & 0x10000)
+        r &= 0xFFFF
+        self.nz16(r)
+        return r
+
     def page3(self, op):
         hi, lo = op >> 4, op & 0x0F
         if self.h6309 and 0x38 <= op <= 0x3B:          # TFM (all at once)
@@ -663,6 +742,29 @@ class CPU:
                 self.w -= 1
                 self.cycles += 3
             self.cycles += 6
+            return
+        if self.h6309 and 0x8E <= op <= 0xBF and op & 15 in (14, 15):   # DIVQ, MULD
+            m = _s16(self.operand16((op >> 4) & 3))
+            if op & 15 == 15:
+                q = (_s16(self.d) * m) & 0xFFFFFFFF
+                self.d, self.w = q >> 16, q & 0xFFFF
+                self.cc &= ~(N | Z) & 0xFF
+                self.cc |= (N if q >> 31 else 0) | (0 if q else Z)
+                self.cycles += (28, 30, 30, 31)[(op >> 4) & 3] - CYC3[op]
+                return
+            self.cycles += (34, 36, 36, 37)[(op >> 4) & 3] - CYC3[op]
+            if m == 0:
+                raise CPUError("DIVQ by 0 at $%04X" % self.pc)
+            n = self.d << 16 | self.w
+            n -= (n & 0x80000000) << 1
+            q = abs(n) // abs(m)
+            q = -q if (n < 0) != (m < 0) else q
+            if not -65536 < q < 65536:                  # (nothing is stored)
+                raise CPUError("DIVQ out of range at $%04X" % self.pc)
+            self.d, self.w = (n - q * m) & 0xFFFF, q & 0xFFFF
+            self.cc &= ~(N | Z | V | C) & 0xFF
+            self.cc |= (N if q < 0 else 0) | (0 if self.w else Z) | (q & 1) * C
+            self.cc |= 0 if -32768 <= q <= 32767 else V
             return
         if op == 0x3F:                                  # SWI3
             self.interrupt(0xFFF2, True, 0)

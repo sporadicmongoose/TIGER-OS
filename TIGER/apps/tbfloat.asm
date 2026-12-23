@@ -288,6 +288,9 @@ fad_sb          lda     <FAG            ; different signs: FA's size less
                 inc     <FAM
 fad_n           lbra    fp_norm
 
+                ifdef   H6309           ; (2026-12-22: the Math Library for a 6309)
+                include "tbf6309.asm"
+                else
 ;---------------------------------------------------------------------- multiply
 fp_mul          lda     <FAE
                 lbeq    fml_z
@@ -447,6 +450,7 @@ fdv_o           ldd     ,s
                 stb     <FAE
                 lbra    fp_round
 fdv_ov          lbra    fp_ovf
+                endc
 
 ;---------------------------------------------------------------------- compare
 fp_cmp          lda     <FAE

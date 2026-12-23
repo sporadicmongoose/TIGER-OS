@@ -2,7 +2,9 @@
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; mathlib.asm - TIGER's Math Library (2026-12-22): the 6809's engine, which
-; can do every call; include/mathlib.inc has the calls. The arithmetic is
+; can do every call; include/mathlib.inc has the calls. Assembled with H6309
+; it is the 6309's: its own multiply and divide (tbf6309.asm), the same
+; answers. The arithmetic is
 ; TigerBASIC's (tbfloat.asm, tbmath.asm), which works in a0-a9: they are
 ; the program's, so they are kept here around every call.
 ; Called through the Kernal's MACall as the I/O Library is through IOCall
@@ -210,7 +212,8 @@ mpy_1           ldx     MF_X,s
                 lbra    ma_put
 
 ; MA_WHO: A = the MAE_ bits; X (not 0) = 16 bytes, for the engine's name
-mo_who          clr     MF_D,s
+mo_who          lda     #MA_ENG
+                sta     MF_D,s
                 ldx     MF_X,s
                 beq     mwh_x
                 leay    ma_name,pcr
@@ -218,7 +221,13 @@ mwh_l           lda     ,y+
                 sta     ,x+
                 bne     mwh_l
 mwh_x           lbra    ma_ok
+                ifdef   H6309
+ma_name         fcn     "6309"
+MA_ENG          equ     MAE_6309
+                else
 ma_name         fcn     "6809"
+MA_ENG          equ     0
+                endc
 
                 include "tbfloat.asm"
                 include "tbmath.asm"
