@@ -26,6 +26,7 @@
                 include "aksyms.inc"    ; (0.012) pool pages for the fonts
                 include "fontlib.inc"   ; (0.025) the Font Library's calls
                 include "iolib.inc"     ; (0.050) printing: PR_ calls
+                include "displib.inc"   ; (2026-12-19) the Display manager's
                 include "hw.inc"        ; (0.032) the MOOH's registers
 
                 org     0

@@ -680,6 +680,23 @@ gfc_l           deca
 gfc_no          orcc    #1
                 rts
 
+; the text area's rows moved A rows (+ up, - down) through the Display
+; manager (2026-12-19: never the screen's memory); the rows left white
+gw_mvrows       pshs    a
+                clra
+                jsr     SetPattern
+                lda     #AR_TOP
+                sta     <r2L
+                lda     #AR_BOT
+                sta     <r2H
+                ldd     #0
+                std     <r3
+                ldd     #SCR_BPR*8-1
+                std     <r4
+                puls    a
+                DM      DM_SCROLL       ; (carry set: the library could not
+                rts                     ;   be loaded, nothing moved)
+
 ; (0.032) the window a line down by moving the screen: the text area's rows
 ; up by the first line's height, the table with them, and the lines that
 ; now fit drawn under (from the last on show, drawn again). Carry set: it
@@ -696,29 +713,9 @@ gw_scroll       tst     gw_more,pcr
                 sta     gsr_h,pcr
                 jsr     TempHideMouse
                 clr     es_ok,pcr
-                ldx     #SCREEN+AR_TOP*SCR_BPR  ; the rows moved up
-                ldb     gsr_h,pcr
-                lda     #SCR_BPR
-                mul
-                leay    d,x
-                lda     #AR_BOT-AR_TOP+1
-                suba    gsr_h,pcr
-                sta     gsr_n,pcr
-gsr_r           ldb     #SCR_BPR/2
-gsr_c           ldu     ,y++
-                stu     ,x++
-                decb
-                bne     gsr_c
-                dec     gsr_n,pcr
-                bne     gsr_r
-                ldb     gsr_h,pcr       ; (the rows moved out of: cleared at
-gsr_z           lda     #SCR_BPR/2      ;   once, so nothing shows twice while
-gsr_zc          clr     ,x+             ;   the lines under are drawn)
-                clr     ,x+
-                deca
-                bne     gsr_zc
-                decb
-                bne     gsr_z
+                lda     gsr_h,pcr       ; the rows moved up (2026-12-19:
+                bsr     gw_mvrows       ;   DM_SCROLL), those left white
+                lbcs    gsr_no          ; (no room for the call: drawn whole)
                 leau    gl_tab,pcr      ; the table: a line up, its rows less
                 lda     gl_n,pcr
                 deca
@@ -796,26 +793,10 @@ gw_scrup        tst     gw_top,pcr
                 sta     gsr_h,pcr
                 jsr     TempHideMouse
                 clr     es_ok,pcr
-                ldx     #SCREEN+AR_BOT*SCR_BPR  ; the rows moved down (from
-                ldb     gsr_h,pcr               ;   the foot up)
-                lda     #SCR_BPR
-                mul
-                pshs    d
-                tfr     x,d
-                subd    ,s++
-                tfr     d,y
-                lda     #AR_H
-                suba    gsr_h,pcr
-                sta     gsr_n,pcr
-gsu_r           ldb     #SCR_BPR/2
-gsu_c           ldu     ,y++
-                stu     ,x++
-                decb
-                bne     gsu_c
-                leax    -2*SCR_BPR,x
-                leay    -2*SCR_BPR,y
-                dec     gsr_n,pcr
-                bne     gsu_r
+                lda     gsr_h,pcr       ; the rows moved down (2026-12-19:
+                nega                    ;   DM_SCROLL)
+                lbsr    gw_mvrows
+                lbcs    gsu_bk          ; (no room for the call: drawn whole)
                 lda     gl_n,pcr        ; the table: a line in at its head
                 cmpa    #GL_MAX
                 blo     gsu_t0
