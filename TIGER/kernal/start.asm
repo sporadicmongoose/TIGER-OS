@@ -4,67 +4,7 @@
 ; start.asm - start-up only: the CoCo 3 found, the boot disk's kind
 ; (in the low part: the high part is full)
 ;----------------------------------------------------------------------
-;----------------------------------------------------------------------
-; cc3_init (from mooh_init): mmuKind 2 and moohN, moohB0 set on a CoCo 3
-cc3_init
-                lda     GIME_PAL0       ; a CoCo 3: its RAM past the 64K is
-                pshs    a               ;   used as a MOOH's would be (the
-                lda     #$15            ;   user, 2026-11-03); its palette
-                sta     GIME_PAL0       ;   registers answer (on a CoCo 2
-                lda     GIME_PAL0       ;   nothing does)
-                anda    #$3F
-                cmpa    #$15
-                bne     c3_no
-                lda     #$2A
-                sta     GIME_PAL0
-                lda     GIME_PAL0
-                anda    #$3F
-                cmpa    #$2A
-                bne     c3_no
-                puls    a
-                sta     GIME_PAL0
-                bra     c3_go
-c3_no           puls    a
-                sta     GIME_PAL0
-                rts
-
-; a CoCo 3: the 64K as BASIC maps it (blocks $38-$3F, task 0), and the rest
-; of its RAM for virtual memory: 128K (block numbers' top bits ignored:
-; block $00 is block $30) gives $30-$37, 512K gives $00-$37. Tested through
-; segment 3 ($6000, the free pool) with interrupts off.
-c3_go           sta     SAM_R1S         ; double speed, 1.79 MHz (
-                                        ;   2026-11-03: by default on a CoCo 3)
-                lda     #GIME_INIT0
-                sta     MOOH_INIT0
-                ldx     #MOOH_TR0
-                lda     #GIME_OWN
-c3_t            sta     ,x+
-                inca
-                cmpx    #MOOH_TR0+8
-                blo     c3_t
-                clr     MOOH_TASK
-                lda     #$30
-                sta     MOOH_TR0+3
-                lda     #$A5
-                sta     $6000
-                clr     MOOH_TR0+3
-                lda     #$5A
-                sta     $6000
-                lda     #$30
-                sta     MOOH_TR0+3
-                ldb     $6000
-                lda     #GIME_OWN+3
-                sta     MOOH_TR0+3
-                lda     #$38            ; 512K: 56 blocks from $00
-                cmpb    #$5A
-                bne     c3_n
-                lda     #$30            ; 128K: 8 from $30
-                sta     moohB0
-                lda     #8
-c3_n            sta     moohN
-                lda     #2
-                sta     mmuKind
-                rts
+                include "hw_cc3.asm"
 
 ;----------------------------------------------------------------------
 ; mw_init (0.680; 2026-11-21): on a MOOH or a CoCo 3, $2000-$3FFF is the
@@ -209,35 +149,7 @@ cb_x            rts
 cb_t            fcb     0
 
 ;----------------------------------------------------------------------
-; tick_detect (start-up, interrupts off): NTSC or PAL, by timing one frame:
-; the CPU cycles between two vertical syncs (the VDG's field sync flag,
-; PIA0 CB1; only read, nothing written). 13 cycles a turn: NTSC 60 Hz at
-; 0.895 MHz ~1,147 turns, PAL 50 Hz ~1,367; a CoCo 3 still at double speed
-; (a warm start) twice that, halved. Unsure: NTSC (2026-11-07:
-; NTSC first).
-;----------------------------------------------------------------------
-tick_detect     lda     PIA0_DB         ; (the flag cleared)
-td_w            lda     PIA0_CB         ; a frame's start
-                bpl     td_w
-                lda     PIA0_DB
-                ldx     #0
-td_l            leax    1,x             ; 5
-                lda     PIA0_CB         ; 5
-                bpl     td_l            ; 3
-                lda     PIA0_DB
-                tfr     x,d
-                cmpd    #2000           ; double speed: half
-                blo     td_1
-                lsra
-                rorb
-td_1            std     platSpeed       ; (2026-12-23: as at .89 MHz)
-                ldx     #60
-                cmpd    #1257           ; between NTSC's and PAL's
-                blo     td_2
-                ldx     #50
-td_2            tfr     x,d
-                stb     tickRate
-                rts
+                include "hw_tick.asm"
 
 
 ; (0.675: ks_clock, the Clock panel at a cold start, is in apps/startup.asm)

@@ -2,7 +2,7 @@
 # Lower a count when a leak moves behind the platform services; never raise one.
 apps/dafplayer.asm 43
 apps/drivers.asm 29
-kernal/start.asm 26
+kernal/start.asm 4
 apps/snd_soft.asm 22
 apps/soundlib.asm 18
 apps/sysinfo.asm 15
