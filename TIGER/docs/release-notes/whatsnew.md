@@ -25,6 +25,12 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.4 (23 December)
+
+#### Changed
+- **TigerBASIC's new core runs whole programs** (statements, loops, blocks, SELECT CASE, DATA, INPUT and more), through hooks so it can sit on the Console. It isn't on the disks yet: the TigerBASIC you start is still the first interpreter.
+- **The SDK's headers no longer name two system-only variables,** and the six GEOS 128 calls TIGER won't have are off its list of calls.
+
 ### 0.8.3 (23 December)
 
 #### Changed
