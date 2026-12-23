@@ -125,6 +125,10 @@ THREEWAY := $(THREEWAY3) --dbootdrv "Dragon Floppy=$(BUILD)/floppydg.drv"
 $(BUILD)/tiger8.inc: tools/mkbsw.py $(SYSFONT) | $(BUILD)
 	$(PYTHON) tools/mkbsw.py $(SYSFONT) $(BUILD)/tiger8.bin $@ tiger8_rec
 
+# TIGER's shared GUI assets (art/gui_assets.py), for any module that draws them
+$(BUILD)/guiassets.inc: tools/mkguiassets.py art/gui_assets.py | $(BUILD)
+	$(PYTHON) tools/mkguiassets.py $@
+
 $(BUILD)/geosvars.inc: tools/mkvars.py kernal/kvars.inc | $(BUILD)
 	$(PYTHON) tools/mkvars.py kernal/kvars.inc $@
 

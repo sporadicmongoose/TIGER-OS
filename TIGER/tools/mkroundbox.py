@@ -73,17 +73,35 @@ def stripe_rows(w_bytes=3, h=9):
 
 
 def title_script():
-    """(2026-12-12) script 3, the title bar. Its box is the bar itself
-    (11 rows): filled black; a 9 x 9 white close box with a dash at its
-    left; the Look Book's white tiger stripes at its right end, on every
-    screen (the coloured stripes are for the Color Computer 3's own themes).
-    The UI Library keeps the title's text out of the stripes' 28 dots
-    (theme field TH_STRIPW)."""
+    """(2026-12-12; the window buttons 2026-12-22) script 3, the title bar.
+    Its box is the bar itself (11 rows), filled black. At its right end,
+    TIGER's window buttons: small white rounded boxes (the Look Book's old
+    close box), 9 x 9 and 2 dots apart, each with a black glyph: close (an
+    X) always; with flags, minimize (a bar along the bottom, flag 1) and
+    maximize (a little window, its title bar filled, flag 2) or restore (a
+    little window in front of another, flag 4, in maximize's place when the
+    window is full). The Look Book's tiger stripes sit left of the buttons;
+    the title starts at the bar's left (TH_TITLEL 4)."""
     s = bytes([NEWPATTERN, 1]) + rects([(c(L, 0), c(T, 0), c(R, 0), c(B, 0))])
-    s += bytes([TD_BOX, c(L, 3), c(T, 1), c(L, 11), c(T, 9), 2, 0, 0])        # close box
-    s += bytes([NEWPATTERN, 1]) + rects([(c(L, 5), c(T, 5), c(L, 9), c(T, 5))])  # its dash
-    s += bytes([TD_INVERT, c(R, -28), c(T, 1), c(R, -5), c(T, 9)])            # stripes' ground
-    s += bytes([TD_BITMAP, c(R, -28), c(T, 1), 3, 9]) + stripe_rows()
+
+    def box(x0, x1):
+        return bytes([TD_BOX, c(R, x0), c(T, 1), c(R, x1), c(T, 9), 2, 0, 0])
+
+    def ln(x0, y0, x1, y1):
+        return bytes([TD_LINE, c(R, x0), c(T, y0), c(R, x1), c(T, y1), 1])
+    s += box(-10, -2) + ln(-8, 3, -4, 7) + ln(-8, 7, -4, 3)                   # close: X
+    s += bytes([TD_PARAM, 0, 36, TD_PARAM, 1, 13])                            # the stripes'
+    two = bytes([TD_PARAM, 0, 58, TD_PARAM, 1, 35]) + box(-32, -24) + box(-21, -13)
+    s += bytes([TD_IF, 7, len(two)]) + two                                    #   place
+    mn = ln(-30, 7, -26, 7) + ln(-30, 6, -26, 6)                              # minimize: a bar
+    mx = (bytes([TD_BOX, c(R, -19), c(T, 3), c(R, -15), c(T, 7), 0, 0, 0xFF])  # maximize: a
+          + ln(-19, 4, -15, 4))                                               #   window
+    rs = (bytes([TD_BOX, c(R, -19), c(T, 5), c(R, -16), c(T, 7), 0, 0, 0xFF])  # restore: one
+          + ln(-18, 3, -15, 3) + ln(-15, 3, -15, 5))                          #   before another
+    for flag, part in ((1, mn), (2, mx), (4, rs)):
+        s += bytes([TD_IF, flag, len(part)]) + part
+    s += bytes([TD_INVERT, p(R, 0), c(T, 1), p(R, 1), c(T, 9)])               # stripes' ground
+    s += bytes([TD_BITMAP, p(R, 0), c(T, 1), 3, 9]) + stripe_rows()
     return s + b"\0"
 
 
