@@ -1246,8 +1246,14 @@ dt_msg          zmb     40
 dtd_chk         tst     dt_win_open,pcr
                 beq     dtd_open        ; closed: the drive's window opens
                 cmpa    dt_cur_drive,pcr
-                beq     dtd_done
-                sta     dt_cur_drive,pcr
+                bne     dtd_sw
+                tst     dt_in_trash,pcr ; (2026-12-23: its own drive clicked
+                beq     dtd_done        ;   in the Trash: back to the top; the
+                clr     DT_PATHN        ;   window stayed on the Trash)
+                ldd     #0
+                jsr     SetCurDir
+                lbra    ado_go
+dtd_sw          sta     dt_cur_drive,pcr
                 sta     DT_CURDRV       ; (0.720) kept outside the module
                 adda    #8
                 jsr     SetDevice
@@ -2827,11 +2833,15 @@ dt_fmfree       lda     FM_H            ; (0.741: let go by the Kernal
                 bne     dfm_f           ;   descriptor)
                 sta     fm_desc,pcr
                 rts
-dfm_f           leax    fm_desc,pcr
+dfm_f           bmi     dfm_x           ; (2026-12-23: in the window - a MOOH,
+                                        ;   a CoCo 3: it takes no pool and stays;
+                                        ;   forgotten here, each next call read
+                                        ;   one more copy until none fit, error 3)
+                leax    fm_desc,pcr
                 jsr     md_free
                 lda     #$FF
                 sta     FM_H
-                rts
+dfm_x           rts
 ; X = a SYSTEM file's name, B = 0: run it as a desk accessory, 1: as an
 ; application (the utilities and control panels: not in the menus' lists)
 dt_run_sys      pshs    b,x
