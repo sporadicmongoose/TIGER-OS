@@ -25,6 +25,11 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.11 (23 December)
+
+#### Added
+- **Memory backed by a file's sectors.** A program's virtual memory can live in any runs of sectors on a drive, such as a file's, instead of the swap file: a page is read from its place when used and written back only when changed. Tried on a stock 64K Color Computer 2 and with a MOOH. This is the memory side of HyFS-backed RAM.
+
 ### 0.8.10 (23 December)
 
 #### Added

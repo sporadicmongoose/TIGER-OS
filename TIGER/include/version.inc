@@ -10,7 +10,7 @@
 ; Criteria for the major steps: docs/roadmap-1.0.md.
 ;----------------------------------------------------------------------
 VER_TIGER       macro
-                fcc     "0.8.10"
+                fcc     "0.8.11"
                 endm
 ; The Kernal's own number (2026-12-12): MAJOR.MINOR.REVISION. The first
 ; series, 0.001-0.999, is 0.1.1-0.1.999; 0.2.0 followed it. Each Kernal
