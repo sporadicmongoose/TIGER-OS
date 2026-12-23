@@ -17,7 +17,7 @@ import os
 from PIL import Image
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, "..", "docs", "look")
+OUT = os.environ.get("LOOKOUT", os.path.join(HERE, "..", "docs", "look"))
 
 
 def rgb(code):
