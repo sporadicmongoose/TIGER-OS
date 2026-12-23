@@ -176,6 +176,9 @@ ACCESS_DENIED   equ     $50             ; (accounts) not allowed for this user
 BAD_PASSWORD    equ     $51             ; (accounts) the password is not right
 TOO_MANY_TASKS  equ     $60             ; (the Scheduler) no free task
 NO_SUCH_TASK    equ     $61             ; (the Scheduler) no such task
+MATH_OVF        equ     $6C             ; (the Math Library) the answer is too big
+MATH_DIV0       equ     $6D             ; (the Math Library) divided by zero
+MATH_TEXT       equ     $6E             ; (the Math Library) the text is not a number
 PROG_ERR        equ     $80             ; $80-$FE: a program's own errors
 NOT_AVAILABLE   equ     $FF             ; not available in this TIGER (k_unimpl)
 

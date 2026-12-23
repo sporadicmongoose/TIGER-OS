@@ -325,6 +325,18 @@ er_tab          fcb     NO_BLOCKS
                 fcn     "NO_SUCH_TASK"
                 fcn     "That task is not running."
                 fcn     ""
+                fcb     MATH_OVF
+                fcn     "MATH_OVF"
+                fcn     "The answer is too big."
+                fcn     ""
+                fcb     MATH_DIV0
+                fcn     "MATH_DIV0"
+                fcn     "A number was divided by zero."
+                fcn     ""
+                fcb     MATH_TEXT
+                fcn     "MATH_TEXT"
+                fcn     "That is not a number."
+                fcn     ""
                 fcb     NOT_AVAILABLE
                 fcn     "NOT_AVAILABLE"
                 fcn     "This is not available"

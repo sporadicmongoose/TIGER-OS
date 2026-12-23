@@ -43,7 +43,7 @@ it cannot; the number can then be looked up here.
 | $FF | not available in this TIGER (a call not there yet) |
 
 New TIGER codes are added in $40-$7F, grouped by subject ($40 memory and
-modules, $50 users, $60 tasks). A code is never renumbered or reused.
+modules, $50 users, $60 tasks, $6C maths). A code is never renumbered or reused.
 
 ## The codes
 
@@ -85,6 +85,9 @@ modules, $50 users, $60 tasks). A code is never renumbered or reused.
 | 81 | $51 | BAD_PASSWORD | The password is not right. |
 | 96 | $60 | TOO_MANY_TASKS | Too many tasks are running. |
 | 97 | $61 | NO_SUCH_TASK | That task is not running. |
+| 108 | $6C | MATH_OVF | The answer is too big. |
+| 109 | $6D | MATH_DIV0 | A number was divided by zero. |
+| 110 | $6E | MATH_TEXT | That is not a number. |
 | 115 | $73 | DOS_MISMATCH | The drive's disk format is not one TIGER knows. |
 | 255 | $FF | NOT_AVAILABLE | This is not available in this version of TIGER. |
 
