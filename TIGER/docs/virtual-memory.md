@@ -176,6 +176,20 @@ frame without relocation.
 - **Kernal space:** the low part is down to 55 bytes free; the module stubs (modstub.asm) should move to the high
   part (1,493 free) before the next additions there.
 
+### A program bigger than the map (2026-12-22)
+
+apps/bigcode.asm with tools/mkbigcode.py is a worked example: ten code segments, about 80,000 bytes, in the records
+of a VLIR file. The program loads them with VMLoadVLIR (r0 = the name, r1 = 0), puts the handle in vmCode, and calls
+with `swi3 / fcb segment / fdb offset`; it restores vmCode and calls VMFree when done. Each segment is position
+independent and at most 8K.
+
+Run in XRoar (`make build/coco2/bigcode.dsk`): all ten segments ran and their sum was right, on a stock 64K Color
+Computer 2 with an 80K swap file and on one with a MOOH. From the double-click to the result, floppy loading
+included: about 140 s on the 64K machine, about 40 s with the MOOH (to the nearest 4 s).
+
+A call names its segment: a plain `jsr` or `jmp` cannot leave the segment it is in. That is also why a trap on
+an empty code slot (SWI) would add nothing here: the address jumped to does not say which segment was meant.
+
 ## 11. The MOOH cartridge: virtual memory's RAM tier (built 2026-11-02)
 
 Tormod Volden's MOOH (512K, a CoCo 3-style MMU, an SD card; emulated in XRoar as `cart mooh`) and

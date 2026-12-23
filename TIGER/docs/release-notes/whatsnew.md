@@ -25,6 +25,16 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.6 (23 December)
+
+#### Added
+- **TigerSHELL 0.1,** a command shell in a window: dir, cd (folders, drives such as FD1:, paths), type, copy, rename, delete, makedir, run, devices, date, echo, cls, ver, exit, MODE for 32, 40 or 64 columns, with history and TAB to complete names. On the 360K set it's on the Applications disk.
+- **The Console,** the text window TigerSHELL runs in, for any program to use (`include/conlib.inc`).
+
+#### Changed
+- **TigerPaint and TigerWRITE draw through the Display Manager** in place of writing the screen themselves.
+- **The Math Library has a 6309 version** that multiplies and divides two to three times faster. It comes onto the disks once TIGER picks it by itself on a 6309.
+
 ### 0.8.5 (23 December) [Kernal 0.2.31]
 
 #### Added
