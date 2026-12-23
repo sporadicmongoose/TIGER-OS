@@ -23,6 +23,11 @@
                 include "geosvars.inc"
                 include "memmap.inc"
                 include "aksyms.inc"    ; (2026-12-20) File Tools' gate: a new picture file
+                include "iolib.inc"
+                include "displib.inc"
+
+PIC_BPR         equ     32              ; the picture: 256 x 192, 1 bit a dot
+PIC_H           equ     192             ;   (6K, as SCREEN_SIZE)
 
 SCR_W           equ     256
 SCR_H           equ     192
@@ -259,7 +264,6 @@ act_open        jsr     GotoFirstMenu
                 stx     <r6
                 jsr     FindFile
                 bcs     ao_err
-                lbsr    save_undo
                 leax    fname_buf,pcr   ; (2026-12-20: a picture is a record
                 stx     <r0             ;   file, as TigerWRITE's documents)
                 jsr     OpenRecordFile
@@ -267,8 +271,12 @@ act_open        jsr     GotoFirstMenu
                 clra
                 jsr     PointRecord
                 bcs     ao_cl
-                ldd     #SCREEN
-                std     <r7
+                ; (2026-12-19: no direct screen access) the file read into
+                ; the undo buffer, then swapped with the screen through the
+                ; Display manager: the picture shown, the old one kept
+                ; for Undo
+                leax    undo_buf,pcr
+                stx     <r7
                 ldd     #SCREEN_SIZE
                 std     <r2
                 jsr     ReadRecord
@@ -276,7 +284,8 @@ ao_cl           pshs    cc
                 jsr     CloseRecordFile
                 puls    cc
                 bcs     ao_err
-                lbsr    pt_dirall
+                lbsr    pic_flip        ; (the file: as the screen keeps it)
+                lbsr    pic_swap
                 lbsr    draw_chrome
                 jsr     ReDoMenu
 ao_x            rts
@@ -294,6 +303,8 @@ ao_err
 
 act_wall
 act_save        jsr     GotoFirstMenu
+                lbsr    save_undo       ; the picture read back before the
+                                        ;   boxes (Undo then gives it as saved)
                 leax    s_save_ttl,pcr
                 lbsr    ask_filename
                 bcs     ao_x
@@ -314,16 +325,18 @@ act_save        jsr     GotoFirstMenu
                 stx     <r0
                 jsr     OpenRecordFile
                 lbcs    ao_err
-                clra
+                lbsr    pic_flip        ; (the file: as the screen keeps it;
+                clra                    ;   save_undo read the screen in)
                 jsr     PointRecord
                 bcs     as_cl
-                ldd     #SCREEN
-                std     <r7
+                leax    undo_buf,pcr
+                stx     <r7
                 ldd     #SCREEN_SIZE
                 std     <r2
                 jsr     WriteRecord
 as_cl           pshs    cc
                 jsr     CloseRecordFile
+                lbsr    pic_flip        ; (the buffer as it was)
                 puls    cc
                 lbcs    ao_err
                 rts
@@ -448,24 +461,19 @@ dlg_fname       fcb     DEF_DB_POS|1
 ;----------------------------------------------------------------------
 ; Undo Buffer (6,144 bytes = full SCREEN snapshot)
 ;----------------------------------------------------------------------
-save_undo       ldx     #SCREEN
-                leay    undo_buf,pcr
-                ldd     #SCREEN_SIZE
-su_l            ldu     ,x++
-                stu     ,y++
-                subd    #2
-                bne     su_l
+; (2026-12-19) through the Display manager: DM_READ and DM_BLIT, never the
+; screen's memory. The buffer is in GEOS's polarity (a set bit black); the
+; picture files keep the screen's own (inverted): pic_flip turns one into
+; the other.
+save_undo       jsr     TempHideMouse
+                bsr     pic_regs
+                DM      DM_READ
                 rts
 
 do_undo         jsr     TempHideMouse
-                leax    undo_buf,pcr
-                ldy     #SCREEN
-                ldd     #SCREEN_SIZE
-du_l            ldu     ,x++
-                stu     ,y++
-                subd    #2
-                bne     du_l
-                lbsr    pt_dirall
+                bsr     pic_regs
+                ldb     #0
+                DM      DM_BLIT
                 lbsr    draw_chrome
                 jsr     ReDoMenu
                 rts
@@ -485,6 +493,56 @@ clear_menubar   jsr     TempHideMouse
                 subd    #1
                 std     <r4
                 jmp     Rectangle
+
+; the whole picture: X = undo_buf, r1L/r1H its size, at (0, 0), no clip
+pic_regs        leax    undo_buf,pcr
+                lda     #PIC_BPR
+                sta     <r1L
+                lda     #PIC_H
+                sta     <r1H
+                ldd     #0
+                std     <r3
+                std     <r5
+                clr     <r2L
+                rts
+
+; every byte of the undo buffer inverted (file <-> GEOS polarity)
+pic_flip        pshs    d,x
+                leax    undo_buf,pcr
+                ldd     #SCREEN_SIZE
+pf_l            com     ,x+
+                subd    #1
+                bne     pf_l
+                puls    d,x,pc
+
+; the screen and the undo buffer swapped, a row at a time through pic_row
+pic_swap        jsr     TempHideMouse
+                pshs    d,x,y,u
+                leay    undo_buf,pcr
+                lda     #PIC_BPR
+                sta     <r1L
+                lda     #1
+                sta     <r1H
+                ldd     #0
+                std     <r3
+                std     <r5
+                clr     <r2L
+ps_l            leax    pic_row,pcr     ; this row of the screen kept
+                DM      DM_READ
+                tfr     y,x             ; the buffer's row drawn
+                clrb
+                DM      DM_BLIT
+                leax    pic_row,pcr     ; the kept row into the buffer
+                ldb     #PIC_BPR
+ps_c            lda     ,x+
+                sta     ,y+
+                decb
+                bne     ps_c
+                inc     <r2L
+                lda     <r2L
+                cmpa    #PIC_H
+                blo     ps_l
+                puls    d,x,y,u,pc
 
 clear_canvas    jsr     TempHideMouse
                 clra
@@ -790,34 +848,30 @@ gsb_bw          ; B/W Pattern Swatches (0..7), 8-row tables
                 lda     b,x
                 rts
 
-; Plot single pixel (x=tmp_x, y=A) using bit (x&7) of tmp_pat directly on SCREEN
+; Plot single pixel (x=tmp_x, y=A) using bit (x&7) of tmp_pat (as the
+; screen keeps it: a set bit white), with DrawPoint (2026-12-19: no direct
+; screen access; carry set draws black, clear white)
 plot_pat_px     pshs    a,b,x,y
-                ldb     #32
-                mul
-                addd    #SCREEN
-                tfr     d,y
+                ldx     <r3             ; (r3, r11 the caller's: kept)
+                ldb     <r11L
+                pshs    b,x
+                sta     <r11L
                 ldd     tmp_x,pcr
-                lsra
-                rorb
-                lsra
-                rorb
-                lsra
-                rorb                    ; B = byte offset (0..31)
+                std     <r3
                 lda     tmp_x+1,pcr
                 anda    #7
                 leax    bit_masks,pcr
-                lda     a,x             ; mask
-                pshs    a
-                anda    tmp_pat,pcr     ; desired bit value
-                sta     tmp_a,pcr
-                lda     ,s+
-                coma                    ; ~mask
-                anda    b,y
-                ora     tmp_a,pcr
-                sta     b,y
-                lda     ,s              ; the row written, for a colour desk
-                tfr     a,b
-                lbsr    pt_dirty
+                lda     a,x
+                anda    tmp_pat,pcr
+                bne     ppp_w
+                andcc   #$F7            ; black: N clear, carry set
+                orcc    #$01
+                bra     ppp_d
+ppp_w           andcc   #$F6            ; white: N and carry clear
+ppp_d           jsr     DrawPoint
+                puls    b,x
+                stb     <r11L
+                stx     <r3
                 puls    a,b,x,y,pc
 
 ;----------------------------------------------------------------------
@@ -1410,46 +1464,20 @@ dtt_lp          jsr     GetNextChar
                 bra     dtt_lp
 dtt_x           rts
 
-; Plot 1-bit 8x8 icon (B=x, A=y, X=8 bytes)
-draw_icon_8x8   pshs    a,b,x,y
-                ldb     #32
-                mul
-                addd    #SCREEN
-                tfr     d,y
-                lda     #8
-                sta     tmp_cnt,pcr
-di8_r           lda     ,x+
-                sta     tmp_gbyte,pcr
-                ldb     1,s
-                lda     #8
-                sta     tmp_cnt2,pcr
-di8_c           lsl     tmp_gbyte,pcr
-                bcc     di8_sk
-                pshs    b
-                tfr     b,a
-                lsra
-                lsra
-                lsra
-                andb    #7
-                pshs    x
-                leax    bit_masks,pcr
-                ldb     b,x
-                puls    x
-                comb
-                andb    a,y
-                stb     a,y
-                puls    b
-di8_sk          incb
-                dec     tmp_cnt2,pcr
-                bne     di8_c
-                leay    32,y
-                dec     tmp_cnt,pcr
-                bne     di8_r
-                lda     ,s              ; rows y to y+7
-                tfr     a,b
-                addb    #7
-                lbsr    pt_dirty
-                puls    a,b,x,y,pc
+; Plot 1-bit 8x8 icon (B=x, A=y, X=8 bytes): black where set, through
+; DM_BLIT (2026-12-19: no direct screen access)
+draw_icon_8x8   pshs    d,x,y,u
+                sta     <r2L
+                clra
+                std     <r3
+                ldd     #$0108          ; (r1H first) 8 high, 1 byte wide
+                stb     <r1H
+                sta     <r1L
+                ldd     #0
+                std     <r5
+                ldb     #1
+                DM      DM_BLIT
+                puls    d,x,y,u,pc
 
 ;----------------------------------------------------------------------
 ; Static Tables & Icons
@@ -1563,4 +1591,5 @@ br_e2           equ     br_err+2        ; 2 bytes
 fname_buf       equ     br_e2+2         ; 18 bytes
 hdr_buf         equ     fname_buf+18    ; 256 bytes
 undo_buf        equ     hdr_buf+256     ; 6144 bytes
-ws_end          equ     undo_buf+SCREEN_SIZE
+pic_row         equ     undo_buf+SCREEN_SIZE ; 32: a row, for pic_swap
+ws_end          equ     pic_row+PIC_BPR
