@@ -183,12 +183,21 @@ of a VLIR file. The program loads them with VMLoadVLIR (r0 = the name, r1 = 0), 
 with `swi3 / fcb segment / fdb offset`; it restores vmCode and calls VMFree when done. Each segment is position
 independent and at most 8K.
 
-**Building the segments (2026-12-23):** `tools/mkfar.py` takes one source per segment and writes the VLIR file. In a
-source, `farcall label` calls a routine in any segment, and `export label` puts `label_SEG` and `label_OFF` in an
-include file for the main program's own SWI3 calls. It stops the build on a label that is missing or in two segments,
-a segment over 8K, or code that is not position independent. Data is not linked: each segment reaches only its own
-with PC-relative addresses. tools/mkbigcode.py builds Big Code with it, byte for byte as before. Choosing which
-routine goes in which segment is still done by hand.
+**Building the segments (2026-12-23):** `tools/mkfar.py --auto` takes one assembly source and cuts it into segments
+itself. Write plain `lbsr`, `bsr` and `jsr`; a call that ends up crossing segments becomes a far call. `export label`
+names the routines the main program calls; the include file gets `label_SEG` and `label_OFF`.
+
+- It cuts only where control cannot run on (after rts, rti, jmp, bra, lbra, `puls ...,pc` or data).
+- Code that branches to, or takes the address of, something (tables, data, jump tables) stays in the same segment as
+  it. Data used by many routines therefore pulls them together.
+- It stops the build when such a group is over 8K, when a routine called from another segment reads or drops its
+  caller's stack (arguments or the return address: the far call moves them), or when code is not position independent.
+  The stack check reads the code in order and can miss a case that only one branch reaches.
+- Addresses made from plain numbers, and labels built inside macros, are not seen.
+- Each far call costs time, and on a 64K machine may load a segment from disk.
+
+Without `--auto`, each source is one segment and `farcall label` marks the calls. tools/mkbigcode.py builds Big Code
+with `--auto`, byte for byte as the hand-made version. tools/test_mkfar.py runs random programs whole and split.
 
 Run in XRoar (`make build/coco2/bigcode.dsk`): all ten segments ran and their sum was right, on a stock 64K Color
 Computer 2 with an 80K swap file and on one with a MOOH. From the double-click to the result, floppy loading
@@ -251,7 +260,7 @@ cartridge's while the MMU is on; the VDG shows only the CoCo's RAM.
 - **Cost of fix (1):** every page that leaves its frame is written again, even unchanged (the swap file run of VM
   Test now takes ~650 s simulated instead of ~300). The cure is a slot table of its own (128 bytes) so an unchanged
   page can be dropped; wanted when there is room.
-- **Later:** splitting a program into segments by itself (tools/mkfar.py writes the SWI3s); the far-call state saved with a
+- **Later:** the far-call state saved with a
   desk accessory; MOOH direct mapping (no copy) for windows.
 
 ## 13. The CoCo 3's own RAM in Level I (built 2026-11-03)

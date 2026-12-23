@@ -220,7 +220,7 @@ $(BUILD)/lmtest.mod: apps/linmem.asm
 # (2026-12-22) a program bigger than the CPU's map: ten code segments, 80,000
 # bytes, run by far calls (apps/bigcode.asm); its own disk (64K with its swap
 # file, or a MOOH); not in make tests
-$(BUILD)/bigcode.bin $(BUILD)/bigcode.inc: tools/mkbigcode.py tools/mkfar.py tools/geosfonts.py
+$(BUILD)/bigcode.bin $(BUILD)/bigcode.inc: tools/mkbigcode.py tools/mkfar.py tools/farsplit.py tools/geosfonts.py
 	LWASM=$(LWASM) $(PYTHON) tools/mkbigcode.py $(BUILD)/bigcode.bin $(BUILD)/bigcode.inc
 $(BUILD)/bigcode.mod: $(BUILD)/bigcode.inc
 # (the applications and panels it can do without: room for an 80K swap file)
@@ -814,7 +814,7 @@ $(BUILD)/math6309.mod: apps/mathlib.asm apps/tbfloat.asm apps/tbf6309.asm apps/t
 # test_tbmath needs Python's mpmath
 tests: $(BUILD)/tiger156.dsk $(BUILD)/tiger.dsk $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin $(BUILD)/sched.mod $(BUILD)/sched3.mod $(BUILD)/video.mod $(BUILD)/video3.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/tigerhd.vhd
 	@$(PYTHON) tools/hwcheck.py --strict || exit 1   # (2026-12-22: no new direct hardware use outside hw.asm and drivers/)
-	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_plat test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_sound3 test_video3 test_vhd test_psg test_part test_mkpart test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr test_linmem test_chess test_hyfs test_hyfsview test_tdraw test_sdk test_sleep test_tbrun test_mathlib; do \
+	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_plat test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_sound3 test_video3 test_vhd test_psg test_part test_mkpart test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr test_linmem test_chess test_hyfs test_hyfsview test_tdraw test_sdk test_sleep test_tbrun test_mathlib test_mkfar; do \
 		printf "%s: " $$t; $(PYTHON) tools/$$t.py > $(BUILD)/$$t.log 2>&1 || fail=1; tail -1 $(BUILD)/$$t.log; done; \
 		if [ $$fail = 1 ]; then echo "tests: FAILED (build/coco2/<test>.log)"; exit 1; fi
 

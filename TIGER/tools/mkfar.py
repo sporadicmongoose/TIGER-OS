@@ -11,9 +11,16 @@ Each source is one segment, numbered in the order given. In a source:
         export  label       let the main program call label: the .inc gets
                             label_SEG and label_OFF
 The output is the VLIR file for VMLoadVLIR. A segment must be position
-independent and at most 8K; both are checked."""
+independent and at most 8K; both are checked.
+
+  mkfar.py --auto --name "Prog Data" --out prog.bin --inc prog.inc prog.asm
+
+--auto takes one source and cuts it into segments itself (tools/farsplit.py).
+Write it as one program: plain lbsr, bsr and jsr; those that end up crossing
+segments become far calls. export the routines the main program calls."""
 import argparse, os, re, subprocess, sys, tempfile
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import farsplit
 import geosfonts
 
 SEG_MAX, SEGS = 8192, 64
@@ -42,6 +49,72 @@ def assemble(a, text, org, tmp):
     return code, syms
 
 
+def split(a, tmp):
+    """the one source cut into segment sources in tmp -> their paths"""
+    if len(a.sources) != 1:
+        sys.exit("mkfar: --auto takes one source")
+    with open(a.sources[0]) as f:
+        text = f.read().split("\n")
+    exports = []
+    for i, line in enumerate(text):
+        m = EXP.match(line)
+        if m:
+            exports.append(m.group(1))
+            text[i] = ""
+    shared, pieces, where = farsplit.cut(text)
+    if not exports:
+        sys.exit("mkfar: --auto needs an 'export label' for the main program to call")
+    for name in exports:
+        if name not in where:
+            sys.exit("mkfar: export: %s is not a label" % name)
+    head = [ln.text for ln in shared]
+    groups = farsplit.group(pieces, where, exports)
+
+    def source(ps, seg_of):
+        """the lines of a segment holding pieces ps"""
+        out = list(head)
+        for p in ps:
+            for ln in pieces[p]:
+                name = ln.call_to()
+                if name in where and seg_of(p) != seg_of(where[name]):
+                    out.append("%s farcall %s" % (ln.label, name))
+                elif name in where and ln.op == "jsr":
+                    out.append("%s lbsr %s" % (ln.label, name))
+                else:
+                    out.append(ln.text)
+        return out
+
+    owner = {p: g for g, ps in enumerate(groups) for p in ps}
+    sizes = []
+    for ps in groups:
+        probe = [FAR.sub(lambda m: m.group(1) + " swi3\n fcb 0\n fdb 0", x)
+                 for x in source(ps, owner.get)]
+        sizes.append(len(assemble(a, "\n".join(probe) + "\n", 0, tmp)[0]))
+        if sizes[-1] > a.seg_max:
+            names = [ln.label for p in ps for ln in pieces[p] if ln.label]
+            sys.exit("mkfar: %d bytes must share a segment, which holds %d: %s ... "
+                     "(they branch to or take addresses in each other)"
+                     % (sizes[-1], a.seg_max, ", ".join(names[:8])))
+    segs = farsplit.pack(groups, sizes, pieces, where, a.seg_max)
+    at = {p: n for n, ps in enumerate(segs) for p in ps}
+    crossing = set(exports)
+    for p, lines in enumerate(pieces):
+        for ln in lines:
+            name = ln.call_to()
+            if name in where and at[p] != at[where[name]]:
+                crossing.add(name)
+    for name in sorted(crossing):
+        farsplit.stack_check(pieces, where, name)
+    paths = []
+    for n, ps in enumerate(segs):
+        paths.append(os.path.join(tmp, "auto%d.asm" % n))
+        out = source(ps, at.get)
+        out += [" export %s" % e for e in exports if at[where[e]] == n]
+        with open(paths[-1], "w") as f:
+            f.write("\n".join(out) + "\n")
+    return paths
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--name", required=True)
@@ -49,8 +122,18 @@ def main():
     p.add_argument("--inc", required=True)
     p.add_argument("--lwasm", default=os.environ.get("LWASM", "lwasm"))
     p.add_argument("-I", dest="include", action="append", default=[])
+    p.add_argument("--auto", action="store_true")
+    p.add_argument("--seg-max", type=int, default=SEG_MAX, help="(tests: smaller segments)")
     p.add_argument("sources", nargs="+")
     a = p.parse_args()
+    with tempfile.TemporaryDirectory() as auto:
+        if a.auto:
+            a.include.append(os.path.dirname(os.path.abspath(a.sources[0])))
+            a.sources = split(a, auto)
+        link(a)
+
+
+def link(a):
     if len(a.sources) > SEGS:
         sys.exit("mkfar: more than %d segments" % SEGS)
 
@@ -99,9 +182,9 @@ def main():
         high = build(tmp, offs, 0x4000)
 
     for n, ((code, _), (moved, _)) in enumerate(zip(low, high)):
-        if len(code) > SEG_MAX:
+        if len(code) > a.seg_max:
             sys.exit("mkfar: %s is %d bytes: a segment holds %d"
-                     % (a.sources[n], len(code), SEG_MAX))
+                     % (a.sources[n], len(code), a.seg_max))
         if code != moved:
             at = next((i for i, (x, y) in enumerate(zip(code, moved)) if x != y), 0)
             sys.exit("mkfar: %s is not position independent (near offset $%04X)"
