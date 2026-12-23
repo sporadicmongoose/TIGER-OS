@@ -1,7 +1,7 @@
 # Linear memory, step 1 (2026-12-22)
 
 A program names a byte of a VM handle by one 24-bit position and gets an ordinary pointer to it. It is a file a program
-includes, `apps/linmem.asm` (about 590 bytes), on the VM Manager's calls (docs/virtual-memory.md). The Kernal is
+includes, `apps/linmem.asm` (about 670 bytes), on the VM Manager's calls (docs/virtual-memory.md). The Kernal is
 unchanged, and the same source runs on every machine.
 
 ## Calls
@@ -23,8 +23,13 @@ runs for bulk work: lm_ptr, work through D bytes from X, ask again.
 
 ## Cost
 
-With the page already mapped: lm_ld 62 cycles, lm_st 75, lm_ptr 103, lm_ldw 155, lm_stw 164 (the call to them not
-counted). VGetByte is about 150.
+With the page already mapped: lm_ld 62 cycles, lm_st 75, lm_ptr 103, lm_ldw 67, lm_stw 71 (the call to
+them not counted). A word in a page's last 256 bytes takes the long way. VGetByte is about 150.
+
+For a byte read in a loop, the macro `LM_HIT miss` does the check in line: 41 cycles against 71 for the call and
+lm_ld. It reads the byte at B:X into A and does not keep B or X. When the page isn't mapped it branches to `miss`
+with B:X as they were; there, call lm_ld and go back. Sequential work is still cheapest by runs (lm_ptr, then
+`lda ,x+`).
 
 A new page is a VMMap. **On a machine with room for one frame only, two cursors in two pages take turns:** each turn
 moves one 8K page out and another in (on a MOOH a fraction of a second; from a swap file longer). Keep far-apart data

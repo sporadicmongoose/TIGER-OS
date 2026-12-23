@@ -22,6 +22,8 @@
 ;           its other one, or another VM call.
 ; lm_ld:    U, B:X -> A = the byte        lm_st:  U, B:X, A = the byte
 ; lm_ldw:   U, B:X -> D = the word        lm_stw: U, B:X, Y = the word
+; LM_HIT m: (macro) lm_ld in line when the page is mapped; see below.
+; lm_ldw and lm_stw take a short way on a mapped page, 67 and 71 cycles.
 ; lm_read:  U, B:X = from, Y = to (memory), lm_n = how many (on the stack:
 ;           see below)                    lm_write: the other way
 ;           pshs the count (2 bytes), then lbsr; the caller drops it.
@@ -40,6 +42,24 @@ LC_BASE         equ     4               ; where it is
 LC_W            equ     6               ; written since mapped
 LC_OTH          equ     7
 LC_SIZE         equ     9
+
+; (2026-12-23) a byte of the page mapped, without the call: LM_HIT miss
+; reads the byte at B:X (cursor U) into A, 41 cycles. B and X are NOT kept.
+; If the page isn't mapped it branches to miss with B:X as they were; there,
+; lbsr lm_ld (it maps the page) and go back.
+LM_HIT          macro
+                cmpb    LC_PH,u
+                bne     \1
+                tfr     x,d
+                suba    LC_PM,u
+                cmpa    #$20
+                blo     *+6             ; (over the next two, 2 bytes each)
+                ldb     LC_PH,u
+                bra     \1
+                addd    LC_BASE,u
+                tfr     d,x
+                lda     ,x
+                endm
 
 lm_alloc        cmpd    #512
                 bhi     lma_bad
@@ -249,7 +269,21 @@ lms_e           puls    d
                 rts
 
 ; a word may straddle two pages: then a byte at a time
-lm_ldw          pshs    b,x             ; high 0, position 1
+lm_ldw          cmpb    LC_PH,u         ; (2026-12-23: the short way too, but
+                bne     lmlw_0          ;   not in a page's last 256 bytes,
+                pshs    b,x             ;   where a word may straddle)
+                tfr     x,d
+                suba    LC_PM,u
+                cmpa    #$1F
+                bhs     lmlw_far
+                addd    LC_BASE,u
+                tfr     d,x
+                ldd     ,x
+                andcc   #~CC_C
+                leas    1,s
+                puls    x,pc
+lmlw_far        puls    b,x
+lmlw_0          pshs    b,x             ; high 0, position 1
                 clra
                 lbsr    lm_ptr
                 bcs     lmlw_e
@@ -281,7 +315,22 @@ lmlw_e          leas    3,s             ; (X = the error)
                 orcc    #CC_C
                 rts
 
-lm_stw          pshs    b,x,y           ; high 0, position 1, word 3
+lm_stw          cmpb    LC_PH,u         ; (2026-12-23: the short way, as
+                bne     lmsw_0          ;   lm_ldw's)
+                pshs    b,x
+                tfr     x,d
+                suba    LC_PM,u
+                cmpa    #$1F
+                bhs     lmsw_far
+                addd    LC_BASE,u
+                tfr     d,x
+                lda     #1
+                sta     LC_W,u
+                sty     ,x
+                andcc   #~CC_C
+                puls    b,x,pc
+lmsw_far        puls    b,x
+lmsw_0          pshs    b,x,y           ; high 0, position 1, word 3
                 lda     #1
                 lbsr    lm_ptr
                 bcs     lmsw_e

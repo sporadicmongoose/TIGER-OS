@@ -21,7 +21,7 @@ from sim6809 import CPU                                      # noqa: E402
 ORG, DONE = 0x1000, 0xDEAD
 VMA, VMM, VMU = 0x9A3D, 0x9A43, 0x9A46
 NAMES = ["lm_alloc", "lm_open", "lm_ptr", "lm_ld", "lm_st", "lm_ldw",
-         "lm_stw", "lm_read", "lm_write", "lm_drop"]
+         "lm_stw", "lm_read", "lm_write", "lm_drop", "t_hit"]
 CUR1, CUR2, BUF = 0x0200, 0x0210, 0x3000
 PAGES = 5
 FAIL, COUNT, CYC = [], {}, {}
@@ -34,6 +34,10 @@ def build():
                  ("CC_C", 1), ("INSUFF_SPACE", 3), ("INV_RECORD", 8)):
         src.append(f"{n:15} equ     ${v:X}")
     src.append('                include "linmem.asm"')
+    src += ["t_hit           LM_HIT  t_miss          ; the inline read",
+            "                rts",
+            "t_miss          lbsr    lm_ld",
+            "                rts"]
     d = tempfile.mkdtemp()
     asm, out = os.path.join(d, "t.asm"), os.path.join(d, "t.bin")
     open(asm, "w").write("\n".join(src) + "\n")
@@ -153,7 +157,7 @@ def session(img, frames, seed, steps):
     model = bytearray(PAGES * 0x2000)
     for step in range(steps):
         u = rng.choice((CUR1, CUR2))
-        op = rng.choice(("ld", "st", "ldw", "stw", "ptr", "read", "write",
+        op = rng.choice(("hit", "ld", "st", "ldw", "stw", "ptr", "read", "write",
                          "drop"))
         n = {"ldw": 2, "stw": 2}.get(op, 1)
         if op in ("read", "write"):
@@ -161,7 +165,10 @@ def session(img, frames, seed, steps):
         p = pos(rng, max(n, 1))
         hi, lo = p >> 16, p & 0xFFFF
         tag = f"frames {frames} seed {seed} step {step} {op} {p:05X}"
-        if op == "ld":
+        if op == "hit":
+            c = m.run("t_hit", b=hi, x=lo, u=u)
+            ok = not c.cc & 1 and c.a == model[p]
+        elif op == "ld":
             c = m.run("lm_ld", b=hi, x=lo, u=u)
             ok = not c.cc & 1 and c.a == model[p] and c.x == lo and c.b == hi
         elif op == "st":
@@ -232,7 +239,7 @@ def main():
     check("more than 512K: refused", c.cc & 1 and c.x == 3)
     # a hit's cost
     m.run("lm_ld", b=0, x=5)
-    for name, kw in (("lm_ptr", {}), ("lm_ld", {}), ("lm_st", {"a": 1}),
+    for name, kw in (("lm_ptr", {}), ("lm_ld", {}), ("lm_st", {"a": 1}), ("t_hit", {}),
                      ("lm_ldw", {}), ("lm_stw", {})):
         cpu_cost = measure(m, name, b=0, x=5, **kw)
         CYC[name] = cpu_cost
