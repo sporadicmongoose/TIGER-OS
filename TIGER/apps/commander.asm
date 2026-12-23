@@ -20,6 +20,7 @@
                 include "geosvars.inc"
                 include "memmap.inc"
                 include "devtab.inc"    ; (0.740) sname.inc
+                include "iolib.inc"     ; (2026-12-23) IO_DEVINFO: volume names
 
 SCR_W           equ     256
 SCR_H           equ     192
@@ -89,12 +90,16 @@ cm_go           jsr     UseSystemFont
                 clra
                 jsr     DoMenu
 
-                ; Load initial directories: Left = A:, Right = B: (or A: if 1 drive)
-                clr     p_drive+0,pcr
-                lda     #1
-                cmpa    numDrives
+                ; (2026-12-23) the disk devices, as many as there are:
+                ; the left pane on the first, the right on the second (or
+                ; the first again if there is only one)
+                lbsr    dv_scan
+                lda     d_unit,pcr
+                sta     p_drive+0,pcr
+                ldb     d_cnt,pcr
+                cmpb    #2
                 blo     cs_rdrv
-                clra
+                lda     d_unit+1,pcr
 cs_rdrv         sta     p_drive+1,pcr
                 clr     p_dir+0,pcr
                 clr     p_dir+1,pcr
@@ -411,9 +416,11 @@ draw_frame      jsr     TempHideMouse
 ;----------------------------------------------------------------------
 ; Pane Drive / Directory Loading (A = pane 0 or 1)
 ;----------------------------------------------------------------------
-; Switch pane A to drive B (0..3)
-set_pane_drv    cmpb    numDrives
+; Switch pane A to the B-th disk device (0 ..; dv_scan's list)
+set_pane_drv    cmpb    d_cnt,pcr
                 bhs     spd_x
+                leax    d_unit,pcr
+                ldb     b,x
                 pshs    a
                 leax    p_drive,pcr
                 stb     a,x
@@ -457,26 +464,45 @@ load_pane       sta     tmp_pane,pcr
                 jsr     SetCurDir
                 lbcs    lp_err
 
-                ; Copy volume name from curDrive's DrACurDkNm..
-                leax    DrACurDkNm,pcr
-                ; DrACurDkNm is fixed RAM in memmap.inc
-                ldx     #DrACurDkNm
-                leay    p_drive,pcr
-                lda     tmp_pane,pcr
-                lda     a,y
-                ldb     #18
-                mul
-                leax    d,x
+                ; The volume's name: (2026-12-23) from its device
+                ; (IO_DEVINFO), not a four-drive table; without the device
+                ; table, from the Kernal's DrACurDkNm as before
                 leay    p_vol,pcr
                 lda     tmp_pane,pcr
                 ldb     #18
                 mul
                 leay    d,y
-                ldb     #18
+                leax    p_drive,pcr
+                lda     tmp_pane,pcr
+                ldb     a,x
+                lbsr    dv_idx
+                leax    d_dev,pcr
+                lda     b,x
+                cmpa    #$FF
+                beq     lp_leg
+                pshs    y
+                IO      IO_DEVINFO      ; Y = its volume name, 0-ended
+                tfr     y,x
+                puls    y
+                bcs     lp_none
+                ldb     #16
 lp_vcp          lda     ,x+
                 sta     ,y+
+                beq     lp_vdn
                 decb
                 bne     lp_vcp
+lp_none         clr     ,y
+                bra     lp_vdn
+lp_leg          lda     #18             ; (no device table: the unit's
+                mul                     ;   DrACurDkNm entry; B = the unit)
+                ldx     #DrACurDkNm
+                leax    d,x
+                ldb     #18
+lp_vlg          lda     ,x+
+                sta     ,y+
+                decb
+                bne     lp_vlg
+lp_vdn
 
                 ; Zero count, cur, top, tags
                 lda     tmp_pane,pcr
@@ -947,9 +973,9 @@ ck_ch           cmpa    #'K'
                 beq     ck_wide
                 cmpa    #'Q'
                 lbeq    act_quit
-                cmpa    #'1'
+                cmpa    #'1'            ; 1-8: the Nth disk device
                 blo     ck_x
-                cmpa    #'4'
+                cmpa    #'8'
                 bhi     ck_x
                 suba    #'1'
                 tfr     a,b
@@ -1092,12 +1118,13 @@ cc_p            sta     tmp_pane,pcr
 cc_act          lda     <mouseYPos
                 cmpa    #DIV1_Y
                 bhs     cc_list
-                ; Clicked pane header -> cycle drive A..D
+                ; Clicked pane header -> the next disk device
                 lda     tmp_pane,pcr
                 leax    p_drive,pcr
                 ldb     a,x
+                lbsr    dv_idx
                 incb
-                cmpb    numDrives
+                cmpb    d_cnt,pcr
                 blo     cc_sd
                 clrb
 cc_sd           lbra    set_pane_drv
@@ -1836,7 +1863,7 @@ bit_tab         fcb     $80,$40,$20,$10,$08,$04,$02,$01
 s_title         fcn     "Commander"
 s_empty         fcn     "(empty)"
 s_dirtag        fcc     "<DIR>"
-s_foot62        fcn     "Tab:Pane Spc:Tag C:Copy M:Move D:Del 1-4:Drv W:40/62 Q:Quit"
+s_foot62        fcn     "Tab:Pane Spc:Tag C:Copy M:Move D:Del 1-8:Drv W:40/62 Q:Quit"
 s_foot40        fcn     "Tab Spc=Tag C=Cp M=Mv D=Del Q=Quit"
 s_about1        fcn     "TigerOS Dual-Pane Commander"
 s_about2        fcn     "62/40-Col Multi-File Manager"
@@ -1859,6 +1886,69 @@ cmn_l           pshs    a,x
                 blo     cmn_l
                 rts
                 include "sname.inc"
+
+;----------------------------------------------------------------------
+; (2026-12-23) The disk devices, from the I/O manager's device table: no
+; four-drive limit and no drive letters (the design document, "Volumes and
+; devices by name"). d_unit: each one's unit (for SetDevice), d_dev: its
+; device number (for IO_DEVINFO; $FF: no table). Without the table: units
+; 0 .. numDrives-1, as before.
+;----------------------------------------------------------------------
+dv_scan         clr     d_cnt,pcr
+                ldb     devTab
+                beq     dvs_leg
+                tfr     b,a
+                clrb
+                tfr     d,y
+                leay    DTH_SIZE,y
+                clra                    ; A = the device number
+dvs_l           ldb     DE_KIND,y
+                cmpb    #DK_DISK
+                bne     dvs_n
+                ldb     d_cnt,pcr
+                cmpb    #D_MAX
+                bhs     dvs_n
+                leax    d_dev,pcr
+                sta     b,x
+                pshs    a
+                lda     DE_UNIT,y
+                leax    d_unit,pcr
+                sta     b,x
+                puls    a
+                inc     d_cnt,pcr
+dvs_n           leay    DEV_SIZE,y
+                inca
+                cmpa    #DEV_MAX
+                blo     dvs_l
+                tst     d_cnt,pcr
+                bne     dvs_x
+dvs_leg         clrb
+dvl_l           cmpb    numDrives
+                bhs     dvl_x
+                leax    d_unit,pcr
+                stb     b,x
+                leax    d_dev,pcr
+                lda     #$FF
+                sta     b,x
+                incb
+                cmpb    #D_MAX
+                blo     dvl_l
+dvl_x           stb     d_cnt,pcr
+dvs_x           rts
+
+; B = a unit -> B = its place in the list (0 if it isn't there)
+dv_idx          pshs    a,x
+                leax    d_unit,pcr
+                clra
+dvi_l           cmpa    d_cnt,pcr
+                bhs     dvi_0
+                cmpb    a,x
+                beq     dvi_f
+                inca
+                bra     dvi_l
+dvi_0           clra
+dvi_f           tfr     a,b
+                puls    a,x,pc
                 include "tiger4.inc"
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
@@ -1916,7 +2006,11 @@ p_cur           equ     p_cnt+2         ; 2 bytes
 p_top           equ     p_cur+2         ; 2 bytes
 p_vol           equ     p_top+2         ; 36 bytes (2 x 18)
 
-xf_name         equ     p_vol+36        ; 18 bytes
+D_MAX           equ     8               ; (DEV_MAX is 7)
+d_cnt           equ     p_vol+36        ; the disk devices: how many,
+d_unit          equ     d_cnt+1         ;   D_MAX units
+d_dev           equ     d_unit+D_MAX    ;   D_MAX device numbers
+xf_name         equ     d_dev+D_MAX     ; 18 bytes
 line_buf        equ     xf_name+18      ; 40 bytes
 
 l_names         equ     line_buf+40     ; 48 * 17 = 816
