@@ -25,6 +25,15 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.2 (23 December) [Kernal 0.2.30]
+
+#### Added
+- **TIGER knows a 6309 processor.** It's detected at start-up, and programs can test for it (`PC_CPU_6309` in `platCaps`).
+- **Linear memory, first step, for programs:** a program can name any byte of up to 512K of virtual memory by one position and get an ordinary pointer to it (`apps/linmem.asm`, described in `docs/linear-memory.md`). It runs on every machine, using the virtual memory TIGER already has.
+
+#### Changed
+- **The main loop is quicker when nothing is waiting on a timer.** It used to check every timer slot each time round, which took about a quarter of an idle machine's time.
+
 ### 0.8.1 (22 December)
 
 #### Changed
