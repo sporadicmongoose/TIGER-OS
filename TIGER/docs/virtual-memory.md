@@ -183,6 +183,13 @@ of a VLIR file. The program loads them with VMLoadVLIR (r0 = the name, r1 = 0), 
 with `swi3 / fcb segment / fdb offset`; it restores vmCode and calls VMFree when done. Each segment is position
 independent and at most 8K.
 
+**Building the segments (2026-12-23):** `tools/mkfar.py` takes one source per segment and writes the VLIR file. In a
+source, `farcall label` calls a routine in any segment, and `export label` puts `label_SEG` and `label_OFF` in an
+include file for the main program's own SWI3 calls. It stops the build on a label that is missing or in two segments,
+a segment over 8K, or code that is not position independent. Data is not linked: each segment reaches only its own
+with PC-relative addresses. tools/mkbigcode.py builds Big Code with it, byte for byte as before. Choosing which
+routine goes in which segment is still done by hand.
+
 Run in XRoar (`make build/coco2/bigcode.dsk`): all ten segments ran and their sum was right, on a stock 64K Color
 Computer 2 with an 80K swap file and on one with a MOOH. From the double-click to the result, floppy loading
 included: about 140 s on the 64K machine, about 40 s with the MOOH (to the nearest 4 s).
@@ -244,7 +251,7 @@ cartridge's while the MMU is on; the VDG shows only the CoCo's RAM.
 - **Cost of fix (1):** every page that leaves its frame is written again, even unchanged (the swap file run of VM
   Test now takes ~650 s simulated instead of ~300). The cure is a slot table of its own (128 bytes) so an unchanged
   page can be dropped; wanted when there is room.
-- **Later:** the linker that splits a program into segments and writes the SWI3s; the far-call state saved with a
+- **Later:** splitting a program into segments by itself (tools/mkfar.py writes the SWI3s); the far-call state saved with a
   desk accessory; MOOH direct mapping (no copy) for windows.
 
 ## 13. The CoCo 3's own RAM in Level I (built 2026-11-03)

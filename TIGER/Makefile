@@ -217,8 +217,8 @@ $(BUILD)/lmtest.mod: apps/linmem.asm
 # (2026-12-22) a program bigger than the CPU's map: ten code segments, 80,000
 # bytes, run by far calls (apps/bigcode.asm); its own disk (64K with its swap
 # file, or a MOOH); not in make tests
-$(BUILD)/bigcode.bin $(BUILD)/bigcode.inc: tools/mkbigcode.py tools/geosfonts.py
-	$(PYTHON) tools/mkbigcode.py $(BUILD)/bigcode.bin $(BUILD)/bigcode.inc
+$(BUILD)/bigcode.bin $(BUILD)/bigcode.inc: tools/mkbigcode.py tools/mkfar.py tools/geosfonts.py
+	LWASM=$(LWASM) $(PYTHON) tools/mkbigcode.py $(BUILD)/bigcode.bin $(BUILD)/bigcode.inc
 $(BUILD)/bigcode.mod: $(BUILD)/bigcode.inc
 # (the applications and panels it can do without: room for an 80K swap file)
 BIGSLIM = $(subst --util "Print Library=$(BUILD)/printer.mod",,$(subst --panel "Clock Info=$(BUILD)/clockinfo.mod",,$(subst --util "GIME Video=$(BUILD)/video3.mod",,$(subst --panel "Disk Utilities=$(BUILD)/diskutil.mod",,$(subst --panel "TIGER Info=$(BUILD)/tigerinfo.mod",,$(subst --util "Partitions=$(BUILD)/parted.mod",,$(subst --da "Task Manager=$(BUILD)/taskmgr.mod",,$(subst --panel "Rename Disk=$(BUILD)/rename.mod",,$(subst --util "File Copy=$(BUILD)/filecopy.mod",,$(subst --panel "Verify Disk=$(BUILD)/verify.mod",,$(subst --util "Disk Copy=$(BUILD)/diskcopy.mod",,$(subst --da "System Info=$(BUILD)/sysinfo.mod",,$(subst --da Fonts=$(BUILD)/fonts.mod,,$(subst --da Tora=$(BUILD)/tora.da,,$(subst --da Notepad=$(BUILD)/notepad.mod,,$(subst --da Calculator=$(BUILD)/calc.mod,,$(DSKSLIM)))))))))))))))))
