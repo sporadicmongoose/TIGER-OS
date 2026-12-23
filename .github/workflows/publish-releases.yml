@@ -1,10 +1,11 @@
 name: Publish releases
 
-# Publishes each releases/0.NNN/ folder to the Releases page as a pre-release.
+# Publishes each release folder to the Releases page as a pre-release:
+# releases/0.NNN/ (up to 0.800) and releases/X.Y/X.Y.Z/ (from 0.8.2).
 on:
   push:
     branches: [main]
-    paths: ['releases/**']
+    paths: ['releases/**', '.github/workflows/publish-releases.yml']
   workflow_dispatch:
 
 permissions:
@@ -28,10 +29,15 @@ jobs:
         run: |
           set -euo pipefail
           warn='**Research OS: experimental, not meant for production use.** Keep backups of any disk you try it on.'
-          for d in $(ls -d releases/0.* | sort -V); do
-            v=${d#releases/}; n=${v#0.}
+          shopt -s nullglob
+          for d in $(printf '%s\n' releases/*.[0-9][0-9][0-9] releases/*/*.*.* | sort -V); do
+            v=${d##*/}
+            # the three-part numbers are all published; of the old ones,
             # 0.720 to 0.740 share one release, made already
-            [ "$n" -ge 742 ] || continue
+            case $v in
+              *.*.*) ;;
+              *) [ "${v#0.}" -ge 742 ] || continue ;;
+            esac
             zips=("$d"/*.zip)
             [ -e "${zips[0]}" ] || continue
             {
