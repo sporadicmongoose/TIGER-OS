@@ -41,6 +41,13 @@ TICK = ["......#",
         ".###...",
         "..#...."]
 
+# The mark of a chosen "one of these" item in a menu (radio)
+RADIO = [".###.",
+         "#####",
+         "#####",
+         "#####",
+         ".###."]
+
 # The plus on an unchosen icon's marker
 PLUS = ["..#..",
         "..#..",
@@ -76,6 +83,7 @@ TRAY = {
     "note":  ["#.#.#..", "######.", "#....#.", "#.##.#.", "#....#.", "#.##.#.", "######."],
     "sound": ["...#...", "..##.#.", "####..#", "####..#", "####..#", "..##.#.", "...#..."],
     "print": [".####..", ".#..#..", "#######", "#.....#", "#######", ".#..#..", ".####.."],
+    "clock": ["..###..", ".#.#.#.", "#..#..#", "#..##.#", "#.....#", ".#...#.", "..###.."],
     "disk":  ["#######", "#.###.#", "#######", "#.....#", "#.###.#", "#.....#", "#######"],
 }
 
@@ -85,6 +93,7 @@ ASSETS = {
     "arrow":      (ARROW, "menu line that opens another column"),
     "tick":       (TICK, "chosen icon's marker"),
     "plus":       (PLUS, "unchosen icon's marker"),
+    "radio":      (RADIO, "menu item chosen of several"),
     "btn_min":    (BTN_MIN, "window button: minimize"),
     "btn_max":    (BTN_MAX, "window button: maximize"),
     "btn_rest":   (BTN_RESTORE, "window button: restore"),

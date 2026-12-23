@@ -49,27 +49,32 @@ def mini(c, x, y, title, sel=False):
     c.text(x + 12 - tw // 2, y + 26, title, v=0 if sel else 1, f=F4)
 
 
-# 1: dragging a window by its title bar
-c = C(W, H); desk(c)
-window(c, 10, 24, 170, 120, "Notepad")
-dotted(c, 62, 60, 222, 156)
-pointer(c, 120, 64)
-c.save(os.path.join(OUT, "win-drag.png"), scale=2)
+def main():
+    # 1: dragging a window by its title bar
+    c = C(W, H); desk(c)
+    window(c, 10, 24, 170, 120, "Notepad")
+    dotted(c, 62, 60, 222, 156)
+    pointer(c, 120, 64)
+    c.save(os.path.join(OUT, "win-drag.png"), scale=2)
 
-# 2: minimized windows on the desk (left column, from the bottom up)
-c = C(W, H); desk(c)
-window(c, 40, 22, 214, 150, "TigerWRITE")
-mini(c, 4, 160, "Notepad"); mini(c, 4, 128, "Calc")
-c.save(os.path.join(OUT, "win-minimized.png"), scale=2)
+    # 2: minimized windows on the desk (left column, from the bottom up)
+    c = C(W, H); desk(c)
+    window(c, 40, 22, 214, 150, "TigerWRITE")
+    mini(c, 4, 160, "Notepad"); mini(c, 4, 128, "Calc")
+    c.save(os.path.join(OUT, "win-minimized.png"), scale=2)
 
-# 3: the optional task bar (a theme's choice): 12 rows at the bottom
-c = C(W, H); desk(c)
-window(c, 20, 22, 236, 166, "TigerWRITE")
-c.fill(0, 179, W - 1, H - 1, 0); c.h(0, W - 1, 179)
-x = 3
-for t, on in (("TigerWRITE", True), ("Notepad", False), ("Calc", False)):
-    w = c.tw(t) + 10
-    c.rr(x, 181, x + w, 190, 3, fill=1 if on else 0, line=1)
-    c.text(x + 5, 188, t, v=0 if on else 1)
-    x += w + 3
-c.save(os.path.join(OUT, "win-taskbar.png"), scale=2)
+    # 3: the optional task bar (a theme's choice): 12 rows at the bottom
+    c = C(W, H); desk(c)
+    window(c, 20, 22, 236, 166, "TigerWRITE")
+    c.fill(0, 179, W - 1, H - 1, 0); c.h(0, W - 1, 179)
+    x = 3
+    for t, on in (("TigerWRITE", True), ("Notepad", False), ("Calc", False)):
+        w = c.tw(t) + 10
+        c.rr(x, 181, x + w, 190, 3, fill=1 if on else 0, line=1)
+        c.text(x + 5, 188, t, v=0 if on else 1)
+        x += w + 3
+    c.save(os.path.join(OUT, "win-taskbar.png"), scale=2)
+
+
+if __name__ == "__main__":
+    main()

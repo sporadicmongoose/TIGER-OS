@@ -19,7 +19,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import look_coco3 as L                                    # noqa: E402
 from look_coco3 import Cv, Mode, F4, stripes, pill, pointer, drive_shelf   # noqa: E402
-from gui_assets import EMBLEM, ARROW, TRAY, BTN_MIN, BTN_MAX, BTN_CLOSE    # noqa: E402
+from gui_assets import EMBLEM, ARROW, TRAY, TICK, RADIO, BTN_MIN, BTN_MAX, BTN_CLOSE    # noqa: E402
+from look_coco3 import button                             # noqa: E402
 
 BAR = 12                       # the task bar's rows, its line included
 
@@ -295,6 +296,106 @@ def screen_calendar(M):
     return c
 
 
+def bar_menu(c, M, x0, y1, w, items, hi=-1):
+    """the bar's own menu: (text, mark, line after); mark 'tick' or 'radio'"""
+    h = len(items) * 11 + 4
+    y0 = y1 - h
+    ins = c.rr(x0, y0, x0 + w, y1, 3, fill="W", line="K")
+    c.shadow(ins, x0, y0, x0 + w, y1, 2)
+    for k, (t, mark, line) in enumerate(items):
+        ty = y0 + 10 + 11 * k
+        if k == hi:
+            c.rr(x0 + M.X(2), ty - 8, x0 + w - M.X(2), ty + 2, 1, fill=M.acc, line=M.acc)
+        if mark == "tick":
+            c.art(x0 + M.X(3), ty - 6, TICK, "K")
+        elif mark == "radio":
+            c.art(x0 + M.X(4), ty - 5, RADIO, "K")
+        c.text(x0 + M.X(13), ty, t, "K")
+        if line:
+            c.hl(x0 + M.X(4), x0 + w - M.X(4), ty + 4, "L")
+    return y0
+
+
+def screen_barmenu(M):
+    """auto-hide on and the bar risen; its own menu open, Lock under the pointer"""
+    c = new(M)
+    y0 = M.H - BAR
+    yc, _ = window(c, M, 0, 0, M.W - 1, M.H - 2, "TigerWRITE - Letter",
+                   ["file", "edit", "view", "insert", "format", "help"], True)
+    text = (["Dear Ann,", "", "The task bar hides itself now: push", "the pointer against the bottom",
+             "edge and it comes back."] if M.xs == 1 else
+            ["Dear Ann,", "", "The task bar hides itself now: push the pointer",
+             "against the bottom edge and it comes back."])
+    for k, t in enumerate(text):
+        c.text(M.X(10), yc + 14 + k * 11, t, "K")
+    clock = "12:02 PM" if M.xs == 1 else "Wed 23 Dec  12:02 PM"
+    taskbar(c, M, [("TigerWRITE", 1, True), ("Notepad", 1, False)], clock=clock)
+    w = M.X(110)
+    x0 = M.W - w - M.X(60)
+    bar_menu(c, M, x0, y0 - 2, w, [("Auto-hide", "tick", False), ("Lock", None, True),
+                                   ("Windows go behind", "radio", False), ("Windows can cover", None, True),
+                                   ("Task bar settings...", None, False), ("Task Manager", None, False)], hi=1)
+    pointer(c, M, x0 + w - M.X(20), y0 - 2 - 6 * 11 - 4 + 10 + 11 - 3)
+    return c
+
+
+def radio_btn(c, M, x, y, t, on):
+    c.rr(x, y - 7, x + M.X(8), y + 1, 3, fill="W", line="K")
+    if on:
+        c.art(x + M.X(2), y - 5, RADIO, M.acc if M.n == 16 else "K")
+    c.text(x + M.X(12), y, t, "K")
+
+
+def check_btn(c, M, x, y, t, on):
+    c.rr(x, y - 7, x + M.X(8), y + 1, 1, fill=M.acc if on else "W", line="K")
+    if on:
+        c.art(x + M.X(1), y - 6, TICK, "K")
+    c.text(x + M.X(12), y, t, "K")
+
+
+def screen_settings(M):
+    """Settings > Task bar: visibility, Lock, windows behind or covering, the tray"""
+    X = M.X
+    c = new(M)
+    y0 = M.H - BAR
+    x0, x1, y1 = X(2), M.W - X(3), y0 - 3
+    yc, ins = window(c, M, x0, 2, x1, y1, "Settings", ["file", "view", "help"], True, scroll=False)
+    lx1 = x0 + X(62)
+    c.fill(x0 + M.xs, yc, lx1, y1 - 1, lambda x, y: "L" if ins(x, y) else None)
+    c.vl(lx1, yc, y1 - 1, "K")
+    yy = yc + 3
+    for t in ("Drives", "Memory", "Clock", "Display", "Keyboard", "Mouse", "Sound", "Speech",
+              "Printer", "Task bar", "Network"):
+        if t == "Task bar":
+            c.rr(x0 + X(2), yy - 1, lx1 - X(2), yy + 9, 1, fill=M.acc, line=M.acc)
+        c.text(x0 + X(6), yy + 7, t, "K")
+        yy += 13
+    px = lx1 + X(7)
+    c.text(px, yc + 12, "The bar", "K", bold=True)
+    radio_btn(c, M, px + X(2), yc + 25, "Always shown", False)
+    radio_btn(c, M, px + X(2), yc + 37, "Hides by itself", True)
+    check_btn(c, M, px + X(14), yc + 49, "Locked: stays up", False)
+    c.text(px, yc + 66, "Windows", "K", bold=True)
+    radio_btn(c, M, px + X(2), yc + 79, "Go behind the bar", True)
+    radio_btn(c, M, px + X(2), yc + 91, "Can cover the bar", False)
+    c.text(px, yc + 108, "In the tray", "K", bold=True)
+    tray = [("Calculator", True, "calc"), ("Notepad", True, "note"), ("Clock", True, "clock"),
+            ("Sound", True, "sound"), ("Printer", True, "print"), ("Disk light", False, "disk")]
+    for k, (t, on, ic) in enumerate(tray):
+        tx = px + X(2) + (k // 3) * X(96)
+        ty = yc + 121 + (k % 3) * 12
+        check_btn(c, M, tx, ty, "", on)
+        if ic:
+            c.art(tx + X(12), ty - 7, TRAY[ic], "K")
+        c.text(tx + X(22), ty, t, "K")
+    button(c, M, px, y1 - 16, X(46), "Defaults")
+    button(c, M, x1 - X(108), y1 - 16, X(48), "Cancel")
+    button(c, M, x1 - X(56), y1 - 16, X(50), "OK", default=True)
+    clock = "12:02 PM" if M.xs == 1 else "Wed 23 Dec  12:02 PM"
+    taskbar(c, M, [("Settings", 1, True), ("TigerWRITE", 1, False)], clock=clock)
+    return c
+
+
 def main():
     out = sys.argv[1] if len(sys.argv) > 1 else os.path.join(HERE, "..", "docs", "look")
     os.makedirs(out, exist_ok=True)
@@ -302,7 +403,8 @@ def main():
     for w, n, sx, sy in ((320, 16, 3, 3), (640, 4, 2, 4)):
         M = Mode(w, n)
         tag = "%dx225" % w
-        for name, f in (("windows", screen_windows), ("start", screen_start), ("calendar", screen_calendar)):
+        for name, f in (("windows", screen_windows), ("start", screen_start), ("calendar", screen_calendar),
+                        ("barmenu", screen_barmenu), ("settings", screen_settings)):
             used = f(M).save("coco3-%s-taskbar-%s.png" % (tag, name), sx, sy, n)
             print(tag, name, "".join(used))
 

@@ -87,34 +87,39 @@ def desk(c, w, h):
     c.fill(0, 0, w - 1, h - 1, DESK)
 
 
-# 256 x 192: grouped Notepad windows, its list open
-c = C(W, H); desk(c, W, H)
-WM.window(c, 8, 6, 200, 120, "Notepad - Grocery")
-WM.window(c, 40, 30, 246, 160, "Notepad - Letter")
-y0 = taskbar(c, W, H, [("TigerWRITE", 1, False), ("Notepad", 2, True)])
-popup(c, 82, y0 - 1, 78, ["Letter", "Grocery"])
-c.save(os.path.join(OUT, "taskbar-256-group.png"), scale=2)
+def main():
+    # 256 x 192: grouped Notepad windows, its list open
+    c = C(W, H); desk(c, W, H)
+    WM.window(c, 8, 6, 200, 120, "Notepad - Grocery")
+    WM.window(c, 40, 30, 246, 160, "Notepad - Letter")
+    y0 = taskbar(c, W, H, [("TigerWRITE", 1, False), ("Notepad", 2, True)])
+    popup(c, 82, y0 - 1, 78, ["Letter", "Grocery"])
+    c.save(os.path.join(OUT, "taskbar-256-group.png"), scale=2)
 
-# 256 x 192: the clock's calendar
-c = C(W, H); desk(c, W, H)
-WM.window(c, 8, 6, 200, 140, "TigerWRITE")
-y0 = taskbar(c, W, H, [("TigerWRITE", 1, True), ("Notepad", 2, False)])
-calendar(c, W - 3, y0 - 2)
-c.save(os.path.join(OUT, "taskbar-256-calendar.png"), scale=2)
+    # 256 x 192: the clock's calendar
+    c = C(W, H); desk(c, W, H)
+    WM.window(c, 8, 6, 200, 140, "TigerWRITE")
+    y0 = taskbar(c, W, H, [("TigerWRITE", 1, True), ("Notepad", 2, False)])
+    calendar(c, W - 3, y0 - 2)
+    c.save(os.path.join(OUT, "taskbar-256-calendar.png"), scale=2)
 
-# 256 x 192: the start menu, with the accessories that can sit in the tray
-c = C(W, H); desk(c, W, H)
-y0 = taskbar(c, W, H, [("TigerWRITE", 1, False)], start=True)
-popup(c, 2, y0 - 1, 96, ["Programs  \x10", "Accessories \x10", "Documents", "Settings...",
-                         "Find...", "Task Manager", "Sign out"], hi=1)
-popup(c, 100, y0 - 12, 100, ["Calculator", "Notepad", "Clock", "Sound", "Printer queue"], hi=-1)
-c.save(os.path.join(OUT, "taskbar-256-start.png"), scale=2)
+    # 256 x 192: the start menu, with the accessories that can sit in the tray
+    c = C(W, H); desk(c, W, H)
+    y0 = taskbar(c, W, H, [("TigerWRITE", 1, False)], start=True)
+    popup(c, 2, y0 - 1, 96, ["Programs  \x10", "Accessories \x10", "Documents", "Settings...",
+                             "Find...", "Task Manager", "Sign out"], hi=1)
+    popup(c, 100, y0 - 12, 100, ["Calculator", "Notepad", "Clock", "Sound", "Printer queue"], hi=-1)
+    c.save(os.path.join(OUT, "taskbar-256-start.png"), scale=2)
 
-# 640 x 225, the Color Computer 3
-W3, H3 = 640, 225
-c = C(W3, H3); desk(c, W3, H3)
-WM.window(c, 10, 6, 330, 190, "TigerWRITE")
-WM.window(c, 300, 20, 620, 150, "Notepad - Letter")
-y0 = taskbar(c, W3, H3, [("TigerWRITE", 1, False), ("Notepad", 2, True), ("Calculator", 1, False),
-                         ("Music", 1, False)], scale=2, clock="Tue Dec 22  12:02 PM")
-c.save(os.path.join(OUT, "taskbar-640.png"), scale=1)
+    # 640 x 225, the Color Computer 3
+    W3, H3 = 640, 225
+    c = C(W3, H3); desk(c, W3, H3)
+    WM.window(c, 10, 6, 330, 190, "TigerWRITE")
+    WM.window(c, 300, 20, 620, 150, "Notepad - Letter")
+    y0 = taskbar(c, W3, H3, [("TigerWRITE", 1, False), ("Notepad", 2, True), ("Calculator", 1, False),
+                             ("Music", 1, False)], scale=2, clock="Tue Dec 22  12:02 PM")
+    c.save(os.path.join(OUT, "taskbar-640.png"), scale=1)
+
+
+if __name__ == "__main__":
+    main()

@@ -32,25 +32,30 @@ def win_with_menus(c, x0, y0, x1, y1, title, menus):
         x += c.tw(m) + 7
 
 
-c = C(W, H)
-c.fill(0, 0, W - 1, H - 1, DESK)
-win_with_menus(c, 0, 0, 255, 179, "TigerWRITE",
-               ["file", "edit", "view", "insert", "format", "utilities", "help"])
-for k, t in enumerate(["Dear Ann,", "", "The fair opens on Saturday, and the", "tickets are at the door."]):
-    c.text(6, 40 + k * 12, t)
-taskbar(c, [("TigerWRITE", True), ("Notepad", False), ("Calc", False)])
-c.save(os.path.join(OUT, "taskbar-full.png"), scale=2)
+def main():
+    c = C(W, H)
+    c.fill(0, 0, W - 1, H - 1, DESK)
+    win_with_menus(c, 0, 0, 255, 179, "TigerWRITE",
+                   ["file", "edit", "view", "insert", "format", "utilities", "help"])
+    for k, t in enumerate(["Dear Ann,", "", "The fair opens on Saturday, and the", "tickets are at the door."]):
+        c.text(6, 40 + k * 12, t)
+    taskbar(c, [("TigerWRITE", True), ("Notepad", False), ("Calc", False)])
+    c.save(os.path.join(OUT, "taskbar-full.png"), scale=2)
 
-c = C(W, H)
-c.fill(0, 0, W - 1, H - 1, DESK)
-win_with_menus(c, 30, 14, 230, 150, "Notepad", ["file", "edit", "help"])
-items = ["Programs", "Documents", "Settings...", "Find...", "Task Manager", "-", "Sign out"]
-y = 179 - (len(items) * 12 - 7) - 4
-ins = c.rr(2, y, 92, 179, 2, fill=0, line=1)
-yy = y + 3
-for t in items:
-    if t == "-":
-        c.h(3, 91, yy + 2); yy += 5; continue
-    c.text(8, yy + 9, t); yy += 12
-taskbar(c, [("Notepad", True), ("Calc", False)], start_open=True)
-c.save(os.path.join(OUT, "taskbar-start.png"), scale=2)
+    c = C(W, H)
+    c.fill(0, 0, W - 1, H - 1, DESK)
+    win_with_menus(c, 30, 14, 230, 150, "Notepad", ["file", "edit", "help"])
+    items = ["Programs", "Documents", "Settings...", "Find...", "Task Manager", "-", "Sign out"]
+    y = 179 - (len(items) * 12 - 7) - 4
+    ins = c.rr(2, y, 92, 179, 2, fill=0, line=1)
+    yy = y + 3
+    for t in items:
+        if t == "-":
+            c.h(3, 91, yy + 2); yy += 5; continue
+        c.text(8, yy + 9, t); yy += 12
+    taskbar(c, [("Notepad", True), ("Calc", False)], start_open=True)
+    c.save(os.path.join(OUT, "taskbar-start.png"), scale=2)
+
+
+if __name__ == "__main__":
+    main()
