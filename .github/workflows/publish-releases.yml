@@ -40,21 +40,25 @@ jobs:
             esac
             zips=("$d"/*.zip)
             [ -e "${zips[0]}" ] || continue
+            sha=$(git log --diff-filter=A --format=%H -- "$d" | tail -1)
+            # a release can't be tagged at a commit whose workflow files differ
+            # from today's (403): then the tag goes on the newest commit
+            at=$sha; git diff --quiet "$sha" HEAD -- .github/workflows || at=$(git rev-parse HEAD)
             {
               echo "$warn"; echo
               if [ -f "$d/WHATSNEW.md" ]; then
                 sed -e '/^# /d' "$d/WHATSNEW.md"; echo
               fi
               echo "Each zip has a README.TXT saying which file is which."
+              case $v in *.*.*) echo; echo "Source for this version: commit $sha." ;; esac
             } > notes.md
             if have=$(gh release view "v$v" --json assets --jq '.assets | length' 2>/dev/null); then
               [ "$have" -ge "${#zips[@]}" ] || gh release upload "v$v" "${zips[@]}" --clobber
               if [ -f "$d/WHATSNEW.md" ]; then gh release edit "v$v" --notes-file notes.md; fi
               continue
             fi
-            sha=$(git log --diff-filter=A --format=%H -- "$d" | tail -1)
             kernal=$(git log -1 --format=%s "$sha" | grep -o 'Kernal [0-9.]*[0-9]' || true)
-            gh release create "v$v" "${zips[@]}" --target "$sha" --prerelease \
+            gh release create "v$v" "${zips[@]}" --target "$at" --prerelease \
               --title "TIGER $v${kernal:+ ($kernal)} (research OS)" --notes-file notes.md
             echo "published v$v"
           done
