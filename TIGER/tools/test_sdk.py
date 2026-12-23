@@ -79,7 +79,7 @@ def main():
         inc = os.listdir(os.path.join(kit, "include"))
         check("tigerpub.inc" in inc and not {"memmap.inc", "hw.inc"} & set(inc), "private headers in the kit")
         check(os.path.exists(os.path.join(tmp, "README.TXT")), "no README.TXT at the top")
-        extra = ("devtab", "fontlib", "soundlib", "sprites")
+        extra = ("devtab", "drvif", "fontlib", "mathlib", "soundlib", "sprites")
         open(t, "w").write('                include "tiger.inc"\n' + "".join(
             '                include "%s.inc"\n' % h for h in extra) + "                rts\n")
         run(os.environ.get("LWASM", "lwasm"), "--6809", "--raw", "-I", os.path.join(kit, "include"),
@@ -115,6 +115,35 @@ def main():
             for a, b in ((28, 33), (256 + 2, 256 + 68), (256 + 0xA0, 512)):
                 ref[a:b] = g[a:b] = bytes(b - a)
             check(g == ref, ex + ": not as mkdsk.py's")
+
+        # the driver template: both examples pass their test, go where TIGER
+        # looks for them, and a broken driver is caught
+        for ex, name in (("virtualhd", "Virtual HD"), ("ide", "IDE")):
+            d = os.path.join(kit, "examples", ex)
+            check("All passed" in run("make", "test", cwd=d), ex + ": drvtest")
+            mod = open(os.path.join(d, ex + ".mod"), "rb").read()
+            for img, folder in (("tigerhdlaunch360.dsk", "System"), ("tigeros.dsk", "System/Drivers")):
+                if not os.path.exists(os.path.join(BUILD, img)):
+                    continue
+                run("make", "disk", "DISK=" + os.path.join(BUILD, img), cwd=d)
+                out = os.path.join(d, ex + ".dsk")
+                sound(out)
+                disk = rbf.Disk(out)
+                got, _ = disk.read(disk.lookup(folder + "/" + name))
+                check(got[512:] == mod and got[5 + 22] == 4, "%s: not in %s" % (ex, folder))
+        glue = os.path.join(kit, "include", "diskdrv.inc")
+        good = open(glue).read()
+        for what, old, new in (
+                ("an address of its own", "leax    trk,pcr", "ldx     #trk"),
+                ("no DA_WDK", "jsr     [a_wdk,pcr]", "nop"),
+                ("interrupts left on", "rw_2            orcc    #$50", "rw_2            nop"),
+                ("the partition ignored", "lda     ,u\n", "clra\n"),
+                ("no look at the table", "cmpd    #DA_MAGIC2\n                bne     di_x", "nop"),
+                ("the stack out", "leas    2,s", "leas    1,s")):
+            check(old in good, "diskdrv.inc has changed: " + what)
+            open(glue, "w").write(good.replace(old, new))
+            run("make", "-B", "test", cwd=os.path.join(kit, "examples", "virtualhd"), fails=True)
+        open(glue, "w").write(good)
 
         # files put, replaced (bigger, smaller) and a folder that grows
         img = mkrbf.RBFImage(40, 18, "T", 1, sides=2)

@@ -1,6 +1,6 @@
 # The TIGER SDK
 
-Everything you need to write programs for TIGER on a PC: the headers, a module builder, a tool that puts your program on a TIGER disk, and three examples to start from.
+Everything you need to write programs for TIGER on a PC: the headers, a module builder, a tool that puts your program on a TIGER disk, three example programs and two example disk drivers to start from.
 
 You do not need TIGER's source. Your program can have any licence you like, closed source included.
 
@@ -33,6 +33,8 @@ For another emulator, set `XROAR` to the program, or `RUN` to the whole command:
 | `hello` | The smallest program: a dialog box |
 | `counter` | A full application: menu bar, keyboard, pointer, redrawing, MainLoop |
 | `today` | A desk accessory: opens over any program and ends with `RstrAppl` |
+| `virtualhd` | A disk driver for the simplest hardware there is |
+| `ide` | A disk driver for real hardware: finding it, waiting, trying again |
 
 They are CC0: copy from them freely.
 
@@ -75,10 +77,41 @@ On a stock 64K machine a program and its data share a pool of about 21K with the
 | `fontlib.inc` | Fonts by size and name |
 | `sprites.inc` | Sprites |
 | `devtab.inc` | A device's descriptor (with `IO_DEVFIND`) |
+| `mathlib.inc` | The Math Library: real numbers, sines, logs, numbers to text |
+| `diskdrv.inc` | A disk driver: everything but your hardware |
 
 `tigerpub.inc`, which comes with `tiger.inc`, names the system memory a program may read: the screen's size, what the machine can do, the document to open. Anything not in it may move in the next version.
 
 The comments at the top of each header are its reference.
+
+## Writing a disk driver
+
+TIGER does the files, folders, partitions and caching. A driver only moves one 256-byte sector at a time, and `diskdrv.inc` has everything that is the same in every driver. **You write three routines:**
+
+| Routine | Does |
+|---|---|
+| `dev_find` | Finds the hardware at start-up, and makes it ready |
+| `dev_read` | Reads one sector into a buffer |
+| `dev_write` | Writes one sector from a buffer |
+
+What each is given and must answer is at the top of `include/diskdrv.inc`.
+
+1. **Copy an example.** `examples/virtualhd` if your hardware is quick, `examples/ide` if it makes you wait or sits in a Multi-Pak.
+2. **Write `device.py`:** a small model of your hardware, what its registers answer. The examples have one each.
+3. **`make test`** runs the driver on the PC against that model, called as TIGER calls it. It tries high sector numbers, missing hardware, hardware that never answers, and a driver that was moved, and it stops a driver that touches memory that isn't its own.
+4. **`make disk DISK=...`** puts it on a copy of a launch disk or a hard drive image. **Try it on images and disks you can afford to lose.**
+
+**The rules:**
+
+- **768 bytes at most.**
+- **It runs anywhere, and TIGER may move it once** after `dev_find`. Never keep the address of anything inside the driver.
+- **Never wait for ever.** Count, then answer `DEV_NOT_FOUND`.
+- **Put the hardware back.** If you choose a Multi-Pak slot, choose the old one again before you return: the floppy controller shares the addresses.
+- **Only the addresses TIGER hands you.** `diskdrv.inc` gets them at start-up, so your driver works on with later versions. On an older TIGER, which has no such table, it answers `DEV_NOT_FOUND` and touches nothing.
+
+**The name matters.** TIGER picks a driver by its file name, and it only knows these so far: `DriveWire`, `Becker`, `IDE`, `SDC`, `MOOH SD`, `Virtual HD`, `PSG RAM`. For now your driver has to take the place of one you don't use: set `NAME` to it, and choose that kind in Settings > Drives. Don't rely on the launch disks' automatic search: it looks for TIGER's own hardware, not yours.
+
+Printers, sound, video and keyboards can't be added this way yet.
 
 ## The disk tool
 

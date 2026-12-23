@@ -530,7 +530,7 @@ dra_l           ldb     dr_d,pcr
                 lbpl    dra_b
                 ldb     dr_d,pcr
                 stb     swOnly
-                bra     dra_b
+                lbra    dra_b
 dra_k           lsra                    ; the kind (1-3): its descriptor
                 lsra
                 lsra
@@ -551,7 +551,8 @@ dra_k           lsra                    ; the kind (1-3): its descriptor
                 bcs     dra_b
                 ldx     dr_dp,pcr       ; started
                 ldx     MD_VEC,x
-                jsr     DV_INIT,x
+                leay    dr_abi,pcr      ; (2026-12-23) Y = the Kernal's
+                jsr     DV_INIT,x       ;   addresses for it (drvif.inc DA_)
 dra_set         ldy     dr_dp,pcr
                 ldd     MD_VEC,y
                 bsr     dra_put
@@ -635,6 +636,9 @@ drf_x           puls    a
                 adda    #8
                 jmp     k_SetDevice
 
+dr_abi          fdb     DA_MAGIC,DA_MAGIC2
+                fcb     4
+                fdb     dv_alsn,dk_wr,xc_wdk,dk_live
 s_desk          fcn     "DESK TOP"
 s_user          fcn     "USER"
 dr_names        fcn     "DriveWire"

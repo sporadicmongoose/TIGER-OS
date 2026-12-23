@@ -7,7 +7,9 @@
 ; A driver is assembled at DRV_AREA (the Kernal's end, build/coco2/
 ; dvsyms.inc) and starts with this table; the Kernal calls it there.
 ; Registers and r0-r15 as the floppy driver always took them:
-;   DV_INIT     start-up and warm start: the hardware to a known state
+;   DV_INIT     start-up and warm start: the hardware to a known state.
+;               (2026-12-23) Y = the DA_ table below: where the Kernal of
+;               this version keeps what a driver uses
 ;   DV_ON/OFF   curDrive selected and running / stopped (the block calls'
 ;               bracket; nothing to do for a server or a hard drive)
 ;   DV_LIM      B = how many tracks curDrive has (0: none)
@@ -32,6 +34,21 @@ DV_LIVE         equ     21
 DV_FLAGS        equ     22
 DV_NAME         equ     23
 DVF_RBACK       equ     1
+; (2026-12-23) DV_INIT's Y: a driver made with these works on with later
+; Kernals. It checks DA_ID and DA_ID2, then keeps the addresses (the table
+; is gone afterwards). No table: an older Kernal; use nothing of it.
+DA_ID           equ     0               ; (2) DA_MAGIC
+DA_ID2          equ     2               ; (2) DA_MAGIC2
+DA_N            equ     4               ; how many addresses follow
+DA_ALSN         equ     5               ; (2) -> the sector to read or write:
+                                        ;   3 bytes, partition and all
+DA_WR           equ     7               ; (2) -> a byte, nonzero: a write
+DA_WDK          equ     9               ; (2) -> a routine to JSR before a
+                                        ;   write (the cached copies go)
+DA_LIVE         equ     11              ; (2) -> DV_LIVE's byte: set it only
+                                        ;   while waiting with interrupts on
+DA_MAGIC        equ     $4456           ; "DV"
+DA_MAGIC2       equ     $BBA9           ;   and its complement
 DVF_HDA         equ     2               ; (0.695) drive A a hard drive image (the
                                         ;   SDC's boot driver): Drivers makes it
                                         ;   kind 4 and so drive C

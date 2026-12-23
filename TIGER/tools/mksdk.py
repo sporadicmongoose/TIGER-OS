@@ -20,7 +20,7 @@ import mkpub
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(HERE)
 HEADERS = ["geosregs", "geosconst", "module", "displib", "uilib",
-           "iolib", "devtab", "fontlib", "soundlib", "sprites"]
+           "iolib", "devtab", "drvif", "mathlib", "fontlib", "soundlib", "sprites"]
 LICENCES = ["LGPL-2.1-or-later.txt", "GPL-2.0-or-later.txt", "CC0-1.0.txt", "CC-BY-SA-4.0.txt",
             "LicenseRef-TIGER-program-exception.txt",
             "LicenseRef-TIGER-static-linking-exception.txt"]
@@ -76,7 +76,8 @@ def main():
     for h in ("geosapi", "geosvars"):
         files["include/%s.inc" % h] = open(os.path.join(build, h + ".inc"), "rb").read()
     files["include/tigerpub.inc"] = mkpub.text().encode()
-    files["tools/mkmod.py"] = open(os.path.join(HERE, "mkmod.py"), "rb").read()
+    for t in ("mkmod.py", "sim6809.py"):
+        files["tools/" + t] = open(os.path.join(HERE, t), "rb").read()
     files["docs/calls.md"] = calls(build).encode()
     files["VERSION"] = (version() + "\n").encode()
     for l in LICENCES:

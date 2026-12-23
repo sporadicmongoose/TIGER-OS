@@ -4,9 +4,12 @@
 """tigerdisk.py - put a program on a TIGER disk image.
 
   tigerdisk.py ls   IMAGE [FOLDER]
-  tigerdisk.py put  IMAGE PROG.mod "Name" [--kind app|accessory] [--icon FILE]
+  tigerdisk.py put  IMAGE PROG.mod "Name" [--kind app|accessory|driver]
+                    [--icon FILE]
                     [--version 1.0] [--author NAME] [--info TEXT]
                     [--folder Applications]
+                                       (a driver goes where TIGER looks for
+                                       it, in place of the one of that name)
   tigerdisk.py copy IMAGE FILE "Name" [--folder USER]     a plain file
   tigerdisk.py start IMAGE "Name"      start this program instead of the
                                        deskTop (no name: the deskTop again)
@@ -133,6 +136,16 @@ class Volume:
             fd = hit[1]
         return fd
 
+    def drivers(self, name):
+        """the folder a driver belongs in: where one of its name is, else
+        System/Drivers (a launch disk keeps its drivers in System itself)"""
+        sys_ = self.folder("System")
+        sub = self.find(sys_, "Drivers")
+        if sub and self.sec(sub[1])[0] & 0x80 and not (
+                self.find(sys_, name) and not self.find(sub[1], name)):
+            return "System/Drivers"
+        return "System"
+
     def descriptor(self, attr, size, segs):
         t = datetime.datetime.now()
         b = bytearray(SEC)
@@ -218,7 +231,7 @@ def program_file(name, module, kind="app", icon_bits=None, version="1.0",
     b0[0:4] = b"GEO\x01"
     de[0] = 0x82
     de[3:19] = text(name, 16, "the name").ljust(16, b"\xA0")
-    de[22] = {"app": 6, "accessory": 5}[kind]
+    de[22] = {"app": 6, "accessory": 5, "driver": 4}[kind]
     t = datetime.datetime.now()
     de[23:28] = bytes((t.year % 100, t.month, t.day, t.hour, t.minute))
     de[28:30] = (2 + -(-len(module) // SEC)).to_bytes(2, "big")
@@ -246,12 +259,12 @@ def main():
     p = sub.add_parser("put")
     for a in ("image", "module", "name"):
         p.add_argument(a)
-    p.add_argument("--kind", choices=("app", "accessory"), default="app")
+    p.add_argument("--kind", choices=("app", "accessory", "driver"), default="app")
     p.add_argument("--icon")
     p.add_argument("--version", default="1.0")
     p.add_argument("--author", default="")
     p.add_argument("--info", default="")
-    p.add_argument("--folder", default="Applications")
+    p.add_argument("--folder")
     p = sub.add_parser("copy")
     for a in ("image", "file", "name"):
         p.add_argument(a)
@@ -286,6 +299,8 @@ def main():
     if not 1 <= len(a.name) <= 16 or not a.name.isascii() or "/" in a.name:
         fail("a name is 1 to 16 plain characters, no /")
     if a.cmd == "put":
+        if a.folder is None:
+            a.folder = "Applications" if a.kind != "driver" else v.drivers(a.name)
         data = program_file(a.name, open(a.module, "rb").read(), a.kind,
                             icon(a.icon) if a.icon else None, a.version, a.author, a.info)
     else:

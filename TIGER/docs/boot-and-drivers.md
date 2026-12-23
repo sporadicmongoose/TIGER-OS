@@ -133,6 +133,11 @@ first call, then jumps on (the mechanism vm_desc and fs_desc use today, in modst
 - **The system drive** (0.546): sysDrv, A or a hard drive with System on it, found by the Drivers module at start-up;
   the floppy is then only the launch disk (Kernal, TIGER Prefs, Drivers, the drive's driver). The letters as DOS has
   them: floppies first, the others from C (or after the floppies).
+- **Drivers that outlive a version** (2026-12-23): the Kernal's own drivers are assembled with its addresses
+  (dvsyms.inc) and belong to it. A driver made with the SDK gets them at start-up: DV_INIT's Y points to a table
+  (include/drvif.inc, DA_: the 24-bit sector, the write flag, the cache's call, DV_LIVE), made by apps/drivers.asm, so
+  it costs the Kernal nothing. sdk/include/diskdrv.inc is the shared part, sdk/tools/drvtest.py the test. Such a
+  driver takes the file name of a kind that exists; a kind of its own is still to do.
 - **Still to do:** the floppy driver as a file (it must be made position-independent); Settings > Drives offering
   the kinds; booting from a hard drive; SCSI and the CoCo SDC.
 
