@@ -466,16 +466,7 @@ mi_draw         lbsr    m_draw
 mi_x            rts
 
 ; read the stick and button, move the pointer; m_moved set if it moved
-m_read          clr     <m_moved
-                lda     #$FF            ; button: no keyboard column selected
-                sta     PIA0_DB
-                lda     PIA0_DA
-                tst     joyPort         ; (the left joystick: PA1, 0.6)
-                beq     mr_rb
-                lsra
-mr_rb           lsra                    ; PA0 (low = right button down) -> C
-                lda     #0              ; (LDA keeps C; CLRA would clear it)
-                rora                    ; -> bit 7 set = button up
+                include "hw_mbutton.asm"
                 tst     kmsOn           ; the keyboard mouse's button too
                 beq     mr_b
                 pshs    a
@@ -493,22 +484,7 @@ mr_b            cmpa    <mouseData
 mr_axes         ldx     msDrvV          ; (0.717) a reader of its own (the
                 beq     mr_ax0          ;   hi-res interface: Start-up's); it
                 jmp     ,x              ;   places the pointer, sets m_moved
-mr_ax0          lda     PIA0_CA         ; (0.602) the mux lines kept: they are
-                ldb     PIA0_CB         ;   the sound's source too (the Speech/
-                pshs    d               ;   Sound Cartridge's: Sound Library)
-                lda     joyPort         ; X: mux 0 (right), 2 (left); Y: 1, 3
-                anda    #1
-                lsla
-                pshs    a
-                lbsr    m_zone
-                stb     <m_dx
-                lda     ,s+
-                inca
-                lbsr    m_zone
-                stb     <m_dy
-                puls    d
-                sta     PIA0_CA
-                stb     PIA0_CB
+                include "hw_maxes.asm"
                 lda     <m_dx           ; the joystick moved it: its speeds;
                 ora     <m_dy           ;   else the keyboard mouse's (the
                 sta     m_joy           ;   user, 2026-11-02: each its own)
@@ -617,43 +593,7 @@ mr_ytop         lda     #1
 mr_sy           sta     <mouseYPos
 mr_done         rts
 
-; m_zone: A = mux address (bit 0 -> CA2, bit 1 -> CB2) -> B = -1, 0 or 1
-m_zone          ldb     PIA0_CA         ; (A shifted out)
-                andb    #$F7
-                lsra
-                bcc     mz_a
-                orb     #8
-mz_a            stb     PIA0_CA
-                ldb     PIA0_CB
-                andb    #$F7
-                lsra
-                bcc     mz_b
-                orb     #8
-mz_b            stb     PIA0_CB
-                pshs    cc              ; (0.966) no FIRQ between the DAC set
-                orcc    #CC_F           ;   and the comparator read: a CoCo 3's
-                ldb     PIA1_DA         ;   sound puts its samples in the DAC
-                andb    #3              ;   (the pointer jittered)
-                orb     #JOY_LO*4       ; DAC = low threshold (keep bits 1-0)
-                stb     PIA1_DA
-                nop
-                nop
-                ldb     PIA0_DA
-                bpl     mz_neg          ; stick below the low threshold
-                ldb     PIA1_DA
-                andb    #3
-                orb     #JOY_HI*4
-                stb     PIA1_DA
-                nop
-                nop
-                ldb     PIA0_DA
-                bmi     mz_pos          ; stick at or above the high threshold
-                clrb
-                puls    cc,pc
-mz_neg          ldb     #-1
-                puls    cc,pc
-mz_pos          ldb     #1
-                puls    cc,pc
+                include "hw_mzone.asm"
 
 ; draw the pointer at (mouseXPos, mouseYPos), saving what it covers
 m_draw          ldd     <mouseXPos      ; origin = hot spot - 1

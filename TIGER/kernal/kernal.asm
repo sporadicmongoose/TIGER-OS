@@ -359,32 +359,7 @@ clk_mdays       fcb     31,28,31,30,31,30,31,31,30,31,30,31
 ;----------------------------------------------------------------------
 ; Interrupts
 ;----------------------------------------------------------------------
-k_irq           lda     PIA0_CB         ; VSYNC flag?
-                bpl     ki_other
-                lda     PIA0_DB         ; acknowledge
-                ldd     <k_ticks
-                addd    #1
-                std     <k_ticks
-                ldd     10,s            ; (0.729) a CPU sample: mainloop.asm
-                lbsr    cpu_smp
-                tst     dk_live         ; the disk driver waiting for a sector
-                bne     ki_dk           ;   with interrupts on: only the clock
-                lbsr    kb_scan
-                lbsr    clk_tick        ; the software clock
-                bsr     k_InterruptMain ; dispatch frame interrupt
-                lbsr    p_tick
-                lbsr    ic_tick
-                lbsr    sl_tick
-                lbsr    am_tick         ; (0.701) ambient sound
-                tst     vidQuit         ; CLEAR+BREAK in full-screen mode:
-                beq     k_rti           ;   return to vid_exit (the GUI and
-                ldx     #vid_exit       ;   the deskTop), not the program
-                stx     10,s
-k_rti           rti
-ki_dk           lbsr    clk_tick        ; (as short as can be: the first byte
-                rti                     ;   must be taken within 28 cycles)
-ki_other        lda     PIA0_DA         ; clear any HSYNC flag
-                rti
+                include "hw_irq.asm"
 
 ;----------------------------------------------------------------------
 ; InterruptMain ($C100): GEOS frame/timer interrupt routine
@@ -411,22 +386,7 @@ k_FirstInit     lbsr    hw_init
 ;----------------------------------------------------------------------
 ; ToBasic ($C241): Return to Color BASIC
 ;----------------------------------------------------------------------
-k_ToBasic       orcc    #CC_I|CC_F      ; disable interrupts
-                lda     PIA1_DB
-                anda    #^VDG_MASK
-                sta     PIA1_DB
-                sta     SAM_V0C
-                sta     SAM_V1C
-                sta     SAM_V2C
-                sta     SAM_F0C
-                sta     SAM_F1S
-                sta     SAM_F2C
-                sta     SAM_F3C
-                sta     SAM_F4C
-                sta     SAM_F5C
-                sta     SAM_F6C
-                sta     SAM_TYC         ; map type 0: BASIC ROM
-                jmp     BASIC_RESET
+                include "hw_basic.asm"
 
 ;----------------------------------------------------------------------
 ; Panic ($C2C2): Draw system error alert with calling address and halt

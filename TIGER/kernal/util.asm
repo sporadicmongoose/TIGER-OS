@@ -649,45 +649,8 @@ svh_x           ldd     #0
 ; none, silent).
 ;----------------------------------------------------------------------
 AM_N            equ     8
-am_set          pshs    cc,d,x,u
-                orcc    #CC_I           ; (not while the interrupt reads it)
-                clr     am_on
-                lda     PIA1_DB         ; the bit low: no click left over
-                anda    #$FD
-                sta     PIA1_DB
-                cmpx    #0
-                beq     ams_x
-                ldu     #am_pat
-                ldb     #AM_N
-ams_l           lda     ,x+
-                sta     ,u+
-                beq     ams_e
-                decb
-                bne     ams_l
-                clr     ,u              ; (8 counts: the 0 after them)
-ams_e           lda     am_pat
-                beq     ams_x
-                sta     am_c
-                clr     am_i
-                inc     am_on
-ams_x           puls    cc,d,x,u,pc
-am_tick         tst     am_on
-                beq     amt_x
-                dec     am_c
-                bne     amt_x
-                lda     PIA1_DB         ; a click
-                eora    #2
-                sta     PIA1_DB
-                ldx     #am_pat         ; the next count (back to the first
-                ldb     am_i            ;   after the last)
-                incb
-                lda     b,x
-                bne     amt_n
-                clrb
-                lda     ,x
-amt_n           stb     am_i
-                sta     am_c
-amt_x           rts
+                include "hw_amset.asm"
+                include "hw_amtick.asm"
 am_on           fcb     0
 am_i            fcb     0
 am_c            fcb     0

@@ -739,9 +739,7 @@ g_bit           fcb     $80,$40,$20,$10,$08,$04,$02,$01
 ; ShowPage (TIGER): showed the screen (A = 0) or the background buffer
 ; (A = 1). There is no background buffer since 0.525: the screen always
 ; shows (the SAM's display offset, address / 512 = 2: F2 and F3 clear).
-k_ShowPage      sta     SAM_F2C
-                sta     SAM_F3C
-                rts
+                include "hw_page.asm"
 
 k_ArtPhase      cmpa    #$FF
                 beq     aph_x

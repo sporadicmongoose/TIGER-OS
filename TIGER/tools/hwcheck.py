@@ -4,7 +4,7 @@
 """hwcheck.py [--strict] [--list] - where the source touches the hardware
 directly (2026-12-22: the platform layer's first step).
 
-The rule: only kernal/hw.asm and the drivers (drivers/) name the PIAs, the
+The rule: only kernal/hw*.asm and the drivers (drivers/) name the PIAs, the
 SAM, the disk controller, the MMU or the GIME, or use a literal $FF00-$FFDF
 address. Everywhere else goes through the Kernal's calls and the platform
 services. This lists every other file with its count of such uses.
@@ -44,7 +44,8 @@ def code_part(line):
 
 
 def is_home(rel):
-    return rel in HOME or rel.startswith(HOME_DIRS)
+    # (2026-12-22: kernal/hw_*.asm too, the Kernal's hardware code by part)
+    return rel in HOME or rel.startswith(HOME_DIRS) or rel.startswith("kernal/hw_")
 
 
 def main():
@@ -83,7 +84,7 @@ def main():
                         bad.append((rel, len(hits), allow.get(rel, 0)))
     rows.sort(key=lambda r: -len(r[1]))
     total = sum(len(h) for _, h in rows)
-    print("hardware used outside hw.asm and drivers/: %d uses in %d files" % (total, len(rows)))
+    print("hardware used outside the hardware files and drivers/: %d uses in %d files" % (total, len(rows)))
     for rel, h in rows:
         print("%5d  %s" % (len(h), rel))
         if show:
