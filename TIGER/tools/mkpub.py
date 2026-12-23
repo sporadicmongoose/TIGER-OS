@@ -29,7 +29,7 @@ PUBLIC = [
         ("PC_GIME_VIDEO", "the GIME's video modes"),
         ("PC_PALETTE", "colours that can be changed"),
         ("PC_FAST_CLOCK", "it runs at 1.79 MHz"),
-        ("PC_CPU_6309", "a 6309 (not set yet)"),
+        ("PC_CPU_6309", "a 6309 (the processor, not the machine)"),
         ("PC_RAM_BANKS", "RAM past the 64K for virtual memory"),
         ("tickRate", "frames a second, 60 or 50: k_ticks counts them")]),
     ("The document to open (dataFileName empty: none)", [

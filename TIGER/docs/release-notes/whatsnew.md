@@ -25,6 +25,11 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.3 (23 December)
+
+#### Changed
+- **The SDK gives programs `tigerpub.inc`** in place of the whole memory map: the screen's size, what the machine can do, the document to open, the disk buffers and the user's clock settings. Anything not in it may move between versions. The kit also has a README.TXT at its top and a list of what trips people up.
+
 ### 0.8.2 (23 December) [Kernal 0.2.30]
 
 #### Added
