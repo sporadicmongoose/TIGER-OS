@@ -194,7 +194,7 @@ $(BUILD)/applications.dsk: $(BUILD)/boot.bin $(BUILD)/tigerwrite.mod $(BUILD)/tw
 # (0.614; 2026-11-14)
 # the test disk: the 720K set and the test programs, VM Test (virtual memory,
 # apps/vmtest.asm) and Font Test (the Font Library, apps/fntest.asm, 0.597)
-TESTAPPS := --app "Print Check=$(BUILD)/prcheck.mod" --app "HyFS Test=$(BUILD)/hytest.mod" --app "DM Test=$(BUILD)/dmtest.mod" --app "GIME Test=$(BUILD)/gimetest.mod" --app "Sound Test=$(BUILD)/sndtest.mod" --app "Task Test=$(BUILD)/tasktest.mod" --app "Error Test=$(BUILD)/errtest.mod" --app "A Test=$(BUILD)/atest.aprog" --app "VM Test=$(BUILD)/vmtest.mod" --app "Font Test=$(BUILD)/fntest.mod" \
+TESTAPPS := --app "Print Check=$(BUILD)/prcheck.mod" --app "HyFS Test=$(BUILD)/hytest.mod" --app "DM Test=$(BUILD)/dmtest.mod" --app "GIME Test=$(BUILD)/gimetest.mod" --app "Sound Test=$(BUILD)/sndtest.mod" --app "Task Test=$(BUILD)/tasktest.mod" --app "Error Test=$(BUILD)/errtest.mod" --app "A Test=$(BUILD)/atest.aprog" --app "VM Test=$(BUILD)/vmtest.mod" --app "Linear Test=$(BUILD)/lmtest.mod" --app "Font Test=$(BUILD)/fntest.mod" \
 	--file "USER:VLIR Test=$(BUILD)/vlirtest.bin"
 $(BUILD)/vlirtest.bin: tools/mkvlirt.py tools/geosfonts.py
 	$(PYTHON) tools/mkvlirt.py $@
@@ -202,8 +202,9 @@ $(BUILD)/vlirtest.bin: tools/mkvlirt.py tools/geosfonts.py
 $(BUILD)/atest.aprog: $(BUILD)/atest.mod apps/atest_img.asm tools/mkaprog.py
 	$(LWASM) $(APPFLAGS) --format=raw -o $(BUILD)/atest_img.raw apps/atest_img.asm
 	$(PYTHON) tools/mkaprog.py $(BUILD)/atest.mod $(BUILD)/atest_img.raw $@
+$(BUILD)/lmtest.mod: apps/linmem.asm
 $(BUILD)/atest.mod: apps/astart.inc $(BUILD)/aksyms.inc
-$(BUILD)/tigertest.dsk: $(BUILD)/tiger.dsk $(BUILD)/prcheck.mod $(BUILD)/hytest.mod $(BUILD)/dmtest.mod $(BUILD)/gimetest.mod $(BUILD)/sndtest.mod $(BUILD)/tasktest.mod $(BUILD)/errtest.mod $(BUILD)/atest.aprog $(BUILD)/fntest.mod $(BUILD)/vmtest.mod $(BUILD)/vlirtest.bin
+$(BUILD)/tigertest.dsk: $(BUILD)/tiger.dsk $(BUILD)/prcheck.mod $(BUILD)/hytest.mod $(BUILD)/dmtest.mod $(BUILD)/gimetest.mod $(BUILD)/sndtest.mod $(BUILD)/tasktest.mod $(BUILD)/errtest.mod $(BUILD)/atest.aprog $(BUILD)/fntest.mod $(BUILD)/vmtest.mod $(BUILD)/lmtest.mod $(BUILD)/vlirtest.bin
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 64 $(DSKFILES) $(TWAPP) $(TESTAPPS) $@
 # the apps from the 2026-11-21 import, an in-house test disk only
@@ -749,7 +750,7 @@ $(BUILD)/%.mod: apps/%.asm $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.i
 # test_tbmath needs Python's mpmath
 tests: $(BUILD)/tiger156.dsk $(BUILD)/tiger.dsk $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin $(BUILD)/sched.mod $(BUILD)/sched3.mod $(BUILD)/video.mod $(BUILD)/video3.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/tigerhd.vhd
 	@$(PYTHON) tools/hwcheck.py --strict || exit 1   # (2026-12-22: no new direct hardware use outside hw.asm and drivers/)
-	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_plat test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_sound3 test_video3 test_vhd test_psg test_part test_mkpart test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr test_chess test_hyfs test_hyfsview test_tdraw test_sdk test_sleep; do \
+	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_plat test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_sound3 test_video3 test_vhd test_psg test_part test_mkpart test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr test_linmem test_chess test_hyfs test_hyfsview test_tdraw test_sdk test_sleep; do \
 		printf "%s: " $$t; $(PYTHON) tools/$$t.py > $(BUILD)/$$t.log 2>&1 || fail=1; tail -1 $(BUILD)/$$t.log; done; \
 		if [ $$fail = 1 ]; then echo "tests: FAILED (build/coco2/<test>.log)"; exit 1; fi
 
