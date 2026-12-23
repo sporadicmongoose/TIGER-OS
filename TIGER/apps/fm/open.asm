@@ -188,6 +188,8 @@ ao_direct       cmpa    #APPLICATION
 ao_dn
                 cmpa    #AUTO_EXEC
                 beq     ao_run
+                lbsr    ao_deflt        ; (0.8.8) a default program for the
+                lbne    ao_fnd          ;   name's extension: run with it
                 ldx     #dt_name_buf   
                 stx     <a2
                 ldx     #dlg_noopen    
@@ -196,10 +198,134 @@ ao_dn
 ao_run          ldx     #dt_name_buf   
                 stx     <r6
                 jsr     GetFile         ; (a desk accessory comes back)
-                bcc     ao_cancel
+                lbcc    ao_cancel
                 tfr     x,y             ; (0.745: the error)
                 ldx     #dt_name_buf   
                 jmp     dt_load_err    
+
+; ao_deflt (0.8.8): a file that is not a program or a GEOS document, by
+; the extension of its name (README.TXT: TXT) looked up in ao_dtab. Found
+; and the program there (this drive, then the system drive): Z clear, its
+; directory entry in dirEntryBuf and its name in open_buf, the file's name
+; in dataFileName (the program opens it, as TigerWRITE a document), ao_dd
+; the file's drive. Not: Z set, the drive as it was.
+ao_deflt        ldx     #dt_name_buf    ; the extension: after the last "."
+                clr     ,-s
+                clr     ,-s
+ad_e            lda     ,x+
+                beq     ad_e2
+                cmpa    #$A0            ; (a name's padding ends it too)
+                beq     ad_e2
+                cmpa    #'.'
+                bne     ad_e
+                stx     ,s
+                bra     ad_e
+ad_e2           puls    x
+                cmpx    #0
+                beq     ad_no
+                leay    ao_dtab,pcr     ; (the module's own: pcr, not relocated)
+ad_t            tst     ,y              ; the table's end
+                beq     ad_no
+                pshs    x,y
+                ldb     #4              ; up to 4 letters, any case
+ad_c            lda     ,x+
+                cmpa    #$A0
+                bne     ad_c0
+                clra
+ad_c0           cmpa    #'a'
+                blo     ad_c1
+                cmpa    #'z'
+                bhi     ad_c1
+                suba    #$20
+ad_c1           cmpa    ,y+
+                bne     ad_nx
+                tsta
+                beq     ad_hit          ; both ended
+                decb
+                bne     ad_c
+                lda     ,x              ; 4 letters: the name's must end too
+                beq     ad_hit
+                cmpa    #$A0
+                beq     ad_hit
+ad_nx           puls    x,y
+                leay    4,y             ; the next: past the extension
+ad_s            tst     ,y+             ;   and the program's name
+                bne     ad_s
+                bra     ad_t
+ad_hit          puls    x,y
+                leay    4,y             ; Y: the program's name
+                ldx     #open_buf
+ad_n            lda     ,y+
+                sta     ,x+
+                bne     ad_n
+                ldx     #dt_name_buf    ; the file: for the program
+                ldy     #dataFileName
+                ldb     #17
+ad_d            lda     ,x+
+                sta     ,y+
+                decb
+                bne     ad_d
+                lda     curDrive
+                sta     ao_dd
+                bsr     ad_find         ; here
+                bne     ad_y
+                lda     sysDrv          ; then on the system drive
+                cmpa    curDrive
+                beq     ad_nd
+                lbsr    ao_drive
+                bsr     ad_find
+                bne     ad_y
+                lda     ao_dd
+                lbsr    ao_drive
+ad_nd           clr     dataFileName
+ad_no           clra                    ; (Z set)
+ad_y            rts
+ad_find         ldx     #open_buf       ; Z clear: there, and it runs
+                stx     <r6
+                jsr     FindFile
+                bcs     adf_n
+                lda     dirEntryBuf+OFF_GFILE_TYPE
+                cmpa    #APPLICATION
+                beq     adf_y
+                cmpa    #DESK_ACC
+                beq     adf_y
+adf_n           clra
+                rts
+adf_y           lda     #1
+                rts
+; the defaults: the extension (4 bytes, capitals, 0 after a short one),
+; then the program's name; a 0 ends the table (docs/defaults.md)
+ao_dtab         fcc     "TXT"
+                fcb     0
+                fcn     "TigerWRITE"
+                fcc     "ASC"
+                fcb     0
+                fcn     "TigerWRITE"
+                fcc     "DOC"
+                fcb     0
+                fcn     "TigerWRITE"
+                fcc     "MD"
+                fcb     0,0
+                fcn     "TigerWRITE"
+                fcc     "SNG"
+                fcb     0
+                fcn     "Music"
+                fcc     "DAF"
+                fcb     0
+                fcn     "DAF Player"
+                fcc     "SCR"
+                fcb     0
+                fcn     "TigerPAINT"
+                fcc     "PIC"
+                fcb     0
+                fcn     "TigerPAINT"
+                fcc     "Z3"
+                fcb     0,0
+                fcn     "Zork"
+                fcc     "Z5"
+                fcb     0,0
+                fcn     "Zork"
+                fcb     0
 
 ao_noapp        ldx     #dlg_noapp     
                 stx     <r0

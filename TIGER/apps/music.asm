@@ -92,7 +92,18 @@ sno_e           rts
 
 ; a song picked and read: carry clear; carry set if the box was cancelled
 pick            leax    fname,pcr
-                clr     ,x              ; (empty until a name is picked)
+                tst     dataFileName    ; (0.8.8) opened for a song on the
+                beq     pk_box          ;   deskTop (its default program):
+                ldy     #dataFileName   ;   that one, no box
+                ldb     #16
+pk_d            lda     ,y+
+                sta     ,x+
+                decb
+                bne     pk_d
+                clr     ,x
+                clr     dataFileName
+                bra     pk_go
+pk_box          clr     ,x              ; (empty until a name is picked)
                 stx     <r5
                 clr     <r7L            ; NOT_GEOS: the plain files
                 lda     #15
@@ -130,11 +141,11 @@ pk_go           tst     fname,pcr       ; (no name: the list was not shown)
 pk_no           orcc    #1
                 rts
 pk_nd           leas    2,s             ; no sound device: Music ends
-                bra     da_none
+                lbra    da_none
 pk_bad          leax    dlg_bad,pcr
                 stx     <r0
                 jsr     DoDlgBox
-                bra     pick
+                lbra    pick
 
 ;----------------------------------------------------------------------
 ; parse: the song in the buffer checked by the Sound Library; its title

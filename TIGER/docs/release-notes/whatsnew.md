@@ -25,6 +25,14 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.8 (23 December)
+
+#### Added
+- **Default programs.** Double-clicking a file that isn't a program or a GEOS document opens it in its default program, chosen by its name's extension: .SNG in Music, .TXT, .ASC, .DOC and .MD in TigerWRITE, .SCR and .PIC in TigerPAINT, .DAF in the DAF Player, .Z3 and .Z5 in Zork (`docs/defaults.md`).
+
+#### Changed
+- **Music plays the song it was opened for,** with no file box.
+
 ### 0.8.7 (23 December)
 
 #### Changed
