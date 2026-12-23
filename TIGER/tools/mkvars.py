@@ -15,6 +15,8 @@ PUBLIC stay private to the Kernal.
 import re
 import sys
 
+# (2026-12-23) k_lastkey and t_fblk are the system's own: the deskTop and the
+# Toolkit get them from aksyms.inc and tksyms.inc
 PUBLIC = [
     # GEOS (names as in the GEOS documentation)
     "curPattern", "dispBufferOn", "baselineOffset", "curSetWidth",
@@ -28,8 +30,6 @@ PUBLIC = [
     "year", "month", "day", "hour", "minutes", "seconds", "alarmSetFlag",
     # TIGER system variables
     "k_ticks",          # 16-bit, +1 every frame (60 Hz)
-    "k_lastkey",        # last key read; the automated tests read it
-    "t_fblk",           # (0.598) the current font's block (fontx.asm); the Toolkit keeps it
 ]
 
 

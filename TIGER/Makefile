@@ -592,19 +592,19 @@ $(BUILD)/desktop.mod: apps/desktop/*.asm apps/desktop/*.inc $(BUILD)/geosvars.in
 KSYMS := g_dirty f_cur_fd dk_live dv_part dv_alsn dk_wr mm_newtop mm_start xc_start sp_drv dv_tab md_load md_free vm_desc mdl_d cf_load k_InpApply mm_alloc mm_rel mm_free_pages dt_evict dt_h app_h k_VMInfo k_SetDevice rbf_mount rbf_read_lsn rbf_write_lsn mooh_xfer vr_ent vr_map vr_rel vr_len f_vlir_open svp_1 svp_2 sv_pool sv_nbk \
 	sw_tab curDrive ld_res rb_desc RBF_DD_DSK SW_ENT SW_DRV SW_DSK SW_LSN SW_SLOTS
 # and the Toolkit's (it has the GEOS variables too, so not curDrive)
-TKSYMS := g_dirty db_fi db_cmds t_rel mn_kbd mk_type mc_hit mn_invert mn_i menuOptionTab menuOptNumber rbf_mount sp_get GEO_MAGIC_0 GEO_MAGIC_1 GEO_MAGIC_2 vr_ent vr_map vr_ep vr_tl vr_rel vr_len vr_lsn vr_l0 vr_n vr_ob vr_nb vr_rn vr_rk vr_rs rbf_scratch rbf_mapb rbf_mapw rbf_msec rbf_total rbf_write_lsn f_vlir_fd f_lsn_to_geos GEO_HDR_OFF rbf_mount rbf_read_lsn rbf_dir rbf_root_fd rs_fs ff_dir RBF_FD_SEG RBF_DIR_FD RBF_DIR_ENT \
+TKSYMS := t_fblk g_dirty db_fi db_cmds t_rel mn_kbd mk_type mc_hit mn_invert mn_i menuOptionTab menuOptNumber rbf_mount sp_get GEO_MAGIC_0 GEO_MAGIC_1 GEO_MAGIC_2 vr_ent vr_map vr_ep vr_tl vr_rel vr_len vr_lsn vr_l0 vr_n vr_ob vr_nb vr_rn vr_rk vr_rs rbf_scratch rbf_mapb rbf_mapw rbf_msec rbf_total rbf_write_lsn f_vlir_fd f_lsn_to_geos GEO_HDR_OFF rbf_mount rbf_read_lsn rbf_dir rbf_root_fd rs_fs ff_dir RBF_FD_SEG RBF_DIR_FD RBF_DIR_ENT \
 	f_cur_fd f_is_geos rbf_scratch RBF_FD_SIZ ov_on db_on gs_x gs_y \
 	RBF_DD_DSK RBF_FD_ATT RBF_FD_DAT RBF_FD_LNK cd_ent f_cur_dir_lsn f_cur_dir_off f_put_ent \
 	k_FindFile k_SetNextFree md_clr md_date md_fd md_l md_name mv_cd mv_from mv_off mv_org mv_sec \
 	mv_t mv_to rbf_write_lsn ff_in sp_tab f_vlir_open sw_tab f_cur_fd ft_busy bv_fs md_go md_free hw_desc
-$(BUILD)/tksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
+$(BUILD)/tksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(TKSYMS) > $@
-$(BUILD)/ksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
+$(BUILD)/ksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(KSYMS) > $@
 # and the programs' few (0.554: Fonts borrows pool pages; it has the GEOS
 # variables, so only these)
-AKSYMS := g_dirty gs_table g_setbuf g_hsetup m_hide k_artph xc_inval vid_desc md_go dv_part am_set fs_click rs_fs appBase tkg_d f_cur_fd fx_n fx_b0 fx_load fx_put fn_buf fn_pg f_vlir_open tk_unload ftg_ix mm_alloc mm_rel mm_free_pages md_free ui_desc ft_desc mm_pg_test mm_pg_use wl_reserve fn_desc sw_tab SW_ENT SW_DRV SW_SLOTS dt_h app_h da_h da_evdt dt_evict md_load mdl_d tk_desc dv_tab
-$(BUILD)/aksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
+AKSYMS := k_lastkey g_dirty gs_table g_setbuf g_hsetup m_hide k_artph xc_inval vid_desc md_go dv_part am_set fs_click rs_fs appBase tkg_d f_cur_fd fx_n fx_b0 fx_load fx_put fn_buf fn_pg f_vlir_open tk_unload ftg_ix mm_alloc mm_rel mm_free_pages md_free ui_desc ft_desc mm_pg_test mm_pg_use wl_reserve fn_desc sw_tab SW_ENT SW_DRV SW_SLOTS dt_h app_h da_h da_evdt dt_evict md_load mdl_d tk_desc dv_tab
+$(BUILD)/aksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(AKSYMS) > $@
 $(BUILD)/tigerbasic.mod $(BUILD)/zmachine.mod $(BUILD)/fonts.mod $(BUILD)/tdraw.mod $(BUILD)/diskcopy.mod $(BUILD)/filecopy.mod $(BUILD)/iolib.mod $(BUILD)/printer.mod $(BUILD)/fontlib.mod $(BUILD)/tigerwrite.mod $(BUILD)/tigerpaint.mod $(BUILD)/desktop.mod $(BUILD)/filemgr.mod: $(BUILD)/aksyms.inc
 $(BUILD)/vmmgr.mod: $(BUILD)/ksyms.inc

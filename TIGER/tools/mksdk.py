@@ -33,6 +33,12 @@ def version():
     return re.search(r'VER_TIGER\s+macro\s+fcc\s+"([\d.]+)"', t).group(1)
 
 
+# (2026-12-23) GEOS 128 calls TIGER does not plan to have. Their places in the
+# jump table stay, and answer NOT_AVAILABLE
+UNLISTED = {"SetNewMode", "NormalizeX", "AccessCache", "SetColorMode",
+            "ColorCard", "ColorRectangle"}
+
+
 def calls(build):
     """docs/calls.md, from geosapi.inc and the jump tables"""
     undone = set()
@@ -41,7 +47,7 @@ def calls(build):
     geos, own = [], []
     for l in open(os.path.join(build, "geosapi.inc")):
         m = re.match(r"(\w+)\s+equ\s+(\$[0-9A-F]{4})(?:\s+; C64 (\$[0-9A-F]{4}))?", l)
-        if m and not m.group(1).startswith("JT_"):
+        if m and not m.group(1).startswith("JT_") and m.group(1) not in UNLISTED:
             (geos if m.group(3) else own).append(m.groups())
     out = ["# TIGER %s: the calls" % version(), "",
            "Call each by name (`jsr DoDlgBox`), never by address. What each one takes and",
