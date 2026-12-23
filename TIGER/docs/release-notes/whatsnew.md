@@ -25,6 +25,15 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.7 (23 December)
+
+#### Changed
+- **The 360K set is split into a System disk and an Applications disk.** The System disk keeps only what TIGER needs to run. Every program and desk accessory (Calculator, Notepad, Minesweeper, Say & Play, Music, Fonts, Tora, TigerSHELL) is on the Applications disk, with the sample song. Open the Applications disk's window and its accessories fill the TIGER menu.
+
+#### Fixed
+- **Partitions is in the hard drive's Applications folder** again, beside Disk Utilities.
+- **TigerSHELL is on the 360K Applications disk,** where 0.8.6 said it was.
+
 ### 0.8.6 (23 December)
 
 #### Added

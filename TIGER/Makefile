@@ -178,9 +178,12 @@ TWOVF := --file "SYSTEM:TW Ov A=$(BUILD)/twov_a.bin" --file "SYSTEM:TW Ov B=$(BU
 	--file "SYSTEM:TW Ov C=$(BUILD)/twov_c.bin" --file "SYSTEM:TW Ov D=$(BUILD)/twov_d.bin" --file "SYSTEM:TW Ov E=$(BUILD)/twov_e.bin" --file "SYSTEM:TW Ov F=$(BUILD)/twov_f.bin" --file "SYSTEM:TW Ov G=$(BUILD)/twov_g.bin" --file "SYSTEM:TW Ov H=$(BUILD)/twov_h.bin" --file "SYSTEM:TW Ov I=$(BUILD)/twov_i.bin" --file "SYSTEM:TW Ov J=$(BUILD)/twov_j.bin" --file "SYSTEM:TW Ov K=$(BUILD)/twov_k.bin" --file "SYSTEM:TW Ov L=$(BUILD)/twov_l.bin" --file "SYSTEM:TW Ov M=$(BUILD)/twov_m.bin" --file "SYSTEM:TW Ov N=$(BUILD)/twov_n.bin" --file "SYSTEM:TW Ov O=$(BUILD)/twov_o.bin"
 TWOVLF := --file "SYSTEM:TW Overlays=$(BUILD)/twovl.bin"
 TWAPP := --app TigerWRITE=$(BUILD)/tigerwrite.mod --file "SYSTEM:TW Code=$(BUILD)/twcode.bin" $(TWOVF) $(TWOVLF) --gwdoc
+# (2026-12-23) Partitions also in Applications here, so the hard drive
+# images (copied from this disk) show it there, not only in Disk Utilities
 $(BUILD)/tiger.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) tools/gwdoc.py $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
-		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 64 $(DSKFILES) $(TWAPP) $@
+		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 64 $(DSKFILES) $(TWAPP) \
+		--app "Partitions=$(BUILD)/parted.mod" $@
 
 # (0.715; 2026-12-05) the 720K set split in two: the TIGER OS disk
 # (the system, its accessories, panels and drivers; it boots) and the
@@ -197,7 +200,7 @@ $(BUILD)/tigeros.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) 
 $(BUILD)/applications.dsk: $(BUILD)/boot.bin $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) tools/gwdoc.py \
 		$(BUILD)/tigerbasic.mod $(BUILD)/solitaire.mod $(BUILD)/chess.mod $(BUILD)/commander.mod $(BUILD)/tigerpaint.mod tools/mkdsk.py tools/mkrbf.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
-		--name Applications --runtime --swap -1 $(APPSET) --app TigerSHELL=$(BUILD)/shell.mod $@
+		--name Applications --runtime --swap -1 $(APPSET) $@
 
 # (0.614; 2026-11-14)
 # the test disk: the 720K set and the test programs, VM Test (virtual memory,
@@ -278,10 +281,16 @@ $(BUILD)/tiger360.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal360.img $(MODS)
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x06,0x06,0 \
 		--swap 24 --notes 16 --fonts California,University $(DSK360) $@
+# (2026-12-23) the 360K set split: the OS disk keeps what the system needs;
+# TigerSHELL and the desk accessories are on the Applications disk (the
+# TIGER menu lists a disk's accessories while its window is in front)
+APPS360X := --app TigerSHELL=$(BUILD)/shell.mod --da Calculator=$(BUILD)/calc.mod --da Notepad=$(BUILD)/notepad.mod \
+	--da Minesweeper=$(BUILD)/mines.mod --da "Say & Play=$(BUILD)/sayplay.mod" --da Music=$(BUILD)/music.mod \
+	--da Fonts=$(BUILD)/fonts.mod --da Tora=$(BUILD)/tora.da --file USER:BACH.SNG=songs/BACH.SNG
 $(BUILD)/apps360.dsk: $(BUILD)/boot.bin $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) tools/gwdoc.py \
 		$(BUILD)/tigerbasic.mod $(BUILD)/solitaire.mod $(BUILD)/chess.mod $(BUILD)/commander.mod $(BUILD)/tigerpaint.mod $(BUILD)/shell.mod tools/mkdsk.py tools/mkrbf.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
-		--name Applications --runtime --swap -1 $(APPSET) $@
+		--name Applications --runtime --swap -1 $(APPSET) $(APPS360X) $@
 
 # (0.646) the 360K disk: two wallpapers of the five (Horizon, Tora), room
 # kept for its swap file; the others fall back to the tiles
@@ -326,6 +335,9 @@ DSK156 := $(subst --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Write=$(BUILD)/hy
 # (2026-12-23) TigerSHELL: on the 360K set's Applications disk, so the
 # system disk keeps room for its swap file beside the Math Library
 DSK360 := $(subst --app TigerSHELL=$(BUILD)/shell.mod,,$(DSK360))
+DSK360 := $(subst --da Calculator=$(BUILD)/calc.mod,,$(subst --da Notepad=$(BUILD)/notepad.mod,,$(subst --da Minesweeper=$(BUILD)/mines.mod,,$(DSK360))))
+DSK360 := $(subst --da "Say & Play=$(BUILD)/sayplay.mod",,$(subst --da Music=$(BUILD)/music.mod,,$(subst --da Fonts=$(BUILD)/fonts.mod,,$(subst --da Tora=$(BUILD)/tora.da,,$(DSK360)))))
+DSK360 := $(subst --file USER:BACH.SNG=songs/BACH.SNG,,$(DSK360))
 # (2026-12-22) TigerSHELL: not on the 156K disk (no room)
 DSK156 := $(subst --app TigerSHELL=$(BUILD)/shell.mod,,$(DSK156))
 PRODFILES := --da Tora=$(BUILD)/tora.da --da Music=$(BUILD)/music.mod \
