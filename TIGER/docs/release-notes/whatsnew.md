@@ -25,6 +25,16 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.5 (23 December) [Kernal 0.2.31]
+
+#### Added
+- **The Math Library,** for any program: real numbers (add, subtract, multiply, divide, compare, square root, logarithms, powers, sines and the rest), to and from text and whole numbers, and polynomials. Programs call it with `MA` (`include/mathlib.inc`); it loads on the first call and works on every machine. Later versions will use a 6309's multiply and divide, and a maths co-processor if there is one.
+- **TIGER measures the CPU's speed at start-up.**
+
+#### Changed
+- **Faster linear memory for programs:** words read and written in about half the time, and a quicker way to read single bytes in a loop.
+- **No test program can reach a release image:** `make release` checks every image it ships.
+
 ### 0.8.4 (23 December)
 
 #### Changed

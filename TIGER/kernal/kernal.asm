@@ -486,6 +486,7 @@ si_b            std     ,x++
                 fill    $12,BASIC_RESET-*   ; pad up to the landing pad
 landing_pad     equ     *                   ; must = BASIC_RESET (kcheck.py)
                 jmp     k_land
+                include "hw_vsync.asm"
 
 ; lda_new (0.608, for LdDeskAcc): B = pages for a desk accessory -> A = a
 ; handle, carry clear. No room: File Tools and the UI Library let go first

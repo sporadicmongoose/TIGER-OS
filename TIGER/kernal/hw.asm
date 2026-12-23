@@ -78,12 +78,7 @@ hw_init                                 ; (drive motors: the disk driver's
                 sta     PIA1_DB
                 rts
 
-; vsync_on: enable the 60 Hz VSYNC interrupt (PIA0 CB1)
-vsync_on        lda     PIA0_CB
-                ora     #$01
-                sta     PIA0_CB
-                lda     PIA0_DB
-                rts
+; (2026-12-23: vsync_on is in hw_vsync.asm, after the reset landing pad)
 
 ;----------------------------------------------------------------------
 ; reset_hook: make the reset button come back to the Kernal.

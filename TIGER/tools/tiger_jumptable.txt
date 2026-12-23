@@ -97,3 +97,6 @@ Sched
 ErrorBox
 # (0.745) X = an error code, U = 80 bytes: its message as one line
 ErrorText
+# (2026-12-23) JSR MACall / FCB n: the Math Library's routine n (apps/
+# mathlib.asm, include/mathlib.inc), as IOCall is the I/O Library's
+MACall

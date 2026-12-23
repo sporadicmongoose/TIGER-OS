@@ -2207,6 +2207,9 @@ hw_desc         fcb     $FF,1           ; (2026-12-22) HyFS Write: File Tools
 pr_desc         fcb     $FF,1           ; (2026-12-22) Print Library: pool
                 fdb     s_prmod
                 fdb     0
+ma_desc         fcb     $FF,WL_A        ; (2026-12-23) Math Library: the window
+                fdb     s_mamod         ;   on a MOOH or Color Computer 3, the
+                fdb     0               ;   pool on a stock machine
 kd_end
 s_ftmod         fcn     "File Tools"
 tk_cur          fdb     0               ; the module being called, then its
@@ -2231,6 +2234,7 @@ s_psmod         fcn     "Speech"
 ; (apps/iolib.asm, include/iolib.inc), as UICall is the UI Library's
 s_iomod         fcn     "I/O Library"
 s_prmod         fcn     "Print Library"
+s_mamod         fcn     "Math Library"
 s_hwmod         fcn     "HyFS Write"
 k_IOCall        leas    -2,s
                 pshs    d,x,y,u
@@ -2259,6 +2263,16 @@ ioc_q           cmpb    #42             ; (2026-12-22) 42-57, printing: the
                 subb    #42
                 ldx     #pr_desc
                 bra     ioc_g
+; MACall (2026-12-23): JSR MACall / FCB n: the Math Library's routine n,
+; tkIx = n (include/mathlib.inc); loaded on the first call, as the I/O
+; Library is
+k_MACall        leas    -2,s
+                pshs    d,x,y,u
+                ldx     10,s            ; the routine's number, inline
+                ldb     ,x+
+                stx     10,s
+                ldx     #ma_desc
+                lbra    tkg_d
 ; (0.696; the applications' note: Music's file box after a song,
 ; the Sound Library's 32 pages still held) SN_CLOSE lets the Sound Library
 ; go when it is in the pool (a stock CoCo 2: read again at the next call;
