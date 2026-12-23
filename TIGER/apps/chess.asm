@@ -60,6 +60,13 @@ mod_name        fcs     "Chess"
 ch_start        jsr     UseSystemFont
                 lda     #$C0
                 sta     <dispBufferOn
+                DM      DM_MODES        ; (2026-12-23) the Display manager
+                bcc     chs_dm          ;   draws the board and pieces: if it
+                leax    s_nomem1,pcr    ;   can't be loaded (no room beside
+                leay    s_nomem2,pcr    ;   Chess, as on a MOOH for now), say
+                lbsr    msg_box         ;   so and go back to the deskTop
+                jmp     EnterDeskTop
+chs_dm
                 leax    ws_start,pcr
                 ldd     #ws_ui_end-ws_start
 chs_clr         clr     ,x+
@@ -233,6 +240,8 @@ act_lev         pshs    a
                 puls    a
                 lbra    set_level
 
+s_nomem1        fcn     "Not enough memory to draw"
+s_nomem2        fcn     "the board on this machine."
 dlg_two         fcb     DEF_DB_POS|1
                 fcb     DBVARSTR,12,24,r5
                 fcb     DBVARSTR,12,40,r6
