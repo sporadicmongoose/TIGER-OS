@@ -76,7 +76,13 @@ ft_hy0          pshs    d,x,y,u
                 cmpb    #16*3
                 beq     fh0_x
                 ldx     #hw_desc        ; (2026-12-22: the Kernal's, so a
-                lda     ,x              ;   File Tools loaded again finds it)
+                cmpb    #17*3           ;   File Tools loaded again finds it)
+                blo     fh0_d
+                leax    s_hmmod,pcr     ; (2026-12-26) 17-20: "HyFS Memory",
+                stx     hm_dsc+2,pcr    ;   the temporary files' calls (loaded
+                leax    hm_dsc,pcr      ;   and let go inside the call: its
+fh0_d           stx     ft_hwd,pcr      ;   descriptor here)
+                lda     ,x
                 cmpa    #$FF
                 bne     fh0_s           ; (loaded: an outer call's)
                 lda     curDrive        ; (loading reads the system drive:
@@ -92,25 +98,31 @@ ft_hy0          pshs    d,x,y,u
                 puls    cc
                 leas    3,s
                 bcs     fh0_x           ; (no room: writes refused)
-fh0_s           ldx     #hw_desc        ; given to the HyFS module (its
+fh0_s           ldx     ft_hwd,pcr      ; given to the HyFS module (its
                 ldu     bv_fs           ;   hw_ptr, +9)
                 stx     9,u
 fh0_x           puls    d,x,y,u,pc
 fh0_go          pshs    d,x,y,u
                 clrb
-                ldx     #hw_desc
+                ldx     ft_hwd,pcr
                 jmp     md_go
 ft_hy1          pshs    d,x,y,u
-                ldx     #hw_desc
+                ldx     ft_hwd,pcr
+                beq     fh1_x
                 lda     ,x
                 cmpa    #$FF
                 beq     fh1_x
                 ldu     bv_fs           ; taken back
                 ldx     #0
                 stx     9,u
-                ldx     #hw_desc
+                ldx     ft_hwd,pcr
                 jsr     md_free
 fh1_x           puls    d,x,y,u,pc
+ft_hwd          fdb     0               ; the writer's descriptor in use
+hm_dsc          fcb     $FF,1           ; (2026-12-26) "HyFS Memory"
+                fdb     0               ;   (its name put in by ft_hy0)
+                fdb     0
+s_hmmod         fcn     "HyFS Memory"
 
 ft_tab          lbra    tk_mkdir        ; 0: MakeDir
                 lbra    tk_movef        ; 1: MoveFile
@@ -129,6 +141,47 @@ ft_tab          lbra    tk_mkdir        ; 0: MakeDir
                 lbra    tk_bldgde       ; 14: BldGDirEntry (out of the Kernal in 0.600)
                 lbra    tk_getfdb       ; 15: GetFreeDirBlk
                 lbra    tk_swapscan     ; 16: SwapScan (0.743)
+                lbra    tk_hytemp       ; 17: HyTemp (2026-12-26: HyFS's own
+                lbra    tk_hygrow       ; 18: HyGrow   calls, memory backed by
+                lbra    tk_hyruns       ; 19: HyRuns   temporary files; the
+                lbra    tk_hydel        ; 20: HyDel    memory manager's, private)
+
+;----------------------------------------------------------------------
+; (2026-12-26) HyFS's own calls on the current drive (docs/hyfs.md,
+; "Temporary files"; the HyFS Write module's hy_*): the registers as the
+; caller left them, the results back in them. Carry set, X = the error
+; (WR_PR_ON: not a HyFS drive of 256-byte clusters, or no room to load
+; the writer).
+;   17 HyTemp  -> B:X = a new temporary file
+;   18 HyGrow  A = record, B:X = the file, Y = clusters to add (unwritten)
+;   19 HyRuns  A = record, B:X, Y = a buffer, U = its room -> U = the runs
+;              (6 bytes: first LSN 3, sectors 3, bit 23 unwritten)
+;   20 HyDel   B:X: deleted at once, no Trash
+;----------------------------------------------------------------------
+tk_hytemp       pshs    d,x,y,u
+                lda     #4
+                bra     tk_hy
+tk_hygrow       pshs    d,x,y,u
+                lda     #5
+                bra     tk_hy
+tk_hyruns       pshs    d,x,y,u
+                lda     #6
+                bra     tk_hy
+tk_hydel        pshs    d,x,y,u
+                lda     #7
+tk_hy           leax    ,s              ; (the registers, read and written)
+                ldu     bv_fs
+                beq     tkh_n
+                jsr     17,u
+                bcs     tkh_e
+                puls    d,x,y,u
+                andcc   #$FE
+                rts
+tkh_n           ldx     #WR_PR_ON
+tkh_e           stx     2,s
+                puls    d,x,y,u
+                orcc    #1
+                rts
 
 ;----------------------------------------------------------------------
 ; SwapScan (TIGER; moved here from the Kernal in 0.743 for its room): the

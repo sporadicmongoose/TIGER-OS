@@ -10,6 +10,9 @@
 ;   3  a folder's block      RBF entries back into HyFS ones
 ; (0: nothing; the load alone). U = the HyFS module's context (C_*). Out
 ; as WriteLSN: carry set, X = the error.
+; (2026-12-26) and HyFS's own calls, from File Tools through the HyFS
+; module's rv_hy: A = 4 HyTemp, 5 HyGrow, 6 HyRuns, 7 HyDel (hy_*,
+; below): memory backed by temporary files (docs/hyfs.md).
 ; Loaded for File Tools' calls on such a drive (the HyFS module's
 ; rv_prep: md_go), let go after each on a 64K machine (rv_done); with no
 ; writer loaded those writes answer WR_PR_ON.
@@ -50,6 +53,8 @@ C_RD            equ     6               ; (values)
 C_DS            equ     8
 C_RNGW          equ     10              ; (offsets from the context)
 C_INRW          equ     12
+C_PB            equ     14              ; (2026-12-26) rv_hy's caller's registers
+DS_TC           equ     16              ; (2026-12-26) 1: temporary files emptied
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -60,7 +65,11 @@ mod_start       fdb     M_SYNC
                 fcb     0
                 fdb     hw_exports
                 fdb     0
+                ifdef   HYMEM
+mod_name        fcs     "HyFS Memory"
+                else
 mod_name        fcs     "HyFS Write"
+                endc
 hw_exports      fdb     hw_main
 
 ; hw_main: the context taken; the sector sorted (as the HyFS module's
@@ -69,7 +78,8 @@ hw_main         tsta                    ; (A = 0: the load alone)
                 bne     hm_go
                 andcc   #$FE
                 rts
-hm_go           ldd     C_LSN,u
+hm_go           sta     hm_op,pcr
+                ldd     C_LSN,u
                 std     wv_lsn,pcr
                 ldd     C_BUF,u
                 std     wv_buf,pcr
@@ -87,6 +97,18 @@ hm_go           ldd     C_LSN,u
                 stx     w_inrw,pcr
                 leax    -256,u          ; (the HyFS module's rw1, just before
                 stx     w_b4,pcr        ;   its context)
+                lda     hm_op,pcr       ; (2026-12-26) HyFS's own calls: the
+                cmpa    #4              ;   "HyFS Memory" module (this source,
+                                        ;   HYMEM: the temporary files' calls
+                                        ;   alone, so the writer stays small
+                                        ;   for a 64K machine)
+                ifdef   HYMEM
+                lbhs    hy_go
+                lbra    rvw_ro
+                else
+                lbhs    rvw_ro
+                endc
+                ifndef  HYMEM
                 ldu     rv_ds,pcr       ; 256-byte clusters only; not LSN 0
                 tst     DS_SH,u         ;   or the header's copy
                 bne    rvw_ro
@@ -112,6 +134,7 @@ hm_go           ldd     C_LSN,u
                 ldd     wv_lsn,pcr      ; data: as it is
                 ldx     wv_buf,pcr
                 jmp     [wv_wr,pcr]
+                endc
 hm_x            ldx     #0
                 andcc   #$FE
                 rts
@@ -133,6 +156,7 @@ wseal           pshs    d
 ; D = LSN, X = buffer: read plainly
 raw_at          jmp     [w_rd,pcr]
 
+                ifndef  HYMEM
 ;----------------------------------------------------------------------
 ; wd_fd: an RBF FD (wv_buf) over a HyFS descriptor (rw2): its size, times
 ; and record 0 brought up to date; a folder's blocks remembered again
@@ -858,9 +882,11 @@ wmm_h           ldx     wv_buf,pcr      ; the new byte
 wmm_sh          lsra
                 decb
                 bne     wmm_sh
-                ldx     wv_buf,pcr
+                ldx     wv_buf,pcr      ; (2026-12-26: unsigned; b,x was signed)
                 ldb     wm_i,pcr
-                ora     b,x
+                abx
+                ora     ,x
+                ldx     wv_buf,pcr
                 bra     wmm_s
 wmm_b           ldx     wv_buf,pcr
                 ldb     wm_i,pcr
@@ -888,6 +914,7 @@ wmm_n           ldd     wm_g,pcr
                 lbcs    wv_x
 wmm_ok          lbra    wv_ok
 
+                endc
 ; w_hdr: wm_df (signed) added to the zone's free clusters in both headers
 ; (rw4; a header not sound: left alone)
 w_hdr           ldd     wm_df,pcr
@@ -949,7 +976,11 @@ wtk_g           ldu     rv_ds,pcr       ; past the last group?
                 bcs     wtk_e
                 leax    rw4,pcr
                 clrb
-wtk_b           lda     b,x
+wtk_b           pshs    b               ; (2026-12-26: b,x is signed: bytes
+                abx                     ;   128-255 were read from before the
+                lda     ,x              ;   buffer; the byte, unsigned)
+                leax    rw4,pcr
+                puls    b
                 coma
                 bne     wtk_f
                 incb
@@ -1035,7 +1066,7 @@ wb_s            sta     ,x
                 bcs     wb_e
                 lbsr    w_hdr
                 bcs     wb_e
-                ldd     wt_c,pcr        ; the Kernal's map sector: its LSN
+w_kbit          ldd     wt_c,pcr        ; the Kernal's map sector: its LSN
                 ldu     rv_ds,pcr       ;   zs + c, sector LSN / 2048
                 addd    DS_ZS,u
                 std     wt_c,pcr
@@ -1076,6 +1107,7 @@ wm_ml           tst     ,s
                 bra     wm_ml
 wm_mx           leas    1,s
                 rts
+                ifndef  HYMEM
 ; w_rxq: the extent blocks queued by wm_free (descriptors gone) freed
 w_rxq           ldb     wq_n,pcr
                 beq     wq_x
@@ -1158,6 +1190,7 @@ wf_n1           ldd     wf_c,pcr
                 lbne     wf_l1
                 rts
 
+                endc
 ; wm_fl: the HyFS map sector in rw2 (wm_j; $FF none) written, and its
 ; group summarised: free clusters and the longest free run, into the
 ; group table; the change in free clusters added to wm_df
@@ -1241,6 +1274,819 @@ wfl_nx          decb
 wfl_x           andcc   #$FE
 wfl_e           rts
 
+                ifdef   HYMEM
+;----------------------------------------------------------------------
+; (2026-12-26) HyFS's own calls: memory backed by temporary files
+; (docs/hyfs.md, "Temporary files"). hy_pb -> the caller's registers as
+; PSHS D,X,Y,U left them: 0 A, 1 B, 2 X, 4 Y, 6 U (read, and written
+; back for the results). A descriptor is B:X (a cluster: B 0 while
+; volumes are 16MB at most). Temporary files keep their records in the
+; descriptor (0-6). Carry set, X = the error.
+;   4 HyTemp   -> B:X = a new temporary file (kind 4, in no folder, first
+;              in the header's chain at $10); the first call after a
+;              start-up empties the chain (a crash leaves nothing behind)
+;   5 HyGrow   A = a record, B:X, Y = clusters: the record (made if not
+;              there) given Y more clusters, not written (its extents
+;              marked unwritten: they read as zeros); a run next to the
+;              last unwritten extent extends it
+;   6 HyRuns   A = a record, B:X, Y = a buffer, U = its room in runs ->
+;              U = the runs: 6 bytes each, the first LSN (3) and the
+;              sectors (3, bit 23 unwritten), in the record's order
+;   7 HyDel    B:X: deleted at once (no Trash): out of the chain, every
+;              cluster freed
+; A page written back is a raw sector write (the HyFS module's rv_raww):
+; none of this runs then.
+;----------------------------------------------------------------------
+hy_go           ldd     C_PB,u
+                std     hy_pb,pcr
+                lda     #$FF
+                sta     hy_cur,pcr
+                lda     hm_op,pcr
+                cmpa    #4
+                lbeq    hy_temp
+                cmpa    #5
+                lbeq    hy_grow
+                cmpa    #6
+                lbeq    hy_runs
+                cmpa    #7
+                lbeq    hy_del
+hy_bad          ldx     #STRUCT_MISMAT
+                orcc    #1
+                rts
+hy_inv          ldx     #INV_RECORD
+                orcc    #1
+                rts
+hy_ok           ldx     #0
+                andcc   #$FE
+                rts
+
+; hy_dl: D = a cluster -> D = its first sector (S = 0)
+hy_dl           ldu     rv_ds,pcr
+                addd    DS_ZS,u
+                rts
+; hy_rdd: D = a temporary file's descriptor -> rw3 (hy_a); kind 4, its
+; table in it
+hy_rdd          std     hy_a,pcr
+                bsr     hy_dl
+                leax    rw3,pcr
+                lbsr    raw_at
+                bcs     hrd_x
+                leax    rw3,pcr
+                lbsr    isdesc
+                bcs     hy_bad
+                lda     rw3+3,pcr
+                cmpa    #4
+                bne     hy_bad
+                tst     rw3+$27,pcr
+                bne     hy_bad
+                andcc   #$FE
+hrd_x           rts
+; hy_wrd: rw3 sealed and written to hy_a's sector
+hy_wrd          ldd     hy_a,pcr
+                bsr     hy_dl
+                leax    rw3,pcr
+                lbra    wseal
+; hy_rdh: the header -> rw4 (sound)
+hy_rdh          ldd     #0
+                leax    rw4,pcr
+                lbsr    raw_at
+                bcs     hrh_x
+                leax    rw4,pcr
+                lbsr    crc_ok
+                bcs     hy_bad
+hrh_x           rts
+; hy_wrh: rw4 sealed, written as the header and its copy
+hy_wrh          leax    rw4,pcr
+                ldd     #0
+                lbsr    wseal
+                bcs     hrh_x
+                ldu     rv_ds,pcr
+                ldd     DS_NS,u
+                subd    #1
+                leax    rw4,pcr
+                lbra    wraw
+; hy_ent: hy_r -> X = its entry in rw3 (hy_e)
+hy_ent          lda     hy_r,pcr
+                ldb     #24
+                mul
+                addd    #$40
+                leax    rw3,pcr
+                leax    d,x
+                stx     hy_e,pcr
+                rts
+; hy_rec: the caller's A (a record, 0-6) and B:X (the descriptor read)
+hy_rec          ldx     hy_pb,pcr
+                lda     ,x
+                cmpa    #6
+                bhi     hrc_i
+                sta     hy_r,pcr
+                tst     1,x
+                bne     hrc_b
+                ldd     2,x
+                lbsr    hy_rdd
+                bcs     hrc_x
+                bsr     hy_ent
+                andcc   #$FE
+hrc_x           rts
+hrc_i           leas    2,s
+                lbra    hy_inv
+hrc_b           leas    2,s
+                lbra    hy_bad
+
+;----------------------------------------------------------------------
+; 4 HyTemp
+hy_temp         ldu     rv_ds,pcr       ; the first since start-up: the
+                tst     DS_TC,u         ;   chain emptied
+                bne     hte_go
+hte_cl          bsr     hy_rdh
+                lbcs    hte_x
+                ldd     rw4+$12,pcr
+                beq     hte_cd
+                lbsr    hy_delc
+                bcc     hte_cl
+                lbsr    hy_rdh          ; (damaged: the chain let go, its
+                lbcs    hte_x           ;   clusters left for a check)
+                ldd     #0
+                std     rw4+$10,pcr
+                std     rw4+$12,pcr
+                lbsr    hy_wrh
+                lbcs    hte_x
+hte_cd          ldu     rv_ds,pcr
+                lda     #1
+                sta     DS_TC,u
+hte_go          lbsr    w_take          ; its descriptor's cluster
+                bcs     hte_x
+                std     hy_a,pcr
+                lbsr    hy_rdh
+                bcs     hte_x
+                leax    rw3,pcr
+                lbsr    zero
+                ldd     #$5244          ; "RD", version 1, kind 4
+                std     rw3,pcr
+                ldd     #$0104
+                std     rw3+2,pcr
+                ldd     #$0180          ; read and write for its owner
+                std     rw3+6,pcr
+                lda     #$03            ; hidden, system
+                sta     rw3+8,pcr
+                ldd     rw4+$0C,pcr     ; its folder: the root (in none)
+                std     rw3+$20,pcr
+                ldd     rw4+$0E,pcr
+                std     rw3+$22,pcr
+                ldd     rw4+$10,pcr     ; the next: the chain's first
+                std     rw3+$38,pcr
+                ldd     rw4+$12,pcr
+                std     rw3+$3A,pcr
+                lbsr    hy_wrd          ; the descriptor, then the header
+                bcs     hte_x
+                ldd     #0
+                std     rw4+$10,pcr
+                ldd     hy_a,pcr
+                std     rw4+$12,pcr
+                lbsr    hy_wrh
+                bcs     hte_x
+                ldx     hy_pb,pcr
+                clr     1,x
+                ldd     hy_a,pcr
+                std     2,x
+                lbra    hy_ok
+hte_x           rts
+
+;----------------------------------------------------------------------
+; 7 HyDel
+hy_del          ldx     hy_pb,pcr
+                tst     1,x
+                lbne    hy_bad
+                ldd     2,x
+; hy_delc: D = a temporary file: deleted
+hy_delc         std     hy_d,pcr
+                ldd     #0
+                std     wm_df,pcr
+                ldd     hy_d,pcr
+                lbsr    hy_rdd
+                lbcs    hdl_x
+                lbsr    hy_rdh          ; out of the chain
+                lbcs    hdl_x
+                ldd     rw4+$12,pcr
+                cmpd    hy_a,pcr
+                bne     hdl_w
+                ldd     rw3+$38,pcr     ; the first: the header names the next
+                std     rw4+$10,pcr
+                ldd     rw3+$3A,pcr
+                std     rw4+$12,pcr
+                lbsr    hy_wrh
+                lbcs    hdl_x
+                bra     hdl_fr
+hdl_w           ldx     #0              ; (a loop guard)
+                stx     hy_cnt,pcr
+hdl_wl          cmpd    #0
+                lbeq    hy_bad          ; not in the chain
+                std     hy_p,pcr
+                lbsr    hy_dl
+                leax    rw1,pcr
+                lbsr    raw_at
+                lbcs    hdl_x
+                leax    rw1,pcr
+                lbsr    isdesc
+                lbcs    hy_bad
+                ldd     hy_cnt,pcr
+                addd    #1
+                std     hy_cnt,pcr
+                cmpd    #$1000
+                lbhs    hy_bad
+                ldd     rw1+$3A,pcr
+                cmpd    hy_a,pcr
+                bne     hdl_wl
+                ldd     rw3+$38,pcr     ; the one before names the next
+                std     rw1+$38,pcr
+                ldd     rw3+$3A,pcr
+                std     rw1+$3A,pcr
+                ldd     hy_p,pcr
+                lbsr    hy_dl
+                leax    rw1,pcr
+                lbsr    wseal
+                lbcs    hdl_x
+hdl_fr          clr     hy_r,pcr        ; each record's clusters freed
+hdl_r           lbsr    hy_ent
+                lda     9,x
+                anda    #1
+                beq     hdl_rn
+                lda     8,x
+                beq     hdl_rn
+                cmpa    #$80
+                beq     hdl_xb
+                leay    10,x
+                lbsr    hy_fext
+                lbcs    hdl_x
+                ldx     hy_e,pcr
+                lda     8,x
+                cmpa    #2
+                bne     hdl_rn
+                leay    16,x
+                lbsr    hy_fext
+                lbcs    hdl_x
+                bra     hdl_rn
+hdl_xb          ldd     11,x            ; an extent block chain
+hdl_bl          std     hy_bx,pcr
+                beq     hdl_rn
+                lbsr    hy_dl
+                leax    rw4,pcr
+                lbsr    raw_at
+                lbcs    hdl_x
+                lda     rw4+2,pcr
+                sta     hy_k,pcr
+                leay    rw4+8,pcr
+hdl_be          tst     hy_k,pcr
+                beq     hdl_bn
+                pshs    y
+                lbsr    hy_fext
+                puls    y
+                bcs     hdl_x
+                leay    6,y
+                dec     hy_k,pcr
+                bra     hdl_be
+hdl_bn          ldd     rw4+4,pcr       ; the next block; this one freed
+                pshs    d
+                ldd     hy_bx,pcr
+                std     hy_c0,pcr
+                ldd     #1
+                std     hy_ln,pcr
+                lbsr    hy_frun
+                puls    d
+                bcs     hdl_x
+                bra     hdl_bl
+hdl_rn          inc     hy_r,pcr
+                lda     hy_r,pcr
+                cmpa    #7
+                lblo    hdl_r
+                leax    rw1,pcr         ; the descriptor cleared ("RD" gone),
+                lbsr    zero            ;   then freed
+                ldd     hy_a,pcr
+                lbsr    hy_dl
+                leax    rw1,pcr
+                lbsr    wraw
+                bcs     hdl_x
+                ldd     hy_a,pcr
+                std     hy_c0,pcr
+                ldd     #1
+                std     hy_ln,pcr
+                lbsr    hy_frun
+                bcs     hdl_x
+                lbsr    hy_ffl
+                bcs     hdl_x
+                lbsr    w_hdr
+                bcs     hdl_x
+                lbra    hy_ok
+hdl_x           rts
+; hy_fext: Y = an extent (cluster 3, count 3): its clusters freed
+hy_fext         ldd     1,y
+                std     hy_c0,pcr
+                ldd     4,y
+                std     hy_ln,pcr
+; hy_frun: hy_ln clusters from hy_c0 freed (the map sector in rw2 kept
+; while they are in its group: hy_cur; hy_ffl writes it)
+hy_frun         ldd     hy_ln,pcr
+                beq     hfr_ok
+                ldd     hy_c0,pcr       ; its group
+                lsra
+                lsra
+                lsra
+                cmpa    hy_cur,pcr
+                beq     hfr_b
+                pshs    a
+                bsr     hy_ffl
+                puls    a
+                bcs     hfr_x
+                sta     hy_cur,pcr
+                tfr     a,b
+                clra
+                ldu     rv_ds,pcr
+                addd    DS_MP,u
+                leax    rw2,pcr
+                lbsr    raw_at
+                bcs     hfr_x
+hfr_b           ldd     hy_c0,pcr       ; its byte: (c / 8) mod 256
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                leax    rw2,pcr
+                abx
+                lda     hy_c0+1,pcr
+                lbsr    w_mask
+                coma
+                anda    ,x
+                sta     ,x
+                ldd     hy_c0,pcr       ; the Kernal's copy
+                std     wt_c,pcr
+                clr     wt_op,pcr
+                lbsr    w_kbit
+                ldd     hy_c0,pcr
+                addd    #1
+                std     hy_c0,pcr
+                ldd     hy_ln,pcr
+                subd    #1
+                std     hy_ln,pcr
+                bra     hy_frun
+hfr_ok          andcc   #$FE
+hfr_x           rts
+; hy_ffl: the map sector in rw2 (group hy_cur; $FF none) written and its
+; group summarised (wm_df)
+hy_ffl          lda     hy_cur,pcr
+                cmpa    #$FF
+                beq     hfr_ok
+                sta     wm_j,pcr
+                leax    rw2,pcr
+                stx     wm_mb,pcr
+                lda     #$FF
+                sta     hy_cur,pcr
+                lbra    wm_fl
+
+;----------------------------------------------------------------------
+; hy_take: hy_want clusters wanted -> hy_c0, hy_ln (1 to hy_want) taken:
+; the first group whose longest free run holds them all, else the
+; longest run there is; its map sector (rw2) written, the group
+; summarised (rw1, wm_df), the Kernal's copy kept. Carry set: none free.
+hy_take         ldu     rv_ds,pcr       ; the group table (32 groups at most)
+                ldd     DS_MP,u
+                addd    DS_GR,u
+                leax    rw1,pcr
+                lbsr    raw_at
+                lbcs    htk_x
+                ldd     #0
+                std     hy_bl,pcr
+                clr     hy_g,pcr
+htk_l           ldu     rv_ds,pcr
+                ldb     hy_g,pcr
+                clra
+                cmpd    DS_GR,u
+                bhs     htk_e
+                lslb
+                lslb
+                leax    rw1,pcr
+                abx
+                ldd     2,x             ; its longest run
+                cmpd    hy_want,pcr
+                bhs     htk_f
+                cmpd    hy_bl,pcr
+                bls     htk_n
+                std     hy_bl,pcr
+                lda     hy_g,pcr
+                sta     hy_bg,pcr
+htk_n           inc     hy_g,pcr
+                bra     htk_l
+htk_f           ldd     hy_want,pcr
+                std     hy_ln,pcr
+                lda     hy_g,pcr
+                sta     hy_bg,pcr
+                bra     htk_m
+htk_e           ldd     hy_bl,pcr
+                bne     htk_s
+                ldx     #INSUFF_SPACE
+                orcc    #1
+                rts
+htk_s           std     hy_ln,pcr
+htk_m           ldb     hy_bg,pcr       ; its map sector
+                clra
+                ldu     rv_ds,pcr
+                addd    DS_MP,u
+                leax    rw2,pcr
+                lbsr    raw_at
+                lbcs    htk_x
+                ldd     #0              ; the first free run of hy_ln
+                std     hy_i,pcr
+                std     hy_cnt,pcr
+                leax    rw2,pcr
+                lda     #$80
+                sta     hy_m,pcr
+hts_l           lda     ,x
+                anda    hy_m,pcr
+                bne     hts_u
+                ldd     hy_cnt,pcr
+                bne     hts_c
+                ldd     hy_i,pcr
+                std     hy_st,pcr
+hts_c           ldd     hy_cnt,pcr
+                addd    #1
+                std     hy_cnt,pcr
+                cmpd    hy_ln,pcr
+                beq     hts_f
+                bra     hts_n
+hts_u           ldd     #0
+                std     hy_cnt,pcr
+hts_n           ldd     hy_i,pcr
+                addd    #1
+                std     hy_i,pcr
+                cmpd    #2048
+                beq     hts_bad
+                lsr     hy_m,pcr
+                bne     hts_l
+                lda     #$80
+                sta     hy_m,pcr
+                leax    1,x
+                bra     hts_l
+hts_bad         ldx     #BAD_BAM        ; (the summary was wrong)
+                orcc    #1
+                rts
+hts_f           ldb     hy_bg,pcr       ; its first cluster: g x 2048 + st
+                clra
+                tfr     b,a
+                clrb
+                lsla
+                lsla
+                lsla
+                addd    hy_st,pcr
+                std     hy_c0,pcr
+                ldd     hy_st,pcr       ; its bits set
+                std     hy_i,pcr
+                ldd     hy_ln,pcr
+                std     hy_cnt,pcr
+htm_l           ldd     hy_i,pcr
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                leax    rw2,pcr
+                leax    d,x
+                lda     hy_i+1,pcr
+                lbsr    w_mask
+                ora     ,x
+                sta     ,x
+                ldd     hy_i,pcr
+                addd    #1
+                std     hy_i,pcr
+                ldd     hy_cnt,pcr
+                subd    #1
+                std     hy_cnt,pcr
+                bne     htm_l
+                lda     hy_bg,pcr       ; written, summarised
+                sta     wm_j,pcr
+                leax    rw2,pcr
+                stx     wm_mb,pcr
+                lbsr    wm_fl
+                bcs     htk_x
+                ldd     hy_c0,pcr       ; the Kernal's copy
+                std     hy_i,pcr
+                ldd     hy_ln,pcr
+                std     hy_cnt,pcr
+htk_k           ldd     hy_i,pcr
+                std     wt_c,pcr
+                lda     #1
+                sta     wt_op,pcr
+                lbsr    w_kbit
+                ldd     hy_i,pcr
+                addd    #1
+                std     hy_i,pcr
+                ldd     hy_cnt,pcr
+                subd    #1
+                std     hy_cnt,pcr
+                bne     htk_k
+                ldd     hy_c0,pcr
+                andcc   #$FE
+htk_x           rts
+
+;----------------------------------------------------------------------
+; 5 HyGrow
+hy_grow         ldd     #0
+                std     wm_df,pcr
+                ldx     hy_pb,pcr
+                ldd     4,x
+                lbeq    hy_ok
+                std     hy_n,pcr
+                std     hy_add,pcr
+                lbsr    hy_rec
+                bcs     hgr_x
+                lda     9,x             ; a new record: an empty entry
+                anda    #1
+                bne     hgr_l
+                ldb     #23
+hgr_z           clr     b,x
+                decb
+                bpl     hgr_z
+                lda     #1
+                sta     9,x
+hgr_l           ldd     hy_n,pcr
+                beq     hgr_d
+                std     hy_want,pcr
+                lbsr    hy_take
+                bcs     hgr_x
+                lbsr    hy_app
+                bcs     hgr_x
+                ldd     hy_n,pcr
+                subd    hy_ln,pcr
+                std     hy_n,pcr
+                bra     hgr_l
+hgr_d           ldx     hy_e,pcr        ; its size: + clusters x 256
+                ldd     1,x
+                addd    hy_add,pcr
+                std     1,x
+                bcc     hgr_s
+                inc     ,x
+hgr_s           ldd     rw3+$2C,pcr     ; the file's size too
+                addd    hy_add,pcr
+                std     rw3+$2C,pcr
+                bcc     hgr_t
+                inc     rw3+$2B,pcr
+hgr_t           lda     hy_r,pcr        ; records: one more than the highest
+                inca
+                cmpa    rw3+$26,pcr
+                bls     hgr_w
+                sta     rw3+$26,pcr
+hgr_w           lbsr    hy_wrd
+                bcs     hgr_x
+                lbsr    w_hdr
+                bcs     hgr_x
+                lbra    hy_ok
+hgr_x           rts
+
+; hy_app: the run hy_c0, hy_ln (unwritten) put after the record's
+; extents (hy_e): one or two in the entry, then an extent block chain
+hy_app          ldx     hy_e,pcr
+                lda     8,x
+                beq     hap_0
+                cmpa    #1
+                beq     hap_1
+                cmpa    #2
+                beq     hap_2
+                cmpa    #$80
+                lbeq    hap_b
+                lbra    hy_bad
+hap_0           inc     8,x
+                leay    10,x
+                lbra    hy_put
+hap_1           leay    10,x
+                lbsr    hy_mrg
+                lbcc    hap_ok
+                ldx     hy_e,pcr
+                inc     8,x
+                leay    16,x
+                lbra    hy_put
+hap_2           leay    16,x
+                lbsr    hy_mrg
+                bcc     hap_ok
+                ldd     hy_c0,pcr       ; a third: the entry's two and it
+                pshs    d               ;   into an extent block
+                ldd     hy_ln,pcr
+                pshs    d
+                ldd     #1
+                std     hy_want,pcr
+                lbsr    hy_take
+                puls    x,y             ; (X = the run's length, Y its start)
+                bcs     hap_x
+                stx     hy_ln,pcr
+                sty     hy_c0,pcr
+                std     hy_bx,pcr
+                leax    rw4,pcr
+                lbsr    zero
+                ldd     #$5258          ; "RX", 3 extents
+                std     rw4,pcr
+                lda     #3
+                sta     rw4+2,pcr
+                ldx     hy_e,pcr
+                leax    10,x
+                leay    rw4+8,pcr
+                ldb     #12
+hap_c           lda     ,x+
+                sta     ,y+
+                decb
+                bne     hap_c
+                leay    rw4+20,pcr
+                bsr     hy_put
+                bsr     hap_wb
+                bcs     hap_x
+                ldx     hy_e,pcr        ; the entry: $80, the block
+                lda     #$80
+                sta     8,x
+                clr     10,x
+                ldd     hy_bx,pcr
+                std     11,x
+                ldb     #13
+hap_z           clr     b,x
+                incb
+                cmpb    #22
+                blo     hap_z
+hap_ok          andcc   #$FE
+hap_x           rts
+; hap_wb: rw4 sealed, written to block hy_bx
+hap_wb          ldd     hy_bx,pcr
+                lbsr    hy_dl
+                leax    rw4,pcr
+                lbra    wseal
+; hy_put: Y -> an extent: hy_c0, hy_ln, unwritten
+hy_put          clr     ,y
+                ldd     hy_c0,pcr
+                std     1,y
+                lda     #$80
+                sta     3,y
+                ldd     hy_ln,pcr
+                std     4,y
+                andcc   #$FE
+                rts
+; hy_mrg: Y -> an extent: carry clear if the run (hy_c0, hy_ln) follows
+; it and it is unwritten (it is extended)
+hy_mrg          lda     3,y
+                cmpa    #$80
+                bne     hmg_n
+                tst     ,y
+                bne     hmg_n
+                ldd     1,y
+                addd    4,y
+                bcs     hmg_n
+                cmpd    hy_c0,pcr
+                bne     hmg_n
+                ldd     4,y
+                addd    hy_ln,pcr
+                bcs     hmg_n
+                std     4,y
+                andcc   #$FE
+                rts
+hmg_n           orcc    #1
+                rts
+; hap_b: an extent block chain: to its last block
+hap_b           ldd     11,x
+hab_l           std     hy_bx,pcr
+                lbsr    hy_dl
+                leax    rw4,pcr
+                lbsr    raw_at
+                bcs     hap_x
+                ldd     rw4+4,pcr
+                bne     hab_l
+                lda     rw4+2,pcr       ; its last extent
+                beq     hab_a
+                deca
+                ldb     #6
+                mul
+                addd    #8
+                leay    rw4,pcr
+                leay    d,y
+                bsr     hy_mrg
+                bcc     hap_wb
+hab_a           lda     rw4+2,pcr       ; room for one more?
+                cmpa    #NX
+                bhs     hab_n
+                ldb     #6
+                mul
+                addd    #8
+                leay    rw4,pcr
+                leay    d,y
+                lbsr    hy_put
+                inc     rw4+2,pcr
+                lbra    hap_wb
+hab_n           ldd     hy_c0,pcr       ; a new block after it
+                pshs    d
+                ldd     hy_ln,pcr
+                pshs    d
+                ldd     #1
+                std     hy_want,pcr
+                lbsr    hy_take
+                puls    x,y
+                lbcs    hap_x
+                stx     hy_ln,pcr
+                sty     hy_c0,pcr
+                pshs    d               ; the new block's cluster
+                clr     rw4+3,pcr
+                std     rw4+4,pcr
+                lbsr    hap_wb          ; the last one names it
+                puls    d
+                lbcs    hap_x
+                std     hy_bx,pcr
+                leax    rw4,pcr
+                lbsr    zero
+                ldd     #$5258
+                std     rw4,pcr
+                lda     #1
+                sta     rw4+2,pcr
+                leay    rw4+8,pcr
+                lbsr    hy_put
+                lbra    hap_wb
+
+;----------------------------------------------------------------------
+; 6 HyRuns
+hy_runs         ldx     hy_pb,pcr
+                ldd     4,x
+                std     hy_out,pcr
+                ldd     6,x
+                std     hy_max,pcr
+                ldd     #0
+                std     hy_cnt,pcr
+                lbsr    hy_rec
+                bcs     hru_x
+                lda     9,x
+                anda    #1
+                lbeq    hy_inv          ; no such record
+                lda     8,x
+                beq     hru_d
+                cmpa    #$80
+                beq     hru_b
+                leay    10,x
+                bsr     hy_emit
+                bcs     hru_d
+                ldx     hy_e,pcr
+                lda     8,x
+                cmpa    #2
+                bne     hru_d
+                leay    16,x
+                bsr     hy_emit
+                bra     hru_d
+hru_b           ldd     11,x
+hru_bl          std     hy_bx,pcr
+                beq     hru_d
+                lbsr    hy_dl
+                leax    rw4,pcr
+                lbsr    raw_at
+                bcs     hru_x
+                lda     rw4+2,pcr
+                sta     hy_k,pcr
+                leay    rw4+8,pcr
+hru_be          tst     hy_k,pcr
+                beq     hru_bn
+                bsr     hy_emit
+                bcs     hru_d
+                leay    6,y
+                dec     hy_k,pcr
+                bra     hru_be
+hru_bn          ldd     rw4+4,pcr
+                bra     hru_bl
+hru_d           pshs    cc,x            ; U = the runs given
+                ldx     hy_pb,pcr
+                ldd     hy_cnt,pcr
+                std     6,x
+                puls    cc,x
+                bcs     hru_x
+                lbra    hy_ok
+hru_x           rts
+; hy_emit: Y -> an extent: a run (its first LSN, its sectors) given, if
+; there is room (else carry set, X BFR_OVERFLOW). Y kept.
+hy_emit         ldd     hy_cnt,pcr
+                cmpd    hy_max,pcr
+                bhs     hem_f
+                addd    #1
+                std     hy_cnt,pcr
+                ldx     hy_out,pcr
+                ldd     1,y
+                ldu     rv_ds,pcr
+                addd    DS_ZS,u
+                std     1,x
+                lda     ,y
+                adca    #0
+                sta     ,x
+                ldd     3,y
+                std     3,x
+                lda     5,y
+                sta     5,x
+                leax    6,x
+                stx     hy_out,pcr
+                andcc   #$FE
+                rts
+hem_f           ldx     #BFR_OVERFLOW
+                orcc    #1
+                rts
+
+                endc
 ; (as hyfsview.asm's)
 ; X = 256 bytes: zeros (X kept)
 zero            pshs    x,b
@@ -1304,6 +2150,30 @@ cr_nx           decb
 ; data
 ;----------------------------------------------------------------------
 wv_lsn          fdb     0
+hm_op           fcb     0               ; (2026-12-26) the call (A)
+hy_pb           fdb     0               ; HyFS's own calls (hy_*)
+hy_a            fdb     0
+hy_d            fdb     0
+hy_p            fdb     0
+hy_r            fcb     0
+hy_e            fdb     0
+hy_n            fdb     0
+hy_add          fdb     0
+hy_want         fdb     0
+hy_c0           fdb     0
+hy_ln           fdb     0
+hy_st           fdb     0
+hy_i            fdb     0
+hy_cnt          fdb     0
+hy_bl           fdb     0
+hy_bg           fcb     0
+hy_g            fcb     0
+hy_m            fcb     0
+hy_k            fcb     0
+hy_cur          fcb     $FF
+hy_bx           fdb     0
+hy_out          fdb     0
+hy_max          fdb     0
 wv_buf          fdb     0
 wv_wr           fdb     0
 w_rd            fdb     0

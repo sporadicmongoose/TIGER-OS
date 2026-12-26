@@ -99,21 +99,36 @@ works unchanged:
 - **Where it runs (0.782):** the "HyFS" module sorts nothing itself; the
   "HyFS Write" module (`drivers/hyfswrite.asm`) does all of the above. File
   Tools loads it for each of its calls that may write on such a drive
-  (not the search path, FindFTypes, BldGDirEntry or SwapScan) and lets it
-  go after the outermost call. A write with no writer loaded (a
+  (not the search path, FindFTypes, BldGDirEntry or SwapScan; its calls
+  17-20 too, the temporary files') and lets it go after the outermost call. A write with no writer loaded (a
   program's own PutBlock, the Kernal's SaveFile or WriteFile outside File
-  Tools) answers WR_PR_ON. On a 64K machine the writer needs about 15
-  pages of the pool; with less free it is not loaded and the call's
+  Tools) answers WR_PR_ON. On a 64K machine the writer needs about 26
+  pages of the pool (2026-12-26, with the temporary files' calls); with less free it is not loaded and the call's
   writes answer WR_PR_ON.
 
-**The swap file: memory paged to HyFS (2026-12-23).** A volume's swap file is `/.swap`, a descriptor of kind 3,
-contiguous (one extent, attribute bit 4), named in the header at $10. Its bytes are TIGER's swap layout: a header
-sector ("TIGERSWP", 1, the slots as a word) and then 32 sectors (8K) a slot, so SwapScan finds it through the view as
-an RBF file of one segment. The HyFS module notes its run when the volume is mounted (LSN 0 read: `sw_find`) and reads
-and writes those sectors plainly, past the view: a page written back needs no HyFS Write, no load and no allocation, and
-a page's bytes are never taken for a descriptor. The Drivers module looks at the swap drive again once the HyFS
-module is there (`dr_hysw`), as a HyFS hard drive cannot be opened before. `tools/hyfs.py swap IMAGE N` makes one of
-N slots (`tools/mkhyfstest.py --swap N` for the test volume).
+**Temporary files: memory backed by HyFS (2026-12-26).** HyFS has no swap file and no swap partition: a
+program's memory is a temporary file, one per program, each memory handle a record of it.
+
+- **A temporary file** is a descriptor of kind 4 (hidden, system) in no folder. The header's $10 names the first
+  temporary file and each one's $38 the next (0: the last). Its records live in the descriptor (0-6, for now).
+- **Room without data.** HyGrow gives a record more clusters without writing them: each new extent's count has bit 23
+  set (unwritten, reads as zeros). A run next to the record's last unwritten extent extends it, so a record grown in
+  steps usually stays one run. The bit is per extent: the memory manager keeps its own note of which pages it has
+  written.
+- **The sectors.** HyRuns lists a record's runs (6 bytes each: the first LSN, 3 bytes, and the sectors, 3 bytes with
+  bit 23 for unwritten), read once when a handle is made or grown. A page written back or read in is then a raw sector
+  write or read through the HyFS module (`rv_raww`, `rv_rawr`): no HyFS Write, no load, no allocation, and a page's
+  bytes are never shown as a descriptor.
+- **Freed at once.** HyDel takes a temporary file out of the chain and frees every cluster, with no Trash.
+- **After a crash.** The first HyTemp on a volume after a start-up deletes every temporary file left in the chain, so
+  nothing is left behind.
+
+On TIGER these are File Tools' calls 17-20 (HyTemp, HyGrow, HyRuns, HyDel; private, for the memory manager), done by
+the HyFS Write module (`hy_*`) through the HyFS module's table (`rv_hy`, +17); the raw sectors are its +11 and +14.
+Registers: HyTemp -> B:X = the file; HyGrow A = record, B:X, Y = clusters; HyRuns A = record, B:X, Y = a buffer,
+U = its room in runs -> U = the runs; HyDel B:X. `tools/hyfs.py` has the same (`make_temp`, `grow`, `runs`,
+`delete_temp`, `clear_temps`; `hyfs.py temp IMAGE R:N ...`), and `hyfs.py check` follows the chain.
+`tools/check_hyfsmem.sh` runs it in XRoar on a stock 64K.
 
 ## The volume header (LSN 0, and a copy in the last sector)
 
@@ -126,7 +141,7 @@ N slots (`tools/mkhyfstest.py --swap N` for the test volume).
 | $07 | 1 | zones (1 in version 1) |
 | $08 | 4 | the volume's sectors (the partition's size) |
 | $0C | 4 | the root folder's descriptor (an address) |
-| $10 | 4 | the swap file's descriptor, 0 none (SwapScan reads it here) |
+| $10 | 4 | the first temporary file's descriptor, 0 none (2026-12-26; it named a swap file before) |
 | $14 | 7 | when it was last mounted (a time, below) |
 | $1B | 7 | when it was made |
 | $22 | 1 | the time zone in use, signed quarter hours from UTC |
@@ -197,7 +212,7 @@ the cluster's.
 | $2B | 4 | the size: all its records' bytes |
 | $2F | 2 | who put it in the Trash (a user) |
 | $31 | 7 | when |
-| $38 | 4 | a folder: its entries |
+| $38 | 4 | a folder: its entries; a temporary file: the next temporary file's descriptor (0 none) |
 | $3C | 2 | reserved (0) |
 | $3E | 2 | reserved (0) |
 | $40 | 190 | the record table (7 x 24 bytes, then 22 reserved), or record 0's bytes |

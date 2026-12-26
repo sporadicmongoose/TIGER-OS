@@ -25,6 +25,17 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.16 (26 December)
+
+#### Added
+- **Memory backed by HyFS files, with no swap.** On a HyFS drive a program's memory is a hidden temporary file, one per program, each block of memory a record of it. The file system reserves room without writing it, lists the sectors, and deletes the file at once when the memory is freed; whatever a crash leaves behind is deleted the first time memory is asked for after the next start-up. Checked on a 64K Color Computer 2 with HyFS Memory Test (`tools/check_hyfsmem.sh`). The memory manager moves onto it next.
+
+#### Changed
+- **No swap file on HyFS.** HyFS hard drive images no longer get `/.swap`, and the HyFS reader no longer looks for one. Swap files stay on other drives.
+
+#### Fixed
+- HyFS Write could read past its map buffer when looking for a free cluster on a large volume.
+
 ### 0.8.15 (26 December)
 
 #### Added

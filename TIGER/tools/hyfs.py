@@ -10,6 +10,8 @@ make a volume, folders, files of records, read them back, check a volume.
   hyfs.py get IMAGE /PATH HOSTFILE [--offset LSN]
   hyfs.py ls IMAGE [/PATH] [--offset LSN]
   hyfs.py check IMAGE [--offset LSN]
+  hyfs.py temp IMAGE [RECORD:CLUSTERS ...] [--offset LSN]
+  hyfs.py cleartemp IMAGE [--offset LSN]
 
 --offset: the volume's first sector in the image (a partition's start)."""
 import random
@@ -698,49 +700,143 @@ class Volume:
         self._add(fa, name, da, K_FILE, gtype, size)
         return da
 
-    def make_swap(self, slots, when=bytes(7)):
-        """(2026-12-23) the volume's swap file: "/.swap", kind 3, contiguous
-        (one extent), 1 + 32 x slots sectors: "TIGERSWP", 1, the slots (2),
-        then 8K a slot, as TIGER's SwapScan reads it (through the RBF view: one
-        segment); the header's $10 names its descriptor. The memory TIGER
-        pages through it: HyFS-backed RAM."""
+    # -- (2026-12-26) temporary files: memory backed by the filesystem.
+    # A temporary file is a descriptor of kind 4 in no folder: the header's
+    # $10 names the first, each one's $38 the next (0: the last). Its
+    # records are a program's memory handles; HyGrow gives a record room
+    # without writing it (extents marked unwritten), HyRuns lists the
+    # sectors, and the memory manager pages to them as raw sectors. The
+    # chain is emptied when the volume is next used after a start-up, so a
+    # crash leaves nothing behind. No swap file, no swap partition.
+    def temps(self):
+        """the temporary files' descriptors, in chain order"""
+        out, a = [], struct.unpack(">I", self.h[0x10:0x14])[0]
+        while a:
+            if a in out:
+                raise HyFSError("the temporary files' chain loops")
+            out.append(a)
+            a = struct.unpack(">I", self.rd_desc(a)[0x38:0x3C])[0]
+        return out
+
+    def make_temp(self, when=bytes(7)):
+        """a new temporary file (kind 4, hidden and system, no records), put
+        first in the chain -> its descriptor"""
         if self.spc != 1:
-            raise HyFSError("a swap file wants 256-byte clusters")
-        if not 1 <= slots <= 0xFFFF:
-            raise HyFSError("slots: 1 to 65535")
-        n = 1 + 32 * slots
-        if self.find(self.root, b".swap"):
-            self.remove("/.swap")
-        da = self.new_desc(K_SWAP, self.root, when, perms=0o600)
-        run = self.alloc(n, near=a_after(da))
-        if len(run) != 1:
-            self.free(run)
-            raise HyFSError("no free run of %d sectors for the swap file" % n)
-        st, ln = run[0]
-        head = bytearray(SECT)
-        head[0:8] = b"TIGERSWP"
-        head[8] = 1
-        head[9:11] = struct.pack(">H", slots)
-        self.wr(self.c_lsn(st), head)
-        zero = bytes(SECT)
-        for k in range(1, ln):
-            self.wr(self.c_lsn(st + k), zero)
-        d = self.rd_desc(da)
-        d[0x08] = 0x13                          # hidden, system, contiguous
-        e = bytearray(24)
-        e[0:4] = struct.pack(">I", n * SECT)
-        e[8] = 1
-        e[9] = 1
-        e[10:13] = p24(st)
-        e[13:16] = p24(ln)
-        d[0x40:0x58] = e
-        d[0x26] = 1
-        d[0x2B:0x2F] = struct.pack(">I", n * SECT)
-        self.wr_desc(da, d)
-        self._add(self.root, b".swap", da, K_SWAP, 0, n * SECT)
-        self.h[0x10:0x14] = struct.pack(">I", da)
+            raise HyFSError("temporary files want 256-byte clusters")
+        a = self.new_desc(K_TEMP, self.root, when, perms=0o600)
+        d = self.rd_desc(a)
+        d[0x08] = 0x03
+        d[0x27] = T_HERE
+        d[0x38:0x3C] = self.h[0x10:0x14]
+        self.wr_desc(a, d)
+        self.h[0x10:0x14] = struct.pack(">I", a)
         self.write_header()
-        return da, st, n
+        return a
+
+    def _set_extents(self, a, r, exts, size, tag):
+        """record r's entry: these extents (an extent block chain if more
+        than two; the old chain's blocks freed, not the old extents)"""
+        d = self.rd_desc(a)
+        d = self._need_index(a, d, r)
+        e = bytearray(24)
+        e[0:4] = struct.pack(">I", size)
+        e[4:8] = tag
+        e[9] = 1
+        if len(exts) <= 2:
+            e[8] = len(exts)
+            for k, (st, ln) in enumerate(exts):
+                e[10 + 6 * k:16 + 6 * k] = p24(st) + p24(ln)
+        else:
+            blocks = []
+            for b in range(0, len(exts), EXT_PER_BLOCK):
+                c = self.alloc(1, a)[0][0]
+                s = bytearray(SECT)
+                s[0:2] = b"RX"
+                part = exts[b:b + EXT_PER_BLOCK]
+                s[2] = len(part)
+                for k, (st, ln) in enumerate(part):
+                    s[8 + 6 * k:14 + 6 * k] = p24(st) + p24(ln)
+                blocks.append([c, s])
+            for k in range(len(blocks)):
+                if k + 1 < len(blocks):
+                    blocks[k][1][3:6] = p24(blocks[k + 1][0])
+                self.wr(self.c_lsn(blocks[k][0]), seal(blocks[k][1]))
+            e[8] = 0x80
+            e[10:13] = p24(blocks[0][0])
+        d = self.rd_desc(a)
+        old = None
+        for rr, oe, where in self._entries(d):
+            if rr == r:
+                old = oe
+                self._write_entry(a, d, where, bytes(e))
+                break
+        d[0x26] = max(d[0x26], r + 1)
+        total = sum(struct.unpack(">I", ee[0:4])[0] for _, ee, _ in self._entries(d) if ee[9] & 1)
+        d[0x2B:0x2F] = struct.pack(">I", total)
+        self.wr_desc(a, d)
+        if old is not None and old[9] & 1:
+            self.free([(c, 1) for c in self._ext_blocks(old)])
+
+    def grow(self, a, r, n):
+        """HyGrow: record r (made if it is not there) given n more clusters,
+        not written: they read as zeros (bit 23 of each new extent's count).
+        A run next to the record's last unwritten extent extends it."""
+        if not 0 <= r <= 254:
+            raise HyFSError("records are 0-254")
+        d = self.rd_desc(a)
+        exts, size, tag = [], 0, b"\0\0\0\0"
+        for rr, e, _ in self._entries(d):
+            if rr == r and e[9] & 1:
+                exts = self._extents(e)
+                size = struct.unpack(">I", e[0:4])[0]
+                tag = bytes(e[4:8])
+        near = a
+        if exts:
+            st, ln = exts[-1]
+            near = st + (ln & ~UNWRITTEN)
+        for st, ln in self.alloc(n, near):
+            if exts and exts[-1][1] & UNWRITTEN and \
+                    exts[-1][0] + (exts[-1][1] & ~UNWRITTEN) == st and \
+                    (exts[-1][1] & ~UNWRITTEN) + ln < UNWRITTEN:
+                exts[-1] = (exts[-1][0], exts[-1][1] + ln)
+            else:
+                exts.append((st, ln | UNWRITTEN))
+        size += n * self.spc * SECT
+        self._set_extents(a, r, exts, size, tag)
+
+    def runs(self, a, r):
+        """HyRuns: record r's sectors as runs: (first LSN, sectors, unwritten)"""
+        d = self.rd_desc(a)
+        for rr, e, _ in self._entries(d):
+            if rr == r and e[9] & 1:
+                return [(self.c_lsn(st), (ln & ~UNWRITTEN) * self.spc, bool(ln & UNWRITTEN))
+                        for st, ln in self._extents(e)]
+        raise HyFSError("no record %d" % r)
+
+    def delete_temp(self, a):
+        """a temporary file deleted at once (no Trash): out of the chain,
+        every cluster freed"""
+        chain = self.temps()
+        if a not in chain:
+            raise HyFSError("%d is not a temporary file" % a)
+        nxt = self.rd_desc(a)[0x38:0x3C]
+        i = chain.index(a)
+        if i == 0:
+            self.h[0x10:0x14] = nxt
+            self.write_header()
+        else:
+            p = chain[i - 1]
+            d = self.rd_desc(p)
+            d[0x38:0x3C] = nxt
+            self.wr_desc(p, d)
+        self.free(self.all_clusters(a))
+
+    def clear_temps(self):
+        """(start-up) every temporary file deleted"""
+        for a in self.temps():
+            self.free(self.all_clusters(a))
+        self.h[0x10:0x14] = bytes(4)
+        self.write_header()
 
     def get(self, path, r=0):
         return self.read_record(self.walk(path), r)
@@ -813,6 +909,11 @@ class Volume:
                     visit(da, sub, a)
 
         visit(self.root, "/", self.root)
+        try:                            # (2026-12-26) the temporary files
+            for a in self.temps():
+                visit(a, "(temporary %d)" % a, self.root)
+        except HyFSError as e:
+            probs.append(str(e))
         free = 0
         for c in range(self.z_clusters):
             u = self.used(c)
@@ -938,9 +1039,15 @@ def main():
         gtype = opt("--type", lambda s: int(s, 0), 0)
         tag = opt("--tag", lambda s: s.encode().ljust(4)[:4], b"\0\0\0\0")
         v.put(a[2], open(a[3], "rb").read(), gtype, tag)
-    elif cmd == "swap":                 # (2026-12-23) swap N: N slots of 8K
-        da, st, n = v.make_swap(int(a[2], 0))
-        print("/.swap: %d slots, %d sectors from cluster %d" % (int(a[2], 0), n, st))
+    elif cmd == "temp":                 # (2026-12-26) temp RECORD:CLUSTERS ...
+        da = v.make_temp()
+        for spec in a[2:]:
+            r, n = (int(x, 0) for x in spec.split(":"))
+            v.grow(da, r, n)
+        print("temporary file %d: %s" % (da, ", ".join(
+            "record %d: %s" % (r, v.runs(da, r)) for r in sorted(v.records(da)))))
+    elif cmd == "cleartemp":
+        v.clear_temps()
     elif cmd == "get":
         open(a[3], "wb").write(v.get(a[2]))
         return

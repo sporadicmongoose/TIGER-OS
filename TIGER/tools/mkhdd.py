@@ -69,8 +69,8 @@ BOOT_TRACKS = (34, 68)          # (0.694) LSN 612 (the SDC), 1224 (XRoar)
 
 class HyImage:
     """(2026-12-26) the same volume as HyFS (docs/hyfs.md): the folders and
-    files mkrbf would get, through tools/hyfs.py; the swap file a contiguous
-    /.swap of kind 3 (hyfs.Volume.make_swap), so memory pages to it. The
+    files mkrbf would get, through tools/hyfs.py; no swap file (memory is
+    backed by temporary files, made at run time: docs/hyfs.md). The
     files' bytes are copied as they are (their GEOS headers are in them), as
     the RBF image has them, so TIGER reads them the same through the view."""
     def __init__(self, sectors, name):
@@ -102,10 +102,9 @@ class HyImage:
         self._put("/" + name, items)
 
     def add_file(self, name, data):
-        if name == mkdsk.SWAP_NAME:     # the swap: 8K slots after a header
-            self.v.make_swap(max(1, (len(data) - 256) // 8192), self.when)
-        else:
-            self._file(self.v.root, name, bytes(data))
+        if name == mkdsk.SWAP_NAME:     # (2026-12-26) no swap on HyFS: memory
+            return                      #   is backed by temporary files
+        self._file(self.v.root, name, bytes(data))
 
     def finish(self):
         p = self.v.check()
@@ -208,7 +207,8 @@ def main():
     ap.add_argument("--mouse", action="store_true", help="(2026-12-15) the copied TIGER "
                     "Prefs' port \"Right mouse\" (the TTGO VGA32 board)")
     ap.add_argument("--hyfs", action="store_true", help="(2026-12-26) the volume as HyFS "
-                    "(docs/hyfs.md), its swap file /.swap; launched from a floppy")
+                    "(docs/hyfs.md), no swap file (memory backed by temporary files); "
+                    "launched from a floppy")
     ap.add_argument("out")
     a = ap.parse_args()
     drv = [int(v, 0) for v in a.drives.split(",")] if a.drives else None
@@ -220,7 +220,8 @@ def main():
                     (a.bootdrv.split("=", 1)[0], open(a.bootdrv.split("=", 1)[1], "rb").read())
                     if a.bootdrv else None, a.mouse, a.apps, a.hyfs)
     open(a.out, "wb").write(data)
-    print("%s: %d sectors (%dK), swap %dK" % (a.out, n, n // 4, a.swap))
+    print("%s: %d sectors (%dK), %s" % (a.out, n, n // 4,
+                                       "HyFS, no swap" if a.hyfs else "swap %dK" % a.swap))
 
 
 if __name__ == "__main__":

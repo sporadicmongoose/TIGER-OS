@@ -147,4 +147,37 @@ for b in range(0, len(raw), 256):
     ok(k <= 8, "8 entries a block at most")
 sound(v, "a 16MB volume")
 
+# (2026-12-26) temporary files: memory backed by the filesystem, no swap
+img = bytearray()
+v = hyfs.format_volume(img, 20000, b"Mem", 0, vid=9)
+v.put("/keep", b"x" * 3000)
+free0 = v.z_free
+t1 = v.make_temp()
+t2 = v.make_temp()
+ok(v.temps() == [t2, t1], "the chain: newest first")
+ok(v.entries(v.root) and all(e[1] not in (t1, t2) for e in v.entries(v.root)),
+   "temporary files are in no folder")
+v.grow(t1, 0, 64)
+v.grow(t1, 0, 64)
+r = v.runs(t1, 0)
+ok(len(r) == 1 and r[0][1] == 128 and r[0][2], "grown twice: one unwritten run of 128")
+ok(v.read_record(t1, 0) == bytes(128 * 256), "unwritten reads as zeros")
+v.grow(t1, 3, 10)
+v.grow(t2, 0, 32)
+v.grow(t1, 3, 5)                       # t2's run is in the way: a second extent
+ok(sum(x[1] for x in v.runs(t1, 3)) == 15, "record 3: 15 sectors")
+sound(v, "temporary files grown")
+for k in range(60):                    # many extents: extent blocks
+    v.grow(t2, 1, 1)
+    v.grow(t1, 1, 1)
+ok(len(v.runs(t1, 1)) > 2 and sum(x[1] for x in v.runs(t1, 1)) == 60, "extent blocks")
+sound(v, "temporary files with extent blocks")
+v.delete_temp(t1)
+ok(v.temps() == [t2], "deleted: out of the chain")
+sound(v, "a temporary file deleted")
+v.clear_temps()
+ok(v.temps() == [] and v.z_free == free0, "emptied: every cluster back")
+sound(v, "the temporary files emptied")
+ok(v.get("/keep") == b"x" * 3000, "the other files untouched")
+
 print("test_hyfs: %d checks. All passed." % n)

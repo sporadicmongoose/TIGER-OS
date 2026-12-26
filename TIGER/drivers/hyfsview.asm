@@ -30,6 +30,7 @@
                 include "module.inc"
                 include "geosvars.inc"
                 include "rbsyms.inc"
+                include "geosapi.inc"   ; (2026-12-26) SetDevice
 
 ; a drive's state (dv_ent: 12 bytes each)
 DS_ON           equ     0               ; 1: a HyFS volume
@@ -43,11 +44,9 @@ DS_T            equ     10              ; the sectors shown used: all but the
 DS_MP           equ     12              ; (2026-12-21) the HyFS map's first
                                         ;   sector
 DS_GR           equ     14              ; its groups (the group table follows)
-DS_SW           equ     16              ; (2026-12-23) the swap file's run:
-DS_SE           equ     18              ;   its first LSN, and the one after
-                                        ;   (0, 0: none); read and written
-                                        ;   plainly, past the view: memory
-                                        ;   paged to HyFS (docs/hyfs.md)
+DS_TC           equ     16              ; (2026-12-26) 1: its temporary files
+                                        ;   emptied since start-up (HyFS
+                                        ;   Write's first HyTemp does it)
 DS_SZ           equ     20
 NRANGE          equ     8               ; folders' blocks remembered
 RG_SZ           equ     7               ;   (drive + 1, first LSN, sectors,
@@ -84,6 +83,112 @@ rv_tab          lbra    rv_read        ; D = LSN, X = buffer, Y = the plain
                                         ;   to write to?
 hw_ptr          fdb     0               ; +9: the writer's descriptor, File
                                         ;   Tools' (0 none), set there
+                lbra    rv_rawr         ; +11 (2026-12-26) raw sectors for the
+                lbra    rv_raww         ; +14   memory manager, past the view
+                lbra    rv_hy           ; +17 HyFS's own calls (File Tools')
+
+;----------------------------------------------------------------------
+; (2026-12-26) memory backed by HyFS files (docs/hyfs.md, "Temporary
+; files"): no swap file, no swap partition.
+; rv_rawr, rv_raww: A = a drive, B:X = its first LSN (24 bits; B must be 0
+; while the Kernal's sector numbers are 16 bits), Y = the buffer, U = the
+; sectors: read (written) as they are on the disk, past the view: no HyFS
+; Write, no load, no allocation, a page's bytes never taken for a
+; descriptor. Carry set, X = the error. The drive and its folder kept.
+;----------------------------------------------------------------------
+rv_rawr         clr     rr_op,pcr
+                bra     rr_go
+rv_raww         pshs    a
+                lda     #1
+                sta     rr_op,pcr
+                puls    a
+rr_go           tstb
+                bne     rr_big
+                pshs    a,x,y,u         ; 0 drive, 1 LSN, 3 buffer, 5 sectors
+                lda     curDrive
+                sta     rr_dr,pcr
+                lda     ,s
+                cmpa    curDrive
+                beq     rr_l
+                jsr     SetDevice
+                bcs     rr_e
+rr_l            ldd     5,s             ; sectors left
+                beq     rr_ok
+                subd    #1
+                std     5,s
+                ldd     1,s
+                ldx     3,s
+                lbsr    rr_one
+                bcs     rr_e
+                ldd     1,s
+                addd    #1
+                std     1,s
+                ldd     3,s
+                addd    #256
+                std     3,s
+                bra     rr_l
+rr_ok           andcc   #$FE
+rr_e            pshs    cc,x
+                lda     rr_dr,pcr
+                cmpa    curDrive
+                beq     rr_x
+                jsr     SetDevice
+rr_x            puls    cc,x
+                leas    7,s
+                rts
+rr_big          ldx     #INSUFF_SPACE   ; (past 16MB: the Kernal's 24-bit path)
+                orcc    #1
+                rts
+; rr_one: D = LSN, X = buffer: one sector, rr_op 0 read, 1 write, past the
+; view (rv_pass)
+rr_one          tst     rr_op,pcr
+                bne     pr_wr
+; pr_rd, pr_wr: D = LSN, X = buffer: read (written) plainly through the
+; Kernal's ReadLSN (WriteLSN), the view standing aside (rv_pass)
+pr_rd           inc     rv_pass,pcr
+                jsr     rbf_read_lsn
+                bra     pr_x
+pr_wr           inc     rv_pass,pcr
+                jsr     rbf_write_lsn
+pr_x            pshs    cc
+                dec     rv_pass,pcr
+                puls    cc,pc
+rr_op           fcb     0
+rr_dr           fcb     0
+rv_pass         fcb     0
+
+;----------------------------------------------------------------------
+; rv_hy (2026-12-26): HyFS's own calls, from File Tools (curDrive, the
+; writer loaded: hw_ptr): A = the call (4 HyTemp, 5 HyGrow, 6 HyRuns,
+; 7 HyDel), X = the caller's registers as PSHS D,X,Y,U left them (read
+; and written back: drivers/hyfswrite.asm, hy_*). Carry set, X = the
+; error.
+;----------------------------------------------------------------------
+rv_hy           pshs    a
+                lbsr    ds_cur
+                stu     rv_ds,pcr
+                lda     DS_ON,u         ; HyFS, 256-byte clusters
+                deca
+                bne     rh_ro
+                tst     DS_SH,u
+                bne     rh_ro
+                stx     hy_pb,pcr
+                leax    pr_wr,pcr       ; the writer's plain read and write:
+                stx     wv_wr,pcr       ;   the view standing aside
+                leax    pr_rd,pcr
+                stx     rv_rd,pcr
+                ldx     hw_ptr,pcr
+                beq     rh_ro
+                lda     ,x
+                cmpa    #$FF
+                beq     rh_ro
+                puls    a
+                leau    wv_ctx,pcr
+                jmp     [4,x]
+rh_ro           puls    a
+                ldx     #WR_PR_ON
+                orcc    #1
+                rts
 
 ;----------------------------------------------------------------------
 ; WriteLSN (2026-12-21): written through the view (docs/hyfs.md, "Writing
@@ -95,7 +200,10 @@ hw_ptr          fdb     0               ; +9: the writer's descriptor, File
 ;   a folder's block      wd_dir: HyFS entries (an FD not yet one made one)
 ;   anything else         as it is (data, or an FD not yet in a folder)
 ;----------------------------------------------------------------------
-rv_write        std     wv_lsn,pcr
+rv_write        tst     rv_pass,pcr     ; (2026-12-26) raw: as it is
+                beq     rvw_0
+                jmp     ,y
+rvw_0           std     wv_lsn,pcr
                 stx     wv_buf,pcr
                 sty     wv_wr,pcr
                 lbsr    ds_cur
@@ -105,14 +213,7 @@ rv_write        std     wv_lsn,pcr
                 ldd     wv_lsn,pcr      ; not HyFS: as it is
                 ldx     wv_buf,pcr
                 jmp     ,y
-rvw_h           ldd     wv_lsn,pcr      ; (2026-12-23) the swap file: written
-                cmpd    DS_SW,u         ;   as it is, writer or none (a page
-                blo     rvw_w           ;   written back: no HyFS Write, no
-                cmpd    DS_SE,u         ;   load, as the memory manager needs)
-                bhs     rvw_w
-                ldx     wv_buf,pcr
-                jmp     [wv_wr,pcr]
-rvw_w           ldx     hw_ptr,pcr      ; the writer: loaded by File Tools for
+rvw_h           ldx     hw_ptr,pcr      ; the writer: loaded by File Tools for
                 beq     rvw_ro          ;   its calls (hw_ptr, +9), or not at
                 lda     ,x              ;   all: it sorts the sector and
                 cmpa    #$FF            ;   writes it
@@ -162,7 +263,10 @@ rv_inrw         std     rv_lsn,pcr
 ;----------------------------------------------------------------------
 ; ReadLSN
 ;----------------------------------------------------------------------
-rv_read         std     rv_lsn,pcr
+rv_read         tst     rv_pass,pcr     ; (2026-12-26) raw: as it is
+                beq     rvr_0
+                jmp     ,y
+rvr_0           std     rv_lsn,pcr
                 stx     rv_buf,pcr
                 sty     rv_rd,pcr
                 lbsr    ds_cur          ; U = the drive's state
@@ -173,13 +277,7 @@ rv_read         std     rv_lsn,pcr
                 bne     rvr_v
                 ldx     rv_buf,pcr      ; not HyFS: as it is
                 jmp     [rv_rd,pcr]
-rvr_v           cmpd    DS_SW,u         ; (2026-12-23) the swap file: as it
-                blo     rvr_v1          ;   is (a page's bytes are never shown
-                cmpd    DS_SE,u         ;   as a descriptor)
-                bhs     rvr_v1
-                ldx     rv_buf,pcr
-                jmp     [rv_rd,pcr]
-rvr_v1          cmpd    DS_RM,u         ; the RBF map
+rvr_v           cmpd    DS_RM,u         ; the RBF map
                 lbls    rv_map
                 cmpd    DS_ZS,u         ; below the clusters: zeros
                 bhs     rvr_c
@@ -294,8 +392,7 @@ l0_f0           ldd     DS_NS,u         ; T = sectors - free ones
 l0_r1           ldd     DS_RM,u
                 addd    #1
                 std     DS_RM,u
-l0_r2           lbsr    sw_find         ; (2026-12-23) its swap file's run
-                inc     DS_ON,u
+l0_r2           inc     DS_ON,u
                 lbsr    cp_w1           ; the header, then the RBF sector
                 ldx     rv_buf,pcr
                 lbsr    zero
@@ -777,67 +874,6 @@ raw             ldd     rv_lsn,pcr
                 ldx     rv_buf,pcr
 ; D = LSN, X = buffer: read plainly (the I/O Manager's own)
 raw_at          jmp     [rv_rd,pcr]
-; sw_find (2026-12-23): the header (rv_buf) names the swap file ($10): a
-; descriptor of kind 3, its extents in it; its first extent's run into
-; DS_SW, DS_SE. 256-byte clusters only, under 64K sectors; else 0, 0.
-; The header is kept in rw1 while the descriptor is read into rv_buf, then
-; put back (the read may share the I/O Manager's buffer with rv_buf: the
-; RBF identification sector made after was built from the descriptor's
-; bytes, a disk ID of $0001, and SwapScan never matched it). U = the
-; drive's state on the way out.
-sw_find         ldu     rv_ds,pcr
-                ldd     #0
-                std     DS_SW,u
-                std     DS_SE,u
-                tst     DS_SH,u
-                bne     swf_x
-                ldx     rv_buf,pcr
-                ldd     $10,x           ; (zone 0, under 64K clusters)
-                bne     swf_x
-                ldd     $12,x
-                beq     swf_x           ; none
-                pshs    d
-                leau    rw1,pcr         ; the header kept
-                lbsr    cp_go
-                puls    d
-                lbsr    clsn
-                ldx     rv_buf,pcr
-                lbsr    raw_at
-                bcs     swf_r
-                ldx     rv_buf,pcr
-                lbsr    isdesc
-                bcs     swf_r
-                ldx     rv_buf,pcr
-                lda     3,x             ; kind 3: swap
-                cmpa    #3
-                bne     swf_r
-                lda     $27,x           ; its table in the descriptor
-                bne     swf_r
-                lda     $48,x           ; record 0: one or two extents here
-                beq     swf_r
-                bmi     swf_r
-                tst     $4A,x           ; extent A: under 64K, written
-                bne     swf_r
-                lda     $4D,x
-                bne     swf_r
-                ldd     $4B,x
-                lbsr    clsn
-                ldx     rv_buf,pcr
-                ldu     rv_ds,pcr
-                pshs    d
-                addd    $4E,x
-                bcs     swf_p
-                std     DS_SE,u
-                puls    d
-                std     DS_SW,u
-                bra     swf_r
-swf_p           puls    d
-swf_r           leax    rw1,pcr         ; the header back
-                ldu     rv_buf,pcr
-                lbsr    cp_go
-swf_x           ldu     rv_ds,pcr
-                ldx     rv_buf,pcr
-                rts
 ; U = the current drive's state
 ds_cur          leau    dv_ent,pcr
                 lda     curDrive
@@ -1002,6 +1038,8 @@ rv_rd           fdb     0               ; C_RD     the plain read
 rv_ds           fdb     0               ; C_DS     the drive's state
                 fdb     rv_rngw-wv_ctx  ; C_RNGW   (offsets from here)
                 fdb     rv_inrw-wv_ctx  ; C_INRW
+hy_pb           fdb     0               ; C_PB     (2026-12-26) rv_hy's
+                                        ;   caller's registers
                                         ; (rw1, just before: the writer's
                                         ;   too; not used here then)
 
