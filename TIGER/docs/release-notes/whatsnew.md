@@ -25,6 +25,14 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.13 (26 December) [Kernal 0.2.34]
+
+#### Added
+- **VMFlush** writes a file-backed memory handle's changed pages to the file, so it is safe before the handle is let go. VMBack, which ties a handle to a file's sectors, is for the system only.
+
+#### Fixed
+- **Asking for 0 pages of memory is an error again**, as programs expect.
+
 ### 0.8.12 (23 December) [Kernal 0.2.33]
 
 #### Fixed
