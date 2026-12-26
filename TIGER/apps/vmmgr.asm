@@ -73,6 +73,7 @@ vm_exports      fdb     k_VMAlloc,k_VMFree,k_VMMap,k_VMUnmap,vm_reset
                 fdb     sw_open,sw_read,sw_ins,sw_del ; (0.689) sliding text
                 fdb     sw_pack,sw_load ; (0.697)
                 fdb     vm_back,k_VMFlush ; (2026-12-26)
+                fdb     k_VMAllocW,k_VMMapW,k_VMUnmapW ; (2026-12-26) big handles
 
 VM_PAGES        equ     128             ; virtual pages in all (1MB)
 VM_OBJS         equ     16
@@ -124,6 +125,11 @@ vmo_bad         ldx     #INV_RECORD
 vm_pte          pshs    b
                 bsr     vm_obj
                 bcs     vmp_x
+                pshs    a               ; (2026-12-26) a big handle has no
+                lda     ,x              ;   page byte: VMMapW's
+                cmpa    #$FE
+                puls    a
+                beq     vmp_bad
                 cmpb    1,x
                 bhs     vmp_bad
                 addb    ,x
@@ -207,10 +213,16 @@ vma_bad         ldx     #INSUFF_SPACE
 
 ;----------------------------------------------------------------------
 k_VMFree        pshs    u
+                pshs    a               ; (2026-12-26) a big handle
+                lbsr    bg_obj
+                bcs     vmf_n1
+                cmpb    #$FF
+                lbne    vmf_big
+vmf_n1          puls    a
                 ldu     #VM_SS          ; a stream on it: its page forgotten
                 lbsr    vmf_ss
                 ldu     #VM_SS+SS_ENT
-                bsr     vmf_ss
+                lbsr    vmf_ss
                 sta     vm_h
                 lbsr    vm_obj
                 bcs     vmf_x
@@ -264,6 +276,20 @@ vmf_c           ldb     vm_vp
                 ldx     #0
                 andcc   #~CC_C
 vmf_x           puls    u,pc
+
+vmf_big         stx     bg_e,pcr        ; its entry free, its frames let go
+                clr     BG_NP,x
+                clr     BG_NP+1,x
+                tfr     b,a
+                inca
+                lbsr    bg_free
+                puls    a
+                lbsr    vm_obj
+                clr     ,x
+                clr     1,x
+                ldx     #0
+                andcc   #~CC_C
+                puls    u,pc
 
 vmf_ss          cmpa    SS_H,u
                 bne     vfs_x
@@ -432,6 +458,19 @@ vf_p            bsr     vm_fent
 vf_new          ldb     pv_fs,pcr
                 jsr     mm_alloc
                 bcc     vf_got
+                tst     ft_busy         ; (2026-12-26) no room: File Tools, then
+                bne     vf_e2           ;   TigerDraw, idle in the pool, go
+                ldx     #ft_desc        ;   (a MOOH's pool is 16K: a big page's
+                jsr     md_free         ;   frame found none beside a HyFS
+                ldb     pv_fs,pcr       ;   drive's driver)
+                jsr     mm_alloc
+                bcc     vf_got
+vf_e2           jsr     td_evict
+                bcs     vf_e3
+                ldb     pv_fs,pcr
+                jsr     mm_alloc
+                bcc     vf_got
+vf_e3
                 lda     dt_h            ; the resident deskTop's room (not
                 cmpa    app_h           ;   while it is the one running)
                 beq     vf_old
@@ -443,7 +482,7 @@ vf_new          ldb     pv_fs,pcr
 vf_got          tfr     x,d
                 pshs    a
                 ldb     vm_fr
-                bsr     vm_fent
+                lbsr    vm_fent
                 puls    a
                 sta     FR_PG,u
                 lda     pv_fs,pcr
@@ -460,13 +499,20 @@ vf_o            lbsr    vm_fent
                 tst     FR_PG,u
                 beq     vf_on
                 ldb     FR_VP,u
-                ldx     #VM_PT
+                cmpb    #FR_BIG         ; (2026-12-26) a big page: mapped
+                bne     vf_rg           ;   by its record's flag
+                lbsr    bg_bfe
+                lda     BF_FL,y
+                bita    #1
+                bne     vf_on
+                bra     vf_ag
+vf_rg           ldx     #VM_PT
                 abx
                 abx
                 lda     ,x
                 bita    #VP_MAP
                 bne     vf_on
-                lda     VM_AGE          ; age = now - when
+vf_ag           lda     VM_AGE          ; age = now - when
                 suba    FR_AGE,u
                 cmpa    vm_bage
                 blo     vf_on
@@ -483,7 +529,12 @@ vf_on           ldb     vm_fr
                 lbsr    vm_fent         ; move its page out
                 ldb     FR_VP,u
                 stb     vm_ovp
-                ldx     #VM_PT
+                cmpb    #FR_BIG         ; (2026-12-26) a big page: out to
+                bne     vf_nbg          ;   its extent
+                lbsr    bg_out
+                lbcs    vf_err
+                lbra    vf_free
+vf_nbg          ldx     #VM_PT
                 abx
                 abx
                 stx     vm_op
@@ -742,6 +793,9 @@ vm_back         pshs    u
                 leau    -1,u            ; (1,u the drive, 2,u the runs)
                 lbsr    vm_obj          ; X = first page, pages
                 lbcs    bkb_x
+                lda     ,x              ; (a big handle is not backed so)
+                cmpa    #$FE
+                lbeq    bkb_bad
                 ldd     ,x
                 sta     vm_vp
                 stb     vm_n
@@ -834,6 +888,15 @@ bkb_x           puls    u,pc
 ; with no backing: nothing to do. Carry set, X = the error (the pages not
 ; written stay changed).
 k_VMFlush       pshs    u
+                pshs    a               ; (2026-12-26) a big handle
+                lbsr    bg_obj
+                bcs     vfl_n1
+                cmpb    #$FF
+                beq     vfl_n1
+                leas    1,s
+                lbsr    bg_flush
+                puls    u,pc
+vfl_n1          puls    a
                 sta     vm_h
                 lbsr    vm_obj
                 bcs     vfl_x
@@ -1070,7 +1133,7 @@ vsi_got         stx     vm_swe          ; its first LSN: + 32 x slot
                 addb    pv_pc,pcr       ; (0.561) from its first piece
                 adca    #0
                 std     vm_lsn
-                lda     curDrive        ; to its drive
+vsi_go2         lda     curDrive        ; to its drive
                 sta     vm_odrv
                 lda     SW_DRV,x
                 clr     pv_fix,pcr      ; (0.567) not a floppy (a hard drive,
@@ -1392,7 +1455,8 @@ vmr_n           puls    b
                 cmpb    #VM_FRAMES
                 blo     vmr_l
 vm_clr          leax    pv_sm,pcr       ; (2026-12-26) no small handles
-                ldb     #16+128         ;   or quarters, 8K slots
+                ldb     #16+128+32+16+1 ;   or quarters, 8K slots; (2026-12-26)
+                                        ;   no big handles
 vmi_s           clr     ,x+
                 decb
                 bne     vmi_s
@@ -2727,10 +2791,666 @@ vmo_ok          tfr     b,a             ; Y = the window
                 rts
 
 
+;----------------------------------------------------------------------
+; Big handles (2026-12-26: 24-bit memory). A handle of up to 8191 pages of
+; 2K (16MB), for linear memory (apps/linmem.asm): the page table has no room
+; for that many, so a big page's place is not in VM_PT but computed: an
+; extent of sectors in the part of a swap file past its pool's slots
+; (SwapScan holds the first 255 slots as the pool; a bigger file's rest is
+; the big region). The extent is a bitmap of the pages ever written (a bit
+; each, 1-4 sectors) and then the pages, 8 sectors each. A page never
+; written reads as zeros. The frames hold which big page is in them
+; (FR_VP = FR_BIG; pv_bf: handle, page, flags) and are moved out as any.
+; The object entry of a big handle is $FE, its entry's number + 1: the
+; calls with a page byte (VMMap, VMUnmap) refuse it.
+;   VMAllocW: X = pages (1-8191) -> A = handle. Up to 64 pages: a handle of
+;     small pages in the pool if there is room, else big.
+;   VMMapW: A = handle, X = page -> Y = the address (as VMMap)
+;   VMUnmapW: A = handle, X = page, Y = 0 clean / 1 changed (as VMUnmap)
+;   VMFree, VMFlush: as for any handle.
+; An extent is on a drive's disk as one run; the disk must be the swap's.
+;----------------------------------------------------------------------
+BG_N            equ     4               ; big handles at once
+BG_SW           equ     0               ; entry: its swap pool entry
+BG_LSN          equ     1               ;   first sector (word)
+BG_NP           equ     3               ;   pages (word; 0: free)
+BG_BM           equ     5               ;   sectors of bitmap
+BGE             equ     8
+BF_H            equ     0               ; a frame's big page: entry + 1 (0 none)
+BF_PH           equ     1               ;   the page (word)
+BF_FL           equ     3               ;   1 mapped, 2 changed
+BFE             equ     4
+FR_BIG          equ     $FD
+
+; X = pages -> A = handle
+k_VMAllocW      pshs    u
+                cmpx    #0
+                lbeq    vmaw_bad
+                cmpx    #8191
+                lbhi    vmaw_bad
+                cmpx    #64
+                bhi     vmaw_big
+                pshs    x               ; small enough: the pool's, if it can
+                tfr     x,d
+                tfr     b,a
+                ora     #$80
+                lbsr    k_VMAlloc
+                bcc     vmaw_p
+                puls    x
+                bra     vmaw_big
+vmaw_p          leas    2,s
+                puls    u,pc
+vmaw_big        stx     bg_np,pcr
+                ldx     #VM_OBJ         ; a free object
+                clrb
+vmaw_o          tst     1,x
+                beq     vmaw_og
+                leax    2,x
+                incb
+                cmpb    #VM_OBJS
+                blo     vmaw_o
+                bra     vmaw_bad
+vmaw_og         stx     bg_ob,pcr
+                stb     bg_h,pcr
+                leax    bg_tab,pcr      ; a free big entry
+                clrb
+vmaw_b          ldd     BG_NP,x
+                beq     vmaw_bg
+                leax    BGE,x
+                incb
+                cmpb    #BG_N
+                blo     vmaw_b
+vmaw_bad        ldx     #INSUFF_SPACE
+                orcc    #CC_C
+                puls    u,pc
+vmaw_bg         stb     bg_i,pcr
+                stx     bg_e,pcr
+                ldd     bg_np,pcr       ; sectors of bitmap: 2048 pages each
+                addd    #2047
+                lsra
+                lsra
+                lsra
+                clrb
+                exg     a,b
+                std     bg_bmn,pcr
+                ldd     bg_np,pcr       ; and 8 a page
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                addd    bg_bmn,pcr
+                std     bg_need,pcr
+                lbsr    bg_ext          ; its place: BG_SW, BG_LSN
+                bcs     vmaw_x
+                ldx     bg_e,pcr
+                ldd     bg_bmn,pcr
+                stb     BG_BM,x
+                leax    pv_bmc,pcr      ; the bitmap: no page written
+                ldb     #128
+                ldy     #0
+vmaw_c          sty     ,x++
+                decb
+                bne     vmaw_c
+                clr     bg_tag,pcr
+                clr     bg_c2,pcr
+vmaw_w          ldx     bg_e,pcr
+                ldb     bg_c2,pcr
+                clra
+                addd    BG_LSN,x
+                std     vm_lsn
+                leax    pv_bmc,pcr
+                stx     vm_mem
+                lda     #1
+                sta     pv_np,pcr
+                sta     vm_wr
+                lbsr    bg_rw
+                bcs     vmaw_x
+                inc     bg_c2,pcr
+                lda     bg_c2,pcr
+                ldx     bg_e,pcr
+                cmpa    BG_BM,x
+                blo     vmaw_w
+                ldd     bg_np,pcr       ; it is a handle now
+                std     BG_NP,x
+                ldx     bg_ob,pcr
+                lda     #$FE
+                sta     ,x
+                lda     bg_i,pcr
+                inca
+                sta     1,x
+                lda     bg_h,pcr
+                ldx     #0
+                andcc   #~CC_C
+                puls    u,pc
+vmaw_x          puls    u,pc            ; (carry set, X = the error)
+
+; bg_ext: bg_need sectors for the entry bg_e: the first swap file whose big
+; region has them free -> its BG_SW, BG_LSN. Carry set, X = error: none.
+bg_ext          clr     bg_sw,pcr
+bge_l           ldb     bg_sw,pcr
+                lda     #SW_ENT
+                mul
+                ldx     #sw_tab
+                leax    d,x
+                lda     SW_DRV,x
+                lbmi    bge_n           ; none ($FE, $FF)
+                stx     vm_swe
+                ldd     SW_FD,x         ; its descriptor: the file's length
+                std     vm_lsn
+                leax    pv_bmc,pcr
+                stx     vm_mem
+                lda     #1
+                sta     pv_np,pcr
+                clr     vm_wr
+                lbsr    bg_rws
+                lbcs    bge_n
+                clr     bg_tag,pcr
+                ldx     vm_swe
+                clra                    ; the region starts past the pool
+                ldb     SW_SLOTS,x
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                addd    SW_LSN,x
+                std     bg_cand,pcr
+                leay    pv_bmc,pcr      ; and ends where the file does
+                ldd     RBF_FD_SEG+3,y
+                addd    SW_LSN,x
+                bcs     bge_cap
+                subd    #1
+                bra     bge_e
+bge_cap         ldd     #$FFFF
+bge_e           std     bg_end,pcr
+bge_re          leax    bg_tab,pcr      ; clear of the extents there are
+                ldb     #BG_N
+bge_x           stb     bg_c2,pcr
+                ldd     BG_NP,x
+                beq     bge_nx
+                lda     BG_SW,x
+                cmpa    bg_sw,pcr
+                bne     bge_nx
+                ldd     BG_NP,x
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                pshs    d
+                clra
+                ldb     BG_BM,x
+                addd    ,s++
+                addd    BG_LSN,x
+                pshs    d               ; its end
+                ldd     bg_cand,pcr
+                cmpd    ,s
+                bhs     bge_no          ; it is past it
+                addd    bg_need,pcr
+                bcs     bge_ov
+                cmpd    BG_LSN,x
+                bls     bge_no          ; or ends before it
+bge_ov          ldd     ,s              ; over it: from its end
+                std     bg_cand,pcr
+                leas    2,s
+                bra     bge_re
+bge_no          leas    2,s
+bge_nx          leax    BGE,x
+                ldb     bg_c2,pcr
+                decb
+                bne     bge_x
+                ldd     bg_cand,pcr     ; fits in the region?
+                addd    bg_need,pcr
+                bcs     bge_n
+                cmpd    bg_end,pcr
+                bhi     bge_n
+                ldx     bg_e,pcr
+                lda     bg_sw,pcr
+                sta     BG_SW,x
+                ldd     bg_cand,pcr
+                std     BG_LSN,x
+                andcc   #~CC_C
+                rts
+bge_n           inc     bg_sw,pcr
+                lda     bg_sw,pcr
+                cmpa    #4
+                lblo    bge_l
+                ldx     #INSUFF_SPACE
+                orcc    #CC_C
+                rts
+
+; A = handle -> carry set: not a handle (X the error). Else B = $FF for an
+; ordinary one, or B = its big entry's number, X = the entry
+bg_obj          pshs    a
+                lbsr    vm_obj
+                bcs     bgo_e
+                ldb     #$FF
+                lda     ,x
+                cmpa    #$FE
+                bne     bgo_o
+                ldb     1,x
+                decb
+                pshs    b
+                lda     #BGE
+                mul
+                leax    bg_tab,pcr
+                abx
+                puls    b
+bgo_o           andcc   #~CC_C
+bgo_e           puls    a,pc
+
+; the I/O Manager's part for a big page: bg_e's swap file, vm_lsn, vm_mem,
+; pv_np sectors, vm_wr (bg_rws: vm_swe set already)
+bg_rw           ldx     bg_e,pcr
+                ldb     BG_SW,x
+                lda     #SW_ENT
+                mul
+                ldx     #sw_tab
+                leax    d,x
+                stx     vm_swe
+bg_rws          clr     bk_on,pcr
+                ldx     vm_swe
+                lbra    vsi_go2
+
+; X = a big entry, D = a page -> D = its first sector
+bg_pl           lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                addd    BG_LSN,x
+                pshs    d
+                clra
+                ldb     BG_BM,x
+                addd    ,s++
+                rts
+
+; Y = the frame vm_fr's big page record
+bg_bfe          ldb     vm_fr
+                lslb
+                lslb
+                leay    pv_bf,pcr
+                leay    b,y
+                rts
+
+; bg_i, bg_pg -> U the frame holding it, Y its record; carry set: none
+bg_find         clr     bg_f,pcr
+bgf_l           ldb     bg_f,pcr
+                lbsr    vm_fent
+                tst     FR_PG,u
+                beq     bgf_n
+                lda     FR_VP,u
+                cmpa    #FR_BIG
+                bne     bgf_n
+                lbsr    bg_bfe
+                lda     bg_i,pcr
+                inca
+                cmpa    BF_H,y
+                bne     bgf_n
+                ldd     BF_PH,y
+                cmpd    bg_pg,pcr
+                bne     bgf_n
+                andcc   #~CC_C
+                rts
+bgf_n           inc     bg_f,pcr
+                lda     bg_f,pcr
+                cmpa    #VM_FRAMES
+                blo     bgf_l
+                orcc    #CC_C
+                rts
+
+; D = a page: the bitmap's sector holding its bit is in pv_bmc -> X its
+; byte, A its mask. Carry set, X = the error.
+bg_getbm        pshs    d
+                tfr     a,b
+                lsrb
+                lsrb
+                lsrb
+                lda     bg_i,pcr
+                lsla
+                lsla
+                pshs    b
+                adda    ,s+
+                inca                    ; its tag, never 0
+                cmpa    bg_tag,pcr
+                beq     bgb_ok
+                sta     bg_tg2,pcr
+                clr     bg_tag,pcr
+                deca
+                anda    #3
+                tfr     a,b
+                clra
+                ldx     bg_e,pcr
+                addd    BG_LSN,x
+                std     vm_lsn
+                leax    pv_bmc,pcr
+                stx     vm_mem
+                lda     #1
+                sta     pv_np,pcr
+                clr     vm_wr
+                lbsr    bg_rw
+                bcs     bgb_er
+                lda     bg_tg2,pcr
+                sta     bg_tag,pcr
+bgb_ok          puls    d
+                pshs    b
+                anda    #7
+                lsla
+                lsla
+                lsla
+                lsla
+                lsla
+                lsrb
+                lsrb
+                lsrb
+                pshs    b
+                ora     ,s+
+                leax    pv_bmc,pcr
+                tfr     a,b
+                abx
+                puls    b
+                andb    #7
+                lda     #$80
+bgb_m           tstb
+                beq     bgb_d
+                lsra
+                decb
+                bra     bgb_m
+bgb_d           andcc   #~CC_C
+                rts
+bgb_er          leas    2,s
+                rts
+
+; the cached bitmap sector written back
+bg_bmw          lda     bg_tag,pcr
+                deca
+                anda    #3
+                tfr     a,b
+                clra
+                ldx     bg_e,pcr
+                addd    BG_LSN,x
+                std     vm_lsn
+                leax    pv_bmc,pcr
+                stx     vm_mem
+                lda     #1
+                sta     pv_np,pcr
+                sta     vm_wr
+                lbra    bg_rw
+
+; U = a frame, Y its record: its page written to its place, its bit set
+bg_wr           lda     BF_H,y
+                deca
+                sta     bg_i,pcr
+                lda     #BGE
+                ldb     bg_i,pcr
+                mul
+                leax    bg_tab,pcr
+                abx
+                stx     bg_e,pcr
+                ldd     BF_PH,y
+                std     bg_pg,pcr
+                ldd     bg_pg,pcr
+                lbsr    bg_pl
+                std     vm_lsn
+                lda     FR_PG,u
+                clrb
+                std     vm_mem
+                lda     #8
+                sta     pv_np,pcr
+                lda     #1
+                sta     vm_wr
+                pshs    u,y
+                lbsr    bg_rw
+                puls    u,y
+                bcs     bgw_x
+                ldd     bg_pg,pcr
+                pshs    u,y
+                lbsr    bg_getbm
+                bcs     bgw_e
+                pshs    a
+                anda    ,x
+                puls    a
+                bne     bgw_k
+                ora     ,x
+                sta     ,x
+                lbsr    bg_bmw
+                bcs     bgw_e
+bgw_k           andcc   #~CC_C
+bgw_e           puls    u,y
+bgw_x           rts
+
+; U = a frame (vm_fr): its big page moved out
+bg_out          lbsr    bg_bfe
+                lda     BF_FL,y
+                bita    #2
+                beq     bgt_d
+                lbsr    bg_wr
+                bcs     bgt_x
+bgt_d           lbsr    bg_bfe
+                clr     BF_H,y
+                clr     BF_FL,y
+                andcc   #~CC_C
+bgt_x           rts
+
+; U = a free frame, bg_e, bg_pg: the page in it (zeros if never written)
+bg_in           ldd     bg_pg,pcr
+                pshs    u
+                lbsr    bg_getbm
+                bcs     bgi_e
+                anda    ,x
+                puls    u
+                beq     bgi_z
+                ldx     bg_e,pcr
+                ldd     bg_pg,pcr
+                lbsr    bg_pl
+                std     vm_lsn
+                lda     FR_PG,u
+                clrb
+                std     vm_mem
+                lda     #8
+                sta     pv_np,pcr
+                clr     vm_wr
+                pshs    u
+                lbsr    bg_rw
+                puls    u,pc
+bgi_e           puls    u,pc
+bgi_z           lda     FR_PG,u
+                clrb
+                tfr     d,x
+                leay    $0800,x
+                ldd     #0
+bgi_l           std     ,x++
+                pshs    y
+                cmpx    ,s++
+                blo     bgi_l
+                andcc   #~CC_C
+                rts
+
+;----------------------------------------------------------------------
+; VMMapW: A = handle, X = page -> Y = the address
+k_VMMapW        pshs    u
+                pshs    a,x
+                lbsr    bg_obj
+                bcs     mw_x
+                cmpb    #$FF
+                bne     mw_big
+                tst     1,s             ; an ordinary handle: a page byte
+                bne     mw_bad
+                ldd     1,s
+                lda     ,s
+                leas    3,s
+                puls    u
+                lbra    k_VMMap
+mw_bad          ldx     #INV_RECORD
+                orcc    #CC_C
+mw_x            leas    3,s
+                puls    u,pc
+mw_big          stb     bg_i,pcr
+                stx     bg_e,pcr
+                ldd     1,s
+                cmpd    BG_NP,x
+                bhs     mw_bad
+                std     bg_pg,pcr
+                inc     VM_AGE
+                lbsr    bg_find
+                bcs     mw_new
+                lda     BF_FL,y         ; there already: mapped again
+                ora     #1
+                sta     BF_FL,y
+                bra     mw_ok
+mw_new          lda     #VM_SPG
+                lbsr    vm_frame
+                bcs     mw_x
+                lda     ,s              ; (the frame's move-out used the
+                lbsr    bg_obj          ;   variables)
+                stb     bg_i,pcr
+                stx     bg_e,pcr
+                ldd     1,s
+                std     bg_pg,pcr
+                lbsr    bg_in
+                bcs     mw_x
+                lbsr    bg_bfe
+                lda     bg_i,pcr
+                inca
+                sta     BF_H,y
+                ldd     bg_pg,pcr
+                std     BF_PH,y
+                lda     #1
+                sta     BF_FL,y
+                lda     #FR_BIG
+                sta     FR_VP,u
+mw_ok           lda     VM_AGE
+                sta     FR_AGE,u
+                lda     FR_PG,u
+                clrb
+                tfr     d,y
+                ldx     #0
+                andcc   #~CC_C
+                leas    3,s
+                puls    u,pc
+
+; VMUnmapW: A = handle, X = page, Y = 0 clean / 1 changed
+k_VMUnmapW      pshs    u
+                pshs    a,x,y
+                lbsr    bg_obj
+                bcs     uw_x
+                cmpb    #$FF
+                bne     uw_big
+                tst     1,s             ; an ordinary handle
+                bne     uw_bad
+                lda     ,s
+                ldb     2,s
+                ldx     3,s
+                leas    5,s
+                puls    u
+                lbra    k_VMUnmap
+uw_bad          ldx     #INV_RECORD
+                orcc    #CC_C
+uw_x            leas    5,s
+                puls    u,pc
+uw_big          stb     bg_i,pcr
+                stx     bg_e,pcr
+                ldd     1,s
+                std     bg_pg,pcr
+                lbsr    bg_find
+                bcs     uw_bad
+                lda     BF_FL,y
+                anda    #~1
+                ldx     3,s
+                beq     uw_c
+                ora     #2
+uw_c            sta     BF_FL,y
+                ldx     #0
+                andcc   #~CC_C
+                leas    5,s
+                puls    u,pc
+
+; a big handle's frames let go (A = its entry number + 1)
+bg_free         pshs    a,b
+                clr     bg_f,pcr
+bgz_l           ldb     bg_f,pcr
+                lbsr    vm_fent
+                lbsr    bg_bfe
+                lda     ,s
+                cmpa    BF_H,y
+                bne     bgz_n
+                clr     BF_H,y
+                clr     BF_FL,y
+                lda     FR_VP,u
+                cmpa    #FR_BIG
+                bne     bgz_n
+                lda     #$FF
+                sta     FR_VP,u
+bgz_n           inc     bg_f,pcr
+                lda     bg_f,pcr
+                cmpa    #VM_FRAMES
+                blo     bgz_l
+                clr     bg_tag,pcr
+                puls    a,b,pc
+
+; VMFlush of a big handle: B = its entry's number, X the entry
+bg_flush        stb     bg_i,pcr
+                stx     bg_e,pcr
+                clr     bg_f,pcr
+bgl_l           ldb     bg_f,pcr
+                lbsr    vm_fent
+                tst     FR_PG,u
+                beq     bgl_n
+                lda     FR_VP,u
+                cmpa    #FR_BIG
+                bne     bgl_n
+                lbsr    bg_bfe
+                lda     bg_i,pcr
+                inca
+                cmpa    BF_H,y
+                bne     bgl_n
+                lda     BF_FL,y
+                bita    #2
+                beq     bgl_n
+                lbsr    bg_wr
+                bcs     bgl_x
+                lbsr    bg_bfe
+                lda     BF_FL,y
+                anda    #~2
+                sta     BF_FL,y
+bgl_n           inc     bg_f,pcr
+                lda     bg_f,pcr
+                cmpa    #VM_FRAMES
+                blo     bgl_l
+                ldx     #0
+                andcc   #~CC_C
+bgl_x           rts
+
 ; (2026-12-26) small pages' state: in the module itself, as the data area
 ; after it is not cleared when the module loads
 pv_sm           zmb     16              ; each handle: 2K pages (1)
 pv_su           zmb     128             ; each carrier: quarters in use
+bg_tab          zmb     BG_N*BGE        ; (2026-12-26) the big handles (vm_clr)
+pv_bf           zmb     VM_FRAMES*BFE   ;   and the big page in each frame
+bg_tag          fcb     0               ;   the bitmap sector cached
+bg_tg2          fcb     0
+bg_i            fcb     0
+bg_f            fcb     0
+bg_c2           fcb     0
+bg_sw           fcb     0
+bg_h            fcb     0
+bg_e            fdb     0
+bg_ob           fdb     0
+bg_pg           fdb     0
+bg_np           fdb     0
+bg_bmn          fdb     0
+bg_need         fdb     0
+bg_cand         fdb     0
+bg_end          fdb     0
 pv_sz           fcb     0               ; a page's sectors if 8 (0: 32)
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
@@ -2752,4 +3472,5 @@ pv_af           equ     mod_end+523     ; VMAlloc's: small; VMFree's
 PV_END          equ     mod_end+524
 sw_ld           equ     PV_END+256      ; (0.697) SWLoad's sector
 sw_tmp          equ     PV_END          ; (0.689) the sliding text's 256
-PV_DATA         equ     524+512         ; (0.689: + sw_tmp; 0.697: + sw_ld)
+pv_bmc          equ     PV_END+512      ; (2026-12-26) a big handle's bitmap sector
+PV_DATA         equ     524+512+256         ; (0.689: + sw_tmp; 0.697: + sw_ld)
