@@ -686,9 +686,11 @@ er_dlg          fcb     DEF_DB_POS|1
                 fcb     0
 s_errn          fcn     "Error "
 s_ermod         fcn     "Error Messages"
-vid_desc        fcb     $FF,6
-                fdb     s_vidmod
-                zmb     2*6
+vid_desc        fcb     $FF,17          ; (2026-12-26: all 17 of Video's
+                fdb     s_vidmod        ;   routines, not the first 6: the
+                zmb     2*17            ;   Display Manager calls 6, VidPalette,
+                                        ;   and 7, VidMap, through md_go, which
+                                        ;   read past the 6 into fs_desc)
 fs_desc         fcb     $FF,$A0+5       ; (0.740: block C on a MOOH or CoCo 3,
                                         ;   beside the VM Manager; else the pool)
                 fdb     s_fsmod

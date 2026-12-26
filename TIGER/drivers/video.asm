@@ -54,6 +54,11 @@
 ;   DvRestore r2-r5 the same rectangle, X the packed data (A + $80: in the
 ;             VM handle X): put back. drivers/video3.asm has the packing.
 ;   DvDirty: not yet (carry set).
+;   VidMap    (7; 2026-12-26: again) D = a byte's place in the GIME screen
+;             drawn on: Y = where it is now (a screen in blocks put in the
+;             paging window, kept there through win3), X = the bytes from
+;             there in the same 8K. For the Display Manager, which draws
+;             into the screen through it (apps/iodisp.asm).
 ;
 ; The palette: the driver owns it and never reads it back. A program's
 ; colours are RGB codes (R1 G1 B1 R0 G0 B0), whatever the monitor (on a
@@ -83,7 +88,9 @@ MD_H            equ     0               ; its pages ($FF: not loaded)
 MD_N            equ     1               ; routines
 MD_NAME         equ     2
 MD_VEC          equ     4
-G_N             equ     12              ; GIME Video's routines
+G_N             equ     10              ; GIME Video's routines (2026-12-26:
+                                        ;   DvSave and DvRestore went to GIME
+                                        ;   Save, the desks to GIME Desk)
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -96,11 +103,12 @@ mod_start       fdb     M_SYNC
                 fdb     0
 mod_name        fcs     "Video"
 v_exports       fdb     v_settings,v_apply,v_modes,v_full,v_gui,v_phase
-                fdb     v_palette,v_none
+                fdb     v_palette,d_map
                 fdb     d_info,d_blit,d_fill,d_scroll,d_flip,v_palette
                 fdb     v_none,d_save,d_rest
-                                        ; 6 VidPalette; 7 (VidMap: no longer a
-                                        ;   call); 8 DvInfo, 9 DvBlit, 10 DvFill,
+                                        ; 6 VidPalette; 7 VidMap (2026-12-26:
+                                        ;   again, for the Display Manager);
+                                        ;   8 DvInfo, 9 DvBlit, 10 DvFill,
                                         ;   11 DvScroll, 12 DvFlip, 13 DvPalette,
                                         ;   14 DvDirty, 15 DvSave, 16 DvRestore
 v_none          ldx     #INV_PARAM
@@ -111,6 +119,8 @@ v_none          ldx     #INV_PARAM
 ; VidPalette and the Dv calls: GIME Video's, when a GIME screen is on
 v_palette       bsr     v_gq
                 jmp     [v_gd+MD_VEC+2*2,pcr]
+d_map           bsr     v_gq            ; (2026-12-26: VidMap again)
+                jmp     [v_gd+MD_VEC+2*9,pcr]
 d_info          bsr     v_gq
                 jmp     [v_gd+MD_VEC+2*4,pcr]
 d_blit          bsr     v_gq
@@ -121,10 +131,32 @@ d_scroll        bsr     v_gq
                 jmp     [v_gd+MD_VEC+2*7,pcr]
 d_flip          bsr     v_gq
                 jmp     [v_gd+MD_VEC+2*8,pcr]
-d_save          bsr     v_gq
-                jmp     [v_gd+MD_VEC+2*9,pcr]
+d_save          bsr     v_gq            ; (2026-12-26: through GIME Save,
+                pshs    d,x,y,u         ;   loaded for the call, linked to
+                clrb                    ;   GIME Video, let go after)
+                bra     dsr_go
 d_rest          bsr     v_gq
-                jmp     [v_gd+MD_VEC+2*10,pcr]
+                pshs    d,x,y,u
+                ldb     #2
+dsr_go          stb     v_sx,pcr
+                lbsr    v_sload
+                bcs     dsr_e
+                ldx     v_gd+MD_VEC,pcr ; (GIME Video's export 0)
+                jsr     [v_sd+MD_VEC+4,pcr]
+                leax    v_sd+MD_VEC,pcr
+                ldb     v_sx,pcr
+                ldd     b,x
+                std     v_sj,pcr
+                puls    d,x,y,u
+                jsr     [v_sj,pcr]
+                pshs    cc,d,x,y,u
+                leax    v_sd,pcr
+                jsr     md_free
+                puls    cc,d,x,y,u,pc
+dsr_e           stx     2,s             ; (no room, or no file: md_load's error)
+                puls    d,x,y,u
+                orcc    #$01
+                rts
 ; v_gq: back if GIME Video is loaded (every register kept); else the
 ; call is refused (carry set, X = INV_PARAM)
 v_gq            pshs    a
@@ -134,23 +166,25 @@ v_gq            pshs    a
                 beq     vgq_no
                 rts
 vgq_no          leas    2,s
-                bra     v_none
+                lbra    v_none
 
 ; v_gload: GIME Video loaded (the caller's r0-r15 kept). Carry set, X =
 ; the error (FILE_NOT_FOUND, INSUFF_SPACE).
-v_gload         ldy     #r0
+v_gload         leax    v_gd,pcr
+                lda     #G_N
+                leay    s_gime,pcr
+vgl_d           pshs    a               ; (2026-12-26: X its descriptor, A its
+                lda     #$FF            ;   routines, Y its name: GIME Desk's
+                sta     MD_H,x          ;   too, v_kload)
+                puls    a
+                sta     MD_N,x
+                sty     MD_NAME,x
+                ldy     #r0
                 ldb     #16
 vgl_s           ldu     ,y++
                 pshs    u
                 decb
                 bne     vgl_s
-                leax    v_gd,pcr
-                lda     #$FF
-                sta     MD_H,x
-                lda     #G_N
-                sta     MD_N,x
-                leay    s_gime,pcr
-                sty     MD_NAME,x
                 stx     mdl_d
                 jsr     md_load
                 ldy     #r0+32          ; (the carry survives these)
@@ -167,6 +201,28 @@ v_gd            fcb     $FF,G_N         ; GIME Video's descriptor
                 fdb     0
                 zmb     2*G_N
 s_gime          fcn     "GIME Video"
+; v_kload (2026-12-26): GIME Desk loaded, as v_gload; v_kfree: let go
+v_kload         leax    v_kd,pcr
+                lda     #1
+                leay    s_gdesk,pcr
+                bra     vgl_d
+v_kfree         leax    v_kd,pcr
+                jmp     md_free
+v_kd            fcb     $FF,1           ; GIME Desk's descriptor
+                fdb     0
+                fdb     0
+s_gdesk         fcn     "GIME Desk"
+; v_sload (2026-12-26): GIME Save loaded, as v_gload
+v_sload         leax    v_sd,pcr
+                lda     #3
+                leay    s_gsave,pcr
+                lbra    vgl_d
+v_sd            fcb     $FF,3           ; GIME Save's descriptor
+                fdb     0
+                zmb     2*3
+v_sx            fcb     0               ; its routine: 0 DvSave, 2 DvRestore
+v_sj            fdb     0
+s_gsave         fcn     "GIME Save"
 
 ;----------------------------------------------------------------------
 ; VidSettings, VidApply: as the Color Computer 2's (the GUI is the same)
@@ -565,9 +621,9 @@ vph_x           andcc   #$FE
                 rts
 
 ; v_desk (2026-12-22): the four-colour desk on (vidCfg 2 on a Color
-; Computer 3) or off (else), through GIME Video's g_desk; on already: its
-; colours again. GIME Video is loaded for it if a GIME screen does not
-; have it already, and let go after: the desk's own part is resident.
+; Computer 3) or off (else), through GIME Desk's g_desk; on already: its
+; colours again. GIME Desk is loaded for it and let go after (2026-12-26:
+; split from GIME Video): the desk's own part is resident.
 ; Every register kept; no room: the Screen setting back to black and white.
 v_desk          pshs    d,x,y,u
                 lbsr    v_c3set
@@ -582,20 +638,14 @@ v_desk          pshs    d,x,y,u
                 bra     vdk_go
 vdk_on          deca                    ; (the kind: Screen 2-4 -> 1-3)
 vdk_go          sta     v_dka,pcr
-                lda     v_gd+MD_H,pcr   ; GIME Video here already?
-                inca
-                bne     vdk_c
-                lbsr    v_gload
+                lbsr    v_kload         ; (2026-12-26: GIME Desk, on its own)
                 bcs     vdk_f
                 lda     v_dka,pcr
-                jsr     [v_gd+MD_VEC+2*11,pcr]
+                jsr     [v_kd+MD_VEC,pcr]
                 pshs    cc
-                lbsr    v_gfree
+                lbsr    v_kfree
                 puls    cc
-                bra     vdk_r
-vdk_c           lda     v_dka,pcr
-                jsr     [v_gd+MD_VEC+2*11,pcr]
-vdk_r           bcc     vdk_x
+                bcc     vdk_x
 vdk_f           tst     v_dka,pcr       ; (on, but no room or no file)
                 beq     vdk_x
                 clr     vidCfg

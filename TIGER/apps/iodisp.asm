@@ -629,7 +629,9 @@ dm_full         pshs    cc,d,x,y,u
                 std     <r4
                 jsr     ImprintRectangle
                 puls    a,b
-dmu_v           jsr     VidFull
+dmu_v           inc     td_busy         ; (2026-12-26: not let go while
+                jsr     VidFull         ;   Video and GIME Video are read in:
+                dec     td_busy         ;   they were loaded over this code)
                 bcc     dmu_ok
                 stx     3,s             ; (the error in X)
                 lbra    dm_no

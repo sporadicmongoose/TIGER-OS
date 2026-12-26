@@ -21,7 +21,11 @@ MouseUp, RecoverRectangle, ArtPhase) are returns here; the 60 Hz tick
   from a VM handle; the caller's r0-r5, v1 and window kept;
 - GIME Video loaded (md_load) only for a GIME screen, let go (md_free) by
   VidGUI or a refused VidFull; never on a Color Computer 2; not there:
-  VidFull refused, nothing else changed."""
+  VidFull refused, nothing else changed;
+- (2026-12-26) the colour desks through "GIME Desk" (drivers/desk3.asm),
+  and DvSave / DvRestore through "GIME Save" (drivers/save3.asm, linked
+  to GIME Video where it is loaded), each loaded by Video only for its
+  calls and let go after; the sizes of GIME Video, GIME Desk, GIME Save."""
 import os
 import random
 import re
@@ -32,7 +36,7 @@ sys.path.insert(0, HERE)
 from sim6809 import CPU                                      # noqa: E402
 
 BUILD = os.path.join(HERE, "..", "build", "coco2")
-DONE, STACK_TOP, MOD_BASE, MOD2_BASE = 0xDEAD, 0x8000, 0x5000, 0x6400
+DONE, STACK_TOP, MOD_BASE, MOD2_BASE, MOD3_BASE, MOD4_BASE = 0xDEAD, 0x8000, 0x5000, 0x6400, 0x4000, 0x4900
 SRC = 0x6000                                                 # a buffer
 
 
@@ -127,8 +131,18 @@ class Bus:
         g = open(os.path.join(BUILD, "video3.mod"), "rb").read()  # (in place; md_load
         self.m[MOD2_BASE:MOD2_BASE + len(g)] = g                  #   fills the vectors)
         gexp = (g[9] << 8) | g[10]
-        self.gvec = [MOD2_BASE + ((g[gexp + 2 * i] << 8) | g[gexp + 2 * i + 1]) for i in range(12)]
+        self.gvec = [MOD2_BASE + ((g[gexp + 2 * i] << 8) | g[gexp + 2 * i + 1]) for i in range(10)]
+        k = open(os.path.join(BUILD, "desk3.mod"), "rb").read()   # (2026-12-26: GIME Desk)
+        self.m[MOD3_BASE:MOD3_BASE + len(k)] = k
+        kexp = (k[9] << 8) | k[10]
+        self.kvec = [MOD3_BASE + ((k[kexp] << 8) | k[kexp + 1])]
+        sv = open(os.path.join(BUILD, "save3.mod"), "rb").read()  # (2026-12-26: GIME Save)
+        self.m[MOD4_BASE:MOD4_BASE + len(sv)] = sv
+        sexp = (sv[9] << 8) | sv[10]
+        self.svec = [MOD4_BASE + ((sv[sexp + 2 * i] << 8) | sv[sexp + 2 * i + 1]) for i in range(3)]
+        self.sloads = self.sfrees = 0
         self.loads = self.frees = 0
+        self.dloads = self.dfrees = 0
         self.gfail = False
         self.vm = {}                    # VM handles: bytes
         self.vmcalls = 0
@@ -209,7 +223,18 @@ class Bus:
         if c.pc == MD_LOAD:
             d = self.w16(MDL_D)
             name = bytes(self.m[self.w16(d + 2):self.w16(d + 2) + 10])
-            if self.gfail or name != b"GIME Video" or self.m[d + 1] != 12:
+            if not self.gfail and name == b"GIME Desk\0" and self.m[d + 1] == 1:
+                self.m[d] = 0x21
+                self.put16(d + 4, self.kvec[0])
+                c.x, c.cc = 0, c.cc & 0xFE
+                self.dloads += 1
+            elif not self.gfail and name == b"GIME Save\0" and self.m[d + 1] == 3:
+                self.m[d] = 0x22
+                for i, v in enumerate(self.svec):
+                    self.put16(d + 4 + 2 * i, v)
+                c.x, c.cc = 0, c.cc & 0xFE
+                self.sloads += 1
+            elif self.gfail or name != b"GIME Video" or self.m[d + 1] != 10:
                 c.x, c.cc = FILE_NOT_FOUND, c.cc | 1
             else:
                 self.m[d] = 0x20
@@ -220,7 +245,12 @@ class Bus:
         else:
             if self.m[c.x] != 0xFF:
                 self.m[c.x] = 0xFF
-                self.frees += 1
+                if c.x == lsym_v("v_kd"):
+                    self.dfrees += 1
+                elif c.x == lsym_v("v_sd"):
+                    self.sfrees += 1
+                else:
+                    self.frees += 1
         c.pc = self.w16(c.s)
         c.s += 2
 
@@ -445,6 +475,15 @@ def specials():
     bus.call(9, a=0, regs={0: SRC, 1: 1, 2: 2, 3: 1, 4: 0, 5: 0})
     check("two screens: DvBlit draws on the hidden one",
           bus.peek_row(0, 0, 1, page=1) == b"\x77" and bus.peek_row(0, 0, 1, page=0) == b"\x00")
+    # (2026-12-26) VidMap (export 7) again, for the Display Manager: the drawn screen
+    c = bus.call(7, a=0x40, b=0x10)                      # D = $4010: its third 8K
+    check("VidMap: the drawn screen's block in the window, Y, the bytes to the 8K's end",
+          not (c.cc & 1) and bus.m[WIN_TR] == b0 + 4 + 2 and bus.m[WIN3] == b0 + 4 + 2
+          and c.y == 0x2010 and c.x == 0x2000 - 0x10, (hex(c.y), hex(c.x), bus.m[WIN_TR]))
+    c = bus.call(7, a=0x7C, b=0x00)                      # near the screen's end (32000)
+    check("VidMap: near the end, the bytes to the screen's end", not (c.cc & 1) and c.x == 32000 - 0x7C00
+          and c.y == 0x2000 + (0x7C00 & 0x1FFF), (hex(c.y), hex(c.x)))
+    check("VidMap: past the end refused", bus.call(7, a=0x7D, b=0x00).cc & 1)
     c = bus.call(12)
     check("DvFlip: the drawn one shown, drawing to the other", not (c.cc & 1)
           and (bus.gime[0xFF9D] << 11) == (b0 + 4) * 8192 and bus.m[V["v_draw"]] == 0)
@@ -455,6 +494,12 @@ def specials():
           and len(bus.sb_used()) == 2)
     bus.call(4)
     check("DvFlip with no full-screen mode: carry set", bus.call(12).cc & 1)
+    check("VidMap with no GIME screen: carry set", bus.call(7).cc & 1)
+    c = bus.call(3, a=0x10, b=0)                         # 128 x 192 x 2: the GUI screen's memory
+    c = bus.call(7, a=0x01, b=0x00)
+    check("VidMap: a screen in the GUI's memory: $0400 + D, the bytes to its end",
+          not (c.cc & 1) and c.y == 0x0500 and c.x == 3072 - 0x100, (hex(c.y), hex(c.x)))
+    bus.call(4)
     # mode 4 on a Color Computer 3
     bus.gime.clear()
     c = bus.call(3, a=4, b=0)
@@ -645,6 +690,9 @@ def save_tests():
                     (bytes(bus.m[0:12]).hex(), bytes(bus.m[V1:V1 + 4]).hex()))
         c = bus.call(16, x=SAVE, regs={2: w, 3: lines - 1, 4: 0, 5: 0})
         ok &= check(tag + ": DvRestore, another rectangle: refused", c.cc & 1 and c.x == 17, hex(c.x))
+        ok &= check(tag + ": GIME Save loaded for each DvSave and DvRestore, let go after",
+                    bus.sloads > 0 and bus.sloads == bus.sfrees and bus.m[lsym_v("v_sd")] == 0xFF
+                    and bus.loaded(), (bus.sloads, bus.sfrees))
         # DvBlit from VM: format 0 and format 1, as from base memory
         src = bytes(rnd.randrange(256) for _ in range(4 * 30))
         bus.vm[7] = bytearray(256) + bytearray(src) + bytearray(256)
@@ -822,8 +870,9 @@ def desk_tests():
                     bus.m[0xFF90] == 0x4C and bus.m[0xFF98] == 0x80 and bus.m[0xFF99] == 0x11
                     and bus.m[0xFF9D] == (b0 * 4) & 255 and bus.m[0xFF9E] == 0
                     and list(bus.m[0xFFB0:0xFFB4]) == [0x00, 0x0B, 0x26, 0x3F], (hex(bus.m[0xFF99]), list(bus.m[0xFFB0:0xFFB4])))
-        ok &= check(tag + ": GIME Video let go after (the desk's own part stays)",
-                    not bus.loaded() and bus.loads == 1 and bus.frees == 1 and bus.allocs == 1)
+        ok &= check(tag + ": GIME Desk let go after (the desk's own part stays), GIME Video not loaded",
+                    not bus.loaded() and bus.loads == 0 and bus.dloads == 1 and bus.dfrees == 1
+                    and bus.m[lsym_v("v_kd")] == 0xFF and bus.allocs == 1, (bus.loads, bus.dloads, bus.dfrees))
 
         def gime_row(r):
             base = (b0 + (r >> 7)) * 8192 + (r & 127) * 64
@@ -921,13 +970,20 @@ def desk_tests():
     bus = Bus(0)
     bus.m[VIDCFG] = 2
     bus.call(1, a=0)
-    check("a Color Computer 2: nothing (no GIME Video, no hook)", bus.loads == 0 and bus.m[G_DIRTY] == 0x39)
+    check("a Color Computer 2: nothing (no GIME Video or GIME Desk, no hook)",
+          bus.loads == 0 and bus.dloads == 0 and bus.m[G_DIRTY] == 0x39)
 
 
 def sizes():
     v = os.path.getsize(os.path.join(BUILD, "video.mod"))
     check("Video, the part every machine loads, 6 pages at most", v <= 6 * 256, v)
-    print(" Video %d bytes, GIME Video %d bytes" % (v, os.path.getsize(os.path.join(BUILD, "video3.mod"))))
+    g = os.path.getsize(os.path.join(BUILD, "video3.mod"))
+    k = os.path.getsize(os.path.join(BUILD, "desk3.mod"))
+    sv = os.path.getsize(os.path.join(BUILD, "save3.mod"))
+    check("GIME Video, loaded beside a program for a GIME mode, 14 pages at most", g <= 14 * 256, g)
+    check("GIME Desk, loaded only to put a desk on or off, 9 pages at most", k <= 9 * 256, k)
+    check("GIME Save, loaded only for DvSave and DvRestore, 6 pages at most", sv <= 6 * 256, sv)
+    print(" Video %d bytes, GIME Video %d, GIME Desk %d, GIME Save %d" % (v, g, k, sv))
 
 
 H6309 = [False]

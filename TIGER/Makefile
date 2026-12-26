@@ -151,7 +151,7 @@ $(BUILD)/kernal360.bin: kernal/*.asm kernal/*.inc include/*.inc $(BUILD)/font8.i
 	@$(PYTHON) tools/kcheck.py $(BUILD)/kernal360.lst $(BUILD)/kernal360.bin || (rm -f $@; exit 1)
 
 MODS := $(BUILD)/desktop.mod $(BUILD)/shell.mod $(BUILD)/filemgr.mod $(BUILD)/hello.mod $(BUILD)/calc.mod $(BUILD)/mines.mod $(BUILD)/notepad.mod $(BUILD)/drives.mod $(BUILD)/diskcopy.mod \
-	$(BUILD)/rename.mod $(BUILD)/verify.mod $(BUILD)/format.mod $(BUILD)/filecopy.mod $(BUILD)/sysinfo.mod $(BUILD)/taskmgr.mod $(BUILD)/swapset.mod $(BUILD)/vmtest.mod $(BUILD)/finfo.mod $(BUILD)/vmmgr.mod $(BUILD)/vmsw.mod $(BUILD)/vmstream.mod $(BUILD)/maps.mod $(BUILD)/clock.mod $(BUILD)/video.mod $(BUILD)/video3.mod $(BUILD)/display.mod $(BUILD)/fstest.mod $(BUILD)/input.mod $(BUILD)/fsel.mod $(BUILD)/fonts.mod \
+	$(BUILD)/rename.mod $(BUILD)/verify.mod $(BUILD)/format.mod $(BUILD)/filecopy.mod $(BUILD)/sysinfo.mod $(BUILD)/taskmgr.mod $(BUILD)/swapset.mod $(BUILD)/vmtest.mod $(BUILD)/finfo.mod $(BUILD)/vmmgr.mod $(BUILD)/vmsw.mod $(BUILD)/vmstream.mod $(BUILD)/maps.mod $(BUILD)/clock.mod $(BUILD)/video.mod $(BUILD)/video3.mod $(BUILD)/desk3.mod $(BUILD)/save3.mod $(BUILD)/display.mod $(BUILD)/fstest.mod $(BUILD)/input.mod $(BUILD)/fsel.mod $(BUILD)/fonts.mod \
 	$(BUILD)/clockinfo.mod $(BUILD)/settings.mod $(BUILD)/diskutil.mod $(BUILD)/tigerinfo.mod $(BUILD)/trash.mod $(BUILD)/joystick.mod $(BUILD)/mpiset.mod $(BUILD)/fname.mod $(BUILD)/errors.mod $(BUILD)/parted.mod $(BUILD)/tora.da $(BUILD)/toolkit.mod $(BUILD)/textin.mod $(BUILD)/filetools.mod $(BUILD)/uilib.mod $(BUILD)/tdraw.mod $(BUILD)/iolib.mod $(BUILD)/printer.mod $(BUILD)/fontlib.mod $(BUILD)/soundlib.mod $(BUILD)/sound3.mod $(BUILD)/speech.mod $(BUILD)/sndset.mod $(BUILD)/prnset.mod $(BUILD)/prntest.mod $(BUILD)/sayplay.mod $(BUILD)/music.mod $(BUILD)/panels.mod $(BUILD)/sprites.mod $(BUILD)/drivers.mod $(BUILD)/dwdrv.mod $(BUILD)/bkdrv.mod $(BUILD)/idedrv.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/sdcdrv.mod $(BUILD)/moohsd.mod $(BUILD)/xcache.mod $(BUILD)/swapwin.mod $(BUILD)/startup.mod $(BUILD)/theme.bin $(BUILD)/rsdos.mod $(BUILD)/programs.mod $(BUILD)/users.mod $(BUILD)/mathlib.mod $(BUILD)/fmtflp.mod $(BUILD)/iomgr.mod $(BUILD)/hyfs.mod $(BUILD)/hyfswr.mod $(BUILD)/hyfsmem.mod $(BUILD)/sched.mod $(BUILD)/sched3.mod
 # (2026-12-23) svcheck's modules: its rule (line 29) is read before MODS
 # is set, so its prerequisites were empty and make -j2 ran it too early
@@ -162,7 +162,7 @@ TESTAPPS ?=
 # (TESTAPPS, tools/relcheck.py)
 DSKFILES := --app "DESK TOP=$(BUILD)/desktop.mod" --app TigerSHELL=$(BUILD)/shell.mod --util "File Manager=$(BUILD)/filemgr.mod" --da Calculator=$(BUILD)/calc.mod --da Minesweeper=$(BUILD)/mines.mod --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr" --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr" \
 	--da Notepad=$(BUILD)/notepad.mod --da "Say & Play=$(BUILD)/sayplay.mod" --da Music=$(BUILD)/music.mod --file USER:BACH.SNG=songs/BACH.SNG --panel Drives=$(BUILD)/drives.mod --util "Disk Copy=$(BUILD)/diskcopy.mod" \
-	--panel "Rename Disk=$(BUILD)/rename.mod" --panel "Verify Disk=$(BUILD)/verify.mod" --util Format=$(BUILD)/format.mod --util "File Copy=$(BUILD)/filecopy.mod" --da "System Info=$(BUILD)/sysinfo.mod" --da "Task Manager=$(BUILD)/taskmgr.mod" --da Fonts=$(BUILD)/fonts.mod --da Tora=$(BUILD)/tora.da --panel "Swap Files=$(BUILD)/swapset.mod" --panel "File Info=$(BUILD)/finfo.mod" --util "VM Manager=$(BUILD)/vmmgr.mod" --util "VM Text=$(BUILD)/vmsw.mod" --util "VM Streams=$(BUILD)/vmstream.mod" --util "Maps=$(BUILD)/maps.mod" --panel "Clock=$(BUILD)/clock.mod" --util "Video=$(BUILD)/video.mod" --util "GIME Video=$(BUILD)/video3.mod" --panel "Display=$(BUILD)/display.mod" --panel "Keyboard Mouse=$(BUILD)/input.mod" --util "File Selector=$(BUILD)/fsel.mod" \
+	--panel "Rename Disk=$(BUILD)/rename.mod" --panel "Verify Disk=$(BUILD)/verify.mod" --util Format=$(BUILD)/format.mod --util "File Copy=$(BUILD)/filecopy.mod" --da "System Info=$(BUILD)/sysinfo.mod" --da "Task Manager=$(BUILD)/taskmgr.mod" --da Fonts=$(BUILD)/fonts.mod --da Tora=$(BUILD)/tora.da --panel "Swap Files=$(BUILD)/swapset.mod" --panel "File Info=$(BUILD)/finfo.mod" --util "VM Manager=$(BUILD)/vmmgr.mod" --util "VM Text=$(BUILD)/vmsw.mod" --util "VM Streams=$(BUILD)/vmstream.mod" --util "Maps=$(BUILD)/maps.mod" --panel "Clock=$(BUILD)/clock.mod" --util "Video=$(BUILD)/video.mod" --util "GIME Video=$(BUILD)/video3.mod" --util "GIME Desk=$(BUILD)/desk3.mod" --util "GIME Save=$(BUILD)/save3.mod" --panel "Display=$(BUILD)/display.mod" --panel "Keyboard Mouse=$(BUILD)/input.mod" --util "File Selector=$(BUILD)/fsel.mod" \
 	--panel "Clock Info=$(BUILD)/clockinfo.mod" --panel "Settings=$(BUILD)/settings.mod" --panel "Disk Utilities=$(BUILD)/diskutil.mod" --panel "TIGER Info=$(BUILD)/tigerinfo.mod" --panel "Trash=$(BUILD)/trash.mod" --panel "Joystick=$(BUILD)/joystick.mod" --panel "Multi-Pak=$(BUILD)/mpiset.mod" --panel "File Name=$(BUILD)/fname.mod" --util "Error Messages=$(BUILD)/errors.mod" --util "Partitions=$(BUILD)/parted.mod" --util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "Display Manager=$(BUILD)/tdraw.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Print Library=$(BUILD)/printer.mod" --util "Math Library=$(BUILD)/mathlib.mod" --util "Font Library=$(BUILD)/fontlib.mod" --util "Sound Library=$(BUILD)/soundlib.mod" --util "GIME Sound=$(BUILD)/sound3.mod" --util "Speech=$(BUILD)/speech.mod" --panel "Sound=$(BUILD)/sndset.mod" --panel "Printer=$(BUILD)/prnset.mod" --panel "Print Test=$(BUILD)/prntest.mod" --util "Panels=$(BUILD)/panels.mod" --util "Sprites=$(BUILD)/sprites.mod" --util "Drivers=$(BUILD)/drivers.mod" --util "DriveWire=$(BUILD)/dwdrv.mod" --util "Becker=$(BUILD)/bkdrv.mod" --util "IDE=$(BUILD)/idedrv.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" --util "PSG RAM=$(BUILD)/psgdrv.mod" --util "SDC=$(BUILD)/sdcdrv.mod" --util "MOOH SD=$(BUILD)/moohsd.mod" --util "Disk Cache=$(BUILD)/xcache.mod" --util "Swap Windows=$(BUILD)/swapwin.mod" --util "Start-up=$(BUILD)/startup.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Write=$(BUILD)/hyfswr.mod" --util "HyFS Memory=$(BUILD)/hyfsmem.mod" --util "Scheduler=$(BUILD)/sched.mod" --util "Scheduler 3=$(BUILD)/sched3.mod" --util "Floppy Format=$(BUILD)/fmtflp.mod" --panel "RS-DOS Disk=$(BUILD)/rsdos.mod" --panel "Programs=$(BUILD)/programs.mod" --panel "User Manager=$(BUILD)/users.mod"
 
 
@@ -171,7 +171,7 @@ DSKFILES := --app "DESK TOP=$(BUILD)/desktop.mod" --app TigerSHELL=$(BUILD)/shel
 # extended RAM to cache in), and no Format on DriveWire (no tracks to write)
 DSKSLIM := --app "DESK TOP=$(BUILD)/desktop.mod" --util "File Manager=$(BUILD)/filemgr.mod" --da Calculator=$(BUILD)/calc.mod \
 	--da Notepad=$(BUILD)/notepad.mod --panel Drives=$(BUILD)/drives.mod --util "Disk Copy=$(BUILD)/diskcopy.mod" \
-	--panel "Rename Disk=$(BUILD)/rename.mod" --panel "Verify Disk=$(BUILD)/verify.mod" --util "File Copy=$(BUILD)/filecopy.mod" --da "System Info=$(BUILD)/sysinfo.mod" --da "Task Manager=$(BUILD)/taskmgr.mod" --da Fonts=$(BUILD)/fonts.mod --panel "File Info=$(BUILD)/finfo.mod" --panel "Clock=$(BUILD)/clock.mod" --util "Video=$(BUILD)/video.mod" --util "GIME Video=$(BUILD)/video3.mod" --panel "Display=$(BUILD)/display.mod" --panel "Keyboard Mouse=$(BUILD)/input.mod" --util "File Selector=$(BUILD)/fsel.mod" \
+	--panel "Rename Disk=$(BUILD)/rename.mod" --panel "Verify Disk=$(BUILD)/verify.mod" --util "File Copy=$(BUILD)/filecopy.mod" --da "System Info=$(BUILD)/sysinfo.mod" --da "Task Manager=$(BUILD)/taskmgr.mod" --da Fonts=$(BUILD)/fonts.mod --panel "File Info=$(BUILD)/finfo.mod" --panel "Clock=$(BUILD)/clock.mod" --util "Video=$(BUILD)/video.mod" --util "GIME Video=$(BUILD)/video3.mod" --util "GIME Desk=$(BUILD)/desk3.mod" --util "GIME Save=$(BUILD)/save3.mod" --panel "Display=$(BUILD)/display.mod" --panel "Keyboard Mouse=$(BUILD)/input.mod" --util "File Selector=$(BUILD)/fsel.mod" \
 	--panel "Clock Info=$(BUILD)/clockinfo.mod" --panel "Settings=$(BUILD)/settings.mod" --panel "Disk Utilities=$(BUILD)/diskutil.mod" --panel "TIGER Info=$(BUILD)/tigerinfo.mod" --panel "Trash=$(BUILD)/trash.mod" --panel "Joystick=$(BUILD)/joystick.mod" --panel "File Name=$(BUILD)/fname.mod" --util "Error Messages=$(BUILD)/errors.mod" --util "Partitions=$(BUILD)/parted.mod" --util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "Display Manager=$(BUILD)/tdraw.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Print Library=$(BUILD)/printer.mod" --util "Panels=$(BUILD)/panels.mod" --da Tora=$(BUILD)/tora.da --util "Sprites=$(BUILD)/sprites.mod"
 
 # (0.578; 2026-11-11) TigerWRITE and its sample document on the
@@ -234,7 +234,7 @@ $(BUILD)/bigcode.bin $(BUILD)/bigcode.inc: tools/mkbigcode.py tools/mkfar.py too
 	LWASM=$(LWASM) $(PYTHON) tools/mkbigcode.py $(BUILD)/bigcode.bin $(BUILD)/bigcode.inc
 $(BUILD)/bigcode.mod: $(BUILD)/bigcode.inc
 # (the applications and panels it can do without: room for an 80K swap file)
-BIGSLIM = $(subst --util "Print Library=$(BUILD)/printer.mod",,$(subst --panel "Clock Info=$(BUILD)/clockinfo.mod",,$(subst --util "GIME Video=$(BUILD)/video3.mod",,$(subst --panel "Disk Utilities=$(BUILD)/diskutil.mod",,$(subst --panel "TIGER Info=$(BUILD)/tigerinfo.mod",,$(subst --util "Partitions=$(BUILD)/parted.mod",,$(subst --da "Task Manager=$(BUILD)/taskmgr.mod",,$(subst --panel "Rename Disk=$(BUILD)/rename.mod",,$(subst --util "File Copy=$(BUILD)/filecopy.mod",,$(subst --panel "Verify Disk=$(BUILD)/verify.mod",,$(subst --util "Disk Copy=$(BUILD)/diskcopy.mod",,$(subst --da "System Info=$(BUILD)/sysinfo.mod",,$(subst --da Fonts=$(BUILD)/fonts.mod,,$(subst --da Tora=$(BUILD)/tora.da,,$(subst --da Notepad=$(BUILD)/notepad.mod,,$(subst --da Calculator=$(BUILD)/calc.mod,,$(DSKSLIM)))))))))))))))))
+BIGSLIM = $(subst --util "Print Library=$(BUILD)/printer.mod",,$(subst --panel "Clock Info=$(BUILD)/clockinfo.mod",,$(subst --util "GIME Video=$(BUILD)/video3.mod" --util "GIME Desk=$(BUILD)/desk3.mod" --util "GIME Save=$(BUILD)/save3.mod",,$(subst --panel "Disk Utilities=$(BUILD)/diskutil.mod",,$(subst --panel "TIGER Info=$(BUILD)/tigerinfo.mod",,$(subst --util "Partitions=$(BUILD)/parted.mod",,$(subst --da "Task Manager=$(BUILD)/taskmgr.mod",,$(subst --panel "Rename Disk=$(BUILD)/rename.mod",,$(subst --util "File Copy=$(BUILD)/filecopy.mod",,$(subst --panel "Verify Disk=$(BUILD)/verify.mod",,$(subst --util "Disk Copy=$(BUILD)/diskcopy.mod",,$(subst --da "System Info=$(BUILD)/sysinfo.mod",,$(subst --da Fonts=$(BUILD)/fonts.mod,,$(subst --da Tora=$(BUILD)/tora.da,,$(subst --da Notepad=$(BUILD)/notepad.mod,,$(subst --da Calculator=$(BUILD)/calc.mod,,$(DSKSLIM)))))))))))))))))
 $(BUILD)/bigcode.dsk: $(BUILD)/tiger360.dsk $(BUILD)/bigcode.mod $(BUILD)/bigcode.bin
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x06,0x06,0 \
@@ -329,7 +329,7 @@ DSK156 := $(subst --panel "Multi-Pak=$(BUILD)/mpiset.mod",,$(DSK156))
 # test disk too
 DSK156 := $(subst --panel "Clock Info=$(BUILD)/clockinfo.mod",,$(subst --panel "TIGER Info=$(BUILD)/tigerinfo.mod",,$(DSK156)))
 # (2026-12-20) the Color Computer 3's GIME Video not on it: Video alone
-DSK156 := $(subst --util "GIME Video=$(BUILD)/video3.mod",,$(DSK156))
+DSK156 := $(subst --util "GIME Video=$(BUILD)/video3.mod" --util "GIME Desk=$(BUILD)/desk3.mod" --util "GIME Save=$(BUILD)/save3.mod",,$(DSK156))
 # (2026-12-20) nor the Color Computer 3's GIME Sound (no Sound Library there)
 DSK156 := $(subst --util "GIME Sound=$(BUILD)/sound3.mod",,$(DSK156))
 # (2026-12-20) TigerDraw out of the Kernal into its own module: Notepad off
@@ -589,9 +589,9 @@ $(BUILD)/tigerbk.dsk: $(BUILD)/boot.bin $(BUILD)/kernalbk.img $(MODS) $(BUILD)/g
 GWFILES := --util "Start-up=$(BUILD)/startup.mod" --app TigerWRITE=$(BUILD)/tigerwrite.mod --file "SYSTEM:TW Code=$(BUILD)/twcode.bin" $(TWOVF) $(TWOVLF) --panel "Clock=$(BUILD)/clock.mod" \
 	--util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" --util "Disk Cache=$(BUILD)/xcache.mod" \
 	--util "VM Manager=$(BUILD)/vmmgr.mod" --util "VM Text=$(BUILD)/vmsw.mod" --util "VM Streams=$(BUILD)/vmstream.mod" --util "Maps=$(BUILD)/maps.mod" --util "File Selector=$(BUILD)/fsel.mod" \
-	--util "Video=$(BUILD)/video.mod" --util "GIME Video=$(BUILD)/video3.mod" --panel "Swap Files=$(BUILD)/swapset.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "Display Manager=$(BUILD)/tdraw.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Print Library=$(BUILD)/printer.mod" --util "Math Library=$(BUILD)/mathlib.mod" --util "Font Library=$(BUILD)/fontlib.mod" --util "Panels=$(BUILD)/panels.mod"
+	--util "Video=$(BUILD)/video.mod" --util "GIME Video=$(BUILD)/video3.mod" --util "GIME Desk=$(BUILD)/desk3.mod" --util "GIME Save=$(BUILD)/save3.mod" --panel "Swap Files=$(BUILD)/swapset.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "Display Manager=$(BUILD)/tdraw.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Print Library=$(BUILD)/printer.mod" --util "Math Library=$(BUILD)/mathlib.mod" --util "Font Library=$(BUILD)/fontlib.mod" --util "Panels=$(BUILD)/panels.mod"
 GWMODS := $(BUILD)/startup.mod $(BUILD)/theme.bin $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) $(BUILD)/clock.mod $(BUILD)/toolkit.mod $(BUILD)/textin.mod $(BUILD)/filetools.mod $(BUILD)/xcache.mod \
-	$(BUILD)/vmmgr.mod $(BUILD)/vmsw.mod $(BUILD)/vmstream.mod $(BUILD)/maps.mod $(BUILD)/fsel.mod $(BUILD)/video.mod $(BUILD)/video3.mod $(BUILD)/swapset.mod $(BUILD)/uilib.mod $(BUILD)/tdraw.mod $(BUILD)/fontlib.mod
+	$(BUILD)/vmmgr.mod $(BUILD)/vmsw.mod $(BUILD)/vmstream.mod $(BUILD)/maps.mod $(BUILD)/fsel.mod $(BUILD)/video.mod $(BUILD)/video3.mod $(BUILD)/desk3.mod $(BUILD)/save3.mod $(BUILD)/swapset.mod $(BUILD)/uilib.mod $(BUILD)/tdraw.mod $(BUILD)/fontlib.mod
 $(BUILD)/tigerwrite720.dsk: $(BUILD)/boot.bin $(BUILD)/kernal720.img $(GWMODS) tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py tools/gwdoc.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name TIGERWRITE --runtime --gwdoc --autostart TigerWRITE $(GWFILES) $@
@@ -606,7 +606,7 @@ $(BUILD)/tigerwrite360.dsk: $(BUILD)/boot.bin $(BUILD)/kernal360.img $(GWMODS) t
 # nothing on it swaps)
 GW156FILES := --util "Start-up=$(BUILD)/startup.mod" --app TigerWRITE=$(BUILD)/tigerwrite.mod --file "SYSTEM:TW Code=$(BUILD)/twcode.bin" $(TWOVF) --panel "Clock=$(BUILD)/clock.mod" \
 	--util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" \
-	--util "File Selector=$(BUILD)/fsel.mod" --util "Video=$(BUILD)/video.mod" --util "GIME Video=$(BUILD)/video3.mod" \
+	--util "File Selector=$(BUILD)/fsel.mod" --util "Video=$(BUILD)/video.mod" --util "GIME Video=$(BUILD)/video3.mod" --util "GIME Desk=$(BUILD)/desk3.mod" --util "GIME Save=$(BUILD)/save3.mod" \
 	--util "UI Library=$(BUILD)/uilib.mod" --util "Display Manager=$(BUILD)/tdraw.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Print Library=$(BUILD)/printer.mod" --util "Math Library=$(BUILD)/mathlib.mod" --util "Font Library=$(BUILD)/fontlib.mod" --util "Panels=$(BUILD)/panels.mod"
 $(BUILD)/tigerwrite156.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(GWMODS) tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py tools/gwdoc.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin \
@@ -656,7 +656,7 @@ $(BUILD)/ksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(KSYMS) > $@
 # and the programs' few (0.554: Fonts borrows pool pages; it has the GEOS
 # variables, so only these)
-AKSYMS := bv_fs k_lastkey g_dirty gs_table g_setbuf g_hsetup m_hide k_artph xc_inval vid_desc md_go dv_part am_set fs_click rs_fs appBase tkg_d f_cur_fd fx_n fx_b0 fx_load fx_put fn_buf fn_pg f_vlir_open tk_unload ftg_ix mm_alloc mm_rel mm_free_pages md_free ui_desc ft_desc mm_pg_test mm_pg_use wl_reserve fn_desc sw_tab SW_ENT SW_DRV SW_SLOTS dt_h app_h da_h da_evdt dt_evict md_load mdl_d tk_desc dv_tab
+AKSYMS := td_busy bv_fs k_lastkey g_dirty gs_table g_setbuf g_hsetup m_hide k_artph xc_inval vid_desc md_go dv_part am_set fs_click rs_fs appBase tkg_d f_cur_fd fx_n fx_b0 fx_load fx_put fn_buf fn_pg f_vlir_open tk_unload ftg_ix mm_alloc mm_rel mm_free_pages md_free ui_desc ft_desc mm_pg_test mm_pg_use wl_reserve fn_desc sw_tab SW_ENT SW_DRV SW_SLOTS dt_h app_h da_h da_evdt dt_evict md_load mdl_d tk_desc dv_tab
 $(BUILD)/aksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(AKSYMS) > $@
 $(BUILD)/tigerbasic.mod $(BUILD)/zmachine.mod $(BUILD)/fonts.mod $(BUILD)/tdraw.mod $(BUILD)/diskcopy.mod $(BUILD)/filecopy.mod $(BUILD)/iolib.mod $(BUILD)/printer.mod $(BUILD)/fontlib.mod $(BUILD)/tigerwrite.mod $(BUILD)/tigerpaint.mod $(BUILD)/desktop.mod $(BUILD)/filemgr.mod: $(BUILD)/aksyms.inc
@@ -823,12 +823,25 @@ $(BUILD)/chesspcs.inc: tools/chesspcs.py | $(BUILD)
 $(BUILD)/video.mod: drivers/video.asm $(BUILD)/ksyms.inc $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
 	$(LWASM) $(APPFLAGS) --format=raw --list=$(BUILD)/video.lst -o $(BUILD)/video.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/video.raw $@
-# (2026-12-22) the Kernal's symbols GIME Video uses (the desk)
+# (2026-12-22) the Kernal's symbols GIME Video uses (the desk; 2026-12-26:
+# GIME Desk)
 $(BUILD)/v3k.inc: $(BUILD)/kernal720.bin tools/ksyms.py
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst g_dirty dk_live mm_newtop mm_lock mm_dispose > $@
-$(BUILD)/video3.mod: drivers/video3.asm $(BUILD)/v3k.inc drivers/video3cmp.inc $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
+$(BUILD)/video3.mod: drivers/video3.asm drivers/video3cmp.inc $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
 	$(LWASM) $(APPFLAGS) --format=raw --list=$(BUILD)/video3.lst -o $(BUILD)/video3.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/video3.raw $@
+# (2026-12-26) DvSave and DvRestore, split from GIME Video: "GIME Save", which
+# reaches GIME Video's routines and variables by their places in it
+GVSYMS := g_full d_geom d_off db_bad v_dir v_fmt v_h v_io v_k v_k2 v_n v_on v_row v_unmap v_vbuf v_vh v_vin v_vm v_vout v_win v_xb v_y
+$(BUILD)/gvsyms.inc: $(BUILD)/video3.mod tools/ksyms.py Makefile
+	$(PYTHON) tools/ksyms.py $(BUILD)/video3.lst $(GVSYMS) > $@
+$(BUILD)/save3.mod: drivers/save3.asm $(BUILD)/gvsyms.inc $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
+	$(LWASM) $(APPFLAGS) --format=raw --list=$(BUILD)/save3.lst -o $(BUILD)/save3.raw $<
+	$(PYTHON) tools/mkmod.py $(BUILD)/save3.raw $@
+# (2026-12-26) the colour desks, split from GIME Video: "GIME Desk"
+$(BUILD)/desk3.mod: drivers/desk3.asm drivers/video3cmp.inc $(BUILD)/v3k.inc $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
+	$(LWASM) $(APPFLAGS) --format=raw --list=$(BUILD)/desk3.lst -o $(BUILD)/desk3.raw $<
+	$(PYTHON) tools/mkmod.py $(BUILD)/desk3.raw $@
 
 # GIME Test (the test disk only) finds the driver's Dv calls itself
 $(BUILD)/v3syms.inc: $(BUILD)/kernal.bin $(BUILD)/video.mod tools/ksyms.py
@@ -849,7 +862,7 @@ $(BUILD)/math6309.mod: apps/mathlib.asm apps/tbfloat.asm apps/tbf6309.asm apps/t
 # (0.741) a test that fails, or stops on an error, fails the target (it
 # exited 0 whatever happened); test_registry reads the hard drive image,
 # test_tbmath needs Python's mpmath
-tests: $(BUILD)/tiger156.dsk $(BUILD)/tiger.dsk $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin $(BUILD)/sched.mod $(BUILD)/sched3.mod $(BUILD)/video.mod $(BUILD)/video3.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/tigerhd.vhd
+tests: $(BUILD)/tiger156.dsk $(BUILD)/tiger.dsk $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin $(BUILD)/sched.mod $(BUILD)/sched3.mod $(BUILD)/video.mod $(BUILD)/video3.mod $(BUILD)/desk3.mod $(BUILD)/save3.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/tigerhd.vhd
 	@$(PYTHON) tools/hwcheck.py --strict || exit 1   # (2026-12-22: no new direct hardware use outside hw.asm and drivers/)
 	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_plat test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_sound3 test_video3 test_vhd test_psg test_part test_mkpart test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr test_linmem test_chess test_hyfs test_hyfsview test_tdraw test_sdk test_sleep test_tbrun test_mathlib test_mkfar; do \
 		printf "%s: " $$t; $(PYTHON) tools/$$t.py > $(BUILD)/$$t.log 2>&1 || fail=1; tail -1 $(BUILD)/$$t.log; done; \

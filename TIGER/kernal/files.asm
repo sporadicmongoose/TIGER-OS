@@ -1360,6 +1360,9 @@ dte_1           lda     #$FF            ;   would call into freed pages)
 dte_no                                  ; (2026-12-21: td_evict, md_load's too)
 td_evict        tst     vidFull         ; (2026-12-22: not while a full-screen
                 bne     dte_n2          ;   mode is on: its state is there)
+                tst     td_busy         ; (2026-12-26: nor while it runs: its
+                bne     dte_n2          ;   DM_FULL loads Video and GIME Video,
+                                        ;   which were read in over it)
                 lda     td_desc+MD_H    ; (2026-12-20) no deskTop: TigerDraw's
                 cmpa    #WL_H           ;   pages, if it is in the pool (it is
                 bhs     dte_n2          ;   kept there until room is wanted;
@@ -1369,6 +1372,8 @@ td_evict        tst     vidFull         ; (2026-12-22: not while a full-screen
                 rts
 dte_n2          orcc    #CC_C
                 rts
+td_busy         fcb     0               ; (2026-12-26) the Display Manager is
+                                        ;   in a call that loads (DM_FULL)
 
 dt_h            fcb     $FF             ; the resident deskTop's pages
 edt_ld          fcb     0               ; EnterDeskTop is loading it

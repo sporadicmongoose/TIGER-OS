@@ -91,6 +91,20 @@ same export numbers for the Display manager either way. (2026-12-20) GIME Video 
 DvRestore: run-length rows in the screen's own bytes, in base memory or a VM handle) and draws from a VM
 handle (DvBlit, A + $80).
 
+**Three Color Computer 3 modules (2026-12-26):** GIME Video had grown to 6.5K and could not be loaded beside a
+program and the Display manager (DM_FULL then answered INSUFF_SPACE for every GIME mode). Two parts left it, each
+loaded by Video only for its own calls and let go after:
+- "GIME Desk" (drivers/desk3.asm, about 2.1K): the colour desks (Screen: Colour and the GIME's own desks), put on
+  or off; the desk's resident part stays in its pool pages as before.
+- "GIME Save" (drivers/save3.asm, about 1.4K): DvSave and DvRestore. It reaches GIME Video's routines and
+  variables through their places in it (build/coco2/gvsyms.inc, from GIME Video's listing), linked each time it
+  is loaded.
+
+GIME Video itself is now about 3.4K (14 pages at most, tools/test_video3.py checks it). VidMap (export 7) is
+back, for the Display manager alone: it draws into a GIME screen through it (apps/iodisp.asm). The Kernal's
+descriptor for Video now holds all 17 routines, so the Display manager's md_go reaches VidPalette (6) and
+VidMap (7); it held 6, and those two calls jumped through the next descriptor's bytes.
+
 **The Color Computer 3's sound in the background (2026-12-20):** "GIME Sound" (drivers/sound3.asm), loaded by
 the Sound Library's Color Computer 3 driver (apps/snd_c3.asm) when the device opens, makes the three voices from
 the GIME timer's FIRQ (4986 samples a second; 8860 while SN_RUN or SN_PLAY waits). Notes sound as soon as they
@@ -98,7 +112,8 @@ are given, and SN_BGPLAY plays a song while the program runs; a 60th's step of t
 Sound Library's block put in the window as win3 and put back. With nothing sounding the timer stops. The Color
 Computer 3's Scheduler (drivers/sched3.asm) shares the timer: while GIME Sound has it, the slices are counted in
 its samples, and a task switch keeps the samples going. Both files are on every disk but the 156K test disk,
-which has Video alone. A Color Computer 2 or MOOH never loads GIME Video.
+which has Video alone. A Color Computer 2 or MOOH never loads GIME Video, GIME Desk or GIME Save (all three are on
+the same disks).
 
 **The DvDirty hook (2026-12-20, Kernal 0.2.21).** For a driver that shows the GUI's 1-bit screen another way (the
 GIME's 256 x 192 x 4, stage B), the Kernal names every row of the 1-bit screen it writes. `g_dirty` (in ksyms.inc,
