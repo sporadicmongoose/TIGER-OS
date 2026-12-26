@@ -780,7 +780,11 @@ raw_at          jmp     [rv_rd,pcr]
 ; sw_find (2026-12-23): the header (rv_buf) names the swap file ($10): a
 ; descriptor of kind 3, its extents in it; its first extent's run into
 ; DS_SW, DS_SE. 256-byte clusters only, under 64K sectors; else 0, 0.
-; U = the drive's state on the way out.
+; The header is kept in rw1 while the descriptor is read into rv_buf, then
+; put back (the read may share the I/O Manager's buffer with rv_buf: the
+; RBF identification sector made after was built from the descriptor's
+; bytes, a disk ID of $0001, and SwapScan never matched it). U = the
+; drive's state on the way out.
 sw_find         ldu     rv_ds,pcr
                 ldd     #0
                 std     DS_SW,u
@@ -792,37 +796,47 @@ sw_find         ldu     rv_ds,pcr
                 bne     swf_x
                 ldd     $12,x
                 beq     swf_x           ; none
+                pshs    d
+                leau    rw1,pcr         ; the header kept
+                lbsr    cp_go
+                puls    d
                 lbsr    clsn
-                leax    rw1,pcr
+                ldx     rv_buf,pcr
                 lbsr    raw_at
-                bcs     swf_x
-                leax    rw1,pcr
+                bcs     swf_r
+                ldx     rv_buf,pcr
                 lbsr    isdesc
-                bcs     swf_x
-                lda     rw1+3,pcr       ; kind 3: swap
+                bcs     swf_r
+                ldx     rv_buf,pcr
+                lda     3,x             ; kind 3: swap
                 cmpa    #3
-                bne     swf_x
-                lda     rw1+$27,pcr     ; its table in the descriptor
-                bne     swf_x
-                lda     rw1+$48,pcr     ; record 0: one or two extents here
-                beq     swf_x
-                bmi     swf_x
-                tst     rw1+$4A,pcr     ; extent A: under 64K, written
-                bne     swf_x
-                lda     rw1+$4D,pcr
-                bne     swf_x
-                ldd     rw1+$4B,pcr
+                bne     swf_r
+                lda     $27,x           ; its table in the descriptor
+                bne     swf_r
+                lda     $48,x           ; record 0: one or two extents here
+                beq     swf_r
+                bmi     swf_r
+                tst     $4A,x           ; extent A: under 64K, written
+                bne     swf_r
+                lda     $4D,x
+                bne     swf_r
+                ldd     $4B,x
                 lbsr    clsn
+                ldx     rv_buf,pcr
                 ldu     rv_ds,pcr
                 pshs    d
-                addd    rw1+$4E,pcr
+                addd    $4E,x
                 bcs     swf_p
                 std     DS_SE,u
                 puls    d
                 std     DS_SW,u
-                bra     swf_x
+                bra     swf_r
 swf_p           puls    d
+swf_r           leax    rw1,pcr         ; the header back
+                ldu     rv_buf,pcr
+                lbsr    cp_go
 swf_x           ldu     rv_ds,pcr
+                ldx     rv_buf,pcr
                 rts
 ; U = the current drive's state
 ds_cur          leau    dv_ent,pcr

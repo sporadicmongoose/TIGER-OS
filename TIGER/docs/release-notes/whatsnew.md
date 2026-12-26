@@ -25,6 +25,17 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.14 (26 December)
+
+#### Added
+- **Memory paged to HyFS works on a stock 64K.** Programs' linear memory uses small 2K pages on a stock 64K, where an 8K page found no room, and those pages go out to a HyFS hard drive's swap file and come back: 40K on a 64K Color Computer 2, checked byte by byte (`tools/check_hyfsswap.sh`).
+- **The System Info > Memory page** is drawn (a design to build against): free for programs first, then what the system uses.
+
+#### Fixed
+- **A HyFS hard drive's swap file is found again.** Reading the swap file's place when the volume was mounted spoiled the disk's identification, so its swap file was never matched.
+- **Solitaire's winning cards** leave the screen cleanly at its edges.
+- **Commander** offers every disk device (up to eight), with their own names.
+
 ### 0.8.13 (26 December) [Kernal 0.2.34]
 
 #### Added

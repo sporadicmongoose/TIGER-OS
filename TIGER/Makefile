@@ -687,7 +687,8 @@ $(BUILD)/hyfs64.dsk: $(BUILD)/tiger360.dsk $(BUILD)/hytest.mod
 		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 3,0x06,0x33,0 \
 		--notes 16 --fonts California,University $(DSK360) --app "HyFS Test=$(BUILD)/hytest.mod" --autostart "HyFS Test" $@
 # (2026-12-23) memory paged to a HyFS volume: VM Test on a 64K machine,
-# drive C an IDE HyFS volume with a .swap (tools/mkhyfstest.py --swap N);
+# drive C an IDE HyFS volume with a .swap (tools/check_hyfsswap.sh runs
+# Linear Test on hyfslin.dsk, below);
 # on a stock 64K it needs the 2K pages to come (no 8K frame free)
 $(BUILD)/hyfsswap.dsk: $(BUILD)/tiger360.dsk $(BUILD)/vmtest.mod
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
