@@ -1,5 +1,5 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
-; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ;----------------------------------------------------------------------
 ; linmem.asm - linear memory, step 1 (2026-12-22): a byte of a VM handle
 ; named by its 24-bit position, on the VM Manager's VMAlloc/VMMap. A program
