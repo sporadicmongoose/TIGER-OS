@@ -327,13 +327,16 @@ A handle's pages can live in runs of sectors, such as a file's, instead of swap 
 nothing is copied: a page is read from its sectors when mapped, written back there only when changed, and otherwise
 dropped. This is the paging side of memory backed by HyFS files.
 
-- **Call (provisional, until the public one is settled):** VMAlloc with A = 0, r0 -> the handle, the drive (0 = A),
-  the number of runs, then each run as first sector (3 bytes) and sectors (3 bytes). Every page of the handle must be
-  unused. Page p is then sectors 32p to 32p+31 of the runs; a run may end inside a page.
+- **VMBack (2026-12-26; the system's own, not in the jump table):** A = the handle, r0 -> the drive (0 = A), the
+  number of runs, then each run as first sector (3 bytes) and sectors (3 bytes). Every page of the handle must be
+  unused. Page p is then sectors 32p to 32p+31 of the runs; a run may end inside a page. It is kept from programs
+  because a wrong run list writes over other files. VMAlloc with A = 0 is an error again.
+- **VMFlush (2026-12-26; public):** A = the handle. Changed pages still in frames are written to their runs. A
+  mapped page counts only for what an earlier VMUnmap told. On memory with no backing it does nothing.
 - **Limits:** 4 handles backed at once, 16 runs each, sector numbers of 16 bits. No disk ID is checked: whoever backs
   a handle keeps the disk in place and the runs where they are.
 - **VMFree writes nothing:** a changed page still in a frame is lost. That suits temporary memory; a file to be kept
-  needs a flush call first.
+  needs VMFlush first.
 - **On a MOOH or Color Computer 3** a backed page is used through a RAM frame, not mapped as a block.
 - **Test:** `make build/coco2/bktest.dsk`, then `tools/check_backed.py` (and `--mooh`). Not yet tried: the stream and
   window registers or far calls on backed pages, a hard drive, or a Color Computer 3.

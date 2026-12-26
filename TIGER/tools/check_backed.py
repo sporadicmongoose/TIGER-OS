@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """check_backed.py [--mooh] - backed pages (apps/vmmgr.asm) in XRoar: fill
 three runs of free sectors on a copy of the test disk, run "Backed Test",
-then check the disk: pages 1 and 4 changed, every other byte as it was.
+then check the disk: pages 1, 2 and 4 changed, every other byte as it was.
 Run from TIGER/ after "make build/coco2/bktest.dsk". The screenshot (the
 test's own box) is the path printed."""
 import os
@@ -43,7 +43,7 @@ def main():
     bad = []
     for k, lsn in enumerate(SECTORS):
         want = pattern(k)
-        if k // 32 in (1, 4):
+        if k // 32 in (1, 4) or k == 64:    # (page 2: one byte, by VMFlush)
             want[2] = 0xA5
         if out[HEAD + lsn * 256:HEAD + lsn * 256 + 256] != want:
             bad.append(k)

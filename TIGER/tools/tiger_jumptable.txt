@@ -100,3 +100,6 @@ ErrorText
 # (2026-12-23) JSR MACall / FCB n: the Math Library's routine n (apps/
 # mathlib.asm, include/mathlib.inc), as IOCall is the I/O Library's
 MACall
+# (2026-12-26) A = a VM handle: changed pages of a backed one written back
+# (apps/vmmgr.asm)
+VMFlush

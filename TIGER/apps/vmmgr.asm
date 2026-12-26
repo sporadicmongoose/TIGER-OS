@@ -72,6 +72,7 @@ vm_exports      fdb     k_VMAlloc,k_VMFree,k_VMMap,k_VMUnmap,vm_reset
                 fdb     vm_lvlir,vm_block       ; (0.684) in-memory VLIR
                 fdb     sw_open,sw_read,sw_ins,sw_del ; (0.689) sliding text
                 fdb     sw_pack,sw_load ; (0.697)
+                fdb     vm_back,k_VMFlush ; (2026-12-26)
 
 VM_PAGES        equ     128             ; virtual pages in all (1MB)
 VM_OBJS         equ     16
@@ -137,7 +138,7 @@ vmp_bad         ldx     #INV_RECORD
 ;----------------------------------------------------------------------
 k_VMAlloc       pshs    u
                 tsta
-                lbeq    vm_back         ; (0 pages: back a handle)
+                lbeq    vma_bad         ; (2026-12-26: 0 pages is an error)
                 cmpa    #64
                 bhi     vma_bad
                 sta     vm_n
@@ -557,17 +558,20 @@ vsb_l           tstb
 vsb_x           rts
 
 ;----------------------------------------------------------------------
-; Backed pages (2026-12-23). VMAlloc with A = 0, r0 -> a request:
-;   +0 the handle (pages not used yet), +1 the drive (0 = A),
-;   +2 the runs, +3 each run: first sector (3), sectors (3), in order.
+; Backed pages (2026-12-23). VMBack (2026-12-26: a call of its own, for the
+; system only - a wrong run list writes over files): A = the handle (pages
+; not used yet), r0 -> a request:
+;   +0 the drive (0 = A), +1 the runs,
+;   +2 each run: first sector (3), sectors (3), in order.
 ; Page p of the handle is then sectors 32p .. 32p+31 of the runs: read from
 ; there when mapped, written back there when changed. A run may end inside
 ; a page. Carry set, X = INV_RECORD (handle, pages in use, runs too short
 ; or past 16 bits) or INSUFF_SPACE (no entry free, or too many runs).
 ;----------------------------------------------------------------------
-vm_back         ldu     <r0
-                lda     ,u
+vm_back         pshs    u
                 sta     vm_h
+                ldu     <r0
+                leau    -1,u            ; (1,u the drive, 2,u the runs)
                 lbsr    vm_obj          ; X = first page, pages
                 lbcs    bkb_x
                 ldd     ,x
@@ -649,6 +653,53 @@ bkb_rb          leas    3,s             ; (B and the entry)
 bkb_bad         ldx     #INV_RECORD
 bkb_err         orcc    #CC_C
 bkb_x           puls    u,pc
+
+; VMFlush (TIGER, 2026-12-26): A = handle: its changed pages that are in
+; frames written to their runs; they stay where they are, now unchanged. A
+; page still mapped counts only for what an earlier VMUnmap told. Memory
+; with no backing: nothing to do. Carry set, X = the error (the pages not
+; written stay changed).
+k_VMFlush       pshs    u
+                sta     vm_h
+                lbsr    vm_obj
+                bcs     vfl_x
+                ldd     ,x
+                sta     vm_vp
+                stb     vm_n
+vfl_l           ldb     vm_vp
+                lbsr    bk_find
+                bcs     vfl_n
+                ldx     #VM_PT
+                abx
+                abx
+                lda     ,x
+                anda    #VP_RAM|VP_CHG
+                cmpa    #VP_RAM|VP_CHG
+                bne     vfl_n
+                stx     vm_op
+                ldb     1,x             ; its frame
+                lbsr    vm_fent
+                ldb     vm_vp
+                clra
+                addd    #BK_SLOT
+                tfr     d,y
+                lda     FR_PG,u
+                clrb
+                tfr     d,x
+                lda     #1
+                sta     vm_wr
+                lbsr    vm_slot_io
+                bcs     vfl_x
+                ldx     vm_op
+                lda     ,x
+                anda    #~VP_CHG
+                sta     ,x
+vfl_n           inc     vm_vp
+                dec     vm_n
+                bne     vfl_l
+                ldx     #0
+                andcc   #~CC_C
+vfl_x           puls    u,pc
 
 ; A = a handle: its backing entry freed (all kept but X)
 bk_drop         leax    bk_tab,pcr

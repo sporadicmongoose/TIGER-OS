@@ -13,6 +13,7 @@
                 include "geosvars.inc"
                 include "memmap.inc"
                 include "hw.inc"
+                include "bksyms.inc"    ; k_VMBack: private, not in geosapi
 
 
 PAGES           equ     6
@@ -29,15 +30,16 @@ mod_start       fdb     M_SYNC
                 fdb     256+2*9+32
 mod_name        fcs     "Backed Test"
 
-app_start       lda     #PAGES
+app_start       clra                    ; 0 pages: must be refused
+                jsr     VMAlloc
+                lbcc    e_alloc
+                lda     #PAGES
                 jsr     VMAlloc
                 lbcs    e_alloc
                 sta     h,pcr
-                sta     req,pcr
-                leax    req,pcr
+                leax    req,pcr         ; back it
                 stx     <r0
-                clra                    ; back it
-                jsr     VMAlloc
+                jsr     k_VMBack
                 lbcs    e_back
 
                 clr     chg,pcr         ; all six as the disk has them
@@ -45,6 +47,16 @@ app_start       lda     #PAGES
                 lbsr    change          ; pages 1 and 4 changed
                 lbsr    read_all        ; (pushes them out, reads them back)
                 lbsr    read_all
+                lda     #2              ; page 2 changed and left in its
+                sta     p,pcr           ;   frame: only VMFlush writes it
+                lbsr    map
+                lda     #$A5
+                sta     2,y
+                ldx     #1              ; changed
+                lbsr    unmap
+                lda     h,pcr
+                jsr     VMFlush
+                lbcs    e_back
                 lda     h,pcr
                 jsr     VMFree
                 leax    s_ok,pcr
@@ -154,8 +166,7 @@ h               fcb     0
 p               fcb     0
 n               fcb     0
 chg             fcb     0
-req             fcb     0               ; the handle
-                fcb     0,3             ; drive A, three runs
+req             fcb     0,3             ; drive A, three runs
                 fcb     0
                 fdb     S0
                 fcb     0

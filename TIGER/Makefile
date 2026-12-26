@@ -219,6 +219,9 @@ $(BUILD)/atest.aprog: $(BUILD)/atest.mod apps/atest_img.asm tools/mkaprog.py
 $(BUILD)/lmtest.mod: apps/linmem.asm
 # (2026-12-23) backed pages in the emulator (tools/check_backed.py); not in
 # make tests
+$(BUILD)/bksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
+	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst k_VMBack > $@
+$(BUILD)/bktest.mod: $(BUILD)/bksyms.inc
 $(BUILD)/bktest.dsk: $(BUILD)/tiger.dsk $(BUILD)/bktest.mod
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 8 $(DSKFILES) --app "Backed Test=$(BUILD)/bktest.mod" $@
