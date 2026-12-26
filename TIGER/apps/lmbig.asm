@@ -33,7 +33,11 @@ app_start       ldd     #KB
                 lbcs    e_alloc
                 sta     h,pcr
                 leau    ca,pcr
-                ldx     #0
+                leax    cb,pcr
+                lbsr    lm_open
+                lda     h,pcr
+                leau    cb,pcr
+                leax    ca,pcr
                 lbsr    lm_open
                 clr     ci,pcr          ; write them
                 clr     pb,pcr
@@ -85,7 +89,51 @@ r_n             lbsr    next
                 sta     ci,pcr
                 cmpa    #N
                 blo     r_l
+                clr     ci,pcr          ; phase 2: words 509 apart over 61K, from
+                lda     #1              ;   $010000, a cursor each in turn (a
+                sta     pb,pcr          ;   word often crosses a page, and the
+                ldd     #0              ;   two often hold one frame together)
+                std     px,pcr
+p2w             lda     ci,pcr
+                tfr     a,b
+                addd    #$5AA5
+                tfr     d,y
+                lbsr    cur
+                ldb     pb,pcr
+                ldx     px,pcr
+                lbsr    lm_stw
+                lbcs    e_write
+                lbsr    next2
+                inc     ci,pcr
+                lda     ci,pcr
+                cmpa    #120
+                blo     p2w
+                clr     ci,pcr          ; read them back with the other cursor
+                lda     #1
+                sta     pb,pcr
+                ldd     #0
+                std     px,pcr
+p2r             lda     ci,pcr
+                eora    #1
+                lbsr    curn
+                ldb     pb,pcr
+                ldx     px,pcr
+                lbsr    lm_ldw
+                lbcs    e_read
+                pshs    d
+                lda     ci,pcr
+                tfr     a,b
+                addd    #$5AA5
+                cmpd    ,s++
+                lbne    e_byte
+                lbsr    next2
+                inc     ci,pcr
+                lda     ci,pcr
+                cmpa    #120
+                blo     p2r
                 leau    ca,pcr
+                lbsr    lm_drop
+                leau    cb,pcr
                 lbsr    lm_drop
                 lda     h,pcr
                 jsr     VMFree
@@ -107,6 +155,21 @@ show            stx     <a3
                 stx     <r0
                 jsr     DoDlgBox
                 jmp     EnterDeskTop
+
+cur             lda     ci,pcr          ; U = the cursor for ci (A = ci)
+curn            anda    #1
+                bne     cur_b
+                leau    ca,pcr
+                rts
+cur_b           leau    cb,pcr
+                rts
+
+next2           ldd     px,pcr          ; + 509
+                addd    #509
+                std     px,pcr
+                bcc     nx2
+                inc     pb,pcr
+nx2             rts
 
 next            ldd     px,pcr          ; the next position: + $F001
                 addd    #$F001
@@ -138,4 +201,5 @@ px              fdb     0
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *
-ca              equ     mod_end         ; the cursor
+ca              equ     mod_end         ; the cursors
+cb              equ     mod_end+9

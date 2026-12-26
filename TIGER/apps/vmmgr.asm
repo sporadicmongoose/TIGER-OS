@@ -502,8 +502,7 @@ vf_o            lbsr    vm_fent
                 cmpb    #FR_BIG         ; (2026-12-26) a big page: mapped
                 bne     vf_rg           ;   by its record's flag
                 lbsr    bg_bfe
-                lda     BF_FL,y
-                bita    #1
+                tst     BF_MM,y
                 bne     vf_on
                 bra     vf_ag
 vf_rg           ldx     #VM_PT
@@ -1455,7 +1454,7 @@ vmr_n           puls    b
                 cmpb    #VM_FRAMES
                 blo     vmr_l
 vm_clr          leax    pv_sm,pcr       ; (2026-12-26) no small handles
-                ldb     #16+128+32+16+4+1 ;   or quarters, 8K slots; (2026-12-26)
+                ldb     #16+128+32+24+4+1 ;   or quarters, 8K slots; (2026-12-26)
                                         ;   no big handles
 vmi_s           clr     ,x+
                 decb
@@ -2819,9 +2818,13 @@ BGE             equ     8
 BG_MAXP         equ     32752           ; pages of 512 a handle (16MB - 16K)
 BG_PP           equ     2               ; a big page's pool pages (512 bytes)
 BF_H            equ     0               ; a frame's big page: entry + 1 (0 none)
-BF_PH           equ     1               ;   the page (word)
-BF_FL           equ     3               ;   1 mapped, 2 changed
-BFE             equ     4
+BF_PH           equ     1               ;   its first page (word)
+BF_N            equ     3               ;   its pages: a span of 1-BG_SPMAX
+BF_MM           equ     4               ;   mapped now: a bit a page
+BF_CM           equ     5               ;   changed: a bit a page
+BFE             equ     6
+BG_SPMAX        equ     4               ; pages in a frame at most (2K)
+BG_RSV          equ     8               ; pool pages a span leaves free (2K)
 FR_BIG          equ     $FD
 
 ; X = pages -> A = handle
@@ -3074,14 +3077,33 @@ bg_pl           lslb
                 rts
 
 ; Y = the frame vm_fr's big page record
-bg_bfe          ldb     vm_fr
-                lslb
-                lslb
+bg_bfe          lda     #BFE
+                ldb     vm_fr
+                mul
                 leay    pv_bf,pcr
-                leay    b,y
+                leay    d,y
                 rts
 
-; bg_i, bg_pg -> U the frame holding it, Y its record; carry set: none
+; B = a number -> A = 1 shifted left that many times
+bg_bit          lda     #1
+bgb_s           tstb
+                beq     bgb_x
+                lsla
+                decb
+                bra     bgb_s
+bgb_x           rts
+
+; U = a frame, bg_k: the address of its k-th page of 512
+bg_da           lda     FR_PG,u
+                ldb     bg_k,pcr
+                lslb
+                pshs    b
+                adda    ,s+
+                clrb
+                rts
+
+; bg_i, bg_pg -> U the frame holding it, Y its record, bg_k its place in the
+; span; carry set: none
 bg_find         clr     bg_f,pcr
 bgf_l           ldb     bg_f,pcr
                 lbsr    vm_fent
@@ -3095,9 +3117,13 @@ bgf_l           ldb     bg_f,pcr
                 inca
                 cmpa    BF_H,y
                 bne     bgf_n
-                ldd     BF_PH,y
-                cmpd    bg_pg,pcr
+                ldd     bg_pg,pcr
+                subd    BF_PH,y
+                tsta
                 bne     bgf_n
+                cmpb    BF_N,y
+                bhs     bgf_n
+                stb     bg_k,pcr
                 andcc   #~CC_C
                 rts
 bgf_n           inc     bg_f,pcr
@@ -3105,6 +3131,82 @@ bgf_n           inc     bg_f,pcr
                 cmpa    #VM_FRAMES
                 blo     bgf_l
                 orcc    #CC_C
+                rts
+
+; bg_i, bg_s, bg_n: carry set if a span of that handle is over [s, s + n)
+bg_ovl          clr     bg_f,pcr
+bgo_l           ldb     bg_f,pcr
+                lbsr    vm_fent
+                tst     FR_PG,u
+                beq     bgo_n
+                lda     FR_VP,u
+                cmpa    #FR_BIG
+                bne     bgo_n
+                lbsr    bg_bfe
+                lda     bg_i,pcr
+                inca
+                cmpa    BF_H,y
+                bne     bgo_n
+                ldd     bg_s,pcr
+                addb    bg_n,pcr
+                adca    #0
+                cmpd    BF_PH,y
+                bls     bgo_n           ; it ends before that one
+                ldd     BF_PH,y
+                addb    BF_N,y
+                adca    #0
+                cmpd    bg_s,pcr
+                bls     bgo_n           ; or begins after it
+                orcc    #CC_C
+                rts
+bgo_n           inc     bg_f,pcr
+                lda     bg_f,pcr
+                cmpa    #VM_FRAMES
+                blo     bgo_l
+                andcc   #~CC_C
+                rts
+
+; A = pool pages -> U a frame of that size without anyone moved out, vm_fr
+; its number, carry clear; carry set: none (the pool keeps BG_RSV pages
+; free beside it, for the HyFS driver's buffers)
+vq_get          sta     pv_fs,pcr
+                clrb
+vq_e            lbsr    vm_fent
+                tst     FR_PG,u
+                beq     vq_n
+                lda     FR_VP,u
+                cmpa    #$FF
+                bne     vq_n
+                lda     FR_SZ,u
+                cmpa    pv_fs,pcr
+                beq     vq_ok
+                pshs    b               ; free, of another size: to the pool
+                lbsr    vm_frel
+                puls    b
+vq_n            incb
+                cmpb    #VM_FRAMES
+                blo     vq_e
+                jsr     mm_free_pages
+                subd    #BG_RSV
+                bcs     vq_no
+                tsta
+                bne     vq_a
+                cmpb    pv_fs,pcr
+                blo     vq_no
+vq_a            clrb                    ; an empty entry gets it
+vq_f            lbsr    vm_fent
+                tst     FR_PG,u
+                beq     vq_g
+                incb
+                cmpb    #VM_FRAMES
+                blo     vq_f
+vq_no           orcc    #CC_C
+                rts
+vq_g            ldb     pv_fs,pcr
+                jsr     mm_alloc
+                bcs     vq_no
+                lbra    vf_got
+vq_ok           andcc   #~CC_C
                 rts
 
 ; D = a page: the bitmap's sector holding its bit is in pv_bmc -> X its
@@ -3187,7 +3289,7 @@ bg_bmw          lda     bg_tag,pcr
                 sta     vm_wr
                 lbra    bg_rw
 
-; U = a frame, Y its record: its page written to its place, its bit set
+; U = a frame, Y its record, bg_k: that page written to its place, its bit set
 bg_wr           lda     BF_H,y
                 deca
                 sta     bg_i,pcr
@@ -3198,12 +3300,12 @@ bg_wr           lda     BF_H,y
                 abx
                 stx     bg_e,pcr
                 ldd     BF_PH,y
+                addb    bg_k,pcr
+                adca    #0
                 std     bg_pg,pcr
-                ldd     bg_pg,pcr
                 lbsr    bg_pl
                 std     vm_lsn
-                lda     FR_PG,u
-                clrb
+                lbsr    bg_da
                 std     vm_mem
                 lda     #2
                 sta     pv_np,pcr
@@ -3229,21 +3331,33 @@ bgw_k           andcc   #~CC_C
 bgw_e           puls    u,y
 bgw_x           rts
 
-; U = a frame (vm_fr): its big page moved out
-bg_out          lbsr    bg_bfe
-                lda     BF_FL,y
-                bita    #2
-                beq     bgt_d
+; U = a frame (vm_fr): its changed pages moved out, the entry empty
+bg_out          clr     bg_k,pcr
+bgt_l           lbsr    bg_bfe
+                ldb     bg_k,pcr
+                lbsr    bg_bit
+                bita    BF_CM,y
+                beq     bgt_n
                 lbsr    bg_wr
                 bcs     bgt_x
-bgt_d           lbsr    bg_bfe
+bgt_n           inc     bg_k,pcr
+                lbsr    bg_bfe
+                lda     bg_k,pcr
+                cmpa    BF_N,y
+                blo     bgt_l
                 clr     BF_H,y
-                clr     BF_FL,y
+                clr     BF_N,y
+                clr     BF_MM,y
+                clr     BF_CM,y
                 andcc   #~CC_C
 bgt_x           rts
 
-; U = a free frame, bg_e, bg_pg: the page in it (zeros if never written)
-bg_in           ldd     bg_pg,pcr
+; U = a free frame, bg_e, bg_s, bg_n: its pages in it (zeros if never written)
+bg_in           clr     bg_k,pcr
+bgi_l           ldd     bg_s,pcr
+                addb    bg_k,pcr
+                adca    #0
+                std     bg_pg,pcr
                 pshs    u
                 lbsr    bg_getbm
                 bcs     bgi_e
@@ -3254,27 +3368,31 @@ bg_in           ldd     bg_pg,pcr
                 ldd     bg_pg,pcr
                 lbsr    bg_pl
                 std     vm_lsn
-                lda     FR_PG,u
-                clrb
+                lbsr    bg_da
                 std     vm_mem
                 lda     #2
                 sta     pv_np,pcr
                 clr     vm_wr
                 pshs    u
                 lbsr    bg_rw
-                puls    u,pc
-bgi_e           puls    u,pc
-bgi_z           lda     FR_PG,u
-                clrb
+                puls    u
+                bcs     bgi_x
+                bra     bgi_nx
+bgi_z           lbsr    bg_da
                 tfr     d,x
                 leay    $0200,x
                 ldd     #0
-bgi_l           std     ,x++
+bgi_zl          std     ,x++
                 pshs    y
                 cmpx    ,s++
+                blo     bgi_zl
+bgi_nx          inc     bg_k,pcr
+                lda     bg_k,pcr
+                cmpa    bg_n,pcr
                 blo     bgi_l
                 andcc   #~CC_C
-                rts
+bgi_x           rts
+bgi_e           puls    u,pc
 
 ;----------------------------------------------------------------------
 ; VMMapW: A = handle, X = page -> Y = the address
@@ -3309,16 +3427,11 @@ k_VMMapW        pshs    u
                 tst     pv_sa,pcr
                 bne     mw_sk
                 clr     ,x
-mw_sk           lda     2,s
-                anda    #3
-                ldb     #1
-mw_sb           tsta
-                beq     mw_sd
-                lslb
-                deca
-                bra     mw_sb
-mw_sd           orb     ,x
-                stb     ,x
+mw_sk           ldb     2,s
+                andb    #3
+                lbsr    bg_bit
+                ora     ,x
+                sta     ,x
                 lda     2,s
                 anda    #3
                 lsla                    ; + 512 x the one of four
@@ -3343,35 +3456,66 @@ mw_big          stb     bg_i,pcr
                 inc     VM_AGE
                 lbsr    bg_find
                 bcs     mw_new
-                lda     BF_FL,y         ; there already: mapped again
-                ora     #1
-                sta     BF_FL,y
-                bra     mw_ok
-mw_new          lda     #BG_PP
-                lbsr    vm_frame
+                ldb     bg_k,pcr        ; there already: mapped again
+                lbsr    bg_bit
+                ora     BF_MM,y
+                sta     BF_MM,y
+                lbra    mw_ok
+mw_new          lda     #BG_SPMAX       ; a span round the page: as many pages as
+                sta     bg_n,pcr        ;   there is room for and are free
+mw_try          lda     bg_n,pcr
+                deca
+                coma
+                anda    bg_pg+1,pcr
+                sta     bg_s+1,pcr
+                lda     bg_pg,pcr
+                sta     bg_s,pcr
+                ldx     bg_e,pcr
+                ldd     bg_s,pcr
+                addb    bg_n,pcr
+                adca    #0
+                cmpd    BG_NP,x
+                bhi     mw_less         ; past the handle's end
+                lbsr    bg_ovl
+                bcs     mw_less         ; over a span there
+                lda     bg_n,pcr
+                cmpa    #1
+                beq     mw_one
+                asla                    ; its pool pages
+                lbsr    vq_get
+                bcc     mw_fr
+mw_less         lsr     bg_n,pcr
+                bra     mw_try
+mw_one          lda     #BG_PP
+                lbsr    vm_frame        ; (a page may be moved out for it)
                 bcs     mw_x
-                lda     ,s              ; (the frame's move-out used the
-                lbsr    bg_obj          ;   variables)
+mw_fr           lda     ,s              ; (the move-out used the variables)
+                lbsr    bg_obj
                 stb     bg_i,pcr
                 stx     bg_e,pcr
                 ldd     1,s
                 std     bg_pg,pcr
                 lbsr    bg_in
-                bcs     mw_x
+                lbcs    mw_x
                 lbsr    bg_bfe
                 lda     bg_i,pcr
                 inca
                 sta     BF_H,y
-                ldd     bg_pg,pcr
+                ldd     bg_s,pcr
                 std     BF_PH,y
-                lda     #1
-                sta     BF_FL,y
+                lda     bg_n,pcr
+                sta     BF_N,y
+                clr     BF_CM,y
+                ldd     1,s             ; (bg_in left bg_pg at the span's last)
+                subd    bg_s,pcr
+                stb     bg_k,pcr
+                lbsr    bg_bit
+                sta     BF_MM,y
                 lda     #FR_BIG
                 sta     FR_VP,u
 mw_ok           lda     VM_AGE
                 sta     FR_AGE,u
-                lda     FR_PG,u
-                clrb
+                lbsr    bg_da
                 tfr     d,y
                 ldx     #0
                 andcc   #~CC_C
@@ -3404,17 +3548,12 @@ k_VMUnmapW      pshs    u
 uw_nc           ldb     1,x             ; its frame
                 leay    pv_sub,pcr
                 leay    b,y
-                lda     2,s
-                anda    #3
-                ldb     #1
-uw_sb           tsta
-                beq     uw_sd
-                lslb
-                deca
-                bra     uw_sb
-uw_sd           comb
-                andb    ,y
-                stb     ,y
+                ldb     2,s
+                andb    #3
+                lbsr    bg_bit
+                coma
+                anda    ,y
+                sta     ,y
                 bne     uw_ok           ; another of its four still mapped
                 lda     ,x
                 anda    #~VP_MAP
@@ -3433,12 +3572,17 @@ uw_big          stb     bg_i,pcr
                 std     bg_pg,pcr
                 lbsr    bg_find
                 bcs     uw_bad
-                lda     BF_FL,y
-                anda    #~1
                 ldx     3,s
+                ldb     bg_k,pcr
+                lbsr    bg_bit
+                cmpx    #0
                 beq     uw_c
-                ora     #2
-uw_c            sta     BF_FL,y
+                tfr     a,b
+                orb     BF_CM,y
+                stb     BF_CM,y
+uw_c            coma
+                anda    BF_MM,y
+                sta     BF_MM,y
                 ldx     #0
                 andcc   #~CC_C
                 leas    5,s
@@ -3454,7 +3598,9 @@ bgz_l           ldb     bg_f,pcr
                 cmpa    BF_H,y
                 bne     bgz_n
                 clr     BF_H,y
-                clr     BF_FL,y
+                clr     BF_N,y
+                clr     BF_MM,y
+                clr     BF_CM,y
                 lda     FR_VP,u
                 cmpa    #FR_BIG
                 bne     bgz_n
@@ -3483,15 +3629,25 @@ bgl_l           ldb     bg_f,pcr
                 inca
                 cmpa    BF_H,y
                 bne     bgl_n
-                lda     BF_FL,y
-                bita    #2
-                beq     bgl_n
+                clr     bg_k,pcr
+bgl_k           lbsr    bg_bfe
+                ldb     bg_k,pcr
+                lbsr    bg_bit
+                bita    BF_CM,y
+                beq     bgl_kn
                 lbsr    bg_wr
                 bcs     bgl_x
                 lbsr    bg_bfe
-                lda     BF_FL,y
-                anda    #~2
-                sta     BF_FL,y
+                ldb     bg_k,pcr
+                lbsr    bg_bit
+                coma
+                anda    BF_CM,y
+                sta     BF_CM,y
+bgl_kn          inc     bg_k,pcr
+                lbsr    bg_bfe
+                lda     bg_k,pcr
+                cmpa    BF_N,y
+                blo     bgl_k
 bgl_n           inc     bg_f,pcr
                 lda     bg_f,pcr
                 cmpa    #VM_FRAMES
@@ -3509,6 +3665,9 @@ pv_bf           zmb     VM_FRAMES*BFE   ;   and the big page in each frame
 pv_sub          zmb     VM_FRAMES       ;   a small page's mapped fourths
 bg_tag          fcb     0               ;   the bitmap sector cached
 bg_tg2          fcb     0
+bg_k            fcb     0
+bg_n            fcb     0
+bg_s            fdb     0
 bg_i            fcb     0
 bg_f            fcb     0
 bg_c2           fcb     0
