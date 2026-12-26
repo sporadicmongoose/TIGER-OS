@@ -8,7 +8,7 @@ unchanged, and the same source runs on every machine.
 
 | Call | In | Out |
 |---|---|---|
-| lm_alloc | D = K bytes (1-16382) | A = a handle |
+| lm_alloc | D = K bytes (1-16376) | A = a handle |
 | lm_open | U = a cursor (9 bytes), A = handle, X = another cursor or 0 | |
 | lm_ptr | U, B:X = position, A = 0 read / 1 write | X = address, D = bytes to the page's end |
 | lm_ld / lm_st | U, B:X (lm_st: A = the byte) | A = the byte |
@@ -32,19 +32,19 @@ with B:X as they were; there, call lm_ld and go back. Sequential work is still c
 `lda ,x+`).
 
 A new page is a VMMapW. **On a machine with room for one frame only, two cursors in two pages take turns:** each turn
-moves one 2K page out and another in (on a MOOH a fraction of a second; from a swap file longer). Keep far-apart data
+moves one page (512 bytes to 2K, as memory allows) out and another in (on a MOOH a fraction of a second; from a swap file longer). Keep far-apart data
 in the same page where possible, or copy a piece to the program's own memory with lm_read.
 
 ## Size: ordinary and big handles
 
 lm_alloc takes VMAllocW (docs/virtual-memory.md section 15). Up to 128K (64 pages of 2K) it is an ordinary small-page
-handle, as before. Past that it is a **big handle**, up to 16382K (8191 pages of 2K), whose pages live in the part of a
+handle, as before. Past that it is a **big handle**, up to 16376K (32752 pages of 512 bytes, two sectors each), whose pages live in the part of a
 swap file past its pool of 255 slots, so the swap file must be longer than that (a 6MB file gives about 4MB of big
 memory after the pool). A page never written reads as zeros. Positions are 24 bits: B = bits 16-23, X = bits 0-15.
 
 - A page needs somewhere to live: extra RAM (MOOH, Color Computer 3) or a swap file. A big handle needs the swap file.
 - Sector numbers are still 16 bits, so the volume holding the swap file is 16MB at most.
-- Not yet: a big handle on a MOOH whose VM Manager has been loaded into the pool (see section 15's limits).
+- Not yet: a big handle on a MOOH with a HyFS drive (the pool has no room left for a frame; see section 15's limits).
 
 ## Tests
 

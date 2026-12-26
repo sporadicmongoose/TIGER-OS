@@ -349,27 +349,32 @@ dropped. This is the paging side of memory backed by HyFS files.
 
 ## 15. Big handles (built 2026-12-26; the 24-bit space)
 
-A handle of up to 8191 pages of 2K (16382K), whose place is computed rather than looked up, so no page table has
+A handle of up to 32752 pages of 512 bytes (16376K), whose place is computed rather than looked up, so no page table has
 to hold it (a table of 8192 pages does not fit in the Kernal's RAM).
 
-- **VMAllocW (public, jump table):** X = pages (1-8191) -> A = the handle. Up to 64 pages it first tries an ordinary
-  small handle. Otherwise the handle's extent is found in the **big region** of a swap file: the sectors past its
+- **VMAllocW (public, jump table):** X = pages of 512 bytes (1-32752) -> A = the handle. Up to 256 pages it first tries
+  an ordinary small handle (of ceil(X/4) pages of 2K; its VMMapW and VMUnmapW then work in 512-byte units). Otherwise the handle's extent is found in the **big region** of a swap file: the sectors past its
   pool (start = first sector + 32 x slots, end = where the file ends, from its descriptor). The extent is bitmap
-  sectors (one bit a page: written yet) then 8 sectors a page. First fit among the four swap files, over the extents
+  sectors (one bit a page: written yet, 2048 pages a sector) then 2 sectors a page. First fit among the four swap files, over the extents
   already there. Pages never written read as zeros; the bitmap sector is kept in the module (written through).
-- **VMMapW / VMUnmapW (public):** A = the handle, X = the page (0-8191), Y = changed on unmap -> VMMapW: Y = the
+- **VMMapW / VMUnmapW (public):** A = the handle, X = the page of 512 bytes (0-32751), Y = changed on unmap -> VMMapW: Y = the
   address. They also take ordinary handles with a page below 256.
 - **VMMap, VMUnmap, VMBack refuse a big handle** (the page byte cannot name its pages). VMFree gives the extent back;
   VMFlush writes its changed pages.
-- A frame holding a big page is marked in the frame table and has a 4-byte record (handle, page, mapped, changed).
-  Frames, ages and eviction are the ordinary ones.
+- **Spans (2026-12-26):** a frame holding big pages is marked in the frame table and has a 6-byte record (handle,
+  first page, count, mapped mask, changed mask). It holds 1 to 4 adjacent pages of 512 bytes, as memory allows: a fault
+  takes 4 (aligned, 2K), else 2, else 1, never fewer than the free pool less a reserve of 8 pool pages (2K) allows
+  for the larger sizes, and never overlapping a page already in a frame. A single page takes a frame as before, even
+  into the reserve. Frames, ages and eviction are the ordinary ones. Unmapped pages of a span are written back
+  (changed ones only) when the frame goes.
 - **Limits:** the swap file must be longer than 255 slots (SwapScan still counts at most 255 slots as the pool; the
   Swap Files panel's resizer likewise); sector numbers are 16 bits (a volume of 16MB at most); the file's whole
   length is taken from its descriptor. At most 4 big handles at once (one extent each).
-- **Room:** the VM Manager plus its data is about 9.1K. A window block holds 8K, so on a MOOH it is now loaded
-  into the 16K pool, which leaves a frame no room beside a HyFS drive's driver ("insufficient space", error 3, at
-  the first VMMapW of a big handle). Fits and works: a stock 64K machine, a MOOH with an RBF drive.
-  Shrinking the module (or moving the big code out) is the next step.
+- **Room:** the VM Manager plus its data is about 9.7K (38 pool pages). A MOOH's pool is 61 pages; beside the HyFS
+  driver (10), the I/O Manager, the running program and the Display Manager's stub, a frame (2 pages) does not fit
+  ("insufficient space", error 3, at the first VMMapW of a big handle). Fits and works: a stock 64K machine (a
+  21K pool), a MOOH with an RBF drive. Moving the streams, the sliding text and the big-handle code out of the
+  resident part, or a frame in the window (RAM tier, no pool page), is the next step.
 - **Tests:** `tools/test_linmem.py` (the library against a model, handles up to 4.7M); `tools/check_hyfsbig.sh` (a
   3000K handle over a 6MB swap file on a HyFS volume, `--sectors` makes the volume big enough);
   `make build/coco2/hyfsbig.dsk` for the test disk.
