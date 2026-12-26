@@ -23,8 +23,8 @@ VMA, VMM, VMU = 0x9AF7, 0x9AFA, 0x9AFD   # VMAllocW, VMMapW, VMUnmapW
 NAMES = ["lm_alloc", "lm_open", "lm_ptr", "lm_ld", "lm_st", "lm_ldw",
          "lm_stw", "lm_read", "lm_write", "lm_drop", "t_hit"]
 CUR1, CUR2, BUF = 0x0200, 0x0210, 0x3000
-PAGES = 5
-PS = 0x800                           # a page: 2K (a small VM page)
+PAGES = 20
+PS = 0x200                           # a page: 512 bytes (two sectors)
 FAIL, COUNT, CYC = [], {}, {}
 
 
@@ -68,7 +68,7 @@ class Machine:
 
     def vm(self, cpu):
         if cpu.pc == VMA:
-            if not 1 <= cpu.x <= 8191:                # X = pages of 2K
+            if not 1 <= cpu.x <= 32752:               # X = pages of 512
                 cpu.x, cpu.cc = 3, cpu.cc | 1
             else:
                 h = 1 + len({k[0] for k in self.store})
@@ -151,7 +151,7 @@ def pos(rng, room, pages=PAGES):
 def session(img, frames, seed, steps, pages=PAGES):
     rng = random.Random(seed)
     m = Machine(img, frames, rng)
-    c = m.run("lm_alloc", d=pages * 2)
+    c = m.run("lm_alloc", d=pages // 2)
     check("alloc: pages from K", not c.cc & 1 and len(m.store) == pages,
           f"{len(m.store)} pages")
     h = c.a
@@ -227,10 +227,10 @@ def main():
     for frames in (1, 2):
         for seed in range(6):
             session(img, frames, seed, 250)
-    for frames in (1, 2):                    # 160K: the high byte 0, 1, 2
+    for frames in (1, 2):                    # 160K: the high byte 0, 1, 2 (pages of 512)
         for seed in range(4):
-            session(img, frames, seed, 300, 80)
-    session(img, 2, 7, 300, 2400)            # 4.7M: pages past 255
+            session(img, frames, seed, 300, 320)
+    session(img, 2, 7, 300, 9600)           # 4.7M: pages past 8191
     # errors
     m = Machine(img, 1, random.Random(9))
     h = m.run("lm_alloc", d=4).a
@@ -242,10 +242,10 @@ def main():
         check("past the handle: refused", c.cc & 1 and c.x == 8, name)
     c = m.run("lm_read", b=0, x=0x0FFE, y=BUF, count=8)
     check("a copy off the end stops", c.cc & 1 and c.x == 8)
-    c = m.run("lm_alloc", d=16382)
-    check("16382K: allowed", not c.cc & 1)
-    c = m.run("lm_alloc", d=16383)
-    check("more than 16382K: refused", c.cc & 1 and c.x == 3)
+    c = m.run("lm_alloc", d=16376)
+    check("16376K: allowed", not c.cc & 1)
+    c = m.run("lm_alloc", d=16377)
+    check("more than 16376K: refused", c.cc & 1 and c.x == 3)
     # a hit's cost
     m.run("lm_ld", b=0, x=5)
     for name, kw in (("lm_ptr", {}), ("lm_ld", {}), ("lm_st", {"a": 1}), ("t_hit", {}),

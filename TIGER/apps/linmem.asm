@@ -10,12 +10,11 @@
 ; mapped, where that page is, whether it was written, and a second cursor
 ; whose page may be let go when there is no frame for this one.
 ;
-; A position is B:X (B = bits 16-23, X = bits 0-15). Its page is 2K (a
-; stock 64K has no room for 8K ones beside a swap file): 8191 pages at most,
-; positions $000000-$3FEFFF (2026-12-26: a handle over 128K is a big
-; handle, in the part of a swap file past its pool).
+; A position is B:X (B = bits 16-23, X = bits 0-15). Its page is 512 bytes
+; (2026-12-26: two sectors; the VM Manager may keep several in a frame):
+; 32752 pages at most, positions $000000-$FEDFFF.
 ;
-; lm_alloc: D = K bytes (1-16382) -> A = a handle
+; lm_alloc: D = K bytes (1-16376) -> A = a handle
 ; lm_open:  U = a cursor, A = the handle, X = another cursor or 0
 ; lm_ptr:   U = cursor, B:X = position, A = 0 to read / 1 to write
 ;           -> X = the address, D = the bytes from there to the page's end
@@ -43,6 +42,7 @@ LC_BASE         equ     4               ; where it is
 LC_W            equ     6               ; written since mapped
 LC_OTH          equ     7
 LC_SIZE         equ     9
+LM_PGH          equ     2               ; a page: 2 x 256 bytes
 
 ; (2026-12-23) a byte of the page mapped, without the call: LM_HIT miss
 ; reads the byte at B:X (cursor U) into A, 41 cycles. B and X are NOT kept.
@@ -53,7 +53,7 @@ LM_HIT          macro
                 bne     \1
                 tfr     x,d
                 suba    LC_PM,u
-                cmpa    #$08
+                cmpa    #LM_PGH
                 blo     *+6             ; (over the next two, 2 bytes each)
                 ldb     LC_PH,u
                 bra     \1
@@ -62,11 +62,10 @@ LM_HIT          macro
                 lda     ,x
                 endm
 
-lm_alloc        cmpd    #16382
+lm_alloc        cmpd    #16376
                 bhi     lma_bad
-                addd    #1              ; pages = (K + 1) / 2
-                lsra
-                rorb
+                lslb                    ; pages of 512 = K x 2
+                rola
                 tfr     d,x
                 jmp     VMAllocW        ; (0 pages: it refuses)
 lma_bad         ldx     #INSUFF_SPACE
@@ -87,22 +86,20 @@ lm_ptr          pshs    d,x             ; mode 0, high 1, position 2
                 cmpb    LC_PH,u         ; the page mapped already?
                 bne     lmp_map
                 ldd     2,s
-                suba    LC_PM,u         ; D = the offset, if under $0800
-                cmpa    #$08
+                suba    LC_PM,u         ; D = the offset, if under $0200
+                cmpa    #LM_PGH
                 blo     lmp_here
-lmp_map         lda     2,s             ; the page: bits 11-23
-                lsra
-                lsra
+lmp_map         lda     2,s             ; the page: bits 9-23
                 lsra
                 pshs    a
                 ldb     2,s
-                lda     #32
+                lda     #128
                 mul
                 orb     ,s+
                 lbsr    lm_map
                 bcs     lmp_err
                 ldd     2,s
-                anda    #$07
+                anda    #LM_PGH-1
 lmp_here        pshs    d               ; the offset
                 lda     2,s             ; (written: kept until it is let go)
                 ora     LC_W,u
@@ -110,7 +107,7 @@ lmp_here        pshs    d               ; the offset
                 ldd     ,s
                 addd    LC_BASE,u
                 tfr     d,x             ; X = the address
-                ldd     #$0800
+                ldd     #LM_PGH*256
                 subd    ,s++            ; D = left in the page
                 leas    4,s
                 andcc   #~CC_C
@@ -156,21 +153,11 @@ lm_map1         lda     LC_H,u
                 clr     LC_PG,u         ; (mapped; the page itself is PH, PM)
                 lda     3,s
                 lsla
-                lsla
-                lsla
                 sta     LC_PM,u
                 ldd     2,s
-                lsra
-                rorb
-                lsra
-                rorb
-                lsra
-                rorb
-                lsra
-                rorb
-                lsra
-                rorb
-                stb     LC_PH,u
+                lslb
+                rola
+                sta     LC_PH,u
                 clr     LC_W,u
                 andcc   #~CC_C
 lm1_x           rts
@@ -199,13 +186,11 @@ lm_drop         pshs    d,x,y,u
 lmd_un          ldb     LC_W,u
                 clra
                 tfr     d,y             ; Y = 0 unchanged, else changed
-                ldb     LC_PM,u         ; the page: PH x 32 + PM / 8
-                lsrb
-                lsrb
+                ldb     LC_PM,u         ; the page: PH x 128 + PM / 2
                 lsrb
                 pshs    b
                 ldb     LC_PH,u
-                lda     #32
+                lda     #128
                 mul
                 orb     ,s+
                 tfr     d,x
@@ -227,7 +212,7 @@ lm_ld           cmpb    LC_PH,u
                 pshs    b,x
                 tfr     x,d
                 suba    LC_PM,u
-                cmpa    #$08
+                cmpa    #LM_PGH
                 bhs     lml_far
                 addd    LC_BASE,u
                 tfr     d,x
@@ -251,7 +236,7 @@ lm_st           cmpb    LC_PH,u
                 pshs    d,x             ; A 0, B 1, X 2
                 tfr     x,d
                 suba    LC_PM,u
-                cmpa    #$08
+                cmpa    #LM_PGH
                 bhs     lms_far
                 addd    LC_BASE,u
                 tfr     d,x
@@ -280,7 +265,7 @@ lm_ldw          cmpb    LC_PH,u         ; (2026-12-23: the short way too, but
                 pshs    b,x             ;   where a word may straddle)
                 tfr     x,d
                 suba    LC_PM,u
-                cmpa    #$07
+                cmpa    #LM_PGH-1
                 bhs     lmlw_far
                 addd    LC_BASE,u
                 tfr     d,x
@@ -326,7 +311,7 @@ lm_stw          cmpb    LC_PH,u         ; (2026-12-23: the short way, as
                 pshs    b,x
                 tfr     x,d
                 suba    LC_PM,u
-                cmpa    #$07
+                cmpa    #LM_PGH-1
                 bhs     lmsw_far
                 addd    LC_BASE,u
                 tfr     d,x

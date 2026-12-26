@@ -2,7 +2,7 @@
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; lmbig.asm - "Big Linear Test" (2026-12-26): apps/linmem.asm on a big
 ; handle: 3000K (a swap file's region past its pool). A word is written at
-; 48 positions, 61,441 bytes apart (30 pages of 2K), so every one is in a page
+; 48 positions, 61,441 bytes apart (120 pages of 512 bytes), so every one is in a page
 ; of its own and the four frames move them out and in; then each word is
 ; read back, and the byte beside it, in a page never written, must be 0.
 ; A box says how it went.
@@ -70,7 +70,7 @@ r_l             ldb     pb,pcr
                 cmpd    ,s++
                 lbne    e_byte
                 ldx     px,pcr          ; and a page beside it, not written
-                leax    $0800,x
+                leax    $0200,x
                 cmpx    px,pcr
                 blo     r_n             ; (past 64K: not tried)
                 ldb     pb,pcr

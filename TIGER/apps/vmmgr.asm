@@ -1455,7 +1455,7 @@ vmr_n           puls    b
                 cmpb    #VM_FRAMES
                 blo     vmr_l
 vm_clr          leax    pv_sm,pcr       ; (2026-12-26) no small handles
-                ldb     #16+128+32+16+1 ;   or quarters, 8K slots; (2026-12-26)
+                ldb     #16+128+32+16+4+1 ;   or quarters, 8K slots; (2026-12-26)
                                         ;   no big handles
 vmi_s           clr     ,x+
                 decb
@@ -2816,6 +2816,8 @@ BG_LSN          equ     1               ;   first sector (word)
 BG_NP           equ     3               ;   pages (word; 0: free)
 BG_BM           equ     5               ;   sectors of bitmap
 BGE             equ     8
+BG_MAXP         equ     32752           ; pages of 512 a handle (16MB - 16K)
+BG_PP           equ     2               ; a big page's pool pages (512 bytes)
 BF_H            equ     0               ; a frame's big page: entry + 1 (0 none)
 BF_PH           equ     1               ;   the page (word)
 BF_FL           equ     3               ;   1 mapped, 2 changed
@@ -2826,12 +2828,17 @@ FR_BIG          equ     $FD
 k_VMAllocW      pshs    u
                 cmpx    #0
                 lbeq    vmaw_bad
-                cmpx    #8191
+                cmpx    #BG_MAXP
                 lbhi    vmaw_bad
-                cmpx    #64
+                cmpx    #256            ; (pages of 512)
                 bhi     vmaw_big
                 pshs    x               ; small enough: the pool's, if it can
                 tfr     x,d
+                addd    #3              ; pages of 2K = (X + 3) / 4
+                lsra
+                rorb
+                lsra
+                rorb
                 tfr     b,a
                 ora     #$80
                 lbsr    k_VMAlloc
@@ -2873,11 +2880,7 @@ vmaw_bg         stb     bg_i,pcr
                 clrb
                 exg     a,b
                 std     bg_bmn,pcr
-                ldd     bg_np,pcr       ; and 8 a page
-                lslb
-                rola
-                lslb
-                rola
+                ldd     bg_np,pcr       ; and 2 a page
                 lslb
                 rola
                 addd    bg_bmn,pcr
@@ -3063,10 +3066,6 @@ bg_rws          clr     bk_on,pcr
 ; X = a big entry, D = a page -> D = its first sector
 bg_pl           lslb
                 rola
-                lslb
-                rola
-                lslb
-                rola
                 addd    BG_LSN,x
                 pshs    d
                 clra
@@ -3118,6 +3117,8 @@ bg_getbm        pshs    d
                 lda     bg_i,pcr
                 lsla
                 lsla
+                lsla
+                lsla
                 pshs    b
                 adda    ,s+
                 inca                    ; its tag, never 0
@@ -3126,7 +3127,7 @@ bg_getbm        pshs    d
                 sta     bg_tg2,pcr
                 clr     bg_tag,pcr
                 deca
-                anda    #3
+                anda    #15
                 tfr     a,b
                 clra
                 ldx     bg_e,pcr
@@ -3173,7 +3174,7 @@ bgb_er          leas    2,s
 ; the cached bitmap sector written back
 bg_bmw          lda     bg_tag,pcr
                 deca
-                anda    #3
+                anda    #15
                 tfr     a,b
                 clra
                 ldx     bg_e,pcr
@@ -3204,7 +3205,7 @@ bg_wr           lda     BF_H,y
                 lda     FR_PG,u
                 clrb
                 std     vm_mem
-                lda     #8
+                lda     #2
                 sta     pv_np,pcr
                 lda     #1
                 sta     vm_wr
@@ -3256,7 +3257,7 @@ bg_in           ldd     bg_pg,pcr
                 lda     FR_PG,u
                 clrb
                 std     vm_mem
-                lda     #8
+                lda     #2
                 sta     pv_np,pcr
                 clr     vm_wr
                 pshs    u
@@ -3266,7 +3267,7 @@ bgi_e           puls    u,pc
 bgi_z           lda     FR_PG,u
                 clrb
                 tfr     d,x
-                leay    $0800,x
+                leay    $0200,x
                 ldd     #0
 bgi_l           std     ,x++
                 pshs    y
@@ -3283,13 +3284,52 @@ k_VMMapW        pshs    u
                 bcs     mw_x
                 cmpb    #$FF
                 bne     mw_big
-                tst     1,s             ; an ordinary handle: a page byte
-                bne     mw_bad
-                ldd     1,s
+                tst     1,s             ; a small handle: its 2K page is
+                bne     mw_bad          ;   4 of these
+                lda     2,s
+                lsra
+                lsra
+                tfr     a,b
                 lda     ,s
+                lbsr    vm_pte
+                bcs     mw_x
+                lda     ,x
+                anda    #VP_MAP
+                sta     pv_sa,pcr       ; mapped for another of its four?
+                ldb     2,s
+                lsrb
+                lsrb
+                lda     ,s
+                lbsr    k_VMMap
+                bcs     mw_x
+                ldx     vm_pp           ; in its frame: which of the four
+                ldb     1,x             ;   are mapped is kept there
+                leax    pv_sub,pcr
+                abx
+                tst     pv_sa,pcr
+                bne     mw_sk
+                clr     ,x
+mw_sk           lda     2,s
+                anda    #3
+                ldb     #1
+mw_sb           tsta
+                beq     mw_sd
+                lslb
+                deca
+                bra     mw_sb
+mw_sd           orb     ,x
+                stb     ,x
+                lda     2,s
+                anda    #3
+                lsla                    ; + 512 x the one of four
+                pshs    a
+                tfr     y,d
+                adda    ,s+
+                tfr     d,y
+                ldx     #0
+                andcc   #~CC_C
                 leas    3,s
-                puls    u
-                lbra    k_VMMap
+                puls    u,pc
 mw_bad          ldx     #INV_RECORD
                 orcc    #CC_C
 mw_x            leas    3,s
@@ -3307,7 +3347,7 @@ mw_big          stb     bg_i,pcr
                 ora     #1
                 sta     BF_FL,y
                 bra     mw_ok
-mw_new          lda     #VM_SPG
+mw_new          lda     #BG_PP
                 lbsr    vm_frame
                 bcs     mw_x
                 lda     ,s              ; (the frame's move-out used the
@@ -3345,14 +3385,44 @@ k_VMUnmapW      pshs    u
                 bcs     uw_x
                 cmpb    #$FF
                 bne     uw_big
-                tst     1,s             ; an ordinary handle
+                tst     1,s             ; a small handle: one of four
                 bne     uw_bad
+                lda     2,s
+                lsra
+                lsra
+                tfr     a,b
                 lda     ,s
-                ldb     2,s
-                ldx     3,s
+                lbsr    vm_pte
+                bcs     uw_x
+                lda     ,x
+                bita    #VP_MAP
+                beq     uw_ok           ; (not mapped: nothing to let go)
+                ldy     3,s
+                beq     uw_nc
+                ora     #VP_CHG         ; changed: the page's, kept
+                sta     ,x
+uw_nc           ldb     1,x             ; its frame
+                leay    pv_sub,pcr
+                leay    b,y
+                lda     2,s
+                anda    #3
+                ldb     #1
+uw_sb           tsta
+                beq     uw_sd
+                lslb
+                deca
+                bra     uw_sb
+uw_sd           comb
+                andb    ,y
+                stb     ,y
+                bne     uw_ok           ; another of its four still mapped
+                lda     ,x
+                anda    #~VP_MAP
+                sta     ,x
+uw_ok           ldx     #0
+                andcc   #~CC_C
                 leas    5,s
-                puls    u
-                lbra    k_VMUnmap
+                puls    u,pc
 uw_bad          ldx     #INV_RECORD
                 orcc    #CC_C
 uw_x            leas    5,s
@@ -3436,6 +3506,7 @@ pv_sm           zmb     16              ; each handle: 2K pages (1)
 pv_su           zmb     128             ; each carrier: quarters in use
 bg_tab          zmb     BG_N*BGE        ; (2026-12-26) the big handles (vm_clr)
 pv_bf           zmb     VM_FRAMES*BFE   ;   and the big page in each frame
+pv_sub          zmb     VM_FRAMES       ;   a small page's mapped fourths
 bg_tag          fcb     0               ;   the bitmap sector cached
 bg_tg2          fcb     0
 bg_i            fcb     0
@@ -3451,6 +3522,7 @@ bg_bmn          fdb     0
 bg_need         fdb     0
 bg_cand         fdb     0
 bg_end          fdb     0
+pv_sa           fcb     0               ; (VMMapW: was it mapped)
 pv_sz           fcb     0               ; a page's sectors if 8 (0: 32)
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
