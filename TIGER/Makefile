@@ -694,6 +694,12 @@ $(BUILD)/hyfsswap.dsk: $(BUILD)/tiger360.dsk $(BUILD)/vmtest.mod
 		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 3,0x06,0x33,0 \
 		--notes 16 --fonts California,University $(DSK360) --app "VM Test=$(BUILD)/vmtest.mod" --autostart "VM Test" $@
 
+# (2026-12-26) Linear Test on a 64K machine, drive C as hyfsswap.dsk's
+$(BUILD)/hyfslin.dsk: $(BUILD)/tiger360.dsk $(BUILD)/lmtest.mod
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 3,0x06,0x33,0 \
+		--notes 16 --fonts California,University $(DSK360) --app "Linear Test=$(BUILD)/lmtest.mod" --autostart "Linear Test" $@
+
 # (2026-12-20) HyFS Test's hard drive (apps/hytest.asm; not a release file)
 $(BUILD)/hyfstest.vhd: tools/mkhyfstest.py tools/hyfs.py tools/mkpart.py
 	$(PYTHON) tools/mkhyfstest.py $@

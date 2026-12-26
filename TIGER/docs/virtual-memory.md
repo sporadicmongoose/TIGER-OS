@@ -62,7 +62,7 @@ file-backed page is simply dropped and read again from its file.
 
 | Call | In | Out |
 |---|---|---|
-| VMAlloc | A = pages | X = VM handle; carry set: no room |
+| VMAlloc | A = pages (bit 7 set: small pages of 2K) | X = VM handle; carry set: no room |
 | VMFree | X = handle | |
 | VMMap | X = handle, A = page, B = window | Y = the window's address; the page is locked there |
 | VMUnmap | B = window, A = 0 clean / 1 changed | the page may move out later |
@@ -331,6 +331,12 @@ dropped. This is the paging side of memory backed by HyFS files.
   number of runs, then each run as first sector (3 bytes) and sectors (3 bytes). Every page of the handle must be
   unused. Page p is then sectors 32p to 32p+31 of the runs; a run may end inside a page. It is kept from programs
   because a wrong run list writes over other files. VMAlloc with A = 0 is an error again.
+- **Small pages (2026-12-26):** VMAlloc with bit 7 of A set makes a handle of 1-64 pages of 2K instead of 8K. A
+  frame holds 8 pool pages instead of 32, so one fits on a 64K machine where an 8K frame does not. VMMap, VMUnmap,
+  VMFree and VMFlush work as for any handle; the size belongs to the handle, and a frame carries its size (the
+  frame table's byte 3), so frames of both sizes share the pool and are evicted one for the other. Swap slots of
+  small pages are quarters of an 8K slot (slot number = 4 x slot + quarter). Streams, windows and SWLoad are not
+  for small handles.
 - **VMFlush (2026-12-26; public):** A = the handle. Changed pages still in frames are written to their runs. A
   mapped page counts only for what an earlier VMUnmap told. On memory with no backing it does nothing.
 - **Limits:** 4 handles backed at once, 16 runs each, sector numbers of 16 bits. No disk ID is checked: whoever backs

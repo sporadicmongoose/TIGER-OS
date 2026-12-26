@@ -8,7 +8,7 @@ unchanged, and the same source runs on every machine.
 
 | Call | In | Out |
 |---|---|---|
-| lm_alloc | D = K bytes (1-512) | A = a handle |
+| lm_alloc | D = K bytes (1-128) | A = a handle |
 | lm_open | U = a cursor (9 bytes), A = handle, X = another cursor or 0 | |
 | lm_ptr | U, B:X = position, A = 0 read / 1 write | X = address, D = bytes to the page's end |
 | lm_ld / lm_st | U, B:X (lm_st: A = the byte) | A = the byte |
@@ -32,12 +32,14 @@ with B:X as they were; there, call lm_ld and go back. Sequential work is still c
 `lda ,x+`).
 
 A new page is a VMMap. **On a machine with room for one frame only, two cursors in two pages take turns:** each turn
-moves one 8K page out and another in (on a MOOH a fraction of a second; from a swap file longer). Keep far-apart data
+moves one 2K page out and another in (on a MOOH a fraction of a second; from a swap file longer). Keep far-apart data
 in the same page where possible, or copy a piece to the program's own memory with lm_read.
 
 ## Limits of this step
 
-- 64 pages of 8K a handle (512K), 128 pages in all: the VM Manager's limits. The 16MB space is later work.
+- 64 pages of 2K a handle (128K): the VM Manager's small pages (docs/virtual-memory.md). A small page is a quarter
+  of the size, so a frame of it fits on a 64K machine, where a whole 8K frame does not. 128 pages in all (256K of
+  small pages at most); the 16MB space is later work.
 - A page needs somewhere to live: extra RAM (MOOH, Color Computer 3) or a swap file.
 
 ## Tests

@@ -24,6 +24,7 @@ NAMES = ["lm_alloc", "lm_open", "lm_ptr", "lm_ld", "lm_st", "lm_ldw",
          "lm_stw", "lm_read", "lm_write", "lm_drop", "t_hit"]
 CUR1, CUR2, BUF = 0x0200, 0x0210, 0x3000
 PAGES = 5
+PS = 0x800                           # a page: 2K (a small VM page)
 FAIL, COUNT, CYC = [], {}, {}
 
 
@@ -67,12 +68,12 @@ class Machine:
 
     def vm(self, cpu):
         if cpu.pc == VMA:
-            if not 1 <= cpu.a <= 64:
-                cpu.x, cpu.cc = 3, cpu.cc | 1
+            if not cpu.a & 0x80 or not 1 <= cpu.a & 0x7F <= 64:
+                cpu.x, cpu.cc = 3, cpu.cc | 1       # the small-page bit is set
             else:
                 h = 1 + len({k[0] for k in self.store})
-                for p in range(cpu.a):
-                    self.store[(h, p)] = bytes(0x2000)
+                for p in range(cpu.a & 0x7F):
+                    self.store[(h, p)] = bytes(PS)
                 cpu.a, cpu.cc = h, cpu.cc & ~1
             return
         key = (cpu.a, cpu.b)
@@ -86,7 +87,7 @@ class Machine:
                     f = self.held.index(None)
                     self.held[f] = key
                     a = self.frames[f]
-                    self.m[a:a + 0x2000] = self.store[key]
+                    self.m[a:a + PS] = self.store[key]
                     self.maps += 1
                 cpu.y, cpu.x, cpu.cc = self.frames[f], 0, cpu.cc & ~1
             else:
@@ -97,9 +98,9 @@ class Machine:
             f = self.held.index(key)
             a = self.frames[f]
             if cpu.x:
-                self.store[key] = bytes(self.m[a:a + 0x2000])
+                self.store[key] = bytes(self.m[a:a + PS])
             self.held[f] = None
-            self.m[a:a + 0x2000] = self.rng.randbytes(0x2000)
+            self.m[a:a + PS] = self.rng.randbytes(PS)
             cpu.x = 0x1234
         cpu.a, cpu.b = self.rng.randrange(256), self.rng.randrange(256)
 
@@ -139,22 +140,22 @@ def check(label, ok, info=""):
 def pos(rng, room):
     """a position, often beside a page's edge; room bytes must fit"""
     if rng.random() < 0.4:
-        p = rng.randrange(1, PAGES) * 0x2000 + rng.randrange(-3, 3)
+        p = rng.randrange(1, PAGES) * PS + rng.randrange(-3, 3)
     else:
-        p = rng.randrange(PAGES * 0x2000)
-    return min(p, PAGES * 0x2000 - room)
+        p = rng.randrange(PAGES * PS)
+    return min(p, PAGES * PS - room)
 
 
 def session(img, frames, seed, steps):
     rng = random.Random(seed)
     m = Machine(img, frames, rng)
-    c = m.run("lm_alloc", a=0, b=PAGES * 8)
+    c = m.run("lm_alloc", a=0, b=PAGES * 2)
     check("alloc: pages from K", not c.cc & 1 and len(m.store) == PAGES,
           f"{len(m.store)} pages")
     h = c.a
     m.run("lm_open", a=h, x=CUR2, u=CUR1)
     m.run("lm_open", a=h, x=CUR1, u=CUR2)
-    model = bytearray(PAGES * 0x2000)
+    model = bytearray(PAGES * PS)
     for step in range(steps):
         u = rng.choice((CUR1, CUR2))
         op = rng.choice(("hit", "ld", "st", "ldw", "stw", "ptr", "read", "write",
@@ -188,7 +189,7 @@ def session(img, frames, seed, steps):
         elif op == "ptr":
             w = rng.randrange(2)
             c = m.run("lm_ptr", a=w, b=hi, x=lo, u=u)
-            left = 0x2000 - (p & 0x1FFF)
+            left = PS - (p & (PS - 1))
             ok = not c.cc & 1 and c.d == left and m.m[c.x] == model[p]
             if ok and w:
                 v = rng.randrange(256)
@@ -226,17 +227,17 @@ def main():
             session(img, frames, seed, 250)
     # errors
     m = Machine(img, 1, random.Random(9))
-    h = m.run("lm_alloc", a=0, b=16).a
+    h = m.run("lm_alloc", a=0, b=4).a
     m.run("lm_open", a=h, x=0)
     for name in ("lm_ld", "lm_st", "lm_ldw", "lm_stw"):
-        c = m.run(name, b=8, x=0)
-        check("past 512K: refused", c.cc & 1 and c.x == 8, name)
+        c = m.run(name, b=2, x=0)
+        check("past 4K: refused", c.cc & 1 and c.x == 8, name)
         c = m.run(name, b=1, x=0)
         check("past the handle: refused", c.cc & 1 and c.x == 8, name)
-    c = m.run("lm_read", b=0, x=0x3FFE, y=BUF, count=8)
+    c = m.run("lm_read", b=0, x=0x0FFE, y=BUF, count=8)
     check("a copy off the end stops", c.cc & 1 and c.x == 8)
-    c = m.run("lm_alloc", a=2, b=1)
-    check("more than 512K: refused", c.cc & 1 and c.x == 3)
+    c = m.run("lm_alloc", a=0, b=129)
+    check("more than 128K: refused", c.cc & 1 and c.x == 3)
     # a hit's cost
     m.run("lm_ld", b=0, x=5)
     for name, kw in (("lm_ptr", {}), ("lm_ld", {}), ("lm_st", {"a": 1}), ("t_hit", {}),

@@ -1,7 +1,7 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; lmtest.asm - "Linear Test": apps/linmem.asm on the real VM Manager
-; (2026-12-22). 40K (five pages): written through one cursor, read back a
+; (2026-12-22). 40K (twenty pages of 2K): written through one cursor, read back a
 ; byte at a time through another, then words across every page edge, and
 ; two far positions read in turn. Each byte is its position's low byte EOR
 ; its middle byte plus 1. A box says how it went.
@@ -84,7 +84,7 @@ r_l             leau    cb,pcr
                 cmpy    #KB*1024
                 bne     r_l
 
-                ldx     #$1FFF          ; words across the four edges
+                ldx     #$07FF          ; words across the page edges (2K)
 x_l             leau    ca,pcr
                 ldy     #$C35A
                 clrb
@@ -96,9 +96,9 @@ x_l             leau    ca,pcr
                 lbcs    e_read
                 cmpd    #$C35A
                 lbne    e_byte
-                cmpx    #$7FFF
+                cmpx    #$97FF
                 beq     far
-                leax    $2000,x
+                leax    $0800,x
                 bra     x_l
 
 far             ldy     #10             ; two far positions in turn

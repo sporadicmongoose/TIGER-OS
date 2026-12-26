@@ -78,6 +78,7 @@ VM_PAGES        equ     128             ; virtual pages in all (1MB)
 VM_OBJS         equ     16
 VM_FRAMES       equ     4
 VM_FPG          equ     32              ; a frame: 32 pool pages (8K)
+VM_SPG          equ     8               ; (2026-12-26) a small page's: 2K
 
 VP_USED         equ     $80             ; page table entry: flags, location
 VP_RAM          equ     $40             ;   in frame (location)
@@ -89,6 +90,7 @@ VP_HI           equ     $03             ;   changed since its swap copy
 FR_PG           equ     0               ; frame entry: its first page (0 none)
 FR_VP           equ     1               ;   the page in it ($FF none)
 FR_AGE          equ     2               ;   when last mapped
+FR_SZ           equ     3               ;   its pool pages: VM_FPG or VM_SPG
 FR_ENT          equ     4
 
 ; (2026-12-23: backed pages) a handle's pages can live in a list of runs of
@@ -139,7 +141,14 @@ vmp_bad         ldx     #INV_RECORD
 k_VMAlloc       pshs    u
                 tsta
                 lbeq    vma_bad         ; (2026-12-26: 0 pages is an error)
-                cmpa    #64
+                tfr     a,b             ; bit 7: pages of 2K each, for linear
+                clr     pv_af,pcr       ;   memory (a handle of its own kind;
+                tstb                    ;   VMMap and the others as with any)
+                bpl     vma_nm
+                inc     pv_af,pcr
+                anda    #$7F
+                beq     vma_bad
+vma_nm          cmpa    #64
                 bhi     vma_bad
                 sta     vm_n
                 ldx     #VM_OBJ         ; a free object
@@ -181,6 +190,10 @@ vma_m           ldd     #VP_USED*256
                 std     ,x++
                 dec     vm_n
                 bne     vma_m
+                ldb     vm_h            ; its size noted
+                leax    pv_sm,pcr
+                lda     pv_af,pcr
+                sta     b,x
                 lda     vm_h
                 ldx     #0
                 andcc   #~CC_C
@@ -195,7 +208,7 @@ vma_bad         ldx     #INSUFF_SPACE
 ;----------------------------------------------------------------------
 k_VMFree        pshs    u
                 ldu     #VM_SS          ; a stream on it: its page forgotten
-                bsr     vmf_ss
+                lbsr    vmf_ss
                 ldu     #VM_SS+SS_ENT
                 bsr     vmf_ss
                 sta     vm_h
@@ -204,6 +217,11 @@ k_VMFree        pshs    u
                 pshs    x
                 lda     vm_h
                 lbsr    bk_drop         ; its backing forgotten
+                ldb     vm_h            ; small pages' slots are not 8K
+                leax    pv_sm,pcr
+                lda     b,x
+                sta     pv_af,pcr
+                clr     b,x
                 puls    x
                 lda     ,x
                 sta     vm_vp
@@ -229,7 +247,11 @@ vmf_s           bita    #VP_SWAP        ; its slot free again
                 anda    #VP_HI
                 ldb     1,x
                 tfr     d,y
+                tst     pv_af,pcr
+                bne     vmf_sm
                 lbsr    vm_sfree
+                bra     vmf_c
+vmf_sm          lbsr    vm_sfree_s
 vmf_c           ldb     vm_vp
                 ldx     #VM_PT
                 abx
@@ -257,7 +279,7 @@ vm_frel         lda     #FR_ENT
                 lda     FR_PG,u
                 clrb
                 tfr     d,x
-                ldb     #VM_FPG
+                ldb     FR_SZ,u
                 jsr     mm_rel
                 clr     FR_PG,u
                 lda     #$FF
@@ -282,6 +304,7 @@ vmu_x           puls    u,pc
 
 ;----------------------------------------------------------------------
 k_VMMap         pshs    u
+                sta     pv_mh,pcr
                 lbsr    vm_pte
                 lbcs    vmm_x
 vmm_g           stx     vm_pp
@@ -291,8 +314,14 @@ vmm_g           stx     vm_pp
                 beq     vmm_get
                 ldb     1,x             ; in a frame: there it is
                 lbsr    vm_fent
-                bra     vmm_on
-vmm_get         lbsr    vm_frame        ; a frame for it (U its entry)
+                lbra    vmm_on
+vmm_get         ldb     pv_mh,pcr       ; its handle's size of page
+                leax    pv_sm,pcr
+                lda     #VM_FPG
+                tst     b,x
+                beq     vmm_fs
+                lda     #VM_SPG
+vmm_fs          lbsr    vm_frame        ; a frame for it (U its entry)
                 lbcs    vmm_x
                 ldx     vm_pp
                 lda     ,x
@@ -306,7 +335,7 @@ vmm_get         lbsr    vm_frame        ; a frame for it (U its entry)
                 tfr     d,x
                 clr     vm_wr
                 pshs    u,y
-                lbsr    vm_slot_io
+                lbsr    vm_pio
                 puls    u,y
                 bcs     vmm_fail
                 cmpy    #BK_SLOT        ; backed: unchanged until the
@@ -316,7 +345,7 @@ vmm_get         lbsr    vm_frame        ; a frame for it (U its entry)
                 anda    #~(VP_SWAP|VP_HI|VP_CHG)
                 sta     ,x
                 bra     vmm_in
-vmm_sl          lbsr    vm_sfree        ; its slot let go: the entry's second
+vmm_sl          lbsr    vm_sfreef       ; its slot let go: the entry's second
                 ldx     vm_pp           ;   byte will hold the frame, not the
                 lda     ,x              ;   slot (2026-11-03: a page dropped
                 anda    #~(VP_SWAP|VP_HI) ;   unchanged was read back from
@@ -326,7 +355,9 @@ vmm_sl          lbsr    vm_sfree        ; its slot let go: the entry's second
 vmm_z           lda     FR_PG,u         ; never written: zeroed
                 clrb
                 tfr     d,x
-                leay    $2000,x
+                lda     FR_SZ,u
+                clrb
+                leay    d,x
                 ldd     #0
 vmm_zl          std     ,x++
                 pshs    y
@@ -373,13 +404,20 @@ vm_fent         stb     vm_fr
 ; must), else the frame whose page was mapped longest ago, its page moved
 ; out (written to a slot when changed or never saved).
 ;----------------------------------------------------------------------
-vm_frame        clrb                    ; a frame holding nothing
+vm_frame        sta     pv_fs,pcr       ; A = its size (2026-12-26)
+vm_frame2       clrb                    ; a frame holding nothing
 vf_e            bsr     vm_fent
                 tst     FR_PG,u
                 beq     vf_n
                 lda     FR_VP,u
                 cmpa    #$FF
+                bne     vf_n
+                lda     FR_SZ,u         ; of its size? else it goes back
+                cmpa    pv_fs,pcr       ;   to the pool
                 beq     vf_ok
+                pshs    b
+                lbsr    vm_frel
+                puls    b
 vf_n            incb
                 cmpb    #VM_FRAMES
                 blo     vf_e
@@ -391,7 +429,7 @@ vf_p            bsr     vm_fent
                 cmpb    #VM_FRAMES
                 blo     vf_p
                 bra     vf_old
-vf_new          ldb     #VM_FPG
+vf_new          ldb     pv_fs,pcr
                 jsr     mm_alloc
                 bcc     vf_got
                 lda     dt_h            ; the resident deskTop's room (not
@@ -399,7 +437,7 @@ vf_new          ldb     #VM_FPG
                 beq     vf_old
                 jsr     dt_evict
                 bcs     vf_old
-                ldb     #VM_FPG
+                ldb     pv_fs,pcr
                 jsr     mm_alloc
                 bcs     vf_old
 vf_got          tfr     x,d
@@ -408,6 +446,8 @@ vf_got          tfr     x,d
                 bsr     vm_fent
                 puls    a
                 sta     FR_PG,u
+                lda     pv_fs,pcr
+                sta     FR_SZ,u
                 lda     #$FF
                 sta     FR_VP,u
 vf_ok           andcc   #~CC_C
@@ -416,7 +456,7 @@ vf_old          lda     #$FF            ; the oldest frame not mapped
                 sta     vm_best
                 clr     vm_bage
                 clrb
-vf_o            bsr     vm_fent
+vf_o            lbsr    vm_fent
                 tst     FR_PG,u
                 beq     vf_on
                 ldb     FR_VP,u
@@ -474,7 +514,7 @@ vf_w            ldb     vm_ovp          ; backed: its place is fixed
                 ora     #VP_USED|VP_SWAP
                 std     ,x
                 bra     vf_free
-vf_sw           lbsr    vm_salloc       ; a slot for it
+vf_sw           lbsr    vm_sallocf      ; a slot for it
                 bcs     vf_full
 vf_wr           sty     vm_slot
                 lda     FR_PG,u
@@ -483,7 +523,7 @@ vf_wr           sty     vm_slot
                 lda     #1
                 sta     vm_wr
                 pshs    u
-                lbsr    vm_slot_io
+                lbsr    vm_pio
                 puls    u
                 bcs     vf_err
                 ldx     vm_op           ; its copy is in the slot
@@ -497,7 +537,16 @@ vf_drop         anda    #~(VP_RAM|VP_MAP|VP_CHG)
                 sta     ,x
 vf_free         lda     #$FF
                 sta     FR_VP,u
-                andcc   #~CC_C
+                lda     FR_SZ,u         ; (2026-12-26) of another size than
+                cmpa    pv_fs,pcr       ;   wanted: it goes to the pool and
+                beq     vf_fok          ;   the search starts again
+                tfr     u,d
+                subd    #VM_FR
+                lsrb
+                lsrb
+                lbsr    vm_frel
+                lbra    vm_frame2
+vf_fok          andcc   #~CC_C
                 rts
 vf_full         ldx     #INSUFF_SPACE
                 bra     vf_err
@@ -556,6 +605,125 @@ vsb_l           tstb
                 decb
                 bra     vsb_l
 vsb_x           rts
+
+;----------------------------------------------------------------------
+; Small pages' slots (2026-12-26): a small page (2K) takes a quarter of a
+; swap slot. Its slot number is 4 x the swap slot ("carrier") + which
+; quarter (0-3); the carrier is taken in VM_SB as any slot, and pv_su holds
+; the quarters in use, a bit each, for the first 128 carriers (1MB of swap).
+; vm_salloc_s -> Y = a free small slot, taken; carry set if none
+; vm_sfree_s: Y = a small slot, free again (the carrier too, when empty)
+; vm_sallocf, vm_sfreef: as vm_salloc, vm_sfree, by the frame's (U) size
+; vm_pio: vm_slot_io for the frame's (U) page, Y = its slot
+;----------------------------------------------------------------------
+vm_sallocf      lda     FR_SZ,u
+                cmpa    #VM_FPG
+                lbeq    vm_salloc
+vm_salloc_s     pshs    u
+                leau    pv_su,pcr
+                clrb
+vss_l           lda     b,u
+                beq     vss_n           ; (empty: a carrier of its own later)
+                cmpa    #$0F
+                bne     vss_c           ; a quarter free in it
+vss_n           incb
+                cmpb    #128
+                blo     vss_l
+                lbsr    vm_salloc       ; a new carrier
+                bcs     vss_x
+                cmpy    #128
+                blo     vss_new
+                lbsr    vm_sfree        ; (past the table: not that one)
+                orcc    #CC_C
+                bra     vss_x
+vss_new         tfr     y,d             ; B = the carrier
+                leau    pv_su,pcr
+                clra
+vss_c           pshs    b               ; the carrier, A its quarters used
+                ldy     #0
+                ldb     #1
+vss_k           pshs    b
+                bita    ,s+
+                beq     vss_f
+                lslb
+                leay    1,y
+                bra     vss_k
+vss_f           pshs    b
+                ora     ,s+
+                ldb     ,s
+                sta     b,u
+                clra
+                lslb
+                rola
+                lslb
+                rola
+                pshs    y
+                addd    ,s++
+                tfr     d,y
+                leas    1,s
+                andcc   #~CC_C
+vss_x           puls    u,pc
+
+vm_sfreef       lda     FR_SZ,u
+                cmpa    #VM_FPG
+                lbeq    vm_sfree
+vm_sfree_s      cmpy    #BK_SLOT
+                bhs     vsfs_x
+                pshs    d,u
+                tfr     y,d
+                lsra
+                rorb
+                lsra
+                rorb
+                pshs    b               ; the carrier
+                lda     #1              ; the quarter's bit
+                tfr     y,d
+                andb    #3
+vsfs_k          tstb
+                beq     vsfs_b
+                lsla
+                decb
+                bra     vsfs_k
+vsfs_b          coma
+                ldb     ,s
+                leau    pv_su,pcr
+                anda    b,u
+                sta     b,u
+                bne     vsfs_d
+                clra                    ; empty: the carrier free again
+                tfr     d,y
+                lbsr    vm_sfree
+vsfs_d          leas    1,s
+                puls    d,u
+vsfs_x          rts
+
+; U = the frame's entry
+vm_pio          lda     FR_SZ,u
+                cmpa    #VM_FPG
+                lbeq    vm_slot_io
+                sta     pv_sz,pcr       ; a small page: 8 sectors
+                cmpy    #BK_SLOT
+                bhs     vpi_b
+                tfr     y,d             ; at its quarter of the carrier
+                andb    #3
+                lslb
+                lslb
+                lslb
+                stb     pv_pc,pcr
+                tfr     y,d
+                lsra
+                rorb
+                lsra
+                rorb
+                tfr     d,y
+                bra     vpi_g
+vpi_b           clr     pv_pc,pcr
+vpi_g           lda     #VM_SPG
+                sta     pv_np,pcr
+                lbsr    vm_sio
+                pshs    cc,x
+                clr     pv_sz,pcr
+                puls    cc,x,pc
 
 ;----------------------------------------------------------------------
 ; Backed pages (2026-12-23). VMBack (2026-12-26: a call of its own, for the
@@ -628,8 +796,14 @@ bkb_r           pshs    b
                 puls    b
                 decb
                 bne     bkb_r
-                lda     vm_n            ; long enough? 32 a page
+                ldb     vm_h            ; long enough? 32 a page, 8 if small
+                leax    pv_sm,pcr
+                lda     b,x
                 ldb     #32
+                tsta
+                beq     bkb_sz
+                ldb     #8
+bkb_sz          lda     vm_n
                 mul
                 cmpd    vm_tmp
                 puls    x
@@ -688,7 +862,7 @@ vfl_l           ldb     vm_vp
                 tfr     d,x
                 lda     #1
                 sta     vm_wr
-                lbsr    vm_slot_io
+                lbsr    vm_pio
                 bcs     vfl_x
                 ldx     vm_op
                 lda     ,x
@@ -769,8 +943,10 @@ bk_io           pshs    y,u
                 lbsr    bk_find
                 bcs     bki_no
                 stu     bk_e,pcr
+                ldb     pv_sz,pcr       ; a page's sectors: 32, 8 if small
+                bne     bki_p
                 ldb     #32
-                mul
+bki_p           mul
                 addb    pv_pc,pcr
                 adca    #0
                 std     vm_lsn
@@ -830,7 +1006,25 @@ vm_sio          stx     vm_mem          ; (pv_pc, pv_np: the pieces)
                 lda     pv_np,pcr       ; a block: whole, or one piece
                 cmpa    #32
                 lbeq    vm_mooh_io
+                cmpa    #VM_SPG
+                beq     vm_ms
                 lbra    vm_piece_mx
+vm_ms           pshs    y               ; a small page: 8 pieces from
+                lda     #VM_SPG         ;   pv_pc, one by one
+                pshs    a
+vms_l           ldy     1,s
+                lbsr    vm_piece_mx
+                bcs     vms_x
+                ldd     vm_mem
+                inca
+                std     vm_mem
+                inc     pv_pc,pcr
+                dec     ,s
+                bne     vms_l
+                ldx     #0
+                andcc   #~CC_C
+vms_x           leas    3,s
+                rts
 vsi_ms          tfr     y,d             ; past them: the swap files' slots
                 subb    moohN
                 sbca    #0
@@ -1197,7 +1391,13 @@ vmr_n           puls    b
                 incb
                 cmpb    #VM_FRAMES
                 blo     vmr_l
-vm_clr          ldx     #VM_PT          ; everything empty
+vm_clr          leax    pv_sm,pcr       ; (2026-12-26) no small handles
+                ldb     #16+128         ;   or quarters, 8K slots
+vmi_s           clr     ,x+
+                decb
+                bne     vmi_s
+                clr     pv_sz,pcr
+                ldx     #VM_PT          ; everything empty
 vmi_c           clr     ,x+
                 cmpx    #VM_END
                 blo     vmi_c
@@ -2527,6 +2727,12 @@ vmo_ok          tfr     b,a             ; Y = the window
                 rts
 
 
+; (2026-12-26) small pages' state: in the module itself, as the data area
+; after it is not cleared when the module loads
+pv_sm           zmb     16              ; each handle: 2K pages (1)
+pv_su           zmb     128             ; each carrier: quarters in use
+pv_sz           fcb     0               ; a page's sectors if 8 (0: 32)
+
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *
 ; (0.561) its data memory: the streams' piece buffers and their state
@@ -2540,7 +2746,10 @@ pv_hi           equ     mod_end+517
 pv_own          equ     mod_end+518     ;   the window's own block,
 pv_n            equ     mod_end+519     ;   8-byte steps left
 pv_fix          equ     mod_end+520     ; (0.567) the swap drive is not a floppy
-PV_END          equ     mod_end+521
+pv_fs           equ     mod_end+521     ; (2026-12-26) the frame wanted: VM_FPG, VM_SPG
+pv_mh           equ     mod_end+522     ; VMMap's handle
+pv_af           equ     mod_end+523     ; VMAlloc's: small; VMFree's
+PV_END          equ     mod_end+524
 sw_ld           equ     PV_END+256      ; (0.697) SWLoad's sector
 sw_tmp          equ     PV_END          ; (0.689) the sliding text's 256
-PV_DATA         equ     521+512         ; (0.689: + sw_tmp; 0.697: + sw_ld)
+PV_DATA         equ     524+512         ; (0.689: + sw_tmp; 0.697: + sw_ld)

@@ -12,9 +12,10 @@
 ; whose page may be let go when there is no frame for this one.
 ;
 ; A position is B:X (B = bits 16-23, X = bits 0-15); a handle holds up to
-; 64 pages of 8K, so positions $000000-$07FFFF.
+; 64 pages of 2K (2026-12-26: small pages, VMAlloc's bit 7; a stock 64K has
+; no room for 8K ones beside a swap file), so positions $000000-$01FFFF.
 ;
-; lm_alloc: D = K bytes (1-512) -> A = a handle
+; lm_alloc: D = K bytes (1-128) -> A = a handle
 ; lm_open:  U = a cursor, A = the handle, X = another cursor or 0
 ; lm_ptr:   U = cursor, B:X = position, A = 0 to read / 1 to write
 ;           -> X = the address, D = the bytes from there to the page's end
@@ -52,7 +53,7 @@ LM_HIT          macro
                 bne     \1
                 tfr     x,d
                 suba    LC_PM,u
-                cmpa    #$20
+                cmpa    #$08
                 blo     *+6             ; (over the next two, 2 bytes each)
                 ldb     LC_PH,u
                 bra     \1
@@ -61,16 +62,13 @@ LM_HIT          macro
                 lda     ,x
                 endm
 
-lm_alloc        cmpd    #512
+lm_alloc        cmpd    #128
                 bhi     lma_bad
-                addd    #7              ; pages = (K + 7) / 8
-                lsra
-                rorb
-                lsra
-                rorb
+                addd    #1              ; pages = (K + 1) / 2
                 lsra
                 rorb
                 tfr     b,a
+                ora     #$80            ; of 2K
                 jmp     VMAlloc         ; (0 pages: it refuses)
 lma_bad         ldx     #INSUFF_SPACE
                 orcc    #CC_C
@@ -86,22 +84,22 @@ lm_open         sta     LC_H,u
                 rts
 
 ;----------------------------------------------------------------------
-lm_ptr          cmpb    #8              ; 64 pages: positions under $080000
+lm_ptr          cmpb    #2              ; 64 pages: positions under $020000
                 bhs     lm_past
                 pshs    d,x             ; mode 0, high 1, position 2
                 cmpb    LC_PH,u         ; the page mapped already?
                 bne     lmp_map
                 ldd     2,s
-                suba    LC_PM,u         ; D = the offset, if under $2000
-                cmpa    #$20
+                suba    LC_PM,u         ; D = the offset, if under $0800
+                cmpa    #$08
                 blo     lmp_here
-lmp_map         lda     2,s             ; the page: bits 13-18
-                lsra
-                lsra
+lmp_map         lda     2,s             ; the page: bits 11-16
                 lsra
                 lsra
                 lsra
                 ldb     1,s
+                lslb
+                lslb
                 lslb
                 lslb
                 lslb
@@ -110,7 +108,7 @@ lmp_map         lda     2,s             ; the page: bits 13-18
                 lbsr    lm_map
                 bcs     lmp_err
                 ldd     2,s
-                anda    #$1F
+                anda    #$07
 lmp_here        pshs    d               ; the offset
                 lda     2,s             ; (written: kept until it is let go)
                 ora     LC_W,u
@@ -118,7 +116,7 @@ lmp_here        pshs    d               ; the offset
                 ldd     ,s
                 addd    LC_BASE,u
                 tfr     d,x             ; X = the address
-                ldd     #$2000
+                ldd     #$0800
                 subd    ,s++            ; D = left in the page
                 leas    4,s
                 andcc   #~CC_C
@@ -171,9 +169,9 @@ lm_map1         lda     LC_H,u
                 lsra
                 lsra
                 lsra
+                lsra
+                lsra
                 sta     LC_PH,u
-                lslb
-                lslb
                 lslb
                 lslb
                 lslb
@@ -221,7 +219,7 @@ lm_ld           cmpb    LC_PH,u
                 pshs    b,x
                 tfr     x,d
                 suba    LC_PM,u
-                cmpa    #$20
+                cmpa    #$08
                 bhs     lml_far
                 addd    LC_BASE,u
                 tfr     d,x
@@ -245,7 +243,7 @@ lm_st           cmpb    LC_PH,u
                 pshs    d,x             ; A 0, B 1, X 2
                 tfr     x,d
                 suba    LC_PM,u
-                cmpa    #$20
+                cmpa    #$08
                 bhs     lms_far
                 addd    LC_BASE,u
                 tfr     d,x
@@ -274,7 +272,7 @@ lm_ldw          cmpb    LC_PH,u         ; (2026-12-23: the short way too, but
                 pshs    b,x             ;   where a word may straddle)
                 tfr     x,d
                 suba    LC_PM,u
-                cmpa    #$1F
+                cmpa    #$07
                 bhs     lmlw_far
                 addd    LC_BASE,u
                 tfr     d,x
@@ -320,7 +318,7 @@ lm_stw          cmpb    LC_PH,u         ; (2026-12-23: the short way, as
                 pshs    b,x
                 tfr     x,d
                 suba    LC_PM,u
-                cmpa    #$1F
+                cmpa    #$07
                 bhs     lmsw_far
                 addd    LC_BASE,u
                 tfr     d,x
