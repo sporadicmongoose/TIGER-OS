@@ -67,13 +67,65 @@ def tree(disk, lsn):
 BOOT_TRACKS = (34, 68)          # (0.694) LSN 612 (the SDC), 1224 (XRoar)
 
 
+class HyImage:
+    """(2026-12-26) the same volume as HyFS (docs/hyfs.md): the folders and
+    files mkrbf would get, through tools/hyfs.py; the swap file a contiguous
+    /.swap of kind 3 (hyfs.Volume.make_swap), so memory pages to it. The
+    files' bytes are copied as they are (their GEOS headers are in them), as
+    the RBF image has them, so TIGER reads them the same through the view."""
+    def __init__(self, sectors, name):
+        import hyfs
+        self.hyfs = hyfs
+        self.img = bytearray()
+        self.when = hyfs.fmt_time((2026, 1, 1, 0, 0, 0))
+        self.v = hyfs.format_volume(self.img, sectors, name.encode(), 0, when=self.when)
+
+    def _file(self, fa, nm, data):
+        """a file in the folder at fa by its name alone (names may hold "/":
+        I/O Library), as hyfs.Volume.put makes one"""
+        v = self.v
+        da = v.new_desc(self.hyfs.K_FILE, fa, self.when, 0, perms=0o640)
+        v.write_record(da, 0, data, b"\0\0\0\0", sync=False)
+        size = len(data)
+        v._add(fa, nm.encode("latin-1"), da, self.hyfs.K_FILE, 0, size)
+
+    def _put(self, path, items):
+        self.v.makedirs(path, self.when)
+        fa = self.v.walk(path)
+        for nm, it in items:
+            if isinstance(it, list):
+                self._put(path.rstrip("/") + "/" + nm, it)
+            else:
+                self._file(fa, nm, bytes(it))
+
+    def add_dir(self, name, items):
+        self._put("/" + name, items)
+
+    def add_file(self, name, data):
+        if name == mkdsk.SWAP_NAME:     # the swap: 8K slots after a header
+            self.v.make_swap(max(1, (len(data) - 256) // 8192), self.when)
+        else:
+            self._file(self.v.root, name, bytes(data))
+
+    def finish(self):
+        p = self.v.check()
+        if p:
+            sys.exit("mkhdd --hyfs: " + "; ".join(p))
+        return bytes(self.img)
+
+
 def build(mb=15, swap_k=1024, name="HARD DISK", system=None, drives=None,
-          boot=None, kernal=None, bootdrv=None, mouse=False, apps=None):
+          boot=None, kernal=None, bootdrv=None, mouse=False, apps=None, hy=False):
     total = min(mb * 4096, 65536)                       # 256-byte sectors
     tracks = total // SPT                               # (RBF's tracks: the
-    img = mkrbf.RBFImage(tracks, SPT, name, 0x4844,     #   Kernal reads LSNs)
-                         when=datetime.datetime(2026, 1, 1), dir_sectors=8,
-                         reserve_tracks=BOOT_TRACKS if boot else ())
+    if hy:                              # (2026-12-26) HyFS: launched from a
+        if boot:                        #   floppy for now (no boot track yet)
+            sys.exit("mkhdd: --hyfs does not take --boot yet")
+        img = HyImage(min(tracks * SPT, 65535), name)
+    else:
+        img = mkrbf.RBFImage(tracks, SPT, name, 0x4844,     #   Kernal reads LSNs)
+                             when=datetime.datetime(2026, 1, 1), dir_sectors=8,
+                             reserve_tracks=BOOT_TRACKS if boot else ())
     if boot:                            # (0.694) a boot disk on the CoCo SDC
         track, _ = mkdsk.boot_track(bytearray(boot), kernal, load=0x9500, entry=0x9800,
                                     drv=bootdrv)   # (as mkdsk.py; 0.718: the driver apart)
@@ -155,6 +207,8 @@ def main():
     ap.add_argument("--bootdrv", help="(0.718) NAME=FILE: the boot driver (System/Drivers)")
     ap.add_argument("--mouse", action="store_true", help="(2026-12-15) the copied TIGER "
                     "Prefs' port \"Right mouse\" (the TTGO VGA32 board)")
+    ap.add_argument("--hyfs", action="store_true", help="(2026-12-26) the volume as HyFS "
+                    "(docs/hyfs.md), its swap file /.swap; launched from a floppy")
     ap.add_argument("out")
     a = ap.parse_args()
     drv = [int(v, 0) for v in a.drives.split(",")] if a.drives else None
@@ -164,7 +218,7 @@ def main():
                     open(a.boot, "rb").read() if a.boot else None,
                     open(a.kernal, "rb").read() if a.kernal else None,
                     (a.bootdrv.split("=", 1)[0], open(a.bootdrv.split("=", 1)[1], "rb").read())
-                    if a.bootdrv else None, a.mouse, a.apps)
+                    if a.bootdrv else None, a.mouse, a.apps, a.hyfs)
     open(a.out, "wb").write(data)
     print("%s: %d sectors (%dK), swap %dK" % (a.out, n, n // 4, a.swap))
 

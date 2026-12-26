@@ -42,6 +42,8 @@ KINDS           equ     8               ; (4: no file, its slot unused; 7: 0.738
                                         ;   8: 0.746, PSG RAM)
 SWW_PG          equ     6               ; (0.674) Swap Windows' pages
 DR_PSG          equ     3               ; (0.746) PSG RAM's pages
+DR_HYFS         equ     20              ; (2026-12-26) the HyFS module: 10 pages,
+                                        ;   twice while ld_res loads and copies it
 DR_TOP          equ     3               ; pages kept at the pool's top for a
                                         ;   driver (DriveWire 3, Becker 2, IDE 3)
 
@@ -110,6 +112,11 @@ drm_k4          addb    #DRK_DW
                 cmpb    #DRK_PSG        ; (0.666: to the MOOH's SD card;
                 bls     drm_k           ;   0.738: the virtual hard disk;
                                         ;   0.746: the CoCoPSG's RAM disk)
+                lda     dr_t,pcr        ; (2026-12-26) a drive of another kind
+                beq     drm_kh          ;   than a floppy: the HyFS module's
+                adda    #DR_HYFS        ;   pages too, as it is loaded now
+                sta     dr_t,pcr        ;   before the system drive is looked
+drm_kh                                  ;   for (dr_hyfs)
                 lda     dr_t,pcr        ; (0.674) and Swap Windows' pages, if
                 ldb     mmuKind         ;   it may be wanted (dr_swin: not on
                 bne     drm_kd          ;   a MOOH or CoCo 3, 0.680)
@@ -133,6 +140,10 @@ drm_nf
                 lbsr    dr_order        ; the letters, as DOS has them
                 lbsr    dr_assign       ; the drivers
                 lbsr    dr_hdm          ; (0.695) the booted image now C
+                lbsr    dr_hyfs         ; (2026-12-26: before the system drive
+                                        ;   and its swap file are looked for, so
+                                        ;   a HyFS hard drive can hold the
+                                        ;   system: HyFS as the default)
                 lda     swOnly          ; a hard drive: the system on it?
                 bmi     drm_x
                 lbsr    dr_open
@@ -191,8 +202,7 @@ drm_z           lbsr    dr_sxr          ; (0.693) Swap Windows' unused: back
                 ldx     dr_fx,pcr
                 jsr     mm_rel
 drm_zz          lbsr    dr_low          ; (0.691) a MOOH: a driver out of the pool
-                lbsr    dr_hyfs         ; (2026-12-20) a HyFS volume: its reader
-                lbsr    dr_hysw         ; (2026-12-23) and then its swap file
+                lbsr    dr_hysw         ; (2026-12-23) the swap drive again
                 lda     #$FF            ; (0.554) the search path found again
                 sta     sp_drv          ;   (File Tools, with the pool free and
                 lbra    dr_wd           ;   from the system drive now); (0.707)

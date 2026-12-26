@@ -25,6 +25,11 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.15 (26 December)
+
+#### Added
+- **TIGER starts from a HyFS hard drive.** The HyFS reader is now loaded before TIGER looks for the system drive, so a hard drive in HyFS can hold System, Applications and USER and become the system drive, its swap file used for memory. `tools/mkhdd.py --hyfs` makes such an image (launched from a floppy for now). Work in progress: the deskTop does not yet finish starting from it.
+
 ### 0.8.14 (26 December)
 
 #### Added
