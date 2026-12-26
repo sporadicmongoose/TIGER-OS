@@ -25,6 +25,12 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.12 (23 December) [Kernal 0.2.33]
+
+#### Fixed
+- **Programs draw properly on a MOOH.** With enough RAM, the Display Manager now has a memory block of its own, so a big program such as Chess no longer leaves it without room: the board, the pieces and round menus are back.
+- **Chess's check for the Display Manager** no longer needs the video driver.
+
 ### 0.8.11 (23 December)
 
 #### Added
