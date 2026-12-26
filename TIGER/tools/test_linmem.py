@@ -19,7 +19,7 @@ sys.path.insert(0, HERE)
 from sim6809 import CPU                                      # noqa: E402
 
 ORG, DONE = 0x1000, 0xDEAD
-VMA, VMM, VMU = 0x9A3D, 0x9A43, 0x9A46
+VMA, VMM, VMU = 0x9AF7, 0x9AFA, 0x9AFD   # VMAllocW, VMMapW, VMUnmapW
 NAMES = ["lm_alloc", "lm_open", "lm_ptr", "lm_ld", "lm_st", "lm_ldw",
          "lm_stw", "lm_read", "lm_write", "lm_drop", "t_hit"]
 CUR1, CUR2, BUF = 0x0200, 0x0210, 0x3000
@@ -31,7 +31,7 @@ FAIL, COUNT, CYC = [], {}, {}
 def build():
     src = [f"                org     ${ORG:X}"]
     src += [f"                lbra    {n}" for n in NAMES]
-    for n, v in (("VMAlloc", VMA), ("VMMap", VMM), ("VMUnmap", VMU),
+    for n, v in (("VMAllocW", VMA), ("VMMapW", VMM), ("VMUnmapW", VMU),
                  ("CC_C", 1), ("INSUFF_SPACE", 3), ("INV_RECORD", 8)):
         src.append(f"{n:15} equ     ${v:X}")
     src.append('                include "linmem.asm"')
@@ -68,15 +68,15 @@ class Machine:
 
     def vm(self, cpu):
         if cpu.pc == VMA:
-            if not cpu.a & 0x80 or not 1 <= cpu.a & 0x7F <= 64:
-                cpu.x, cpu.cc = 3, cpu.cc | 1       # the small-page bit is set
+            if not 1 <= cpu.x <= 8191:                # X = pages of 2K
+                cpu.x, cpu.cc = 3, cpu.cc | 1
             else:
                 h = 1 + len({k[0] for k in self.store})
-                for p in range(cpu.a & 0x7F):
+                for p in range(cpu.x):
                     self.store[(h, p)] = bytes(PS)
-                cpu.a, cpu.cc = h, cpu.cc & ~1
+                cpu.a, cpu.x, cpu.cc = h, 0, cpu.cc & ~1
             return
-        key = (cpu.a, cpu.b)
+        key = (cpu.a, cpu.x)                        # handle, page word
         if cpu.pc == VMM:
             if key not in self.store:
                 cpu.x, cpu.cc = 8, cpu.cc | 1
@@ -97,14 +97,16 @@ class Machine:
                 raise SystemExit(f"unmap of a page not mapped: {key}")
             f = self.held.index(key)
             a = self.frames[f]
-            if cpu.x:
+            if cpu.y:
                 self.store[key] = bytes(self.m[a:a + PS])
             self.held[f] = None
             self.m[a:a + PS] = self.rng.randbytes(PS)
             cpu.x = 0x1234
         cpu.a, cpu.b = self.rng.randrange(256), self.rng.randrange(256)
 
-    def run(self, name, a=0, b=0, x=0, y=0, u=CUR1, count=None):
+    def run(self, name, a=0, b=0, x=0, y=0, u=CUR1, count=None, d=None):
+        if d is not None:
+            a, b = d >> 8, d & 0xFF
         cpu = CPU(self)
         cpu.dp, cpu.a, cpu.b, cpu.x, cpu.y, cpu.u, cpu.cc = 0, a, b, x, y, u, 0
         s = 0x0F00
@@ -137,25 +139,25 @@ def check(label, ok, info=""):
         FAIL.append(f"{label}: {info}")
 
 
-def pos(rng, room):
+def pos(rng, room, pages=PAGES):
     """a position, often beside a page's edge; room bytes must fit"""
     if rng.random() < 0.4:
-        p = rng.randrange(1, PAGES) * PS + rng.randrange(-3, 3)
+        p = rng.randrange(1, pages) * PS + rng.randrange(-3, 3)
     else:
-        p = rng.randrange(PAGES * PS)
-    return min(p, PAGES * PS - room)
+        p = rng.randrange(pages * PS)
+    return min(p, pages * PS - room)
 
 
-def session(img, frames, seed, steps):
+def session(img, frames, seed, steps, pages=PAGES):
     rng = random.Random(seed)
     m = Machine(img, frames, rng)
-    c = m.run("lm_alloc", a=0, b=PAGES * 2)
-    check("alloc: pages from K", not c.cc & 1 and len(m.store) == PAGES,
+    c = m.run("lm_alloc", d=pages * 2)
+    check("alloc: pages from K", not c.cc & 1 and len(m.store) == pages,
           f"{len(m.store)} pages")
     h = c.a
     m.run("lm_open", a=h, x=CUR2, u=CUR1)
     m.run("lm_open", a=h, x=CUR1, u=CUR2)
-    model = bytearray(PAGES * PS)
+    model = bytearray(pages * PS)
     for step in range(steps):
         u = rng.choice((CUR1, CUR2))
         op = rng.choice(("hit", "ld", "st", "ldw", "stw", "ptr", "read", "write",
@@ -163,7 +165,7 @@ def session(img, frames, seed, steps):
         n = {"ldw": 2, "stw": 2}.get(op, 1)
         if op in ("read", "write"):
             n = rng.choice((0, 1, 2, 17, 300, 1500))
-        p = pos(rng, max(n, 1))
+        p = pos(rng, max(n, 1), pages)
         hi, lo = p >> 16, p & 0xFFFF
         tag = f"frames {frames} seed {seed} step {step} {op} {p:05X}"
         if op == "hit":
@@ -213,7 +215,7 @@ def session(img, frames, seed, steps):
             return m
     for u in (CUR1, CUR2):
         m.run("lm_drop", u=u)
-    whole = b"".join(m.store[(h, p)] for p in range(PAGES))
+    whole = b"".join(m.store[(h, p)] for p in range(pages))
     check("every write reached its page", whole == bytes(model),
           f"frames {frames} seed {seed}")
     check("no page left mapped", all(k is None for k in m.held), str(m.held))
@@ -225,9 +227,13 @@ def main():
     for frames in (1, 2):
         for seed in range(6):
             session(img, frames, seed, 250)
+    for frames in (1, 2):                    # 160K: the high byte 0, 1, 2
+        for seed in range(4):
+            session(img, frames, seed, 300, 80)
+    session(img, 2, 7, 300, 2400)            # 4.7M: pages past 255
     # errors
     m = Machine(img, 1, random.Random(9))
-    h = m.run("lm_alloc", a=0, b=4).a
+    h = m.run("lm_alloc", d=4).a
     m.run("lm_open", a=h, x=0)
     for name in ("lm_ld", "lm_st", "lm_ldw", "lm_stw"):
         c = m.run(name, b=2, x=0)
@@ -236,8 +242,10 @@ def main():
         check("past the handle: refused", c.cc & 1 and c.x == 8, name)
     c = m.run("lm_read", b=0, x=0x0FFE, y=BUF, count=8)
     check("a copy off the end stops", c.cc & 1 and c.x == 8)
-    c = m.run("lm_alloc", a=0, b=129)
-    check("more than 128K: refused", c.cc & 1 and c.x == 3)
+    c = m.run("lm_alloc", d=16382)
+    check("16382K: allowed", not c.cc & 1)
+    c = m.run("lm_alloc", d=16383)
+    check("more than 16382K: refused", c.cc & 1 and c.x == 3)
     # a hit's cost
     m.run("lm_ld", b=0, x=5)
     for name, kw in (("lm_ptr", {}), ("lm_ld", {}), ("lm_st", {"a": 1}), ("t_hit", {}),

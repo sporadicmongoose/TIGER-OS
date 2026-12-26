@@ -217,6 +217,7 @@ $(BUILD)/atest.aprog: $(BUILD)/atest.mod apps/atest_img.asm tools/mkaprog.py
 	$(LWASM) $(APPFLAGS) --format=raw -o $(BUILD)/atest_img.raw apps/atest_img.asm
 	$(PYTHON) tools/mkaprog.py $(BUILD)/atest.mod $(BUILD)/atest_img.raw $@
 $(BUILD)/lmtest.mod: apps/linmem.asm
+$(BUILD)/lmbig.mod: apps/linmem.asm
 # (2026-12-23) backed pages in the emulator (tools/check_backed.py); not in
 # make tests
 $(BUILD)/bksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
@@ -640,8 +641,8 @@ $(BUILD)/desktop.mod: apps/desktop/*.asm apps/desktop/*.inc $(BUILD)/geosvars.in
 	@$(PYTHON) -c "import sys; d=open('$@','rb').read(); p=((d[2]<<8|d[3])+(d[11]<<8|d[12])+255)//256; print('deskTop: %d of 53 pages' % p); sys.exit(p > 53)"
 
 # the Kernal's own labels for the manager modules outside it
-KSYMS := g_dirty f_cur_fd dk_live dv_part dv_alsn dk_wr mm_newtop mm_start xc_start sp_drv dv_tab md_load md_free vm_desc mdl_d cf_load k_InpApply mm_alloc mm_rel mm_free_pages dt_evict dt_h app_h k_VMInfo k_SetDevice rbf_mount rbf_read_lsn rbf_write_lsn mooh_xfer vr_ent vr_map vr_rel vr_len f_vlir_open svp_1 svp_2 sv_pool sv_nbk \
-	sw_tab curDrive ld_res rb_desc RBF_DD_DSK SW_ENT SW_DRV SW_DSK SW_LSN SW_SLOTS
+KSYMS := g_dirty f_cur_fd dk_live dv_part dv_alsn dk_wr mm_newtop mm_start xc_start sp_drv dv_tab md_load md_free vm_desc mdl_d cf_load k_InpApply mm_alloc mm_rel mm_free_pages dt_evict td_evict ft_desc ft_busy dt_h app_h k_VMInfo k_SetDevice rbf_mount rbf_read_lsn rbf_write_lsn mooh_xfer vr_ent vr_map vr_rel vr_len f_vlir_open svp_1 svp_2 sv_pool sv_nbk \
+	sw_tab curDrive ld_res rb_desc RBF_DD_DSK SW_ENT SW_DRV SW_DSK SW_LSN SW_SLOTS SW_FD RBF_FD_SEG
 # and the Toolkit's (it has the GEOS variables too, so not curDrive)
 TKSYMS := t_fblk g_dirty db_fi db_cmds t_rel mn_kbd mk_type mc_hit mn_invert mn_i menuOptionTab menuOptNumber rbf_mount sp_get GEO_MAGIC_0 GEO_MAGIC_1 GEO_MAGIC_2 vr_ent vr_map vr_ep vr_tl vr_rel vr_len vr_lsn vr_l0 vr_n vr_ob vr_nb vr_rn vr_rk vr_rs rbf_scratch rbf_mapb rbf_mapw rbf_msec rbf_total rbf_write_lsn f_vlir_fd f_lsn_to_geos GEO_HDR_OFF rbf_mount rbf_read_lsn rbf_dir rbf_root_fd rs_fs ff_dir RBF_FD_SEG RBF_DIR_FD RBF_DIR_ENT \
 	f_cur_fd f_is_geos rbf_scratch RBF_FD_SIZ ov_on db_on gs_x gs_y \
@@ -693,6 +694,12 @@ $(BUILD)/hymem.dsk: $(BUILD)/tiger360.dsk $(BUILD)/hymtest.mod
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 3,0x06,0x33,0 \
 		--notes 16 --fonts California,University $(DSK360) --app "HyFS Memory Test=$(BUILD)/hymtest.mod" --autostart "HyFS Memory Test" $@
+
+# (2026-12-26) Big Linear Test (3000K: a big handle) on a 64K machine with drive C
+$(BUILD)/hyfsbig.dsk: $(BUILD)/tiger360.dsk $(BUILD)/lmbig.mod
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 3,0x06,0x33,0 \
+		--notes 16 --fonts California,University $(DSK360) --app "Big Linear Test=$(BUILD)/lmbig.mod" --autostart "Big Linear Test" $@
 
 # (2026-12-20) HyFS Test's hard drive (apps/hytest.asm; not a release file)
 $(BUILD)/hyfstest.vhd: tools/mkhyfstest.py tools/hyfs.py tools/mkpart.py

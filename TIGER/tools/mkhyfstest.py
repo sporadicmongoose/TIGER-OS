@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
-"""mkhyfstest.py OUT.vhd [--temp] - a hard drive image with one HyFS partition (8MB,
+"""mkhyfstest.py OUT.vhd [--temp] [--sectors N] - a hard drive image with one HyFS partition (8MB,
 docs/hyfs.md) holding what "HyFS Test" (apps/hytest.asm) reads: a small
 file (S = 0: TIGER's format, so nothing kept in a descriptor), a folder of more files than one folder block
 holds, and a large file of several sectors. With IDEHD and a boot disk
@@ -14,9 +14,14 @@ import tempfile
 sys.path.insert(0, os.path.dirname(__file__))
 import hyfs  # noqa: E402
 
+SECT = 16384
+if "--sectors" in sys.argv:              # a bigger volume (big memory)
+    i = sys.argv.index("--sectors")
+    SECT = int(sys.argv[i + 1])
+    del sys.argv[i:i + 2]
 img = bytearray()
 when = hyfs.fmt_time((2026, 12, 20, 12, 0, 0))
-v = hyfs.format_volume(img, 16384, b"Work", 0, when=when, vid=0x5249)
+v = hyfs.format_volume(img, SECT, b"Work", 0, when=when, vid=0x5249)
 v.makedirs("/USER/Pete", when)
 v.put("/USER/Pete/Hello note", b"Hello from HyFS\r" * 3, when=when)
 v.put("/USER/Pete/Big text", b"Line of text on a HyFS volume.\r" * 200, when=when)
@@ -34,4 +39,4 @@ with tempfile.TemporaryDirectory() as d:
     vol = os.path.join(d, "vol.img")
     open(vol, "wb").write(img)
     subprocess.run([sys.executable, os.path.join(os.path.dirname(__file__), "mkpart.py"),
-                    sys.argv[1], "--part", "tiger:4096:Work:" + vol], check=True)
+                    sys.argv[1], "--part", "tiger:%d:Work:" % (SECT // 4) + vol], check=True)

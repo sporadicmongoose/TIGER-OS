@@ -212,6 +212,22 @@ class Volume:
                 ln, st = min(fits)
                 self._mark(st, n, True)
                 return [(st, n)]
+        if n > GROUP:                   # (2026-12-26) one run over several
+            bits = bytearray()          #   groups: a big swap file
+            for g in range(self.z_groups):
+                m = self.rd(self.z_map + g)
+                for i in range(GROUP):
+                    bits.append(1 if (m[i >> 3] & (0x80 >> (i & 7))) else 0)
+            del bits[self.z_clusters:]
+            run_s, run_n = 0, 0
+            for c, busy in enumerate(bits):
+                if busy:
+                    run_s, run_n = c + 1, 0
+                else:
+                    run_n += 1
+                    if run_n == n:
+                        self._mark(run_s, n, True)
+                        return [(run_s, n)]
         # no one run: the longest ones, as several extents
         out = []
         left = n

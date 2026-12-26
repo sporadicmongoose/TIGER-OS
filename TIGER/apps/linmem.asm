@@ -1,21 +1,21 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
 ; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ;----------------------------------------------------------------------
-; linmem.asm - linear memory, step 1 (2026-12-22): a byte of a VM handle
-; named by its 24-bit position, on the VM Manager's VMAlloc/VMMap. A program
-; includes this file; nothing in the Kernal changes, and it runs on every
-; machine (docs/linear-memory.md). Position-independent, no variables of its
+; linmem.asm - linear memory (2026-12-22): a byte of a VM handle named by
+; its 24-bit position, on the VM Manager's VMAllocW/VMMapW. A program
+; includes this file and it runs on every machine (docs/linear-memory.md). Position-independent, no variables of its
 ; own: the state is in cursors the program owns.
 ;
 ; A cursor (LC_SIZE bytes, the program's): the handle, the page it has
 ; mapped, where that page is, whether it was written, and a second cursor
 ; whose page may be let go when there is no frame for this one.
 ;
-; A position is B:X (B = bits 16-23, X = bits 0-15); a handle holds up to
-; 64 pages of 2K (2026-12-26: small pages, VMAlloc's bit 7; a stock 64K has
-; no room for 8K ones beside a swap file), so positions $000000-$01FFFF.
+; A position is B:X (B = bits 16-23, X = bits 0-15). Its page is 2K (a
+; stock 64K has no room for 8K ones beside a swap file): 8191 pages at most,
+; positions $000000-$3FEFFF (2026-12-26: a handle over 128K is a big
+; handle, in the part of a swap file past its pool).
 ;
-; lm_alloc: D = K bytes (1-128) -> A = a handle
+; lm_alloc: D = K bytes (1-16382) -> A = a handle
 ; lm_open:  U = a cursor, A = the handle, X = another cursor or 0
 ; lm_ptr:   U = cursor, B:X = position, A = 0 to read / 1 to write
 ;           -> X = the address, D = the bytes from there to the page's end
@@ -30,8 +30,8 @@
 ;           pshs the count (2 bytes), then lbsr; the caller drops it.
 ; lm_drop:  U: the cursor's page let go (before VMFree on its handle)
 ;
-; Carry set, X = the error: INV_RECORD (past the handle), VMMap's and
-; VMAlloc's. Y and U are kept. As with the VM calls, r0-r4 may change.
+; Carry set, X = the error: INV_RECORD (past the handle), VMMapW's and
+; VMAllocW's. Y and U are kept. As with the VM calls, r0-r4 may change.
 ; Do not map the same handle's pages with VMMap, the stream registers or
 ; the windows while a cursor holds one.
 ;----------------------------------------------------------------------
@@ -62,14 +62,13 @@ LM_HIT          macro
                 lda     ,x
                 endm
 
-lm_alloc        cmpd    #128
+lm_alloc        cmpd    #16382
                 bhi     lma_bad
                 addd    #1              ; pages = (K + 1) / 2
                 lsra
                 rorb
-                tfr     b,a
-                ora     #$80            ; of 2K
-                jmp     VMAlloc         ; (0 pages: it refuses)
+                tfr     d,x
+                jmp     VMAllocW        ; (0 pages: it refuses)
 lma_bad         ldx     #INSUFF_SPACE
                 orcc    #CC_C
                 rts
@@ -84,27 +83,22 @@ lm_open         sta     LC_H,u
                 rts
 
 ;----------------------------------------------------------------------
-lm_ptr          cmpb    #2              ; 64 pages: positions under $020000
-                bhs     lm_past
-                pshs    d,x             ; mode 0, high 1, position 2
+lm_ptr          pshs    d,x             ; mode 0, high 1, position 2
                 cmpb    LC_PH,u         ; the page mapped already?
                 bne     lmp_map
                 ldd     2,s
                 suba    LC_PM,u         ; D = the offset, if under $0800
                 cmpa    #$08
                 blo     lmp_here
-lmp_map         lda     2,s             ; the page: bits 11-16
+lmp_map         lda     2,s             ; the page: bits 11-23
                 lsra
                 lsra
                 lsra
-                ldb     1,s
-                lslb
-                lslb
-                lslb
-                lslb
-                lslb
-                pshs    b
-                ora     ,s+
+                pshs    a
+                ldb     2,s
+                lda     #32
+                mul
+                orb     ,s+
                 lbsr    lm_map
                 bcs     lmp_err
                 ldd     2,s
@@ -124,14 +118,10 @@ lmp_here        pshs    d               ; the offset
 lmp_err         leas    4,s             ; (X = the error)
                 orcc    #CC_C
                 rts
-lm_past         ldx     #INV_RECORD
-                orcc    #CC_C
-                rts
-
-; A = the page wanted, U = the cursor: its old page let go, the new one
+; D = the page wanted, U = the cursor: its old page let go, the new one
 ; mapped. No frame for it: the other cursor's page goes and it is tried
 ; again (a stock 64K Color Computer 2 has room for about one frame).
-lm_map          pshs    a,y,u
+lm_map          pshs    d,y,u
                 bsr     lm_drop
                 bsr     lm_map1
                 bcc     lmm_x
@@ -149,33 +139,38 @@ lm_map          pshs    a,y,u
                 bsr     lm_map1
                 bcc     lmm_x
 lmm_no          orcc    #CC_C
-                puls    a,y,u,pc
+                puls    d,y,u,pc
 lmm_full        ldx     #INSUFF_SPACE
                 orcc    #CC_C
-                puls    a,y,u,pc
-lmm_x           puls    a,y,u,pc
+                puls    d,y,u,pc
+lmm_x           puls    d,y,u,pc
 
-; map page 3,s (lm_map's A) for cursor U
+; map page 2,s (lm_map's D) for cursor U
 lm_map1         lda     LC_H,u
-                ldb     2,s
+                ldx     2,s
                 pshs    u
-                jsr     VMMap           ; Y = where
+                jsr     VMMapW          ; Y = where
                 puls    u
                 bcs     lm1_x
                 sty     LC_BASE,u
-                lda     2,s
-                sta     LC_PG,u
-                tfr     a,b
+                clr     LC_PG,u         ; (mapped; the page itself is PH, PM)
+                lda     3,s
+                lsla
+                lsla
+                lsla
+                sta     LC_PM,u
+                ldd     2,s
                 lsra
+                rorb
                 lsra
+                rorb
                 lsra
+                rorb
                 lsra
+                rorb
                 lsra
-                sta     LC_PH,u
-                lslb
-                lslb
-                lslb
-                stb     LC_PM,u
+                rorb
+                stb     LC_PH,u
                 clr     LC_W,u
                 andcc   #~CC_C
 lm1_x           rts
@@ -188,7 +183,11 @@ lm_drop         pshs    d,x,y,u
                 beq     lmd_x
                 ldx     LC_OTH,u
                 beq     lmd_un
-                cmpa    LC_PG,x
+                lda     LC_PG,x
+                cmpa    #$FF
+                beq     lmd_un
+                ldd     LC_PH,u         ; the same page: PH and PM
+                cmpd    LC_PH,x
                 bne     lmd_un
                 lda     LC_H,u
                 cmpa    LC_H,x
@@ -199,10 +198,19 @@ lm_drop         pshs    d,x,y,u
                 bra     lmd_no
 lmd_un          ldb     LC_W,u
                 clra
-                tfr     d,x             ; X = 0 unchanged, else changed
+                tfr     d,y             ; Y = 0 unchanged, else changed
+                ldb     LC_PM,u         ; the page: PH x 32 + PM / 8
+                lsrb
+                lsrb
+                lsrb
+                pshs    b
+                ldb     LC_PH,u
+                lda     #32
+                mul
+                orb     ,s+
+                tfr     d,x
                 lda     LC_H,u
-                ldb     LC_PG,u
-                jsr     VMUnmap
+                jsr     VMUnmapW
                 ldu     6,s
 lmd_no          lda     #$FF
                 sta     LC_PG,u

@@ -103,3 +103,9 @@ MACall
 # (2026-12-26) A = a VM handle: changed pages of a backed one written back
 # (apps/vmmgr.asm)
 VMFlush
+# (2026-12-26) 24-bit memory, for apps/linmem.asm: X = pages of 2K (up to 8191)
+# -> A = a VM handle; A = handle, X = page -> Y = the address; A = handle,
+# X = page, Y = 0 clean / 1 changed (apps/vmmgr.asm)
+VMAllocW
+VMMapW
+VMUnmapW

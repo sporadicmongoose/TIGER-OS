@@ -36,12 +36,12 @@ WL_B            equ     $C1             ;   routine: in block A, or B (fontx.asm
                                         ;   (0.688) $A0 + n: block C
 WL_H            equ     $E0             ; MD_H of one in the window: WL_H + block
 
-vm_desc         fcb     $FF,$A0+22      ; (0.688: a window library in a block
+vm_desc         fcb     $FF,$A0+25      ; (0.688: a window library in a block
                                         ;   of its own, C: on a MOOH or CoCo 3
                                         ;   no pool pages, so it is there beside
                                         ;   any program; the applications' note)
                 fdb     s_vmmod
-                zmb     2*22
+                zmb     2*25
 ; (0.706: vid_desc, fs_desc, mp_desc in the low part, kernal.asm: room)
 ; (0.704: their names in the low part, kernal.asm: room for UpperMap)
 
@@ -97,7 +97,7 @@ vmu_z           tsta
 ; stub is one BSR into md_stub, which works out the call from where it came
 ; back to: two bytes a call instead of six (pshs, ldb, bra); the caller's
 ; registers reach the routine untouched, as before. Keep the order: the
-; VM Manager's routines 0-21 (4 is vm_reset, not a call: a gap), then
+; VM Manager's routines 0-24 (4 is vm_reset, not a call: a gap), then
 ; Video's 0-5.
 md_stubs
 k_VMAlloc       bsr     md_stub         ; VM Manager 0
@@ -123,6 +123,9 @@ k_SWPack        bsr     md_stub         ;   (0.697) and its packing, loading
 k_SWLoad        bsr     md_stub
 k_VMBack        bsr     md_stub         ;   (2026-12-26) backed pages (no
 k_VMFlush       bsr     md_stub         ;   table entry: the system's), flush
+k_VMAllocW      bsr     md_stub         ; (2026-12-26) big handles: 24-bit memory
+k_VMMapW        bsr     md_stub
+k_VMUnmapW      bsr     md_stub
 k_VidSettings   bsr     md_stub         ; Video 0
 k_VidApply      bsr     md_stub
 k_VidModes      bsr     md_stub
@@ -142,9 +145,9 @@ md_stub         pshs    d               ; (the caller's A and B)
                 pshs    d,x,y,u
                 ldx     #vm_desc
                 ldb     mdl_ix
-                cmpb    #22*2
+                cmpb    #25*2
                 blo     md_go
-                subb    #22*2
+                subb    #25*2
                 ldx     #vid_desc
                 cmpb    #6*2
                 blo     md_go

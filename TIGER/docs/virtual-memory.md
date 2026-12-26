@@ -346,3 +346,30 @@ dropped. This is the paging side of memory backed by HyFS files.
 - **On a MOOH or Color Computer 3** a backed page is used through a RAM frame, not mapped as a block.
 - **Test:** `make build/coco2/bktest.dsk`, then `tools/check_backed.py` (and `--mooh`). Not yet tried: the stream and
   window registers or far calls on backed pages, a hard drive, or a Color Computer 3.
+
+## 15. Big handles (built 2026-12-26; the 24-bit space)
+
+A handle of up to 8191 pages of 2K (16382K), whose place is computed rather than looked up, so no page table has
+to hold it (a table of 8192 pages does not fit in the Kernal's RAM).
+
+- **VMAllocW (public, jump table):** X = pages (1-8191) -> A = the handle. Up to 64 pages it first tries an ordinary
+  small handle. Otherwise the handle's extent is found in the **big region** of a swap file: the sectors past its
+  pool (start = first sector + 32 x slots, end = where the file ends, from its descriptor). The extent is bitmap
+  sectors (one bit a page: written yet) then 8 sectors a page. First fit among the four swap files, over the extents
+  already there. Pages never written read as zeros; the bitmap sector is kept in the module (written through).
+- **VMMapW / VMUnmapW (public):** A = the handle, X = the page (0-8191), Y = changed on unmap -> VMMapW: Y = the
+  address. They also take ordinary handles with a page below 256.
+- **VMMap, VMUnmap, VMBack refuse a big handle** (the page byte cannot name its pages). VMFree gives the extent back;
+  VMFlush writes its changed pages.
+- A frame holding a big page is marked in the frame table and has a 4-byte record (handle, page, mapped, changed).
+  Frames, ages and eviction are the ordinary ones.
+- **Limits:** the swap file must be longer than 255 slots (SwapScan still counts at most 255 slots as the pool; the
+  Swap Files panel's resizer likewise); sector numbers are 16 bits (a volume of 16MB at most); the file's whole
+  length is taken from its descriptor. At most 4 big handles at once (one extent each).
+- **Room:** the VM Manager plus its data is about 9.1K. A window block holds 8K, so on a MOOH it is now loaded
+  into the 16K pool, which leaves a frame no room beside a HyFS drive's driver ("insufficient space", error 3, at
+  the first VMMapW of a big handle). Fits and works: a stock 64K machine, a MOOH with an RBF drive.
+  Shrinking the module (or moving the big code out) is the next step.
+- **Tests:** `tools/test_linmem.py` (the library against a model, handles up to 4.7M); `tools/check_hyfsbig.sh` (a
+  3000K handle over a 6MB swap file on a HyFS volume, `--sectors` makes the volume big enough);
+  `make build/coco2/hyfsbig.dsk` for the test disk.
