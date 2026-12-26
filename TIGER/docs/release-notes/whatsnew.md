@@ -25,6 +25,15 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.17 [Kernal 0.2.35] (26 December)
+
+#### Added
+- **Big memory on HyFS, up to 16MB.** Programs' linear memory takes 24-bit addresses and blocks of up to 16MB, in 512-byte pages, kept in the program's HyFS temporary file (a record per block) with no swap file. Pages never written read as zeros. The file is deleted when the last block is freed or the program ends. Checked: 3MB on a Color Computer 2 with a MOOH and a HyFS hard drive, every word back (`tools/check_hyfsbig.sh --mooh`).
+- **Memory Speed** test (`tools/check_speed.py`) and **SW Test** for the sliding text (`tools/check_sw.py`).
+
+#### Changed
+- **The VM Manager fits its own memory block again on a MOOH or Color Computer 3.** The sliding text (used by TigerWRITE) is now its own module, "VM Text", loaded when first used. The system calls are unchanged.
+
 ### 0.8.16 (26 December)
 
 #### Added
