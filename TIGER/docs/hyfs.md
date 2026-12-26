@@ -128,7 +128,9 @@ the HyFS Write module (`hy_*`) through the HyFS module's table (`rv_hy`, +17); t
 Registers: HyTemp -> B:X = the file; HyGrow A = record, B:X, Y = clusters; HyRuns A = record, B:X, Y = a buffer,
 U = its room in runs -> U = the runs; HyDel B:X. `tools/hyfs.py` has the same (`make_temp`, `grow`, `runs`,
 `delete_temp`, `clear_temps`; `hyfs.py temp IMAGE R:N ...`), and `hyfs.py check` follows the chain.
-`tools/check_hyfsmem.sh` runs it in XRoar on a stock 64K.
+`tools/check_hyfsmem.sh` runs it in XRoar on a stock 64K. A buffer given to these calls (HyRuns' Y, the raw
+sectors' Y) must lie outside $2000-$3FFF on a MOOH or Color Computer 3: that window holds another block while the
+call runs (the VM Manager uses `diskBlkBuf`).
 
 ## The volume header (LSN 0, and a copy in the last sector)
 
