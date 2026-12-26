@@ -161,3 +161,52 @@ settings(0, 13, 255, 191, True, "settings-v4-full.png")
 settings(20, 24, 219, 180, False, "settings-v4-small.png")
 settings(0, 13, 255, 191, True, "settings-v4-printer.png", "Printer", printer_panel)
 settings(0, 13, 255, 191, True, "settings-v4-sysinfo.png", "System Info", sysinfo_panel)
+
+
+def memory_panel(c, px0, px1, y0, fy, backing="Swap (HD0:)", bfree="1024K", btotal="1024K", bfrac=1.0,
+                 space=None):
+    """(2026-12-26) System Info > Memory, the Fixer's layout: what programs can
+    still use first, then what the system holds; RAM and disk never added together.
+    The figures are examples until MemStats gives the real ones."""
+    y = y0 + 23
+    heading(c, px0, px1, y, "System Info")
+    y += 9
+    tx = px0
+    for k, t in enumerate(("General", "Memory", "Devices")):
+        on = k == 1
+        w = c.tw(t, F4) + 10
+        c.rr(tx, y, tx + w, y + 10, 4, fill=1 if on else 0, line=1)
+        c.text(tx + 5, y + 8, t, v=0 if on else 1, f=F4)
+        tx += w + 3
+    y += 16
+    def row(y, label, free, total, frac):
+        """one line: the name, a bar (free in white, used in the pattern), "9K of 64K" """
+        c.text(px0 + 2, y + 7, label, f=F4)
+        a, b = px0 + 52, px0 + 104
+        c.rr(a, y, b, y + 8, 2, fill=0, line=1)
+        u = int((b - a - 2) * (1 - frac))
+        if u > 0:
+            c.fill(b - 1 - u, y + 1, b - 1, y + 7, HALF)
+        t = free + " of " + total
+        c.text(px1 - c.tw(t, F4), y + 7, t, f=F4)
+        return y + 11
+    c.text(px0, y + 7, "Free for programs", bold=True); y += 11
+    y = row(y, "Main RAM", "9K", "64K", 9 / 64)
+    y = row(y, "Expansion", "200K", "512K", 200 / 512)
+    y = row(y, backing, bfree, btotal, bfrac)
+    c.text(px0, y + 7, "Used by the system", bold=True); y += 11
+    for k, v in (("TIGER and drivers", "23K"), ("HyFS", "6K"), ("Disk cache, screens", "14K")):
+        c.text(px0 + 2, y + 7, k, f=F4)
+        c.text(px1 - c.tw(v, F4), y + 7, v, f=F4)
+        y += 9
+    if space:
+        c.h(px0, px1, y + 1)
+        c.text(px0 + 2, y + 9, "Address space", f=F4)
+        c.text(px1 - c.tw(space, F4), y + 9, space, f=F4)
+    button(c, px1 - 40, fy - 15, 40, "Copy")
+
+
+settings(0, 13, 255, 191, True, "settings-v4-memory.png", "System Info", memory_panel)
+settings(0, 13, 255, 191, True, "settings-v4-memory-hyfs.png", "System Info",
+         lambda c, a, b, y0, fy: memory_panel(c, a, b, y0, fy, "HyFS (HD0:)", "86M", "120M", 86 / 120, "16M"))
+
