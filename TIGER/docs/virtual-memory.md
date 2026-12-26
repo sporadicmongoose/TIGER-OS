@@ -370,11 +370,15 @@ to hold it (a table of 8192 pages does not fit in the Kernal's RAM).
 - **Limits:** the swap file must be longer than 255 slots (SwapScan still counts at most 255 slots as the pool; the
   Swap Files panel's resizer likewise); sector numbers are 16 bits (a volume of 16MB at most); the file's whole
   length is taken from its descriptor. At most 4 big handles at once (one extent each).
-- **Room:** the VM Manager plus its data is about 9.7K (38 pool pages). A MOOH's pool is 61 pages; beside the HyFS
-  driver (10), the I/O Manager, the running program and the Display Manager's stub, a frame (2 pages) does not fit
-  ("insufficient space", error 3, at the first VMMapW of a big handle). Fits and works: a stock 64K machine (a
-  21K pool), a MOOH with an RBF drive. Moving the streams, the sliding text and the big-handle code out of the
-  resident part, or a frame in the window (RAM tier, no pool page), is the next step.
+- **Room:** the VM Manager with the sliding text was about 9.7K with its data (38 pool pages), too big for the 8K
+  block a window library gets on a MOOH or Color Computer 3, so it took pool pages, and beside the HyFS driver, the
+  I/O Manager and the running program a frame (2 pages) did not fit ("insufficient space", error 3, at the first
+  VMMapW of a big handle). The sliding text (SWOpen, SWRead, SWInsert, SWDelete, SWPack, SWLoad) is now a module of
+  its own, `VM Text` (apps/vmsw.asm, 1.6K, loaded at the first of those calls, in the pool): the manager is 6.8K of
+  code and 0.8K of data, so it loads into its block and takes no pool page there. The jump-table addresses are the
+  same; the module's calls go through the manager's stubs, and one more stub (k_VMNfIO, not a public call) does
+  the stream read or write it needs with no frame taken.
 - **Tests:** `tools/test_linmem.py` (the library against a model, handles up to 4.7M); `tools/check_hyfsbig.sh` (a
   3000K handle over a 6MB swap file on a HyFS volume, `--sectors` makes the volume big enough);
-  `make build/coco2/hyfsbig.dsk` for the test disk.
+  `make build/coco2/hyfsbig.dsk` for the test disk; `tools/check_sw.py` (apps/swtest.asm: the sliding text, on a
+  stock machine and with `--mooh`).
