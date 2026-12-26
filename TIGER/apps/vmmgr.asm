@@ -282,6 +282,7 @@ vmf_big         stx     bg_e,pcr        ; its entry free, its frames let go
                 tfr     b,a
                 inca
                 lbsr    bg_free
+                lbsr    bg_idle         ; the last one: no file left
                 puls    a
                 lbsr    vm_obj
                 clr     ,x
@@ -1434,7 +1435,8 @@ vl_h            fcb     0
 vl_i            fcb     0
 vl_w3           fcb     0
 
-vm_reset        leax    bk_tab,pcr      ; nothing backed
+vm_reset        lbsr    bg_gone         ; the big handles' temporary file
+                leax    bk_tab,pcr      ; nothing backed
                 ldb     #BK_N
                 lda     #$FF
 vmr_bk          sta     BK_H,x
@@ -1453,10 +1455,10 @@ vmr_n           puls    b
                 cmpb    #VM_FRAMES
                 blo     vmr_l
 vm_clr          leax    pv_sm,pcr       ; (2026-12-26) no small handles
-                ldb     #16+128+32+24+4+1 ;   or quarters, 8K slots; (2026-12-26)
-                                        ;   no big handles
+                ldy     #16+128+BG_N*BGE+24+4+1 ;   or quarters, 8K slots;
+                                        ;   (2026-12-26) no big handles
 vmi_s           clr     ,x+
-                decb
+                leay    -1,y
                 bne     vmi_s
                 clr     pv_sz,pcr
                 ldx     #VM_PT          ; everything empty
@@ -2197,11 +2199,12 @@ vmo_ok          tfr     b,a             ; Y = the window
 ; An extent is on a drive's disk as one run; the disk must be the swap's.
 ;----------------------------------------------------------------------
 BG_N            equ     4               ; big handles at once
-BG_SW           equ     0               ; entry: its swap pool entry
-BG_LSN          equ     1               ;   first sector (word)
+BG_NR           equ     0               ; entry: runs of its record held
 BG_NP           equ     3               ;   pages (word; 0: free)
 BG_BM           equ     5               ;   sectors of bitmap
-BGE             equ     8
+BG_RUN          equ     8               ;   its record's runs (HyRuns' 6
+BG_RN           equ     6               ;   bytes each; room for this many)
+BGE             equ     BG_RUN+6*BG_RN
 BG_MAXP         equ     32752           ; pages of 512 a handle (16MB - 16K)
 BG_PP           equ     2               ; a big page's pool pages (512 bytes)
 BF_H            equ     0               ; a frame's big page: entry + 1 (0 none)
@@ -2275,7 +2278,7 @@ vmaw_bg         stb     bg_i,pcr
                 rola
                 addd    bg_bmn,pcr
                 std     bg_need,pcr
-                lbsr    bg_ext          ; its place: BG_SW, BG_LSN
+                lbsr    bg_ext          ; its place: its record's runs
                 bcs     vmaw_x
                 ldx     bg_e,pcr
                 ldd     bg_bmn,pcr
@@ -2291,7 +2294,6 @@ vmaw_c          sty     ,x++
 vmaw_w          ldx     bg_e,pcr
                 ldb     bg_c2,pcr
                 clra
-                addd    BG_LSN,x
                 std     vm_lsn
                 leax    pv_bmc,pcr
                 stx     vm_mem
@@ -2319,106 +2321,157 @@ vmaw_w          ldx     bg_e,pcr
                 puls    u,pc
 vmaw_x          puls    u,pc            ; (carry set, X = the error)
 
-; bg_ext: bg_need sectors for the entry bg_e: the first swap file whose big
-; region has them free -> its BG_SW, BG_LSN. Carry set, X = error: none.
-bg_ext          clr     bg_sw,pcr
-bge_l           ldb     bg_sw,pcr
-                lda     #SW_ENT
-                mul
-                ldx     #sw_tab
-                leax    d,x
-                lda     SW_DRV,x
-                lbmi    bge_n           ; none ($FE, $FF)
-                stx     vm_swe
-                ldd     SW_FD,x         ; its descriptor: the file's length
-                std     vm_lsn
-                leax    pv_bmc,pcr
-                stx     vm_mem
-                lda     #1
-                sta     pv_np,pcr
-                clr     vm_wr
-                lbsr    bg_rws
-                lbcs    bge_n
-                clr     bg_tag,pcr
-                ldx     vm_swe
-                clra                    ; the region starts past the pool
-                ldb     SW_SLOTS,x
-                lslb
-                rola
-                lslb
-                rola
-                lslb
-                rola
-                lslb
-                rola
-                lslb
-                rola
-                addd    SW_LSN,x
-                std     bg_cand,pcr
-                leay    pv_bmc,pcr      ; and ends where the file does
-                ldd     RBF_FD_SEG+3,y
-                addd    SW_LSN,x
-                bcs     bge_cap
-                subd    #1
-                bra     bge_e
-bge_cap         ldd     #$FFFF
-bge_e           std     bg_end,pcr
-bge_re          leax    bg_tab,pcr      ; clear of the extents there are
-                ldb     #BG_N
-bge_x           stb     bg_c2,pcr
-                ldd     BG_NP,x
-                beq     bge_nx
-                lda     BG_SW,x
-                cmpa    bg_sw,pcr
-                bne     bge_nx
-                ldd     BG_NP,x
-                lslb
-                rola
-                lslb
-                rola
-                lslb
-                rola
-                pshs    d
-                clra
-                ldb     BG_BM,x
-                addd    ,s++
-                addd    BG_LSN,x
-                pshs    d               ; its end
-                ldd     bg_cand,pcr
-                cmpd    ,s
-                bhs     bge_no          ; it is past it
-                addd    bg_need,pcr
-                bcs     bge_ov
-                cmpd    BG_LSN,x
-                bls     bge_no          ; or ends before it
-bge_ov          ldd     ,s              ; over it: from its end
-                std     bg_cand,pcr
-                leas    2,s
-                bra     bge_re
-bge_no          leas    2,s
-bge_nx          leax    BGE,x
-                ldb     bg_c2,pcr
-                decb
-                bne     bge_x
-                ldd     bg_cand,pcr     ; fits in the region?
-                addd    bg_need,pcr
-                bcs     bge_n
-                cmpd    bg_end,pcr
-                bhi     bge_n
+; bg_ext: bg_need sectors for the entry bg_e (number bg_i): the program's
+; HyFS temporary file (made at the first), its record bg_i grown to hold
+; them, the record's runs in the entry. Carry set, X = error: none.
+bg_ext          tst     bg_fok,pcr
+                bne     bge_t
+                lbsr    bg_open
+                bcs     bge_f
+bge_t           lbsr    bg_runs
+                bcc     bge_h
+                clr     bg_have,pcr             ; (no such record yet)
+                clr     bg_have+1,pcr
+bge_h           ldd     bg_have,pcr
+                cmpd    bg_need,pcr
+                bhs     bge_ok
+                ldd     bg_need,pcr             ; short: the rest, unwritten
+                subd    bg_have,pcr
+                tfr     d,y
+                lda     #18*3
+                sta     bg_cn,pcr
+                lda     bg_i,pcr
+                ldb     bg_file,pcr
+                ldx     bg_file+1,pcr
+                lbsr    bg_hy
+                bcs     bge_f
+                lbsr    bg_runs
+                bcs     bge_f
+                ldd     bg_have,pcr
+                cmpd    bg_need,pcr
+                blo     bge_n
+bge_ok          andcc   #~CC_C
+                rts
+bge_n           ldx     #INSUFF_SPACE
+bge_f           orcc    #CC_C
+                rts
+
+; the record bg_i's runs into the entry bg_e: BG_NR; bg_have its sectors
+; (saturated at 65535). Carry set: none, or more than BG_RN.
+bg_runs         lda     #19*3
+                sta     bg_cn,pcr
+                ldy     #diskBlkBuf     ; (outside the MOOH's window: the
+                ldu     #BG_RN          ;   writer would fill what is mapped
+                lda     bg_i,pcr        ;   at $2000 as it runs)
+                ldb     bg_file,pcr
+                ldx     bg_file+1,pcr
+                lbsr    bg_hy
+                bcs     bgr_x
+                cmpu    #BG_RN
+                bhi     bgr_no                  ; (too scattered)
                 ldx     bg_e,pcr
-                lda     bg_sw,pcr
-                sta     BG_SW,x
-                ldd     bg_cand,pcr
-                std     BG_LSN,x
+                tfr     u,d
+                stb     BG_NR,x
+                leax    BG_RUN,x
+                ldy     #diskBlkBuf
+                ldd     #0
+                std     bg_have,pcr
+bgr_s           cmpu    #0
+                beq     bgr_d
+                ldb     #6              ; a run into the entry
+bgr_m           lda     ,y+
+                sta     ,x+
+                decb
+                bne     bgr_m
+                lda     -3,x            ; its sectors (bit 23: unwritten,
+                anda    #$7F            ;   still room)
+                bne     bgr_sat
+                ldd     bg_have,pcr
+                addd    -2,x
+                bcs     bgr_sat
+                std     bg_have,pcr
+                leau    -1,u
+                bra     bgr_s
+bgr_sat         ldd     #$FFFF
+                std     bg_have,pcr
+bgr_d           andcc   #~CC_C
+                rts
+bgr_no          ldx     #INSUFF_SPACE
+                orcc    #CC_C
+bgr_x           rts
+
+; the first hard drive that takes a HyFS temporary file: bg_drv, bg_file
+bg_open         clr     bg_drv,pcr
+bgp_l           ldb     bg_drv,pcr
+                cmpb    numDrives
+                bhs     bgp_no
+                ldx     #driveType
+                lda     b,x
+                bita    #DRV_KIND
+                beq     bgp_n
+                lda     #17*3
+                sta     bg_cn,pcr
+                lbsr    bg_hy
+                bcc     bgp_ok
+                stx     bg_er,pcr
+bgp_n           inc     bg_drv,pcr
+                bra     bgp_l
+bgp_no          ldx     bg_er,pcr       ; the last drive's error
+                orcc    #CC_C
+                rts
+bgp_ok          stb     bg_file,pcr
+                stx     bg_file+1,pcr
+                lda     #1
+                sta     bg_fok,pcr
                 andcc   #~CC_C
                 rts
-bge_n           inc     bg_sw,pcr
-                lda     bg_sw,pcr
-                cmpa    #4
-                lblo    bge_l
+
+; File Tools' call bg_cn (17-20, times 3) on drive bg_drv, the registers as
+; the call takes them (docs/hyfs.md); the current drive is put back
+bg_hy           pshs    d,x,y,u
+                ldb     curDrive
+                stb     bg_sd,pcr
+                lda     bg_drv,pcr
+                adda    #8
+                jsr     k_SetDevice
+                bcs     bgh_e
+                puls    d,x,y,u
+                bsr     bg_hys
+                pshs    cc,d,x,y,u
+                lda     bg_sd,pcr
+                adda    #8
+                jsr     k_SetDevice
+                puls    cc,d,x,y,u,pc
+bgh_e           leas    8,s
                 ldx     #INSUFF_SPACE
                 orcc    #CC_C
                 rts
+bg_hys          leas    -2,s
+                pshs    d,x,y,u
+                ldb     bg_cn,pcr
+                jmp     ftg_ix
+
+; no big handle left: the temporary file goes (the next makes it again)
+bg_idle         leax    bg_tab,pcr
+                ldy     #BG_N
+bgk_l           ldd     BG_NP,x
+                bne     bgk_x
+                leax    BGE,x
+                leay    -1,y
+                bne     bgk_l
+                bra     bg_gone
+bgk_x           rts
+
+; the program's temporary file deleted (its records with it)
+bg_gone         tst     bg_fok,pcr
+                beq     bgg_x
+                clr     bg_fok,pcr
+                lda     #20*3
+                sta     bg_cn,pcr
+                ldb     bg_file,pcr
+                ldx     bg_file+1,pcr
+                lbsr    bg_hy
+bgg_x           rts
 
 ; A = handle -> carry set: not a handle (X the error). Else B = $FF for an
 ; ordinary one, or B = its big entry's number, X = the entry
@@ -2440,23 +2493,96 @@ bg_obj          pshs    a
 bgo_o           andcc   #~CC_C
 bgo_e           puls    a,pc
 
-; the I/O Manager's part for a big page: bg_e's swap file, vm_lsn, vm_mem,
-; pv_np sectors, vm_wr (bg_rws: vm_swe set already)
-bg_rw           ldx     bg_e,pcr
-                ldb     BG_SW,x
-                lda     #SW_ENT
-                mul
-                ldx     #sw_tab
-                leax    d,x
-                stx     vm_swe
-bg_rws          clr     bk_on,pcr
-                ldx     vm_swe
-                lbra    vsi_go2
+; the I/O Manager's part for a big page: sector vm_lsn of bg_e's data (the
+; record's runs, 24 bits on the disk), vm_mem, pv_np sectors, vm_wr: HyFS's
+; raw sectors, one run at a time
+bg_rw           clr     bk_on,pcr
+                ldd     vm_lsn
+                std     bgr_ix,pcr
+                ldd     bv_fs
+                tst     vm_wr
+                beq     bgq_r
+                addd    #14
+                bra     bgq_s
+bgq_r           addd    #11
+bgq_s           std     bgr_a,pcr
+                lda     pv_np,pcr
+                sta     bgr_n,pcr
+bgq_l           ldx     bg_e,pcr
+                lda     BG_NR,x
+                leax    BG_RUN,x
+                sta     bgr_c,pcr
+                ldd     bgr_ix,pcr
+bgq_f           tst     bgr_c,pcr
+                lbeq    bgq_no
+                pshs    d
+                lda     3,x
+                anda    #$7F
+                bne     bgq_h           ; (past 64K sectors: it holds it)
+                ldd     4,x
+                cmpd    ,s
+                bhi     bgq_h
+                ldd     ,s
+                subd    4,x
+                std     ,s
+                puls    d
+                leax    6,x
+                dec     bgr_c,pcr
+                bra     bgq_f
+bgq_h           puls    d               ; D = the sector in this run
+                std     bgr_ofs,pcr
+                lda     3,x             ; the sectors it has left: capped
+                anda    #$7F            ;   at what is wanted
+                bne     bgq_c
+                ldd     4,x
+                subd    bgr_ofs,pcr
+                tsta
+                bne     bgq_c
+                cmpb    bgr_n,pcr
+                bhs     bgq_c
+                tfr     b,a
+                bra     bgq_g
+bgq_c           lda     bgr_n,pcr
+bgq_g           sta     bgr_k,pcr
+                ldd     1,x             ; its LSN + the sector
+                addd    bgr_ofs,pcr
+                tfr     d,y
+                lda     ,x
+                adca    #0
+                tfr     a,b
+                tfr     y,x
+                ldy     vm_mem
+                clra
+                pshs    b
+                lda     bgr_k,pcr
+                tfr     a,b
+                clra
+                tfr     d,u
+                puls    b
+                lda     bg_drv,pcr
+                jsr     [bgr_a,pcr]
+                bcs     bgq_x
+                ldb     bgr_k,pcr       ; on: that many sectors further
+                clra
+                addd    bgr_ix,pcr
+                std     bgr_ix,pcr
+                ldd     vm_mem
+                adda    bgr_k,pcr
+                adda    bgr_k,pcr       ; (256 bytes each)
+                std     vm_mem
+                lda     bgr_n,pcr
+                suba    bgr_k,pcr
+                sta     bgr_n,pcr
+                lbne    bgq_l
+                andcc   #~CC_C
+                rts
+bgq_no          ldx     #INSUFF_SPACE
+                orcc    #CC_C
+bgq_x           rts
 
 ; X = a big entry, D = a page -> D = its first sector
 bg_pl           lslb
                 rola
-                addd    BG_LSN,x
                 pshs    d
                 clra
                 ldb     BG_BM,x
@@ -2619,8 +2745,6 @@ bg_getbm        pshs    d
                 anda    #15
                 tfr     a,b
                 clra
-                ldx     bg_e,pcr
-                addd    BG_LSN,x
                 std     vm_lsn
                 leax    pv_bmc,pcr
                 stx     vm_mem
@@ -2666,8 +2790,6 @@ bg_bmw          lda     bg_tag,pcr
                 anda    #15
                 tfr     a,b
                 clra
-                ldx     bg_e,pcr
-                addd    BG_LSN,x
                 std     vm_lsn
                 leax    pv_bmc,pcr
                 stx     vm_mem
@@ -2741,7 +2863,7 @@ bgt_x           rts
 
 ; U = a free frame, bg_e, bg_s, bg_n: its pages in it (zeros if never written)
 bg_in           clr     bg_k,pcr
-bgi_l           ldd     bg_s,pcr
+bgj_l           ldd     bg_s,pcr
                 addb    bg_k,pcr
                 adca    #0
                 std     bg_pg,pcr
@@ -2763,7 +2885,7 @@ bgi_l           ldd     bg_s,pcr
                 pshs    u
                 lbsr    bg_rw
                 puls    u
-                bcs     bgi_x
+                bcs     bgj_x
                 bra     bgi_nx
 bgi_z           lbsr    bg_da
                 tfr     d,x
@@ -2776,9 +2898,9 @@ bgi_zl          std     ,x++
 bgi_nx          inc     bg_k,pcr
                 lda     bg_k,pcr
                 cmpa    bg_n,pcr
-                blo     bgi_l
+                blo     bgj_l
                 andcc   #~CC_C
-bgi_x           rts
+bgj_x           rts
 bgi_e           puls    u,pc
 
 ;----------------------------------------------------------------------
@@ -3066,8 +3188,19 @@ bg_pg           fdb     0
 bg_np           fdb     0
 bg_bmn          fdb     0
 bg_need         fdb     0
-bg_cand         fdb     0
-bg_end          fdb     0
+bg_have         fdb     0               ; the record's sectors
+bgr_ix          fdb     0               ; bg_rw: the sector, relative
+bgr_ofs         fdb     0
+bgr_a           fdb     0               ;   the raw call
+bgr_n           fcb     0               ;   sectors left
+bgr_k           fcb     0               ;   in this piece
+bgr_c           fcb     0               ;   runs left to look in
+bg_cn           fcb     0               ; a HyFS call's number * 3
+bg_sd           fcb     0               ;   the drive to put back
+bg_file         fcb     0,0,0           ; the program's temporary file
+bg_drv          fcb     0               ;   its drive
+bg_fok          fcb     0               ;   1: made
+bg_er           fdb     INSUFF_SPACE    ; why no drive took one
 pv_sa           fcb     0               ; (VMMapW: was it mapped)
 pv_sz           fcb     0               ; a page's sectors if 8 (0: 32)
 

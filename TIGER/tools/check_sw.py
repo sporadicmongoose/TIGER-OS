@@ -13,7 +13,7 @@ with open(f"{t}/run.txt", "w") as f:
     for n in SCHED:
         f.write(f"at {n} ram {t}/r{n}\n")
     f.write(f"end {SCHED[-1] + 2}\n")
-subprocess.run(["python3", "tools/mkhyfstest.py", f"{t}/c.vhd", "--swap", "768", "--sectors", "32768"], check=True, stdout=subprocess.DEVNULL)
+subprocess.run(["python3", "tools/mkhyfstest.py", f"{t}/c.vhd", "--sectors", "32768"], check=True, stdout=subprocess.DEVNULL)
 env = dict(os.environ, IDEHD=f"{t}/c.vhd")
 subprocess.run(["python3", "tools/xrdev.py", "build/coco2/swtest.dsk", f"{t}/run.txt", "--keep"] + sys.argv[1:],
                env=env, check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

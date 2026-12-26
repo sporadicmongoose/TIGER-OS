@@ -353,10 +353,7 @@ A handle of up to 32752 pages of 512 bytes (16376K), whose place is computed rat
 to hold it (a table of 8192 pages does not fit in the Kernal's RAM).
 
 - **VMAllocW (public, jump table):** X = pages of 512 bytes (1-32752) -> A = the handle. Up to 256 pages it first tries
-  an ordinary small handle (of ceil(X/4) pages of 2K; its VMMapW and VMUnmapW then work in 512-byte units). Otherwise the handle's extent is found in the **big region** of a swap file: the sectors past its
-  pool (start = first sector + 32 x slots, end = where the file ends, from its descriptor). The extent is bitmap
-  sectors (one bit a page: written yet, 2048 pages a sector) then 2 sectors a page. First fit among the four swap files, over the extents
-  already there. Pages never written read as zeros; the bitmap sector is kept in the module (written through).
+  an ordinary small handle (of ceil(X/4) pages of 2K; its VMMapW and VMUnmapW then work in 512-byte units). Otherwise the handle lives in a **HyFS temporary file** (docs/hyfs.md, "Temporary files"): one file a program, made at its first big handle (HyTemp) on the first hard drive that takes one, one record a big handle (so 4 handles, records 0-3), grown to the handle's size (HyGrow: the extent is the bitmap sectors, one bit a page, written yet, 2048 pages a sector, then 2 sectors a page). The record's runs (HyRuns, up to 6, read through diskBlkBuf: a buffer in the MOOH's window is not filled; 24-bit first sectors) are kept in the handle's entry, and a page's sector is found by walking them; the sectors are read and written as they are on the disk (the HyFS module's raw sectors), one run at a time. Pages never written read as zeros; the bitmap sector is kept in the module (written through). VMFree keeps the record (its clusters reused by the next big handle, grown if it is short); the file is deleted (HyDel) when the last big handle is freed and when the program ends (vm_reset), and a crash is cleaned up by the next HyTemp on the volume.
 - **VMMapW / VMUnmapW (public):** A = the handle, X = the page of 512 bytes (0-32751), Y = changed on unmap -> VMMapW: Y = the
   address. They also take ordinary handles with a page below 256.
 - **VMMap, VMUnmap, VMBack refuse a big handle** (the page byte cannot name its pages). VMFree gives the extent back;
@@ -367,9 +364,7 @@ to hold it (a table of 8192 pages does not fit in the Kernal's RAM).
   for the larger sizes, and never overlapping a page already in a frame. A single page takes a frame as before, even
   into the reserve. Frames, ages and eviction are the ordinary ones. Unmapped pages of a span are written back
   (changed ones only) when the frame goes.
-- **Limits:** the swap file must be longer than 255 slots (SwapScan still counts at most 255 slots as the pool; the
-  Swap Files panel's resizer likewise); sector numbers are 16 bits (a volume of 16MB at most); the file's whole
-  length is taken from its descriptor. At most 4 big handles at once (one extent each).
+- **Limits:** the volume must be HyFS with 256-byte clusters on a hard drive (a swap file on an RBF drive no longer holds big handles); sector numbers are 16 bits in the Kernal's calls but 24 on the disk. At most 4 big handles at once (one record each), and a record in at most 6 runs. The HyFS calls (File Tools' 17-20) load the "HyFS Memory" module (4.4K, 18 pool pages) for each call, so a big handle is made while that many pool pages are free: with the manager in the MOOH's 8K block they are, on a stock 64K Color Computer 2 the manager's own 8K sits in the pool and leaves too few beside the desktop (11 pages free with a 1.3K program: the call fails with WR_PR_ON).
 - **Room:** the VM Manager with the sliding text was about 9.7K with its data (38 pool pages), too big for the 8K
   block a window library gets on a MOOH or Color Computer 3, so it took pool pages, and beside the HyFS driver, the
   I/O Manager and the running program a frame (2 pages) did not fit ("insufficient space", error 3, at the first
@@ -379,6 +374,6 @@ to hold it (a table of 8192 pages does not fit in the Kernal's RAM).
   same; the module's calls go through the manager's stubs, and one more stub (k_VMNfIO, not a public call) does
   the stream read or write it needs with no frame taken.
 - **Tests:** `tools/test_linmem.py` (the library against a model, handles up to 4.7M); `tools/check_hyfsbig.sh` (a
-  3000K handle over a 6MB swap file on a HyFS volume, `--sectors` makes the volume big enough);
+  3000K handle in a HyFS temporary file, `--sectors` makes the volume big enough);
   `make build/coco2/hyfsbig.dsk` for the test disk; `tools/check_sw.py` (apps/swtest.asm: the sliding text, on a
   stock machine and with `--mooh`).

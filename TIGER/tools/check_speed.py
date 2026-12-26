@@ -10,7 +10,7 @@ SCHED = list(range(110, 330, 2)) + list(range(330, 1800, 40))
 LAST = SCHED[-1] + 1
 t = tempfile.mkdtemp()
 subprocess.run(["make", "-s", "build/coco2/speed.dsk"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-subprocess.run(["python3", "tools/mkhyfstest.py", f"{t}/c.vhd", "--swap", "768", "--sectors", "32768"], check=True, stdout=subprocess.DEVNULL)
+subprocess.run(["python3", "tools/mkhyfstest.py", f"{t}/c.vhd", "--sectors", "32768"], check=True, stdout=subprocess.DEVNULL)
 with open(f"{t}/run.txt", "w") as f:
     f.write("at 90 key enter\nat 120 key r\n")
     for n in SCHED:
