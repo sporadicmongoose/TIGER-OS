@@ -218,6 +218,7 @@ $(BUILD)/atest.aprog: $(BUILD)/atest.mod apps/atest_img.asm tools/mkaprog.py
 	$(PYTHON) tools/mkaprog.py $(BUILD)/atest.mod $(BUILD)/atest_img.raw $@
 $(BUILD)/lmtest.mod: apps/linmem.asm
 $(BUILD)/lmbig.mod: apps/linmem.asm
+$(BUILD)/lmspeed.mod: apps/linmem.asm
 # (2026-12-23) backed pages in the emulator (tools/check_backed.py); not in
 # make tests
 $(BUILD)/bksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
@@ -700,6 +701,12 @@ $(BUILD)/hyfsbig.dsk: $(BUILD)/tiger360.dsk $(BUILD)/lmbig.mod
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 3,0x06,0x33,0 \
 		--notes 16 --fonts California,University $(DSK360) --app "Big Linear Test=$(BUILD)/lmbig.mod" --autostart "Big Linear Test" $@
+
+# (2026-12-26) Memory Speed: linear memory against plain RAM (tools/check_speed.py)
+$(BUILD)/speed.dsk: $(BUILD)/tiger360.dsk $(BUILD)/lmspeed.mod
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
+		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 3,0x06,0x33,0 \
+		--notes 16 --fonts California,University $(DSK360) --app "Memory Speed=$(BUILD)/lmspeed.mod" --autostart "Memory Speed" $@
 
 # (2026-12-20) HyFS Test's hard drive (apps/hytest.asm; not a release file)
 $(BUILD)/hyfstest.vhd: tools/mkhyfstest.py tools/hyfs.py tools/mkpart.py
