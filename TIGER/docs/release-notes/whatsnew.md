@@ -29,6 +29,15 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.34 (27 December)
+
+#### Changed
+- **A Color Computer 3 starts in 320 x 225** the first time. A machine already set up keeps its screen. The 640 x 225 and 320 x 225 screens now also work with 128K.
+
+#### Fixed
+- **NitrOS-9 hard drives in its newer 512-byte form** are left alone. TIGER opened them as if they were in the older form and could have damaged them. This holds for IDE drives and the MOOH's SD card.
+- On a Color Computer 3, starting or stopping GIME sound or background tasks no longer changes the screen mode.
+
 ### 0.8.33 [Kernal 0.2.44] (27 December)
 
 #### Changed

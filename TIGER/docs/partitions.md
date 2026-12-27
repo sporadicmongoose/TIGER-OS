@@ -82,6 +82,14 @@ own driver:
 - **A FAT volume over the whole drive** (sector 0 begins $EB or $E9): refused
   the same way (0.8.27).
 - **TPT1 with a GPT behind it:** the TPT1 table is used (docs/gpt-standard.md).
+- **A packed OS-9 volume** (IDE and the MOOH's SD card, 0.8.34): NitrOS-9's
+  llide driver fills both halves of each 512-byte sector; TIGER's drivers use
+  the first only. Its sector 0 looks right to TIGER, everything after it is
+  something else, and a write would damage it. Refused the same way, in a
+  partition or over the whole drive. The test: with DD.DIR the root's
+  descriptor, sector (DD.DIR + 1) / 2 of the volume as TIGER reads it is a
+  directory's first sector (`..` and `.`), or a directory's descriptor whose
+  first sector is DD.DIR + 1. A half-form volume has its allocation map there.
 - A PC's MBR alone is not seen: its mark is in the half of sector 0 the
   drivers do not read.
 - Floppies and RAM disks have no table.

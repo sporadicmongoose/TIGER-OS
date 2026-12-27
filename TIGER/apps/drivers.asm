@@ -1015,25 +1015,9 @@ dpt_r           ldb     dp_d,pcr        ; the device's sector 0
                 ldd     #0
 dpt_rs          std     dv_alsn+1       ; (again with 1: a GPT's header)
                 clr     dv_alsn
-                clr     dk_wr
-                ldd     #diskBlkBuf
-                std     <r4
-                clr     diskBlkBuf      ; (nothing read: no mark)
-                ldx     #dv_tab
-                ldb     dp_d,pcr        ; its driver
-                lslb
-                ldx     b,x
-                pshs    x
-                jsr     DV_ON,x
-                ldx     ,s
-                jsr     DV_RW,x
-                puls    x
-                pshs    cc
-                jsr     DV_OFF,x
-                puls    cc
-                bcs     dpt_n
-                ldx     #diskBlkBuf     ; the mark
-                ldd     ,x
+                lbsr    dpt_rd
+                lbcs    dpt_n
+                ldd     ,x              ; the mark
                 tst     dv_alsn+2       ; (sector 1: "EFI "?)
                 bne     dpt_g
                 cmpd    #$5450          ; "TP"
@@ -1048,11 +1032,12 @@ dpt_1           cmpa    #$EB            ; a FAT volume over all of the drive (it
                 ldd     #1
                 bra     dpt_rs
 dpt_g           cmpd    #$4546          ; "EF"
-                bne     dpt_n
+                bne     dpt_w0
                 ldd     2,x
                 cmpd    #$4920          ; "I "
-                bne     dpt_n
-                bra     dpt_no
+                beq     dpt_no
+dpt_w0          leau    dp_0,pcr        ; no table: the device's own start
+                lbra    dpt_w
 dpt_t           ldb     5,x             ; its entries
                 beq     dpt_no
                 leax    $20,x
@@ -1074,13 +1059,61 @@ dpt_no          lbsr    dpt_pt          ; none for this drive: not TIGER's
                 ldd     #$FF00
                 std     ,u
                 stb     2,u
-                bra     dpt_n
+                lbra    dpt_n
 dpt_f           puls    b
-                bsr     dpt_pt          ; found: its start, the drive's
+                lbsr    dpt_pt          ; found: its start, the drive's
                 ldd     2,x
                 std     ,u
                 lda     4,x
                 sta     2,u
+; (0.8.34) A packed OS-9 volume (docs/gpt-standard.md, 3: both halves of each
+; sector used, as NitrOS-9's llide does) at U's start: TIGER's drivers see the
+; even sectors of it only, the first of them good, so it would open, and be
+; written to in the wrong places. The root's descriptor (DD.DIR) or, if that
+; is an odd sector, its first directory sector is then at half its number.
+dpt_w           lda     dp_k,pcr        ; (the two that use half sectors)
+                cmpa    #DRK_IDE
+                beq     dpt_w1
+                cmpa    #DRK_MSD
+                bne     dpt_n
+dpt_w1          ldd     ,u              ; the volume's sector 0
+                std     dv_alsn
+                std     dp_b,pcr
+                lda     2,u
+                sta     dv_alsn+2
+                sta     dp_b+2,pcr
+                bsr     dpt_rd
+                bcs     dpt_n
+                ldd     9,x             ; (DD.DIR + 1) / 2
+                addd    #1
+                std     dp_w,pcr
+                pshs    d
+                lda     8,x
+                adca    #0
+                lsra
+                ror     ,s
+                ror     1,s
+                pshs    a
+                ldd     dp_b+1,pcr
+                addd    1,s
+                std     dv_alsn+1
+                lda     dp_b,pcr
+                adca    ,s
+                sta     dv_alsn
+                leas    3,s
+                bsr     dpt_rd
+                bcs     dpt_n
+                ldd     ,x
+                cmpd    #$2EAE          ; ".." first, or second: a directory's
+                lbeq    dpt_no          ;   sector (NitrOS-9's, TIGER's)
+                ldu     32,x
+                cmpu    #$2EAE
+                lbeq    dpt_no
+                tsta                    ; or a directory's descriptor whose
+                bpl     dpt_n           ;   first sector is the next one
+                ldd     $11,x
+                cmpd    dp_w,pcr
+                lbeq    dpt_no
 dpt_n           inc     dp_d,pcr
                 lbra    dpt_l
 dpt_x           puls    a
@@ -1092,6 +1125,26 @@ dpt_pt          ldb     dp_d,pcr        ; U = the drive's dv_part
                 ldu     #dv_part
                 leau    d,u
                 rts
+dpt_rd          clr     dk_wr           ; sector dv_alsn of drive dp_d read to
+                ldd     #diskBlkBuf     ;   diskBlkBuf (X); C: not read
+                std     <r4
+                clr     diskBlkBuf      ; (nothing read: no mark)
+                ldx     #dv_tab
+                ldb     dp_d,pcr        ; its driver
+                lslb
+                ldx     b,x
+                pshs    x
+                jsr     DV_ON,x
+                ldx     ,s
+                jsr     DV_RW,x
+                puls    x
+                pshs    cc
+                jsr     DV_OFF,x
+                ldx     #diskBlkBuf
+                puls    cc,pc
+dp_0            fcb     0,0,0
+dp_b            fcb     0,0,0           ; the volume's start
+dp_w            fdb     0               ; its DD.DIR + 1
 dp_d            fcb     0               ; the drive
 dp_k            fcb     0               ; its kind
 dp_i            fcb     0               ; the volume wanted, of the table's

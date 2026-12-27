@@ -2,9 +2,9 @@
 SPDX-FileCopyrightText: 2026 The TIGER contributors
 SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 -->
-# The GPT standard for Color Computer drives, version 1 (2026-12-27)
+# The GPT standard for Color Computer drives, version 2 (2026-12-27)
 
-For TIGER, Thistle and Moto-DOS, and any other Color Computer or Dragon system. **All three agreed to this text on 2026-12-27** (draft 2 with TIGER's two clarifications and the addition to 4.7). TIGER keeps the text. A change needs a yes from all three and a new version number.
+For TIGER, Thistle and Moto-DOS, and any other Color Computer or Dragon system. **All three agreed to this text on 2026-12-27.** Version 2 adds packed OS-9 volumes (sections 3, 5 and 8), proposed by Thistle; nothing else has changed. TIGER keeps the text. A change needs a yes from all three and a new version number.
 
 ## 1. The aim
 **A real GPT,** as the UEFI specification lays it out: a PC's partition tools can list it, and every system leaves the others' partitions alone.
@@ -15,6 +15,7 @@ Drives have 512-byte sectors. TIGER's drivers, like HDB-DOS's and NitrOS-9's, us
 ## 3. Terms
 - **LBA n:** the drive's sector n.
 - **Half-form volume** (TIGER, OS-9, RS-DOS, FLEX): its 256-byte sector n is the first half of LBA (start + n).
+- **Packed volume** (OS-9 or NitrOS-9 with a 512-byte driver): both halves are used; its logical sector n is half (n and 1) of LBA (start + n/2).
 - **Whole-sector volume** (FAT, Moto-DOS's swap): uses all 512 bytes. A partition's type says which kind it is.
 - **Half-form image** (.vhd, 256 bytes a sector): LBA n is its sector n, the second half reads as zeros. It can't hold a whole-sector volume, and it has no protective MBR.
 
@@ -42,6 +43,8 @@ Drives have 512-byte sectors. TIGER's drivers, like HDB-DOS's and NitrOS-9's, us
 
 TIGER's old swap partition ($82) has no GPT type.
 
+**OS-9 / NitrOS-9 volumes may be half-form or packed;** the type doesn't say which. The first LBA does: its second half is logical sector 1, the start of the allocation map, on a packed volume, and zeros on a half-form one. A driver that can't read second halves can look for the root directory instead (TIGER's docs/partitions.md): on a packed volume it is at half its number. **Never write to a volume in the other form.**
+
 ## 6. Reading it
 1. LBA 1 begins `EFI PART`, or the first copy is gone.
 2. The entries are at the LBA in bytes 72-79, 128 bytes long (bytes 84-87); if not, stop.
@@ -59,8 +62,8 @@ TIGER's old swap partition ($82) has no GPT type.
 ## 8. Starting a partition
 - **The start-up track** is 4,608 bytes that begin `OS`, loaded at $2600 and entered at $2602.
   - **FAT** (the volume's first sector begins $EB or $E9 and ends $55 $AA): the volume's sectors 1-9, all 512 bytes of each. They must be reserved sectors.
-  - **Any other volume:** at the sector in DD.BT (bytes $15-$17 of its first sector), 18 sectors of 256; if there is none, at sector 612.
-- **Thistle's information block** is version 2. Bytes 39-43: the kind of device and the volume's first LBA. A system reads them when byte 39 is not 0, whatever the version.
+  - **Any other volume:** at the sector in DD.BT (bytes $15-$17 of its first sector), 18 sectors of 256; if there is none, at sector 612; or, on a packed volume, in LBAs start + 306 to start + 314, all 512 bytes of each.
+- **Thistle's information block,** from its version 2 on: bytes 39-43 hold the kind of device and the volume's first LBA. A system reads them when byte 39 is not 0, whatever the version.
 - **Each system** opens the types it knows, in the table's order.
 - **No GPT:** a TPT1 table, or a volume from sector 0, as before.
 
