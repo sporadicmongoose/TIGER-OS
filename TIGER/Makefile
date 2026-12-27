@@ -557,6 +557,26 @@ $(BUILD)/sdcboot.drv: drivers/sdc.asm include/*.inc $(BUILD)/dvsyms.inc $(BUILD)
 	$(LWASM) $(ASFLAGS) -DSDCBOOT -I drivers --format=raw --list=$(BUILD)/sdcboot.lst -o $@ $<
 $(BUILD)/kernalsdc.img: $(BUILD)/kernal.bin $(BUILD)/sdcboot.drv tools/mkkimg.py
 	$(PYTHON) tools/mkkimg.py $(BUILD)/kernal.bin $(BUILD)/sdcboot.drv $(BUILD)/dvsyms.inc $@
+# (2026-12-26) a hard drive that starts by itself: each kind's driver as the
+# boot driver, the one loader for all of them, and the file the install disk
+# carries (tools/mkboothd.py; apps/install.asm)
+HDBOOT_ASM = $(LWASM) $(ASFLAGS) -DHDBOOT -I drivers --format=raw --list=$(@:.drv=.lst) -o $@ $<
+HDBDEP := include/*.inc drivers/hdboot.inc $(BUILD)/dvsyms.inc $(BUILD)/geosvars.inc
+$(BUILD)/ideboot.drv: drivers/ide.asm $(HDBDEP)
+	$(HDBOOT_ASM)
+$(BUILD)/vhdboot.drv: drivers/vhd.asm $(HDBDEP)
+	$(HDBOOT_ASM)
+$(BUILD)/msdboot.drv: drivers/moohsd.asm $(HDBDEP)
+	$(HDBOOT_ASM)
+$(BUILD)/dwboot.drv: drivers/dw.asm $(HDBDEP)
+	$(HDBOOT_ASM) -DDW=1
+$(BUILD)/bkboot.drv: drivers/dw.asm $(HDBDEP)
+	$(HDBOOT_ASM) -DDW=2
+$(BUILD)/boothd.bin: boot/boot.asm $(HDBDEP) $(BUILD)/font8.inc
+	$(LWASM) $(ASFLAGS) -DHDBOOT --format=raw --list=$(BUILD)/boothd.lst -o $@ $<
+HDBDRV := 0x10=$(BUILD)/dwboot.drv 0x20=$(BUILD)/bkboot.drv 0x30=$(BUILD)/ideboot.drv 0x50=$(BUILD)/sdcboot.drv 0x60=$(BUILD)/msdboot.drv 0x70=$(BUILD)/vhdboot.drv
+$(BUILD)/boottracks.bin: tools/mkboothd.py $(BUILD)/boothd.bin $(BUILD)/kernal360.bin $(BUILD)/dwboot.drv $(BUILD)/bkboot.drv $(BUILD)/ideboot.drv $(BUILD)/sdcboot.drv $(BUILD)/msdboot.drv $(BUILD)/vhdboot.drv
+	$(PYTHON) tools/mkboothd.py file $(BUILD)/boothd.bin $(BUILD)/kernal360.bin $@ $(HDBDRV)
 $(BUILD)/kernalbk.img: $(BUILD)/kernal.bin $(BUILD)/becker.drv tools/mkkimg.py
 	$(PYTHON) tools/mkkimg.py $(BUILD)/kernal.bin $(BUILD)/becker.drv $(BUILD)/dvsyms.inc $@
 

@@ -53,6 +53,14 @@ ST_DRQ          equ     $08
 ST_ERR          equ     $01
 IDE_TMO         equ     4               ; x 65,536 rounds (~1 s each)
 
+        ifdef   HDBOOT                  ; (2026-12-26) the boot driver of a
+                org     DRV_AREA        ;   hard drive that starts by itself
+dv_head         DRV_HEAD
+                fcb     0
+dv_flags        fcb     DVF_HDA
+                fcn     "IDE"
+                include "hdboot.inc"
+        else
                 ifndef  DVORG
 DVORG           equ     0
                 endc
@@ -71,6 +79,7 @@ dv_head         DRV_HEAD
                 fcb     0               ; DV_LIVE (the Kernal's dk_live)
                 fcb     0               ; DV_FLAGS (the drive checks its own)
                 fcn     "IDE"           ; DV_NAME
+        endc
 
 ; dk_init: finds the interface's Multi-Pak slot. Its registers at $FF50-
 ; $FF58 are in the SCS area ($FF40-$FF5F), where the floppy controller
@@ -83,6 +92,9 @@ dv_head         DRV_HEAD
 ; halt), then that one (a DriveWire boot: the interface may be the one
 ; selected). Without a Multi-Pak $FF7F is nothing: no harm in the writes.
 dk_init         clr     dk_wr
+        ifdef   HDBOOT
+                lbsr    hdb_ini
+        endc
                 lda     MPI_SLOT        ; the slots as at start-up
                 sta     ide_mpi,pcr
                 clrb
@@ -104,7 +116,8 @@ idi_ok          stb     ide_sel,pcr
                 lda     ide_mpi,pcr     ; back as it was
                 sta     MPI_SLOT
 dk_on
-dk_off          rts
+dk_off
+hdb_rts         rts
 idi_try         pshs    b               ; SCS on slot B (CTS as it was)
                 lda     ide_mpi,pcr
                 anda    #$F0
@@ -186,7 +199,12 @@ k_NewDisk       jsr     dk_stx          ; (jsr: the Kernal, from a module anywhe
 ; Carry set, X = DEV_NOT_FOUND (no drive answered) or DAT_CHKSUM_ERR (the
 ; drive reported an error, after a second try).
 ;----------------------------------------------------------------------
-dk_rw           tst     dk_wr           ; a write: this drive's cached
+dk_rw
+        ifdef   HDBOOT
+                lbsr    hdb_chk
+                lbcs    hdb_rts
+        endc
+                tst     dk_wr           ; a write: this drive's cached
                 beq     ir_0            ;   sectors may be stale now
                 jsr     xc_wdk
 ir_0            pshs    cc,y,u

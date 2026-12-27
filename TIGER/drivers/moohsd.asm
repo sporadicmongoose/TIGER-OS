@@ -46,6 +46,14 @@ SS_NONE         equ     $0F
 CLK_SLOW        equ     $03             ; (the card's start: under 400 kHz)
 CLK_FAST        equ     $00
 
+        ifdef   HDBOOT                  ; (2026-12-26) the boot driver of a
+                org     DRV_AREA        ;   hard drive that starts by itself
+dv_head         DRV_HEAD
+                fcb     0
+dv_flags        fcb     DVF_HDA
+                fcn     "MOOH SD card"
+                include "hdboot.inc"
+        else
                 ifndef  DVORG
 DVORG           equ     0
                 endc
@@ -64,6 +72,7 @@ dv_head         DRV_HEAD
                 fcb     0               ; DV_LIVE
                 fcb     0               ; DV_FLAGS
                 fcn     "MOOH SD card"  ; DV_NAME
+        endc
 
 ms_ok           fcb     0               ; the card answered and is ready
 ms_hc           fcb     0               ; a high capacity card: block numbers
@@ -76,6 +85,9 @@ ms_cmd          zmb     6               ; a command frame
 ; fails with DEV_NOT_FOUND.
 ;----------------------------------------------------------------------
 dk_init         clr     dk_wr
+        ifdef   HDBOOT
+                lbsr    hdb_ini
+        endc
                 clr     ms_ok,pcr
                 pshs    cc,x,y
                 orcc    #CC_I|CC_F
@@ -156,7 +168,8 @@ c_cmd58         fcb     $7A,0,0,0,0,$01
 c_cmd16         fcb     $50,0,0,2,0,$01
 
 dk_on
-dk_off          rts
+dk_off
+hdb_rts         rts
 
 ; dk_lim: as the SDC driver: the tracks from driveType (not used for an
 ; image: the LSN goes as it is)
@@ -187,7 +200,12 @@ k_NewDisk       jsr     dk_stx
 ; Carry set, X = DEV_NOT_FOUND (no card) or DAT_CHKSUM_ERR (the card
 ; refused the block, after a second try).
 ;----------------------------------------------------------------------
-dk_rw           tst     ms_ok,pcr
+dk_rw
+        ifdef   HDBOOT
+                lbsr    hdb_chk
+                lbcs    hdb_rts
+        endc
+                tst     ms_ok,pcr
                 bne     mr_y
                 ldx     #DEV_NOT_FOUND
                 orcc    #CC_C

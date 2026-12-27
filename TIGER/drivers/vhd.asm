@@ -45,6 +45,14 @@ VHD_RD          equ     0
 VHD_WR          equ     1
 VHD_OFF         equ     $FF             ; the status at power-on
 
+        ifdef   HDBOOT                  ; (2026-12-26) the boot driver of a
+                org     DRV_AREA        ;   hard drive that starts by itself
+dv_head         DRV_HEAD
+                fcb     0
+dv_flags        fcb     DVF_HDA
+                fcn     "Virtual HD"
+                include "hdboot.inc"
+        else
                 ifndef  DVORG
 DVORG           equ     0
                 endc
@@ -63,11 +71,16 @@ dv_head         DRV_HEAD
                 fcb     0               ; DV_LIVE (the Kernal's dk_live)
                 fcb     0               ; DV_FLAGS (the drive checks its own)
                 fcn     "Virtual HD"    ; DV_NAME
+        endc
 
 ; nothing to find or to turn on: the emulator answers at $FF80 or not
 dk_init
+        ifdef   HDBOOT
+                lbsr    hdb_ini
+        endc
 dk_on
-dk_off          rts
+dk_off
+hdb_rts         rts
 
 ; dk_lim: B = how many tracks curDrive has (its driveType), as the floppy
 ; driver reports it (RBF reads it for double stepping, which does not
@@ -101,7 +114,12 @@ k_NewDisk       jsr     dk_stx          ; (jsr: the Kernal, from a module anywhe
 ; Carry set, X = DEV_NOT_FOUND (no emulator's disk: no image, or none
 ; there) or WR_PR_ON (the image is read-only).
 ;----------------------------------------------------------------------
-dk_rw           tst     dk_wr           ; a write: this drive's cached
+dk_rw
+        ifdef   HDBOOT
+                lbsr    hdb_chk
+                lbcs    hdb_rts
+        endc
+                tst     dk_wr           ; a write: this drive's cached
                 beq     vr_0            ;   sectors may be stale now
                 jsr     xc_wdk
 vr_0            pshs    cc

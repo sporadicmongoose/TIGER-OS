@@ -57,6 +57,12 @@ BEND            equ     BOOT_LOAD+16*256 ;  BOOT reads track 0, sectors 3-18
 BEND            equ     BOOT_END
         endc
 
+        ifdef   HDBOOT
+                include "drvif.inc"
+                include "geosregs.inc"
+                include "geosvars.inc"
+                include "dvsyms.inc"
+        endc
                 org     BOOT_LOAD
                 fcc     "OS"
                 bra     start
@@ -71,6 +77,21 @@ d_dload         fdb     0               ; (0.718) the boot driver: where it goes
 d_dname         zmb     24              ;   (DRV_AREA) and its file's name in
                                         ;   System/Drivers (or System); none: the
                                         ;   Kernal carries its own (older disks)
+
+        ifdef   HDBOOT
+;----------------------------------------------------------------------
+; (2026-12-26) A hard drive's own boot track: -DHDBOOT. Whatever starts it
+; (Thistle, HDB-DOS's or SDC-DOS's DOS command) only has to load these 18
+; sectors at $2600 and jump past the "OS": the drive's own boot driver is at
+; the track's end and reads the rest, in all-RAM mode, by LSN, so no ROM's
+; disk routines are used and one loader serves every kind of drive. The
+; driver stays for the Kernal. The volume may be a partition: d_base is
+; where it starts on the device. LSN 0's DD.BT says where the track is.
+; tools/mkboothd.py makes the tracks; d_csum is the sum of .KERNAL's bytes.
+;----------------------------------------------------------------------
+d_base          fcb     0,0,0           ; (offset 38) the volume's first sector
+d_blob          fdb     0               ; (offset 41) the driver's bytes
+        endc
 
 ; RBF structure offsets (refs/nitros9/rbf.d)
 DD_DIR          equ     $08             ; sector 0: root directory's descriptor
@@ -101,9 +122,19 @@ v_ds            fcb     0               ; double sided (DD.FMT bit 0)
 v_root          fdb     0               ; (0.718) a folder's descriptor, kept
 v_name          fdb     0               ; the name lookup wants
 v_fend          fdb     0               ; where the file being read ends
+        ifdef   HDBOOT
+v_sum           fdb     0               ; the sum of the bytes read
+        endc
 
 ;----------------------------------------------------------------------
-start           sta     SAM_V0C         ; make sure we are in text mode
+start
+        ifdef   HDBOOT
+                orcc    #CC_I|CC_F
+                lds     #BOOT_LOAD-16
+                clra
+                tfr     a,dp
+        endc
+                sta     SAM_V0C         ; make sure we are in text mode
                 sta     SAM_V1C
                 sta     SAM_V2C
                 lda     PIA1_DB
@@ -134,7 +165,13 @@ bck             ldb     ,x+
 ;----------------------------------------------------------------------
 ; Load the Kernal
 ;----------------------------------------------------------------------
-load            ldd     d_count,pcr     ; dots = tracks touched = (count-1)/18+1
+load
+        ifdef   HDBOOT
+                lbsr    hd_drv          ; the drive's driver in place, started
+                jsr     DRV_AREA+DV_INIT
+                jsr     DRV_AREA+DV_ON
+        endc
+                ldd     d_count,pcr     ; dots = tracks touched = (count-1)/18+1
                 subd    #1
                 lda     #32             ; first dot column = (32 - dots) / 2
 dcount          deca
@@ -163,6 +200,9 @@ dcount          deca
                 ldd     d_load,pcr
                 std     v_dest,pcr
                 lbsr    ldfile
+        ifdef   HDBOOT
+                lbra    loaded
+        endc
                 tst     d_dname,pcr     ; (0.718; 2026-12-07: the
                 lbeq    loaded         ;   drivers out of the Kernal) the boot
                 ldd     v_root,pcr      ;   driver, a file of its own in
@@ -258,7 +298,11 @@ fd_cp           lda     ,x+
                 stx     v_seg,pcr
 seg             ldx     v_seg,pcr
                 ldd     SEG_SZ-2,x      ; the segment's sector count
+        ifdef   HDBOOT
+                lbeq    lf_x
+        else
                 beq     lf_x            ; a zero entry ends the list
+        endc
                 std     v_left,pcr
                 lbsr    lsn3            ; X still points at its starting LSN
                 ldx     v_seg,pcr
@@ -276,12 +320,31 @@ sg_sec          ldd     v_left,pcr
                 ldy     v_dest,pcr
 copy            cmpy    v_fend,pcr      ; (its own bytes only)
                 bhs     copy_x
+        ifdef   HDBOOT
+                ldb     ,x+
+                pshs    b
+                clra
+                addd    v_sum,pcr
+                std     v_sum,pcr
+                puls    a
+                cmpy    #DRV_AREA       ; the driver in use is not written over
+                blo     hd_st
+                cmpy    #DRV_END
+                bhs     hd_st
+                leay    1,y
+                bra     hd_nx
+hd_st           sta     ,y+
+hd_nx
+        else
                 lda     ,x+
                 sta     ,y+
+        endc
                 cmpx    #SECBUF+256
                 blo     copy
 copy_x          sty     v_dest,pcr
+        ifndef  HDBOOT
                 sta     SAM_TYC
+        endc
                 puls    cc
                 ldd     v_lsn,pcr       ; next sector of the segment
                 addd    #1
@@ -305,6 +368,11 @@ lf_x            rts
 ; Repeated subtraction is plenty: 35 turns at worst on a 35-track disk.
 ;----------------------------------------------------------------------
 rdlsn
+        ifdef   HDBOOT
+                lda     #RETRIES
+                sta     v_tries,pcr
+                bra     rl_try
+        endc
         ifdef   SDCBOOT                 ; (0.694) the LSN as it is: no tracks
                 lda     #RETRIES
                 sta     v_tries,pcr
@@ -328,6 +396,10 @@ rl_rem          addd    v_sptw,pcr      ; put the last subtraction back
 rl_ss
                 lda     #RETRIES
                 sta     v_tries,pcr
+        ifdef   HDBOOT
+rl_try          lbsr    hd_rd           ; the drive's own driver
+                bcc     rl_ok
+        else
         ifdef   SDCBOOT
 rl_try          lbsr    sb_rd           ; (0.694) the SDC's own command mode
                 beq     rl_ok
@@ -348,6 +420,7 @@ rl_try          lda     #2              ; read sector
                 jsr     [DSKCON]
                 tst     >DCSTA
                 beq     rl_ok
+        endc
         endc
         endc
                 dec     v_tries,pcr
@@ -396,6 +469,52 @@ cn_no           lda     #1
 ; Verify and start the Kernal
 ;----------------------------------------------------------------------
 loaded          lbsr    dot
+        ifdef   HDBOOT
+                jsr     DRV_AREA+DV_OFF
+                ldd     v_sum,pcr       ; every byte of the file as it was
+                cmpd    d_csum,pcr
+                lbne    hd_bad
+                clr     dk_wr           ; what the driver was asked with: as
+                ldd     #0              ;   the Kernal had it
+                std     dv_alsn
+                sta     dv_alsn+2
+                lbsr    hd_drv          ; the driver afresh
+                ldd     d_base,pcr      ; the volume's start: the Kernal's
+                std     dv_part         ;   drive A
+                lda     d_base+2,pcr
+                sta     dv_part+2
+                jmp     [d_entry,pcr]
+hd_bad          leax    s_kernbad,pcr
+                lbra    fail
+; hd_drv: the driver at the track's end into its place
+hd_drv          sta     SAM_TYS
+                leax    hd_blob,pcr
+                ldy     #DRV_AREA
+                ldu     d_blob,pcr
+hdd_l           lda     ,x+
+                sta     ,y+
+                leau    -1,u
+                cmpu    #0
+                bne     hdd_l
+                ldd     #0
+                std     mpiCfg          ; (no slots chosen yet)
+                sta     curDrive
+                sta     driveType
+                sta     dk_wr
+                rts
+; hd_rd: the sector v_lsn of the volume into v_buf; carry set: not read
+hd_rd           ldd     d_base+1,pcr
+                addd    v_lsn,pcr
+                std     dv_alsn+1
+                lda     d_base,pcr
+                adca    #0
+                sta     dv_alsn
+                clr     dk_wr
+                ldd     v_buf,pcr
+                std     <r4
+                jmp     DRV_AREA+DV_RW
+DRV_END         equ     $FEEE           ; (the driver area's end)
+        else
                 orcc    #CC_I|CC_F      ; BASIC's interrupt handlers go away now
                 sta     SAM_TYS
                 clr     DSKREG          ; drive motor off
@@ -417,6 +536,7 @@ kck_b           ldb     ,x+
                 leax    s_kernbad,pcr
                 bra     fail
 go              jmp     [d_entry,pcr]
+        endc
 
 ;----------------------------------------------------------------------
 ; fail: X = message; print it centred below the dots and stop
@@ -640,4 +760,7 @@ v_nv            fcb     0,0,0
 v_sp            fdb     0
         endc
 
+        ifdef   HDBOOT
+hd_blob         equ     *               ; (tools/mkboothd.py: the driver here)
+        endc
 ; (mkdsk.py checks that the loader fits the track)

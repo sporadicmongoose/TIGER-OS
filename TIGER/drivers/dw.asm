@@ -88,19 +88,32 @@ dv_head
                 else
                 org     DRV_AREA        ; the boot driver: in the driver area
                 endc
+        ifdef   HDBOOT                  ; (2026-12-26) the server's drive 0 a
+dv_head                                 ;   hard drive that starts by itself
+        endc
                 DRV_HEAD
                 fcb     0               ; DV_LIVE (the Kernal's dk_live)
+        ifdef   HDBOOT
+dv_flags        fcb     DVF_HDA
+        else
                 fcb     0               ; DV_FLAGS (the server checks sums)
+        endc
                 ifeq    DW-1
                 fcn     "DriveWire"     ; DV_NAME
                 else
                 fcn     "DriveWire (Becker)"
                 endc
+        ifdef   HDBOOT
+                include "hdboot.inc"
+        endc
 
 dk_init
         ifdef   DRAGON                  ; (0.669) the Dragon's keyboard
                 leax    kb_dscan,pcr
                 stx     kbDrvV
+        endc
+        ifdef   HDBOOT
+                lbsr    hdb_ini
         endc
                 clr     dk_wr
                 ifeq    DW-1
@@ -119,7 +132,8 @@ dw_k            fcb     0               ; this drive's kind (dwr_op)
 
 ; no motors, no heads: the block calls' brackets cost nothing
 dk_on
-dk_off          rts
+dk_off
+hdb_rts         rts
 
 ; dk_lim: B = how many tracks curDrive has (its driveType; 0: none), as
 ; the floppy driver reports it (RBF reads it for double stepping, which
@@ -153,7 +167,12 @@ k_NewDisk       jsr     dk_stx          ; (jsr: the Kernal, from a module anywhe
 ; dk_rw: one sector, dv_lsn, r4 the buffer, dk_wr nonzero to write. A
 ; checksum error is tried again (DW_TRIES); anything else comes back.
 ;----------------------------------------------------------------------
-dk_rw           tst     dk_wr           ; a write: this drive's cached
+dk_rw
+        ifdef   HDBOOT
+                lbsr    hdb_chk
+                lbcs    hdb_rts
+        endc
+                tst     dk_wr           ; a write: this drive's cached
                 beq     dwr_0           ;   sectors may be stale now
                 jsr     xc_wdk
 dwr_0           pshs    cc,y,u
@@ -186,7 +205,11 @@ dwr_c           decb
                 inca
                 bra     dwr_c
 dwr_dk          tfr     a,b
-dwr_dn          stb     dw_cmd+1,pcr
+dwr_dn
+        ifdef   HDBOOT
+                clrb                    ; (the server's drive 0, whatever its
+        endc                            ;   letter)
+                stb     dw_cmd+1,pcr
                 lda     dv_alsn         ; the LSN: 24 bits (0.747: the
                 sta     dw_cmd+2,pcr    ;   partition's start and the LSN)
                 ldd     dv_alsn+1
