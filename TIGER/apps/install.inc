@@ -101,8 +101,20 @@ in_er           leax    s_all,pcr       ; "Everything on HD0: is erased."
                 cmpa    #OK
                 lbne    in_quit
 
-in_go           leax    s_prep,pcr
+in_go           lbsr    in_libs         ; (2026-12-27) the UI Library high in the
+                lbsr    in_uil          ;   pool: where the start-up box had left
+                clr     in_hp,pcr       ;   it, it cut the free pages in two, and
+                ldb     #28             ;   the libraries were read again for each
+                jsr     mm_alloc        ;   file. These pages held while it loads
+                bcs     ig_b
+                stx     in_hp,pcr
+ig_b            leax    s_prep,pcr
                 lbsr    in_box
+                ldx     in_hp,pcr
+                beq     ig_c
+                ldb     #28
+                jsr     mm_rel
+ig_c
                 tst     in_upd,pcr
                 bne     in_tr
                 lbsr    in_vol
@@ -181,6 +193,10 @@ in_e            stx     <a2
 ; set: not even 2. in_rds, in_wrs: a turn's sector D from, to the LSN Y
 in_getm         bsr     in_libs
                 ldb     #32
+                tst     mmuKind         ; (2026-12-27) no extended RAM: 12, so
+                bne     igm_l           ;   File Tools (15 pages) stays beside
+                ldb     #12             ;   it: with all of them it was read
+                                        ;   again for each file
 igm_l           pshs    b
                 jsr     mm_free_pages   ; (D)
                 tsta
@@ -209,6 +225,12 @@ igm_g           puls    b
 in_libs         jsr     td_evict
                 ldx     #gs_desc
                 jmp     md_free
+; in_uil: the UI Library let go
+in_uil          lda     ui_desc
+                bmi     iu_x
+                ldx     #ui_desc
+                jsr     md_free
+iu_x            rts
 in_rds          bsr     in_slot
                 jmp     ReadLSN
 in_wrs          bsr     in_slot
@@ -619,7 +641,12 @@ in_boot         clr     in_nob,pcr
 ibt_w           lbsr    in_libs
                 ldb     #BPG            ; the file, in memory
                 jsr     mm_alloc
+                bcc     ibt_m
+                lbsr    in_uil          ; (no room: the UI Library goes)
+                ldb     #BPG
+                jsr     mm_alloc
                 lbcs    ibt_no
+ibt_m
                 stx     f_bp,pcr
                 clra
                 lbsr    open
@@ -993,6 +1020,7 @@ s_prep          fcn     "Preparing the drive"
 s_kern          fcn     ".KERNAL"
 s_prefs         fcn     "TIGER Prefs"
 s_btf           fcn     "Boot Tracks"
+in_hp           fdb     0
 s_self          fcn     "Install TIGER"
 s_swf           fcn     ".swap"
 s_swp           fcc     "TIGERSWP"

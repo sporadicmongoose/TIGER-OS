@@ -349,9 +349,20 @@ kc_c            clr     dataFileName    ; (0.950: no document named at start-
                 std     hour
                 lda     THB_DATE+5,x
                 sta     seconds
-                rts
-kc_ask          lda     #1              ; (the panel: offered at start-up)
+                lda     #3              ; (Set Up: the time is known)
+                fcb     $8C             ; (CMPX #: over the next)
+kc_ask          lda     #1              ; (offered at start-up)
+                leax    kc_setup,pcr    ; (2026-12-27) Set Up; a disk without
+                pshs    a               ;   it: the Clock panel
+                stx     <r6
+                jsr     k_FindFile
+                puls    a
+                bcc     kc_ru
+                cmpa    #3
+                beq     kc_x
                 leax    kc_name,pcr
+                bra     kc_run
+kc_ru           leax    kc_setup,pcr
 ; kc_run: X = a panel's name (a SYSTEM file), A = utilCmd: run as a desk
 ; accessory, as the deskTop runs it (not there: nothing to do)
 kc_run          sta     utilCmd
@@ -413,6 +424,7 @@ kp_nm           fcn     "Wallpaper n"
 kc_swap         fcn     "Swap Files"
 kc_pats         fcb     7,2,5,3,15,17,19,0  ; (the deskTop's dt_bg_bw)
 kc_name         fcn     "Clock"
+kc_setup        fcn     "Set Up"
 ku_name         fcn     "User Manager"
 
                 include "sudev.asm"     ; (0.722)

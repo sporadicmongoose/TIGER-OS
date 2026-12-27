@@ -15,8 +15,7 @@
 ;   "Session/User"           the signed-in account's number (1 byte)
 ;
 ; Run by Start-up at a cold start with utilCmd = UC_START:
-;   - no account: a box makes the first one (an admin), its home made
-;     (USER/<name> with Documents, Pictures and Downloads), signed in;
+;   - no account: nothing; Set Up (apps/setup.asm) makes the first one;
 ;   - one account: signed in with no box;
 ;   - two or more: the sign-in box, the accounts in a list (click twice,
 ;     or ENTER, on yours).
@@ -113,10 +112,8 @@ ds_a1           cmpa    #UA_ADD+1
 ds_a2           lbsr    do_del
                 bra     ds_um
 ds_boot         lda     nu,pcr          ; start-up
-                bne     dsb_1
-                lbsr    first           ; no account: the first one
-                bra     ds_x
-dsb_1           cmpa    #1
+                beq     ds_x            ; no account: Set Up makes the first
+                cmpa    #1
                 bne     dsb_2
                 lda     u_id,pcr        ; one: signed in
                 lbsr    signin
@@ -204,57 +201,6 @@ ad_n            incb
                 bra     ad_l
 ad_x            rts
 
-;----------------------------------------------------------------------
-; first: the first account (start-up, none there): its name asked; an
-; admin; its home made; signed in. No name typed: "User".
-;----------------------------------------------------------------------
-first           clr     u_name,pcr
-                leax    u_name,pcr
-                stx     <a2
-                leax    dlg_first,pcr
-                stx     <r0
-                jsr     DoDlgBox
-                tst     u_name,pcr
-                bne     fi_n
-                leax    s_dflt,pcr
-                leay    u_name,pcr
-fi_c            lda     ,x+
-                sta     ,y+
-                bne     fi_c
-fi_n            lda     #1              ; Users/1, an admin
-                ldb     #UF_ADMIN
-                lbsr    store
-                bcs     fi_x
-                lbsr    mkhome
-                lda     #1
-                lbra    signin
-fi_x            rts
-
-; store: A = the account's number, B = its flags, u_name its name: put in
-; the registry. Carry set: not written.
-store           adda    #'0
-                sta     k_num,pcr
-                stb     u_val,pcr
-                leax    u_name,pcr
-                leay    u_val+1,pcr
-                ldb     #1
-st_c            incb
-                lda     ,x+
-                sta     ,y+
-                bne     st_c
-                leax    k_user,pcr
-                leay    u_val,pcr
-                IO      IO_RSET
-                rts
-
-; signin: A = the account's number: "Session/User"
-signin          sta     u_val,pcr
-                leax    k_sess,pcr
-                leay    u_val,pcr
-                ldb     #1
-                IO      IO_RSET
-                rts
-
 ; cur: -> A = the signed-in account's number (0: none known)
 cur             leax    k_sess,pcr
                 leay    u_val,pcr
@@ -265,56 +211,7 @@ cur             leax    k_sess,pcr
                 clra
 cu_x            rts
 
-;----------------------------------------------------------------------
-; mkhome: u_name's home on the system drive: USER/<name>, and in it
-; Documents, Pictures and Downloads (a name already there: kept)
-;----------------------------------------------------------------------
-mkhome          lda     sysDrv
-                jsr     SetDevice
-                jsr     OpenDisk
-                bcs     mh_x
-                jsr     GetCurDir
-                std     u_cd,pcr
-                ldd     #0
-                jsr     SetCurDir
-                leax    s_user,pcr      ; USER (made if it is not there)
-                bsr     mh_in
-                bcs     mh_r
-                leax    u_name,pcr
-                bsr     mh_in
-                bcs     mh_r
-                leax    s_doc,pcr
-                bsr     mh_mk
-                leax    s_pic,pcr
-                bsr     mh_mk
-                leax    s_dl,pcr
-                bsr     mh_mk
-mh_r            ldd     u_cd,pcr
-                jmp     SetCurDir
-mh_x            rts
-; mh_mk: X = a name: a folder made here
-mh_mk           stx     <r0
-                jmp     MakeDir
-; mh_in: X = a name: the folder made here if missing, and gone into.
-; Carry set: neither.
-mh_in           pshs    x
-                stx     <r0
-                jsr     MakeDir         ; (NAME_EXISTS: there already)
-                puls    x
-                stx     <r6
-                jsr     FindFile
-                bcs     mi_x
-                lda     dirEntryBuf+OFF_GFILE_TYPE
-                cmpa    #FOLDER
-                bne     mi_no
-                lda     dirEntryBuf+OFF_DE_TR_SC
-                deca
-                ldb     dirEntryBuf+OFF_DE_TR_SC+1
-                jsr     SetCurDir
-                andcc   #~1
-mi_x            rts
-mi_no           orcc    #1
-                rts
+                include "accounts.inc"  ; store, signin, mkhome
 
 ;----------------------------------------------------------------------
 ; the box: the User Manager, or (u_boot) the sign-in box
@@ -658,17 +555,6 @@ sub_box         stx     <r0
 ;----------------------------------------------------------------------
 ; the boxes and texts
 ;----------------------------------------------------------------------
-dlg_first       fcb     DEF_DB_POS|1
-                fcb     DBTXTSTR,16,16
-                fdb     s_wel1
-                fcb     DBTXTSTR,16,28
-                fdb     s_wel2
-                fcb     DBTXTSTR,16,40
-                fdb     s_wel3
-                fcb     DBGETSTRING,16,52
-                fcb     a2,NLEN
-                fcb     OK,17,72
-                fcb     0
 dlg_add         fcb     DEF_DB_POS|1
                 fcb     DBTXTSTR,16,20
                 fdb     s_new
@@ -727,9 +613,6 @@ dlg_err         fcb     DEF_DB_POS|1
 s_title         fcn     "User Manager"
 s_signin        fcn     "Sign in"
 s_pick          fcn     "Double-click your name."
-s_wel1          fcn     "Welcome to TIGER."
-s_wel2          fcn     "Create your user account."
-s_wel3          fcn     "Enter your name:"
 s_new           fcn     "New account name:"
 s_del1          fcn     "Delete this account?"
 s_del2          fcn     "Its home folder is kept."
@@ -744,7 +627,6 @@ s_me1           fcn     "The account in use"
 s_me2           fcn     "cannot be deleted."
 s_err           fcn     "Account not saved."
 s_adm           fcn     " (admin)"
-s_dflt          fcn     "User"
 s_user          fcn     "USER"
 s_doc           fcn     "Documents"
 s_pic           fcn     "Pictures"

@@ -1027,6 +1027,9 @@ art_ask         lda     st,pcr          ; the start-up's offer only
                 lda     mmuKind         ; (2026-12-19) a Color Computer 3:
                 cmpa    #2              ;   RGB or composite in its place
                 lbeq    mon_ask
+                lda     uiNoAsk         ; (2026-12-27) only with colour fills on
+                bita    #4
+                beq     aa_no
                 tst     vidCfg          ; Green: none (0.662;
                 bne     aa_no           ;   2026-11-17 : no longer left out on a CoCo
                                         ;   3 or a PAL machine)

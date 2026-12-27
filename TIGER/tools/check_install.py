@@ -83,7 +83,7 @@ def check(kind, mach):
         open(hd, "wb").write(b"\xE5" * (size * 256))
     was = open(hd, "rb").read()
     shot = os.path.join(SH, kind)
-    run(DISK, ["at 60 key enter", "at 90 key enter", "at 115 key r", "at 151 key y", "at 160 key y",
+    run(DISK, ["at 60 key enter", "at 90 key enter", "at 115 key enter", "at 151 key y", "at 160 key y",
                "at 172 key enter", "at 900 shot %s-installed" % shot, "end 902"], hd, mach)
     now, bad = open(hd, "rb").read(), []
     if now[:base * 256] != was[:base * 256] or now[(base + size) * 256:] != was[(base + size) * 256:]:
@@ -106,7 +106,7 @@ def check(kind, mach):
     fd = os.path.join(T, "track.dsk")
     open(fd, "wb").write(fl)
     ram = os.path.join(T, "ram")
-    run(fd, ["at %d key enter" % t for t in (60, 90, 130)] + ["at 160 key r", "at 200 shot %s-started" % shot,
+    run(fd, ["at %d key enter" % t for t in (60, 90, 130)] + ["at 200 shot %s-started" % shot,
                                                             "at 201 ram " + ram, "end 202"], hd, mach)
     r = open(ram, "rb").read()
     r = r[0x70000:] if len(r) > 0x70000 else r

@@ -25,7 +25,7 @@ steps = """at 130 type AL
 at 134 key enter
 at 160 shot %s/clock.png
 at 165 key enter
-at 190 key r
+at 190 key enter
 at 225 key enter
 at 255 ckey u
 at 275 type STUFF
