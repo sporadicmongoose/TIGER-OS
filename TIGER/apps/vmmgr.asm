@@ -37,23 +37,7 @@
                 include "geosapi.inc"
                 include "devtab.inc"    ; (0.740) sname.inc
 
-vm_n            equ     VM_VARS+0
-vm_n2           equ     VM_VARS+1
-vm_h            equ     VM_VARS+2
-vm_vp           equ     VM_VARS+3
-vm_ovp          equ     VM_VARS+4
-vm_fr           equ     VM_VARS+5
-vm_best         equ     VM_VARS+6
-vm_bage         equ     VM_VARS+7
-vm_wr           equ     VM_VARS+8
-vm_odrv         equ     VM_VARS+9
-vm_tmp          equ     VM_VARS+10
-vm_pp           equ     VM_VARS+12
-vm_op           equ     VM_VARS+14
-vm_slot         equ     VM_VARS+16
-vm_mem          equ     VM_VARS+18
-vm_lsn          equ     VM_VARS+20
-vm_swe          equ     VM_VARS+22
+                include "vmcommon.inc"
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -73,37 +57,9 @@ vm_exports      fdb     k_VMAlloc,k_VMFree,k_VMMap,k_VMUnmap,vm_reset
                 fdb     vm_back,k_VMFlush ; (2026-12-26)
                 fdb     k_VMAllocW,k_VMMapW,k_VMUnmapW ; (2026-12-26) big handles
                 fdb     vm_nfio ; (2026-12-26) for the sliding text (vmsw.asm)
+                fdb     vm_pte,vm_salloc,vm_sfree,vm_sio ; (2026-12-27) the streams
+                                        ;   module's calls back (vmstream.asm)
 
-VM_PAGES        equ     128             ; virtual pages in all (1MB)
-VM_OBJS         equ     16
-VM_FRAMES       equ     4
-VM_FPG          equ     32              ; a frame: 32 pool pages (8K)
-VM_SPG          equ     8               ; (2026-12-26) a small page's: 2K
-
-VP_USED         equ     $80             ; page table entry: flags, location
-VP_RAM          equ     $40             ;   in frame (location)
-VP_SWAP         equ     $20             ;   a swap copy in slot (location +
-VP_CHG          equ     $10             ;   bits 0-1 of flags: the high part)
-VP_MAP          equ     $08             ;   mapped now: not to be moved
-VP_HI           equ     $03             ;   changed since its swap copy
-
-FR_PG           equ     0               ; frame entry: its first page (0 none)
-FR_VP           equ     1               ;   the page in it ($FF none)
-FR_AGE          equ     2               ;   when last mapped
-FR_SZ           equ     3               ;   its pool pages: VM_FPG or VM_SPG
-FR_ENT          equ     4
-
-; (2026-12-23: backed pages) a handle's pages can live in a list of runs of
-; sectors instead of swap slots (docs/virtual-memory.md). Such a page's
-; "slot" is BK_SLOT + its page number; no bit in VM_SB is used.
-BK_SLOT         equ     $0380
-BK_N            equ     4               ; handles backed at once
-BK_RUNS         equ     16              ; runs each
-BK_H            equ     0               ; its handle ($FF free)
-BK_DRV          equ     1
-BK_NR           equ     2
-BK_R            equ     3               ; (first sector 2, sectors 2)
-BK_ENT          equ     BK_R+BK_RUNS*4
 
 ; A = handle -> X its object entry (first page, count); carry set if none
 vm_obj          cmpa    #VM_OBJS
@@ -759,7 +715,7 @@ vm_pio          lda     FR_SZ,u
                 lslb
                 lslb
                 lslb
-                stb     pv_pc,pcr
+                stb     pv_pc
                 tfr     y,d
                 lsra
                 rorb
@@ -767,9 +723,9 @@ vm_pio          lda     FR_SZ,u
                 rorb
                 tfr     d,y
                 bra     vpi_g
-vpi_b           clr     pv_pc,pcr
+vpi_b           clr     pv_pc
 vpi_g           lda     #VM_SPG
-                sta     pv_np,pcr
+                sta     pv_np
                 lbsr    vm_sio
                 pshs    cc,x
                 clr     pv_sz,pcr
@@ -1009,7 +965,7 @@ bk_io           pshs    y,u
                 bne     bki_p
                 ldb     #32
 bki_p           mul
-                addb    pv_pc,pcr
+                addb    pv_pc
                 adca    #0
                 std     vm_lsn
                 lda     curDrive
@@ -1052,9 +1008,9 @@ bk_tab          fcb     $FF
 ; must be the one the pool saw: same ID), moves 32 sectors, and switches
 ; back. Carry set, X = the error.
 ;----------------------------------------------------------------------
-vm_slot_io      clr     pv_pc,pcr       ; (0.561) the whole page: pieces 0-31
+vm_slot_io      clr     pv_pc       ; (0.561) the whole page: pieces 0-31
                 lda     #32
-                sta     pv_np,pcr
+                sta     pv_np
 vm_sio          stx     vm_mem          ; (pv_pc, pv_np: the pieces)
                 clr     bk_on,pcr
                 cmpy    #BK_SLOT
@@ -1065,7 +1021,7 @@ vm_sio          stx     vm_mem          ; (pv_pc, pv_np: the pieces)
                 pshs    d
                 cmpy    ,s++
                 bhs     vsi_ms
-                lda     pv_np,pcr       ; a block: whole, or one piece
+                lda     pv_np       ; a block: whole, or one piece
                 cmpa    #32
                 lbeq    vm_mooh_io
                 cmpa    #VM_SPG
@@ -1080,7 +1036,7 @@ vms_l           ldy     1,s
                 ldd     vm_mem
                 inca
                 std     vm_mem
-                inc     pv_pc,pcr
+                inc     pv_pc
                 dec     ,s
                 bne     vms_l
                 ldx     #0
@@ -1129,7 +1085,7 @@ vsi_got         stx     vm_swe          ; its first LSN: + 32 x slot
                 lslb
                 rola
                 addd    SW_LSN,x
-                addb    pv_pc,pcr       ; (0.561) from its first piece
+                addb    pv_pc       ; (0.561) from its first piece
                 adca    #0
                 std     vm_lsn
 vsi_go2         lda     curDrive        ; to its drive
@@ -1153,7 +1109,7 @@ vsi_chk         jsr     rbf_mount       ; its disk still? If not (another
                 ldd     curDirHead+RBF_DD_DSK
                 cmpd    SW_DSK,x
                 bne     vsi_ask
-vsi_ok          lda     pv_np,pcr
+vsi_ok          lda     pv_np
                 sta     vm_n2
 vsi_l           ldd     vm_lsn
                 tst     bk_on,pcr       ; backed: vm_lsn is the sector in
@@ -1360,7 +1316,7 @@ vl_blk          suba    moohB0
                 ldd     #$2000
 vlb_l0          std     vl_got,pcr      ; (kept here: the reads use r7)
                 std     vl_left,pcr
-                clr     pv_pc,pcr
+                clr     pv_pc
 vlb_l           ldd     vl_left,pcr
                 beq     vlb_ok
                 ldd     vl_lsn,pcr
@@ -1379,7 +1335,7 @@ vlb_l           ldd     vl_left,pcr
                 tfr     d,y
                 lbsr    vm_piece_mx
                 bcs     vlb_x
-                inc     pv_pc,pcr
+                inc     pv_pc
                 ldd     vl_left,pcr
                 subd    #256
                 bhs     vlb_s
@@ -1481,440 +1437,31 @@ vmi_w           sta     ,x+
                 bne     vmi_w
                 rts
 
-;----------------------------------------------------------------------
-; The stream registers (docs/virtual-memory.md section 10): v0 and v1 in
-; the direct page, each a VM handle and a 24-bit byte position. The page
-; the position falls in is mapped and stays mapped (VM_SS: which, where,
-; written to) until the position leaves it or VFlush; then it is unmapped,
-; marked changed if written. Two streams on the same page share it.
-;
-; VGetByte (TIGER): X = v0 or v1 -> A = the byte, the position + 1
-; VPutByte (TIGER): X = v0 or v1, A = a byte: stored, the position + 1
-; VRead    (TIGER): X = v0 or v1, r0 = where to, r1 = count: copied out
-;                   (r0 past them, r1 0, the position + count)
-; VWrite   (TIGER): the same into the stream from r0
-; VFlush   (TIGER): X = v0 or v1: its page unmapped (before VMFree is not
-;                   needed; before the program ends, EnterDeskTop does it)
-; Carry set, X = the error: INV_RECORD past the handle's pages or no such
-; handle, INV_PARAM X not a stream register; VMMap's errors.
-; r0-r4 may change (a page from swap is read with the disk calls).
-;----------------------------------------------------------------------
-SS_H            equ     0               ; a stream's state: the handle,
-SS_P            equ     1               ;   the page mapped ($FF none),
-SS_A            equ     2               ;   its address,
-SS_D            equ     4               ;   written to
-SS_ENT          equ     5
+; The stream registers (docs/virtual-memory.md section 10; their code is the
+; module "VM Streams", apps/vmstream.asm, loaded at the first stream call:
+; here a call is a trampoline into it, the registers as the caller left
+; them). VGetByte, VPutByte, VRead, VWrite, VFlush, and vm_nfio (the sliding
+; text's, k_VMNfIO).
+vs_get          pshs    d,x,y,u
+                ldb     #0*2
+                bra     vx_go
+vs_put          pshs    d,x,y,u
+                ldb     #1*2
+                bra     vx_go
+vs_read         pshs    d,x,y,u
+                ldb     #2*2
+                bra     vx_go
+vs_write        pshs    d,x,y,u
+                ldb     #3*2
+                bra     vx_go
+vs_flush        pshs    d,x,y,u
+                ldb     #4*2
+                bra     vx_go
+vm_nfio         pshs    d,x,y,u
+                ldb     #5*2
+vx_go           ldx     #vx_desc
+                jmp     md_go
 
-vs_get          pshs    b,y,u
-                lbsr    vs_st
-                bcs     vg_x
-                lbsr    vs_at
-                bcs     vg_x
-                lda     ,y
-                pshs    a
-                ldd     #1
-                lbsr    vs_adv
-                puls    a
-                andcc   #~CC_C
-vg_x            puls    b,y,u,pc
-
-vs_put          pshs    d,y,u
-                lbsr    vs_st
-                bcs     vp_x
-                lbsr    vs_at
-                bcs     vp_x
-                lda     ,s
-                sta     ,y
-                lda     SS_D,u          ; (written: bit 0; 0.561)
-                ora     #1
-                sta     SS_D,u
-                ldd     #1
-                lbsr    vs_adv
-                andcc   #~CC_C
-vp_x            puls    d,y,u,pc
-
-vs_read         pshs    d,y,u
-                clra
-                bra     vs_blk
-vs_write        pshs    d,y,u
-                lda     #1
-vs_blk          pshs    a               ; (0 read, 1 write)
-                lbsr    vs_st
-                bcs     vb_e
-                ldd     <r0             ; the place and count on the stack:
-                pshs    d               ;   mapping a page from swap uses
-                ldd     <r1             ;   the disk calls, which use r0-r4
-                pshs    d               ; count 0, place 2, mode 4
-vb_l            ldd     ,s
-                beq     vb_ok
-                lbsr    vs_at           ; Y = the place, D = left in its page
-                bcs     vb_e2
-                cmpd    ,s
-                bls     vb_n
-                ldd     ,s
-vb_n            pshs    d               ; this much now
-                pshs    x,u             ; X 0, U 2, n 4, count 6, place 8,
-                ldx     8,s             ;   mode 10
-                ldu     4,s
-                tst     10,s
-                bne     vb_w
-vb_r            lda     ,y+
-                sta     ,x+
-                leau    -1,u
-                cmpu    #0              ; (LEAU does not set Z)
-                bne     vb_r
-                bra     vb_d
-vb_w            lda     ,x+
-                sta     ,y+
-                leau    -1,u
-                cmpu    #0              ; (LEAU does not set Z)
-                bne     vb_w
-vb_d            stx     8,s
-                puls    x,u
-                lda     6,s             ; written: the page changed
-                beq     vb_c
-                ora     SS_D,u
-                sta     SS_D,u
-vb_c            ldd     2,s
-                subd    ,s
-                std     2,s
-                puls    d
-                bsr     vs_adv
-                bra     vb_l
-vb_ok           ldd     2,s
-                std     <r0
-                ldd     #0
-                std     <r1
-                leas    5,s
-                andcc   #~CC_C
-                puls    d,y,u,pc
-vb_e2           ldd     2,s             ; (r0, r1: how far it got)
-                std     <r0
-                ldd     ,s
-                std     <r1
-                leas    4,s
-vb_e            leas    1,s
-                orcc    #CC_C
-                puls    d,y,u,pc
-
-vs_flush        pshs    d,y,u
-                bsr     vs_st
-                bcs     vf_x
-                lbsr    vs_drop
-                andcc   #~CC_C
-vf_x            puls    d,y,u,pc
-
-; X = a stream register -> U its state; carry set if X is not one
-vs_st           ldu     #VM_SS
-                cmpx    #v0
-                beq     vst_ok
-                leau    SS_ENT,u
-                cmpx    #v1
-                beq     vst_ok
-                ldx     #INV_PARAM
-                orcc    #CC_C
-                rts
-vst_ok          andcc   #~CC_C
-                rts
-
-; X, U = a stream: D bytes on
-vs_adv          addd    2,x
-                std     2,x
-                bcc     vsa_x
-                inc     1,x
-vsa_x           rts
-
-; X, U = a stream: its position's page mapped -> Y = the byte there, D =
-; the bytes from there to the page's end; carry set, X = the error
-vs_at           lda     1,x             ; the page: position / 8K
-                ldb     2,x
-                lsra
-                rorb
-                lsra
-                rorb
-                lsra
-                rorb
-                lsra
-                rorb
-                lsra
-                rorb
-                tsta
-                lbne    vat_bad
-                pshs    b
-                cmpb    SS_P,u
-                bne     vat_map
-                lda     ,x
-                cmpa    SS_H,u
-                bne     vat_map
-                tst     SS_D,u
-                bpl     vat_got         ; in a frame
-                lda     2,x             ; (0.561) a piece: the same one?
-                anda    #$1F
-                lsla
-                pshs    a
-                lda     SS_D,u
-                anda    #$3E
-                cmpa    ,s+
-                beq     vat_pg
-                bsr     vs_drop         ; another piece of the same page:
-                bra     vat_pc          ;   still no frame to try
-vat_map         bsr     vs_drop
-                tst     sw_nf,pcr       ; (0.697) the sliding text: pieces
-                bne     vat_pc          ;   only, no frame taken from the pool
-                pshs    x,u
-                lda     ,x
-                ldb     4,s
-                lbsr    k_VMMap
-                bcs     vat_nf
-                puls    x,u
-                sty     SS_A,u
-                lda     ,x
-                sta     SS_H,u
-                lda     ,s
-                sta     SS_P,u
-                clr     SS_D,u
-vat_got         leas    1,s
-                lda     2,x             ; the offset in it
-                anda    #$1F
-                ldb     3,x
-                ldy     SS_A,u
-                leay    d,y
-                pshs    d
-                ldd     #$2000
-                subd    ,s++
-                andcc   #~CC_C
-                rts
-vat_nf          cmpx    #INSUFF_SPACE   ; (0.561) no frame free: the page a
-                bne     vat_e           ;   piece at a time instead
-                puls    x,u
-vat_pc          bsr     vs_piece
-                bcs     vat_e1
-vat_pg          leas    1,s             ; Y = the byte in its piece, D = to
-                clra                    ;   the piece's end
-                ldb     3,x
-                ldy     SS_A,u
-                leay    d,y
-                pshs    d
-                ldd     #256
-                subd    ,s++
-                andcc   #~CC_C
-                rts
-vat_e1          leas    1,s
-                orcc    #CC_C
-                rts
-vat_e           leas    5,s
-                orcc    #CC_C
-                rts
-vat_bad         ldx     #INV_RECORD
-                orcc    #CC_C
-                rts
-
-; U = a stream: its page unmapped (changed if written), unless the other
-; stream is on the same page (it takes the written flag); X kept
-vs_drop         lda     SS_P,u
-                cmpa    #$FF
-                beq     vsd_x
-                tst     SS_D,u          ; (0.561) a piece: written back if
-                bmi     vsd_pc          ;   it was written to
-                pshs    x
-                ldy     #VM_SS
-                cmpu    #VM_SS
-                bne     vsd_o
-                leay    SS_ENT,y
-vsd_o           cmpa    SS_P,y
-                bne     vsd_u
-                ldb     SS_H,u
-                cmpb    SS_H,y
-                bne     vsd_u
-                lda     SS_D,u
-                ora     SS_D,y
-                sta     SS_D,y
-                bra     vsd_n
-vsd_u           ldb     SS_D,u
-                clra
-                tfr     d,x
-                lda     SS_H,u
-                ldb     SS_P,u
-                pshs    u
-                lbsr    k_VMUnmap
-                puls    u
-vsd_n           lda     #$FF
-                sta     SS_P,u
-                puls    x
-vsd_x           rts
-
-vsd_pc          pshs    x,y
-                lda     SS_D,u
-                bita    #1
-                beq     vsd_pn
-                pshs    u
-                lbsr    vs_wpiece
-                puls    u
-vsd_pn          lda     #$FF
-                sta     SS_P,u
-                puls    x,y,pc
-
-;----------------------------------------------------------------------
-; (0.561) Streams without a frame (2026-11-10: every program VM
-; and swap compliant). Beside the deskTop on a CoCo 2 no 8K is free for a
-; frame, so VMMap fails; the stream then holds one 256-byte piece of the
-; page in its own buffer (PV_BUF: v0's, then v1's) instead, read from the
-; page's MOOH block or swap slot (zeros if it was never written), and
-; written back when the stream leaves it or VFlush. SS_D in this mode:
-; bit 7 set, bits 1-5 the piece, bit 0 written. VMMap on a page a stream
-; holds a piece of, at the same time, sees the slot as it was.
-;----------------------------------------------------------------------
-; vs_piece: X = a stream, U its state, the page at 2,s (vs_at's): its
-; piece in the stream's buffer; carry set, X the error
-vs_piece        pshs    x,u             ; (the page now at 6,s)
-                ldy     #VM_SS          ; the other stream on a piece of the
-                cmpu    #VM_SS          ;   same page: written back first
-                bne     vsp_o
-                leay    SS_ENT,y
-vsp_o           tst     SS_D,y
-                bpl     vsp_b
-                lda     SS_P,y
-                cmpa    6,s
-                bne     vsp_b
-                lda     SS_H,y
-                cmpa    ,x
-                bne     vsp_b
-                tfr     y,u
-                bsr     vs_drop
-                ldu     2,s
-                ldx     ,s
-vsp_b           leay    PV_BUF,pcr      ; its buffer
-                cmpu    #VM_SS
-                beq     vsp_y
-                leay    256,y
-vsp_y           sty     SS_A,u
-                lda     ,x
-                sta     SS_H,u
-                lda     6,s
-                sta     SS_P,u
-                lda     2,x             ; the piece: position / 256 in the page
-                anda    #$1F
-                sta     pv_pc,pcr
-                lsla
-                ora     #$80
-                sta     SS_D,u
-                lda     ,x              ; where the page is
-                ldb     6,s
-                lbsr    vm_pte
-                bcs     vsp_e
-                lda     ,x
-                bita    #VP_SWAP
-                beq     vsp_z
-                anda    #VP_HI          ; in a slot: the piece read
-                ldb     1,x
-                tfr     d,y
-                ldx     SS_A,u
-                clr     vm_wr
-                lda     #1
-                sta     pv_np,pcr
-                lbsr    vm_sio
-                bcs     vsp_e
-                bra     vsp_ok
-vsp_z           ldx     SS_A,u          ; never written: zeros
-                clrb
-vsp_zl          clr     ,x+
-                decb
-                bne     vsp_zl
-vsp_ok          andcc   #~CC_C
-                puls    x,u,pc
-vsp_e           ldu     2,s             ; (the stream holds nothing)
-                lda     #$FF
-                sta     SS_P,u
-                stx     ,s
-                orcc    #CC_C
-                puls    x,u,pc
-
-; vs_wpiece: U = a stream holding a written piece: it into the page's slot.
-; A page never written gets a slot first, its other 31 pieces zeros.
-vs_wpiece       lda     SS_D,u
-                anda    #$3E
-                lsra
-                sta     pv_pc,pcr
-                sta     pv_wp,pcr
-                lda     #1
-                sta     pv_np,pcr
-                lda     SS_H,u
-                ldb     SS_P,u
-                lbsr    vm_pte
-                bcs     vpw_x
-                stx     vm_pp
-                lda     ,x
-                bita    #VP_SWAP
-                beq     vpw_new
-                anda    #VP_HI          ; its slot: the piece written there
-                ldb     1,x
-                tfr     d,y
-                bra     vpw_io
-vpw_new         pshs    u               ; a new slot
-                lbsr    vm_salloc
-                puls    u
-                bcs     vpw_full
-                sty     vm_slot
-                bsr     vpw_io          ; this piece, then zeros (this one's
-                bcs     vpw_free        ;   buffer, written already) to the
-                ldx     SS_A,u          ;   others
-                clrb
-vpw_zb          clr     ,x+
-                decb
-                bne     vpw_zb
-                clr     pv_pc,pcr
-vpw_zl          lda     pv_pc,pcr
-                cmpa    pv_wp,pcr
-                beq     vpw_zn
-                ldy     vm_slot
-                bsr     vpw_io
-                bcs     vpw_free
-vpw_zn          inc     pv_pc,pcr
-                lda     pv_pc,pcr
-                cmpa    #32
-                blo     vpw_zl
-                ldx     vm_pp           ; the page is in the slot now
-                ldd     vm_slot
-                anda    #VP_HI
-                ora     #VP_USED|VP_SWAP
-                sta     ,x
-                stb     1,x
-                andcc   #~CC_C
-vpw_x           rts
-vpw_full        ldx     #INSUFF_SPACE
-                orcc    #CC_C
-                rts
-vpw_free        pshs    x
-                ldy     vm_slot
-                lbsr    vm_sfree
-                puls    x
-                orcc    #CC_C
-                rts
-; Y = a slot, U = the stream: its buffer to piece pv_pc
-vpw_io          ldx     SS_A,u
-                lda     #1
-                sta     vm_wr
-                pshs    u
-                lbsr    vm_sio
-                puls    u
-                rts
-
-sw_nf           fcb     0
-
-; vm_nfio (2026-12-26; the sliding text's, in apps/vmsw.asm, through
-; k_VMNfIO): A = 0 read / 1 write, r0, r1 and the stream register v1 set:
-; VRead or VWrite on v1, with no frame taken from the pool (pieces only)
-vm_nfio         pshs    a
-                ldx     #v1
-                inc     sw_nf,pcr
-                tst     ,s+
-                bne     nfi_w
-                lbsr    vs_read
-                bra     nfi_x
-nfi_w           lbsr    vs_write
-nfi_x           pshs    cc
-                clr     sw_nf,pcr
-                puls    cc,pc
 
 ;----------------------------------------------------------------------
 ; vm_piece_mx: Y = a MOOH block, vm_mem = 256 bytes, piece pv_pc, vm_wr =
@@ -1982,7 +1529,7 @@ pmx_3           stb     pv_own,pcr
                 lsla
                 lsla
                 lsla
-                adda    pv_pc,pcr
+                adda    pv_pc
                 clrb
                 tfr     d,y
                 ldx     vm_mem
@@ -2298,7 +1845,7 @@ vmaw_w          ldx     bg_e,pcr
                 leax    pv_bmc,pcr
                 stx     vm_mem
                 lda     #1
-                sta     pv_np,pcr
+                sta     pv_np
                 sta     vm_wr
                 lbsr    bg_rw
                 bcs     vmaw_x
@@ -2506,7 +2053,7 @@ bg_rw           clr     bk_on,pcr
                 bra     bgq_s
 bgq_r           addd    #11
 bgq_s           std     bgr_a,pcr
-                lda     pv_np,pcr
+                lda     pv_np
                 sta     bgr_n,pcr
 bgq_l           ldx     bg_e,pcr
                 lda     BG_NR,x
@@ -2749,7 +2296,7 @@ bg_getbm        pshs    d
                 leax    pv_bmc,pcr
                 stx     vm_mem
                 lda     #1
-                sta     pv_np,pcr
+                sta     pv_np
                 clr     vm_wr
                 lbsr    bg_rw
                 bcs     bgb_er
@@ -2794,7 +2341,7 @@ bg_bmw          lda     bg_tag,pcr
                 leax    pv_bmc,pcr
                 stx     vm_mem
                 lda     #1
-                sta     pv_np,pcr
+                sta     pv_np
                 sta     vm_wr
                 lbra    bg_rw
 
@@ -2817,7 +2364,7 @@ bg_wr           lda     BF_H,y
                 lbsr    bg_da
                 std     vm_mem
                 lda     #2
-                sta     pv_np,pcr
+                sta     pv_np
                 lda     #1
                 sta     vm_wr
                 pshs    u,y
@@ -2880,7 +2427,7 @@ bgj_l           ldd     bg_s,pcr
                 lbsr    bg_da
                 std     vm_mem
                 lda     #2
-                sta     pv_np,pcr
+                sta     pv_np
                 clr     vm_wr
                 pshs    u
                 lbsr    bg_rw
@@ -3206,20 +2753,16 @@ pv_sz           fcb     0               ; a page's sectors if 8 (0: 32)
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *
-; (0.561) its data memory: the streams' piece buffers and their state
-PV_BUF          equ     mod_end         ; v0's piece, then v1's
-pv_pc           equ     mod_end+512     ; the first piece of an I/O
-pv_np           equ     mod_end+513     ;   and how many (32: the page)
-pv_wp           equ     mod_end+514     ; the piece being written back
-pv_blk          equ     mod_end+515     ; vm_piece_mx: the block,
-pv_lo           equ     mod_end+516     ;   the module's segments,
-pv_hi           equ     mod_end+517
-pv_own          equ     mod_end+518     ;   the window's own block,
-pv_n            equ     mod_end+519     ;   8-byte steps left
-pv_fix          equ     mod_end+520     ; (0.567) the swap drive is not a floppy
-pv_fs           equ     mod_end+521     ; (2026-12-26) the frame wanted: VM_FPG, VM_SPG
-pv_mh           equ     mod_end+522     ; VMMap's handle
-pv_af           equ     mod_end+523     ; VMAlloc's: small; VMFree's
-PV_END          equ     mod_end+524
+; its data memory (the streams' piece buffers are the streams module's now)
+pv_blk          equ     mod_end+0       ; vm_piece_mx: the block,
+pv_lo           equ     mod_end+1       ;   the module's segments,
+pv_hi           equ     mod_end+2
+pv_own          equ     mod_end+3       ;   the window's own block,
+pv_n            equ     mod_end+4       ;   8-byte steps left
+pv_fix          equ     mod_end+5       ; (0.567) the swap drive is not a floppy
+pv_fs           equ     mod_end+6       ; (2026-12-26) the frame wanted: VM_FPG, VM_SPG
+pv_mh           equ     mod_end+7       ; VMMap's handle
+pv_af           equ     mod_end+8       ; VMAlloc's: small; VMFree's
+PV_END          equ     mod_end+9
 pv_bmc          equ     PV_END          ; (2026-12-26) a big handle's bitmap sector
-PV_DATA         equ     524+256         ; (the sliding text's 512, sw_tmp and sw_ld, are in vmsw.asm now)
+PV_DATA         equ     9+256         ; (the sliding text's 512, sw_tmp and sw_ld, are in vmsw.asm now)

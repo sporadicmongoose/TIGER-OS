@@ -373,6 +373,16 @@ to hold it (a table of 8192 pages does not fit in the Kernal's RAM).
   code and 0.8K of data, so it loads into its block and takes no pool page there. The jump-table addresses are the
   same; the module's calls go through the manager's stubs, and one more stub (k_VMNfIO, not a public call) does
   the stream read or write it needs with no frame taken.
+- **The manager's resident part (2026-12-27):** the stream registers' code (VGetByte, VPutByte, VRead, VWrite, VFlush
+  and the k_VMNfIO read or write) is a module of its own, `VM Streams` (apps/vmstream.asm, 0.9K with its two 256-byte
+  piece buffers), loaded at the first stream call and let go at EnterDeskTop. The manager keeps a six-byte trampoline
+  for each in its export table (so every address in the jump table is the same) that goes to it through its
+  descriptor; the module reaches the manager's page-table, slot and I/O routines (`vm_pte`, `vm_salloc`,
+  `vm_sfree`, `vm_sio`) through the manager's descriptor, so it works with the manager in a window block as in the
+  pool. The first and count of the piece being moved (`pv_pc`, `pv_np`) are two bytes of fixed RAM both share
+  (`VM_SHARE`, memmap.inc). The manager is 6.6K as a result. `tools/check_stream.py` (apps/sttest.asm, with
+  `--mooh` only: no swap needed) runs the stream calls with frames across page boundaries; `tools/check_sw.py
+  --mooh` runs them with pieces only.
 - **Tests:** `tools/test_linmem.py` (the library against a model, handles up to 4.7M); `tools/check_hyfsbig.sh` (a
   3000K handle in a HyFS temporary file, `--sectors` makes the volume big enough);
   `make build/coco2/hyfsbig.dsk` for the test disk; `tools/check_sw.py` (apps/swtest.asm: the sliding text, on a

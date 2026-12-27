@@ -36,16 +36,21 @@ WL_B            equ     $C1             ;   routine: in block A, or B (fontx.asm
                                         ;   (0.688) $A0 + n: block C
 WL_H            equ     $E0             ; MD_H of one in the window: WL_H + block
 
-vm_desc         fcb     $FF,$A0+20      ; (0.688: a window library in a block
+vm_desc         fcb     $FF,$A0+24      ; (0.688: a window library in a block
                                         ;   of its own, C: on a MOOH or CoCo 3
                                         ;   no pool pages, so it is there beside
                                         ;   any program; the applications' note)
                 fdb     s_vmmod
-                zmb     2*20
+                zmb     2*24
 ; (2026-12-26) the sliding text, SWOpen to SWLoad, is a module of its own
 ; (apps/vmsw.asm): the VM Manager with it was over 8K, too big for its block
 vt_desc         fcb     $FF,6
                 fdb     s_vtmod
+                zmb     2*6
+; (2026-12-27) the stream registers' code, VGetByte to VFlush and k_VMNfIO,
+; is a module of its own (apps/vmstream.asm): the manager's trampolines load it
+vx_desc         fcb     $FF,6
+                fdb     s_vxmod
                 zmb     2*6
 ; (0.706: vid_desc, fs_desc, mp_desc in the low part, kernal.asm: room)
 ; (0.704: their names in the low part, kernal.asm: room for UpperMap)
@@ -53,6 +58,7 @@ vt_desc         fcb     $FF,6
 vm_init         lda     #$FF            ; no module loaded (a warm start too)
                 sta     vm_desc+MD_H
                 sta     vt_desc+MD_H
+                sta     vx_desc+MD_H
                 sta     vid_desc+MD_H
                 sta     fs_desc+MD_H
                 sta     mp_desc+MD_H
@@ -402,6 +408,8 @@ mua_p           lbsr    k_mpout
 mua_q           ldx     #mp_desc
                 bsr     md_free
 mua_m           ldx     #vt_desc
+                bsr     md_free
+                ldx     #vx_desc
                 bsr     md_free
                 ldx     #vm_desc
 ; X = a descriptor: its pages freed if loaded
