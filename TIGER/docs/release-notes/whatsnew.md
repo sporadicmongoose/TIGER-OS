@@ -25,6 +25,15 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.19 [Kernal 0.2.36] (27 December)
+
+#### Changed
+- **The memory manager is smaller.** Its stream calls (VGetByte, VPutByte, VRead, VWrite, VFlush) are now a module of their own, "VM Streams", loaded when a program first uses them. This is the first step towards a small memory core that always stays loaded. Programs don't change.
+
+#### Added
+- **A disk driver template in the SDK,** with its test, so new drive types can be written against a documented interface.
+- **Stream Test** (`tools/check_stream.py`), the first test of the stream calls.
+
 ### 0.8.18 (26 December)
 
 #### Added
