@@ -1,14 +1,6 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
-dt_mk_das       lda     DTK_NDA         ; (0.558: kept: as they were)
-                tst     dt_cm          
-                bne     dmd_k
-                ldx     #DT_DANM
-                lda     #DESK_ACC
-                ldb     #DT_DA_MAX
-                lbsr    dt_ftypes
-                lda     dt_nfnd        
-                sta     DTK_NDA
+dt_mk_das       lda     DTK_NDA         ; (names and count: dt_scan, or kept)
 dmd_k           sta     dt_nda         
                 clrb
 dmd_lp          cmpb    dt_nda         

@@ -21,20 +21,13 @@ dsa_x           lda     dt_cur_drive
 ; TigerWRITE): drive A's names are kept in DT_APNM, with dtApA of them,
 ; and another drive's go in dt_apnm2 and follow them. A name already
 ; listed is not listed again.
-dt_mk_appls     lbsr    dt_mk_das       ; (and the desk accessories)
+dt_mk_appls     tst     dt_cm
+                bne     dma_kp
+                lbsr    dt_scan
+dma_kp          lbsr    dt_mk_das       ; (and the desk accessories)
                 clr     dt_napp        
-                ldx     #DT_APNM        ; the system drive (0.546: A, or a
-                lda     dt_ld_drive     ;   hard drive): DT_APNM, kept
-                cmpa    sysDrv
-                beq     dma_sc
-                ldx     #dt_apnm2          ; another: its own list
-dma_sc          stx     dt_apbuf       
                 tst     dt_cm                 ; (0.558: kept: drive A's as they were)
                 bne     dma_a
-                lda     #APPLICATION    ; (2026-11-03: programs live
-                ldb     #DT_APPL_MAX+1  ;   in Applications and System:
-                lbsr    dt_ftypes       ;   FindFTypes looks there too)
-                lbsr    dt_apda         ; (and Applications' accessories)
                 lda     dt_ld_drive    
                 cmpa    sysDrv
                 bne     dma_a
@@ -152,30 +145,101 @@ dml_s           jsr     dt_rel
                 lbra    dml_lp
 dml_x           rts
 
-; the desk accessories kept in the Applications folders (the top's and
-; USER's) after the applications in DT_APNM: the apps menu shows what
-; Applications holds (2026-11-08); the geos menu still lists
-; every accessory, as GEOS does
-dt_apda         jsr     GetCurDir
-                bcs     dpa_r
-                std     dt_apcd        
-                ldd     #0              ; the top's Applications
+; The names for both menus (2026-12-27): the top folder and the two
+; Applications folders (the top's and USER's) read once, applications into
+; dt_apbuf, accessories into DT_DANM after System Info and Task Manager,
+; which are in System. FindFTypes did it before, twice through every file
+; of System too: half a minute more on a floppy at each start, and on a
+; 64K machine File Tools had no room beside the File Manager, so the TIGER
+; menu got a blank item for its error. The accessories in Applications
+; then follow the applications in the apps menu (2026-11-08)
+dt_scan         clr     DTK_NDA
+                clr     dsc_n0,pcr
+                clr     dt_nfnd
+                ldx     #DT_APNM        ; the system drive (0.546: A, or a
+                lda     dt_ld_drive     ;   hard drive): DT_APNM, kept
+                cmpa    sysDrv
+                beq     dsc_b
+                ldx     #dt_apnm2       ; another: its own list
+dsc_b           stx     dt_apbuf
+                leax    s_dsinfo,pcr
+                bsr     dsc_sys
+                leax    s_dstask,pcr
+                bsr     dsc_sys
+                jsr     GetCurDir
+                bcs     dsc_m
+                std     dt_apcd
+                ldd     #0              ; the top folder
+                std     dsc_ap,pcr
                 jsr     SetCurDir
-                ldx     #s_dt_apps     
-                bsr     dpa_fold
+                lbsr    dpa_in2
+                ldx     #s_dt_apps      ; its Applications
+                lbsr    dpa_fold
                 ldd     #0              ; USER's
                 jsr     SetCurDir
-                ldx     #s_dt_user     
+                ldx     #s_dt_user
                 stx     <r6
                 jsr     FindFile
                 bcs     dpa_x
                 bsr     dpa_in
                 bcs     dpa_x
-                ldx     #s_dt_apps     
-                bsr     dpa_fold
-dpa_x           ldd     dt_apcd        
-                jmp     SetCurDir
-dpa_r           rts
+                ldx     #s_dt_apps
+                lbsr    dpa_fold
+dpa_x           ldd     dt_apcd
+                jsr     SetCurDir
+dsc_m           clrb                    ; the accessories: into the TIGER menu,
+dsc_ml          cmpb    dsc_n0,pcr      ;   and after the applications
+                bhs     dsc_x
+                pshs    b
+                lda     #17
+                mul
+                leax    dsc_buf,pcr
+                leax    d,x
+                pshs    x
+                bsr     dsc_tm
+                puls    x
+                bsr     dsc_app
+                puls    b
+                incb
+                bra     dsc_ml
+; X = an accessory of System: into DT_DANM if the disk has it
+dsc_sys         stx     <r6
+                pshs    x
+                jsr     FindFile
+                puls    x
+                bcs     dsc_x
+dsc_tm          ldy     #DTK_NDA
+                ldu     #DT_DANM
+                ldb     #DT_DA_MAX
+                bra     dsc_add
+dsc_da          leay    dsc_n0,pcr
+                leau    dsc_buf,pcr
+                bra     dsc_n
+dsc_app         ldy     #dt_nfnd
+                ldu     dt_apbuf
+dsc_n           ldb     #DT_APPL_MAX+1
+; X = a name (to a 0 or $A0), U = names, Y = their count, B = the most
+dsc_add         pshs    b
+                lda     ,y
+                cmpa    ,s+
+                bhs     dsc_x
+                inc     ,y
+                ldb     #17
+                mul
+                leau    d,u
+                ldb     #16
+dsc_c           lda     ,x
+                beq     dsc_c1
+                leax    1,x
+                cmpa    #$A0
+                bne     dsc_c1
+                clra
+                leax    -1,x
+dsc_c1          sta     ,u+
+                decb
+                bne     dsc_c
+                clr     ,u
+dsc_x           rts
 ; dpa_in: into the folder FindFile found; carry set if it is not one
 dpa_in          lda     dirEntryBuf+OFF_GFILE_TYPE
                 cmpa    #FOLDER
@@ -186,62 +250,35 @@ dpa_in          lda     dirEntryBuf+OFF_GFILE_TYPE
                 jmp     SetCurDir
 dpi_no          orcc    #1
                 rts
-; dpa_fold: X = a folder's name here: its accessories' names added
+; dpa_fold: X = a folder's name here: its programs' names added
+; (dpa_in2: this folder's)
 dpa_fold        stx     <r6
                 jsr     FindFile
                 bcs     dpf_x
+                ldd     dirEntryBuf+OFF_DE_TR_SC ; (a USER with no Applications:
+                cmpd    dsc_ap,pcr      ;   the top's found again)
+                beq     dpf_x
+                std     dsc_ap,pcr
                 bsr     dpa_in
                 bcs     dpf_x
-                jsr     Get1stDirEntry
+dpa_in2         jsr     Get1stDirEntry
 dpf_lp          bcs     dpf_x
                 cmpy    #0
                 bne     dpf_x
+                ldx     #dirEntryBuf+OFF_FNAME
                 lda     dirEntryBuf+OFF_GFILE_TYPE
                 cmpa    #DESK_ACC
+                bne     dpf_ap
+                bsr     dsc_da
+                bra     dpf_nx
+dpf_ap          cmpa    #APPLICATION
                 bne     dpf_nx
-                lda     dt_nfnd        
-                cmpa    #DT_APPL_MAX+1
-                bhs     dpf_x
-                ldb     #17
-                mul
-                ldx     dt_apbuf       
-                leax    d,x
-                ldy     #dirEntryBuf+OFF_FNAME
-                ldb     #16
-dpf_cp          lda     ,y+
-                cmpa    #$A0
-                bne     dpf_c1
-                clra
-dpf_c1          sta     ,x+
-                decb
-                bne     dpf_cp
-                clr     ,x
-                inc     dt_nfnd        
+                bsr     dsc_app
 dpf_nx          jsr     GetNxtDirEntry
                 bra     dpf_lp
 dpf_x           rts
-
-; X = a buffer, A = a GEOS type, B = how many: FindFTypes (the current
-; folder, then System and Applications); dt_nfnd = the names found
-dt_ftypes       stx     <r6
-                pshs    x
-                sta     <r7L
-                stb     <r7H
-                ldd     #0
-                std     <r10
-                jsr     FindFTypes
-                sta     dt_nfnd        
-                ldb     #17             ; the names' $A0 padding: ends
-                mul
-                tfr     d,y
-                puls    x
-                leay    ,y
-                beq     dfy_x
-dfy_l           lda     ,x
-                cmpa    #$A0
-                bne     dfy_n
-                clr     ,x
-dfy_n           leax    1,x
-                leay    -1,y
-                bne     dfy_l
-dfy_x           rts
+s_dsinfo        fcn     "System Info"
+s_dstask        fcn     "Task Manager"
+dsc_n0          fcb     0
+dsc_ap          fdb     0
+dsc_buf         zmb     (DT_APPL_MAX+1)*17
