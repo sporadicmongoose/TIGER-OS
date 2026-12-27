@@ -984,6 +984,10 @@ dt_draw_drives  lda     #DT_PAT_DESK    ; clear the column (old labels)
 ddr_each        lda     dt_drv_ix,pcr
                 cmpa    dt_ndrives,pcr
                 lbhs    ddr_x
+                tfr     a,b             ; (2026-12-26) a floppy with no driver
+                lbsr    dt_dhid         ;   (TIGER started from a hard drive):
+                lbcs    ddr_nx          ;   not shown
+                lda     dt_drv_ix,pcr
                 leax    dt_ic_drive,pcr ; 5 1/4", or 3 1/2" (DRV_35IN)
                 ldy     #driveType      ;   (2026-11-01: an icon
                 ldb     a,y             ;   for each kind of drive)
@@ -1070,9 +1074,44 @@ ddr_pl          ldb     dt_drv_y,pcr
                 lda     dt_drv_y,pcr
                 adda    #DT_DRV_STEP
                 sta     dt_drv_y,pcr
-                inc     dt_drv_ix,pcr
+ddr_nx          inc     dt_drv_ix,pcr
                 lbra    ddr_each
 ddr_x           rts
+; dt_dhid: B = a drive -> carry set: it has no driver. A floppy's letter left
+; on the boot driver when that is a hard drive's, moved to its own letter.
+; B kept. (Here until a floppy driver can be loaded beside the hard drive's.)
+DRV_FLG         equ     22              ; drvif.inc's DV_FLAGS and DVF_MOVED (its
+DRV_MOVED       equ     4               ;   DV_NAME is another's here)
+dt_dhid         ldx     #driveType
+                lda     b,x
+                anda    #DRV_KIND
+                bne     ddh_ok
+                ldx     #dv_tab
+                abx
+                abx
+                ldx     ,x
+                lda     DRV_FLG,x
+                bita    #DRV_MOVED
+                beq     ddh_ok
+                orcc    #CC_C
+                rts
+ddh_ok          andcc   #~CC_C
+                rts
+; dt_dplace: B = a place in the drive column (0 the top) -> B = the drive
+; shown there; carry set: none
+dt_dplace       pshs    b
+                ldb     #$FF
+ddp_l           incb
+                cmpb    dt_ndrives,pcr
+                bhs     ddp_no
+                bsr     dt_dhid
+                bcs     ddp_l
+                dec     ,s
+                bpl     ddp_l
+                andcc   #~CC_C
+                puls    a,pc
+ddp_no          orcc    #CC_C
+                puls    a,pc
 
 ; Draw drive borders: active drive gets Pattern 34 Red, inactive gets Pattern 10 Blue
 dt_draw_drive_borders
@@ -1920,8 +1959,8 @@ ddr_dl          cmpa    #DT_DRV_STEP
                 suba    #DT_DRV_STEP
                 incb
                 bra     ddr_dl
-ddr_df          cmpb    dt_ndrives,pcr
-                bhs     ddr_none
+ddr_df          lbsr    dt_dplace
+                bcs     ddr_none
                 cmpb    dt_cur_drive,pcr
                 beq     ddr_none        ; its own drive: nothing to do
                 stb     utilDest        ; another drive: File Copy, told (0.557:
@@ -2014,10 +2053,7 @@ dt_cptxt        lda     ,u+
 dt_cpt_end      clr     ,x
 
                 ; The file's own icon from its GEOS header (dt_load_icons),
-                ; as GEOS shows it; without one, a built-in icon by name:
-                ; GeoWrite, GeoPaint, Calc09, Notes / TIGER Guide (note
-                ; pads), Terminal, DESK TOP, Hello (an application); the
-                ; rest documents
+                ; as GEOS shows it; without one, a built-in icon by its type
                 lda     dt_clk_slot,pcr ; the file's index
                 lbsr    dt_slot_fidx
                 tfr     a,b
@@ -2052,41 +2088,33 @@ dic_nm          cmpa    #DT_RS_BAS      ; RS-DOS files: by type (icons
 dic_o9          leax    dt_ic_os9file,pcr ; OS-9 files: by kind (LEAX sets
                 cmpa    #DT_OS9_DATA    ;   Z: compare after it)
                 blo     dic_nm2
-                lbeq    dt_ic_ok
+                beq     dic_dat
                 leax    dt_ic_os9prog,pcr
                 cmpa    #DT_OS9_PROG
                 lbeq    dt_ic_ok
                 leax    dt_ic_os9mod,pcr
                 lbra    dt_ic_ok
-dic_nm2          lda     dt_name_buf,pcr
-                ldb     dt_name_buf+3,pcr
-                cmpa    #'G
-                bne     dic_c
-                leax    dt_ic_write,pcr
-                cmpb    #'W
-                lbeq    dt_ic_ok
-                leax    dt_ic_paint,pcr
-                cmpb    #'P
-                lbeq    dt_ic_ok
-                bra     dic_doc
-dic_c           leax    dt_ic_calc,pcr
-                cmpa    #'C
-                lbeq    dt_ic_ok
-                leax    dt_ic_notepad,pcr
-                cmpa    #'N
-                lbeq    dt_ic_ok
-                cmpa    #'T
-                bne     dic_d
-                ldb     dt_name_buf+1,pcr
-                cmpb    #'I             ; TIGER Guide
-                lbeq    dt_ic_ok
-                leax    dt_ic_term,pcr  ; Terminal
+; a data file: by its name's ending (2026-12-26): .SNG a song
+dic_dat         leau    dt_name_buf,pcr
+dda_e           lda     ,u+
+                bne     dda_e
+                ldd     -5,u
+                andb    #$DF            ; (small letters too)
+                cmpd    #'.*256+'S
+                lbne    dt_ic_ok
+                ldd     -3,u
+                anda    #$DF
+                andb    #$DF
+                cmpd    #'N*256+'G
+                lbne    dt_ic_ok
+                leax    dt_ic_song,pcr
                 lbra    dt_ic_ok
-dic_d           leax    dt_ic_desk,pcr
-                cmpa    #'D
+; GEOS's own files with no icon in their header: a program, or a document
+; (it went by the name's first letter: C a calculator, N a note pad ...)
+dic_nm2         leax    dt_ic_app,pcr
+                cmpa    #APPLICATION
                 lbeq    dt_ic_ok
-                leax    dt_ic_app,pcr
-                cmpa    #'H
+                cmpa    #DESK_ACC
                 lbeq    dt_ic_ok
 dic_doc         leax    dt_ic_doc,pcr
                 lbra    dt_ic_ok
@@ -2294,8 +2322,8 @@ dt_cdl          cmpa    #DT_DRV_STEP
                 suba    #DT_DRV_STEP
                 incb
                 bra     dt_cdl
-dt_cdf          cmpb    dt_ndrives,pcr
-                bhs     dt_chk_trash
+dt_cdf          lbsr    dt_dplace
+                bcs     dt_chk_trash
                 tfr     b,a
                 lbsr    dt_select_drive
                 rts
@@ -3458,6 +3486,10 @@ ak_plain        cmpa    #'a
                 suba    #'a
                 cmpa    dt_ndrives,pcr
                 bhs     ak_x
+                tfr     a,b
+                lbsr    dt_dhid
+                bcs     ak_x
+                tfr     b,a
                 lbra    dt_select_drive
 ak_p1           tst     dt_win_open,pcr
                 bne     ak_w

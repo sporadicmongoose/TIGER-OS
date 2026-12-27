@@ -688,7 +688,8 @@ for _n in ("paint", "term", "app", "diskcopy", "rename", "verify", "format", "fi
 ICONS["system"] = _lb.desk("settings")
 
 # the icons the deskTop module itself carries (dticons.inc)
-DESK_ICONS = ["doc", "write", "paint", "calc", "notepad", "term", "desk", "app",
+ICONS["song"] = _lb.rows_of("Song")     # (2026-12-26) files named .SNG
+DESK_ICONS = ["doc", "app", "song",
               "trash", "trashfull", "folder", "printer",
               "os9file", "os9prog", "os9mod",
               "rsbas", "rsdata", "rsbin", "rstext"]
