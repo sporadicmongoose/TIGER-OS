@@ -29,6 +29,14 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.29 (27 December)
+
+#### Changed
+- **Settings > Display** asks for a look, White or Green (clearer on a TV), and has the names under icons on its first page. Background and Wallpaper are on the second.
+
+#### Fixed
+- **The wallpaper's picture no longer covers its label** in Settings.
+
 ### 0.8.28 (27 December)
 
 #### Fixed

@@ -81,8 +81,7 @@ own driver:
   0.8.26 the whole device was used, and Install TIGER offered to erase it.
 - **A FAT volume over the whole drive** (sector 0 begins $EB or $E9): refused
   the same way (0.8.27).
-- **TPT1 with a GPT behind it:** the TPT1 table is used (docs: the shared GPT
-  standard, in the making).
+- **TPT1 with a GPT behind it:** the TPT1 table is used (docs/gpt-standard.md).
 - A PC's MBR alone is not seen: its mark is in the half of sector 0 the
   drivers do not read.
 - Floppies and RAM disks have no table.
