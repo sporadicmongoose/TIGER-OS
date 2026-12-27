@@ -322,7 +322,7 @@ DSK360 := $(subst --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --
 # (0.723) the 156K disk is only the Kernal tests' now (make tests; not
 # released): when it is full, modules leave it. Small floppy systems use the
 # 360K disk (40 tracks, two sides), which also serves the CoCo SDC.
-DSK156 := $(subst --panel "Printer=$(BUILD)/prnset.mod" --panel "Print Test=$(BUILD)/prntest.mod",,$(subst --util "Partitions=$(BUILD)/parted.mod",,$(subst --util "Error Messages=$(BUILD)/errors.mod",,$(subst --util "Disk Copy=$(BUILD)/diskcopy.mod",,$(subst --util "Virtual HD=$(BUILD)/vhddrv.mod",,$(subst --util "PSG RAM=$(BUILD)/psgdrv.mod",,$(subst --util "Scheduler=$(BUILD)/sched.mod" --util "Scheduler 3=$(BUILD)/sched3.mod",,$(subst --util "Disk Cache=$(BUILD)/xcache.mod",,$(subst --da "Task Manager=$(BUILD)/taskmgr.mod",,$(subst --util "Becker=$(BUILD)/bkdrv.mod",,$(subst --util "VM Manager=$(BUILD)/vmmgr.mod" --util "VM Text=$(BUILD)/vmsw.mod" --util "VM Streams=$(BUILD)/vmstream.mod" --util "Maps=$(BUILD)/maps.mod",,$(subst --panel "Programs=$(BUILD)/programs.mod" --panel "User Manager=$(BUILD)/users.mod",,$(subst --panel "RS-DOS Disk=$(BUILD)/rsdos.mod",,$(subst --util "Swap Windows=$(BUILD)/swapwin.mod",,$(subst --panel "Swap Files=$(BUILD)/swapset.mod",,$(subst --da Minesweeper=$(BUILD)/mines.mod,,$(subst --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr",,$(subst --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr",,$(subst --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr",,$(subst --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr",,$(subst --util "Speech=$(BUILD)/speech.mod",,$(subst --da Tora=$(BUILD)/tora.da,,$(subst --util "Sprites=$(BUILD)/sprites.mod",,$(subst --file USER:BACH.SNG=songs/BACH.SNG,,$(subst --da Music=$(BUILD)/music.mod,,$(subst --da "Say & Play=$(BUILD)/sayplay.mod",,$(subst --util "Sound Library=$(BUILD)/soundlib.mod",,$(subst --util "Font Library=$(BUILD)/fontlib.mod",,$(subst --da Fonts=$(BUILD)/fonts.mod,,$(subst --app "VM Test=$(BUILD)/vmtest.mod",,$(DSKFILES)))))))))))))))))))))))))))))))
+DSK156 := $(subst --da "System Info=$(BUILD)/sysinfo.mod",,$(subst --panel "Printer=$(BUILD)/prnset.mod" --panel "Print Test=$(BUILD)/prntest.mod",,$(subst --util "Partitions=$(BUILD)/parted.mod",,$(subst --util "Error Messages=$(BUILD)/errors.mod",,$(subst --util "Disk Copy=$(BUILD)/diskcopy.mod",,$(subst --util "Virtual HD=$(BUILD)/vhddrv.mod",,$(subst --util "PSG RAM=$(BUILD)/psgdrv.mod",,$(subst --util "Scheduler=$(BUILD)/sched.mod" --util "Scheduler 3=$(BUILD)/sched3.mod",,$(subst --util "Disk Cache=$(BUILD)/xcache.mod",,$(subst --da "Task Manager=$(BUILD)/taskmgr.mod",,$(subst --util "Becker=$(BUILD)/bkdrv.mod",,$(subst --util "VM Manager=$(BUILD)/vmmgr.mod" --util "VM Text=$(BUILD)/vmsw.mod" --util "VM Streams=$(BUILD)/vmstream.mod" --util "Maps=$(BUILD)/maps.mod",,$(subst --panel "Programs=$(BUILD)/programs.mod" --panel "User Manager=$(BUILD)/users.mod",,$(subst --panel "RS-DOS Disk=$(BUILD)/rsdos.mod",,$(subst --util "Swap Windows=$(BUILD)/swapwin.mod",,$(subst --panel "Swap Files=$(BUILD)/swapset.mod",,$(subst --da Minesweeper=$(BUILD)/mines.mod,,$(subst --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr",,$(subst --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr",,$(subst --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr",,$(subst --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr",,$(subst --util "Speech=$(BUILD)/speech.mod",,$(subst --da Tora=$(BUILD)/tora.da,,$(subst --util "Sprites=$(BUILD)/sprites.mod",,$(subst --file USER:BACH.SNG=songs/BACH.SNG,,$(subst --da Music=$(BUILD)/music.mod,,$(subst --da "Say & Play=$(BUILD)/sayplay.mod",,$(subst --util "Sound Library=$(BUILD)/soundlib.mod",,$(subst --util "Font Library=$(BUILD)/fontlib.mod",,$(subst --da Fonts=$(BUILD)/fonts.mod,,$(subst --app "VM Test=$(BUILD)/vmtest.mod",,$(DSKFILES))))))))))))))))))))))))))))))))
 # (2026-12-19) the deskTop grew (its layout from the screen's size): the
 # Multi-Pak panel off the 156K test disk too
 DSK156 := $(subst --panel "Multi-Pak=$(BUILD)/mpiset.mod",,$(DSK156))
@@ -704,7 +704,11 @@ apps/desktop/dtbutton.inc: art/button.py fonts/tiger8.txt
 	( printf "; SPDX-FileCopyrightText: 2026 The TIGER contributors\n; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception\n; generated by art/button.py\n"; $(PYTHON) art/button.py "System Info" db_sysinfo; $(PYTHON) art/button.py "Set Clock" db_setclk ) > $@
 
 $(BUILD)/display.mod $(BUILD)/input.mod $(BUILD)/joystick.mod $(BUILD)/mpiset.mod $(BUILD)/panels.mod $(BUILD)/sndset.mod: apps/panel.inc apps/uitabs.inc
-$(BUILD)/sysinfo.mod: apps/uitabs.inc
+# (2026-12-26) System Info: the Kernal's tables of what is loaded
+SISYMS := appBase app_h dt_h sw_tab SW_ENT SW_DRV ui_desc io_desc fn_desc ft_desc tk_desc vm_desc sn_desc td_desc
+$(BUILD)/sisyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
+	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(SISYMS) > $@
+$(BUILD)/sysinfo.mod: $(BUILD)/sisyms.inc
 # (0.726) the I/O Manager (the block layer's first part out of the Kernal)
 IMSYMS := rrl_1 rwl_1 xc_desc xc_on xc_wl geos_to_phys dk_rw dk_wr dv_flags k_EnterTurbo gde_ok RBF_DD_DSK bv_rd bv_wr bv_ver bv_dcin bv_xcin bv_wdk bv_dci bv_wb bv_vwb bv_pb bv_fs
 $(BUILD)/imsyms.inc: $(BUILD)/kernal.bin tools/ksyms.py
@@ -807,7 +811,7 @@ $(BUILD)/music_btn.inc: art/button.py fonts/tiger8.txt
 	( $(PYTHON) art/button.py "Play" mu_play; $(PYTHON) art/button.py "Slower" mu_slower; $(PYTHON) art/button.py "Faster" mu_faster; $(PYTHON) art/button.py "Open" mu_open ) > $@
 $(BUILD)/sayplay_btn.inc: art/button.py fonts/tiger8.txt
 	( $(PYTHON) art/button.py "Say" sp_say; $(PYTHON) art/button.py "Tune" sp_tune ) > $@
-$(BUILD)/settings.mod: apps/seticons.inc
+$(BUILD)/settings.mod $(BUILD)/panels.mod $(BUILD)/sysinfo.mod: apps/setframe.inc apps/setpics.inc
 $(BUILD)/diskutil.mod: apps/duicons.inc
 # (0.559) Tora's frames, a sector each, after its module in the same file:
 # read from there as the cat needs them (art/tora.py, tools/moddata.py)
@@ -947,7 +951,7 @@ hwcheck:
 	@$(PYTHON) tools/hwcheck.py --list
 
 .PHONY: all test clean
-$(BUILD)/panels.mod $(BUILD)/rsdos.mod: $(BUILD)/aksyms.inc
+$(BUILD)/panels.mod $(BUILD)/settings.mod $(BUILD)/rsdos.mod: $(BUILD)/aksyms.inc
 
 # (2026-12-20) GIME Sound: the Color Computer 3's sound in the background (the
 # Sound Library's Color Computer 3 driver loads it); tools/test_sound3.py

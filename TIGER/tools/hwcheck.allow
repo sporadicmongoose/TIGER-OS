@@ -21,6 +21,6 @@ apps/vmmgr.asm 2
 apps/desktop/desktop.asm 2
 kernal/autostart.asm 1
 kernal/xcstub.asm 1
-apps/settings.asm 1
+apps/setframe.inc 1
 apps/xcache.asm 1
 apps/tigerwrite/tigerwrite.asm 1

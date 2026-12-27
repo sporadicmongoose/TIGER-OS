@@ -32,9 +32,9 @@ mod_start       fdb     M_SYNC
                 fdb     0
 mod_name        fcs     "Multi-Pak"
 
-                fcc     "TW"
-                fcb     WY1+1,WY0
-                fdb     WX0,WX1+1
+                fcc     "TW"            ; (Settings' window: apps/setframe.inc)
+                fcb     191,13
+                fdb     0,255
 da_start        leax    m_tab,pcr
                 leau    pn_par,pcr
                 jsr     UICall

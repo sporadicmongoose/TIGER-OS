@@ -1,12 +1,16 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
-; sysinfo.asm - System Info (2026-11-02: a panel of its own,
-; reached from geos > TIGER info). A desk accessory of its own (
-; 2026-11-03: it grows; listed in the geos menu, once a SYSTEM file):
-; the computer, the CPU and its speed, the RAM and what is free of it, the
-; extended memory (swap; none until the swap files arrive), the drives and
-; the screen, in one box.
+; sysinfo.asm - System Info (2026-11-02; 2026-12-26: a page of Settings'
+; window, the Look Book's, art/settings_v4.py): a desk accessory of its own,
+; run by Settings' list or from the geos menu. Three tabs:
+;   General   the computer, TIGER's version, the CPU and its speed on a black
+;             card; the memory and the system drive used, as bars
+;   Memory    what programs can still use: main RAM, extended RAM, each swap
+;             file (a line only for what is there; RAM and disk are never
+;             added together); then what holds the main RAM
+;   Devices   the screen, joystick, sound and printer; each drive; each
+;             cartridge. A list, scrolled when it is long
 ;
 ; CPU: $10 $43 is COMD on a Hitachi 6309 and COMA on a 6809 (which ignores
 ; the prefix), so D tells them apart. Speed: a loop of known length timed
@@ -26,6 +30,7 @@
                 include "drvif.inc"
                 include "dvsyms.inc"
                 include "devtab.inc"    ; (0.740) sname.inc
+                include "sisyms.inc"    ; the Kernal's tables of what is loaded
 
 POOL_PG0        equ     FREE_POOL/256
 POOL_PGN        equ     (FREE_POOL_END-FREE_POOL)/256
@@ -41,14 +46,14 @@ mod_start       fdb     M_SYNC
                 fdb     16
 mod_name        fcs     "System Info"
 
-; (0.549) "TW": a window of 8 pixels in the box's corner, kept by the
-; Kernal while it is open, in place of the whole screen, which does not fit
-; the save-under area on a 64K CoCo and so was redrawn by the deskTop when
-; this closed (2026-11-09: the screen redrew several times). The
-; box keeps what it covers itself (DoDlgBox), so nothing is redrawn.
-                fcc     "TW"
-                fcb     191,191
-                fdb     0,7
+                fcc     "TW"            ; (Settings' window: setframe.inc)
+                fcb     191,13
+                fdb     0,255
+
+LNW             equ     36              ; the Devices list: a line, how many,
+LNN             equ     22              ;   how many show
+LNS             equ     10
+MD_H            equ     0               ; (kernal/modstub.asm's descriptor)
 
 da_start        leax    l_comp,pcr      ; the computer (the labels are the
                 leay    s_coco2,pcr     ;   dialog's own, colons aligned)
@@ -73,152 +78,14 @@ dp_1            lbsr    cat
                 lbsr    speed
                 lbsr    cat
 
-                leax    l_ram,pcr       ; the RAM (a CoCo 3: all of its own,
-                leay    s_ram,pcr       ;   128K or 512K)
-                lda     mmuKind
-                cmpa    #2
-                bne     dr_6
-                ldb     #64             ; (0.712) all of it: 64 blocks less
-                subb    moohB0          ;   the first (a 128K one: from $30),
-                clra                    ;   not moohN, which shrinks as the
-                lbsr    kb8             ;   system takes blocks off the top
-                bra     dr_7
-dr_6            lbsr    cat
-dr_7            leax    l_work,pcr      ; the program space apart (
-                lbsr    freepg          ;   2026-11-03
-                                        ;   did not add up at a glance)
-                lsra
-                lsra                    ; in K
-                lbsr    dec
-                leay    s_free,pcr
-                lbsr    cat
-                pshs    x               ; (0.674) the pool's size from VMInfo:
-                jsr     VMInfo          ;   8 pages more with the Memory
-                puls    x               ;   page's "more for programs"
-                lda     <r1L
-                lsra
-                lsra
-                lbsr    dec
-                leay    s_k,pcr
-                lbsr    cat
-
-                leax    l_xram,pcr      ; extra RAM (2026-11-03: a
-                lda     moohN           ;   MOOH's RAM is RAM, apart from the
-                bne     dx_m            ;   swap files on the disks)
-                leay    s_none,pcr
-                lbsr    cat
-                bra     dx_x
-dx_m            ldb     #64             ; its K, then the part free: blocks
-                subb    moohB0          ;   not holding a page (their bits
-                lda     mmuKind         ;   in VM_SB: slots 0 to moohN-1).
-                cmpa    #2              ;   (0.712) Its size: all 64 blocks
-                bne     dx_k            ;   (a MOOH's 512K), a Color Computer
-                subb    #8              ;   3's less its own 64K; was moohN,
-dx_k            clra                    ;   after the system's blocks (fonts,
-                lbsr    kb8             ;   libraries, snapshots): "256K"
-                leay    s_sep,pcr
-                lda     mmuKind         ; (a CoCo 3's: its own, past the 64K)
-                cmpa    #2
-                bne     dx_c
-                leay    s_int,pcr
-dx_c            lbsr    cat
-                pshs    x
-                ldx     #VM_SB
-                clrb                    ; B = blocks in use
-                clra                    ; A = the block
-dx_l            pshs    a
-                lsra
-                lsra
-                lsra
-                lda     a,x
-                pshs    a
-                lda     1,s
-                anda    #7
-dx_s            beq     dx_t
-                lsl     ,s
-                deca
-                bra     dx_s
-dx_t            puls    a
-                tsta
-                bpl     dx_f
-                incb
-dx_f            puls    a
-                inca
-                cmpa    moohN
-                blo     dx_l
-                puls    x
-                negb
-                addb    moohN
-                clra
-                lbsr    kb8
-                leay    s_xfree,pcr
-                lbsr    cat
-dx_x
-                leax    l_ext,pcr       ; swap: the swap files on the disks,
-                pshs    x               ;   their total and each drive's
-                jsr     VMInfo
-                stx     <r4             ; (the pool table)
-                puls    x
-                ldd     <r2
-                subb    moohN           ; (VMInfo counts the MOOH's too)
-                sbca    #0
-                cmpd    #0              ; (0.574; 2026-11-11) no
-                bne     de_some         ;   swap file: no "Swap:" line
-                clr     ,x
-                bra     de_none
-de_some         lbsr    kb8             ; slots * 8 K
-                clr     <r5L            ; (0.743: the drive, by its device's
-                                        ;   name: " HD0: 1024K")
-                ldb     #4
-                stb     <r5H
-de_l            ldu     <r4
-                lda     ,u              ; this drive: a swap file?
-                bmi     de_n
-                leay    s_sep,pcr       ; " FD0:", " HD0:", ...
-                lbsr    cat
-                lda     <r5L
-                lbsr    sn_put
-                clra
-                ldb     5,u
-                lbsr    kb8
-de_n            ldd     <r4
-                addd    #8
-                std     <r4
-                inc     <r5L
-                dec     <r5H
-                bne     de_l
-de_none
-
-                leax    l_free,pcr      ; free in all (2026-11-03:
-                lbsr    freepg          ;   as OS-9 Level 2 counts its pools
-                lsra                    ;   together): the pool's K, plus 8K
-                lsra                    ;   for each free extended-RAM block
-                tfr     a,b             ;   or swap slot (VMInfo: r2 slots,
-                clra                    ;   r3 free)
-                pshs    d
-                pshs    x
-                jsr     VMInfo
-                puls    x
-                ldd     <r3             ; (free slots)
-                lslb
-                rola
-                lslb
-                rola
-                lslb
-                rola
-                addd    ,s++
-                lbsr    dec16
-                lda     #'K
-                sta     ,x+
-                leay    s_inall,pcr
-                lbsr    cat
-
-                lbsr    drv_page        ; the drives: a page of their own
-
-                leax    l_p2,pcr        ; page 2, the hardware attached (the
-                stx     <r6             ;   user, 2026-11-03: a page of its
-                lda     #P2N            ;   own; a Multi-Pak with each slot's
-                sta     <r7L            ;   cartridge; the printer to come)
+                leax    lines,pcr       ; the devices, a line each
+                stx     <r6
+                lda     #LNN
+                sta     <r7L
+                lbsr    own_dev
+                clr     dv_i,pcr
+                lbsr    dvp_l           ; the drives
+                ; the cartridges
                 clr     mpi,pcr
                 lda     $FF7F           ; a Multi-Pak: its slot register
                 bita    #$CC            ;   reads back (two 2-bit slots;
@@ -273,30 +140,25 @@ dh_m2           lda     mmuKind         ; the MOOH: with a Multi-Pak in its
                 bra     dh_x
 dh_mn           leay    s_mooh,pcr
                 lbsr    hw_add
-dh_x
-                lda     #P2N            ; (0.549) the box as tall as the most
-                suba    <r7L            ;   lines a page has (
-                cmpa    numDrives       ;   2026-11-09: not one size)
-                bhs     dz_1
-                lda     numDrives
-dz_1            cmpa    #5              ; (pages 1 and 2: 5)
-                bhs     dz_2
-                lda     #5
-dz_2            ldb     #12             ; (0.554: 20 + 12 a line, no OK row;
-                mul                     ;   0.626: 12 more, the tabs' row;
-                addb    #36             ;   0.629: 4 more below the last line,
-                cmpb    #BHMAX          ;   no more than the 3K takes)
-                bls     dz_3
-                ldb     #BHMAX
-dz_3
-                stb     bh,pcr
-                addb    #BY
-                stb     dlg_info+2,pcr  ; its bottom
-
-                leax    dlg_info,pcr
-                stx     <r0
-                jsr     DoDlgBox
-                jmp     RstrAppl
+dh_x            lda     #LNN
+                suba    <r7L
+                sta     ln_n,pcr
+                clr     daReply
+                lbsr    sf_who
+                pshs    a
+                lbsr    sf_draw
+                puls    a
+                leax    sf_ttl2,pcr
+                lbsr    sf_head
+                clrb
+                lbsr    sf_foot
+                lbsr    memory          ; the figures (now, with the UI Library in)
+                lbsr    pg_draw
+                leax    pg_click,pcr
+                stx     otherPressVec
+                leax    pg_key,pcr
+                stx     keyVector
+                rts
 
 ; Y = a line of page 2: into the next (r6 it, r7L how many are left), X
 ; left at its zero
@@ -307,7 +169,7 @@ hw_add          tst     <r7L
                 lbsr    cat
                 pshs    x
                 ldx     <r6
-                leax    P2W,x
+                leax    LNW,x
                 stx     <r6
                 puls    x
 hwa_x           rts
@@ -377,13 +239,7 @@ fi_no           lbsr    mpi_back
                 orcc    #1
                 rts
 
-; the drives' page (0.546; 2026-11-09: the drives on a page of
-; their own): a line a drive, its letter, what it is, the system drive
-drv_page        leax    l_pd,pcr
-                stx     <r6
-                lda     #PDN
-                sta     <r7L
-                clr     dv_i,pcr        ; (0.549: "Drives" the page's title)
+; the drives, a line each (a floppy two), from its first
 dvp_l           lda     dv_i,pcr
                 cmpa    numDrives
                 lbhs    dvp_x
@@ -439,6 +295,9 @@ dvp_fl          leay    s_525,pcr       ; 5.25" or 3.5", tracks, sides
                 beq     dvp_1
                 leay    s_35,pcr
 dvp_1           lbsr    cat
+                lbsr    dvp_sy
+                leay    s_ind2,pcr      ; (its tracks and sides under it)
+                lbsr    hw_add
                 lda     dv_t,pcr
                 anda    #DRV_TRACKS
                 leay    s_t35,pcr
@@ -455,14 +314,17 @@ dvp_2           lbsr    cat
                 beq     dvp_3
                 leay    s_ds,pcr
 dvp_3           lbsr    cat
-dvp_s           lda     dv_i,pcr        ; the system drive
-                cmpa    sysDrv
-                bne     dvp_n
-                leay    s_sysd,pcr
-                lbsr    cat
+                lbra    dvp_n
+dvp_s           lbsr    dvp_sy
 dvp_n           inc     dv_i,pcr
                 lbra    dvp_l
 dvp_x           rts
+
+dvp_sy          lda     dv_i,pcr        ; the system drive: said so
+                cmpa    sysDrv
+                bne     dvp_x
+                leay    s_sysd,pcr
+                lbra    cat
 
 ; carry clear if an IDE interface answers at $FF50 (its LBA registers
 ; written and read back, with the floppy's slot not chosen for $FF40-$FF5F
@@ -605,9 +467,10 @@ s_dkrom         fcn     "Disk ROM"
 s_rom           fcn     "ROM"
 s_empty         fcn     "empty"
 s_wd            fcn     ", floppy"
-s_ide           fcn     "IDE hard drive interface ($FF50)"
-s_ides          fcn     "IDE hard drive interface"
+s_ide           fcn     "IDE hard drive ($FF50)"
+s_ides          fcn     "IDE hard drive"
 s_drvh          fcn     "Drives:"
+s_ind2          fcn     "        "
 s_ind           fcb     0               ; (0.740: the line starts with sn_put)
 s_kdw           fcn     "DriveWire"
 s_kbk           fcn     "DriveWire (Becker)"
@@ -618,8 +481,8 @@ s_kmsd          fcn     "MOOH SD card"
 s_kvhd          fcn     "virtual hard disk"
 s_kpsg          fcn     "CoCoPSG RAM disk"
 s_kunk          fcn     "?"
-s_525           fcn     /5.25" floppy, /
-s_35            fcn     /3.5" floppy, /
+s_525           fcn     /5.25" floppy/
+s_35            fcn     /3.5" floppy/
 s_t35           fcn     "35 tracks"
 s_t40           fcn     "40 tracks"
 s_t80           fcn     "80 tracks"
@@ -629,211 +492,590 @@ s_sysd          fcn     " (system)"
 dv_i            fcb     0
 dv_t            fcb     0
 
-;----------------------------------------------------------------------
-; The pages (2026-11-03: paged as the deskTop's window, "< 1/2 >"):
-; 1 the system, 2 the hardware. The box's text is drawn here, not by the
-; dialog's own strings, so a page can be changed in place.
-;----------------------------------------------------------------------
-BX              equ     16              ; the box (0.629, 2026-11-14 :
-BW              equ     224
-BHMAX           equ     102             ;   224 wide, centred (was 192), so the drives'
-                                        ;   lines do not wrap; (102+2) rows x 29 byte
-                                        ;   columns = 3016, within SV_FIT's 3030)
-VX              equ     79              ; the values' column (labels end
-                                        ;   before it, right-aligned)
-BY              equ     32              ; (0.549: lower, the box shorter)
-NPAGES          equ     4               ; (0.546: the system, memory, the
-P2N             equ     6               ;   drives, the hardware;
-P2W             equ     48              ;   2026-11-09: text was cut off)
-PDN             equ     6               ; the drives' page: lines
 
-pg_draw         leax    s_title,pcr     ; the title bar (0.530: as a window's;
-                                        ;   0.626: the pages are tabs)
-pgd_t           lda     #BY             ; (0.554) the title bar and close box,
-                adda    bh,pcr          ;   as a window's: no OK (
-                ldb     #BY             ;   2026-11-09)
-                std     ui_rec+UR_B,pcr
-                ldd     #BX
-                std     ui_rec+UR_L,pcr
-                ldd     #BX+BW-1
-                std     ui_rec+UR_R,pcr
-                UI      UI_TITLE
-                clra                    ; the page's area white
-                jsr     SetPattern
-                lda     #BY+24
-                sta     <r2L
-                lda     #BY-3           ; (0.554: to the bottom; a longer
-                adda    bh,pcr          ;   page's last line was left below
-                sta     <r2H            ;   it: 2026-11-09)
-                ldd     #BX+2
-                std     <r3
-                ldd     #BX+BW-3        ; (0.626: no scroll bar)
-                std     <r4
-                jsr     Rectangle
-                leau    p1_tab,pcr      ; page 1: labels and values
-                lda     page,pcr
-                beq     pd_1
-                leau    pm_tab,pcr      ; page 2: the memory's
+;----------------------------------------------------------------------
+; TIGER's own devices: the screen, the joystick, the sound, the printer
+;----------------------------------------------------------------------
+own_dev         leay    s_dscr,pcr
+                lbsr    hw_add
+                leay    s_vdg,pcr
+                lda     mmuKind
+                cmpa    #2
+                bne     od_1
+                leay    s_gime,pcr
+od_1            lbsr    cat
+                leay    s_djoy,pcr
+                lbsr    hw_add
+                lda     inpCfg+13       ; (Settings > Joystick's list)
+                leay    s_joys,pcr
+                ldb     #9
+                bsr     od_nth
+                leay    s_dsnd,pcr
+                lbsr    hw_add
+                lda     sndCfg          ; (Settings > Sound's)
+                leay    s_snds,pcr
+                ldb     #5
+                bsr     od_nth
+                lda     devTab          ; the printer: its descriptor's model
+                beq     od_x
+                clrb
+                tfr     d,u
+                leau    DTH_SIZE,u
+                lda     #DEV_MAX
+od_p            ldb     DE_KIND,u
+                cmpb    #DK_CHAR
+                bne     od_n
+                ldb     DE_DRV,u
+                cmpb    #DCK_SPRN
+                beq     od_f
+od_n            leau    DEV_SIZE,u
                 deca
-                beq     pd_1
-                leau    l_pd,pcr        ; page 3: the drives' lines
-                ldb     #PDN
+                bne     od_p
+od_x            rts
+od_f            lda     DE_PMODEL,u
+                pshs    a
+                leay    s_dprn,pcr
+                lbsr    hw_add
+                puls    a
+                leay    s_prns,pcr
+                ldb     #4
+; od_nth: the Ath of the B strings at Y onto X (past them: the first)
+od_nth          pshs    b
+                cmpa    ,s+
+                blo     od_a
+                clra
+od_a            tsta
+                beq     od_c
+od_s            tst     ,y+
+                bne     od_s
                 deca
-                beq     pd_2
-                leau    l_p2,pcr        ; page 4: the hardware's
-                ldb     #P2N
-                bra     pd_2
-pd_1            lda     #BY+36
-                sta     row,pcr
-pd_l            ldb     ,u+             ; (any non-zero: an entry)
-                lbeq    pd_e
-                ldd     2,u             ; (0.574) nothing to say: no line
-                leax    mod_start,pcr
-                tst     d,x
-                bne     pd_d
-                leau    4,u
-                bra     pd_l
-pd_d
-                ldd     ,u              ; the label, its colon at BX+VX-4
-                leax    mod_start,pcr
-                leax    d,x
-                ldd     #BX+VX-3
-pd_w            pshs    d
-                lda     ,x+
-                beq     pd_wx
-                pshs    x
-                jsr     GetCharWidth
-                puls    x
+                bra     od_a
+od_c            lbra    cat
+
+;----------------------------------------------------------------------
+; the memory's figures, in K (words)
+;----------------------------------------------------------------------
+memory          lbsr    freepg          ; main RAM: free pages, all of them
                 tfr     a,b
                 clra
+                std     m_free,pcr
+                jsr     VMInfo
+                ldd     <r1
+                std     m_all,pcr
+                clr     m_x,pcr         ; extended RAM: its 8K blocks not
+                ldb     moohN           ;   holding a page (their bits in
+                beq     mm_sw           ;   VM_SB: slots 0 to moohN-1)
+                stb     m_x,pcr
+                ldx     #VM_SB
+                clra
+                clrb
+mm_l            pshs    a
+                lsra
+                lsra
+                lsra
+                lda     a,x
+                pshs    a
+                lda     1,s
+                anda    #7
+mm_s            beq     mm_t
+                lsl     ,s
+                deca
+                bra     mm_s
+mm_t            puls    a
+                tsta
+                bpl     mm_f
+                incb
+mm_f            puls    a
+                inca
+                cmpa    moohN
+                blo     mm_l
+                negb
+                addb    moohN
+                stb     m_xf,pcr
+mm_sw           ldx     #sw_tab         ; the swap files: all of them, free
+                clra
+                clrb
                 pshs    d
-                ldd     2,s
+                lda     #4
+mm_w            pshs    a
+                tst     SW_DRV,x
+                bmi     mm_wn
+                ldb     5,x             ; (SW_SLOTS)
+                clra
+                addd    1,s
+                std     1,s
+mm_wn           leax    SW_ENT,x
+                puls    a
+                deca
+                bne     mm_w
+                puls    d
+                std     m_s,pcr
+                jsr     VMInfo          ; (r3: free slots, the extended RAM's
+                ldb     m_xf,pcr        ;   too)
+                tst     m_x,pcr
+                bne     mm_w2
+                clrb
+mm_w2           clra
+                pshs    d
+                ldd     <r3
                 subd    ,s++
-                leas    2,s
-                bra     pd_w
-pd_wx           puls    d
-                std     <r11
-                ldd     ,u++
-                lbsr    pd_put
-                ldd     #BX+VX
-                std     <r11
-                ldd     ,u++
-                lbsr    pd_put
-                lda     <r1H            ; (a value may have taken two lines;
-                adda    #11             ;   11 lines a page: 11 apart, within
-                sta     row,pcr         ;   the area a page turn clears)
-                bra     pd_l
-pd_2            lda     #BY+36          ; a page of lines: U them, B how many
-                sta     row,pcr
-pd_2l           pshs    b
-                tst     ,u              ; (the lines in use)
-                beq     pd_2n
-                ldd     #BX+12
-                std     <r11
-                pshs    u               ; (a line too long goes on below,
-                ldx     #BX+12+16       ;   indented under its text: past
-pd_sp           lda     ,u+             ;   its leading spaces, + 16)
-                cmpa    #' '
-                bne     pd_se
-                pshs    x
-                jsr     GetCharWidth
-                puls    x
-                leax    a,x
-                bra     pd_sp
-pd_se           stx     <r12
-                puls    u
-                stu     <r0
+                bcc     mm_w3
+                clra
+                clrb
+mm_w3           std     m_sf,pcr
+                leau    descs,pcr       ; the libraries loaded: their pages
+                clra
+                clrb
+                std     m_lib,pcr
+mm_d            ldx     ,u++
+                beq     mm_v
+                lda     MD_H,x
+                cmpa    #32             ; (none, or in extended RAM)
+                bhs     mm_d
+                lsla
+                lsla
+                ldx     #HANDLE_TAB+1   ; (MM_H_COUNT)
+                ldb     a,x
+                clra
+                addd    m_lib,pcr
+                std     m_lib,pcr
+                bra     mm_d
+mm_v            clr     m_v,pcr         ; the system drive: only when it is
+                clr     m_v+1,pcr       ;   the one in use now (no disk is
+                lda     curDrive        ;   changed for this)
+                cmpa    sysDrv
+                bne     mm_x
+                jsr     CalcBlksFree
+                bcs     mm_x
+                ldd     <r4
+                std     m_vf,pcr
+                ldd     <r3
+                std     m_v,pcr
+mm_x            rts
+descs           fdb     ui_desc,io_desc,fn_desc,ft_desc,tk_desc,vm_desc,sn_desc,td_desc,0
+
+;----------------------------------------------------------------------
+; the pages
+;----------------------------------------------------------------------
+PY              equ     60              ; a page's first row, under the tabs
+VX              equ     126             ; General's bars: left,
+pg_draw         clra                    ; the page blank under its name
+                jsr     SetPattern
+                lda     #SF_TT
+                sta     <r2L
+                lda     #SF_FY-1
+                sta     <r2H
+                ldd     #SF_LX+1
+                std     <r3
+                ldd     #SF_R-1
+                std     <r4
+                jsr     Rectangle
+                lda     page,pcr
+                ldb     #3
+                leax    s_tabs,pcr
+                lbsr    sf_tabs
+                lda     page,pcr
+                beq     pg_gen
+                deca
+                lbeq    pg_mem
+                lbra    pg_dev
+
+pg_gen          lda     #SET_BOLD       ; General: the card, black
+                sta     <currentMode
+                leax    l_comp,pcr
+                lda     #PY+13
+                ldy     #SF_PX+6
+                lbsr    text
+                clr     <currentMode
+                leax    s_sys,pcr
+                lda     #PY+24
+                ldy     #SF_PX+6
+                lbsr    text
+                leax    l_cpu,pcr
+                lda     #PY+34
+                ldy     #SF_PX+6
+                lbsr    text
+                lda     #PY+2
+                sta     sf_r+1,pcr
+                lda     #PY+38
+                sta     sf_r,pcr
+                ldd     #SF_PX
+                std     sf_r+2,pcr
+                ldd     #SF_PR
+                std     sf_r+4,pcr
+                ldx     #InvertRectangle
+                lbsr    sf_shape
+                lda     #PY+46          ; the memory in use: of 64K, what
+                sta     row,pcr         ;   programs could still take left out
+                ldd     m_free,pcr
+                lbsr    kq
+                pshs    d
+                ldd     #64
+                subd    ,s++
+                std     b_u,pcr
+                ldd     #64
+                std     b_t,pcr
+                leax    s_lmem,pcr
+                bsr     usage
+                ldd     m_v,pcr         ; the system drive
+                beq     pg_gx
+                subd    m_vf,pcr
+                lbsr    kq
+                std     b_u,pcr
+                ldd     m_v,pcr
+                lbsr    kq
+                std     b_t,pcr
+                leax    buf,pcr
+                lda     sysDrv
+                lbsr    sn_put
+                leax    buf,pcr
+                bra     usage
+pg_gx           rts
+; usage: X = a name: it, a bar b_u of b_t (K), and the figures under it; row
+; goes on
+usage           ldy     #SF_PX
                 lda     row,pcr
-                sta     <r1H
-                jsr     PutWrap
-                lda     <r1H
+                adda    #8
+                lbsr    text
+                ldd     #VX
+                std     b_l,pcr
+                ldd     #SF_PR
+                std     b_r,pcr
+                lbsr    bar
+                bsr     fig
+                lda     row,pcr
+                adda    #18
+                lbsr    text_r
+                lda     row,pcr
+                adda    #24
+                sta     row,pcr
+                rts
+; fig: "b_u of b_t" in K into buf, X = buf
+fig             leax    buf,pcr
+                ldd     b_u,pcr
+                bsr     fig_k
+                leay    s_of,pcr
+                lbsr    cat
+                ldd     b_t,pcr
+                bsr     fig_k
+                leax    buf,pcr
+                rts
+fig_k           lbsr    dec16           ; D onto X, "K"
+                lda     #'K
+                sta     ,x+
+                clr     ,x
+                rts
+; kq: D = 256-byte pages or sectors -> K
+kq              lsra
+                rorb
+                lsra
+                rorb
+                rts
+
+pg_mem          lda     #PY+12          ; Memory
+                leax    s_mfree,pcr
+                lbsr    bold
+                lda     #PY+17
+                sta     row,pcr
+                ldd     #VX+6           ; (its bars: shorter, a figure beside)
+                std     b_l,pcr
+                ldd     #VX+48
+                std     b_r,pcr
+                ldd     m_free,pcr      ; main RAM
+                bsr     kq
+                std     b_u,pcr
+                ldd     m_all,pcr
+                bsr     kq
+                std     b_t,pcr
+                leax    s_main,pcr
+                lbsr    mline
+                ldb     m_x,pcr         ; extended RAM
+                beq     pm_1
+                lbsr    x8
+                std     b_t,pcr
+                ldb     m_xf,pcr
+                lbsr    x8
+                std     b_u,pcr
+                leax    s_xram,pcr
+                lbsr    mline
+pm_1            ldd     m_s,pcr         ; swap
+                beq     pm_2
+                lbsr    x8w
+                std     b_t,pcr
+                ldd     m_sf,pcr
+                lbsr    x8w
+                std     b_u,pcr
+                leax    s_swap,pcr
+                lbsr    mline
+pm_2            lda     row,pcr         ; and what holds the main RAM
+                adda    #13
+                leax    s_mused,pcr
+                lbsr    bold
+                lda     row,pcr
+                adda    #24
+                sta     row,pcr
+                ldd     m_all,pcr       ; (all but the pool and the screen, so
+                lbsr    kq              ;   the four lines make 64K)
+                pshs    d
+                ldd     #64-6
+                subd    ,s++
+                leax    s_kernl,pcr
+                bsr     mfig
+                ldd     #6
+                leax    s_scrn,pcr
+                bsr     mfig
+                ldd     m_lib,pcr
+                lbsr    kq
+                leax    s_libs,pcr
+                bsr     mfig
+                ldd     m_lib,pcr       ; (the rest of the pool, in the K shown)
+                lbsr    kq
+                pshs    d
+                ldd     m_free,pcr
+                lbsr    kq
+                addd    ,s++
+                pshs    d
+                ldd     m_all,pcr
+                lbsr    kq
+                subd    ,s++
+                leax    s_prgs,pcr
+; mfig: X = a name, D = K: a line, the figure at the right
+mfig            pshs    d
+                ldy     #SF_PX
+                lda     row,pcr
+                lbsr    text
+                puls    d
+                leax    buf,pcr
+                lbsr    fig_k
+                leax    buf,pcr
+                lda     row,pcr
+                bsr     text_r
+                lda     row,pcr
+                adda    #11
+                sta     row,pcr
+                rts
+x8              clra
+x8w             lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                rts
+; mline: X = a name: b_u (free) of b_t, its bar the used part
+mline           ldy     #SF_PX
+                lda     row,pcr
+                adda    #8
+                bsr     text
+                lbsr    fig
+                lda     row,pcr
+                adda    #8
+                bsr     text_r
+                ldd     b_t,pcr
+                subd    b_u,pcr
+                std     b_u,pcr
+                bsr     bar
+                lda     row,pcr
                 adda    #12
                 sta     row,pcr
-pd_2n           leau    P2W,u
-                puls    b
-                decb
-                bne     pd_2l
-pd_e            lda     #BY+10          ; (0.551) the pages: the scroll bar
-                sta     ui_rec+UR_PGT,pcr ;   down the right, from the title
-                lda     #BY             ;   bar to the box's bottom (was
-                adda    bh,pcr          ;   "< 1/4 >" at the bottom left)
-                sta     ui_rec+UR_PGB,pcr
-                ldd     #BX+BW-1
-                std     ui_rec+UR_PGR,pcr
-                clra                    ; (0.626) no scroll bar: tabs
-                clrb
-                UI      UI_PAGER
-                lda     page,pcr
-                ldb     #NPAGES
-                leax    s_tabs,pcr
-                lbra    p_tabs
-s_tabs          fcn     "System"
-                fcn     "Memory"
-                fcn     "Drives"
-                fcn     "Devices"
-; D = a string (an offset in this module): drawn at r11, row
-pd_put          leay    mod_start,pcr
-                leay    d,y
-                sty     <r0
-                lda     row,pcr
-                sta     <r1H
-                ldd     <r11            ; (wrapped at the box's edge, the
-                addd    #8              ;   next line indented)
-                std     <r12
-                ldd     #BX+BW-4        ; (0.626: the box's right, no bar)
-                std     <rightMargin
-                jmp     PutWrap
+                rts
 
-; a press on the scroll bar, or its thumb let go: the page it asks for
-pg_click        tst     <mouseData
-                bpl     pc_c
-                tst     ui_rec+UR_PGD,pcr
-                bpl     pc_x
-                bra     pc_p
-pc_c            UI      UI_INCLOSE      ; the close box: closed
-                bcc     pc_p
-                lda     #CANCEL
-                sta     sysDBData
-                jmp     RstrFrmDialogue
-pc_p            ldb     #NPAGES         ; (0.626) a tab
-                leax    s_tabs,pcr
-                lbsr    p_tabhit
-                tsta
+bold            ldy     #SF_PX          ; X, A as text's, in bold
+                ldb     #SET_BOLD
+                stb     <currentMode
+                bsr     text
+                clr     <currentMode
+                rts
+; text: X = a string, Y = its x, A = its baseline; text_r: its end at SF_PR
+text_r          pshs    a,x
+                lbsr    sf_tw
+                pshs    d
+                ldd     #SF_PR
+                subd    ,s++
+                tfr     d,y
+                puls    a,x
+text            stx     <r0
+                sty     <r11
+                sta     <r1H
+                jmp     PutString
+
+; bar: at row, b_l to b_r, 9 rows: framed, b_u of b_t grey
+bar             lda     row,pcr
+                sta     <r2L
+                adda    #8
+                sta     <r2H
+                ldd     b_l,pcr
+                std     <r3
+                ldd     b_r,pcr
+                std     <r4
+                clra
+                jsr     SetPattern
+                jsr     Rectangle
+                ldd     b_t,pcr         ; the part used: b_u x the width / b_t,
+                std     b_d,pcr         ;   both halved until b_t is a byte
+                ldd     b_u,pcr
+                std     b_n,pcr
+ba_h            tst     b_d,pcr
+                beq     ba_1
+                lsr     b_d,pcr
+                ror     b_d+1,pcr
+                lsr     b_n,pcr
+                ror     b_n+1,pcr
+                bra     ba_h
+ba_1            ldd     b_r,pcr
+                subd    b_l,pcr
+                decb
+                lda     b_n+1,pcr
+                mul
+                ldx     #0
+                tst     b_d+1,pcr
+                beq     ba_f
+ba_2            subd    b_d,pcr
+                blo     ba_3
+                leax    1,x
+                bra     ba_2
+ba_3            cmpx    #0
+                beq     ba_f
+                tfr     x,d
+                addd    b_l,pcr
+                std     <r4
+                lda     #2
+                jsr     SetPattern
+                jsr     Rectangle
+                ldd     b_r,pcr
+                std     <r4
+ba_f            lda     #$FF
+                jsr     FrameRectangle
+                lda     row,pcr         ; its corners off
+                bsr     ba_c
+                lda     row,pcr
+                adda    #8
+ba_c            sta     <r11L
+                ldd     b_l,pcr
+                bsr     ba_p
+                ldd     b_r,pcr
+ba_p            std     <r3
+                std     <r4
+                clra
+                jmp     HorizontalLine
+
+pg_dev          lda     #PY+10          ; Devices: LNS lines from the first
+                sta     row,pcr         ;   showing
+                lda     top,pcr
+                ldb     #LNW
+                mul
+                leax    lines,pcr
+                leax    d,x
+                lda     #LNS
+pv_l            pshs    a,x
+                ldy     #SF_PX
+                lda     row,pcr
+                lbsr    text
+                lda     row,pcr
+                adda    #11
+                sta     row,pcr
+                puls    a,x
+                leax    LNW,x
+                deca
+                bne     pv_l
+                lda     #SF_TB+2        ; the scroll bar, if there are more
+                sta     ui_rec+UR_PGT,pcr
+                lda     #SF_FY
+                sta     ui_rec+UR_PGB,pcr
+                ldd     #SF_R
+                std     ui_rec+UR_PGR,pcr
+                lda     #LNS-1
+                sta     ui_rec+UR_PGD,pcr
+                bsr     ln_last
+                beq     pv_x
+                lda     top,pcr
+                UI      UI_PAGER
+pv_x            rts
+ln_last         ldb     ln_n,pcr        ; B = the last first line (Z: all show)
+                subb    #LNS
+                bhi     ll_x
+                clrb
+ll_x            rts
+
+;----------------------------------------------------------------------
+; input
+;----------------------------------------------------------------------
+pg_click        lda     page,pcr        ; the scroll bar (a release too: its
+                cmpa    #2              ;   thumb)
+                bne     pc_1
+                bsr     ln_last
+                beq     pc_1
+                pshs    b
+                UI      UI_PGHIT
+                puls    b
+                pshs    b
+                cmpa    ,s+             ; (none, or no room for the library)
+                bhi     pc_1
+                cmpa    top,pcr
+                beq     pc_x
+                sta     top,pcr
+                lbra    pg_draw
+pc_1            tst     <mouseData
                 bmi     pc_x
-                cmpa    page,pcr
+                UI      UI_INCLOSE
+                bcs     pc_quit
+                lbsr    sf_fhit
+                cmpa    #2
+                beq     pc_quit
+                lbsr    sf_thit         ; a tab
+                cmpa    #$FF
+                beq     pc_2
+pc_tab          cmpa    page,pcr
                 beq     pc_x
                 sta     page,pcr
+                clr     top,pcr
                 lbra    pg_draw
+pc_2            lbsr    sf_hit          ; another category
+                cmpa    #$FF
+                beq     pc_x
+pc_go           cmpa    sf_c,pcr
+                beq     pc_x
+                ldb     app_h           ; (only over the deskTop, which runs
+                cmpb    #$FF            ;   it)
+                beq     pc_g1
+                cmpb    dt_h
+                bne     pc_x
+pc_g1           lbra    sf_goto
 pc_x            rts
-                include "uitabs.inc"
-                include "sname.inc"
+pc_quit         jmp     RstrAppl
 
-page            fcb     0
-row             fcb     0
-; page 1: the label's x (from the box), the label, the value
-p1_tab          fcb     21
-                fdb     s_lsystem,s_sys
-                fcb     24
-                fdb     s_lkernal,s_kern
-                fcb     12
-                fdb     s_lcomputer,l_comp
-                fcb     35
-                fdb     s_lcpu,l_cpu
-                fcb     22
-                fdb     s_lscreen,s_scr
-                fcb     0
-; page 2: the memory
-pm_tab          fcb     33
-                fdb     s_lram,l_ram
-                fcb     1
-                fdb     s_lwork,l_work
-                fcb     8
-                fdb     s_lxram,l_xram
-                fcb     29
-                fdb     s_lswap,l_ext
-                fcb     1
-                fdb     s_lfree,l_free
-                fcb     0
+pg_key          lda     keyData
+                anda    #$7F
+                cmpa    #CR
+                beq     pc_quit
+                cmpa    #KEY_STOP
+                beq     pc_quit
+                cmpa    #KEY_ESC
+                beq     pc_quit
+                ldb     page,pcr
+                cmpa    #KEY_RIGHT
+                bne     pk_1
+                incb
+                cmpb    #3
+                bhs     pc_x
+                tfr     b,a
+                bra     pc_tab
+pk_1            cmpa    #KEY_LEFT
+                bne     pk_2
+                tfr     b,a
+                deca
+                bpl     pc_tab
+                rts
+pk_2            ldb     #1
+                cmpa    #KEY_DOWN
+                beq     pk_3
+                ldb     #-1
+                cmpa    #KEY_UP
+                bne     pc_x
+pk_3            tfr     b,a
+                lbsr    sf_step
+                bne     pc_go
+                rts
 
 ; how fast: 20000 rounds of 8 cycles (160000 cycles) timed in frames:
 ; about 11 at 0.89 MHz (the interrupt's share included), 6 at 1.79 MHz
@@ -883,19 +1125,6 @@ fp_n            inc     1,s
                 blo     fp_l
                 puls    a,b,x,pc
 
-; D = 8K slots: "nK" onto X (up to 65535 K), X left at the zero
-kb8             lslb
-                rola
-                lslb
-                rola
-                lslb
-                rola
-                lbsr    dec16
-                lda     #'K
-                sta     ,x+
-                clr     ,x
-                rts
-
 ; D = 0..65535 in decimal onto X, X left at its zero
 dec16           pshs    d
                 clr     ,-s             ; a digit printed yet
@@ -935,55 +1164,19 @@ cat             lda     ,y+
                 leax    -1,x
                 rts
 
-; A = 0..255 in decimal onto X (zero after it), X left at the zero
-dec             clr     ,-s             ; digits printed yet
-                ldb     #100
-                bsr     dg
-                ldb     #10
-                bsr     dg
-                adda    #'0
-                sta     ,x+
-                clr     ,x
-                leas    1,s
-                rts
-dg              pshs    b               ; one digit: A / B, A = the rest
-                clrb
-dg_l            cmpa    ,s
-                blo     dg_e
-                suba    ,s
-                incb
-                bra     dg_l
-dg_e            leas    1,s
-                tstb
-                bne     dg_p
-                tst     2,s             ; leading zero: skip
-                beq     dg_x
-dg_p            addb    #'0
-                stb     ,x+
-                stb     2,s
-dg_x            rts
 
-dlg_info        fcb     1               ; shadow; position follows
-                fcb     BY,BY+176
-                fdb     BX,BX+BW-1
-                fcb     DB_USR_ROUTINE
-                fdb     pg_draw
-                fcb     DBOPVEC
-                fdb     pg_click
-                fcb     0
-bh              fcb     176             ; the box's height (set)
+                include "sname.inc"
+                include "setframe.inc"
 
-s_title         fcn     "System Info"
-s_tmem          fcn     "System Info: Memory"
-s_tdrv          fcn     "System Info: Drives"
-s_thw           fcn     "System Info: Hardware"
-s_thwm          fcn     "Hardware: Multi-Pak Interface"
-s_sys           fcc     "TIGER "        ; (0.671: no "Level I")
+sf_ttl2         fcn     "System Info"
+s_tabs          fcn     "General"
+                fcn     "Memory"
+                fcn     "Devices"
+s_sys           fcc     "TIGER "
                 VER_TIGER
+                fcc     "   Kernal "
+                VER_KERNAL
                 fcb     0
-s_kern          VER_KERNAL
-                fcb     0
-s_lsystem       fcn     "System:"
 s_coco2         fcn     "Color Computer 1/2"
 s_coco3         fcn     "Color Computer 3"
 s_dragon        fcn     "Dragon 64"
@@ -991,45 +1184,71 @@ s_6809          fcn     "MC6809 at "
 s_6309          fcn     "HD6309 at "
 s_089           fcn     "0.89 MHz"
 s_179           fcn     "1.79 MHz"
-s_ram           fcn     "64K"
-s_free          fcn     "K free of "
-s_k             fcn     "K"
-s_sep           fcn     ", "
-s_int           fcn     " internal, "
-s_scr           fcn     "256 x 192, RG6"
-s_lkernal       fcn     "Kernal:"
-s_lcomputer     fcn     "Computer:"
-s_lcpu          fcn     "CPU:"
-s_lram          fcn     "RAM:"
-s_lswap         fcn     "Swap:"
-s_ldrives       fcn     "Drives:"
-s_lscreen       fcn     "Screen:"
-s_lxram         fcn     "Extended RAM:"
-s_lfree         fcn     "Free:"
-s_lwork         fcn     "Workspace:"
-s_inall         fcn     " in all"
-s_lhw           fcn     "Hardware:"
-s_none          fcn     "none"
-s_xfree         fcn     " free"
-s_fdc           fcn     "Floppy controller"
-s_mpi           fcn     "Multi-Pak Interface:"
+s_lmem          fcn     "Memory"
+s_of            fcn     " of "
+s_mfree         fcn     "Free for programs"
+s_main          fcn     "Main RAM"
+s_xram          fcn     "Extended"
+s_swap          fcn     "Swap"
+s_mused         fcn     "Main RAM is used by"
+s_kernl         fcn     "TIGER and drivers"
+s_scrn          fcn     "The screen"
+s_libs          fcn     "Libraries, as loaded"
+s_prgs          fcn     "Programs and the rest"
+s_dscr          fcn     "Screen: "
+s_vdg           fcn     "VDG, 256 x 192"
+s_gime          fcn     "GIME, 256 x 192"
+s_djoy          fcn     "Joystick: "
+s_joys          fcn     "right"
+                fcn     "left"
+                fcn     "right, hi-res"
+                fcn     "left, hi-res"
+                fcn     "right, mouse"
+                fcn     "left, mouse"
+                fcn     "right, CoCo Max 3"
+                fcn     "left, CoCo Max 3"
+                fcn     "CoCo Max cartridge"
+s_dsnd          fcn     "Sound: "
+s_snds          fcn     "found by TIGER"
+                fcn     "Speech/Sound"
+                fcn     "Orchestra-90"
+                fcn     "Games Master"
+                fcn     "built in"
+s_dprn          fcn     "Printer: "
+s_prns          fcn     "none"
+                fcn     "text only"
+                fcn     "Epson ESC/P"
+                fcn     "Tandy DMP"
 s_slot          fcn     "Slot  : "
 s_cart          fcn     "Cartridge: "
 s_slotq         fcn     "Slot ?: "
-s_mooh          fcn     "MOOH memory cartridge, 512K"
+s_mooh          fcn     "MOOH memory, 512K"
 
-
-l_comp          zmb     32
-l_cpu           zmb     32
-l_ram           zmb     32
-l_pd            zmb     PDN*P2W
-l_ext           zmb     48
-l_xram          zmb     32
-l_free          zmb     40
-l_work          zmb     24
-l_p2            zmb     P2N*P2W
-
-ui_rec          zmb     UR_SIZE         ; the UI Library's record (include/uilib.inc)
+page            fcb     0
+top             fcb     0
+row             fcb     0
+ln_n            fcb     0
+m_free          fdb     0               ; pages
+m_all           fdb     0
+m_lib           fdb     0
+m_x             fcb     0               ; 8K blocks: extended RAM's, free
+m_xf            fcb     0
+m_s             fdb     0               ;   the swap files', free
+m_sf            fdb     0
+m_v             fdb     0               ; the system drive's sectors (0: not
+m_vf            fdb     0               ;   told), free
+b_u             fdb     0
+b_t             fdb     0
+b_n             fdb     0
+b_d             fdb     0
+b_l             fdb     0
+b_r             fdb     0
+buf             zmb     20
+l_comp          zmb     24
+l_cpu           zmb     24
+lines           zmb     LNN*LNW
+                zmb     LNS*LNW         ; (blank lines after the last)
+ui_rec          zmb     UR_SIZE
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

@@ -30,9 +30,9 @@ mod_start       fdb     M_SYNC
                 fdb     0
 mod_name        fcs     "Printer"
 
-                fcc     "TW"
-                fcb     WY1+1,WY0
-                fdb     WX0,WX1+1
+                fcc     "TW"            ; (Settings' window: apps/setframe.inc)
+                fcb     191,13
+                fdb     0,255
 da_start        lbsr    p_find          ; the printer's descriptor
                 bcc     ds_f
                 ldx     #0              ; (none: the panel says so)

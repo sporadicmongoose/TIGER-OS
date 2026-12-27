@@ -76,6 +76,7 @@ pe_s            lbsr    p_start
                 rts
 
                 include "panel.inc"
+                include "setframe.inc"
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

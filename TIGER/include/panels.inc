@@ -33,7 +33,9 @@ ST_PICTURE      equ     8               ; (0.653) a picture and its name, < > to
 ST_IF           equ     $80             ; + kind: shown only if setting
                                         ;   (fcb index) = (fcb value)
 
-WX0             equ     40
-WX1             equ     215
-WY0             equ     40              ; (0.550: the window within the save-under area, 3K)
-WY1             equ     169
+; (2026-12-26) a panel is a page of Settings' window (apps/setframe.inc: the
+; engine draws it), the settings from WX0+8 to WX1, WY0+18 to its foot
+WX0             equ     72
+WX1             equ     247
+WY0             equ     32
+WY1             equ     198

@@ -18,8 +18,8 @@
 ; Shown: the label, then one radio button per choice beneath it. OK saves
 ; the block in TIGER Prefs (drive A); Cancel puts the old values back.
 ;----------------------------------------------------------------------
-RX              equ     56              ; radio buttons (a byte column)
-RX2             equ     136             ; (2026-12-19) a second column's
+RX              equ     WX0+16              ; radio buttons (a byte column)
+RX2             equ     WX0+96             ; (2026-12-19) a second column's
 LH              equ     12              ; a line
 BY              equ     WY1-20          ; Cancel, OK
 CX0             equ     48              ; Cancel and OK, where the UI puts them
@@ -28,7 +28,7 @@ BW              equ     48
 PN_HITS         equ     20
 TX              equ     WX0+8           ; tiles: 16 x 12, 18 apart (0.551:
                                         ;   clear of the scroll bar)
-SX              equ     120             ; scales: radio buttons 16 apart (byte
+SX              equ     WX0+80             ; scales: radio buttons 16 apart (byte
                                         ;   columns)
 KW              equ     28              ; key boxes: 28 x 12, 30 apart
 KB_RKEY         equ     $6D             ; the Kernal's last key (matrix index)
@@ -66,26 +66,14 @@ ps_v            leax    p_click,pcr
 ;----------------------------------------------------------------------
 ; drawing
 ;----------------------------------------------------------------------
-w_draw          lda     #WY0            ; the window (0.530: uiwin.inc)
-                sta     <r2L
-                lda     #WY1
-                sta     <r2H
-                ldd     #WX0
-                std     <r3
-                ldd     #WX1
-                std     <r4
-                ldx     pn_ttl,pcr      ; (0.541: the panel's, from its block)
-                UI      UI_WIN
-                lda     #BY-6           ; (0.551) the scroll bar: from the
-                sta     ui_rec+UR_PGB,pcr ;   title bar to the buttons' rule
-                lda     #BY-6
-                ldx     #WX0+6
-                ldy     #WX1-6
-                lbsr    hline
-                lda     #BY             ; Cancel, OK: placed by the UI
-                leax    s_cancel,pcr    ;   (0.532: uiwin.inc)
-                leay    s_ok,pcr
-                UI      UI_PAIR
+w_draw          lbsr    sf_who          ; Settings' window (2026-12-26), this
+                lbsr    sf_draw         ;   panel's category chosen in it
+                ldx     pn_ttl,pcr
+                lbsr    sf_head
+                ldb     #1
+                lbsr    sf_foot
+                lda     #$FF            ; (no other category asked for)
+                sta     pn_go,pcr
                 rts
 
 ; the settings: labels and radio buttons, top to bottom (those whose
@@ -96,7 +84,7 @@ p_draw          clra                    ; the area cleared
                 lda     #WY0+13
                 ldb     #BY-8
                 ldx     #WX0+1
-                ldy     #WX1-13         ; (0.551: the scroll bar at the right)
+                ldy     #SF_R-1
                 lbsr    rect
                 clr     pn_nh,pcr
                 clr     pn_cp,pcr       ; laid out from page 0
@@ -259,15 +247,12 @@ pd_1            lda     pn_np,pcr
                 bhi     pd_de
                 clr     pn_pg,pcr
                 lbra    p_draw
-pd_de           clra                    ; (0.624/0.625) no scroll bar: the
-                clrb                    ;   pages are tabs now
-                UI      UI_PAGER
-                tst     pn_tb,pcr
+pd_de           tst     pn_tb,pcr       ; (0.625: the pages are tabs)
                 beq     pd_dx
                 lda     pn_pg,pcr
                 ldb     pn_np,pcr
                 leax    s_tabs,pcr
-                lbsr    p_tabs
+                lbsr    sf_tabs
 pd_dx           rts
 s_tabs          fcn     "Page 1"
                 fcn     "Page 2"
@@ -879,7 +864,6 @@ hint            pshs    a
                 lbra    text
 hn_x            rts
 
-                include "uitabs.inc"     ; (0.626) the tabs, shared with System Info
 
 ; B = a key's matrix index -> X = its name (2-3 letters)
 keyname         cmpb    #56
@@ -1004,51 +988,65 @@ pk_n            lda     keyData
                 lbeq    p_cancel
                 cmpa    #13             ; ENTER: OK
                 lbeq    p_ok
-                rts
+                ldb     #1              ; UP, DOWN: the category before, after
+                cmpa    #KEY_DOWN
+                beq     pk_go
+                ldb     #-1
+                cmpa    #KEY_UP
+                bne     pk_nx
+pk_go           tfr     b,a
+                lbsr    sf_step
+                lbne    p_goto
+pk_nx           rts
 
-p_click         tst     <mouseData      ; presses (and the scroll bar's
-                bpl     pck_p           ;   thumb let go)
-                tst     ui_rec+UR_PGD,pcr
-                lbpl    pc_x
-                bra     pck_sb
-pck_p           ldd     <mouseXPos
+p_click         tst     <mouseData      ; presses
+                lbmi    pc_x
+                ldd     <mouseXPos
                 std     p_mx,pcr
                 lda     <mouseYPos
                 sta     p_my,pcr
                 UI      UI_INCLOSE      ; the close box: as Cancel
                 lbcs    p_cancel
-pck_sb          tst     pn_tb,pcr       ; (0.625) a tab: its page
-                beq     pck_s2
-                ldb     pn_np,pcr
-                leax    s_tabs,pcr
-                lbsr    p_tabhit
-                tsta
-                bmi     pck_s2
-                cmpa    pn_pg,pcr
-                lbeq    pc_x
-                sta     pn_pg,pcr
-                lbra    p_draw
-pck_s2          UI      UI_PGHIT        ; (0.551) the scroll bar: a page
-                tsta
-                bmi     pc_nb
-                cmpa    pn_pg,pcr
-                lbeq    pc_x
-                sta     pn_pg,pcr
-                lbra    p_draw
-pc_nb           tst     ui_rec+UR_PGD,pcr ; (the thumb held)
-                lbmi    pc_x
-                tst     <mouseData
-                lbmi    pc_x
-pc_nd           lda     p_my,pcr
-                cmpa    #BY             ; Cancel, OK
-                blo     pc_r
-                cmpa    #BY+13
-                bhi     pc_x
-                UI      UI_PAIRHIT      ; (placed by the UI: 0.532)
+                lbsr    sf_hit          ; a category in the list
+                cmpa    #$FF
+                bne     p_goto
+                lbsr    sf_fhit         ; Cancel, OK
                 deca
                 lbeq    p_cancel
                 deca
                 lbeq    p_ok
+                tst     pn_tb,pcr       ; (0.625) a tab: its page
+                beq     pc_r
+                ldb     pn_np,pcr
+                leax    s_tabs,pcr
+                lbsr    sf_thit
+                tsta
+                bmi     pc_r
+                cmpa    pn_pg,pcr
+                beq     pc_x
+                sta     pn_pg,pcr
+                lbra    p_draw
+; p_goto: A = another category: this panel ended, that one next. What was
+; changed is kept, as OK does (nothing changed: nothing to save)
+p_goto          cmpa    sf_c,pcr
+                beq     pc_x
+                sta     pn_go,pcr
+                tst     done,pcr
+                bne     p_leave
+                ldx     pn_tab,pcr
+                ldy     ,x
+                ldb     3,x
+                leau    pn_old,pcr
+pg_l            lda     ,y+
+                cmpa    ,u+
+                lbne    p_ok
+                decb
+                bne     pg_l
+; p_leave: the panel is done: the category asked for, or back
+p_leave         lda     pn_go,pcr
+                bmi     pl_x
+                lbsr    sf_goto         ; (back: its file is not there)
+pl_x            jmp     RstrAppl
 pc_x            rts
 pc_r            tst     done,pcr        ; (no table: nothing to choose)
                 bne     pc_x
@@ -1173,7 +1171,7 @@ pcn_c           lda     ,u+
                 decb
                 bne     pcn_c
                 lbsr    p_all
-pcn_x           jmp     RstrAppl
+pcn_x           lbra    p_leave
 
 ; every setting put into effect
 p_all           ldx     pn_tab,pcr
@@ -1230,7 +1228,8 @@ oky_c           lda     ,x+
                 bne     oky_c
                 lda     #1
                 sta     daReply
-oky_x           jmp     RstrAppl
+                jmp     RstrAppl
+oky_x           lbra    p_leave
 ok_no           lbsr    ok_back         ; kept until power-off: said so
                 clra
                 jsr     SetPattern
@@ -1356,6 +1355,7 @@ pn_tb           fcb     0               ; (0.625) the pages shown as tabs
 pn_y0           fcb     WY0+18          ;   and the settings' first row
 pn_noted        fcb     0
 pn_x2           fdb     0               ; (0.630) another block to save, or 0
+pn_go           fcb     $FF             ; the category asked for ($FF: none)
 pn_next         fdb     0               ; (0.631) a panel to run after OK, or 0
 pn_w            fdb     0
 pn_y            fcb     0

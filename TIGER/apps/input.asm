@@ -37,9 +37,9 @@ mod_name        fcs     "Keyboard Mouse"
 
 ; its window, so TIGER keeps only that area while it is open (0.535): "TW",
 ; bottom and top rows, left and right x (with the 1-pixel shadow)
-                fcc     "TW"
-                fcb     WY1+1,WY0
-                fdb     WX0,WX1+1
+                fcc     "TW"            ; (Settings' window: apps/setframe.inc)
+                fcb     191,13
+                fdb     0,255
 da_start        leax    i_tab,pcr
                 leau    pn_par,pcr      ; (0.541: the Panels module draws and
                 jsr     UICall          ;   runs it)
