@@ -38,7 +38,8 @@ mod_start       fdb     M_SYNC
 mod_name        fcs     "Start-up"
 su_exports      fdb     su_main
 
-su_main         lbsr    sd_build        ; (0.722) the I/O manager's device table
+su_main         clr     gimeNat         ; (2026-12-27) the Kernal's mode: the VDG's
+                lbsr    sd_build        ; (0.722) the I/O manager's device table
                 jsr     xc_start        ; (a MOOH, a CoCo 3: the disk cache)
                 lda     vidCfg          ; Green (Display): the VDG's other
                 beq     su_g            ;   colour set (1; older TIGER Prefs
@@ -58,7 +59,14 @@ su_g            clrb                    ; (2026-12-19) the machine, for the
                 lda     mmuKind         ;   Display panel's monitor setting:
                 cmpa    #2              ;   3 a Color Computer 3
                 bne     su_m
-                ldb     #3
+                lda     uiNoAsk         ; (2026-12-27) its first start (the
+                bita    #$02            ;   monitor never told) begins in the
+                bne     su_c3           ;   GIME's 320 x 225: it reads well on
+                tst     vidCfg          ;   RGB, composite and a TV; 640 x 225
+                bne     su_c3           ;   is the user's to choose (Display).
+                lda     #4              ;   No room for it: VidApply goes back
+                sta     vidCfg          ;   to black and white
+su_c3           ldb     #3
 su_m            stb     vidCfg+7
                 jsr     k_InpApply      ; the Input settings into effect
                 lda     #$FF            ; the artifact phase: not known after
@@ -66,10 +74,10 @@ su_m            stb     vidCfg+7
                                         ;   asks in color mode)
                 lbsr    th_load         ; (0.713) the theme
                 lbsr    hr_load         ; (0.717) a hi-res interface's reader
-                lda     vidCfg          ; (2026-12-22) Colour on a Color
-                cmpa    #2              ;   Computer 3: the four-colour desk
-                blo     su_d            ;   (Video's VidApply 0; 3 and 4 the
-                                        ;   GIME's 640 or 320 x 225)
+                lda     mmuKind         ; a Color Computer 3's screen, always
+                cmpa    #2              ;   the GIME's own (2026-12-27; Video's
+                bne     su_d            ;   VidApply 0): 256 x 192 black and white
+                                        ;   or green, Colour, 640 or 320 x 225
                 clra
                 jsr     VidApply
 su_d            bsr     as_boot         ; Autostart (a runtime disk: no deskTop)

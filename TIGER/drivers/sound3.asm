@@ -274,7 +274,10 @@ e_start         pshs    cc,d,x
                 sta     GIME_INIT1      ;   (task 0)
                 lda     #GIME_TMR       ; its FIRQ, the only one
                 sta     GIME_FIRQEN
-                lda     #GIME_INIT0|GIME_FEN
+                lda     gimeNat         ; (2026-12-27: the screen's mode kept)
+                ora     #GIME_FEN
+                sta     gimeNat
+                eora    #GIME_INIT0
                 sta     MOOH_INIT0
                 inc     e_on,pcr
 est_r           lda     e_mode,pcr
@@ -297,7 +300,10 @@ e_stop          pshs    cc,d,x,y
                 stb     GIME_TMRL
                 sta     GIME_TMRH
                 clr     GIME_FIRQEN
-                lda     #GIME_INIT0
+                lda     gimeNat
+                anda    #~GIME_FEN
+                sta     gimeNat
+                eora    #GIME_INIT0
                 sta     MOOH_INIT0
                 clr     GIME_INIT1
                 lda     GIME_FIRQEN

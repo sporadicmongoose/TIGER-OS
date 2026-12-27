@@ -691,7 +691,10 @@ s3a_n           ldx     SV_FIRQ+1       ; the vector: ours (the one there was
                 clr     GIME_TMRH
                 lda     #GIME_TMR       ; the timer's FIRQ, the only one
                 sta     GIME_FIRQR
-                lda     #GIME_INIT0|GIME_FEN
+                lda     gimeNat         ; (2026-12-27: the screen's mode kept)
+                ora     #GIME_FEN
+                sta     gimeNat
+                eora    #GIME_INIT0
                 sta     GIME_INIT0R
                 lda     GIME_FIRQR
 s3a_x           rts
@@ -733,7 +736,10 @@ s3o_n           ldx     SV_FIRQ+1       ; still ours?
                 clr     GIME_TMRL
                 clr     GIME_TMRH
                 clr     GIME_FIRQR
-                lda     #GIME_INIT0
+                lda     gimeNat
+                anda    #~GIME_FEN
+                sta     gimeNat
+                eora    #GIME_INIT0
                 sta     GIME_INIT0R
                 lda     GIME_FIRQR
                 ldx     s3_ovec,pcr

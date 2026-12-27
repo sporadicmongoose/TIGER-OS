@@ -65,7 +65,8 @@ class Bus:
         self.m[SV_FIRQ + 1], self.m[SV_FIRQ + 2] = 0x01, 0x20
         self.m[0x0120] = 0x3B
         self.m[WIN_TR] = 0x39
-        self.init0, self.fen_src, self.pending = 0xCC, 0, 0
+        self.init0, self.fen_src, self.pending = 0x4C, 0, 0
+        self.m[0x8ECC] = 0x80           # (2026-12-27) gimeNat: a GIME screen on, its mode kept
         self.tmr, self.count, self.lines_left = 0, 0, 0
         self.tins = False
         self.dac = []
@@ -207,7 +208,7 @@ def coco3():
     check("the main loop's window back ($39), A's kept ($3A)",
           bus.m[WIN_TR] == 0x39 and bus.m[tab + 16] == 0x3A, (bus.m[WIN_TR], bus.m[tab + 16]))
     check("after the pass: the vector, INIT0 and the timer as they were",
-          bus.w16(SV_FIRQ + 1) == vec and bus.init0 == 0xCC and bus.tmr == 0
+          bus.w16(SV_FIRQ + 1) == vec and bus.init0 == 0x4C and bus.tmr == 0
           and not bus.fen_src, (hex(bus.w16(SV_FIRQ + 1)), hex(bus.init0), bus.tmr))
     check("A's r0 is its own (its X)", bus.w16(tab + 17) == a1, (bus.w16(tab + 17), a1))
     bus.pass_()
@@ -357,7 +358,7 @@ def coco2():
     vec = bus.w16(SV_FIRQ + 1)
     bus.pass_()
     check("a task runs", bus.m[0x3102] == 1)
-    check("the GIME left alone", bus.timer_writes == 0 and bus.init0 == 0xCC
+    check("the GIME left alone", bus.timer_writes == 0 and bus.init0 == 0x4C
           and bus.w16(SV_FIRQ + 1) == vec)
 
 

@@ -78,6 +78,14 @@
                 include "gimedesk.inc"
 
 GIME_PAL        equ     $FFB0
+GIME_INIT0R     equ     $FF90
+GIME_VMODE      equ     $FF98           ; bit 7 graphics, bit 3 50 Hz; then VRES
+GIME_BRDR       equ     $FF9A
+GIME_VSC        equ     $FF9C
+GIME_HOFF       equ     $FF9F
+GIME_VOFF       equ     $FF9D           ; (2) the start: physical address / 8
+GUI_VOFF        equ     $E000           ; $70000 / 8: the 64K's first block
+SCR_BASE        equ     $0400           ; the GUI's screen
 V3_COUNT        equ     21              ; the GIME's modes in v_mlist
 ; a mode's record (VidFull's X, DvInfo's X)
 V3_MODE         equ     0               ; its number
@@ -285,15 +293,19 @@ v_tab           fdb     vidCfg
                 fcn     "Parrot B&W"
                 fcb     0
 
-v_apply         tsta
-                bne     va_1
-                lbsr    v_desk          ; (Colour: the four-colour desk; no room:
-                lda     PIA1_DB         ;   black and white)
-                ora     #VDG_CSS
+; v_css: A = PIA1 B: the GUI's CSS in it (white, or green), to the VDG
+v_css           ora     #VDG_CSS
                 ldb     vidCfg
                 beq     va_c
                 anda    #~VDG_CSS
 va_c            sta     PIA1_DB
+                rts
+v_apply         tsta
+                bne     va_1
+                lbsr    v_desk          ; (Colour: the four-colour desk; no room:
+                lda     PIA1_DB         ;   black and white)
+                bsr     v_css
+                lbsr    v_gset          ; (a Color Computer 3: the GIME's own)
                 clra
 va_1            cmpa    #2
                 bne     va_2
@@ -312,8 +324,7 @@ va_6            cmpa    #6              ; the monitor: the colours again
                 bne     va_x
                 lbsr    v_repal
                 lbsr    v_dfind         ; (and the desk's)
-                bcs     va_x
-                lbsr    v_desk
+                lbcc    v_desk
 va_x            andcc   #$FE
                 rts
 
@@ -322,12 +333,11 @@ va_x            andcc   #$FE
 ; (VidFull's A), width (2), lines, colours, flags (bit 7 a GUI mode,
 ; 5 artifact pairs turned into colours, 4 the lines a choice: VidFull's B,
 ; listed at 225). Without the GIME, the GUI and the VDG modes 0-4 only.
-v_modes         lbsr    v_c3set
-                leax    v_mlist,pcr
+v_modes         leax    v_mlist,pcr
                 lda     #6
                 clrb
-                tst     v_c3,pcr
-                beq     vm_n
+                bsr     v_c3
+                bne     vm_n
                 lda     #6+V3_COUNT+1   ; (+1: the four-colour desk, last)
                 ldb     #$20
 vm_n            sta     ,x
@@ -335,14 +345,11 @@ vm_n            sta     ,x
                 andcc   #$FE
                 rts
 
-; v_c3: 1 on a Color Computer 3 (mmuKind 2)
-v_c3            fcb     0
-v_c3set         clr     v_c3,pcr
+; v_c3: equal (Z) on a Color Computer 3 (mmuKind 2); every register kept
+v_c3            pshs    a
                 lda     mmuKind
                 cmpa    #2
-                bne     vc3_x
-                inc     v_c3,pcr
-vc3_x           rts
+                puls    a,pc
 
 v_mlist         fcb     6
                 fcb     $80
@@ -461,14 +468,11 @@ v_gpalc         fcb     18,54,9,36,63,27,45,38,0,18,0,63,0,18,0,38
 ; such mode here (or one already on); INSUFF_SPACE: no room for its
 ; screen; or GIME Video could not be loaded (md_load's error).
 v_full          stb     v_bin,pcr
-                pshs    a
-                lbsr    v_c3set
-                puls    a
                 cmpa    #4
                 bhi     vf_g
                 bne     vf_vdg          ; 0-3: the VDG's (the SAM's)
-                tst     v_c3,pcr        ; RG6 on a Color Computer 3: a GIME
-                bne     vf_g            ;   screen, the pairs turned into colours
+                lbsr    v_c3            ; RG6 on a Color Computer 3: a GIME
+                beq     vf_g            ;   screen, the pairs turned into colours
 vf_vdg          tst     v_bin,pcr       ; (no two screens there)
                 bmi     vf_bad
                 pshs    a               ; (a GIME screen on: it goes first)
@@ -476,11 +480,9 @@ vf_vdg          tst     v_bin,pcr       ; (no two screens there)
                 inca
                 puls    a
                 beq     vf_pm
-vf_bad          ldx     #INV_PARAM
-                orcc    #$01
-                rts
-vf_g            tst     v_c3,pcr        ; a GIME screen: a Color Computer 3,
-                beq     vf_bad          ;   none on yet
+vf_bad          lbra    v_none
+vf_g            lbsr    v_c3            ; a GIME screen: a Color Computer 3,
+                bne     vf_bad          ;   none on yet
                 tst     vidFull
                 bne     vf_bad
                 pshs    a
@@ -497,12 +499,15 @@ vf_g            tst     v_c3,pcr        ; a GIME screen: a Color Computer 3,
 vf_x            rts
 
 ; the VDG modes 0-4 (RG2 CG3 RG3 CG6 RG6) through the VDG and SAM
-vf_pm           lbsr    v_dfind         ; (the four-colour desk: the GIME as the
-                bcs     vf_pm1          ;   Color Computer 2 mode has it, the GUI's
-                jsr     DK_HIDE,x       ;   colours, for the VDG)
-                lbsr    v_gpout
-vf_pm1          pshs    a
-                jsr     MouseOff
+vf_pm           pshs    a
+                lbsr    v_c3            ; (a Color Computer 3: the GIME as the
+                bne     vf_pm1          ;   Color Computer 2 mode has it, the
+                lbsr    v_dfind         ;   GUI's colours, for the VDG)
+                bcs     vf_pm0
+                jsr     DK_HIDE,x
+vf_pm0          lbsr    v_gcc2
+                bsr     v_gpout
+vf_pm1          jsr     MouseOff
                 lda     ,s
                 inca
                 sta     vidFull
@@ -550,20 +555,61 @@ vgo_l           lda     ,y+
                 bne     vgo_l
                 rts
 ; v_repal: the monitor changed (VidApply 6): the colours showing again
-v_repal         pshs    a
-                tst     v_c3,pcr        ; (v_c3 not set yet: look)
-                bne     vr_1
-                lbsr    v_c3set
-                tst     v_c3,pcr
-                beq     vr_x
-vr_1            lda     v_gd+MD_H,pcr   ; a GIME screen: the program's colours
+v_repal         lbsr    v_c3
+                bne     vgs_x
+                lda     v_gd+MD_H,pcr   ; a GIME screen: the program's colours
                 inca
                 beq     vr_g
-                jsr     [v_gd+MD_VEC+2*3,pcr]
-                bra     vr_x
-vr_g            bsr     v_gpout
-vr_x            puls    a,pc
+                jmp     [v_gd+MD_VEC+2*3,pcr]
+vr_g            bsr     v_gpout         ; else the GUI's, and v_gset's own
 
+; v_gset (2026-12-27): a Color Computer 3's 256 x 192 screen, black and
+; white or green, in the GIME's own mode: 2 colours, 32 bytes a row, the
+; same screen at SCR_BASE, so nothing is copied and nothing else changes.
+; Not with a colour desk or a full-screen mode on. A, B, X, Y lost
+v_gset          lbsr    v_c3
+                bne     vgs_x
+                tst     vidFull
+                bne     vgs_x
+                lbsr    v_dfind
+                bcc     vgs_x
+                ldd     #$003F          ; black, white
+                tst     vidCfg
+                beq     vgs_g
+                ldb     #$12            ; (or green)
+vgs_g           pshs    cc
+                orcc    #CC_I|CC_F
+                std     GIME_PAL
+                stb     GIME_BRDR
+                clr     GIME_VSC
+                clr     GIME_HOFF
+                ldd     #$8008          ; graphics (50 Hz: bit 3); 192 lines, 32
+                ldx     #GUI_VOFF+SCR_BASE/8 ; bytes a row, 2 colours
+                stx     GIME_VOFF
+                std     GIME_VMODE
+                ldb     tickRate
+                cmpb    #55
+                bhs     vgs_60
+                ora     #$08
+                sta     GIME_VMODE
+vgs_60          equ     *
+                lda     gimeNat
+                ora     #$80
+                bra     vgm_go
+; v_gcc2: the GIME as the Color Computer 2 mode has it, for the VDG's modes
+v_gcc2          pshs    cc
+                orcc    #CC_I|CC_F
+                ldd     #0
+                std     GIME_VMODE
+                lda     #GUI_VOFF/256
+                std     GIME_VOFF
+                lda     gimeNat
+                anda    #$7F
+vgm_go          sta     gimeNat         ; (INIT0's other bits kept)
+                eora    #GIME_INIT0
+                sta     GIME_INIT0R
+                puls    cc
+vgs_x           rts
 
 ; A = the SAM's video mode (V2 V1 V0)
 v_samv          ldx     #SAM_V0C
@@ -583,7 +629,7 @@ vs_n            leax    2,x
 ; GIME Video puts the GIME back and is let go, and the GUI's colours are
 ; written first.
 v_gui           tst     vidFull
-                lbeq    vg_x
+                beq     vg_x
                 lda     v_gd+MD_H,pcr
                 inca
                 beq     vg_pm
@@ -593,13 +639,10 @@ v_gui           tst     vidFull
 vg_pm           clr     vidFull
                 lda     PIA1_DB
                 anda    #$07
-                ora     #VDG_RG6|VDG_CSS
-                ldb     vidCfg
-                beq     vg_c
-                anda    #~VDG_CSS
-vg_c            sta     PIA1_DB
+                ora     #VDG_RG6
+                lbsr    v_css
                 lda     #6              ; 256 x 192 x 1 bit
-                lbsr    v_samv
+                bsr     v_samv
                 clr     <r2L            ; the whole screen back
                 lda     #191
                 sta     <r2H
@@ -608,7 +651,8 @@ vg_c            sta     PIA1_DB
                 ldd     #255
                 std     <r4
                 jsr     RecoverRectangle
-                lbsr    v_dfind         ; (the four-colour desk shown again)
+                lbsr    v_gset          ; (a Color Computer 3's: the GIME's own)
+                bsr     v_dfind         ; (the four-colour desk shown again)
                 bcs     vg_m
                 jsr     DK_SHOW,x
 vg_m            jsr     MouseUp
@@ -619,10 +663,9 @@ vg_x            andcc   #$FE
 v_phase         anda    #1
                 sta     vidCfg+1
                 jsr     ArtPhase
-                lbsr    v_dfind         ; (the desk's blue and orange)
-                bcs     vph_x
-                lbsr    v_desk
-vph_x           andcc   #$FE
+                bsr     v_dfind         ; (the desk's blue and orange)
+                bcc     v_desk
+                andcc   #$FE
                 rts
 
 ; v_desk (2026-12-22): the four-colour desk on (vidCfg 2 on a Color
@@ -631,9 +674,8 @@ vph_x           andcc   #$FE
 ; split from GIME Video): the desk's own part is resident.
 ; Every register kept; no room: the Screen setting back to black and white.
 v_desk          pshs    d,x,y,u
-                lbsr    v_c3set
-                tst     v_c3,pcr
-                beq     vdk_x
+                lbsr    v_c3
+                bne     vdk_x
                 lda     vidCfg
                 cmpa    #2
                 bhs     vdk_on
@@ -658,7 +700,7 @@ vdk_x           puls    d,x,y,u
                 andcc   #$FE
                 rts
 ; v_dfind: X = the desk's resident part, carry clear if it is on (found
-; from the Kernal's g_dirty: a JMP to it, "DSK3" before it)
+; from the Kernal's g_dirty: a JMP to it, "DS" of "DSK3" before it)
 v_dfind         pshs    d
                 lda     g_dirty
                 cmpa    #$7E
@@ -667,9 +709,6 @@ v_dfind         pshs    d
                 leax    -DK_MARK,x
                 ldd     DK_MAG,x
                 cmpd    #$4453
-                bne     vdf_n
-                ldd     DK_MAG+2,x
-                cmpd    #$4B33
                 bne     vdf_n
                 puls    d
                 andcc   #$FE

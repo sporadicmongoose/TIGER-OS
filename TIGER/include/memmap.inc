@@ -249,7 +249,13 @@ VM_SHARE        equ     $8ED0           ; $8ED0-$8EDF  (2026-12-27) the VM Manag
                                         ;   how many: the core and "VM Streams" both), +4..+7
                                         ;   fc_cnt (far calls: the frames kept for waiting
                                         ;   segments), 8 spare.
-                                        ;   ($8ECC-$8ECF and $8EE0-$8EFF still free)
+                                        ;   ($8ECD-$8ECF and $8EE0-$8EFF still free)
+gimeNat         equ     $8ECC           ; $8ECC  (2026-12-27) a Color Computer 3's INIT0 ($FF90, which
+                                        ;   can't be read) as last written, EOR GIME_INIT0: bit 7
+                                        ;   the GIME's own video modes (the video drivers'), bit 4
+                                        ;   its FIRQs on (GIME Sound's, Scheduler 3's). Whoever
+                                        ;   writes INIT0 changes its own bit here, IRQs held, and
+                                        ;   writes GIME_INIT0 EOR this. Cleared by Start-up
 DT_TITLE        equ     $8F00           ; $8F00-$8F9F    module so the accessories fit beside
 DT_PATH         equ     $8FA0           ; $8FA0-$9027    it: header icons (32), title, folders
 VM_PT           equ     $9028           ; $9028-$9127  virtual memory: page table (128 x 2)

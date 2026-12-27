@@ -66,8 +66,12 @@ def check(name, ok, detail=""):
     return bool(ok)
 
 
+GIMENAT = 0x8ECC                        # include/memmap.inc
+
+
 class Bus:
     def __init__(self):
+        self.init0s = []
         self.m = bytearray(65536)
         self.phys = bytearray(512 * 1024)
         self.cpu = None
@@ -99,6 +103,7 @@ class Bus:
             self.dac.append((self.cpu.cycles, v))
         elif a == 0xFF90:
             self.fen = bool(v & 0x10)
+            self.init0s.append(v)
         elif a == 0xFF91:
             self.tins = bool(v & 0x20)
         elif a == 0xFF93:
@@ -231,6 +236,7 @@ def pitch(dac, rate_cyc):
 def main():
     print("test_sound3: a Color Computer 3's sound in the background")
     r = Rig()
+    r.bus.m[GIMENAT] = 0x80             # (2026-12-27) a GIME screen on: its mode kept
     c, n = r.call("SN_OPEN")
     ok = not (c.cc & 1) and c.a == 3
     check("SN_OPEN: 3 voices, GIME Sound loaded", ok and r.loads == 1, (c.cc, c.a, r.loads))
@@ -289,6 +295,9 @@ def main():
     r.call("SN_QUIET")
     c, n = r.call("SN_CLOSE")
     check("SN_CLOSE: GIME Sound let go, the timer stopped", r.frees == 1 and r.bus.tmr == 0, (r.frees,))
+    check("INIT0: the GIME's own video mode kept, the FIRQs on, then off",
+          r.bus.init0s and set(r.bus.init0s) == {0x4C, 0x5C} and r.bus.init0s[-1] == 0x4C
+          and r.bus.m[GIMENAT] == 0x80, [hex(v) for v in r.bus.init0s])
     print("test_sound3: %d failed" % len(fails))
     sys.exit(1 if fails else 0)
 

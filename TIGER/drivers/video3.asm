@@ -339,8 +339,10 @@ vs_p            lda     ,u+
                 bne     vs_p
                 pshs    cc
                 orcc    #CC_I|CC_F
-                lda     #GIME_INIT0&$7F ; the GIME's own modes
-                lbsr    v_fen
+                lda     gimeNat         ; the GIME's own modes (2026-12-27: INIT0
+                ora     #$80            ;   as gimeNat has it)
+                sta     gimeNat
+                eora    #GIME_INIT0
                 sta     GIME_INIT0R
                 lda     #$80            ; graphics (50 Hz: bit 3)
                 ldb     tickRate
@@ -551,37 +553,16 @@ von_no          orcc    #$01
 
 
 ;----------------------------------------------------------------------
-; v_fen: A = INIT0's value, its FIRQ enable added while GIME Sound plays
-; (drivers/sound3.asm: "SND3" and its "on" byte just before the FIRQ's
-; handler), so a full-screen mode leaves the background sound playing
-v_fen           pshs    a,x
-                ldx     SV_FIRQ+1
-                lda     -8,x
-                cmpa    #'S
-                bne     vfe_x
-                lda     -7,x
-                cmpa    #'N
-                bne     vfe_x
-                lda     -6,x
-                cmpa    #'D
-                bne     vfe_x
-                lda     -5,x
-                cmpa    #'3
-                bne     vfe_x
-                tst     -1,x
-                beq     vfe_x
-                lda     ,s
-                ora     #$10
-                sta     ,s
-vfe_x           puls    a,x,pc
 
 ;----------------------------------------------------------------------
 ; g_gui: the GIME back to the Color Computer 2 mode (the GUI's base), the
 ; window as it was, the screens' blocks free again
 g_gui           pshs    cc
                 orcc    #CC_I|CC_F
-                lda     #GIME_INIT0     ; the Color Computer 2 mode
-                lbsr    v_fen
+                lda     gimeNat         ; the Color Computer 2 mode
+                anda    #$7F
+                sta     gimeNat
+                eora    #GIME_INIT0
                 sta     GIME_INIT0R
                 clr     GIME_VMODE
                 clr     v_sh98,pcr

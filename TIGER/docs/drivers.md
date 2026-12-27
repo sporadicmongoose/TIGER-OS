@@ -48,6 +48,14 @@ pointer speed), so the panel code is one routine for every driver.
 ## 3. The video driver (decided with 2026-11-02)
 
 **CoCo 2 driver (built, apps/video.asm, file "Video"):**
+- **On a Color Computer 3 (2026-12-27)** the 256 x 192 screen is the GIME's own mode, not the VDG's: 2 colours,
+  32 bytes a row, VRES $08, the same memory at $0400, so programs see no difference. Video's v_gset sets it at
+  start-up, after VidGUI and when a colour desk goes. A first start (the monitor never told) begins in 320 x 225;
+  640 x 225 and the 256 x 192 screens are the user's to choose (Settings > Display). Only the 128-wide VDG
+  modes still use the Color Computer 2 mode.
+- **INIT0 ($FF90) can't be read,** so `gimeNat` ($8ECC, include/memmap.inc) holds it as last written, EOR
+  GIME_INIT0. Anything that writes INIT0 changes its own bit there with IRQs held, then writes GIME_INIT0 EOR
+  gimeNat: the video drivers bit 7, GIME Sound and Scheduler 3 bit 4.
 - **GUI modes (256 x 192, the VDG's RG6; Display calls them "Look": White, Green):** "Black and white", "Green" (the VDG's other colour set, CSS 0: black and
   green, as DeskMate's green screen) or "Color mode" (artifact colour: black, white, orange,
   blue). The phase is not a setting with a "normal" value (2026-11-02: it changes at every power-up and

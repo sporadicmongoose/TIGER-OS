@@ -399,9 +399,9 @@ dk_pal          pshs    d,x,y,u
                 lda     DK_KIND,x       ; kinds 2 and 3: ink, paper, border
                 cmpa    #1
                 beq     dkp_a
-                ldd     #$003F          ;   (black, white, dark grey; index 3
-                std     ,u              ;   not used)
-                ldd     #$0700
+                ldd     #$003F          ;   (black, white, black; index 3 not
+                std     ,u              ;   used; 2026-12-27: dark grey was
+                ldd     #$0000          ;   crimson on composite until told)
                 std     2,u
                 bra     dkp_m
 dkp_a           leay    v_palart,pcr    ; black, blue, orange, white
@@ -786,8 +786,10 @@ dkf_e
 dk_show         pshs    cc,d,x
                 orcc    #CC_I|CC_F
                 lbsr    dk_inv          ; (every row turned again)
-                lda     #GIME_INIT0&$7F ; the GIME's own modes
-                lbsr    dk_fen
+                lda     gimeNat         ; the GIME's own modes (2026-12-27: INIT0
+                ora     #$80            ;   as gimeNat has it)
+                sta     gimeNat
+                eora    #GIME_INIT0
                 sta     GIME_INIT0R
                 lda     #$80            ; graphics (50 Hz where the ticks are)
                 ldb     >tickRate
@@ -829,8 +831,10 @@ dks_m           sta     ,x+
 dk_hide         pshs    cc,d
                 orcc    #CC_I|CC_F
                 clr     dk_beg+DK_ON,pcr
-                lda     #GIME_INIT0
-                bsr     dk_fen
+                lda     gimeNat         ; the Color Computer 2 mode
+                anda    #$7F
+                sta     gimeNat
+                eora    #GIME_INIT0
                 sta     GIME_INIT0R
                 clr     GIME_VMODE
                 clr     GIME_VRES
@@ -839,22 +843,6 @@ dk_hide         pshs    cc,d
                 ldd     #GUI_VOFF
                 std     GIME_VOFF
                 puls    cc,d,pc
-; dk_fen: A = INIT0's value, its FIRQ enable added while GIME Sound plays
-; (as v_fen)
-dk_fen          pshs    a,x
-                ldx     SV_FIRQ+1
-                ldd     -8,x
-                cmpd    #$534E          ; "SN"
-                bne     dkn_x
-                ldd     -6,x
-                cmpd    #$4433          ; "D3"
-                bne     dkn_x
-                tst     -1,x
-                beq     dkn_x
-                lda     ,s
-                ora     #$10
-                sta     ,s
-dkn_x           puls    a,x,pc
 dk_n            fcb     0
 dk_bit          fcb     0
 dk_rw           fcb     0

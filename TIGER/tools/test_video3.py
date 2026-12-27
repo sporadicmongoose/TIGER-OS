@@ -54,6 +54,7 @@ def sym(path, name):
 MEMMAP = os.path.join(HERE, "..", "include", "memmap.inc")
 VIDFULL, VIDCFG, MMUKIND, MOOHN, MOOHB0 = (sym(MEMMAP, n) for n in
                                            ("vidFull", "vidCfg", "mmuKind", "moohN", "moohB0"))
+GIMENAT = sym(MEMMAP, "gimeNat")
 TICKRATE, VM_SB, WIN3 = sym(MEMMAP, "tickRate"), sym(MEMMAP, "VM_SB"), sym(MEMMAP, "win3")
 STUBS = [sym(os.path.join(BUILD, "geosjt.inc"), n) for n in ("MouseOff", "MouseUp", "RecoverRectangle")]
 STUBS.append(sym(os.path.join(BUILD, "tigerjt.inc"), "ArtPhase"))
@@ -98,6 +99,21 @@ GPAL_RGB = [18, 36, 11, 7, 63, 31, 9, 38, 0, 18, 0, 63, 0, 18, 0, 38]
 GPAL_CMP = [18, 54, 9, 36, 63, 27, 45, 38, 0, 18, 0, 63, 0, 18, 0, 38]
 TIGER16 = [0x00, 0x3E, 0x38, 0x26, 0x3F, 0x24, 0x12, 0x09,
            0x36, 0x1B, 0x2D, 0x07, 0x22, 0x02, 0x01, 0x0B]
+
+
+def gui_pal(monitor, paper=63):
+    """the GUI's colours: the Color Computer 2 mode's, 0 and 1 the GIME's own mode's"""
+    return [0, paper] + (GPAL_CMP if monitor else GPAL_RGB)[2:]
+
+
+def native(bus, paper=63):
+    """the 256 x 192 screen in the GIME's own mode: 2 colours, 32 bytes a row, at $70400"""
+    m = bus.m
+    return (m[0xFF90] == 0x4C and m[0xFF98] == 0x80 and m[0xFF99] == 0x08 and m[0xFF9A] == paper
+            and bus.w16(0xFF9D) == 0xE080
+            and list(m[0xFFB0:0xFFB2]) == [0, paper] and m[GIMENAT] == 0x80)
+
+
 MODES = [(w, 2) for w in (128, 160, 256, 320, 512, 640)] + \
         [(w, 4) for w in (64, 80, 128, 160, 256, 320, 512, 640)] + \
         [(w, 16) for w in (40, 64, 80, 128, 160, 256, 320)]
@@ -455,12 +471,11 @@ def every_mode(ram, monitor):
             ok &= check(tag + ": DvInfo", not (c.cc & 1) and c.x == r)
             cg = bus.call(4)
             g = bus.gime
-            ok &= check(tag + ": VidGUI: the Color Computer 2 mode",
-                        not (cg.cc & 1) and g.get(0xFF90) == 0xCC and g.get(0xFF98) == 0
-                        and g.get(0xFF99) == 0 and g.get(0xFF9D) == 0xE0 and g.get(0xFF9E) == 0,
+            ok &= check(tag + ": VidGUI: the GIME's own 256 x 192 x 2 (2026-12-27)",
+                        not (cg.cc & 1) and native(bus),
                         {hex(k): hex(v) for k, v in g.items()})
             ok &= check(tag + ": VidGUI: the GUI's colours, window, blocks",
-                        list(bus.m[0xFFB0:0xFFC0]) == (GPAL_CMP if monitor else GPAL_RGB)
+                        list(bus.m[0xFFB0:0xFFC0]) == gui_pal(monitor)
                         and bus.m[WIN_TR] == 0x39 and bus.m[WIN3] == 0x39
                         and bus.sb_used() == [0] and bus.m[VIDFULL] == 0)
             ok &= check(tag + ": VidGUI: GIME Video let go", not bus.loaded() and bus.loads == bus.frees,
@@ -542,10 +557,10 @@ def specials():
     check("VidApply 6: the program's colours again, as composite",
           list(bus.m[0xFFB0:0xFFC0]) == [cmp[k] for k in range(16, 32)])
     bus.call(4)
-    check("VidGUI: the GUI's composite colours", list(bus.m[0xFFB0:0xFFC0]) == GPAL_CMP)
+    check("VidGUI: the GUI's composite colours", list(bus.m[0xFFB0:0xFFC0]) == gui_pal(1))
     bus.m[VIDCFG + 6] = 0
     bus.call(1, a=6)
-    check("VidApply 6 in the GUI: the GUI's RGB colours", list(bus.m[0xFFB0:0xFFC0]) == GPAL_RGB)
+    check("VidApply 6 in the GUI: the GUI's RGB colours", list(bus.m[0xFFB0:0xFFC0]) == gui_pal(0))
     check("VidPalette in the GUI: refused", bus.call(6, a=1, b=1).cc & 1)
     for n, name in ((7, "VidMap (7)"), (14, "DvDirty"), (15, "DvSave"), (16, "DvRestore")):
         check(name + ": carry set", bus.call(n).cc & 1)
@@ -576,9 +591,9 @@ def specials():
     bus.call(4)
     bus.gime.clear()
     c = bus.call(3, a=3, b=1)
-    check("CG6 on a Color Computer 3: the VDG's, a record, the GIME left alone",
+    check("CG6 on a Color Computer 3: the VDG's, a record, the Color Computer 2 mode",
           not (c.cc & 1) and bus.m[VIDFULL] == 4 and bus.w16(c.x + 6) == 32
-          and not any(k in bus.gime for k in (0xFF90, 0xFF98, 0xFF99)))
+          and bus.m[0xFF90] == 0xCC and bus.w16(0xFF98) == 0)
     check("a GIME mode while a VDG mode is on refused", bus.call(3, a=0x10).cc & 1)
     check("Dv calls in a VDG mode: refused", bus.call(9, a=0).cc & 1)
     check("a VDG mode: GIME Video not loaded", not bus.loaded())
@@ -745,8 +760,8 @@ def wide_tests():
                    not (c.cc & 1) and bus.m[G_DIRTY] == 0x7E and len(sb) == 5
                    and sb == list(range(sb[0], sb[0] + 5)) and b0 - bus.m[MOOHB0] == sb[0], (c.cc, sb))
         ok &= check(tag + ": the GIME: VRES, the border, its colours",
-                    bus.m[0xFF99] == vres and bus.m[0xFF9A] == 0x07
-                    and list(bus.m[0xFFB0:0xFFB3]) == [0x00, 0x3F, 0x07], (hex(bus.m[0xFF99]), list(bus.m[0xFFB0:0xFFB4])))
+                    bus.m[0xFF99] == vres and bus.m[0xFF9A] == 0x00
+                    and list(bus.m[0xFFB0:0xFFB3]) == [0x00, 0x3F, 0x00], (hex(bus.m[0xFF99]), list(bus.m[0xFFB0:0xFFB4])))
         base = b0 * 8192
         ok &= check(tag + ": the border's index everywhere outside the desk",
                     bus.phys[base] == fill and bus.phys[base + 36000 - 1] == fill
@@ -965,10 +980,37 @@ def desk_tests():
         bus.call(1, a=0)
         ok &= check(tag + ": VidApply 0, Black and white: off, all given back",
                     bus.m[G_DIRTY] == 0x39 and bus.w16(SV_IRQ + 1) == IRQ_RTS and bus.sb_used() == []
-                    and bus.rels == 1 and bus.m[0xFF90] == 0xCC and bus.m[0xFF99] == 0
-                    and bus.w16(0xFF9D) == 0xE000, (bus.rels, bus.sb_used()))
+                    and bus.rels == 1 and native(bus), (bus.rels, bus.sb_used()))
         if ok:
             print("  %s: all right" % tag)
+    # (2026-12-27) black and white, green: the GIME's own 256 x 192 x 2
+    bus = Bus(2, 128)
+    before = bytes(bus.m[0x0400:0x1C00])
+    bus.call(1, a=0)
+    check("Screen: Black and white: the GIME's own 256 x 192 x 2, nothing taken",
+          native(bus) and bus.sb_used() == [] and bus.allocs == 0 and not bus.loads
+          and bytes(bus.m[0x0400:0x1C00]) == before)
+    bus.m[VIDCFG] = 1
+    bus.call(1, a=0)
+    check("Screen: Green: the same, green", native(bus, 18))
+    bus.m[VIDCFG] = 0
+    bus.m[TICKRATE] = 50
+    bus.call(1, a=0)
+    check("50 Hz: VMODE's bit 3", bus.m[0xFF98] == 0x88)
+    bus.m[TICKRATE] = 60
+    c = bus.call(3, a=3, b=0)
+    check("CG6 from it: the VDG's, the Color Computer 2 mode told",
+          not (c.cc & 1) and bus.m[c.x] == 3 and bus.m[0xFF90] == 0xCC and bus.w16(0xFF98) == 0
+          and bus.w16(0xFF9D) == 0xE000 and bus.m[GIMENAT] == 0
+          and list(bus.m[0xFFB0:0xFFC0]) == GPAL_RGB)
+    bus.call(1, a=6)
+    check("the monitor in a VDG mode: the VDG's mode kept", bus.m[0xFF90] == 0xCC)
+    bus.call(4)
+    check("VidGUI: the GIME's own again", native(bus))
+    for kind in (0, 1):
+        bus = Bus(kind)
+        bus.call(1, a=0)
+        check("no GIME (kind %d): its registers left alone" % kind, bus.gime == {})
     bus = Bus(2, 512)
     bus.nopool = True
     bus.m[VIDCFG] = 2
