@@ -752,7 +752,10 @@ $(BUILD)/sched3.mod: drivers/sched3.asm include/*.inc $(BUILD)/scsyms.inc tools/
 TMSYMS := DRV_AREA cpu_s bv_rd rd_raw da_sv_base app_h dt_h da_h xc_on dv_tab sw_tab SW_ENT SW_DRV ui_desc io_desc fn_desc ft_desc tk_desc vm_desc sn_desc
 $(BUILD)/tmsyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(TMSYMS) > $@
-$(BUILD)/taskmgr.mod: apps/uitabs.inc $(BUILD)/tmsyms.inc
+# its lists' heads' letters, from the system font (apps/halo.inc)
+$(BUILD)/tmhalo.inc: tools/mkhalofont.py $(SYSFONT) | $(BUILD)
+	$(PYTHON) tools/mkhalofont.py $(SYSFONT) $@ Name Level Size State Device Kind Volume Module
+$(BUILD)/taskmgr.mod: apps/halo.inc $(BUILD)/tmhalo.inc $(BUILD)/tmsyms.inc
 # (TigerWRITE 0.032) its drawing and editing code as "TW Code" too
 $(BUILD)/twov_a.bin: $(BUILD)/tigerwrite.mod tools/twov.py
 	$(PYTHON) tools/twov.py "$(LWASM) $(APPFLAGS)" apps/tigerwrite/tigerwrite.asm $(BUILD)
