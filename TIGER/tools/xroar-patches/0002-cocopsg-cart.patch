@@ -28,7 +28,7 @@ diff -ruN a/src/Makefile.am b/src/Makefile.am
 diff -ruN a/src/cocopsg.c b/src/cocopsg.c
 --- a/src/cocopsg.c	1970-01-01 00:00:00.000000000 +0000
 +++ b/src/cocopsg.c	2026-12-14 23:53:28.670991290 +0000
-@@ -0,0 +1,176 @@
+@@ -0,0 +1,273 @@
 +/** \file
 + *
 + *  \brief CoCoPSG (memory only): 512K SRAM and 512K flash in 8K banks.
@@ -52,22 +52,34 @@ diff -ruN a/src/cocopsg.c b/src/cocopsg.c
 + *    $FF5D  control (write only): bit 3 write enable (SRAM, flash)
 + *    $FF5E  YM2149 register select (not emulated)
 + *    $FF5F  YM2149 data (not emulated: reads 0)
-+ *  The flash reads as erased ($FF) unless a ROM image is given; it is not
-+ *  programmable here. The SRAM keeps its contents over a reset.
++ *  The flash is a 39SF040's: 4K sectors, erased to $FF; a byte is programmed
++ *  (bits only cleared) after $AA to $5555, $55 to $2AAA, $A0 to $5555 (15-bit
++ *  addresses in the chip, reached through the banks); a sector erased after
++ *  $AA, $55, $80, $AA, $55 and $30 to an address in it; nothing is written
++ *  without the control register's write enable. While it is busy a read
++ *  gives the byte with bit 7 turned over and bit 6 toggling. It starts as the
++ *  ROM image given, or as the file named by the environment's PSGFLASH (made
++ *  from the image if it is missing), which then keeps every change: the board's contents over a power-off. (Which
++ *  flash chip the real board has was not checked.)
++ *  The SRAM keeps its contents over a reset.
 + */
 +
 +#include "top-config.h"
 +
 +#include <assert.h>
 +#include <stdint.h>
++#include <stdio.h>
 +#include <stdlib.h>
 +#include <string.h>
 +
 +#include "array.h"
 +
 +#include "cart.h"
++#include "logging.h"
 +#include "part.h"
 +#include "rombank.h"
++#include "romlist.h"
++#include "sds.h"
 +#include "serialise.h"
 +
 +#define PSG_SIZE (0x80000)
@@ -75,6 +87,11 @@ diff -ruN a/src/cocopsg.c b/src/cocopsg.c
 +struct cocopsg {
 +	struct cart cart;
 +	uint8_t *sram;
++	uint8_t *flash;
++	FILE *ffile;
++	unsigned fstate;	// how much of a command has been seen
++	unsigned fbusy;		// reads until it is done
++	uint8_t ftoggle;
 +	uint8_t bank0;
 +	uint8_t bank1;
 +	uint8_t control;
@@ -140,12 +157,42 @@ diff -ruN a/src/cocopsg.c b/src/cocopsg.c
 +		return 0;
 +	n->sram = xmalloc(PSG_SIZE);
 +	memset(n->sram, 0, PSG_SIZE);
++	n->flash = xmalloc(PSG_SIZE);
++	memset(n->flash, 0xff, PSG_SIZE);
++	// the ROM image, all of it (cart_rom_finish() stops at 256K)
++	struct cart_config *cc = n->cart.config;
++	if (cc && cc->rom) {
++		sds tmp = romlist_find(cc->rom);
++		FILE *fd = tmp ? fopen(tmp, "rb") : NULL;
++		if (fd) {
++			size_t got = fread(n->flash, 1, PSG_SIZE, fd);
++			(void)got;
++			fclose(fd);
++		}
++		sdsfree(tmp);
++	}
++	// PSGFLASH: what the flash held at the last power-off; made if missing
++	const char *fname = getenv("PSGFLASH");
++	if (fname && *fname) {
++		if ((n->ffile = fopen(fname, "r+b"))) {
++			size_t got = fread(n->flash, 1, PSG_SIZE, n->ffile);
++			(void)got;
++		} else if ((n->ffile = fopen(fname, "w+b"))) {
++			fwrite(n->flash, 1, PSG_SIZE, n->ffile);
++			fflush(n->ffile);
++		} else {
++			LOG_WARN("cocopsg: PSGFLASH: cannot open '%s'\n", fname);
++		}
++	}
 +	return 1;
 +}
 +
 +static void cocopsg_free(struct part *p) {
 +	struct cocopsg *n = (struct cocopsg *)p;
 +	free(n->sram);
++	free(n->flash);
++	if (n->ffile)
++		fclose(n->ffile);
 +	cart_rom_free(p);
 +}
 +
@@ -154,7 +201,52 @@ diff -ruN a/src/cocopsg.c b/src/cocopsg.c
 +	cart_rom_reset(c, hard);
 +	n->bank0 = n->bank1 = 0;
 +	n->control = 0;
++	n->fstate = 0;
++	n->fbusy = 0;
 +	c->EXTMEM = 0;
++}
++
++static void flash_store(struct cocopsg *n, uint32_t a, unsigned len) {
++	if (n->ffile) {
++		fseek(n->ffile, a, SEEK_SET);
++		fwrite(n->flash + a, 1, len, n->ffile);
++		fflush(n->ffile);
++	}
++}
++
++static void flash_write(struct cocopsg *n, uint32_t a, uint8_t D) {
++	unsigned cmd = a & 0x7fff;
++	if (n->fbusy)
++		return;
++	switch (n->fstate) {
++	case 0: case 3:
++		n->fstate = (cmd == 0x5555 && D == 0xaa) ? n->fstate + 1 : 0;
++		break;
++	case 1: case 4:
++		n->fstate = (cmd == 0x2aaa && D == 0x55) ? n->fstate + 1 : 0;
++		break;
++	case 2:
++		n->fstate = (cmd != 0x5555) ? 0 : (D == 0xa0) ? 6 : (D == 0x80) ? 3 : 0;
++		break;
++	case 5:
++		n->fstate = 0;
++		if (D == 0x30) {
++			a &= ~0xfffU;
++			memset(n->flash + a, 0xff, 0x1000);
++			flash_store(n, a, 0x1000);
++			n->fbusy = 1000;
++		}
++		break;
++	case 6:
++		n->fstate = 0;
++		n->flash[a] &= D;
++		flash_store(n, a, 1);
++		n->fbusy = 2;
++		break;
++	default:
++		n->fstate = 0;
++		break;
++	}
 +}
 +
 +static uint32_t cocopsg_addr(struct cocopsg *n, uint16_t A) {
@@ -170,9 +262,12 @@ diff -ruN a/src/cocopsg.c b/src/cocopsg.c
 +		if (b & 0x80) {
 +			return n->sram[a];
 +		}
-+		D = 0xff;
-+		if (c->ROM)
-+			rombank_d8(c->ROM, a, &D);
++		D = n->flash[a];
++		if (n->fbusy) {
++			n->fbusy--;
++			n->ftoggle ^= 0x40;
++			D = ((D ^ 0x80) & 0xbf) | n->ftoggle;
++		}
 +		return D;
 +	}
 +	if (P2) {
@@ -192,6 +287,8 @@ diff -ruN a/src/cocopsg.c b/src/cocopsg.c
 +		uint8_t b = (A & 0x2000) ? n->bank1 : n->bank0;
 +		if ((b & 0x80) && (n->control & 0x08)) {
 +			n->sram[cocopsg_addr(n, A)] = D;
++		} else if (!(b & 0x80) && (n->control & 0x08)) {
++			flash_write(n, cocopsg_addr(n, A), D);
 +		}
 +		return D;
 +	}

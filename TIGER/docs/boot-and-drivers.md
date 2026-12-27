@@ -130,6 +130,9 @@ first call, then jumps on (the mechanism vm_desc and fs_desc use today, in modst
     drive: it is the fastest swap there is.
   - The driver is 3 pages (Drivers keeps no more for it on a 64K Color Computer). Tested by tools/test_psg.py and
     in XRoar with tools/xroar-patches/0002 (-cart cocopsg; xrdev.py --psg puts it in slot 2).
+    Its flash can be erased and written there too (as a 39SF040's), and the file PSGFLASH
+    names keeps it over a power-off; tools/check_romstart.py tries both, and a cartridge
+    that starts an installed hard drive at power-on.
 - **The system drive** (0.546): sysDrv, A or a hard drive with System on it, found by the Drivers module at start-up;
   the floppy is then only the launch disk (Kernal, TIGER Prefs, Drivers, the drive's driver). The letters as DOS has
   them: floppies first, the others from C (or after the floppies).

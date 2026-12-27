@@ -23,7 +23,9 @@ THB_DATE         equ     32              ; month, day, year (2 digits), hour,
                                         ;   minute, second
 THB_TYPED        equ     38              ; bit 0 the date was typed, 1 the time
 THB_KIND         equ     39              ; (version 2) the device started from:
-                                        ;   0 not said, else driveType's kind
-                                        ;   (DRK_ bits 4-6 / 16): 3 IDE ...
+                                        ;   0 not said, 1 a drive of the disk
+                                        ;   ROM's, 2 IDE, 3 CoCo SDC, 4
+                                        ;   DriveWire, 5 MOOH SD, 6 virtual
+                                        ;   hard disk, 7 ROM cartridge
 THB_LBA          equ     40              ; (version 2, 4) the volume's first
                                         ;   sector on it
