@@ -8,7 +8,7 @@ wide as its widest item. An item's shortcut follows a TAB (the Kernal puts it
 against the menu's right edge) as the CLEAR key's symbol (char 128) and the
 letter: CLEAR+letter is the CoCo's Commodore-/Apple-key shortcut.
 Writes apps/desktop/dtmenus.inc."""
-L = open("fonts/tiger8.txt").read().split("\n")
+L = open("fonts/tiger8n.txt").read().split("\n")
 g = {}; i = 0
 if L[0].startswith("height"): i = 1
 while i < len(L) and L[i].startswith("char"):

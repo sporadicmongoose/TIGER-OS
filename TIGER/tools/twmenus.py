@@ -6,7 +6,7 @@
 the system font's widths as tools/mkmenus.py does the deskTop's. An item's
 shortcut follows a TAB as the CLEAR key's symbol and the letter.
 Writes apps/tigerwrite/twmenus.inc."""
-L = open("fonts/tiger8.txt").read().split("\n")
+L = open("fonts/tiger8n.txt").read().split("\n")
 g = {}; i = 0
 if L[0].startswith("height"): i = 1
 while i < len(L) and L[i].startswith("char"):

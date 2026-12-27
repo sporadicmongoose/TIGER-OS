@@ -9,7 +9,7 @@ TARGET  ?= 2
 #   make SYSFONT=fonts/tiger9w.txt BUILD=build/wide
 LWASM   ?= lwasm
 PYTHON  ?= python3
-SYSFONT ?= fonts/tiger8.txt
+SYSFONT ?= fonts/tiger8n.txt
 BUILD   ?= build/coco$(TARGET)
 ASFLAGS := --6809 --pragma=undefextern,forwardrefmax -I include -I $(BUILD) -DTARGET=$(TARGET)
 # apps: no undefextern, so a name missing from the public API is an error
@@ -643,13 +643,21 @@ $(BUILD)/tigerdocs.dsk: $(BUILD)/boot.bin tools/mkdsk.py tools/gwdoc.py
 		--name DOCS --runtime --gwdoc --swap 32 $@
 $(BUILD)/tiger4.inc: tools/mkbsw.py fonts/tiger4.txt | $(BUILD)
 	$(PYTHON) tools/mkbsw.py fonts/tiger4.txt $(BUILD)/tiger4.bin $@ tiger4_rec
+fonts/tiger8n.txt: tools/tiger8n.py fonts/tiger8.txt
+	$(PYTHON) tools/tiger8n.py
+# TIGER 5: the deskTop's names under icons
+fonts/tiger5.txt: art/tiger5.py
+	$(PYTHON) art/tiger5.py
+$(BUILD)/tiger5.inc: tools/mkbsw.py fonts/tiger5.txt | $(BUILD)
+	$(PYTHON) tools/mkbsw.py fonts/tiger5.txt $(BUILD)/tiger5.bin $@ tiger5_rec
+$(BUILD)/desktop.mod: $(BUILD)/tiger5.inc
 fonts/tiger4.txt: tools/tiger4.py
 	$(PYTHON) tools/tiger4.py
 $(BUILD)/swapset.mod: $(BUILD)/tiger4.inc apps/uitabs.inc
 $(BUILD)/tigerwrite.mod: apps/tigerwrite/*.asm apps/tigerwrite/twmenus.inc $(BUILD)/tiger4.inc $(BUILD)/aksyms.inc
 	$(LWASM) $(APPFLAGS) -I apps/tigerwrite --format=raw -o $(BUILD)/tigerwrite.raw apps/tigerwrite/tigerwrite.asm
 	$(PYTHON) tools/mkmod.py $(BUILD)/tigerwrite.raw $@
-apps/tigerwrite/twmenus.inc: tools/twmenus.py fonts/tiger8.txt
+apps/tigerwrite/twmenus.inc: tools/twmenus.py fonts/tiger8n.txt
 	$(PYTHON) tools/twmenus.py
 
 # TIGER applications: position-independent OS-9 program modules, assembled
@@ -702,7 +710,7 @@ $(BUILD)/toolkit.mod $(BUILD)/textin.mod: $(BUILD)/tksyms.inc
 $(BUILD)/filetools.mod: $(BUILD)/tksyms.inc
 
 # the deskTop's generated tables
-apps/desktop/dtmenus.inc: tools/mkmenus.py fonts/tiger8.txt
+apps/desktop/dtmenus.inc: tools/mkmenus.py fonts/tiger8n.txt
 	$(PYTHON) tools/mkmenus.py
 apps/desktop/dticons.inc: art/icons.py
 	$(PYTHON) art/icons.py

@@ -265,6 +265,11 @@ v_tab           fdb     vidCfg
                 fcn     "Background:"
                 fcb     8
                 fcb     7,2,5,3,15,17,19,0
+                fcb     ST_CHOICE,3     ; (2026-12-27) the names under icons: the
+                fcn     "Icon names:"   ;   system font, or TIGER 5 (the deskTop)
+                fcb     2
+                fcn     "Normal"
+                fcn     "Small"
                 fcb     ST_PICTURE,5
                 fcn     "Wallpaper:"
                 fcn     "Wallpaper "

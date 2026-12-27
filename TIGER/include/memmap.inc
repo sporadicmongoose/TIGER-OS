@@ -191,7 +191,8 @@ vidQuit         equ     $85D5           ; $85D5        CLEAR+BREAK pressed in fu
 vidCfg          equ     $85D6           ; $85D6-$85DD  the video driver's settings (TIGER Prefs 24-31):
                                         ;   0 screen (0 black and white, 1 artifact colour),
                                         ;   1 colours (the artifact phase: 0 normal, 1 swapped)
-                                        ;   2, 3 the desk's background (black and white, colour)
+                                        ;   2 the desk's background; 3 (2026-12-27) the
+                                        ;   names under icons: 0 the system font, 1 small
                                         ;   5 the wallpaper; 6 (2026-12-19) the Color
                                         ;   Computer 3's monitor: 0 RGB, 1 composite; 7 the
                                         ;   machine, set by Start-up: 3 a Color Computer 3,
