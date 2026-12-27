@@ -722,6 +722,7 @@ $(BUILD)/rbsyms.inc: $(BUILD)/kernal.bin tools/ksyms.py Makefile
 $(BUILD)/hyfs.mod: drivers/hyfsview.asm include/*.inc $(BUILD)/rbsyms.inc $(BUILD)/geosvars.inc tools/mkmod.py
 	$(LWASM) $(ASFLAGS) -I drivers --format=raw -o $(BUILD)/hyfs.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/hyfs.raw $@
+	@$(PYTHON) -c "import re,sys; d=open('$@','rb').read(); p=((d[2]<<8|d[3])+(d[11]<<8|d[12])+255)//256; k=int(re.search(r'DR_HYFS\s+equ\s+(\d+)',open('apps/drivers.asm').read()).group(1))//2; print('HyFS: %d of %d pages (DR_HYFS)' % (p,k)); sys.exit(p > k)"
 # (2026-12-21) its writing, loaded for File Tools' calls on a HyFS drive
 $(BUILD)/hyfswr.mod: drivers/hyfswrite.asm include/*.inc $(BUILD)/geosvars.inc tools/mkmod.py
 	$(LWASM) $(ASFLAGS) -I drivers --format=raw -o $(BUILD)/hyfswr.raw $<

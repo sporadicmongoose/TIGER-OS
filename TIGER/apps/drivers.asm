@@ -42,7 +42,7 @@ KINDS           equ     8               ; (4: no file, its slot unused; 7: 0.738
                                         ;   8: 0.746, PSG RAM)
 SWW_PG          equ     6               ; (0.674) Swap Windows' pages
 DR_PSG          equ     3               ; (0.746) PSG RAM's pages
-DR_HYFS         equ     20              ; (2026-12-26) the HyFS module: 10 pages,
+DR_HYFS         equ     22              ; (2026-12-26) the HyFS module: 11 pages,
                                         ;   twice while ld_res loads and copies it
 DR_TOP          equ     3               ; pages kept at the pool's top for a
                                         ;   driver (DriveWire 3, Becker 2, IDE 3)

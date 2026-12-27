@@ -164,14 +164,44 @@ m_cmp           lda     ,x+
                 bra     m_rl2
 m_bad           leax    s_bad,pcr
                 lbsr    line
-                bra     hold
+                lbra    hold
 m_ok            leax    s_back,pcr
                 lbsr    line
                 ldx     t2,pcr          ; the second deleted
                 clrb
                 lbsr    hydel
-                bcs     fail
+                lbcs    fail
                 leax    s_del,pcr
+                lbsr    line
+                ldd     bv_fs           ; (2026-12-26) the bootstrap area
+                addd    #20
+                std     rawb,pcr
+                lda     #10
+                jsr     [rawb,pcr]      ; B:X = first LSN, Y = sectors
+                lbcs    fail
+                stx     blsn,pcr
+                sty     bsec,pcr
+                leax    s_ba,pcr
+                ldd     blsn,pcr
+                lbsr    lnum
+                leax    s_sec,pcr
+                ldd     bsec,pcr
+                lbsr    lnum
+                lda     #9              ; its last 4 sectors: run 9's pattern
+                sta     sn,pcr
+                leax    buf,pcr
+                lbsr    fill
+                ldd     blsn,pcr
+                addd    bsec,pcr
+                subd    #4
+                tfr     d,x
+                clrb
+                lda     #10
+                leay    buf,pcr
+                ldu     #4
+                jsr     [raww,pcr]
+                lbcs    fail
+                leax    s_bw,pcr
                 lbsr    line
                 leax    s_done,pcr
                 lbsr    line
@@ -288,6 +318,8 @@ s_back          fcn     "every byte came back"
 s_bad           fcn     "a byte came back wrong"
 s_del           fcn     "HyDel: the second gone"
 s_done          fcn     "done"
+s_ba            fcn     "bootstrap area at LSN "
+s_bw            fcn     "written to its last 4 sectors"
 s_err           fcn     "error "
 ln_y            fcb     0
 t1              fdb     0
@@ -295,6 +327,9 @@ t2              fdb     0
 nrun            fdb     0
 rawr            fdb     0
 raww            fdb     0
+rawb            fdb     0
+blsn            fdb     0
+bsec            fdb     0
 cnt             fdb     0
 k               fcb     0
 sn              fcb     0

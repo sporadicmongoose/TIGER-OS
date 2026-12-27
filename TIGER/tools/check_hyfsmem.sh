@@ -8,7 +8,8 @@
 # Then: the leftover is gone (the first HyTemp emptied the chain), one
 # temporary file is left with record 0 in two unwritten runs (64 and 32
 # sectors) and record 2 of 8, the pattern is in the runs' first sectors,
-# nothing else on the volume changed, and hyfs.py check passes.
+# nothing else on the volume changed, the 64K bootstrap area is found (the
+# HyFS module's +20) and takes raw writes, and hyfs.py check passes.
 # Run from TIGER/: tools/check_hyfsmem.sh [--mooh]
 set -e
 PY=${PYTHON:-python3}
@@ -51,6 +52,14 @@ else:
             want = b"HYMT" + bytes([k, j]) + bytes(((i + k * 16 + j) & 255) for i in range(6, 256))
             if bytes(s) != want:
                 bad.append("run %d sector %d: not the pattern" % (k, j))
+    ba = v.boot_area()                  # (2026-12-26) the bootstrap area
+    if not ba or ba[1] != 256:
+        bad.append("no 64K bootstrap area: %s" % (ba,))
+    else:
+        for j in range(4):
+            want = b"HYMT" + bytes([9, j]) + bytes(((i + 9 * 16 + j) & 255) for i in range(6, 256))
+            if bytes(v.rd(ba[0] + ba[1] - 4 + j)) != want:
+                bad.append("bootstrap area sector %d: not the pattern" % (ba[1] - 4 + j))
     ch = [l for l in range(v.sectors) if v.rd(l) != v0.rd(l)]
     mine = set()
     for lsn, n, u in r0:

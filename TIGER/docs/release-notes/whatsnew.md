@@ -25,6 +25,14 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.18 (26 December)
+
+#### Added
+- **A 64K bootstrap area on every HyFS hard drive volume.** It's reserved when the volume is made, named in its header and hidden, like the free-space map. The memory manager will use it as the second 64K of memory from the moment HyFS loads, so a 64K Color Computer 2 doesn't need free memory to set up programs' memory files. `tools/hyfs.py boot` adds one to an older volume.
+
+#### Fixed
+- The HyFS module grew past the 10 pages the Drivers module counted for it at start-up, which made HyFS drives fail to open. The build now checks the count.
+
 ### 0.8.17 [Kernal 0.2.35] (26 December)
 
 #### Added

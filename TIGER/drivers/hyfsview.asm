@@ -47,7 +47,9 @@ DS_GR           equ     14              ; its groups (the group table follows)
 DS_TC           equ     16              ; (2026-12-26) 1: its temporary files
                                         ;   emptied since start-up (HyFS
                                         ;   Write's first HyTemp does it)
-DS_SZ           equ     20
+DS_BL           equ     17              ; (2026-12-26) the bootstrap area's
+DS_BN           equ     19              ;   first LSN and sectors (0: none)
+DS_SZ           equ     21
 NRANGE          equ     8               ; folders' blocks remembered
 RG_SZ           equ     7               ;   (drive + 1, first LSN, sectors,
                                         ;   the folder's descriptor)
@@ -86,6 +88,34 @@ hw_ptr          fdb     0               ; +9: the writer's descriptor, File
                 lbra    rv_rawr         ; +11 (2026-12-26) raw sectors for the
                 lbra    rv_raww         ; +14   memory manager, past the view
                 lbra    rv_hy           ; +17 HyFS's own calls (File Tools')
+                lbra    rv_boot         ; +20 (2026-12-26) the bootstrap area
+
+;----------------------------------------------------------------------
+; rv_boot (2026-12-26): A = a drive -> B:X = its HyFS volume's bootstrap
+; area's first LSN (B 0 while sector numbers are 16 bits), Y = its sectors
+; (256: 64K). The memory manager pages $010000-$01FFFF of the 24-bit space
+; to it through rv_rawr/rv_raww from start-up, before anything can be
+; allocated (docs/hyfs.md). Carry set, X = INSUFF_SPACE: not a mounted
+; HyFS volume, or none (an older volume: hyfs.py boot adds one).
+;----------------------------------------------------------------------
+rv_boot         pshs    u
+                leau    dv_ent,pcr
+                anda    #3
+                ldb     #DS_SZ
+                mul
+                leau    d,u
+                lda     DS_ON,u
+                deca
+                bne     rb_no
+                ldy     DS_BN,u
+                beq     rb_no
+                ldx     DS_BL,u
+                clrb
+                andcc   #$FE
+                puls    u,pc
+rb_no           ldx     #INSUFF_SPACE
+                orcc    #1
+                puls    u,pc
 
 ;----------------------------------------------------------------------
 ; (2026-12-26) memory backed by HyFS files (docs/hyfs.md, "Temporary
@@ -363,7 +393,21 @@ rv_lsn0         lbsr    raw
                 std     DS_MP,u
                 ldd     $80+14,x        ; its groups
                 std     DS_GR,u
-                ldd     $80+8,x         ; its free clusters (low word)
+                clr     DS_BN,u         ; (2026-12-26) the bootstrap area: the
+                clr     DS_BN+1,u       ;   header's $28 (cluster) and $2C
+                tst     DS_SH,u         ;   (clusters); 256-byte clusters only
+                bne     l0_nb
+                ldd     $28,x
+                bne     l0_nb
+                tst     $2C,x
+                bne     l0_nb
+                ldd     $2D,x
+                beq     l0_nb
+                std     DS_BN,u
+                ldd     $2A,x
+                addd    DS_ZS,u
+                std     DS_BL,u
+l0_nb           ldd     $80+8,x         ; its free clusters (low word)
                 std     DS_T,u          ;   x 2^S: free sectors
                 ldb     DS_SH,u
                 stb     cl_k,pcr

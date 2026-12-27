@@ -180,4 +180,22 @@ ok(v.temps() == [] and v.z_free == free0, "emptied: every cluster back")
 sound(v, "the temporary files emptied")
 ok(v.get("/keep") == b"x" * 3000, "the other files untouched")
 
+# (2026-12-26) the bootstrap area: 64K in one run, the file system's own
+img = bytearray()
+v = hyfs.format_volume(img, 8192, b"Boot", 0, vid=11)
+ba = v.boot_area()
+ok(ba is not None and ba[1] == 256, "a 2MB volume has a 64K bootstrap area")
+sound(v, "the bootstrap area")
+ok(all(e[1] != ba[0] for e in v.entries(v.root)), "it is in no folder")
+v.put("/a", b"y" * 70000)
+sound(v, "a file beside the bootstrap area")
+r = v.read_record(v.entries(v.root)[0][1], 0) if v.entries(v.root) else b""
+ok(v.add_boot() == ba, "reserving again keeps the same area")
+img2 = bytearray()
+v2 = hyfs.format_volume(img2, 2000, b"Small", 0, vid=12)
+ok(v2.boot_area() is None, "a small volume has none")
+v2.add_boot()
+ok(v2.boot_area() and v2.boot_area()[1] == 256, "added later")
+sound(v2, "a bootstrap area added later")
+
 print("test_hyfs: %d checks. All passed." % n)

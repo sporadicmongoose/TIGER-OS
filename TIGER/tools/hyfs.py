@@ -12,6 +12,7 @@ make a volume, folders, files of records, read them back, check a volume.
   hyfs.py check IMAGE [--offset LSN]
   hyfs.py temp IMAGE [RECORD:CLUSTERS ...] [--offset LSN]
   hyfs.py cleartemp IMAGE [--offset LSN]
+  hyfs.py boot IMAGE [--offset LSN]   (reserve the 64K bootstrap area)
 
 --offset: the volume's first sector in the image (a partition's start)."""
 import random
@@ -21,6 +22,8 @@ import sys
 SECT = 256
 GROUP = 2048                    # clusters a map sector covers
 HDR_MAGIC = b"HyFS"
+BOOT_SECTORS = 256                      # (2026-12-26) the bootstrap area: 64K
+BOOT_MIN = 4096                         #   on volumes of 1MB or more (HyFS is a hard drive's)
 K_FILE, K_FOLDER, K_SWAP, K_TEMP, K_SYSTEM = 1, 2, 3, 4, 5
 T_HERE, T_INDEX, T_INLINE = 0, 1, 2
 INLINE_MAX = 190
@@ -724,6 +727,36 @@ class Volume:
     # sectors, and the memory manager pages to them as raw sectors. The
     # chain is emptied when the volume is next used after a start-up, so a
     # crash leaves nothing behind. No swap file, no swap partition.
+    # -- (2026-12-26) the bootstrap area: 64K (256 sectors) in one run,
+    # named by the header at $28 (its first cluster, 4) and $2C (its
+    # clusters, 3); 0 none. The file system's own, as the map is: no file,
+    # no folder entry, never sized by anyone. The memory manager pages the
+    # second 64K of the 24-bit space ($010000-$01FFFF) to it with raw
+    # sectors from the moment the HyFS reader is loaded, before anything
+    # can be allocated: the system's loaded-when-needed pieces live there.
+    def boot_area(self):
+        """(first LSN, sectors) of the bootstrap area, or None"""
+        c = struct.unpack(">I", self.h[0x28:0x2C])[0]
+        n = u24(self.h[0x2C:0x2F])
+        if not c or not n:
+            return None
+        return (self.c_lsn(c), n * self.spc)
+
+    def add_boot(self):
+        """the bootstrap area reserved (formatting, or an older volume)"""
+        if self.boot_area():
+            return self.boot_area()
+        n = (BOOT_SECTORS + self.spc - 1) // self.spc
+        runs = self.alloc(n, self.z_clusters - 1)   # (at the far end: the
+                                                    #   folders stay near the map)
+        if len(runs) != 1:
+            self.free(runs)
+            raise HyFSError("no run of %d clusters free for the bootstrap area" % n)
+        self.h[0x28:0x2C] = struct.pack(">I", runs[0][0])
+        self.h[0x2C:0x2F] = p24(n)
+        self.write_header()
+        return self.boot_area()
+
     def temps(self):
         """the temporary files' descriptors, in chain order"""
         out, a = [], struct.unpack(">I", self.h[0x10:0x14])[0]
@@ -925,6 +958,9 @@ class Volume:
                     visit(da, sub, a)
 
         visit(self.root, "/", self.root)
+        bc = struct.unpack(">I", self.h[0x28:0x2C])[0]   # (2026-12-26)
+        if bc:
+            take(bc, u24(self.h[0x2C:0x2F]), "the bootstrap area")
         try:                            # (2026-12-26) the temporary files
             for a in self.temps():
                 visit(a, "(temporary %d)" % a, self.root)
@@ -1019,6 +1055,8 @@ def format_volume(img, sectors, name=b"Hard disk", shift=0, offset=0, when=bytes
     v.h[0x0C:0x10] = struct.pack(">I", root)
     v.root = root
     v.write_header()
+    if sectors >= BOOT_MIN:             # (2026-12-26) a hard drive's volume
+        v.add_boot()
     return v
 
 
@@ -1062,6 +1100,8 @@ def main():
             v.grow(da, r, n)
         print("temporary file %d: %s" % (da, ", ".join(
             "record %d: %s" % (r, v.runs(da, r)) for r in sorted(v.records(da)))))
+    elif cmd == "boot":                 # (2026-12-26) the bootstrap area
+        print("bootstrap area: LSN %d, %d sectors" % v.add_boot())
     elif cmd == "cleartemp":
         v.clear_temps()
     elif cmd == "get":
