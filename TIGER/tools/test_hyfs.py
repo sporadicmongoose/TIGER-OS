@@ -5,6 +5,7 @@
 a volume made, filled, changed and checked."""
 import os
 import random
+import struct
 import sys
 
 sys.path.insert(0, os.path.dirname(__file__))
@@ -88,7 +89,8 @@ for shift in (0, 1, 3):
 
 # fragmentation: a file across many runs uses extent blocks
 img = bytearray()
-v = hyfs.format_volume(img, 720, b"Frag")
+v = hyfs.format_volume(img, 2048, b"Frag")
+v.put("/fill", b"z" * (256 * 1060))      # (little room left: the free space in pieces)
 for i in range(300):
     v.put("/f%03d" % i, b"x" * 256)
 for i in range(0, 300, 2):
@@ -191,9 +193,20 @@ v.put("/a", b"y" * 70000)
 sound(v, "a file beside the bootstrap area")
 r = v.read_record(v.entries(v.root)[0][1], 0) if v.entries(v.root) else b""
 ok(v.add_boot() == ba, "reserving again keeps the same area")
+# (2026-12-27) on every volume; the smallest is 512K
 img2 = bytearray()
-v2 = hyfs.format_volume(img2, 2000, b"Small", 0, vid=12)
-ok(v2.boot_area() is None, "a small volume has none")
+v2 = hyfs.format_volume(img2, 2048, b"Small", 0, vid=12)
+ok(v2.boot_area() and v2.boot_area()[1] == 256, "the smallest volume (512K) has one")
+sound(v2, "the smallest volume")
+try:
+    hyfs.format_volume(bytearray(), 2047, b"Less")
+    ok(False, "under 512K refused")
+except hyfs.HyFSError:
+    ok(True, "")
+v2._mark(struct.unpack(">I", v2.h[0x28:0x2C])[0], 256, False)
+v2.h[0x28:0x2F] = bytes(7)              # an older volume, without
+v2.write_header()
+ok(any("bootstrap" in x for x in v2.check()), "one without is a fault")
 v2.add_boot()
 ok(v2.boot_area() and v2.boot_area()[1] == 256, "added later")
 sound(v2, "a bootstrap area added later")

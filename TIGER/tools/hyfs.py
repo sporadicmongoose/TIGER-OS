@@ -22,8 +22,9 @@ import sys
 SECT = 256
 GROUP = 2048                    # clusters a map sector covers
 HDR_MAGIC = b"HyFS"
-BOOT_SECTORS = 256                      # (2026-12-26) the bootstrap area: 64K
-BOOT_MIN = 4096                         #   on volumes of 1MB or more (HyFS is a hard drive's)
+BOOT_SECTORS = 256                      # (2026-12-26) the bootstrap area: 64K,
+                                        #   on every volume (2026-12-27)
+VOL_MIN = 2048                          # (2026-12-27) the smallest volume: 512K
 K_FILE, K_FOLDER, K_SWAP, K_TEMP, K_SYSTEM = 1, 2, 3, 4, 5
 T_HERE, T_INDEX, T_INLINE = 0, 1, 2
 INLINE_MAX = 190
@@ -729,7 +730,7 @@ class Volume:
     # crash leaves nothing behind. No swap file, no swap partition.
     # -- (2026-12-26) the bootstrap area: 64K (256 sectors) in one run,
     # named by the header at $28 (its first cluster, 4) and $2C (its
-    # clusters, 3); 0 none. The file system's own, as the map is: no file,
+    # clusters, 3); every volume has one (2026-12-27). The file system's own, as the map is: no file,
     # no folder entry, never sized by anyone. The memory manager pages the
     # second 64K of the 24-bit space ($010000-$01FFFF) to it with raw
     # sectors from the moment the HyFS reader is loaded, before anything
@@ -961,6 +962,8 @@ class Volume:
         bc = struct.unpack(">I", self.h[0x28:0x2C])[0]   # (2026-12-26)
         if bc:
             take(bc, u24(self.h[0x2C:0x2F]), "the bootstrap area")
+        if not bc or u24(self.h[0x2C:0x2F]) * self.spc < BOOT_SECTORS:
+            probs.append("no 64K bootstrap area (hyfs.py boot adds one)")
         try:                            # (2026-12-26) the temporary files
             for a in self.temps():
                 visit(a, "(temporary %d)" % a, self.root)
@@ -994,6 +997,8 @@ def fmt_time(t):
 
 def format_volume(img, sectors, name=b"Hard disk", shift=0, offset=0, when=bytes(7), vid=None):
     """an empty volume of `sectors` sectors at `offset` in img (grown if short)"""
+    if sectors < VOL_MIN:
+        raise HyFSError("too small: a HyFS volume is at least 512K (%d sectors)" % VOL_MIN)
     spc = 1 << shift
     need = (offset + sectors) * SECT
     if len(img) < need:
@@ -1055,8 +1060,7 @@ def format_volume(img, sectors, name=b"Hard disk", shift=0, offset=0, when=bytes
     v.h[0x0C:0x10] = struct.pack(">I", root)
     v.root = root
     v.write_header()
-    if sectors >= BOOT_MIN:             # (2026-12-26) a hard drive's volume
-        v.add_boot()
+    v.add_boot()                        # (2026-12-26; always: 2026-12-27)
     return v
 
 

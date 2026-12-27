@@ -137,7 +137,7 @@ U = its room in runs -> U = the runs; HyDel B:X. `tools/hyfs.py` has the same (`
 sectors' Y) must lie outside $2000-$3FFF on a MOOH or Color Computer 3: that window holds another block while the
 call runs (the VM Manager uses `diskBlkBuf`).
 
-**The bootstrap area (2026-12-26).** Every HyFS volume of 1MB or more has a 64K bootstrap area: one run of 256
+**The bootstrap area (2026-12-26; required since 2026-12-27).** Every HyFS volume has a 64K bootstrap area: one run of 256
 sectors reserved when it is formatted, named by the header ($28, $2C). It is the file system's own, like the map: no
 file, no folder entry, and nobody sets its size. The memory manager sees it as the second 64K of the 24-bit space
 ($010000-$01FFFF, sector = first LSN + (address - $010000) / 256) and pages to it with raw sectors from the moment the
@@ -145,7 +145,12 @@ HyFS reader is loaded, before anything can be allocated, through one 512-byte bu
 up. The system's loaded-when-needed pieces (HyFS Memory, HyFS Write, the VM Manager's on-demand part) live there, so a
 64K machine needs no free pool pages to make a program's temporary file. On TIGER the HyFS module's table +20 gives it
 (A = drive -> B:X = first LSN, Y = sectors; carry set: none). `tools/hyfs.py` makes it at format (`boot_area`,
-`add_boot`; `hyfs.py boot IMAGE` adds one to an older volume), and `hyfs.py check` counts it.
+`add_boot`; `hyfs.py boot IMAGE` adds one to an older volume), and `hyfs.py check` counts it and reports a volume
+without one.
+
+**Sizes (2026-12-27).** The smallest volume is 512K (2048 sectors), the bootstrap area included. The largest is
+whatever the system can address: 16MB on TIGER today (16-bit sector numbers), 4GB with 256-byte sectors and 24-bit
+numbers.
 
 ## The volume header (LSN 0, and a copy in the last sector)
 
@@ -164,7 +169,7 @@ up. The system's loaded-when-needed pieces (HyFS Memory, HyFS Write, the VM Mana
 | $22 | 1 | the time zone in use, signed quarter hours from UTC |
 | $23 | 4 | the volume's ID, random |
 | $27 | 1 | the part held back, in 1/256ths (13: about 5%) |
-| $28 | 4 | the bootstrap area's first cluster, 0 none (2026-12-26) |
+| $28 | 4 | the bootstrap area's first cluster (2026-12-26; required, 2026-12-27) |
 | $2C | 3 | the bootstrap area's clusters (256 sectors: 64K) |
 | $2F | 17 | reserved (0) |
 | $40 | 64 | the volume's name, UTF-8, 0-ended (63 bytes at most) |
