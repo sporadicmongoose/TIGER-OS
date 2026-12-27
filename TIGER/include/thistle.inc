@@ -10,7 +10,7 @@
 ;----------------------------------------------------------------------
 THB_AT           equ     $01DA
 THB_SIZE         equ     64
-THB_KEEP         equ     45
+THB_KEEP         equ     49
 THB_VER          equ     4               ; 1 or more
 THB_MACH         equ     6               ; 0 Color Computer 1/2, 1 a 3, 2 other
 THB_CPU          equ     7               ; 0 6809, 1 6309
@@ -44,3 +44,13 @@ THB_LBA          equ     40              ; (version 2, 4) the volume's first
                                         ;   sector on it
 THB_SAVED        equ     44              ; (version 3) not 0: the user has saved
                                         ;   the settings at least once
+THB_SKIP         equ     45              ; (version 4) what the user keeps back
+                                        ;   from this system: bit 0 the clock
+                                        ;   (32-38), 1 the hardware (6-15, 24,
+                                        ;   30, 31, 46-48), 2 the settings (16,
+                                        ;   17, 22, 23, 26). The drives' (18-21)
+                                        ;   are always given
+THB_HWID         equ     46              ; (version 4, 2) another number: other
+                                        ;   hardware
+THB_HW2          equ     48              ; (version 4) bit 0 a DS1315 clock, 1 an
+                                        ;   emulator's hard drive
