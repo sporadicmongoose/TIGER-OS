@@ -1,6 +1,6 @@
 # The TIGER SDK
 
-Everything you need to write programs for TIGER on a PC: the headers, a module builder, a tool that puts your program on a TIGER disk, three example programs and two example disk drivers to start from.
+Everything you need to write programs for TIGER on a PC: the headers, a module builder, a tool that puts your program on a TIGER disk, four example programs and two example disk drivers to start from.
 
 You do not need TIGER's source. Your program can have any licence you like, closed source included.
 
@@ -33,6 +33,7 @@ For another emulator, set `XROAR` to the program, or `RUN` to the whole command:
 | `hello` | The smallest program: a dialog box |
 | `counter` | A full application: menu bar, keyboard, pointer, redrawing, MainLoop |
 | `today` | A desk accessory: opens over any program and ends with `RstrAppl` |
+| `bigmem` | Linear memory: more than the 64K, by 24-bit positions, and what to do when there is no room |
 | `virtualhd` | A disk driver for the simplest hardware there is |
 | `ide` | A disk driver for real hardware: finding it, waiting, trying again |
 
@@ -79,6 +80,7 @@ On a stock 64K machine a program and its data share a pool of about 21K with the
 | `devtab.inc` | A device's descriptor (with `IO_DEVFIND`) |
 | `mathlib.inc` | The Math Library: real numbers, sines, logs, numbers to text |
 | `diskdrv.inc` | A disk driver: everything but your hardware |
+| `linmem.asm` | Linear memory (see below). Code, not equates: include it once, after your own code |
 
 `tigerpub.inc`, which comes with `tiger.inc`, names the system memory a program may read: the screen's size, what the machine can do, the document to open. Anything not in it may move in the next version.
 
@@ -113,6 +115,24 @@ What each is given and must answer is at the top of `include/diskdrv.inc`.
 
 Printers, sound, video and keyboards can't be added this way yet.
 
+## Linear memory: more than the 64K
+
+`include "linmem.asm"` puts the linear memory library in your program (about 670 bytes). It works the same on every machine: a stock 64K, a MOOH, a Color Computer 3.
+
+1. `lm_alloc`: D = how many K you want (1-16376) gives A = a handle.
+2. `lm_open`: U = a cursor of your own (`LC_SIZE` bytes), A = the handle, X = 0.
+3. Name any byte by its position, B:X (24 bits: B is bits 16-23). `lm_ld` and `lm_st` take one byte, `lm_ldw` and `lm_stw` a word. For many bytes, `lm_ptr` gives the address of one and how many follow it in memory; work through them with `,x+`, then ask again.
+4. When done, `lm_drop` on each cursor, then `VMFree` with the handle.
+
+The comments at the top of `linmem.asm` are its reference; `bigmem` shows all of it.
+
+- **An address from `lm_ptr` lasts until your next `lm_` call or VM call.** Ask again rather than keeping it.
+- **Where the memory really is,** a MOOH's or Color Computer 3's RAM, a HyFS drive or a swap file, is TIGER's business. Your program sees positions only.
+- **"No room" can come late.** TIGER finds a home for each page when it is first used, so `INSUFF_SPACE` can come from `lm_ptr` or `lm_st`, not only from `lm_alloc`. Give the memory back and ask for less, as `bigmem` does.
+- **Keep data used together close together.** Bytes far apart may need TIGER to swap pages on a machine with little RAM.
+- **Use linmem, not the VM calls.** `VMAllocW`, `VMMapW` and `VMUnmapW` are what linmem is built on. They may change; linmem's calls won't.
+- **`VMFlush`** (A = a handle) writes changed pages back to the file that holds them. It does nothing on ordinary memory.
+
 ## The disk tool
 
 ```
@@ -132,6 +152,6 @@ It works on floppy and hard drive images (`.dsk`, `.vhd`) in TIGER's standard fo
 | Part | Licence |
 |---|---|
 | `examples/`, `icons/` | CC0-1.0 |
-| `include/`, `tiger.mk` | LGPL-2.1-or-later with TIGER's static-linking exception: no conditions on your program |
+| `include/` (with `linmem.asm`), `tiger.mk` | LGPL-2.1-or-later with TIGER's static-linking exception: no conditions on your program |
 | `tools/` | GPL-2.0-or-later; what they make is yours |
 | This guide | CC BY-SA 4.0 |

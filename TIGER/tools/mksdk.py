@@ -6,7 +6,7 @@
 Usage: mksdk.py BUILD OUT.zip
 
 The kit is sdk/ as it stands, the public headers (HEADERS, and the two the
-build makes: geosapi.inc and geosvars.inc), tigerpub.inc (mkpub.py), mkmod.py, a list of the calls
+build makes: geosapi.inc and geosvars.inc), tigerpub.inc (mkpub.py), the libraries a program includes (LIBRARIES), mkmod.py, a list of the calls
 made from the jump tables (docs/calls.md) and the licences. It is built from
 the same files the system is, so it cannot fall behind them.
 """
@@ -21,6 +21,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(HERE)
 HEADERS = ["geosregs", "geosconst", "module", "displib", "uilib",
            "iolib", "devtab", "drvif", "mathlib", "fontlib", "soundlib", "sprites"]
+# (2026-12-27) source a program includes: it becomes part of the program
+LIBRARIES = ["linmem.asm"]
 LICENCES = ["LGPL-2.1-or-later.txt", "GPL-2.0-or-later.txt", "CC0-1.0.txt", "CC-BY-SA-4.0.txt",
             "LicenseRef-TIGER-program-exception.txt",
             "LicenseRef-TIGER-static-linking-exception.txt"]
@@ -78,6 +80,8 @@ def main():
     files["include/tigerpub.inc"] = mkpub.text().encode()
     for t in ("mkmod.py", "sim6809.py"):
         files["tools/" + t] = open(os.path.join(HERE, t), "rb").read()
+    for h in LIBRARIES:
+        files["include/" + h] = open(os.path.join(TOP, "apps", h), "rb").read()
     files["docs/calls.md"] = calls(build).encode()
     files["VERSION"] = (version() + "\n").encode()
     for l in LICENCES:

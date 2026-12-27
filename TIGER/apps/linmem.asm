@@ -34,6 +34,9 @@
 ; Do not map the same handle's pages with VMMap, the stream registers or
 ; the windows while a cursor holds one.
 ;----------------------------------------------------------------------
+                ifndef  CC_C            ; (2026-12-27: the SDK has no hw.inc)
+CC_C            equ     $01             ; the 6809's carry
+                endc
 LC_H            equ     0
 LC_PG           equ     1               ; the page mapped, $FF none
 LC_PH           equ     2               ; its positions' bits 16-23 ($FF none)

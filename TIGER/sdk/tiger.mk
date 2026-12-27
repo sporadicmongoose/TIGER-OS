@@ -32,7 +32,7 @@ TDISK   := $(PYTHON) $(SDK)/tools/tigerdisk.py
 
 all: $(PROG).mod
 
-$(PROG).mod: $(PROG).asm $(DEPS) $(SDK)/include/*.inc
+$(PROG).mod: $(PROG).asm $(DEPS) $(SDK)/include/*.inc $(wildcard $(SDK)/include/*.asm)
 	$(LWASM) $(FLAGS) --format=raw --list=$(PROG).lst -o $(PROG).raw $<
 	$(PYTHON) $(SDK)/tools/mkmod.py $(PROG).raw $@
 

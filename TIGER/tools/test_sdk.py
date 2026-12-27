@@ -98,7 +98,11 @@ def main():
 
         src = os.path.join(tmp, "a disk.dsk")           # (a space in its name)
         shutil.copy(os.path.join(BUILD, "tigeros.dsk"), src)
-        for ex, name, gtype in (("hello", "Hello", 6), ("counter", "Counter", 6), ("today", "Today", 5)):
+        # (2026-12-27) the libraries a program includes: as the system builds them
+        check(open(os.path.join(kit, "include", "linmem.asm"), "rb").read()
+              == open(os.path.join(HERE, "..", "apps", "linmem.asm"), "rb").read(), "linmem.asm")
+        for ex, name, gtype in (("hello", "Hello", 6), ("counter", "Counter", 6), ("today", "Today", 5),
+                                ("bigmem", "Big Memory", 6)):
             d = os.path.join(kit, "examples", ex)
             run("make", "disk", "DISK=" + src, cwd=d)
             mod = open(os.path.join(d, ex + ".mod"), "rb").read()
