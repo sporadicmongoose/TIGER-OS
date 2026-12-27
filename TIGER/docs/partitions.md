@@ -128,6 +128,9 @@ System), in the style of GParted and KDE Partition Manager:
   volume in each new TIGER or NitrOS-9 partition (LSN 0, the map, the root
   directory) and a swap header in each new swap partition. New partitions
   are given drives at the next start-up.
+- **Shared drives (0.8.28):** Apply writes nothing on a drive whose table has
+  byte $0D set (a GPT beside it) or a type TIGER does not make: writing sector
+  0 would clear a PC's table in its second half.
 - **Stage 3:** Create table (a disk without one), Resize (into free space; a volume shrinks only by its free
   space at the end, the files in the way named) and Move (its sectors
   copied, with progress); the system volume cannot be deleted.

@@ -1267,7 +1267,28 @@ pnw_c           clr     ,x+
                 lbra    p_redo
 
 ; Apply: asked, then the table written, the new partitions' contents
-p_apply         leax    dlg_apply,pcr
+; (2026-12-27) Not on a drive shared with other systems: one with a GPT (the
+; table's byte $0D is 1), or a partition of a type that is not TIGER's to make.
+; A PC's own table stands in sector 0's second half, which the write below
+; would clear (the drivers write 256 bytes of each sector, the rest zeros).
+p_apply         lda     mod_end+BUF+$0D,pcr
+                lbne    pap_sh
+                leax    mod_end+BUF+$20,pcr
+                ldb     #PT_MAX
+pas_l           lda     ,x
+                beq     pas_n
+                cmpa    #PT_TIGER
+                beq     pas_n
+                cmpa    #PT_NITROS
+                beq     pas_n
+                cmpa    #PT_RSDOS
+                beq     pas_n
+                cmpa    #PT_SWAP
+                lbne    pap_sh
+pas_n           leax    32,x
+                decb
+                bne     pas_l
+                leax    dlg_apply,pcr
                 stx     <r0
                 jsr     DoDlgBox
                 lda     <r0L
@@ -1310,6 +1331,10 @@ pap_d           clr     p_nu,pcr
                 stx     <r0
                 jsr     DoDlgBox
                 lbsr    p_load
+                lbra    p_draw
+pap_sh          leax    dlg_shr,pcr
+                stx     <r0
+                jsr     DoDlgBox
                 lbra    p_draw
 pap_e           leax    dlg_err,pcr
                 stx     <r0
@@ -1717,6 +1742,19 @@ dlg_err         fcb     DEF_DB_POS|1
                 fdb     s_er2
                 fcb     OK,16,72
                 fcb     0
+
+dlg_shr         fcb     DEF_DB_POS|1
+                fcb     DBTXTSTR,12,20
+                fdb     s_sh1
+                fcb     DBTXTSTR,12,32
+                fdb     s_sh2
+                fcb     DBTXTSTR,12,44
+                fdb     s_sh3
+                fcb     OK,16,72
+                fcb     0
+s_sh1           fcn     "Other systems share this"
+s_sh2           fcn     "disk. TIGER cannot change"
+s_sh3           fcn     "its table safely yet."
 
 s_title         fcn     "Partitions"
 s_drive         fcn     "Drive"

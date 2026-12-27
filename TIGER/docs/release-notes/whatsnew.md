@@ -29,6 +29,11 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.28 (27 December)
+
+#### Fixed
+- **Partitions no longer changes a drive shared with other systems.** Apply could clear a PC's own partition table there. It now says so and writes nothing.
+
 ### 0.8.27 (27 December)
 
 #### Fixed
