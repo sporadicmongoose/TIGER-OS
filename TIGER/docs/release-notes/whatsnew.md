@@ -29,6 +29,22 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.21 [Kernal 0.2.38] (27 December)
+
+#### Added
+- **An install disk, INSTALL.DSK (360K).** It starts by itself, finds your hard drive and puts TIGER on it: IDE, CoCo SDC, MOOH SD card, DriveWire or an emulator's hard disk. It can erase the drive, or update the TIGER on it and keep your files.
+- **A hard drive starts TIGER by itself.** An installed drive carries its own boot track, which a boot manager, SDC-DOS or HDB-DOS can load. The launch floppy is no longer needed then.
+
+#### Changed
+- **New deskTop icons,** drawn as real objects. TigerWRITE, TigerPAINT, TigerSHELL, Music, Say & Play, Fonts and Settings have their own.
+- **Copying a folder is much faster:** each file no longer reads the whole folder again.
+
+#### Fixed
+- **A folder could hold only 32 files** made on TIGER itself; it now grows as needed.
+- **Files late in a large folder were not found** when the folder was in several pieces, as folders from OS-9 can be.
+- **The "any hard drive" launch disks took every floppy controller for a CoCo SDC,** so DriveWire was never found.
+- **Two extra hard drive icons** after starting from a hard drive image.
+
 ### 0.8.20 [Kernal 0.2.37] (27 December)
 
 #### Added

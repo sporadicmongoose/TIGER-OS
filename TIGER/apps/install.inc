@@ -22,6 +22,9 @@
 ;----------------------------------------------------------------------
 BTLSN           equ     612             ; the boot track, and its other place
 BTLSN2          equ     1224
+                ifndef  INMORE          ; the drive the next disks go in (a
+INMORE          equ     0               ;   test that cannot change disks: 1)
+                endc
 NROOT           equ     8               ; the root directory's sectors
 MINTOT          equ     4096            ; the smallest drive: 1MB
 SWSLOTS         equ     128             ; the swap file: 1MB
@@ -132,7 +135,8 @@ in_more         lda     in_d,pcr
                 lbsr    dlg
                 cmpa    #OK
                 bne     in_done
-                clra
+                lda     #INMORE
+                sta     utilDrive
                 lbsr    open            ; (none in the drive: asked again)
                 bcs     in_more
                 lbsr    in_disk
@@ -219,7 +223,7 @@ idk_l           sty     in_fp,pcr
                 beq     idk_z
                 tfr     y,x
                 lbsr    in_name
-                clra
+                lda     utilDrive
                 lbsr    open
                 bcs     idk_e
                 ldd     #0              ; (from its top folder)

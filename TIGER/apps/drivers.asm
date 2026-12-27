@@ -428,6 +428,10 @@ dh_a            lda     ,x              ; drive A: kind 4
                 ora     #DRK_HD
                 sta     ,x
                 inc     dr_hd,pcr
+                ldd     dv_part         ; (2026-12-26) where its volume starts:
+                std     dr_bp,pcr       ;   the boot track set it (a partition)
+                lda     dv_part+2
+                sta     dr_bp+2,pcr
 dh_x            rts
 ; dr_hdm: the driver told, once the drivers are loaded (they are read from
 ; the image while it is still drive A); from now on it is drive C
@@ -439,6 +443,7 @@ dr_hdm          tst     dr_hd,pcr
                 sta     DV_FLAGS,u
 dhm_x           rts
 dr_hd           fcb     0
+dr_bp           fcb     0,0,0
 
 dr_cp5          ldb     #5              ; numDrives, driveType: X to U
 dcp_l           lda     ,x+
@@ -820,7 +825,9 @@ da_sdc          lda     #$43            ; its command mode: $FF4A reads its
                 anda    #$7F
                 sta     $FF40
                 puls    d
-                cmpd    #$5AA5
+                cmpd    #$A55A          ; (2026-12-26: A the second, B the first;
+                                        ;   the other way round every floppy
+                                        ;   controller was taken for an SDC)
                 beq     dai_n
                 cmpd    #$FFFF          ; (nothing there at all: the bus)
                 beq     dai_n
@@ -889,6 +896,11 @@ dpt_l           ldb     dp_d,pcr
                 lbeq    dpt_n           ; (a floppy, the boot disk's)
                 cmpa    #DRK_PSG
                 lbhs    dpt_n           ; (a RAM disk)
+                cmpa    #DRK_HD         ; (2026-12-26) the drive started from:
+                bne     dpt_k           ;   known already
+                tst     dr_hd,pcr
+                lbne    dpt_n
+dpt_k
                 sta     dp_k,pcr
                 clr     dp_i,pcr        ; which of its kind's partitions:
                 cmpa    #DRK_IDE        ;   for IDE and the MOOH's SD, the
@@ -987,7 +999,18 @@ drp_z           clr     ,x+
                 clrb                    ; (B: the IDE drives so far)
 drp_l           lda     ,u+
                 anda    #DRV_KIND
-                cmpa    #DRK_IDE
+                cmpa    #DRK_HD         ; (2026-12-26) the drive started from
+                bne     drp_i
+                tst     dr_hd,pcr
+                beq     drp_n
+                pshs    d
+                ldd     dr_bp,pcr
+                std     ,x
+                lda     dr_bp+2,pcr
+                sta     2,x
+                puls    d
+                bra     drp_n
+drp_i           cmpa    #DRK_IDE
                 bne     drp_n
                 stb     ,x
                 incb

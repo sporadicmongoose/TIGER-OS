@@ -42,7 +42,7 @@ SERIES := $(shell echo $(VER) | cut -d. -f1,2)
 release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/tigerhdlaunch180.dsk $(BUILD)/tigerhdlaunch360.dsk $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdlaunch.dsk $(BUILD)/tigerfnlaunch.dsk $(BUILD)/tigerbklaunch.dsk \
 		$(BUILD)/tigerhd.vhd $(BUILD)/tigersdclaunch.dsk $(BUILD)/tigersdc2.dsk \
 		$(BUILD)/tigermsdlaunch.dsk $(BUILD)/tigermoohsd.img $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk \
-		$(BUILD)/tiger360.dsk $(BUILD)/apps360.dsk $(BUILD)/extras360.dsk \
+		$(BUILD)/tiger360.dsk $(BUILD)/apps360.dsk $(BUILD)/extras360.dsk  $(BUILD)/install360.dsk \
 		$(BUILD)/ttgohd.vhd $(BUILD)/ttgovhdlaunch.dsk svcheck
 	# (2026-11-17: no floppy-only disks any more; the release is the
 	# 156K launch disks and the hard drive images. The floppies are still made
@@ -62,6 +62,7 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/tigerhdlaunch180.dsk $(BUILD)/tiger
 		$(BUILD)/tigerfnlaunch.dsk LNCHFN.DSK "156K launch disk: FujiNet / DriveWire (bit banger)" \
 		$(BUILD)/tigerbklaunch.dsk LNCHBK.DSK "156K launch disk: Becker port" \
 		$(BUILD)/tigersdclaunch.dsk LNCHSDC.DSK "156K launch disk: CoCo SDC (hard drive image in SDC drive 1)" \
+		$(BUILD)/install360.dsk INSTALL.DSK "360K install disk: boots, and puts TIGER on a hard drive that starts by itself" \
 		$(BUILD)/tigermsdlaunch.dsk LNCHMSD.DSK "156K launch disk: MOOH SD card" \
 		$(BUILD)/tigermoohsd.img MOOHSD.IMG "30MB MOOH SD card image" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
@@ -77,6 +78,7 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/tigerhdlaunch180.dsk $(BUILD)/tiger
 		$(BUILD)/tiger360.dsk OS360.DSK "360K TIGER OS disk (drive A; boots; 40 tracks, two sides)" \
 		$(BUILD)/apps360.dsk APPS360.DSK "360K Applications disk (drive B)" \
 		$(BUILD)/extras360.dsk EXTRA360.DSK "360K Extras disk: wallpapers and more fonts, to copy from" \
+		$(BUILD)/install360.dsk INSTALL.DSK "360K install disk: boots, and puts TIGER on a hard drive (then APPS360.DSK, EXTRA360.DSK)" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	# (2026-12-15) the TTGO VGA32 board's set: the pointer a mouse;
 	# (2026-12-19) a hard drive install: the 156K launch disk and the

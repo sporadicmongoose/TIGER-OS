@@ -205,6 +205,9 @@ sd_bootk        ldx     #dv_tab
                 ldb     sd_d,pcr
                 lslb
                 ldx     b,x
+                lda     DV_FLAGS,x      ; (2026-12-26) a hard drive started
+                bita    #DVF_MOVED      ;   from, and drive C now: this letter
+                bne     sbk_f           ;   is a floppy's, not another of it
                 lda     DV_NAME,x
                 cmpa    #'C'            ; "CoCo SDC"
                 bne     sbk_d
