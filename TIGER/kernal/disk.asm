@@ -93,6 +93,7 @@ ld_res          stx     mdl_d
                 tfr     a,b
                 lbsr    mm_newtop
                 bcs     ldr_f
+                sta     ld_h            ; (its handle: sc_load keeps it)
                 lda     mm_start
                 clrb
                 tfr     d,u
@@ -156,11 +157,32 @@ scl_n           stx     sc_desc+2
                 ldx     #sc_desc
                 lbsr    ld_res
                 bcs     scl_no
+                lda     ld_h            ; (2026-12-27: sc_off gives it back)
+                sta     sc_h
                 jsr     ,x
                 puls    d,x,y,u
                 jmp     [sc_vec]
 scl_no          puls    d,x,y,u
                 bra     k_unimpl
+; sc_off (2026-12-27, EnterDeskTop): the program's tasks end with it, whose
+; code is about to be given back, and so does the Scheduler: on a Color
+; Computer 3 its 11 pages left the deskTop no room. The next Spawn loads it.
+sc_off          lda     sc_h
+                cmpa    #$FF
+                beq     sc_rts
+                lda     #7              ; (End: both Schedulers' own)
+                jsr     [sc_vec]
+                lda     sc_h
+                lbsr    mm_dispose
+                lda     #$FF
+                sta     sc_h
+                ldx     #sc_load
+                stx     sc_vec
+                ldx     #sc_rts
+                stx     sc_lpv
+                rts
+sc_h            fcb     $FF             ; the Scheduler's pages (none)
+ld_h            fcb     0
 ; (moved from the low part, 0.733) calls not written yet: carry set, X = $FF
 k_unimpl        ldx     #$00FF
                 orcc    #CC_C

@@ -1652,6 +1652,7 @@ da_sv_base      fdb     0
 ; drive, or a single-drive user who swapped disks), ask for the system
 ; disk and try again, as GEOS does.
 k_EnterDeskTop  lds     #STACK_TOP
+                lbsr    sc_off          ; its tasks, while their code is there
                 lda     app_h           ; the app is finished: give its pages
                 cmpa    #$FF            ;   back (not the deskTop's), and the
                 beq     edt_nb          ;   Kernal's own tables are absolute
@@ -1690,6 +1691,7 @@ edt_try         lbsr    as_load         ; an Autostart program first (0.523)
                 stx     <r6
                 lbsr    k_GetFile       ; returns only if it failed
 edt_notfound    lds     #STACK_TOP
+                stx     edt_er          ; (2026-12-27: which box, below)
                 ldd     #0
                 std     appBase
                 clr     <dlg_on
@@ -1701,7 +1703,11 @@ edt_notfound    lds     #STACK_TOP
                 tfr     d,y
                 lbsr    k_StartMouseMode
                 leax    dlg_sysdisk,pcr
-                stx     <r0
+                ldd     edt_er          ; no room is not a missing disk
+                cmpd    #INSUFF_SPACE
+                bne     edt_dl
+                leax    dlg_nomem,pcr
+edt_dl          stx     <r0
                 lbsr    k_DoDlgBox
                 lbsr    k_OpenDisk      ; the disk may have changed
                 bra     edt_try
@@ -1713,6 +1719,18 @@ dlg_sysdisk     fcb     DEF_DB_POS|1
                 fdb     s_sysd2
                 fcb     OK,16,70
                 fcb     0
+dlg_nomem       fcb     DEF_DB_POS|1
+                fcb     DBTXTSTR,16,24
+                fdb     s_nomem1
+                fcb     DBTXTSTR,16,38
+                fdb     s_nomem2
+                fcb     OK,16,70
+                fcb     0
+s_nomem1        fcb     BOLDON
+                fcc     "Not enough memory"
+                fcb     PLAINTEXT,0
+s_nomem2        fcn     "to load the deskTop."
+edt_er          fdb     0
 s_sysd1         fcb     BOLDON
                 fcc     "Please insert the"
                 fcb     PLAINTEXT,0

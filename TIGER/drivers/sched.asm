@@ -72,7 +72,9 @@ sc_start        leax    sc_fn,pcr
                 rts
 
 ; Sched: A = the function; B, X, Y as the function takes them
-sc_fn           cmpa    #SC_NFN
+sc_fn           cmpa    #7
+                lbeq    sc_all
+                cmpa    #SC_NFN
                 bhs     sc_bad
                 leau    sc_tab,pcr
                 lsla
@@ -168,6 +170,20 @@ sc_exit         ldu     sc_cur,pcr
 sc_end          clr     TR_STATE,u
                 lda     TR_HND,u
                 jmp     mm_dispose
+
+; End (2026-12-27; the Kernal's, at EnterDeskTop): every task ended, just
+; before the Scheduler's own pages go
+sc_all          leau    sc_t,pcr
+                ldb     #SC_MAX
+sca_l           tst     TR_STATE,u
+                beq     sca_n
+                pshs    b,u
+                bsr     sc_end
+                puls    b,u
+sca_n           leau    TR_SIZE,u
+                decb
+                bne     sca_l
+                rts
 
 ; List
 sc_list         leax    sc_t,pcr

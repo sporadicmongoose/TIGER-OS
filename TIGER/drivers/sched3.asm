@@ -128,7 +128,7 @@ TR_RET          equ     51              ; the return a trap took (0: none)
 TR_W            equ     53              ; (2026-12-22) its W, on a 6309
 TR_SIZE         equ     55
 TF_PRE          equ     1
-SC_NFN          equ     7
+SC_NFN          equ     8
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -175,7 +175,19 @@ sc_bad          ldx     #$00FF
                 rts
 sc_tab          fdb     sc_spawn-sc_tab,sc_yield-sc_tab,sc_exit-sc_tab
                 fdb     sc_sleep-sc_tab,sc_list-sc_tab,sc_kill-sc_tab
-                fdb     sc_caps-sc_tab
+                fdb     sc_caps-sc_tab,sc_all-sc_tab
+
+; End (2026-12-27; the Kernal's, at EnterDeskTop): the tasks go with this
+; module's own pages, so only the timer, its FIRQ and the window need
+; putting back, and only if a task itself ended the program (mid-pass)
+sc_all          orcc    #CC_F
+                ldx     sc_cur,pcr
+                lbeq    s3o_x
+                tst     s3_on,pcr
+                lbeq    s3o_x
+                lda     sc_mwin,pcr
+                sta     win3
+                lbra    s3_off
 
 ; Caps: what this Scheduler does
 sc_caps         clra

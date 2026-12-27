@@ -949,3 +949,12 @@ $(BUILD)/lftest.dsk: $(BUILD)/tiger360.dsk $(BUILD)/lftest.mod
 	cp $(BUILD)/tiger360.dsk $@
 	$(PYTHON) sdk/tools/tigerdisk.py put $@ $(BUILD)/lftest.mod "Free Test"
 	$(PYTHON) sdk/tools/tigerdisk.py start $@ "Free Test"
+# (2026-12-27) Leave Test: a program left with its tasks running (apps/tktest.asm; tools/check_tasks.py)
+$(BUILD)/tktest2.raw: apps/tktest.asm include/*.inc $(BUILD)/geosapi.inc
+	$(LWASM) $(ASFLAGS) -DFROMTASK --format=raw -o $@ $<
+$(BUILD)/tktest2.mod: $(BUILD)/tktest2.raw
+	$(PYTHON) tools/mkmod.py $< $@
+$(BUILD)/tktest.dsk $(BUILD)/tktest2.dsk: $(BUILD)/%.dsk: $(BUILD)/tiger360.dsk $(BUILD)/%.mod
+	cp $(BUILD)/tiger360.dsk $@
+	$(PYTHON) sdk/tools/tigerdisk.py put $@ $(BUILD)/$*.mod "Leave Test"
+	$(PYTHON) sdk/tools/tigerdisk.py start $@ "Leave Test"
