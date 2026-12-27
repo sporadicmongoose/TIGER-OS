@@ -10,6 +10,7 @@ path = [
   "TIGER/fonts/*.txt",
   "TIGER/fonts/doc/**",
   "TIGER/art/logo/**",
+  "TIGER/art/settings_frame.txt",
   "TIGER/songs/**",
   "TIGER/speech/**",
   "TIGER/tools/mockup/**",
@@ -48,7 +49,7 @@ SPDX-License-Identifier = "CC-BY-SA-4.0"
 
 # Patches to XRoar (GPL-3.0-or-later, as XRoar itself)
 [[annotations]]
-path = "TIGER/tools/xroar-patches/*.patch"
+path = ["TIGER/tools/xroar-patches/*.patch", "TIGER/art/viewer/*.patch"]
 precedence = "override"
 SPDX-FileCopyrightText = "XRoar's authors; 2026 The TIGER contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"

@@ -29,6 +29,11 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.31 (27 December)
+
+#### Changed
+- **The system font, TIGER 8N,** has 15 letters and figures cut on the slant of the title bar's stripes. Every letter keeps its width.
+
 ### 0.8.30 (27 December)
 
 #### Added
