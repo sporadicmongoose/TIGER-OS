@@ -650,7 +650,7 @@ ICONS["sound"] = c.rows()
 import os as _os                                          # noqa: E402
 sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
 import lookbook_icons as _lb                              # noqa: E402
-for _n in ("doc", "write", "calc", "notepad", "folder", "printer", "trash"):
+for _n in ("doc", "write", "calc", "notepad", "folder", "printer", "trash", "font"):
     ICONS[_n] = _lb.desk(_n)
 # the full Trash: the Look Book's can with crumpled paper over its rim
 _t = [list(r) for r in ICONS["trash"]]
@@ -663,9 +663,10 @@ ICONS["desk"] = _lb.default("deskacc")
 for _n, _d in (("kbdmouse", "mouse"), ("joystick", "joystick"), ("clockset", "clock"),
                ("display", "screen")):
     ICONS[_n] = _lb.device(_d)
-ICONS["sound"] = _lb.desk("musicapp")
+ICONS["sound"] = _lb.desk("sayplay")
 ICONS["drives"] = _lb.drives()[2]
 ICONS["tora"] = _lb.desk("tora")
+ICONS["music"], ICONS["sayplay"] = _lb.desk("musicapp"), _lb.desk("sayplay")
 import look_devices as _lv                                # noqa: E402
 ICONS["taskmgr"] = _lb._grid_rows(_lv.TOOLS["taskmgr"]())
 
@@ -684,6 +685,7 @@ def unframed(rows):
 for _n in ("paint", "term", "app", "diskcopy", "rename", "verify", "format", "filecopy",
            "sysinfo", "swapset", "system", "multipak", "os9prog", "rsbin"):
     ICONS[_n] = unframed(ICONS[_n])
+ICONS["system"] = _lb.desk("settings")
 
 # the icons the deskTop module itself carries (dticons.inc)
 DESK_ICONS = ["doc", "write", "paint", "calc", "notepad", "term", "desk", "app",

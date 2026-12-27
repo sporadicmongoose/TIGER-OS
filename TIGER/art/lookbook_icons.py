@@ -1,39 +1,38 @@
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
-"""(2026-12-22) The Look Book's icons for the system's own files: the one-bit
-set the Look Book's Color Computer 2 pages show (art/look_mock.py's I1, made
-from art/look_coco3.py's 16-colour drawings), and its drive icons, as
-24 x 21 rows of '#' and '.', ready for art/icons.py and art/drive_icon.py.
-The Color Computer 3's colour sets are art/look_coco3.py's icons(16) and
-icons(4)."""
+"""(2026-12-22) The Look Book's icons for the system's own files, as 24 x 21
+rows of '#' and '.', ready for art/icons.py and art/drive_icon.py.
+(2026-12-27) The set is art/icons_industrial.py's, in the industrial design
+style: one drawing for 2, 4 and 16 colours. The 2-colour one is used here; the
+Color Computer 3's are its icon(name, 16) and icon(name, 4)."""
 import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import look_mock as _m                                   # noqa: E402
+import icons_industrial as _i                            # noqa: E402
 
 W, H = 24, 21
 
 
-def rows_of(c):
-    """a look_mock canvas (24 x 21) as '#'/'.' rows"""
-    return ["".join("#" if c.get(x, y) else "." for x in range(W)) for y in range(H)]
+def rows_of(name):
+    """an industrial icon in 2 colours as '#'/'.' rows"""
+    return ["".join("#" if c == "K" else "." for c in r) for r in _i.icon(name, 2)]
 
 
-# the deskTop's names (art/icons.py's ICONS) and the Look Book's drawings
+# the deskTop's names (art/icons.py's ICONS) and the set's
 DESK = {"doc": "Letter", "write": "TigerWRITE", "calc": "Calculator", "notepad": "Notepad",
-        "folder": "Games", "printer": "Printer", "trash": "Trash", "font": "Roma",
-        "music": "BACH.SNG", "settings": "Settings", "tora": "Tora", "sayplay": "Say & Play",
+        "folder": "Folder", "printer": "Printer", "trash": "Trash", "font": "Font",
+        "music": "Song", "settings": "Settings", "tora": "Tora", "sayplay": "Say & Play",
         "musicapp": "Music"}
 
 
 def desk(name):
-    return rows_of(_m.I1[DESK[name]])
+    return rows_of(DESK[name])
 
 
 def drives():
-    """the 5 1/4" and 3 1/2" floppies and the hard drive, the Look Book's"""
-    return rows_of(_m.drive525()), rows_of(_m.drive35()), rows_of(_m.hdd())
+    """the 5 1/4" and 3 1/2" disks and the hard disk"""
+    return rows_of('5 1/4" disk'), rows_of('3 1/2" disk'), rows_of("Hard disk")
 
 
 def _grid_rows(g):
