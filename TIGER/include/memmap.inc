@@ -242,6 +242,10 @@ db_sv_font      equ     $8E90           ;   room: what a dialog box (kernal/dlgb
 da_sv_vec       equ     $8EA0           ;   and a desk accessory (kernal/files.asm) keep
 da_sv_font      equ     $8EB0           ;   of the program's vectors, font and
 da_sv_vreg      equ     $8EC0           ;   registers while they run
+VM_SHARE        equ     $8ED0           ; $8ED0-$8EDF  (2026-12-27) the VM Manager's core and its
+                                        ;   on-demand part: the core's data base (2), the
+                                        ;   on-demand module's state (1), 13 spare.
+                                        ;   ($8ECC-$8ECF and $8EE0-$8EFF still free)
 DT_TITLE        equ     $8F00           ; $8F00-$8F9F    module so the accessories fit beside
 DT_PATH         equ     $8FA0           ; $8FA0-$9027    it: header icons (32), title, folders
 VM_PT           equ     $9028           ; $9028-$9127  virtual memory: page table (128 x 2)
