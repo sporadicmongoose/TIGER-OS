@@ -12,12 +12,17 @@ and the machine's settings.
 an emulator's), then type `DOS`. TIGER starts by itself after ten seconds; ENTER
 starts it at once, BREAK opens Setup.
 
-**Licence:** the GNU General Public License, version 2 or later. It comes with
-no warranty. Thistle is a project of its own, by the TIGER contributors; TIGER
-is not part of it. Ask them for its source.
+**Licence:** the GNU General Public License, version 2 or later (LICENSE in
+the source). It comes with no warranty. Thistle is a project of its own, by the
+TIGER contributors.
 
-`thistle.dsk` is what Thistle's own build makes (version 0.1, 27 December 2026,
-SHA-256 at the end). `tools/mkthistle.py` makes the hard drive the first choice
-on TIGER's copy; nothing else is changed.
+**Source:** `thistle-0.1-source.tar.gz`, in TIGER's repository (TIGER/thistle)
+and in each release; in the zips it is THISTLE.TGZ. With Python 3 and lwtools:
 
-    f179efbabfb4dec1bfe0e5614e00a5ed0f6f30a8bfcff4989d534ba4c77e0bdd
+    tar -xzf thistle-0.1-source.tar.gz
+    cd thistle-0.1
+    python3 tools/build.py [path to lwasm]
+
+makes build/thistle.dsk. TIGER's copy has the hard drive as the first choice in
+the menu; nothing else is changed. TIGER's tools/mkthistle.py does that, and
+`make build/coco2/thistle.dsk` in TIGER's source does both.

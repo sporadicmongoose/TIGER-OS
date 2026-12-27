@@ -54,6 +54,7 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/thistle.dsk $(BUILD)/tigerhd.vhd $(
 	$(PYTHON) tools/mkrelzip.py $(REL)-hdd.zip $(VER) \
 		$(BUILD)/thistle.dsk THISTLE.DSK "156K boot disk for TIGERHD.VHD: Thistle, a boot manager (IDE, XRoar, VCC's hard drive). DOS starts it" \
 		thistle/README.md THISTLE.TXT "About Thistle, and its licence" \
+		$(THSRC) THISTLE.TGZ "Thistle's source (a .tar.gz file)" \
 		$(BUILD)/tigerhd.vhd TIGERHD.VHD "15MB hard drive image (IDE, DriveWire, CoCo SDC, VCC/MAME virtual hard disk; boots on its own on the SDC)" \
 		$(BUILD)/tigersdc2.dsk TIGER2MB.DSK "2MB hard drive image, boots on its own on the CoCo SDC (and XRoar's)" \
 		$(BUILD)/tigerhdlaunch.dsk LNCHHD.DSK "156K launch disk for the drives Thistle can't start yet (MOOH SD card, CoCo SDC's drive 1, FujiNet and DriveWire); works with IDE and VCC too" \
@@ -87,11 +88,13 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/thistle.dsk $(BUILD)/tigerhd.vhd $(
 		$(BUILD)/install360-3.dsk INSTALL3.DSK "360K install disk 3: wallpapers and fonts" \
 		$(BUILD)/thistle.dsk THISTLE.DSK "156K boot disk: starts the installed hard drive (IDE, VCC's)" \
 		thistle/README.md THISTLE.TXT "About Thistle, and its licence" \
+		$(THSRC) THISTLE.TGZ "Thistle's source (a .tar.gz file)" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	$(PYTHON) tools/relcheck.py Makefile $(REL)-install.zip $(REL)-hdd.zip $(REL)-720k.zip $(REL)-360k.zip $(REL)-ttgo.zip
 	# (2026-12-22) the SDK, from the same tree: headers, tools, examples
 	$(PYTHON) tools/mksdk.py $(BUILD) $(REL)-sdk.zip
 	mkdir -p ../releases/$(SERIES)/$(VER)
+	cp $(THSRC) ../releases/$(SERIES)/$(VER)/
 	cp $(REL)-install.zip $(REL)-hdd.zip $(REL)-720k.zip $(REL)-360k.zip $(REL)-ttgo.zip $(REL)-sdk.zip ../releases/$(SERIES)/$(VER)/
 	# (2026-12-15) each release folder's WHATSNEW.md, made from
 	# docs/release-notes/whatsnew.md (its entry for this version written first)
@@ -1034,10 +1037,15 @@ $(BUILD)/install360.dsk: $(BUILD)/tiger360.dsk $(BUILD)/install.mod $(BUILD)/boo
 		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "INSTALL DISK 1" --drives 3,0x06,0x93,0 \
 		--swap 16 --notes 16 --fonts California,University $(DSK360I) --app "Install TIGER=$(BUILD)/install.mod" \
 		--file "SYSTEM:Boot Tracks=$(BUILD)/boottracks.bin" --autostart "Install TIGER" $@
-# (2026-12-27) Thistle, with TIGER on the hard drive its first choice; the
-# disk as its own project makes it is kept in thistle/ (thistle/README.md)
-$(BUILD)/thistle.dsk: thistle/thistle.dsk tools/mkthistle.py
-	$(PYTHON) tools/mkthistle.py $< $@
+# (2026-12-27) Thistle, with TIGER on the hard drive its first choice, built
+# from the copy of its source, one tar.gz (thistle/README.md), which goes in
+# the releases beside the disk
+THSRC := thistle/thistle-0.1-source.tar.gz
+$(BUILD)/thistle.dsk: $(THSRC) tools/mkthistle.py
+	mkdir -p $(BUILD)/thistle
+	tar -xzf $(THSRC) -C $(BUILD)/thistle --strip-components=1
+	cd $(BUILD)/thistle && $(PYTHON) tools/build.py $(LWASM)
+	$(PYTHON) tools/mkthistle.py $(BUILD)/thistle/build/thistle.dsk $@
 $(BUILD)/install360-2.dsk: $(BUILD)/apps360.dsk tools/dskname.py
 	$(PYTHON) tools/dskname.py $< $@ "INSTALL DISK 2"
 $(BUILD)/install360-3.dsk: $(BUILD)/extras360.dsk tools/dskname.py

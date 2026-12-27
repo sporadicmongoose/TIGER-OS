@@ -100,9 +100,9 @@ precedence = "override"
 SPDX-FileCopyrightText = "2026 The TIGER contributors"
 SPDX-License-Identifier = "CC0-1.0"
 
-# Thistle's disk, as its own project builds it
+# Thistle's source, a project of its own
 [[annotations]]
-path = "TIGER/thistle/thistle.dsk"
+path = "TIGER/thistle/*.tar.gz"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 The TIGER contributors"
 SPDX-License-Identifier = "GPL-2.0-or-later"

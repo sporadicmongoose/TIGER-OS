@@ -38,6 +38,7 @@ Newest first. The Kernal's number is in brackets where it changed.
 
 #### Changed
 - The install disks are in a zip of their own, tiger-0.8.36-install.zip.
+- Thistle's source comes with TIGER, as thistle-0.1-source.tar.gz: in the repository, in the release folder and, as THISTLE.TGZ, beside the disk in the zips.
 
 ### 0.8.35 [Kernal 0.2.45] (27 December)
 

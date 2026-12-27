@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
-"""mkthistle.py - TIGER's copy of the Thistle disk (thistle/thistle.dsk, as
-Thistle's own tools/build.py makes it) with the hard drive its first choice:
+"""mkthistle.py - TIGER's copy of the Thistle disk (as Thistle's own
+tools/build.py makes it from thistle/*.tar.gz) with the hard drive its first choice:
 the boot entry that starts one is named TIGER and starts by itself after the
 countdown. Nothing else changes; Setup still counts as never saved, so the
 machine's settings in it are not taken for the user's.

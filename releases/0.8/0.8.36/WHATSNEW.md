@@ -11,5 +11,6 @@
 ### Changed
 
 - The install disks are in a zip of their own, tiger-0.8.36-install.zip.
+- Thistle's source comes with TIGER, as thistle-0.1-source.tar.gz: in the repository, in the release folder and, as THISTLE.TGZ, beside the disk in the zips.
 
 This page is licensed under [Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/).

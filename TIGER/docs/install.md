@@ -67,7 +67,7 @@ the driver's offset, its length), the last of kind 0 for a start without Thistle
 
 ## With Thistle (0.8.22)
 Thistle's boot entry "Hard drive" does the two steps above on an IDE drive or an emulator's virtual hard disk, partitioned or not. TIGER's
-disks carry a copy, THISTLE.DSK, with the hard drive its first choice (`thistle/`, tools/mkthistle.py). Its "Boot disk" entry does
+disks carry a copy, THISTLE.DSK, with the hard drive its first choice (`thistle/`, its source, and tools/mkthistle.py). Its "Boot disk" entry does
 them on whatever the disk ROM reaches as a drive (HDB-DOS, SDC-DOS).
 
 Thistle leaves a block about the machine at $01DA (`include/thistle.inc`). The Kernal keeps it at a cold start (`th_blk`,
