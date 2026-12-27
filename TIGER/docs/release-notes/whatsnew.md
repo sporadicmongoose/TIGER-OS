@@ -29,6 +29,11 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.24 (27 December)
+
+#### Changed
+- **The account boxes** (the first start, signing in and the User Manager) are worded more formally.
+
 ### 0.8.23 [Kernal 0.2.40] (27 December)
 
 #### Added

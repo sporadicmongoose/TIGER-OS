@@ -51,7 +51,7 @@ for m in ("coco2bus", "coco3"):
         s = ["-trap", "seconds=95", "-trap-screenshot", os.path.join(SHOTS, m + ".png")] if SHOTS else []
         run(m, rom("hdstart"), ["-cart", "mpi", "-mpi-load-cart", "0=psg", "-mpi-load-cart", "2=ide",
             "-mpi-slot", "0", "-load-hd0", h, "-trap", "seconds=90", "-trap-ram", ram, "-timeout", "100"] + s)
-        ok = b"Make your account" in open(ram, "rb").read() or b"Welcome to TIGER" in open(ram, "rb").read()
+        ok = b"Welcome to TIGER" in open(ram, "rb").read()
         bad += not ok
         print(m, "start from the hard drive", "ok" if ok else "FAILED")
 sys.exit(bad != 0)
