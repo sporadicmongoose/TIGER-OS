@@ -251,8 +251,8 @@ v_tab           fdb     vidCfg
                 fcn     "Green (clearer on a TV)"
 ; (2026-12-22) on a Color Computer 3, a third: Colour, the four-colour desk
 ; (GIME Video's g_desk: artifact colour on any monitor)
-; (2026-12-22, stage C1) and the GIME's own 640 x 225 x 4 and 320 x 225 x
-; 16: the 1-bit screen dot for dot (2 or 1 wide), sharp, in the middle
+; (2026-12-22, stage C1) and the GIME's own 640 x 225 and 320 x 225 (2
+; colours): the 1-bit screen dot for dot (2 or 1 wide), sharp, in the middle
                 fcb     ST_CHOICE|ST_IF,0,7,3
                 fcn     "Screen:"
                 fcb     5

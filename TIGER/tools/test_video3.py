@@ -66,7 +66,7 @@ V3K = os.path.join(BUILD, "v3k.inc")
 MD_LOAD, MD_FREE, MDL_D = (sym(KSYMS, n) for n in ("md_load", "md_free", "mdl_d"))
 MM_NEWTOP, MM_LOCK, MM_DISPOSE, G_DIRTY, DK_LIVE = (sym(V3K, n) for n in ("mm_newtop", "mm_lock", "mm_dispose", "g_dirty", "dk_live"))
 DK_HANDLE = 7                                       # (the handle the trap hands out)
-SV_IRQ, IRQ_RTS, POOL = 0x010C, 0x0131, 0xD000   # (the desk: its old handler, its pages)
+SV_IRQ, IRQ_RTS, POOL = 0x010C, 0x0131, 0x7A00   # (the desk: its old handler, its pages)
 FILE_NOT_FOUND = 10
 
 
@@ -144,6 +144,7 @@ class Bus:
         self.gime = {}
         self.pal_reads = 0
         self.m[WIN_TR] = 0x39
+        self.m[0xFFA6] = 0x3E
         self.m[WIN3] = 0x39
         self.cpu = CPU(self)
         self.cpu.h6309 = H6309[0]                   # (2026-12-22: TFM paths)
@@ -177,6 +178,8 @@ class Bus:
         self.nopool = False
 
     def read(self, a):
+        if 0xC000 <= a < 0xE000 and self.m[0xFFA6] != 0x3E:  # (2026-12-27: the desk's work)
+            return self.phys[(self.m[0xFFA6] & 0x3F) * 8192 + a - 0xC000]
         if 0x2000 <= a < 0x4000:
             return self.phys[(self.m[WIN_TR] & 0x3F) * 8192 + a - 0x2000]
         if 0xFFB0 <= a < 0xFFC0:
@@ -185,6 +188,9 @@ class Bus:
 
     def write(self, a, v):
         v &= 0xFF
+        if 0xC000 <= a < 0xE000 and self.m[0xFFA6] != 0x3E:
+            self.phys[(self.m[0xFFA6] & 0x3F) * 8192 + a - 0xC000] = v
+            return
         if 0x2000 <= a < 0x4000:
             self.phys[(self.m[WIN_TR] & 0x3F) * 8192 + a - 0x2000] = v
             return
@@ -216,6 +222,7 @@ class Bus:
         c.a, c.b, c.x, c.y, c.cc, c.pc = a, b, x, y, 0x50, self.exports[n]
         for i in range(4000000):
             if c.pc == DONE:
+                assert self.m[0xFFA6] == 0x3E, "segment 6 not put back"
                 return c
             if c.pc in (MD_LOAD, MD_FREE):
                 self.kernal(c)
@@ -225,7 +232,7 @@ class Bus:
                 continue
             if c.pc in (MM_NEWTOP, MM_LOCK, MM_DISPOSE):
                 if c.pc == MM_NEWTOP:
-                    if self.nopool or c.b != (5 if self.m[lsym_k("v_dkk")] >= 4 else 4):
+                    if self.nopool or c.b != 1:
                         c.cc |= 1
                     else:
                         c.a, c.cc = DK_HANDLE, c.cc & 0xFE
@@ -745,8 +752,8 @@ def desk_word(b):
 
 
 def wide_tests():
-    print(" the GIME's own 640 x 225 x 4 and 320 x 225 x 16 desks (Screen 3, 4):")
-    for cfg, vres, white, fill in ((3, 0x7D, 5, 0xAA), (4, 0x7E, 1, 0x22)):
+    print(" the GIME's own 640 x 225 x 2 and 320 x 225 x 2 desks (Screen 3, 4):")
+    for cfg, vres, bpr, nb in ((3, 0x74, 80, 3), (4, 0x6C, 40, 2)):
         bus = Bus(2, 512)
         tag = "Screen %d" % cfg
         rnd = random.Random(cfg)
@@ -756,16 +763,16 @@ def wide_tests():
         irq = bus.w16(SV_IRQ + 1)
         b0 = bus.m[POOL + 8]
         sb = bus.sb_used()
-        ok = check(tag + ": on, five blocks next to each other",
-                   not (c.cc & 1) and bus.m[G_DIRTY] == 0x7E and len(sb) == 5
-                   and sb == list(range(sb[0], sb[0] + 5)) and b0 - bus.m[MOOHB0] == sb[0], (c.cc, sb))
+        ok = check(tag + ": on, %d blocks next to each other" % nb,
+                   not (c.cc & 1) and bus.m[G_DIRTY] == 0x7E and len(sb) == nb
+                   and sb == list(range(sb[0], sb[0] + nb)) and b0 - bus.m[MOOHB0] == sb[0], (c.cc, sb))
         ok &= check(tag + ": the GIME: VRES, the border, its colours",
                     bus.m[0xFF99] == vres and bus.m[0xFF9A] == 0x00
                     and list(bus.m[0xFFB0:0xFFB3]) == [0x00, 0x3F, 0x00], (hex(bus.m[0xFF99]), list(bus.m[0xFFB0:0xFFB4])))
         base = b0 * 8192
         ok &= check(tag + ": the border's index everywhere outside the desk",
-                    bus.phys[base] == fill and bus.phys[base + 36000 - 1] == fill
-                    and bus.phys[base + 16 * 160 + 15] == fill)
+                    not any(bus.phys[base:base + 16 * bpr + bpr // 10])
+                    and not any(bus.phys[base + 208 * bpr:base + 225 * bpr]))
         n = 0
         while bus.m[POOL + 14] and n < 20:
             bus.call_at(irq)
@@ -774,22 +781,21 @@ def wide_tests():
         def want(r):
             out = bytearray()
             for v in bus.m[0x0400 + 32 * r:0x0400 + 32 * r + 32]:
-                for nib in (v >> 4, v & 15):
-                    w = 0
-                    for i in range(4):
-                        w = (w << 4) | (white if nib & (8 >> i) else 0)
-                    out += w.to_bytes(2, "big")
+                if bpr == 40:
+                    out.append(v)
+                else:                           # each dot twice
+                    out += sum(3 << 2 * i for i in range(8) if v >> i & 1).to_bytes(2, "big")
             return bytes(out)
 
         def got(r):
-            o = base + (r + 16) * 160 + 16
-            return bytes(bus.phys[o:o + 128])
+            o = base + (r + 16) * bpr + bpr // 10
+            return bytes(bus.phys[o:o + bpr * 8 // 10])
 
         bad = [r for r in range(192) if got(r) != want(r)]
         ok &= check(tag + ": every row, across the blocks' ends too", not bad, bad[:8])
         for _ in range(192):
             bus.call_at(irq)
-        o = base + (60 + 16) * 160 + 16
+        o = base + (60 + 16) * bpr + bpr // 10
         bus.phys[o] ^= 0xFF                     # (the GIME's copy only: the same hash)
         bus.m[0x0400 + 32 * 70] ^= 0x0F         # (a write without g_dirty)
         for _ in range(192):
@@ -882,10 +888,10 @@ def desk_tests():
         c = bus.call(1, a=0)                    # VidApply 0
         jmp = bus.w16(G_DIRTY + 1)
         ok = check(tag + ": VidApply 0: g_dirty a JMP into its pages",
-                   not (c.cc & 1) and bus.m[G_DIRTY] == 0x7E and POOL <= jmp < POOL + 1792, (c.cc, hex(jmp)))
+                   not (c.cc & 1) and bus.m[G_DIRTY] == 0x7E and POOL <= jmp < POOL + 256, (c.cc, hex(jmp)))
         irq = bus.w16(SV_IRQ + 1)
         ok &= check(tag + ": the IRQ chained in front, the old one kept",
-                    POOL <= irq < POOL + 1792 and bus.w16(POOL + 6) == IRQ_RTS, hex(irq))
+                    POOL <= irq < POOL + 256 and bus.w16(POOL + 6) == IRQ_RTS, hex(irq))
         b0 = bus.m[POOL + 8]
         ok &= check(tag + ": two blocks of VM's, contiguous", bus.sb_used() == [b0 - bus.m[MOOHB0], b0 - bus.m[MOOHB0] + 1],
                     (b0, bus.sb_used()))

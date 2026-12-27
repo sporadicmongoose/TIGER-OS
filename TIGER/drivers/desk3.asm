@@ -33,6 +33,10 @@ GUI_VOFF        equ     $E000           ; the Color Computer 2 mode's base ($700
                                         ;   the SAM gives the rest, $0400)
 SCR_BASE        equ     $0400           ; the GUI screen's memory
 SCR_SIZE        equ     6144
+DB_SEG          equ     $C000           ; where the work's part runs: segment 6,
+DB_TR           equ     MOOH_TR0+6      ;   its register
+DB_OWN          equ     GIME_OWN+6      ;   and the block that is always there
+DB_ORG          equ     DB_SEG+$1400    ; (the hashes and marks end at $12E1)
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -57,6 +61,10 @@ v_tart          fcb     $00,$05,$0A,$0F,$50,$55,$5A,$5F
 ; kind 4: a nibble (four dots) -> a byte (each dot 2 bits: 0 or 1)
 v_tsp           fcb     $00,$01,$04,$05,$10,$11,$14,$15
                 fcb     $40,$41,$44,$45,$50,$51,$54,$55
+
+; kind 2: a nibble -> a byte, each dot twice
+v_tdb           fcb     $00,$03,$0C,$0F,$30,$33,$3C,$3F
+                fcb     $C0,$C3,$CC,$CF,$F0,$F3,$FC,$FF
 
 ; v_take: v_need blocks next to each other, free: A = the first, now taken
 ; (VM_SB); carry set if there are none. Slot s is block moohB0 + s; looked
@@ -125,11 +133,16 @@ vb_x            puls    b,pc
 ; (dk_live) or a full-screen mode is on (vidFull). A row takes about 1000
 ; cycles, so a whole screen shows in a fifth of a second.
 ;
-; This part is resident: dk_beg to dk_end is copied into DK_PGW pool pages
-; (include/gimedesk.inc: its layout), with its table (32 bytes at most)
-; after it, and stays there while the desk is on: GIME Desk itself is let
-; go. DK_PGW is 4 for the desks in use. (2026-12-27: kinds 1 and 4 had a 512-byte table and 7 pages; the
-; deskTop, 48 pages, then had no room and asked for the system disk.)
+; Two parts stay while the desk is on; GIME Desk itself is let go
+; (2026-12-27: it was all in 4 pool pages, and the Open box's list had no
+; room beside it):
+; - dk_beg to dk_end, one pool page (include/gimedesk.inc: its layout):
+;   g_dirty's marks, the IRQ's entry, and the way into the other part;
+; - db_beg on, the work, with its table and buffer, in the last 8K block of
+;   the GIME screen, past what the GIME shows and the hashes (DB_ORG). It
+;   runs mapped at $C000 (segment 6, over the Kernal's code there) with IRQs
+;   held, and nothing it does calls the Kernal. The FIRQ handlers (GIME
+;   Sound's, Scheduler 3's) are in the pool and use nothing of that segment.
 ;
 ; g_desk: A = 1: the desk on (on already: its colours again, for the
 ; monitor or the phase). A = 0: off, everything given back. Carry set, X
@@ -158,23 +171,18 @@ gdk_new         lda     ,s
                 cmpa    #5
                 lbhi    gdk_nr
                 sta     v_dkk,pcr
-                ldb     #2              ; its blocks: 2, or 5 (36000 bytes),
-                cmpa    #1              ;   or 9 (kinds 4, 5: the 5 and the
-                beq     gdk_nn          ;   1-bit screen's 4 after them)
-                ldb     #5
-                cmpa    #4
-                blo     gdk_nn
-                ldb     #9
+                ldb     #2              ; its blocks: 2 (kind 3: 9000 bytes),
+                cmpa    #4              ;   3 (kind 2: 18000), or 9 (kinds 4, 5:
+                blo     gdk_n2          ;   the GIME screen's 5, the 1-bit
+                ldb     #9              ;   screen's 4 after them)
+gdk_n2          cmpa    #2
+                bne     gdk_nn
+                incb
 gdk_nn          stb     v_need,pcr
                 lbsr    v_take
                 lbcs    gdk_nr
                 sta     v_dkb,pcr
-                lda     v_dkk,pcr       ; (2026-12-27: 4 pages; 5 for kinds 4
-                ldb     #DK_PGW         ;   and 5, a row's buffer more)
-                cmpa    #4
-                blo     gdk_np
-                incb
-gdk_np                                  ; the pages: at the pool's top (below
+                ldb     #DK_PGW         ; its page: at the pool's top (below
                                         ;   the drivers), so the pool stays in
                 jsr     mm_newtop
                 lbcs    gdk_nb          ;   one piece for the programs
@@ -188,15 +196,19 @@ gdk_c           lda     ,y+
                 sta     ,u+
                 leax    -1,x
                 bne     gdk_c
-                ldx     v_dkx,pcr       ; the table: kinds 1 and 4, a nibble of
-                leax    dk_tab-dk_beg,x ;   the 1-bit screen -> a byte (16
-                leay    v_tsp,pcr       ;   bytes); kinds 2, 3 and 5, gdk_w
+                lda     v_63,pcr
+                sta     dk_63,pcr
+                leax    dk_tab,pcr      ; the table: a nibble of the 1-bit
+                                        ;   screen -> a byte (16 bytes); kind 5,
+                leay    v_tsp,pcr       ;   gdk_w; kind 3 has none (copied)
                 lda     v_dkk,pcr
                 cmpa    #4
                 beq     gdk_t
+                lbhi    gdk_w
+                leay    v_tdb,pcr
+                cmpa    #2
+                bhs     gdk_t
                 leay    v_tart,pcr
-                cmpa    #1
-                lbne    gdk_w
 gdk_t           ldb     #16
 gdk_tl          lda     ,y+
                 sta     ,x+
@@ -208,9 +220,13 @@ gdk_tx          ldx     v_dkx,pcr
                 ldb     #$11            ; VRES: 192 lines, 64 bytes, 4 colours
                 cmpa    #1
                 beq     gdk_v
-                ldb     #$7D            ;   225 lines, 160 bytes, 4 colours
+                ldb     #$74            ;   225 lines, 80 bytes, 2 colours
                 cmpa    #2
                 beq     gdk_v
+                ldb     #$6C            ;   225 lines, 40 bytes, 2 colours
+                cmpa    #3
+                beq     gdk_v
+                ldb     #$7D            ;   225 lines, 160 bytes, 4 colours
                 cmpa    #4
                 beq     gdk_v
                 ldb     #$7E            ;   225 lines, 160 bytes, 16 colours
@@ -242,28 +258,36 @@ gdk_sb          stb     DK_SB,x
                 sta     DK_HND,x
                 lbsr    dk_pal
                 lda     DK_B0,x         ; (the fill: the GIME screen's blocks)
-                sta     dk_blk-dk_beg,x
-                lda     DK_NB,x
-                sta     dk_k-dk_beg,x
+                ldb     DK_NB,x
+                std     v_dkw,pcr
                 lda     DK_KIND,x       ; kinds 2 and 3: the whole screen the
-                cmpa    #1              ;   border's colour first (index 2)
-                beq     gdk_in
-                ldb     #$AA
-                cmpa    #2
-                beq     gdk_f
-                ldb     #$22
-                cmpa    #3
-                beq     gdk_f
-                lda     DK_S0,x         ; kinds 4, 5: the 1-bit screen white
-                sta     dk_blk-dk_beg,x ;   (its rows turned when shown)
-                lda     #4
-                sta     dk_k-dk_beg,x
-                ldb     #$FF
-gdk_f           tfr     b,a
-                tst     v_63,pcr        ; (a 6309: the fill by TFM)
-                beq     gdk_f6
-                inc     dk_63-dk_beg,x
-gdk_f6          jsr     dk_fill-dk_beg,x
+                cmpa    #1              ;   border's colour first (index 0:
+                beq     gdk_put         ;   black, as the ink)
+                cmpa    #4
+                bhs     gdk_f4
+                clra
+                bra     gdk_f
+gdk_f4          lda     DK_S0,x         ; kinds 4, 5: the 1-bit screen white
+                ldb     #4              ;   (its rows turned when shown)
+                std     v_dkw,pcr
+                lda     #$FF
+gdk_f           lbsr    gdk_fill
+gdk_put         lda     DK_B0,x         ; the work's part into the last block
+                adda    DK_NB,x
+                deca
+                pshs    cc,x
+                orcc    #CC_I
+                sta     >DB_TR
+                leay    db_beg,pcr
+                ldu     #DB_ORG
+                ldx     #db_end-db_beg+32
+gdk_pl          lda     ,y+
+                sta     ,u+
+                leax    -1,x
+                bne     gdk_pl
+                lda     #DB_OWN
+                sta     >DB_TR
+                puls    cc,x
 gdk_in          pshs    cc              ; in: the IRQ's handler and g_dirty
                 orcc    #CC_I|CC_F
                 ldd     SV_IRQ+1
@@ -287,15 +311,9 @@ gdk_ok          puls    d,x,y,u
 gdk_off         bcs     gdk_ok          ; (off already)
                 lbsr    gdk_doff
                 bra     gdk_ok
-; the table for kinds 2 and 3: a nibble of the 1-bit screen (4 dots) -> 2
-; bytes, each dot 4 bits: 0 -> 0 (index 0), 1 -> v_dkv (index 1: 2 dots of
-; it at 2 bits, or one at 4)
-gdk_w           ldb     #5
-                cmpa    #2
-                beq     gdk_w1
-                ldb     #1
-gdk_w1          stb     v_dkv,pcr
-                clr     v_dkn,pcr
+; the table for kind 5: a nibble of the 1-bit screen (4 dots) -> 2 bytes,
+; each dot 4 bits: 0 -> index 0, 1 -> index 1
+gdk_w           clr     v_dkn,pcr
 gdk_wl          ldd     #0
                 std     v_dkw,pcr
                 lda     v_dkn,pcr
@@ -317,7 +335,7 @@ gdk_wb          ldd     v_dkw,pcr
                 rola
                 lsl     v_dkm,pcr
                 bcc     gdk_w0
-                orb     v_dkv,pcr
+                orb     #1
 gdk_w0          std     v_dkw,pcr
                 dec     v_k2,pcr
                 bne     gdk_wb
@@ -327,6 +345,35 @@ gdk_w0          std     v_dkw,pcr
                 cmpa    #16
                 blo     gdk_wl
                 lbra    gdk_tx
+; gdk_fill: A = a byte: v_dkw+1 blocks from block v_dkw full of it, each
+; with IRQs held, through segment 6 (X kept)
+gdk_fill        pshs    a,x
+gdf_b           pshs    cc
+                orcc    #CC_I
+                lda     v_dkw,pcr
+                sta     >DB_TR
+                ldx     #DB_SEG
+                lda     1,s
+                tst     v_63,pcr        ; (2026-12-22, a 6309: TFM from the
+                beq     gdf_6           ;   first byte to the rest, W kept)
+                sta     ,x
+                leay    1,x
+                fcb     $10,$38         ; PSHSW
+                fcb     $10,$86,$1F,$FF ; LDW #$1FFF
+                fcb     $11,$3B,$12     ; TFM X,Y+
+                fcb     $10,$39         ; PULSW
+                bra     gdf_e
+gdf_6           tfr     a,b
+gdf_l           std     ,x++
+                cmpx    #DB_SEG+$2000
+                blo     gdf_l
+gdf_e           lda     #DB_OWN
+                sta     >DB_TR
+                puls    cc
+                inc     v_dkw,pcr
+                dec     v_dkw+1,pcr
+                bne     gdf_b
+                puls    a,x,pc
 ; gdk_doff: X = the resident part: the desk off, everything given back
 gdk_doff        pshs    cc
                 orcc    #CC_I|CC_F
@@ -399,9 +446,9 @@ dk_pal          pshs    d,x,y,u
                 lda     DK_KIND,x       ; kinds 2 and 3: ink, paper, border
                 cmpa    #1
                 beq     dkp_a
-                ldd     #$003F          ;   (black, white, black; index 3 not
-                std     ,u              ;   used; 2026-12-27: dark grey was
-                ldd     #$0000          ;   crimson on composite until told)
+                ldd     #$003F          ;   (black, white, black; 2026-12-27:
+                std     ,u              ;   dark grey was crimson on composite
+                ldd     #$0000          ;   until told)
                 std     2,u
                 bra     dkp_m
 dkp_a           leay    v_palart,pcr    ; black, blue, orange, white
@@ -486,23 +533,60 @@ dk_irq          tst     dk_beg+DK_ON,pcr
                 bne     dki_x           ;   now)
                 tst     >vidFull        ; (a full-screen mode: not shown)
                 bne     dki_x
-                bsr     dk_conv
+                clra                    ; (dk_conv)
+                bsr     dk_run
 dki_x           jmp     [dk_beg+DK_OIRQ,pcr]
+; DK_SHOW, DK_HIDE: every register kept
+dk_show         pshs    a
+                lda     #db_show-db_beg
+                bra     dkg_1
+dk_hide         pshs    a
+                lda     #db_hide-db_beg
+dkg_1           pshs    cc,b,x,y,u
+                orcc    #CC_I|CC_F
+                bsr     dk_run
+                puls    cc,b,x,y,u
+                puls    a,pc
+; dk_run: IRQs held: the work's routine at offset A, X = this part
+dk_run          leax    dk_beg,pcr
+                ldb     DK_B0,x
+                addb    DK_NB,x
+                decb
+                stb     >DB_TR
+                ldy     #DB_ORG
+                jsr     a,y
+                lda     #DB_OWN
+                sta     >DB_TR
+                rts
+dk_end          equ     *
+
+;----------------------------------------------------------------------
+; The work's part, copied to DB_ORG in the GIME screen's last block and run
+; there at $C000 (position-independent). IRQs held; X = the resident part.
+; db_h: that part's layout as DK_SHOW found it (all but DK_ANY and DK_MAP,
+; which change there)
+db_beg          lbra    dk_conv
+db_show         lbra    dk_sho
+db_hide         lbra    dk_hid
+db_h            zmb     DK_MARK
+dk_any          fdb     0               ; -> the resident part's DK_ANY
 
 ; dk_conv: up to DK_N marked rows turned (the window as win3, put back)
-dk_conv         lda     >win3
+dk_conv         leau    DK_ANY,x
+                stu     dk_any,pcr
+                lda     >win3
                 pshs    a
                 lda     #1              ; (marked rows: always turned, the
                 sta     dk_frc,pcr      ;   hash kept for the sweep)
-                clr     dk_beg+DK_ANY,pcr
+                clr     DK_ANY,x
                 lda     #DK_N
                 sta     dk_n,pcr
-                leau    dk_beg+DK_MAP,pcr
+                leau    DK_MAP,x
                 clrb
 dkc_b           lda     b,u             ; a byte of the map: rows marked?
                 bne     dkc_r
 dkc_nb          incb
-                cmpb    dk_beg+DK_MB,pcr
+                cmpb    db_h+DK_MB,pcr
                 blo     dkc_b
                 bra     dkc_x
 dkc_r           pshs    b
@@ -529,7 +613,7 @@ dkc_nx          inc     dk_rw,pcr
                 bra     dkc_nb
 dkc_f           puls    b
                 lda     #1              ; (more, perhaps: next time)
-                sta     dk_beg+DK_ANY,pcr
+                sta     [dk_any,pcr]
 dkc_x           clr     dk_frc,pcr      ; (the sweep: by the hash; every 16th
                 lda     dk_rnd,pcr      ;   round whatever the hash)
                 anda    #15
@@ -539,7 +623,7 @@ dkc_y           lda     dk_sw,pcr       ; and one row more each time, round
                 bsr     dk_row          ;   the screen (3 s): what a program
                 lda     dk_sw,pcr       ;   wrote itself, without DvDirty,
                 inca                    ;   shown too (if its hash changed)
-                cmpa    dk_beg+DK_LR,pcr
+                cmpa    db_h+DK_LR,pcr
                 bls     dkc_s
                 inc     dk_rnd,pcr
                 clra
@@ -551,7 +635,7 @@ dkc_s           sta     dk_sw,pcr
 
 ; dk_row: A = a row: its 32 bytes -> 64 on the GIME screen
 dk_row          pshs    a,u
-                ldb     dk_beg+DK_KIND,pcr
+                ldb     db_h+DK_KIND,pcr
                 cmpb    #4
                 bhs     dkr_v
                 ldb     #SCR_BPR
@@ -566,7 +650,7 @@ dkr_v           tfr     a,b             ; (kinds 4, 5: the row's block of the
                 lsrb                    ;   the GIME screen)
                 lsrb
                 lsrb
-                addb    dk_beg+DK_S0,pcr
+                addb    db_h+DK_S0,pcr
                 stb     >win3
                 stb     >WIN_TR
                 anda    #63
@@ -575,7 +659,7 @@ dkr_v           tfr     a,b             ; (kinds 4, 5: the row's block of the
                 addd    #WIN_ADDR
                 tfr     d,x
                 leau    dk_buf,pcr
-                ldb     dk_beg+DK_SB,pcr
+                ldb     db_h+DK_SB,pcr
 dkr_c           lda     ,x+
                 sta     ,u+
                 decb
@@ -586,12 +670,13 @@ dkr_h           lbsr    dk_same         ; (2026-12-22) the same as when last
                 bra     dk_rw2
 dkr_s           puls    a,u,pc
 ; (2026-12-27: kind 1 too: row x 64, kind 4's loop with 32 bytes a row)
-; kinds 2 and 3: the row at (row + 16) x 160 + 16 (the 1-bit screen in the
-; middle of 160-byte rows, 225 lines); 4 bytes a source byte, never across
-; a block's end (the offset is a multiple of 16), the next block mapped
-; when one is full
+; kinds 2 and 3 (2026-12-27: 2 colours, all the 1-bit screen has, so 3 and
+; 2 blocks instead of 5: a 128K machine has 3): the row at (row + 16) x 80
+; + 8, 2 bytes a source byte (kind 4's loop), or (row + 16) x 40 + 4,
+; copied: the 1-bit screen in the middle of 225 lines. Never across a
+; block's end within a word; the next block mapped when one is full
 dk_rw2          lda     ,s
-                ldb     dk_beg+DK_KIND,pcr
+                ldb     db_h+DK_KIND,pcr
                 cmpb    #4
                 bhs     dkw_f
                 cmpb    #1
@@ -599,9 +684,15 @@ dk_rw2          lda     ,s
                 ldb     #64
                 bra     dkw_m
 dkw_2           adda    #16
-                ldb     #160
+                cmpb    #2
+                bne     dkw_3
+                ldb     #80
                 mul
-                addd    #16
+                addd    #8
+                bra     dkw_o
+dkw_3           ldb     #40
+                mul
+                addd    #4
                 bra     dkw_o
 dkw_f           ldb     #160            ; (kinds 4, 5: row x 160, no border)
 dkw_m           mul
@@ -611,7 +702,7 @@ dkw_o           pshs    d
                 lsra
                 lsra
                 lsra
-                adda    dk_beg+DK_B0,pcr
+                adda    db_h+DK_B0,pcr
                 sta     dk_blk,pcr
                 sta     >win3
                 sta     >WIN_TR
@@ -620,13 +711,30 @@ dkw_o           pshs    d
                 addd    #WIN_ADDR
                 tfr     d,y
                 leau    dk_tab,pcr
-                lda     dk_beg+DK_SB,pcr ; (32; 80 and 40 for kinds 4 and 5)
+                lda     db_h+DK_SB,pcr ; (32; 80 and 40 for kinds 4 and 5)
                 sta     dk_k,pcr
-                lda     dk_beg+DK_KIND,pcr
-                cmpa    #4
-                beq     dk4_l
-                cmpa    #1
-                beq     dk4_l
+                lda     db_h+DK_KIND,pcr
+                cmpa    #5
+                beq     dkw_l
+                cmpa    #3
+                bne     dk4_l
+                lsr     dk_k,pcr        ; kind 3: copied, a word at a time
+dk3_l           ldd     ,x++
+                std     ,y++
+                cmpy    #WIN_ADDR+$2000
+                blo     dk3_n
+                bsr     dk_nxt
+dk3_n           dec     dk_k,pcr
+                bne     dk3_l
+                puls    a,u,pc
+; dk_nxt: the next block of the GIME screen in the window, Y its start
+dk_nxt          inc     dk_blk,pcr
+                lda     dk_blk,pcr
+                sta     >win3
+                sta     >WIN_TR
+                ldy     #WIN_ADDR
+                rts
+; kind 5: 4 bytes a source byte
 dkw_l           ldb     ,x+
                 pshs    b
                 lsrb
@@ -643,16 +751,12 @@ dkw_l           ldb     ,x+
                 std     ,y++
                 cmpy    #WIN_ADDR+$2000
                 blo     dkw_n
-                inc     dk_blk,pcr
-                lda     dk_blk,pcr
-                sta     >win3
-                sta     >WIN_TR
-                ldy     #WIN_ADDR
+                bsr     dk_nxt
 dkw_n           dec     dk_k,pcr
                 bne     dkw_l
                 puls    a,u,pc
-; kinds 1 and 4: a source byte -> 2 bytes by the nibble table (kind 1: a
-; pair of dots its artifact colour; kind 4: a dot 2 bits, 0 -> 0, 1 -> 1);
+; kinds 1, 2 and 4: a source byte -> 2 bytes by the nibble table (kind 1: a
+; pair of dots its artifact colour; kind 2: a dot twice; kind 4: a dot 2 bits, 0 -> 0, 1 -> 1);
 ; a block's end only between pairs
 dk4_l           ldb     ,x              ; (2026-12-27: a nibble at a time)
                 lsrb
@@ -666,11 +770,7 @@ dk4_l           ldb     ,x              ; (2026-12-27: a nibble at a time)
                 std     ,y++
                 cmpy    #WIN_ADDR+$2000
                 blo     dk4_n
-                inc     dk_blk,pcr
-                lda     dk_blk,pcr
-                sta     >win3
-                sta     >WIN_TR
-                ldy     #WIN_ADDR
+                bsr     dk_nxt
 dk4_n           dec     dk_k,pcr
                 bne     dk4_l
                 puls    a,u,pc
@@ -687,7 +787,7 @@ dk4_n           dec     dk_k,pcr
 ; for a row that hasn't changed. Leaves the window on that block (dk_conv
 ; puts it back). Keeps X.
 dk_same         pshs    x               ; the hash: its row's words, each
-                lda     dk_beg+DK_SB,pcr ;  added, then the sum turned a bit
+                lda     db_h+DK_SB,pcr ;  added, then the sum turned a bit
                 lsra
                 sta     dk_hk,pcr
                 ldd     #$5AA5
@@ -698,8 +798,8 @@ dks_h           addd    ,x++            ; (2026-12-22: a 16-bit turn, not
                 dec     dk_hk,pcr
                 bne     dks_h
                 std     dk_hv,pcr
-                lda     dk_beg+DK_B0,pcr ; the last screen block
-                adda    dk_beg+DK_NB,pcr
+                lda     db_h+DK_B0,pcr ; the last screen block
+                adda    db_h+DK_NB,pcr
                 deca
                 sta     >win3
                 sta     >WIN_TR
@@ -734,8 +834,8 @@ dks_n           ldd     dk_hv,pcr
 dk_inv          pshs    d,y
                 lda     >win3
                 pshs    a
-                lda     dk_beg+DK_B0,pcr
-                adda    dk_beg+DK_NB,pcr
+                lda     db_h+DK_B0,pcr
+                adda    db_h+DK_NB,pcr
                 deca
                 sta     >win3
                 sta     >WIN_TR
@@ -749,42 +849,14 @@ dki_l           clr     ,y+
                 sta     >WIN_TR
                 puls    d,y,pc
 
-; dk_fill (called by g_desk, IRQs on): A = a byte: dk_k blocks from dk_blk
-; full of it (through the window, put back)
-dk_fill         pshs    cc,d,x
-                orcc    #CC_I|CC_F
-                lda     >win3
-                pshs    a
-dkf_b           lda     dk_blk,pcr
-                sta     >win3
-                sta     >WIN_TR
-                ldx     #WIN_ADDR
-                lda     2,s
-                tfr     a,b
-                tst     dk_63,pcr       ; (2026-12-22, a 6309: TFM from the
-                beq     dkf_l           ;   first byte to the rest, W kept)
-                sta     ,x
-                leay    1,x
-                fcb     $10,$38         ; PSHSW
-                fcb     $10,$86,$1F,$FF ; LDW #$1FFF
-                fcb     $11,$3B,$12     ; TFM X,Y+
-                fcb     $10,$39         ; PULSW
-                bra     dkf_e
-dkf_l           std     ,x++
-                cmpx    #WIN_ADDR+$2000
-                blo     dkf_l
-dkf_e
-                inc     dk_blk,pcr
-                dec     dk_k,pcr
-                bne     dkf_b
-                puls    a
-                sta     >win3
-                sta     >WIN_TR
-                puls    cc,d,x,pc
-
 ; DK_SHOW: the GIME on the desk's screen, its colours, every row marked
-dk_show         pshs    cc,d,x
-                orcc    #CC_I|CC_F
+dk_sho          tfr     x,u             ; its layout as it is now
+                leay    db_h,pcr
+                ldb     #DK_MARK
+dks_c           lda     ,x+
+                sta     ,y+
+                decb
+                bne     dks_c
                 lbsr    dk_inv          ; (every row turned again)
                 lda     gimeNat         ; the GIME's own modes (2026-12-27: INIT0
                 ora     #$80            ;   as gimeNat has it)
@@ -797,40 +869,38 @@ dk_show         pshs    cc,d,x
                 bhs     dks_6
                 ora     #$08
 dks_6           sta     GIME_VMODE
-                lda     dk_beg+DK_VR,pcr ; (VRES for its kind)
+                lda     db_h+DK_VR,pcr ; (VRES for its kind)
                 sta     GIME_VRES
                 clra                    ; the border: black, or (kinds 2 and
-                ldb     dk_beg+DK_KIND,pcr ;  3) its colour
+                ldb     db_h+DK_KIND,pcr ;  3) its colour
                 cmpb    #1
                 beq     dks_b
-                lda     dk_beg+DK_PAL+2,pcr
+                lda     db_h+DK_PAL+2,pcr
 dks_b           sta     GIME_BRDR
                 clr     GIME_VSC
                 clr     GIME_HOFF
-                lda     dk_beg+DK_B0,pcr ; its first block: address / 8
+                lda     db_h+DK_B0,pcr ; its first block: address / 8
                 lsla
                 lsla
                 clrb
                 std     GIME_VOFF
-                ldd     dk_beg+DK_PAL,pcr
+                ldd     db_h+DK_PAL,pcr
                 std     GIME_PAL
-                ldd     dk_beg+DK_PAL+2,pcr
+                ldd     db_h+DK_PAL+2,pcr
                 std     GIME_PAL+2
-                leax    dk_beg+DK_MAP,pcr
-                ldb     dk_beg+DK_MB,pcr
+                leax    DK_MAP,u
+                ldb     db_h+DK_MB,pcr
                 lda     #$FF
 dks_m           sta     ,x+
                 decb
                 bne     dks_m
                 lda     #1
-                sta     dk_beg+DK_ON,pcr
-                sta     dk_beg+DK_ANY,pcr
-                puls    cc,d,x,pc
+                sta     DK_ON,u
+                sta     DK_ANY,u
+                rts
 ; DK_HIDE: the GIME as the Color Computer 2 mode has it (Video writes the
 ; GUI's colours after); nothing turned
-dk_hide         pshs    cc,d
-                orcc    #CC_I|CC_F
-                clr     dk_beg+DK_ON,pcr
+dk_hid          clr     DK_ON,x
                 lda     gimeNat         ; the Color Computer 2 mode
                 anda    #$7F
                 sta     gimeNat
@@ -842,7 +912,7 @@ dk_hide         pshs    cc,d
                 clr     GIME_HOFF
                 ldd     #GUI_VOFF
                 std     GIME_VOFF
-                puls    cc,d,pc
+                rts
 dk_n            fcb     0
 dk_bit          fcb     0
 dk_rw           fcb     0
@@ -854,22 +924,22 @@ dk_frc          fcb     0               ; turn rows whatever their hash
 dk_rnd          fcb     1               ; the sweep's rounds
 dk_hk           fcb     0
 dk_hv           fdb     0               ; the row's hash
-dk_end          equ     *
-dk_buf          equ     dk_end+32       ; (2026-12-27: kinds 4 and 5's: a row
-                                        ;   of the 1-bit screen, 80 bytes)
-dk_tab          equ     dk_end          ; (the table: 32 bytes, after it in
-                                        ;   the pages, made by g_desk)
+db_end          equ     *
+dk_tab          equ     db_end          ; the table: 32 bytes, made by g_desk
+                zmb     32
+dk_buf          equ     dk_tab+32       ; kinds 4 and 5's: a row of the 1-bit
+                                        ;   screen, 80 bytes (in the block)
                 ifne    dk_mark-dk_beg-DK_MARK
                 error   "dk_mark: not at DK_MARK"
                 endc
                 ifne    dk_beg+DK_MAG+12-dk_mark
                 error   "DK_MAG"
                 endc
-                ifgt    dk_end-dk_beg+32-DK_PGW*256
+                ifgt    dk_end-dk_beg-DK_PGW*256
                 error   "DK_PGW: too few pages"
                 endc
-                ifgt    dk_end-dk_beg+112-DK_PGW*256-256
-                error   "dk_buf: too few pages"
+                ifgt    dk_buf+80-db_beg+DB_ORG-DB_SEG-$2000
+                error   "the work's part: past its block"
                 endc
 
 ;----------------------------------------------------------------------
@@ -881,7 +951,6 @@ v_dkb           fcb     0               ; (g_desk) its blocks, its pages
 v_dkx           fdb     0
 v_dkh           fcb     0
 v_dkk           fcb     0               ; the kind being put on
-v_dkv           fcb     0               ; (the wide table: a white dot)
 v_dkn           fcb     0
 v_dkm           fcb     0
 v_dkw           fdb     0

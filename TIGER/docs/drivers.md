@@ -102,8 +102,10 @@ handle (DvBlit, A + $80).
 **Three Color Computer 3 modules (2026-12-26):** GIME Video had grown to 6.5K and could not be loaded beside a
 program and the Display manager (DM_FULL then answered INSUFF_SPACE for every GIME mode). Two parts left it, each
 loaded by Video only for its own calls and let go after:
-- "GIME Desk" (drivers/desk3.asm, about 1.9K): the colour desks (Screen: Colour and the GIME's own desks), put on
-  or off; the desk's resident part stays in its pool pages as before.
+- "GIME Desk" (drivers/desk3.asm, about 2.1K): the colour desks (Screen: Colour and the GIME's own desks), put on
+  or off. While a desk is on, one pool page stays (the marks, the IRQ's entry); the work is in the GIME screen's
+  last block, past the picture, and runs mapped at $C000 with IRQs held. 640 x 225 and 320 x 225 use the GIME's
+  2-colour modes, all the 1-bit screen needs: 3 and 2 blocks, so they fit a 128K machine.
 - "GIME Save" (drivers/save3.asm, about 1.4K): DvSave and DvRestore. It reaches GIME Video's routines and
   variables through their places in it (build/coco2/gvsyms.inc, from GIME Video's listing), linked each time it
   is loaded.
