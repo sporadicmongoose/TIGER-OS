@@ -1,0 +1,37 @@
+--- a/src/tcc1014/tcc1014.c	2026-12-27 14:05:15.277259537 +0000
++++ b/src/tcc1014/tcc1014.c	2026-12-27 14:05:15.335390195 +0000
+@@ -1287,7 +1287,7 @@
+ 		gime->have_vdata_cache = 0;
+ 	} else {
+ 		// X offset appears to be dynamically added to current video address
+-		uint16_t data = DELEGATE_CALL(gime->public.fetch_vram, gime->B + (gime->Xoff & 0xff));
++		uint16_t data = DELEGATE_CALL(gime->public.fetch_vram, gime->B + (gime->Xoff & (gime->BPR == 320 ? 0x1ff : 0xff)));
+ 		gime->Xoff += 2;
+ 		r = data >> 8;
+ 		gime->vdata_cache = data;
+@@ -1547,6 +1547,11 @@
+ 				pixel += 2;
+ 				gime->horizontal.npixels += 2;
+ 				break;
++
++			case 4:  // the imaginary mode: one dot
++				*(pixel++) = c0;
++				gime->horizontal.npixels++;
++				break;
+ 			}
+ 		}
+ 
+@@ -1626,6 +1631,13 @@
+ 		if (gime->BP) {
+ 			gime->BPR = VRES_HRES_BPR[gime->HRES];
+ 			gime->resolution = gime->HRES >> 1;
++			// IMAGINARY MODE, not in any real GIME: HRES 7 with the
++			// unused CRES 3 is 640 dots of 16 colours, 320 bytes a row.
++			// Dot clock, line and frame timing stay as they are.
++			if (gime->HRES == 7 && gime->CRES == 3) {
++				gime->BPR = 320;
++				gime->resolution = 4;
++			}
+ 		} else {
+ 			gime->BPR = VRES_HRES_BPR_TEXT[gime->HRES];
+ 			gime->resolution = (gime->HRES & 4) ? 2 : 1;
