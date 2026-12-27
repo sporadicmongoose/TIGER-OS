@@ -29,6 +29,15 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.32 [Kernal 0.2.43] (27 December)
+
+#### Fixed
+- **Color Computer 3 with 128K:** opening a disk gave "Error 3", and the menu bar had no clock. Both work again.
+- **Color Computer 3, color screens:** the deskTop said "Not enough memory to load the deskTop."
+
+#### Known problem
+- **On a 128K Color Computer 3 the 640 x 225 and 320 x 225 screens stay black and white:** there is not enough memory for them. Colour works.
+
 ### 0.8.31 (27 December)
 
 #### Changed

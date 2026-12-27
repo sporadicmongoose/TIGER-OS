@@ -62,6 +62,8 @@ def main():
     # (0.606) a CoCo 3 (512K): TIGER's 64K are blocks $38-$3F, physical
     # $70000 up, where XRoar's -trap-load addresses point
     ramoff = 0x70000 if machine.startswith("coco3") else 0
+    if ramoff and "-ram" in sys.argv and sys.argv[sys.argv.index("-ram") + 1] == "128":
+        ramoff = 0x10000                # (2026-12-27) 128K: the top 64K of it
     left = "--left" in a
     if left:
         f = os.path.join(tmp, "left.bin")

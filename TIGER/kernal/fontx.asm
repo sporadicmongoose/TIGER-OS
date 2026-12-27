@@ -65,10 +65,11 @@ fxi_t           stb     fx_n
                 sta     fx_b0
                 lbsr    sf_inblk        ; (0.683) the system font into block 0
                 puls    b
-                cmpa    #8              ; (0.600) two more for the window
-                blo     fxi_x           ;   libraries, if 8 are left; (0.688)
-                ldb     #2              ;   three if 9: C the VM Manager's;
-                cmpa    #9              ;   (0.693) four if 10: D the Sound
+                cmpa    #6              ; (0.600) two more for the window
+                blo     fxi_x           ;   libraries, if 6 are left (a 128K
+                ldb     #2              ;   Color Computer 3; 2026-12-27: it was
+                cmpa    #6              ;   8, and the File Manager had no room);
+                ; (0.688) a third, C the VM Manager's; (0.693) four if 10: D the Sound
                 blo     fxi_2           ;   Library's (8K exactly)
                 incb
                 cmpa    #10
