@@ -59,6 +59,7 @@ vm_exports      fdb     k_VMAlloc,k_VMFree,k_VMMap,k_VMUnmap,vm_reset
                 fdb     vm_nfio ; (2026-12-26) for the sliding text (vmsw.asm)
                 fdb     vm_pte,vm_sallocs,vm_sfree,vm_sio ; (2026-12-27) the streams
                                         ;   module's calls back (vmstream.asm)
+                fdb     vm_piece_mx,bk_set ; (2026-12-27) and "VM Load"'s (vmload.asm)
 
 
 ; A = handle -> X its object entry (first page, count); carry set if none
@@ -747,100 +748,90 @@ vpi_g           lda     #VM_SPG
 ; a page. Carry set, X = INV_RECORD (handle, pages in use, runs too short
 ; or past 16 bits) or INSUFF_SPACE (no entry free, or too many runs).
 ;----------------------------------------------------------------------
-vm_back         pshs    u
-                sta     vm_h
-                ldu     <r0
-                leau    -1,u            ; (1,u the drive, 2,u the runs)
-                lbsr    vm_obj          ; X = first page, pages
-                lbcs    bkb_x
-                lda     ,x              ; (a big handle is not backed so)
-                cmpa    #$FE
-                lbeq    bkb_bad
-                ldd     ,x
-                sta     vm_vp
-                stb     vm_n
-                lda     vm_h
+; (2026-12-27) VMBack's work and VMLoadVLIR are the module "VM Load"
+; (apps/vmload.asm), read in for the call and let go after it. Its descriptor
+; and name are on the stack: the Kernal has no room for them, and this
+; module's own bytes may not be seen while it is read.
+vm_lvlir        pshs    d,x,y,u
+                clrb                    ; (routine 0)
+                bra     vn_go
+vm_back         pshs    d,x,y,u
+                ldb     #1*2
+vn_go           leas    -16,s           ; descriptor 0, name 8, registers 16
+                stb     4,s
+                ldd     #$FF02
+                std     ,s
+                leay    8,s
+                sty     2,s
+                leax    s_vn,pcr
+                ldb     #8
+vn_n            lda     ,x+
+                sta     ,y+
+                decb
+                bne     vn_n
+                ldb     4,s
+                leax    ,s
+                bsr     vn_c
+                pshs    cc,d,x          ; (what it gives back)
+                leax    5,s
+                jsr     md_free
+                puls    cc,d,x
+                leas    20,s            ; (D and X are the routine's)
+                puls    y,u,pc
+vn_c            ldy     24,s            ; the caller's registers again, U to D,
+                pshs    y               ;   as md_go takes them
+                ldy     24,s
+                pshs    y
+                ldy     24,s
+                pshs    y
+                ldy     24,s
+                pshs    y
+                jmp     md_go
+s_vn            fcn     "VM Load"
+
+; bk_set (for it): A = a handle, X -> its entry (BK_ENT bytes; in the pool or
+; on the stack), vm_tmp the sectors in its runs, vm_n its pages: an entry it
+; had goes, this one is kept. Carry set, X = INV_RECORD (the runs too short
+; for the pages) or INSUFF_SPACE (no entry free).
+bk_set          pshs    u
+                sta     BK_H,x
+                pshs    a,x             ; the handle, the entry 1
                 lbsr    bk_drop
-                ldb     vm_vp           ; every page fresh
-                lda     vm_n
-                sta     vm_n2
-                ldx     #VM_PT
-                abx
-                abx
-bkb_f           ldd     ,x++
-                cmpa    #VP_USED
-                lbne    bkb_bad
-                dec     vm_n2
-                bne     bkb_f
-                lda     2,u             ; its runs
-                lbeq    bkb_bad
-                cmpa    #BK_RUNS
-                lbhi    bkb_full
-                leax    bk_tab,pcr      ; a free entry
-                ldb     #BK_N
-bkb_e           lda     BK_H,x
-                cmpa    #$FF
-                beq     bkb_got
-                leax    BK_ENT,x
-                decb
-                bne     bkb_e
-bkb_full        ldx     #INSUFF_SPACE
-                bra     bkb_err
-bkb_got         lda     1,u
-                sta     BK_DRV,x
-                ldb     2,u
-                stb     BK_NR,x
-                pshs    x               ; the entry, kept
-                leax    BK_R,x
-                leay    3,u
-                clr     vm_tmp          ; sectors in all
-                clr     vm_tmp+1
-bkb_r           pshs    b
-                lda     ,y              ; the high bytes: none yet
-                ora     3,y
-                bne     bkb_rb
-                ldd     1,y
-                std     ,x++
-                ldd     4,y
-                std     ,x++
-                addd    vm_tmp
-                std     vm_tmp
-                bcs     bkb_rb
-                leay    6,y
-                puls    b
-                decb
-                bne     bkb_r
-                ldb     vm_h            ; long enough? 32 a page, 8 if small
+                ldb     ,s              ; long enough? 32 a page, 8 if small
                 leax    pv_sm,pcr
                 lda     b,x
                 ldb     #32
                 tsta
-                beq     bkb_sz
+                beq     bks_z
                 ldb     #8
-bkb_sz          lda     vm_n
+bks_z           lda     vm_n
                 mul
                 cmpd    vm_tmp
-                puls    x
-                bhi     bkb_bad
-                lda     vm_h
-                sta     BK_H,x
-                ldb     vm_vp           ; each page: in its place already
-                ldx     #VM_PT
-                abx
-                abx
-                addb    #BK_SLOT&255    ; the slot's low byte
-bkb_p           lda     #VP_USED|VP_SWAP|(BK_SLOT/256)
-                std     ,x++
-                incb
-                dec     vm_n
-                bne     bkb_p
+                bhi     bks_bad
+                leau    bk_tab,pcr      ; a free one
+                ldb     #BK_N
+bks_f           lda     BK_H,u
+                cmpa    #$FF
+                beq     bks_c
+                leau    BK_ENT,u
+                decb
+                bne     bks_f
+                ldx     #INSUFF_SPACE
+                bra     bks_x
+bks_c           ldx     1,s
+                ldb     #BK_ENT
+bks_l           lda     ,x+
+                sta     ,u+
+                decb
+                bne     bks_l
                 ldx     #0
+                leas    3,s
                 andcc   #~CC_C
                 puls    u,pc
-bkb_rb          leas    3,s             ; (B and the entry)
-bkb_bad         ldx     #INV_RECORD
-bkb_err         orcc    #CC_C
-bkb_x           puls    u,pc
+bks_bad         ldx     #INV_RECORD
+bks_x           leas    3,s
+                orcc    #CC_C
+                puls    u,pc
 
 ; VMFlush (TIGER, 2026-12-26): A = handle: its changed pages that are in
 ; frames written to their runs; they stay where they are, now unchanged. A
@@ -1231,172 +1222,6 @@ vbk_ok          tfr     b,a
 vbk_no          ldx     #INSUFF_SPACE
                 orcc    #CC_C
 vbk_x           puls    u,pc
-
-;----------------------------------------------------------------------
-; vm_lvlir (0.684, VMLoadVLIR; 2026-11-21): r0 = a VLIR file's name, r1 = a table for its records' lengths
-; (2 bytes a record, high first; 0: none) -> A = a handle, B = its pages:
-; page i holds record i (up to 8K: a longer one is cut there), each read
-; once from the disk: straight into its block through the paging window on
-; a MOOH or CoCo 3 (vm_block), else through a RAM frame into its swap slot.
-; Then code records are called by the far call (vmCode = the handle:
-; swi3 / fcb record / fdb offset), data records read through the window or
-; stream registers. Carry set, X the error (no handle kept).
-;----------------------------------------------------------------------
-vm_lvlir        pshs    u
-                ldd     <r1
-                std     vl_tab,pcr
-                jsr     OpenRecordFile
-                lbcs    vl_x
-                lda     usedRecords
-                lbeq    vl_bad
-                cmpa    #64
-                bls     vl_n1
-                lda     #64
-vl_n1           sta     vl_n,pcr
-                lbsr    k_VMAlloc       ; A = the handle
-                lbcs    vl_cl
-                sta     vl_h,pcr
-                clr     vl_i,pcr
-vl_l            lda     vl_i,pcr
-                jsr     PointRecord
-                lbcs    vl_err
-                lda     vl_h,pcr
-                ldb     vl_i,pcr
-                lbsr    vm_block
-                bcs     vl_fr
-                lbsr    vl_blk          ; (0.688) into its block, a sector at
-                lbcs    vl_err          ;   a time (this module may be in the
-                lbra    vl_len          ;   window: never mapped over itself)
-vl_fr           lda     vl_h,pcr        ; through a frame
-                ldb     vl_i,pcr
-                lbsr    k_VMMap
-                lbcs    vl_err
-                tfr     y,x
-                lbsr    vl_rd
-                pshs    cc,x
-                lda     vl_h,pcr
-                ldb     vl_i,pcr
-                ldx     #1              ; (changed: to its slot)
-                lbsr    k_VMUnmap
-                puls    cc,x
-                lbcs    vl_err
-vl_len          ldx     vl_tab,pcr      ; its length
-                beq     vl_nx
-                ldd     <r7
-                subd    vl_base,pcr
-                pshs    d
-                ldb     vl_i,pcr
-                lslb
-                abx
-                puls    d
-                std     ,x
-vl_nx           inc     vl_i,pcr
-                lda     vl_i,pcr
-                cmpa    vl_n,pcr
-                lblo    vl_l
-                jsr     CloseRecordFile
-                lda     vl_h,pcr
-                ldb     vl_n,pcr
-                andcc   #~CC_C
-                puls    u,pc
-; vl_blk (0.688; the applications' note: the VM Manager beside a big program):
-; A = the block (absolute) for the record PointRecord chose: its sectors read
-; into diskBlkBuf and copied in by vm_piece_mx (piece by piece), the
-; Kernal's VLIR entry for where they are (consecutive sectors, as
-; ReadRecord reads them). Then <r7 - vl_base = its length (up to 8K).
-vl_blk          suba    moohB0
-                sta     vl_bk,pcr
-                clr     vl_base,pcr
-                clr     vl_base+1,pcr
-                ldd     #0
-                std     vl_got,pcr
-                jsr     vr_ent
-                bcs     vlb_x
-                ldd     vr_rel
-                beq     vlb_ok          ; (an empty record)
-                jsr     vr_map
-                bcs     vlb_x
-                std     vl_lsn,pcr
-                ldd     vr_len
-                cmpd    #$2000
-                bls     vlb_l0
-                ldd     #$2000
-vlb_l0          std     vl_got,pcr      ; (kept here: the reads use r7)
-                std     vl_left,pcr
-                clr     pv_pc
-vlb_l           ldd     vl_left,pcr
-                beq     vlb_ok
-                ldd     vl_lsn,pcr
-                ldx     #diskBlkBuf
-                jsr     rbf_read_lsn
-                bcs     vlb_x
-                ldd     vl_lsn,pcr
-                addd    #1
-                std     vl_lsn,pcr
-                ldd     #diskBlkBuf
-                std     vm_mem
-                lda     #1
-                sta     vm_wr
-                clra
-                ldb     vl_bk,pcr
-                tfr     d,y
-                lbsr    vm_piece_mx
-                bcs     vlb_x
-                inc     pv_pc
-                ldd     vl_left,pcr
-                subd    #256
-                bhs     vlb_s
-                ldd     #0
-vlb_s           std     vl_left,pcr
-                bra     vlb_l
-vlb_ok          ldd     vl_got,pcr
-                std     <r7
-                andcc   #~CC_C
-vlb_x           rts
-vl_got          fdb     0
-vl_bk           fcb     0
-vl_lsn          fdb     0
-vl_left         fdb     0
-
-vl_rd           stx     <r7             ; X = where: the record read there
-                stx     vl_base,pcr
-                ldd     #$2000
-                std     <r2
-                jmp     ReadRecord
-vl_bad          ldx     #INV_RECORD
-vl_cl           pshs    x
-                jsr     CloseRecordFile
-                puls    x
-vl_x            pshs    x
-; (0.710) it failed and no handle is held (a stock 64K without a swap file:
-; TigerWRITE 0.045 asks at start): this module lets itself go, so it does
-; not sit in the pool beside the program (23 pages: the File Selector then
-; had no room). Read again when next called. Its code runs on to the
-; return: nothing is allocated before it. (In a block: md_free keeps it.)
-                ldx     #VM_OBJ
-vnv_l           tst     1,x
-                bne     vnv_x
-                leax    2,x
-                cmpx    #VM_OBJ+VM_OBJS*2
-                blo     vnv_l
-                lbsr    vm_reset
-                ldx     #vm_desc
-                jsr     md_free
-vnv_x           puls    x
-                orcc    #CC_C
-                puls    u,pc
-vl_err          pshs    x
-                jsr     CloseRecordFile
-                lda     vl_h,pcr
-                lbsr    k_VMFree
-                puls    x
-                bra     vl_x
-vl_tab          fdb     0
-vl_base         fdb     0
-vl_n            fcb     0
-vl_h            fcb     0
-vl_i            fcb     0
-vl_w3           fcb     0
 
 vm_reset        leax    bk_tab,pcr      ; nothing backed
                 ldb     #BK_N

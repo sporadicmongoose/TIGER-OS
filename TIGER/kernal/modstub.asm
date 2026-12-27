@@ -36,12 +36,12 @@ WL_B            equ     $C1             ;   routine: in block A, or B (fontx.asm
                                         ;   (0.688) $A0 + n: block C
 WL_H            equ     $E0             ; MD_H of one in the window: WL_H + block
 
-vm_desc         fcb     $FF,$A0+24      ; (0.688: a window library in a block
+vm_desc         fcb     $FF,$A0+26      ; (0.688: a window library in a block
                                         ;   of its own, C: on a MOOH or CoCo 3
                                         ;   no pool pages, so it is there beside
                                         ;   any program; the applications' note)
                 fdb     s_vmmod
-                zmb     2*24
+                zmb     2*26
 ; (2026-12-26) the sliding text, SWOpen to SWLoad, is a module of its own
 ; (apps/vmsw.asm): the VM Manager with it was over 8K, too big for its block
 vt_desc         fcb     $FF,6

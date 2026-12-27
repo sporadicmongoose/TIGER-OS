@@ -4,7 +4,7 @@
 """check_backed.py [--mooh] - backed pages (apps/vmmgr.asm) in XRoar: fill
 three runs of free sectors on a copy of the test disk, run "Backed Test",
 then check the disk: pages 1, 2 and 4 changed, every other byte as it was.
-Run from TIGER/ after "make build/coco2/bktest.dsk". The screenshot (the
+Run from TIGER/ (it builds build/coco2/bktest.dsk). The screenshot (the
 test's own box) is the path printed."""
 import os
 import shutil
@@ -29,6 +29,7 @@ def pattern(k):
 
 
 def main():
+    subprocess.run(["make", "-s", DSK], check=True, stdout=subprocess.DEVNULL)  # (never an old one)
     d = tempfile.mkdtemp()
     disk, shot, script = (os.path.join(d, n) for n in ("t.dsk", "shot.png", "s.txt"))
     img = bytearray(open(DSK, "rb").read())

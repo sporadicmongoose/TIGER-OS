@@ -399,6 +399,11 @@ to hold it (a table of 8192 pages does not fit in the Kernal's RAM).
   HyDel itself and calls the HyFS module (+17), and gives idle frames back first. File Tools (14 pages) and it (18)
   did not both fit beside a program on a stock 64K, where a big handle now works. It still needs 18 pages in one
   piece: a program with VM Text (SWOpen) leaves two pieces of 13 and 12, and gets no file.
+- **VM Load (2026-12-27):** VMLoadVLIR and VMBack are the module `VM Load` (apps/vmload.asm, 0.6K, 3 pool pages), read
+  in for the call and let go when it returns. Its descriptor and name are built on the stack, so the Kernal holds
+  nothing for it but two more entries in the manager's table (`vm_piece_mx` and `bk_set`, its calls back). VMBlock stays
+  in the manager: the Kernal's far calls use it. The manager is 6.6K. `make build/coco2/bigcode.dsk` with a HyFS drive as
+  IDEHD runs 80,000 bytes of code on a stock 64K, its 8K pages in the temporary file.
 - **Tests:** `tools/test_linmem.py` (the library against a model, handles up to 4.7M); `tools/check_hyfsbig.sh` (a
   3000K handle in a HyFS temporary file, `--sectors` makes the volume big enough);
   `make build/coco2/hyfsbig.dsk` for the test disk; `tools/check_sw.py` (apps/swtest.asm: the sliding text, on a

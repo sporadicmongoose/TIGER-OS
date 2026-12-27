@@ -16,6 +16,8 @@ import hyfs                                             # noqa: E402
 B = "build/coco2/"
 T = tempfile.mkdtemp(prefix="hyfssys")
 S = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else T
+subprocess.run(["make", "-s"] + [B + n for n in ("tiger360.dsk", "apps360.dsk", "tigerhdlaunch360.dsk")],
+               check=True, stdout=subprocess.DEVNULL)     # (never old ones)
 HD = os.path.join(T, "h.vhd")
 subprocess.run([sys.executable, "tools/mkhdd.py", "--hyfs", "--system", B + "tiger360.dsk",
                 "--apps", B + "apps360.dsk", "--drives", "1,0,0,0", HD], check=True, stdout=subprocess.DEVNULL)
