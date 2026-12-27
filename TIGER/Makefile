@@ -461,6 +461,8 @@ $(BUILD)/parted.mod: $(BUILD)/aksyms.inc
 SUSYMS := th_blk dv_tab sw_tab SW_ENT SW_DRV SW_SLOTS m_moved mm_newtop mm_start xc_start k_InpApply art_phase as_go as_rt as_name s_desktop_nm rbf_read_lsn k_GetCurDir k_SetCurDir k_FindFile k_SetPattern k_Rectangle k_StartMouseMode k_LdDeskAcc k_howstart RBF_FD_SEG
 $(BUILD)/susyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(SUSYMS) > $@
+# (2026-12-27: Set Up reads th_blk, what Thistle said of the machine)
+$(BUILD)/setup.mod: $(BUILD)/susyms.inc
 $(BUILD)/startup.mod: drivers/joyin.inc apps/sudev.asm include/devtab.inc $(BUILD)/susyms.inc $(BUILD)/theme.bin
 $(BUILD)/theme.bin: tools/mktheme.py tools/mkroundbox.py
 	$(PYTHON) tools/mktheme.py $@

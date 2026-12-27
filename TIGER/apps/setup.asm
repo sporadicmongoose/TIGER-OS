@@ -20,8 +20,12 @@
 ; question under it (the phase changes at each power-on).
 ;
 ; Run by Start-up (ks_clock): utilCmd 1; 3 if the time is known already
-; (Thistle's): then a later start with nothing to ask shows no box. Without
+; (Thistle's): then a later start with nothing to ask shows no box, and a
+; first one starts at the Screen page (Back: the date). Without
 ; this file (a disk with no room for it) Start-up runs the Clock panel.
+;
+; TIGER's first settings are Thistle's, if it started TIGER (th_in): the
+; printer's, the drives', the pointer's, the sound's, the monitor's.
 ;
 ; Kept: the clock and clkFmt; vidCfg 0 (the look), 1 (the phase), 6 (the
 ; monitor); uiNoAsk bit 1 (the monitor answered), bit 2 (colour fills on);
@@ -36,6 +40,9 @@
                 include "memmap.inc"
                 include "iolib.inc"
                 include "drvif.inc"
+                include "devtab.inc"
+                include "thistle.inc"
+                include "susyms.inc"    ; (the Kernal's th_blk)
 
 X0              equ     24              ; the box; with its shadow 26 bytes by
 Y0              equ     38              ;   116 rows
@@ -49,6 +56,9 @@ FX              equ     PX+30           ; the date's and time's fields
 NLEN            equ     15              ; an account's name
 UF_ADMIN        equ     $01             ; (apps/users.asm)
 P_TIME          equ     32              ; TIGER Prefs: the time last set
+P_THS           equ     52              ;   1: Thistle's settings, as TIGER saw
+                                        ;   them last, are in the TH_N after it
+TH_N            equ     9
 NA_MON          equ     $02             ; uiNoAsk
 NA_FILL         equ     $04
 PG_ACC          equ     0               ; the pages
@@ -91,10 +101,21 @@ da_start        lda     utilCmd
                 clr     first,pcr
                 clr     acc,pcr
                 clr     cc3,pcr
+                clr     thc,pcr
+                clr     thd,pcr
+                clr     thp,pcr
                 lda     mmuKind
                 cmpa    #2
-                bne     ds_r
+                bne     ds_th
                 inc     cc3,pcr
+ds_th           lbsr    rd_prefs
+                tfr     cc,a
+                sta     rp_cc,pcr
+                bcs     ds_nt
+                lbsr    th_in
+ds_nt           lbsr    ds_back
+                tst     cc3,pcr
+                beq     ds_r
                 lda     uiNoAsk         ; the monitor never told
                 bita    #NA_MON
                 bne     ds_r
@@ -108,18 +129,16 @@ ds_r            lda     sysDrv          ; a registry with no account
                 bcs     ds_t
                 inc     acc,pcr
                 inc     first,pcr
-ds_t            lda     st,pcr          ; the time: Thistle's, or the one
-                cmpa    #3              ;   last set
-                beq     ds_now
-                lbsr    rd_prefs
-                pshs    cc
-                lbsr    ds_back
-                puls    cc
+ds_t            lda     rp_cc,pcr       ; the time: Thistle's, or the one
+                tfr     a,cc            ;   last set
                 bcs     ds_now
                 lda     mod_end+P_TIME,pcr
                 beq     ds_f            ; (never set: the first start)
                 cmpa    #12
                 bhi     ds_f
+                lda     st,pcr
+                cmpa    #3
+                beq     ds_now
                 leax    mod_end+P_TIME,pcr
                 bra     ds_c0
 ds_f            inc     first,pcr
@@ -157,13 +176,26 @@ ds_v            lbsr    mk_date
                 bne     ds_no
                 tst     cc3,pcr
                 beq     ds_l
-ds_no           jmp     RstrAppl
+ds_no           tst     thc,pcr         ; (Thistle's settings: new ones kept)
+                beq     ds_nx
+                lbsr    save
+                lbsr    ds_back
+ds_nx           jmp     RstrAppl
 ds_l            lda     #PG_DT
                 bra     ds_p
-ds_1            lda     #PG_DT
-                ldb     acc,pcr
+ds_1            clra                    ; PG_ACC
+                tst     acc,pcr
+                bne     ds_p
+                inca                    ; PG_DT
+                ldb     st,pcr
+                cmpb    #3
+                bne     ds_p
+                inca                    ; PG_SCR: the time is known
+                tst     cc3,pcr
                 beq     ds_p
-                clra                    ; PG_ACC
+                ldb     uiNoAsk         ; the monitor too: nothing to ask
+                bitb    #NA_MON
+                bne     ds_no
 ds_p            sta     pg,pcr
                 lda     #1
                 sta     fresh,pcr
@@ -1020,6 +1052,13 @@ p_next          lda     pg,pcr
                 tst     first,pcr
                 beq     pn_fin
 pn_n            inc     pg,pcr
+                lda     st,pcr          ; (the time is known: past its page,
+                cmpa    #3              ;   the first time)
+                bne     pn_go
+                lda     pg,pcr
+                cmpa    #PG_DT
+                bne     pn_go
+                inc     pg,pcr
 pn_go           clr     foc,pcr
                 lda     #1
                 sta     fresh,pcr
@@ -1099,7 +1138,10 @@ save            lbsr    rd_prefs
                 sta     mod_end+30,pcr
                 lda     uiNoAsk
                 sta     mod_end+46,pcr
-                leax    v,pcr
+                tst     thc,pcr
+                beq     sv_n
+                lbsr    th_put
+sv_n            leax    v,pcr
                 leay    mod_end+P_TIME,pcr
                 ldb     #5
 sv_t            lda     ,x+
@@ -1158,6 +1200,416 @@ rp_z            clr     ,x+
                 stx     <r7
                 jmp     ReadFile
 rp_x            rts
+
+;----------------------------------------------------------------------
+; Thistle's settings (include/thistle.inc). What its Setup says is taken at
+; TIGER's first start; after that TIGER's own Settings win, unless a value
+; has changed in Thistle since TIGER last saw it (TIGER Prefs P_THS on): then
+; that one is taken. Settings nobody saved in Thistle (THB_SAVED 0) are only
+; remembered; the monitor's is where the question starts.
+; What Thistle found by itself (Hz, the slots) TIGER finds too.
+;----------------------------------------------------------------------
+; th_in: TIGER Prefs are at mod_end. Sets the Kernal's copies; thc: something
+; to keep (th_put, by save), thd the drives, thp the printer among it
+th_in           ldx     #th_blk
+                ldd     ,x
+                cmpd    #$5448          ; "TH"
+                beq     ti_0
+                rts
+ti_0            ldb     uiNoAsk         ; the monitor's page starts at this
+                bitb    #NA_MON
+                bne     ti_1
+                lda     THB_MON,x
+                anda    #1
+                sta     mon,pcr
+ti_1            leau    th_src,pcr      ; which are new: th_f, a byte each
+                leay    mod_end+P_THS,pcr
+                clrb
+ti_l            clr     w,pcr
+                lda     b,u
+                lda     a,x
+                pshs    b
+                incb
+                cmpa    b,y
+                puls    b
+                beq     ti_s
+                inc     w,pcr
+                inc     thc,pcr
+ti_s            tst     ,y              ; never seen Thistle: all of them at
+                bne     ti_v            ;   TIGER's first start, else none
+                inc     thc,pcr
+                clr     w,pcr
+                tst     mod_end+P_TIME,pcr
+                bne     ti_v
+                inc     w,pcr
+ti_v            lda     THB_SAVED,x
+                beq     ti_z
+                lda     w,pcr
+ti_z            pshs    y
+                leay    th_f,pcr
+                sta     b,y
+                puls    y
+                incb
+                cmpb    #TH_N
+                blo     ti_l
+
+                lda     th_f,pcr        ; the printer's speed: 600 up
+                beq     ti_pp
+                lda     THB_BAUD,x
+                beq     ti_pp           ; (300: TIGER's have none)
+                cmpa    #5
+                bhi     ti_pp
+                lbsr    t_prn
+                bcs     ti_pp
+                deca
+                sta     DE_PBAUD,u
+ti_pp           lda     th_f+1,pcr      ; the serial port: something else on
+                beq     ti_dr           ;   it, or nothing: no printer
+                lda     THB_PORT,x
+                beq     ti_dr
+                cmpa    #3
+                bhi     ti_dr
+                lbsr    t_prn
+                bcs     ti_dr
+                clr     DE_PMODEL,u     ; (PM_NULL)
+ti_dr           lda     th_f+3,pcr      ; the drives
+                ora     th_f+4,pcr
+                ora     th_f+5,pcr
+                beq     ti_pt
+                lbsr    t_drv
+ti_pt           lda     th_f+6,pcr      ; the pointer
+                beq     ti_sn
+                lda     THB_PTR,x
+                cmpa    #3
+                bhi     ti_sn
+                leau    th_ptr,pcr
+                ldb     a,u
+                cmpa    #3              ; (the CoCo Max: a cartridge, on a
+                bne     ti_p1           ;   Color Computer 3 the Max 3's
+                tst     cc3,pcr         ;   adapter)
+                beq     ti_p2
+                ldb     #6
+ti_p1           lda     inpCfg+13       ; the port, left or right, stays
+                cmpa    #8
+                bhs     ti_p2
+                anda    #1
+                pshs    a
+                orb     ,s+
+ti_p2           stb     inpCfg+13
+                pshs    x
+                jsr     InpApply
+                puls    x
+ti_sn           lda     th_f+7,pcr      ; the sound
+                beq     ti_mo
+                lda     THB_SND,x
+                cmpa    #3
+                bhi     ti_mo
+                tsta
+                bne     ti_s1
+                lda     #4              ; (the computer's own)
+ti_s1           sta     sndCfg
+                cmpa    #3              ; the Games Master's slot
+                bne     ti_mo
+                clr     sndCfg+1
+                leau    THB_SLOTS,x
+                clrb
+ti_s2           lda     b,u
+                incb
+                cmpa    #8
+                beq     ti_s3
+                cmpb    #4
+                blo     ti_s2
+                bra     ti_mo
+ti_s3           stb     sndCfg+1
+ti_mo           tst     cc3,pcr         ; the monitor: also if TIGER was never
+                beq     ti_x            ;   told
+                lda     THB_SAVED,x
+                beq     ti_x
+                lda     uiNoAsk
+                bita    #NA_MON
+                beq     ti_m1
+                lda     th_f+8,pcr
+                beq     ti_x
+ti_m1           lda     THB_MON,x
+                cmpa    #1
+                bhi     ti_x
+                sta     vidCfg+6
+                sta     mon,pcr
+                lda     uiNoAsk
+                ora     #NA_MON
+                sta     uiNoAsk
+                inc     thc,pcr
+                lda     #6
+                jmp     VidApply
+ti_x            rts
+
+; t_prn: U = the printer's descriptor (A, X kept); carry set: none
+t_prn           pshs    a,b
+                lda     devTab
+                beq     tp_n
+                clrb
+                tfr     d,u
+                ldd     DTH_MAGIC,u
+                cmpd    #$5444
+                bne     tp_n
+                leau    DTH_SIZE,u
+                ldb     #DEV_MAX
+tp_l            lda     DE_KIND,u
+                cmpa    #DK_CHAR
+                bne     tp_s
+                lda     DE_DRV,u
+                cmpa    #DCK_SPRN
+                beq     tp_y
+tp_s            leau    DEV_SIZE,u
+                decb
+                bne     tp_l
+tp_n            orcc    #1
+                puls    a,b,pc
+tp_y            stu     thu,pcr
+                inc     thp,pcr
+                andcc   #~1
+                puls    a,b,pc
+
+; t_drv: the floppy drives after the first, whose kind is its disk's: as
+; many as Thistle says, of its kind; those with a driver of their own (a
+; hard drive's) stay, letters too. Only with TIGER on a floppy it started
+; from: else a drive with no driver of its own can be the hard drive's
+t_drv           pshs    x
+                tst     sysDrv
+                lbne    td_x
+                lda     THB_KIND,x      ; (0 not said, 1 the disk ROM's)
+                cmpa    #1
+                lbhi    td_x
+                lda     THB_TRKS,x
+                cmpa    #2
+                lbhi    td_x
+                ldb     THB_NDRV,x
+                cmpb    #3
+                lbhi    td_x
+                inca                    ; (DRV_T35, T40, T80)
+                cmpa    #DRV_T80
+                bne     td_1
+                ora     #DRV_35IN
+td_1            tst     THB_SIDES,x
+                beq     td_2
+                ora     #DRV_DS
+                cmpb    #3              ; (4 drives: none double sided)
+                blo     td_2
+                decb
+td_2            sta     w,pcr           ; their kind
+                incb
+                stb     w+1,pcr         ; how many
+                clrb                    ; (drive A a floppy's driver's?)
+                lbsr    t_dev
+                lbcs    td_x
+                lda     DE_DRV,u
+                lbne    td_x
+                inc     thd,pcr
+                ldx     #driveType
+                ldb     #1
+td_l            cmpb    numDrives
+                bhs     td_a
+                lda     b,x             ; one there: a floppy's kind
+                bita    #DRV_KIND
+                bne     td_n
+                cmpb    w+1,pcr
+                bhs     td_n
+                bra     td_s
+td_a            cmpb    w+1,pcr         ; one more
+                bhs     td_e
+                inc     numDrives
+td_s            lda     w,pcr
+                sta     b,x
+td_n            incb
+                cmpb    #4
+                blo     td_l
+td_e            ldb     numDrives       ; too many: the last ones go
+                decb
+                beq     td_v
+                cmpb    w+1,pcr
+                blo     td_v
+                lda     b,x
+                bita    #DRV_KIND
+                bne     td_v
+                clr     b,x
+                stb     numDrives
+                bra     td_e
+td_v            ldb     #1              ; the device table (Start-up made it
+tv_l            stb     w+1,pcr         ;   before): each drive's place
+                lbsr    t_dev
+                bcs     tv_no
+                cmpb    numDrives
+                blo     tv_t
+                clr     DE_KIND,u       ; gone
+                bra     tv_n
+tv_no           cmpb    numDrives
+                bhs     tv_n
+                lbsr    t_new           ; a new one
+                bcs     tv_n
+tv_t            lda     DE_DRV,u        ; a floppy's: its kind
+                bne     tv_n
+                ldx     #driveType
+                lda     b,x
+                bita    #DRV_KIND
+                bne     tv_n
+                tfr     a,b
+                ldx     #DI_FLOPPY*256+35 ; its icon, its tracks
+                anda    #DRV_TRACKS
+                cmpa    #DRV_T40
+                blo     tv_k
+                ldx     #DI_FLOPPY*256+40
+                cmpa    #DRV_T40
+                beq     tv_k
+                ldx     #DI_FLOPPY*256+80
+                bitb    #DRV_35IN
+                beq     tv_k
+                ldx     #DI_FLOPPY35*256+80
+tv_k            pshs    x
+                puls    a
+                sta     DE_ICON,u
+                puls    a
+                sta     DE_TRK,u
+                lda     #1
+                bitb    #DRV_DS
+                beq     tv_s
+                inca
+tv_s            sta     DE_SIDES,u
+tv_n            ldb     w+1,pcr
+                incb
+                cmpb    #4
+                blo     tv_l
+td_x            puls    x,pc
+
+; t_dev: B = a drive: U = its descriptor (B kept); carry set: none
+t_dev           lda     devTab
+                beq     tw_n
+                pshs    b
+                clrb
+                tfr     d,u
+                puls    b
+                leau    DTH_SIZE,u
+                lda     #DEV_MAX
+tw_l            pshs    a
+                lda     DE_KIND,u
+                cmpa    #DK_DISK
+                bne     tw_s
+                cmpb    DE_UNIT,u
+                beq     tw_y
+tw_s            leau    DEV_SIZE,u
+                puls    a
+                deca
+                bne     tw_l
+tw_n            orcc    #1
+                rts
+tw_y            puls    a
+                andcc   #~1
+                rts
+; t_new: B = a floppy drive not in the table (kept): U = its descriptor, made
+; from drive 0's in the first free place; carry set: no room
+t_new           pshs    b
+                clrb
+                bsr     t_dev
+                bcs     tn_x
+                tfr     u,y             ; (Y: drive 0's)
+                lda     devTab
+                clrb
+                tfr     d,x             ; (X: the table)
+                leau    DTH_SIZE,x
+                ldd     #$3000+DEV_MAX  ; A: "0", and one for each "FD"
+tn_l            tst     DE_KIND,u
+                beq     tn_f
+                pshs    d
+                ldd     DE_SNAME,u
+                cmpd    #$4644          ; "FD"
+                puls    d
+                bne     tn_s
+                inca
+tn_s            leau    DEV_SIZE,u
+                decb
+                bne     tn_l
+                orcc    #1
+tn_x            puls    b,pc
+tn_f            pshs    a
+                negb                    ; the places in use
+                addb    #DEV_MAX+1
+                cmpb    DTH_N,x
+                bls     tn_c
+                stb     DTH_N,x
+tn_c            clrb
+tn_cl           lda     b,y             ; as drive 0's, but for its disk's
+                cmpb    #DE_ID
+                blo     tn_c1
+                cmpb    #DE_TRK
+                bhs     tn_c1
+                clra
+tn_c1           sta     b,u
+                incb
+                cmpb    #DEV_SIZE
+                blo     tn_cl
+                puls    a
+                sta     DE_SNAME+2,u
+                clr     DE_SNAME+3,u
+                lda     DE_FLAGS,u
+                anda    #~(DF_BOOT|DF_SYS)
+                sta     DE_FLAGS,u
+                ldb     ,s
+                stb     DE_UNIT,u
+                addb    #'A
+                stb     DE_LTR,u
+                subb    #'A
+                aslb
+                ldx     #dv_tab
+                ldd     b,x
+                std     DE_DRVA,u
+                andcc   #~1
+                puls    b,pc
+
+; th_put: into TIGER Prefs at mod_end: what was taken, and Thistle's values
+; as they are now, to know the next change by
+th_put          tst     thd,pcr
+                beq     tu_i
+                ldx     #numDrives      ; (driveType after it)
+                ldd     #2*256+5
+                bsr     tu_c
+tu_i            tst     th_f+6,pcr
+                beq     tu_s
+                ldx     #inpCfg
+                ldd     #8*256+16
+                bsr     tu_c
+tu_s            tst     th_f+7,pcr
+                beq     tu_p
+                ldx     #sndCfg
+                ldd     #42*256+4
+                bsr     tu_c
+tu_p            tst     thp,pcr
+                beq     tu_t
+                ldx     thu,pcr
+                leax    DE_PMODEL,x
+                ldd     #48*256+4
+                bsr     tu_c
+tu_t            leau    th_src,pcr
+                leay    mod_end+P_THS,pcr
+                ldx     #th_blk
+                lda     #1
+                sta     ,y+
+                ldb     #TH_N
+tu_l            lda     ,u+
+                lda     a,x
+                sta     ,y+
+                decb
+                bne     tu_l
+                rts
+; X = bytes, A = their place in TIGER Prefs, B = how many
+tu_c            leay    mod_end,pcr
+                leay    a,y
+tu_cl           lda     ,x+
+                sta     ,y+
+                decb
+                bne     tu_cl
+                rts
+th_src          fcb     THB_BAUD,THB_PORT,THB_STEP,THB_TRKS,THB_SIDES
+                fcb     THB_NDRV,THB_PTR,THB_SND,THB_MON
+th_ptr          fcb     0,4,2,8         ; Settings > Joystick's numbers
 
                 include "accounts.inc"
 
@@ -1568,6 +2020,12 @@ v               zmb     5               ; month, day, year, hour, minutes
 w               zmb     3
 d_wt            zmb     4
 u_cd            fdb     0
+thc             fcb     0               ; Thistle's settings: some to keep
+thd             fcb     0               ;   the drives among them
+thp             fcb     0               ;   the printer's
+thu             fdb     0               ;   its descriptor
+th_f            zmb     TH_N            ;   which are taken
+rp_cc           fcb     0               ; TIGER Prefs read?
 t_name          zmb     NLEN+1
 t_date          zmb     10
 t_time          zmb     10

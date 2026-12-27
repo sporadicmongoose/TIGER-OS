@@ -10,7 +10,7 @@
 ;----------------------------------------------------------------------
 THB_AT           equ     $01DA
 THB_SIZE         equ     64
-THB_KEEP         equ     44
+THB_KEEP         equ     45
 THB_VER          equ     4               ; 1 or more
 THB_MACH         equ     6               ; 0 Color Computer 1/2, 1 a 3, 2 other
 THB_CPU          equ     7               ; 0 6809, 1 6309
@@ -18,7 +18,20 @@ THB_RAM          equ     8               ; (2) K
 THB_HZ           equ     10              ; 50 or 60
 THB_MPI          equ     11              ; a Multi-Pak: 0, 1
 THB_SLOTS        equ     12              ; (4) what is in each
+; what the user sets in Thistle's Setup (THB_SAVED says if anyone did)
+THB_BAUD         equ     16              ; the printer's: 0-5 300 to 9600
+THB_PORT         equ     17              ; the serial port: 0 a printer, 1
+                                        ;   DriveWire, 2 a modem, 3 nothing
+THB_STEP         equ     18              ; the drives: 0-3 30, 20, 12, 6 ms
+THB_TRKS         equ     19              ;   0-2 35, 40, 80 tracks
+THB_SIDES        equ     20              ;   sides - 1
+THB_NDRV         equ     21              ;   how many - 1
+THB_PTR          equ     22              ; 0 joystick, 1 mouse, 2 hi-res
+                                        ;   adapter, 3 CoCo Max
+THB_SND          equ     23              ; 0 built in, 1 Speech/Sound, 2
+                                        ;   Orchestra-90, 3 Games Master
 THB_DRIVE        equ     25              ; the drive started from (0-3)
+THB_MON          equ     26              ; 0 RGB, 1 composite
 THB_DATE         equ     32              ; month, day, year (2 digits), hour,
                                         ;   minute, second
 THB_TYPED        equ     38              ; bit 0 the date was typed, 1 the time
@@ -29,3 +42,5 @@ THB_KIND         equ     39              ; (version 2) the device started from:
                                         ;   hard disk, 7 ROM cartridge
 THB_LBA          equ     40              ; (version 2, 4) the volume's first
                                         ;   sector on it
+THB_SAVED        equ     44              ; (version 3) not 0: the user has saved
+                                        ;   the settings at least once

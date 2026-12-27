@@ -57,8 +57,25 @@ them on whatever the disk ROM reaches as a drive (HDB-DOS, SDC-DOS).
 
 Thistle leaves a block about the machine at $01DA (`include/thistle.inc`). The Kernal keeps it at a cold start (`th_blk`,
 0 if TIGER was started some other way). Used so far:
-- the date and time, if both were typed in Thistle: start-up sets the clock and does not open the Clock box;
+- the date and time, if both are right in Thistle: start-up sets the clock and doesn't ask for them;
+- its settings, as TIGER's first ones (2026-12-27; `apps/setup.asm`, th_in; below);
 - Install TIGER's last box names Thistle's menu.
+
+**First settings.** What the user saved in Thistle's Setup is taken at TIGER's first start. After that TIGER's own Settings
+win, unless a value has changed in Thistle since TIGER last saw it: then that one is taken. Settings never saved in Thistle
+(block byte 44 is 0) are only remembered.
+
+| Thistle | TIGER |
+|---|---|
+| printer speed | Settings > Printer, 600 baud and up |
+| serial port: DriveWire, a modem, nothing | no printer |
+| floppy drives: how many, tracks, sides | drives B to D, when TIGER is on the floppy it started from |
+| pointer | Settings > Joystick; the port, left or right, stays. The CoCo Max is its cartridge, on a Color Computer 3 the Max 3 adapter |
+| sound | Settings > Sound; the Games Master's slot from the slots Thistle found |
+| monitor (Color Computer 3) | Settings > Display, and "Which monitor?" isn't asked |
+
+The drives' step rate is remembered, not used. TIGER Prefs 52 is 1 when 53-61 hold Thistle's values as last seen (block
+bytes 16-23 and 26).
 
 ## Tested
 `tools/check_install.py [ide] [part] [--machine coco3]` in XRoar: a blank IDE drive and a partitioned one, every file
