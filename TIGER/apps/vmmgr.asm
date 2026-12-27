@@ -60,6 +60,7 @@ vm_exports      fdb     k_VMAlloc,k_VMFree,k_VMMap,k_VMUnmap,vm_reset
                 fdb     vm_pte,vm_sallocs,vm_sfree,vm_sio ; (2026-12-27) the streams
                                         ;   module's calls back (vmstream.asm)
                 fdb     vm_piece_mx,bk_set ; (2026-12-27) and "VM Load"'s (vmload.asm)
+                fdb     vm_mapat ; (2026-12-27) and the far calls' (farcall.asm)
 
 
 ; A = handle -> X its object entry (first page, count); carry set if none
@@ -260,13 +261,18 @@ vm_frel         lda     #FR_ENT
                 mul
                 ldu     #VM_FR
                 leau    d,u
+                lsrb                    ; (a waiting segment's: it stays)
+                lsrb
+                ldx     #fc_cnt
+                tst     b,x
+                bne     vfr_k
                 lda     FR_PG,u
                 clrb
                 tfr     d,x
                 ldb     FR_SZ,u
                 jsr     mm_rel
                 clr     FR_PG,u
-                lda     #$FF
+vfr_k           lda     #$FF
                 sta     FR_VP,u
                 rts
 
@@ -307,7 +313,7 @@ vmm_get         ldb     pv_mh,pcr       ; its handle's size of page
                 lda     #VM_SPG
 vmm_fs          lbsr    vm_frame        ; a frame for it (U its entry)
                 lbcs    vmm_x
-                ldx     vm_pp
+vmm_ld          ldx     vm_pp
                 lda     ,x
                 bita    #VP_SWAP
                 beq     vmm_z
@@ -371,6 +377,65 @@ vmm_fail        pshs    x               ; the frame stays free
                 lda     #$FF
                 sta     FR_VP,u
                 puls    x
+                orcc    #CC_C
+                puls    u,pc
+
+; U = a frame: carry clear if the page in it is one of vmCode's
+vf_code         ldb     vmCode
+                cmpb    #VM_OBJS
+                bhs     vfc_no
+                ldx     #VM_OBJ
+                lslb
+                abx
+                ldb     FR_VP,u
+                cmpb    #VM_PAGES
+                bhs     vfc_no
+                subb    ,x
+                bcs     vfc_x
+                cmpb    1,x
+                bhs     vfc_no
+                andcc   #~CC_C
+vfc_x           rts
+vfc_no          orcc    #CC_C
+                rts
+
+; vm_mapat (the far calls' only): VMMap into the frame X (0-3), the page in
+; it moved out: code, mapped or not, or data that is not mapped (else
+; INSUFF_SPACE). The page itself is in no frame.
+vm_mapat        pshs    u
+                sta     pv_mh,pcr
+                pshs    x
+                lbsr    vm_pte
+                puls    y
+                bcs     vmm_x
+                stx     vm_pp
+                inc     VM_AGE
+                tfr     y,d
+                bsr     vm_fent
+                lda     FR_SZ,u         ; (it keeps its size)
+                sta     pv_fs,pcr
+                lda     FR_VP,u
+                cmpa    #$FF
+                lbeq    vmm_ld
+                bsr     vf_code
+                bcc     vma_o2
+                cmpa    #FR_BIG         ; data: is it mapped?
+                bne     vma_d
+                ldb     vm_fr
+                lbsr    bg_bfe
+                tst     BF_MM,y
+                bra     vma_m2
+vma_d           tfr     a,b
+                ldx     #VM_PT
+                abx
+                abx
+                lda     ,x
+                bita    #VP_MAP
+vma_m2          bne     vma_no2
+vma_o2          lbsr    vf_out
+                lbcs    vmm_x
+                lbra    vmm_ld
+vma_no2         ldx     #INSUFF_SPACE
                 orcc    #CC_C
                 puls    u,pc
 
@@ -457,6 +522,8 @@ vf_o            lbsr    vm_fent
                 tst     FR_PG,u
                 beq     vf_on
                 ldb     FR_VP,u
+                cmpb    #$FF            ; (kept for a segment, of another size)
+                beq     vf_on
                 cmpb    #FR_BIG         ; (2026-12-26) a big page: mapped
                 bne     vf_rg           ;   by its record's flag
                 lbsr    bg_bfe
@@ -482,9 +549,9 @@ vf_on           ldb     vm_fr
                 blo     vf_o
                 ldb     vm_best
                 cmpb    #$FF
-                lbeq    vf_none
-                lbsr    vm_fent         ; move its page out
-                ldb     FR_VP,u
+                lbeq    vf_lend
+vf_oo           lbsr    vm_fent         ; move its page out
+vf_out          ldb     FR_VP,u
                 stb     vm_ovp
                 cmpb    #FR_BIG         ; (2026-12-26) a big page: out to
                 bne     vf_nbg          ;   its extent
@@ -537,7 +604,7 @@ vf_wr           sty     vm_slot
                 pshs    u
                 lbsr    vm_pio
                 puls    u
-                bcs     vf_err
+                lbcs    vf_err
                 ldx     vm_op           ; its copy is in the slot
                 ldd     vm_slot
                 anda    #VP_HI
@@ -562,6 +629,39 @@ vf_fok          andcc   #~CC_C
                 rts
 vf_full         ldx     #INSUFF_SPACE
                 bra     vf_err
+; every frame is mapped: one of the size wanted that is kept for a waiting
+; code segment is lent, the one used longest ago (apps/farcall.asm brings
+; the segment back to it); never the running segment's
+vf_lend         clrb
+vfl_f           lbsr    vm_fent
+                ldx     #fc_cnt
+                tst     b,x
+                beq     vfl_no
+                lda     FR_SZ,u
+                cmpa    pv_fs,pcr
+                bne     vfl_no
+                lda     FR_PG,u
+                cmpa    fc_base
+                bne     vfl_c
+                lda     fc_cur
+                inca
+                bne     vfl_no
+vfl_c           lbsr    vf_code         ; (lent already, to data: no)
+                bcs     vfl_no
+                lda     VM_AGE
+                suba    FR_AGE,u
+                cmpa    vm_bage
+                blo     vfl_no
+                sta     vm_bage
+                lda     vm_fr
+                sta     vm_best
+vfl_no          ldb     vm_fr
+                incb
+                cmpb    #VM_FRAMES
+                blo     vfl_f
+                ldb     vm_best
+                cmpb    #$FF
+                lbne    vf_oo
 vf_none         ldx     #INSUFF_SPACE
 vf_err          orcc    #CC_C
                 rts
@@ -1223,7 +1323,10 @@ vbk_no          ldx     #INSUFF_SPACE
                 orcc    #CC_C
 vbk_x           puls    u,pc
 
-vm_reset        leax    bk_tab,pcr      ; nothing backed
+vm_reset        ldd     #0              ; no frame kept for code
+                std     fc_cnt
+                std     fc_cnt+2
+                leax    bk_tab,pcr      ; nothing backed
                 ldb     #BK_N
                 lda     #$FF
 vmr_bk          sta     BK_H,x

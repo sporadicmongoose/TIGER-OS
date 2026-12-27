@@ -36,12 +36,12 @@ WL_B            equ     $C1             ;   routine: in block A, or B (fontx.asm
                                         ;   (0.688) $A0 + n: block C
 WL_H            equ     $E0             ; MD_H of one in the window: WL_H + block
 
-vm_desc         fcb     $FF,$A0+26      ; (0.688: a window library in a block
+vm_desc         fcb     $FF,$A0+27      ; (0.688: a window library in a block
                                         ;   of its own, C: on a MOOH or CoCo 3
                                         ;   no pool pages, so it is there beside
                                         ;   any program; the applications' note)
                 fdb     s_vmmod
-                zmb     2*26
+                zmb     2*27
 ; (2026-12-26) the sliding text, SWOpen to SWLoad, is a module of its own
 ; (apps/vmsw.asm): the VM Manager with it was over 8K, too big for its block
 vt_desc         fcb     $FF,6
@@ -52,6 +52,10 @@ vt_desc         fcb     $FF,6
 vx_desc         fcb     $FF,6
                 fdb     s_vxmod
                 zmb     2*6
+; (2026-12-27) the far calls (apps/farcall.asm)
+fc_desc         fcb     $FF,1
+                fdb     s_fcmod
+                zmb     2
 ; (0.706: vid_desc, fs_desc, mp_desc in the low part, kernal.asm: room)
 ; (0.704: their names in the low part, kernal.asm: room for UpperMap)
 
@@ -59,6 +63,7 @@ vm_init         lda     #$FF            ; no module loaded (a warm start too)
                 sta     vm_desc+MD_H
                 sta     vt_desc+MD_H
                 sta     vx_desc+MD_H
+                sta     fc_desc+MD_H
                 sta     vid_desc+MD_H
                 sta     fs_desc+MD_H
                 sta     mp_desc+MD_H
@@ -69,6 +74,9 @@ vm_init         lda     #$FF            ; no module loaded (a warm start too)
                 sta     VM_SS+6
                 sta     fc_cur          ; far calls: none
                 sta     vmCode
+                ldd     #0              ; no segment waits in a frame
+                std     VM_SHARE+4
+                std     VM_SHARE+6
                 ldx     #VM_WC          ; the windows: empty
                 sta     ,x+
                 sta     ,x+
@@ -411,6 +419,10 @@ mua_m           ldx     #vt_desc
                 bsr     md_free
                 ldx     #vx_desc
                 bsr     md_free
+                ldx     #fc_swi3        ; the far calls' vector back
+                stx     SV_SWI3+1
+                ldx     #fc_desc
+                bsr     md_free
                 ldx     #vm_desc
 ; X = a descriptor: its pages freed if loaded
 md_free         lda     MD_H,x
@@ -449,114 +461,24 @@ erb_x           ldx     #er_desc
 
 
 ;----------------------------------------------------------------------
-; Far calls (docs/virtual-memory.md section 10): code kept in a VM handle's
-; pages (vmCode), each 8K page a segment of position-independent code.
-;
-;       swi3
-;       fcb     segment         ; a page of vmCode
-;       fdb     offset          ; the routine, from the segment's start
-;
-; The segment is mapped (loaded first if it is out), the routine runs with
-; the registers as the caller left them, and its RTS comes back through
-; fc_ret, which maps the caller's own segment again if the caller was one
-; (it may have been moved out meanwhile, even to another frame: the return
-; is kept as segment + offset). The caller's segment is let go while the
-; callee runs, so one frame is enough. Calls nest; the bookkeeping is on
-; the stack (3 bytes a call, under the return to fc_ret). A segment that
-; cannot be mapped: the call is skipped, carry set, X the error. One that
-; cannot be mapped back on the return (its disk gone and refused): panic.
+; Far calls (docs/virtual-memory.md section 12): "Far Calls"
+; (apps/farcall.asm; 2026-12-27, out of the Kernal). The first one comes
+; here: the module is loaded and takes the vector. It cannot be loaded: the
+; call is skipped, carry set, X the error.
 ;----------------------------------------------------------------------
-fc_swi3         ldx     10,s            ; the SWI3's frame: CC A B DP X Y U PC
-                lda     ,x+             ; the segment, the routine's offset
-                sta     fc_seg
-                ldd     ,x++
-                std     fc_off
-                stx     fc_r            ; the return: past the inline bytes
-                lda     fc_cur          ; the caller: a segment? Then let go
-                sta     fc_cs           ;   (kept as segment + offset)
-                cmpa    #$FF
-                beq     fcs_m
-                ldd     fc_r
-                subd    fc_base
-                std     fc_r
-                lda     vmCode
-                ldb     fc_cs
-                ldx     #0
-                lbsr    fc_unmap
-fcs_m           lda     vmCode          ; the callee's segment
-                ldb     fc_seg
-                lbsr    fc_map
-                bcs     fcs_e
-                sty     fc_base
-                lda     fc_seg
-                sta     fc_cur
-                leas    -5,s            ; the frame 5 bytes down; under it
-                ldb     #12             ;   fc_ret, the caller's segment and
-                leax    ,s              ;   return
-fcs_c           lda     5,x
-                sta     ,x+
-                decb
-                bne     fcs_c
-                leax    fc_ret,pcr
-                stx     12,s
-                lda     fc_cs
-                sta     14,s
-                ldd     fc_r
-                std     15,s
-                ldd     fc_base         ; the routine
-                addd    fc_off
-                std     10,s
-                rti
-fcs_e           stx     4,s             ; not mapped: skipped, carry set, X
-                lda     ,s              ;   the error
+fc_swi3         bsr     fcs_go
+                stx     4,s             ; the SWI3's frame: CC A B DP X Y U PC
+                lda     ,s
                 ora     #CC_C
                 sta     ,s
-                lda     fc_cs           ; the caller's segment back
-                sta     fc_cur
-                cmpa    #$FF
-                beq     fce_a
-                bsr     fc_back
+                ldd     10,s
+                addd    #3
                 std     10,s
                 rti
-fce_a           ldd     fc_r
-                std     10,s
-                rti
-
-; the callee's RTS: its segment let go, the caller's mapped again, back
-fc_ret          pshs    u,y,x,dp,b,a,cc ; (the caller's segment 10, return 11)
-                lda     fc_cur
-                cmpa    #$FF
-                beq     fcr_1
-                tfr     a,b
-                lda     vmCode
-                ldx     #0
-                lbsr    fc_unmap
-fcr_1           lda     10,s
-                sta     fc_cur
-                cmpa    #$FF
-                beq     fcr_x
-                ldd     11,s
-                std     fc_r
-                bsr     fc_back
-                std     11,s
-fcr_x           puls    cc,a,b,dp,x,y,u
-                leas    1,s
-                rts
-; fc_cur's segment mapped again -> D = fc_base + fc_r (the return)
-fc_back         lda     vmCode
-                ldb     fc_cur
-                lbsr    fc_map
-                bcs     fc_panic
-                sty     fc_base
-                tfr     y,d
-                addd    fc_r
-                rts
-fc_panic        jsr     k_Panic         ; (a segment that cannot come back)
-
-fc_seg          fcb     0
-fc_off          fdb     0
-fc_cs           fcb     0
-fc_r            fdb     0
+fcs_go          pshs    d,x,y,u
+                ldx     #fc_desc
+                clrb
+                lbra    md_go
 
 ; CLEAR+BREAK in a full-screen mode (2026-11-02): the interrupt
 ; returns here instead of to the program: the GUI back, then the deskTop

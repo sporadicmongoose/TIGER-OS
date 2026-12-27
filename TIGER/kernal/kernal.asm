@@ -647,6 +647,7 @@ kernal_hi       equ     *               ; = $C000
 ; (2026-12-20: moved up from the low part, room there for the DvDirty hook)
 s_vmmod         fcn     "VM Manager"
 s_vxmod         fcn     "VM Streams"
+s_fcmod         fcn     "Far Calls"
 s_vtmod         fcn     "VM Text"    ; (0.704, from modstub.asm: room in
 s_vidmod        fcn     "Video"         ;   the high part for UpperMap)
 s_fsmod         fcn     "File Selector"

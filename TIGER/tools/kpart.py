@@ -73,7 +73,7 @@ def reach(pieces, where, roots, stops=()):
 
 # What a page-in or an interrupt runs: none of it may be in part 2.
 MUST = """k_irq kb_mscan rbf_read_lsn rbf_write_lsn rrl_1 rwl_1 dk_rw dk_stx geos_to_phys k_SetDevice rbf_mount
-          k_VMMap k_VMUnmap fc_swi3 fc_ret fc_map fc_unmap mm_alloc mm_rel mm_free_pages mooh_xfer
+          k_VMMap k_VMUnmap fc_swi3 mm_alloc mm_rel mm_free_pages mooh_xfer
           k_EnterTurbo dv_flags xc_wdk""".split()
 # Ways out of it that are not taken during it: a program left for the
 # deskTop after the interrupt's end, a module loaded that is resident (the

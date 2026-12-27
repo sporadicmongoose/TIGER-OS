@@ -66,3 +66,7 @@ SS_ENT          equ     5
 ; for the manager and the streams module both
 pv_pc           equ     VM_SHARE+2
 pv_np           equ     VM_SHARE+3
+; (2026-12-27) how many waiting code segments each frame belongs to (its
+; "homes": apps/farcall.asm); such a frame is never given back to the pool,
+; and only lent to data
+fc_cnt          equ     VM_SHARE+4      ; (VM_FRAMES bytes)

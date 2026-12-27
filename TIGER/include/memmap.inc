@@ -246,7 +246,9 @@ da_sv_vreg      equ     $8EC0           ;   registers while they run
 VM_SHARE        equ     $8ED0           ; $8ED0-$8EDF  (2026-12-27) the VM Manager's core and its
                                         ;   on-demand parts: +0..+1 the core's data base (not yet
                                         ;   used), +2 pv_pc and +3 pv_np (the pieces' first and
-                                        ;   how many: the core and "VM Streams" both), 12 spare.
+                                        ;   how many: the core and "VM Streams" both), +4..+7
+                                        ;   fc_cnt (far calls: the frames kept for waiting
+                                        ;   segments), 8 spare.
                                         ;   ($8ECC-$8ECF and $8EE0-$8EFF still free)
 DT_TITLE        equ     $8F00           ; $8F00-$8F9F    module so the accessories fit beside
 DT_PATH         equ     $8FA0           ; $8FA0-$9027    it: header icons (32), title, folders

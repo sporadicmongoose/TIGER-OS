@@ -243,13 +243,21 @@ cartridge's while the MMU is on; the VDG shows only the CoCo's RAM.
   On a CoCo 2 without a MOOH a window is a RAM frame in the free pool, and the pool beside a program has room for
   about one 8K frame: one window at a time in practice (two need 16K free).
 - **Far calls:** `swi3 / fcb segment / fdb offset`. Segments are the pages of the handle in **vmCode** ($91FA), each
-  8K of position-independent code. The SWI3 handler (kernal/modstub.asm fc_swi3, resident) lets the caller's own
-  segment go (kept as segment + offset), maps the callee's, moves the SWI3 frame down 5 bytes and puts under it
-  fc_ret, the caller's segment and its return; RTI runs the routine with the caller's registers. Its RTS reaches
-  fc_ret, which lets the callee's segment go and maps the caller's again (possibly into another frame: the return is
-  recomputed). Calls nest (3 bytes of stack each besides the return). A callee that cannot be mapped: the call is
-  skipped, carry set, X the error; a caller that cannot be mapped back: panic. fc_cur ($91FB) / fc_base ($91FC) are
-  the segment running and where. Code pages are let go as unchanged (no self-modifying segments).
+  8K (or 2K, from a handle of 2K pages; 8K on a MOOH or Color Computer 3) of position-independent code. Since
+  2026-12-27 the code is the module "Far Calls" (apps/farcall.asm): the first far call loads it (kernal/modstub.asm
+  fc_swi3) and it takes the SWI3 vector, until EnterDeskTop lets it go. The routine runs with the caller's registers;
+  its RTS comes back through fc_ret. Calls nest (6 bytes of stack each). fc_cur ($91FB) / fc_base ($91FC) are the
+  segment running and where.
+  - **A segment that waits for a call comes back at the address it left.** So its own BSRs may be open, and the
+    Kernal may hold an address in it, while other segments run: a menu's or a dialog box's routine may make far calls.
+    Its frame is its *home* until its first call has returned (fc_cnt, vmcommon.inc). When there is no memory for
+    another frame, a segment goes in the home used longest ago; one frame is enough.
+  - **Data may borrow a waiting segment's frame** when no other is free. So a segment lets go of the pages it mapped
+    (VMUnmap) before it returns; if data is still mapped in that frame, the caller cannot come back: panic.
+  - A callee that cannot be mapped: the call is skipped, carry set, X the error. Code pages are let go as unchanged
+    (no self-modifying segments).
+  - A call between two segments in memory reads the VM tables itself: about 1.4 ms with its return on a stock machine
+    (tools/check_far.py times it).
 - **Two bugs found by the tests and fixed:** (1) a page read back from a swap slot kept its "has a copy" flag while
   its table entry's second byte, shared between slot and frame, now held the frame; dropped unchanged later, it was
   read back from slot 0. Now a page read from its slot frees the slot and is written out again when it leaves its

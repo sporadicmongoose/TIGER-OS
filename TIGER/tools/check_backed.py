@@ -14,8 +14,8 @@ import tempfile
 
 DSK = "build/coco2/bktest.dsk"
 S0, HEAD = 2300, 2
-# past TIGER's two start-up boxes, apps > All programs..., Backed Test
-BOOT = ("at 105 point 168 139;at 106 click;at 130 point 168 139;at 131 click;"
+# past TIGER's start-up box, apps > All programs..., Backed Test
+BOOT = ("at 90 key enter;at 130 key enter;"
         "at 200 point 30 5;at 201 click;at 225 point 48 94;at 226 click;"
         "at 290 point 93 48;at 291 dclick;at 700 shot SHOT;end 701")
 RUNS = [(S0, 40), (S0 + 100, 50), (S0 + 200, 102)]
