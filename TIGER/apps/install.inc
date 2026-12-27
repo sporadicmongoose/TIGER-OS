@@ -149,7 +149,10 @@ in_dn2          leax    s_dn1,pcr
                 leay    in_t1,pcr
                 lbsr    in_msg
                 leax    dlg_done,pcr
-                lbsr    in_ask
+                tst     th_blk          ; (2026-12-27) Thistle started this:
+                beq     in_dn3          ;   what to choose there
+                leax    dlg_dnth,pcr
+in_dn3          lbsr    in_ask
 in_quit         tst     in_gm,pcr
                 beq     in_q1
                 ldx     in_mp,pcr
@@ -933,6 +936,15 @@ dlg_done        fcb     DEF_DB_POS|1
                 fdb     s_dn3
                 fcb     OK,17,72
                 fcb     0
+dlg_dnth        fcb     DEF_DB_POS|1
+                fcb     DBVARSTR,16,24
+                fcb     a2
+                fcb     DBTXTSTR,16,38
+                fdb     s_dt2
+                fcb     DBTXTSTR,16,50
+                fdb     s_dt3
+                fcb     OK,17,72
+                fcb     0
 dlg_nob         fcb     DEF_DB_POS|1
                 fcb     DBTXTSTR,16,24
                 fdb     s_nb1
@@ -968,6 +980,8 @@ s_mo3           fcn     "Cancel: no more"
 s_dn1           fcn     "TIGER is on ~ now."
 s_dn2           fcn     "Take out the disk, then"
 s_dn3           fcn     "restart from the hard drive."
+s_dt2           fcn     "Restart, and in Thistle's menu"
+s_dt3           fcn     "choose Hard drive."
 s_nb1           fcn     "It cannot start by itself:"
 s_nb2           fcn     "keep using a launch disk."
 s_no1           fcn     "No hard drive answers, or it"

@@ -1,0 +1,29 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
+;----------------------------------------------------------------------
+; thistle.inc (2026-12-27) - the Thistle Information Block: what the boot
+; manager that started TIGER found and was told about the machine. 64 bytes
+; at THB_AT when a system gets control, "THST" first, all of them summing to
+; 0; Thistle's docs/info-block.md is the reference. The Kernal keeps its
+; first THB_KEEP bytes at a cold start (th_blk; its first byte 0: started
+; some other way). A value not known here means "unknown".
+;----------------------------------------------------------------------
+THB_AT           equ     $01DA
+THB_SIZE         equ     64
+THB_KEEP         equ     44
+THB_VER          equ     4               ; 1 or more
+THB_MACH         equ     6               ; 0 Color Computer 1/2, 1 a 3, 2 other
+THB_CPU          equ     7               ; 0 6809, 1 6309
+THB_RAM          equ     8               ; (2) K
+THB_HZ           equ     10              ; 50 or 60
+THB_MPI          equ     11              ; a Multi-Pak: 0, 1
+THB_SLOTS        equ     12              ; (4) what is in each
+THB_DRIVE        equ     25              ; the drive started from (0-3)
+THB_DATE         equ     32              ; month, day, year (2 digits), hour,
+                                        ;   minute, second
+THB_TYPED        equ     38              ; bit 0 the date was typed, 1 the time
+THB_KIND         equ     39              ; (version 2) the device started from:
+                                        ;   0 not said, else driveType's kind
+                                        ;   (DRK_ bits 4-6 / 16): 3 IDE ...
+THB_LBA          equ     40              ; (version 2, 4) the volume's first
+                                        ;   sector on it

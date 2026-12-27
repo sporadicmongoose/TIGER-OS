@@ -456,7 +456,7 @@ $(BUILD)/pswsu.inc: $(BUILD)/kernal720.bin tools/mkswsu.py
 $(BUILD)/swapwin.mod: $(BUILD)/pswsu.inc
 $(BUILD)/format.mod: $(BUILD)/aksyms.inc
 $(BUILD)/parted.mod: $(BUILD)/aksyms.inc
-SUSYMS := dv_tab sw_tab SW_ENT SW_DRV SW_SLOTS m_moved mm_newtop mm_start xc_start k_InpApply art_phase as_go as_rt as_name s_desktop_nm rbf_read_lsn k_GetCurDir k_SetCurDir k_FindFile k_SetPattern k_Rectangle k_StartMouseMode k_LdDeskAcc k_howstart RBF_FD_SEG
+SUSYMS := th_blk dv_tab sw_tab SW_ENT SW_DRV SW_SLOTS m_moved mm_newtop mm_start xc_start k_InpApply art_phase as_go as_rt as_name s_desktop_nm rbf_read_lsn k_GetCurDir k_SetCurDir k_FindFile k_SetPattern k_Rectangle k_StartMouseMode k_LdDeskAcc k_howstart RBF_FD_SEG
 $(BUILD)/susyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(SUSYMS) > $@
 $(BUILD)/startup.mod: drivers/joyin.inc apps/sudev.asm include/devtab.inc $(BUILD)/susyms.inc $(BUILD)/theme.bin
@@ -678,7 +678,7 @@ $(BUILD)/ksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(KSYMS) > $@
 # and the programs' few (0.554: Fonts borrows pool pages; it has the GEOS
 # variables, so only these)
-AKSYMS := td_evict gs_desc sp_drv td_busy bv_fs k_lastkey g_dirty gs_table g_setbuf g_hsetup m_hide k_artph xc_inval vid_desc md_go dv_part am_set fs_click rs_fs appBase tkg_d f_cur_fd fx_n fx_b0 fx_load fx_put fn_buf fn_pg f_vlir_open tk_unload ftg_ix mm_alloc mm_rel mm_free_pages md_free ui_desc ft_desc mm_pg_test mm_pg_use wl_reserve fn_desc sw_tab SW_ENT SW_DRV SW_SLOTS dt_h app_h da_h da_evdt dt_evict md_load mdl_d tk_desc dv_tab
+AKSYMS := th_blk td_evict gs_desc sp_drv td_busy bv_fs k_lastkey g_dirty gs_table g_setbuf g_hsetup m_hide k_artph xc_inval vid_desc md_go dv_part am_set fs_click rs_fs appBase tkg_d f_cur_fd fx_n fx_b0 fx_load fx_put fn_buf fn_pg f_vlir_open tk_unload ftg_ix mm_alloc mm_rel mm_free_pages md_free ui_desc ft_desc mm_pg_test mm_pg_use wl_reserve fn_desc sw_tab SW_ENT SW_DRV SW_SLOTS dt_h app_h da_h da_evdt dt_evict md_load mdl_d tk_desc dv_tab
 $(BUILD)/aksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(AKSYMS) > $@
 $(BUILD)/tigerbasic.mod $(BUILD)/zmachine.mod $(BUILD)/fonts.mod $(BUILD)/tdraw.mod $(BUILD)/diskcopy.mod $(BUILD)/filecopy.mod $(BUILD)/iolib.mod $(BUILD)/printer.mod $(BUILD)/fontlib.mod $(BUILD)/tigerwrite.mod $(BUILD)/tigerpaint.mod $(BUILD)/desktop.mod $(BUILD)/filemgr.mod: $(BUILD)/aksyms.inc

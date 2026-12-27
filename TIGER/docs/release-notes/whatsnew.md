@@ -29,6 +29,19 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.22 [Kernal 0.2.39] (27 December)
+
+#### Added
+- **TIGER works with Thistle, the boot manager.** Thistle starts a drive that Install TIGER prepared, from its own menu, with no TIGER floppy. The date and time set in Thistle carry over, so the Clock box is skipped.
+- **24-bit memory on a stock 64K with a HyFS hard drive,** up to blocks of several megabytes, with no swap file.
+- **New Settings and System Info windows.**
+
+#### Changed
+- **Install TIGER** says what to choose in Thistle's menu when Thistle started it.
+
+#### Fixed
+- **The TIGER menu on a 64K machine** had a blank item, and System Info, the Task Manager and the other accessories were missing.
+
 ### 0.8.21 [Kernal 0.2.38] (27 December)
 
 #### Added

@@ -127,7 +127,13 @@ def main():
     lines, now = [], 0.0
     for t, s in sorted(steps, key=lambda v: v[0]):
         if t > now:
-            lines.append("wait %d" % round((t - now) * 1000))
+            ms = round((t - now) * 1000)
+            while ms > 60000:           # (2026-12-27) a wait of some minutes
+                lines += ["wait 60000", "up"]   # never ends in XRoar: in minutes,
+                                                # a step between them (the
+                                                # button, up already)
+                ms -= 60000
+            lines.append("wait %d" % ms)
             now = t
         lines.append(s)
     isc = os.path.join(tmp, "input.txt")

@@ -24,6 +24,7 @@
                 include "theme.inc"
                 include "drvif.inc"
                 include "devtab.inc"
+                include "thistle.inc"
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -290,7 +291,7 @@ rgy_x           rts
 ; Files come from the system drive (a hard drive's, with one).
 ;----------------------------------------------------------------------
 ks_clock        tst     <k_howstart
-                bne     kc_x
+                lbne    kc_x
                 lda     #$C0            ; the desk on both screens (the panel
                 sta     <dispBufferOn   ;   puts back the back screen's)
                 ldb     vidCfg+2        ; the desk's pattern (Display; the
@@ -329,7 +330,27 @@ kc_c            clr     dataFileName    ; (0.950: no document named at start-
                                         ;   up: a program started by Autostart
                                         ;   took what was in memory for one)
                 bsr     ku_users        ; (2026-12-22) the accounts: sign in
-                lda     #1              ; (the panel: offered at start-up)
+                ldx     #th_blk         ; (2026-12-27) Thistle was told the
+                lda     ,x              ;   date and the time: no panel
+                beq     kc_ask
+                lda     THB_TYPED,x
+                anda    #3
+                cmpa    #3
+                bne     kc_ask
+                ldd     THB_DATE,x       ; month, day
+                deca
+                cmpa    #12
+                bhs     kc_ask
+                inca
+                std     month
+                lda     THB_DATE+2,x
+                sta     year
+                ldd     THB_DATE+3,x
+                std     hour
+                lda     THB_DATE+5,x
+                sta     seconds
+                rts
+kc_ask          lda     #1              ; (the panel: offered at start-up)
                 leax    kc_name,pcr
 ; kc_run: X = a panel's name (a SYSTEM file), A = utilCmd: run as a desk
 ; accessory, as the deskTop runs it (not there: nothing to do)

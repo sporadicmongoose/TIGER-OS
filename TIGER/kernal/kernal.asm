@@ -58,6 +58,7 @@ JT_CONOUT       rts                     ; $9809 was the Phase 1 test console
 GEOS_JT_END     equ     *
                 fill    $12,TIGER_JT-*  ; pad to TIGER's own jump table
                 include "tigerjt.inc"
+                include "thistle.inc"
 
 ; Calls not written yet: return with carry set and an error code in X
 ; (GEOS reports disk errors in X; $0D = UNKNOWN_ERROR is not standard,
@@ -77,6 +78,7 @@ kc_clr          clr     ,x+
                 blo     kc_clr
                 lda     #$A5
                 sta     <k_coldflag
+                lbsr    th_get          ; (2026-12-27) started by Thistle?
                 bra     k_start
 
 k_land          orcc    #CC_I|CC_F      ; from the $A027 landing pad
@@ -597,6 +599,30 @@ dbf_no          lda     #CANCEL         ; refused
                 leas    2,s
                 lbra    k_RstrFrmDialogue
 
+; th_get (2026-12-27; include/thistle.inc), at a cold start, before the tables
+; are cleared over it: the block of the boot manager Thistle, if it started
+; TIGER, kept in th_blk (its first byte 0: none)
+th_get          clr     th_blk
+                ldx     #THB_AT
+                ldd     ,x
+                cmpd    #$5448          ; "TH"
+                bne     thg_x
+                clra
+                ldb     #THB_SIZE
+thg_s           adda    ,x+             ; (all of it sums to 0)
+                decb
+                bne     thg_s
+                tsta
+                bne     thg_x
+                ldx     #THB_AT
+                ldy     #th_blk
+                ldb     #THB_KEEP
+thg_c           lda     ,x+
+                sta     ,y+
+                decb
+                bne     thg_c
+thg_x           rts
+th_blk          zmb     THB_KEEP
 kernal_lo_end   equ     *               ; must stay below BUS_HOLE (kcheck.py)
 
 ;----------------------------------------------------------------------

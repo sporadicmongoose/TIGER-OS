@@ -51,8 +51,18 @@ track: the installer always writes both.
 **With no floppy driver in memory, floppies cannot be used after such a start** (the same as an image started on a CoCo
 SDC). To do: the floppy driver as a file, loaded beside the hard drive's.
 
+## With Thistle (0.8.22)
+Thistle's boot entry "Hard drive" does the two steps above on an IDE drive, partitioned or not. Its "Boot disk" entry does
+them on whatever the disk ROM reaches as a drive (HDB-DOS, SDC-DOS).
+
+Thistle leaves a block about the machine at $01DA (`include/thistle.inc`). The Kernal keeps it at a cold start (`th_blk`,
+0 if TIGER was started some other way). Used so far:
+- the date and time, if both were typed in Thistle: start-up sets the clock and does not open the Clock box;
+- Install TIGER's last box names Thistle's menu.
+
 ## Tested
 `tools/check_install.py [ide] [part] [--machine coco3]` in XRoar: a blank IDE drive and a partitioned one, every file
-compared, the allocation map checked, and the drive then started by its own boot track. By hand: the MOOH's SD card and
+compared, the allocation map checked, and the drive then started by its own boot track. By hand: Thistle's own disk starting an installed
+IDE drive (whole on a Color Computer 2, a partition on a Color Computer 3), the MOOH's SD card and
 the Becker port (DriveWire). **Not tried:** a CoCo SDC, the virtual hard disk, DriveWire on the serial port, and any real
 hardware.
