@@ -78,6 +78,14 @@ def lsym(name):
 VLST = open(os.path.join(BUILD, "video.lst")).read()
 
 
+def lsym_k(name):                              # (2026-12-27) GIME Desk's own
+    for l in open(os.path.join(BUILD, "desk3.lst")):
+        f = l.split()
+        if len(f) > 3 and re.match(r"[0-9A-F]{4}$", f[0]) and re.search(r"\):\d+\s+" + name + r"\s", l):
+            return MOD3_BASE + int(f[0], 16)
+    raise KeyError(name)
+
+
 def lsym_v(name):
     """a Video symbol"""
     m = re.search(r"^([0-9A-F]{4}) \S*\s+\(.*?\):\d+\s+%s\s" % name, VLST, re.M)
@@ -201,7 +209,7 @@ class Bus:
                 continue
             if c.pc in (MM_NEWTOP, MM_LOCK, MM_DISPOSE):
                 if c.pc == MM_NEWTOP:
-                    if self.nopool or c.b not in (7, 5):
+                    if self.nopool or c.b != (5 if self.m[lsym_k("v_dkk")] >= 4 else 4):
                         c.cc |= 1
                     else:
                         c.a, c.cc = DK_HANDLE, c.cc & 0xFE

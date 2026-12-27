@@ -128,7 +128,7 @@ vb_x            puls    b,pc
 ; This part is resident: dk_beg to dk_end is copied into DK_PGW pool pages
 ; (include/gimedesk.inc: its layout), with its table (32 bytes at most)
 ; after it, and stays there while the desk is on: GIME Desk itself is let
-; go. (2026-12-27: kinds 1 and 4 had a 512-byte table and 7 pages; the
+; go. DK_PGW is 4 for the desks in use. (2026-12-27: kinds 1 and 4 had a 512-byte table and 7 pages; the
 ; deskTop, 48 pages, then had no room and asked for the system disk.)
 ;
 ; g_desk: A = 1: the desk on (on already: its colours again, for the
@@ -169,7 +169,12 @@ gdk_nn          stb     v_need,pcr
                 lbsr    v_take
                 lbcs    gdk_nr
                 sta     v_dkb,pcr
-                ldb     #DK_PGW         ; the pages: at the pool's top (below
+                lda     v_dkk,pcr       ; (2026-12-27: 4 pages; 5 for kinds 4
+                ldb     #DK_PGW         ;   and 5, a row's buffer more)
+                cmpa    #4
+                blo     gdk_np
+                incb
+gdk_np                                  ; the pages: at the pool's top (below
                                         ;   the drivers), so the pool stays in
                 jsr     mm_newtop
                 lbcs    gdk_nb          ;   one piece for the programs
@@ -578,48 +583,9 @@ dkr_c           lda     ,x+
                 leax    dk_buf,pcr
 dkr_h           lbsr    dk_same         ; (2026-12-22) the same as when last
                 lbcc    dkr_s           ;   turned: nothing to do
-                ldb     dk_beg+DK_KIND,pcr
-                cmpb    #1
-                bne     dk_rw2
-                lda     ,s
-                ldb     dk_beg+DK_B0,pcr
-                tsta
-                bpl     dkr_0           ; (rows 128-191: the second block)
-                incb
-dkr_0           stb     >win3
-                stb     >WIN_TR
-                anda    #$7F
-                ldb     #64
-                mul
-                addd    #WIN_ADDR
-                tfr     d,y
-                leau    dk_tab,pcr
-                lda     #16
-                sta     dk_k,pcr
-dkr_l           ldb     ,x              ; (2026-12-27: a nibble at a time)
-                lsrb
-                lsrb
-                lsrb
-                lsrb
-                lda     b,u
-                ldb     ,x+
-                andb    #15
-                ldb     b,u
-                std     ,y++
-                ldb     ,x
-                lsrb
-                lsrb
-                lsrb
-                lsrb
-                lda     b,u
-                ldb     ,x+
-                andb    #15
-                ldb     b,u
-                std     ,y++
-                dec     dk_k,pcr
-                bne     dkr_l
-                puls    a,u,pc
+                bra     dk_rw2
 dkr_s           puls    a,u,pc
+; (2026-12-27: kind 1 too: row x 64, kind 4's loop with 32 bytes a row)
 ; kinds 2 and 3: the row at (row + 16) x 160 + 16 (the 1-bit screen in the
 ; middle of 160-byte rows, 225 lines); 4 bytes a source byte, never across
 ; a block's end (the offset is a multiple of 16), the next block mapped
@@ -628,13 +594,17 @@ dk_rw2          lda     ,s
                 ldb     dk_beg+DK_KIND,pcr
                 cmpb    #4
                 bhs     dkw_f
-                adda    #16
+                cmpb    #1
+                bne     dkw_2
+                ldb     #64
+                bra     dkw_m
+dkw_2           adda    #16
                 ldb     #160
                 mul
                 addd    #16
                 bra     dkw_o
 dkw_f           ldb     #160            ; (kinds 4, 5: row x 160, no border)
-                mul
+dkw_m           mul
 dkw_o           pshs    d
                 lsra
                 lsra
@@ -650,11 +620,13 @@ dkw_o           pshs    d
                 addd    #WIN_ADDR
                 tfr     d,y
                 leau    dk_tab,pcr
+                lda     dk_beg+DK_SB,pcr ; (32; 80 and 40 for kinds 4 and 5)
+                sta     dk_k,pcr
                 lda     dk_beg+DK_KIND,pcr
                 cmpa    #4
-                beq     dkw_4
-                lda     dk_beg+DK_SB,pcr ; (32, or 40 for kind 5)
-                sta     dk_k,pcr
+                beq     dk4_l
+                cmpa    #1
+                beq     dk4_l
 dkw_l           ldb     ,x+
                 pshs    b
                 lsrb
@@ -679,10 +651,9 @@ dkw_l           ldb     ,x+
 dkw_n           dec     dk_k,pcr
                 bne     dkw_l
                 puls    a,u,pc
-; kind 4: a source byte -> 2 bytes (8 dots at 2 bits: 0 -> 0, 1 -> 1) by
-; the nibble table; 80 bytes a row; a block's end only between pairs
-dkw_4           lda     #80
-                sta     dk_k,pcr
+; kinds 1 and 4: a source byte -> 2 bytes by the nibble table (kind 1: a
+; pair of dots its artifact colour; kind 4: a dot 2 bits, 0 -> 0, 1 -> 1);
+; a block's end only between pairs
 dk4_l           ldb     ,x              ; (2026-12-27: a nibble at a time)
                 lsrb
                 lsrb
@@ -890,14 +861,14 @@ dk_rw           fcb     0
 dk_k            fcb     0
 dk_sw           fcb     0
 dk_blk          fcb     0
-dk_buf          zmb     80              ; (kinds 4, 5: a row of the 1-bit
-                                        ;   screen, out of its block)
 dk_63           fcb     0               ; a 6309 (g_desk sets it)
 dk_frc          fcb     0               ; turn rows whatever their hash
 dk_rnd          fcb     1               ; the sweep's rounds
 dk_hk           fcb     0
 dk_hv           fdb     0               ; the row's hash
 dk_end          equ     *
+dk_buf          equ     dk_end+32       ; (2026-12-27: kinds 4 and 5's: a row
+                                        ;   of the 1-bit screen, 80 bytes)
 dk_tab          equ     dk_end          ; (the table: 32 bytes, after it in
                                         ;   the pages, made by g_desk)
                 ifne    dk_mark-dk_beg-DK_MARK
@@ -908,6 +879,9 @@ dk_tab          equ     dk_end          ; (the table: 32 bytes, after it in
                 endc
                 ifgt    dk_end-dk_beg+32-DK_PGW*256
                 error   "DK_PGW: too few pages"
+                endc
+                ifgt    dk_end-dk_beg+112-DK_PGW*256-256
+                error   "dk_buf: too few pages"
                 endc
 
 ;----------------------------------------------------------------------

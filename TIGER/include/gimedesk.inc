@@ -35,6 +35,7 @@ DK_S0           equ     58              ; kinds 4, 5: the 1-bit screen's first
                                         ;   block (DK_B0 + 5; 0 for 1-3)
 DK_SB           equ     59              ; its bytes a row (32, 80 or 40)
 DK_MARK         equ     60              ; g_dirty's routine
-DK_PGW          equ     5               ; its pages, every kind (the code, then
+DK_PGW          equ     4               ; its pages (kinds 4 and 5: one more; the
+                                        ;   code, then
                                         ;   32 bytes of table; 2026-12-27:
                                         ;   kinds 1 and 4 took 7)
