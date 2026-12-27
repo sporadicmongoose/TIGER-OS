@@ -140,12 +140,25 @@ drm_nf
                 lbsr    dr_order        ; the letters, as DOS has them
                 lbsr    dr_assign       ; the drivers
                 lbsr    dr_hdm          ; (0.695) the booted image now C
+                lda     swOnly          ; (2026-12-26) the install disk in
+                bmi     drm_ni          ;   drive A: it is the system, and the
+                clra                    ;   hard drive, which it may erase, is
+                lbsr    dr_open         ;   neither that nor the swap drive,
+                bcs     drm_ni          ;   nor shown through HyFS's view
+                leax    s_inst,pcr
+                stx     <r6
+                jsr     FindFile
+                bcs     drm_ni
+                lda     #$FF
+                sta     swOnly
+                lbra    drm_x
+drm_ni
                 lbsr    dr_hyfs         ; (2026-12-26: before the system drive
                                         ;   and its swap file are looked for, so
                                         ;   a HyFS hard drive can hold the
                                         ;   system: HyFS as the default)
                 lda     swOnly          ; a hard drive: the system on it?
-                bmi     drm_x
+                lbmi    drm_x
                 lbsr    dr_open
                 bcs     drm_sw
                 leax    s_desk,pcr      ; (FindFile: System after the root)
@@ -640,6 +653,7 @@ dr_abi          fdb     DA_MAGIC,DA_MAGIC2
                 fcb     4
                 fdb     dv_alsn,dk_wr,xc_wdk,dk_live
 s_desk          fcn     "DESK TOP"
+s_inst          fcn     "Install TIGER"
 s_user          fcn     "USER"
 dr_names        fcn     "DriveWire"
                 fcn     "Becker"

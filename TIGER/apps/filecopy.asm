@@ -61,9 +61,16 @@ mod_start       fdb     M_SYNC
                 fcb     0
                 fdb     app_start
                 fdb     DATSZ
+        ifdef   INSTALL
+mod_name        fcs     "Install TIGER"
+        else
 mod_name        fcs     "File Copy"
+        endc
 
 ;----------------------------------------------------------------------
+        ifdef   INSTALL                 ; (2026-12-26) the installer, around
+                include "install.inc"   ;   this engine
+        else
 app_start       lda     utilDest        ; "Copied to FD1:" (0.740: the
                 leax    s_to,pcr        ;   device's name)
                 leay    s_to0,pcr
@@ -89,6 +96,7 @@ app_start       lda     utilDest        ; "Copied to FD1:" (0.740: the
                 beq     fc_fold
                 lbsr    copy1
                 lbra    quit
+        endc
 ; (0.687)
 ; a folder: made on the destination and its whole tree copied. A walk by
 ; position, no names kept: a stack of (source folder, destination folder,
@@ -120,37 +128,74 @@ fw_l            ldu     fc_sp,pcr       ; this level's next entry
                 ldu     fc_sp,pcr
                 ldd     ,u
                 jsr     SetCurDir
+; (2026-12-26) the folder's entry read straight from its sectors: through
+; Get1stDirEntry and GetNxtDirEntry each file cost the headers of all the
+; ones before it again
+fw_f            ldu     fc_sp,pcr       ; the folder's descriptor
+                ldd     ,u
+                leax    mod_end+SFDO,pcr
+                jsr     ReadLSN
+                lbcs    e_src
                 ldu     fc_sp,pcr
+                lda     4,u             ; this entry: past its size?
+                ldb     #32
+                mul
+                cmpd    mod_end+SFDO+FD_SIZ+2,pcr
+                lbhs    fw_up
                 lda     4,u
+                inc     4,u             ; (the next time past it)
+                lbeq    fw_up           ; (256 entries at most)
                 sta     c_k,pcr
-                jsr     Get1stDirEntry
-fw_f            lbcs    fw_up
-                cmpy    #0
-                lbne    fw_up
-                lda     dirEntryBuf+OFF_FNAME
+                lsra
+                lsra
+                lsra
+                inca
+                sta     c_i,pcr         ; its sector in the folder
+                leax    mod_end+SFDO,pcr
+                leau    src,pcr
+                lbsr    cur_init
+fw_s1           leau    src,pcr
+                lbsr    cur_next
+                dec     c_i,pcr
+                bne     fw_s1
+                leax    mod_end+DIRO,pcr
+                jsr     ReadLSN
+                lbcs    e_src
+                lda     c_k,pcr
+                anda    #7
+                ldb     #32
+                mul
+                leax    mod_end+DIRO,pcr
+                abx
+                lda     ,x
+                lbeq    fw_f            ; (an empty one)
+                anda    #$7F
                 cmpa    #'.
-                beq     fw_n
-                tst     c_k,pcr
-                beq     fw_got
-                dec     c_k,pcr
-fw_n            jsr     GetNxtDirEntry
-                bra     fw_f
-fw_got          ldu     fc_sp,pcr       ; this one: the next time past it
-                inc     4,u
-                ldx     #dirEntryBuf+OFF_FNAME ; its name
-                ldy     #utilName
+                lbeq    fw_f
+        ifdef   INSTALL
+                lbsr    in_skip         ; (the installer's own files)
+                lbeq    fw_f
+        endc
+                ldd     30,x            ; its descriptor
+                std     c_ffd,pcr
+                ldy     #utilName       ; its name (bit 7 on its last)
                 ldb     #16
 fw_c            lda     ,x+
-                cmpa    #$A0
-                bne     fw_s
-                clra
-fw_s            sta     ,y+
+                pshs    a
+                anda    #$7F
+                sta     ,y+
+                puls    a
+                tsta
+                bmi     fw_ce
                 decb
                 bne     fw_c
-                clr     ,y
-                lda     dirEntryBuf+OFF_GFILE_TYPE
-                cmpa    #FOLDER
-                beq     fw_dir
+fw_ce           clr     ,y
+                ldd     c_ffd,pcr       ; a folder?
+                leax    mod_end+SFDO,pcr
+                jsr     ReadLSN
+                lbcs    e_src
+                tst     mod_end+SFDO,pcr
+                bmi     fw_dir
                 ldu     fc_sp,pcr       ; a file: into this level's folder
                 ldd     2,u
                 std     c_dir,pcr
@@ -166,9 +211,7 @@ fw_dir          ldu     fc_sp,pcr       ; a folder: one level down, if room
                 pshs    x
                 cmpu    ,s++
                 lbhs    fw_l
-                lda     dirEntryBuf+OFF_DE_TR_SC
-                deca
-                ldb     dirEntryBuf+OFF_DE_TR_SC+1
+                ldd     c_ffd,pcr
                 std     5,u             ; (its source)
                 lda     utilDest
                 lbsr    open
@@ -225,7 +268,11 @@ fc_stk          zmb     5*DEPTH
 
 ; copy1: utilName, from the source's current folder to the destination's
 ; (c_dir, or its top folder)
-copy1           lda     utilDrive       ; the file: its descriptor, size
+copy1
+        ifdef   INSTALL
+                lbsr    in_show
+        endc
+                lda     utilDrive       ; the file: its descriptor, size
                 lbsr    open
                 lbcs    e_src
                 ldx     #utilName
@@ -265,12 +312,17 @@ ds_in           jsr     GetCurDir       ; the folder it goes to
                 bcs     ds_new          ;   along the search path too, and
                                         ;   found Applications' Tora for the
                                         ;   top folder (Yes deleted that one)
+        ifdef   INSTALL
+                lbsr    in_have         ; replaced, or the owner's: kept
+                lbne    c1_x
+        else
                 ldx     #utilName
                 stx     <a2
                 leax    dlg_repl,pcr
                 lbsr    dlg
                 cmpa    #YES
                 lbne    quit
+        endc
                 ldx     #utilName
                 stx     <r0
                 jsr     DeleteFile
@@ -370,7 +422,11 @@ cp_rd           ldd     c_rk,pcr
                 lbsr    cur_next
                 tfr     d,y             ; (0.571) into the turn's next slot
                 ldd     c_rk,pcr
+        ifdef   INSTALL
+                lbsr    in_rds
+        else
                 IO      IO_RDSEC
+        endc
                 bcc     cp_rn
                 cmpx    #0              ; (VM had no room)
                 lbeq    e_mem
@@ -391,7 +447,11 @@ cp_wl           ldd     c_ri,pcr
                 lbsr    cur_next
                 tfr     d,y             ; (0.571) the slot to its sector
                 ldd     c_ri,pcr
+        ifdef   INSTALL
+                lbsr    in_wrs
+        else
                 IO      IO_WRSEC
+        endc
                 lbcs    e_dst
                 ldd     c_ri,pcr
                 addd    #1
@@ -409,6 +469,11 @@ cp_x
                 lbsr    mapflush        ; the map, last
                 lbcs    e_dst
                 clr     c_al,pcr        ; (the copy is whole)
+        ifdef   INSTALL
+                lbsr    in_file
+c1_x            rts
+quit            lbra    in_ret
+        else
                 rts
 quit            IO      IO_FREEMEM      ; (0.571) the turns' memory back
                 ldd     c_odir,pcr      ; (0.566) the destination's folder
@@ -420,6 +485,7 @@ quit            IO      IO_FREEMEM      ; (0.571) the turns' memory back
 q_1             lda     utilDrive
                 jsr     SetDevice
                 jmp     EnterDeskTop
+        endc
 
 e_src           leax    s_esrc,pcr
                 bra     e_any
@@ -435,6 +501,9 @@ e_dir           leax    s_edir,pcr
                 bra     e_any
 e_mem           leax    s_emem,pcr
 e_any           stx     <a2
+        ifdef   INSTALL
+                inc     in_bad,pcr
+        endc
                 lbsr    unalloc         ; (0.700) a copy stopped part way: its
                 leax    dlg_err,pcr     ;   sectors given back
                 lbsr    dlg
@@ -618,7 +687,7 @@ dst             zmb     6
 direntry        ldd     c_root,pcr      ; its descriptor (in SFDO: done with)
                 leax    mod_end+SFDO,pcr
                 jsr     ReadLSN
-                bcs     de_x
+                lbcs    de_x
                 ldd     #0              ; its sectors
                 std     c_t,pcr
                 leax    mod_end+SFDO+FD_SEG,pcr
@@ -642,13 +711,13 @@ de_sec          ldd     c_t,pcr         ; no sectors left: no room
                 std     c_dl,pcr
                 leax    mod_end+DIRO,pcr
                 jsr     ReadLSN
-                bcs     de_x
+                lbcs    de_x
                 clr     c_k,pcr
 de_ent          ldb     c_k,pcr         ; this entry: empty?
                 leax    mod_end+DIRO,pcr
                 abx
                 tst     ,x
-                beq     de_put
+                lbeq    de_put
                 ldd     c_off,pcr
                 addd    #32
                 std     c_off,pcr
@@ -657,7 +726,49 @@ de_ent          ldb     c_k,pcr         ; this entry: empty?
                 sta     c_k,pcr
                 bne     de_ent
                 bra     de_sec
-de_full         orcc    #1
+; (2026-12-26) the folder is full: it grows by a sector (MakeDir gives it 4,
+; 32 names; System has more on a hard drive)
+de_full         ldd     #0              ; a free one, near the front
+                std     c_l,pcr
+                lbsr    nextfree
+                bcs     de_no
+                std     c_dl,pcr
+                leax    mod_end+SFDO+FD_SEG,pcr ; its last segment
+                clrb
+de_g1           tst     5+3,x
+                bne     de_g2
+                tst     5+4,x
+                beq     de_g3
+de_g2           leax    5,x
+                incb
+                cmpb    #NSEG-2
+                blo     de_g1
+                bra     de_no
+de_g3           ldd     1,x             ; joined to it if it follows
+                addd    3,x
+                cmpd    c_dl,pcr
+                beq     de_g4
+                leax    5,x
+                clr     ,x
+                ldd     c_dl,pcr
+                std     1,x
+                ldd     #0
+                std     3,x
+de_g4           ldd     3,x
+                addd    #1
+                std     3,x
+                leax    mod_end+DIRO,pcr ; empty
+                clrb
+de_g5           clr     ,x+
+                decb
+                bne     de_g5
+                ldd     c_root,pcr      ; its descriptor says so (the entry
+                leax    mod_end+SFDO,pcr ;  is written, then its size)
+                jsr     WriteLSN
+                lbcs    de_x
+                leax    mod_end+DIRO,pcr
+                bra     de_put
+de_no           orcc    #1
 de_x            rts
 de_put          stx     c_seg,pcr       ; the name (bit 7 on its last), the
                 ldb     #32             ;   descriptor's LSN
@@ -679,7 +790,7 @@ dp_ne           lda     -1,x
                 ldd     c_dl,pcr
                 leax    mod_end+DIRO,pcr
                 jsr     WriteLSN
-                bcs     de_x
+                lbcs    de_x
                 ldd     c_off,pcr       ; past the size: the size grows
                 addd    #32
                 cmpd    mod_end+SFDO+FD_SIZ+2,pcr
@@ -688,7 +799,7 @@ dp_ne           lda     -1,x
                 ldd     c_root,pcr
                 leax    mod_end+SFDO,pcr
                 jsr     WriteLSN
-                bcs     de_x
+                lbcs    de_x
 de_ok           andcc   #$FE
                 rts
 
@@ -768,6 +879,7 @@ dlg             stx     <r0
                 lda     <r0L
                 rts
 
+        ifndef  INSTALL
 scr_draw        lda     #2
                 jsr     SetPattern
                 clr     <r2L
@@ -782,6 +894,7 @@ scr_draw        lda     #2
                 leay    s_to,pcr        ;   progress box)
                 UI      UI_PBOX
                 rts
+        endc
 
 ; the bar: (c_n - c_left) / c_n of 154 pixels
 progress        ldd     c_n,pcr         ; (0.536: the UI Library's bar)
@@ -792,6 +905,7 @@ progress        ldd     c_n,pcr         ; (0.536: the UI Library's bar)
                 UI      UI_PBAR
                 rts
 
+        ifndef  INSTALL
 dlg_repl        fcb     DEF_DB_POS|1
                 fcb     DBTXTSTR,16,24
                 fdb     s_repl1
@@ -802,6 +916,7 @@ dlg_repl        fcb     DEF_DB_POS|1
                 fcb     YES,1,72
                 fcb     NO,17,72
                 fcb     0
+        endc
 dlg_err         fcb     DEF_DB_POS|1
                 fcb     DBTXTSTR,16,24
                 fdb     s_err
@@ -810,12 +925,16 @@ dlg_err         fcb     DEF_DB_POS|1
                 fcb     OK,17,72
                 fcb     0
 
+        ifndef  INSTALL
 s_to            zmb     24              ; (0.740: built, sn_msg)
 s_to0           fcn     "Copied to "
 s_to1           fcb     0
+        endc
                 include "sname.inc"
+        ifndef  INSTALL
 s_repl1         fcn     "That drive already has"
 s_repl2         fcn     "Replace it?"
+        endc
 s_err           fcn     "The copy stopped:"
 s_esrc          fcn     "the file could not be read."
 s_edst          fcn     "the file could not be written."
@@ -829,6 +948,7 @@ c_left          fdb     0
 c_tot           fdb     0               ; the destination's
 c_root          fdb     0
 c_dir           fdb     0               ; (0.557) the folder copied into
+c_ffd           fdb     0               ;   (an entry's descriptor)
 c_sfd           fdb     0               ;   the one copied from
 c_odir          fdb     0               ; (0.566) the destination's folder before
 c_nn            fcb     0

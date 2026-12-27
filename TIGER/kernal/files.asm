@@ -179,12 +179,14 @@ ff_dir          ldx     #rbf_scratch
                 lbsr    rbf_read_lsn
                 bcs     ff_err
 
-                ; Get root dir data segment: start LSN and sector count
-                ldd     rbf_scratch+RBF_FD_SEG+1 ; start LSN (low 16 bits)
-                std     f_scan_lsn
-                ldd     rbf_scratch+RBF_FD_SEG+3 ; sector count
+                ; each of its segments: start LSN and sector count
+                ldx     #rbf_scratch+RBF_FD_SEG
+ff_seg          stx     f_scan_seg      ; (2026-12-26: all of them; only the
+                ldd     1,x             ;   first was searched, so a folder
+                std     f_scan_lsn      ;   that had grown hid its later files)
+                ldx     3,x
                 beq     ff_notfound
-                std     f_scan_left
+                stx     f_scan_left
 
 ff_sec_loop     ldd     f_scan_lsn
                 ldx     #diskBlkBuf
@@ -207,13 +209,17 @@ ff_next_ent     leay    RBF_DIR_ENT,y
                 blo     ff_ent_loop
 
                 ; Advance to next directory sector
-                ldd     f_scan_lsn
-                addd    #1
-                std     f_scan_lsn
-                ldd     f_scan_left
-                subd    #1
-                std     f_scan_left
+                ldx     f_scan_lsn
+                leax    1,x
+                stx     f_scan_lsn
+                ldx     f_scan_left
+                leax    -1,x
+                stx     f_scan_left
                 bne     ff_sec_loop
+                ldx     f_scan_seg
+                leax    5,x
+                cmpx    #rbf_scratch+256-5
+                bls     ff_seg
 
 ff_notfound     ldx     #FILE_NOT_FOUND
                 ldb     #FILE_NOT_FOUND
@@ -361,6 +367,7 @@ ff_done         ldx     #dirEntryBuf
 ; Temporary variables for directory scan
 f_scan_lsn      fdb     0
 f_scan_left     fdb     0
+f_scan_seg      fdb     0
 f_cur_off       fdb     0
 
 ;----------------------------------------------------------------------

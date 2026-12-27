@@ -1580,7 +1580,7 @@ gfd_sec         ldd     gfd_lsn,pcr
                 lbcs    gfdb_err
                 ldx     #diskBlkBuf
 gfd_ent         tst     ,x
-                beq     gfd_found
+                lbeq    gfd_found
                 leax    RBF_DIR_ENT,x
                 ldd     gfd_off,pcr
                 addd    #RBF_DIR_ENT
@@ -1597,7 +1597,53 @@ gfd_ent         tst     ,x
                 leay    5,y
                 cmpy    #rbf_scratch+256
                 blo     gfd_seg
-gfd_full        ldx     #DIR_FULL
+; (2026-12-26) all its sectors used: a sector more, if its descriptor has
+; room for another segment (or it follows the last). MakeDir gives a folder
+; 4 sectors, 32 names, and it could never hold more
+gfd_full        cmpy    #rbf_scratch+256-5
+                bhi     gfd_no
+                ldd     <r3
+                pshs    d,y
+                clr     <r3L
+                jsr     k_SetNextFree
+                bcs     gfd_ne
+                lda     <r3L
+                deca
+                ldb     <r3H
+                std     gfd_lsn,pcr
+                ldd     rbf_dir         ; (the map's search used the buffer)
+                ldx     #rbf_scratch
+                jsr     rbf_read_lsn
+                bcs     gfd_ne
+                puls    d,y
+                std     <r3
+                ldd     -4,y            ; does it follow the last segment?
+                addd    -2,y
+                cmpd    gfd_lsn,pcr
+                bne     gfd_new
+                leay    -5,y
+                bra     gfd_add
+gfd_new         clr     ,y
+                ldd     gfd_lsn,pcr
+                std     1,y
+                ldd     #0
+                std     3,y
+gfd_add         ldd     3,y
+                addd    #1
+                std     3,y
+                ldx     #diskBlkBuf     ; empty
+                jsr     md_clr
+                ldd     gfd_lsn,pcr
+                ldx     #diskBlkBuf
+                jsr     rbf_write_lsn
+                bcs     gfdb_er2
+                ldx     #diskBlkBuf
+                bra     gfd_found
+gfd_ne          puls    d,y
+                std     <r3
+gfdb_er2        orcc    #CC_C
+                puls    u,y,pc
+gfd_no          ldx     #DIR_FULL
                 orcc    #CC_C
                 puls    u,y,pc
 gfd_found       stx     <r5
