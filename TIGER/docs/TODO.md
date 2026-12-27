@@ -66,8 +66,6 @@ Left, in this order:
   memory manager's area are nearly full, so each new feature needs room made first.
 - The 6309: System Info saying which CPU; more TFM loops where measuring shows a gain; native mode last
   (the interrupt frame stacks W, so every place that reads it is checked first). A 6809 fallback always stays.
-- The speed poke as a setting ("Faster, may not work on every Color Computer 2"): off by default, with a
-  "keep this setting?" box that reverts by itself.
 - Programs that need less memory: TigerBASIC and Zork as a resident core plus records (far calls, the sliding
   text, virtual memory for data); separate address spaces, steps 3 to 5 (callbacks, accessories as programs
   with their own maps, widgets: `docs/separate-maps.md` section 9); a flag letting a MOOH-only program past the

@@ -29,6 +29,18 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.30 (27 December)
+
+#### Added
+- **"Set up TIGER", one box for the first start:** your account, the date and time, and the screen, in place of up to four boxes one after another. Later starts ask only for the date and time.
+- **A choice for color televisions** at the first start, "Color fills". It is kept, but nothing uses it yet.
+
+#### Fixed
+- **Install TIGER could leave a drive that did not start by itself,** when memory was in small pieces while it ran.
+
+#### Tested
+- All of this in an emulator only, not on a real Color Computer.
+
 ### 0.8.29 (27 December)
 
 #### Changed

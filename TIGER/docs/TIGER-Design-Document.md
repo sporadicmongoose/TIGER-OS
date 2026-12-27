@@ -58,7 +58,7 @@ The pointer always comes first; app work waits.
 - Clicked items highlight before their action runs. Slow I/O such as printing, serial transfers, sound and disk flushes runs as background driver tasks, so it no longer holds up the GUI.
 - Apps run in short chunks through MainLoop, which is cooperative, as on the C64 and C128.
 - Disk access freezes the pointer briefly; a busy pointer, cached directory and header blocks, and multi-sector reads soften it.
-- CPU speed: the CoCo 3 runs at its official 1.79 MHz by default. On the CoCo 2, full double speed breaks the display and is never used; the address-dependent speed-up (POKE 65495,0) is an optional user setting, off by default, because it is unstable on some machines. Disk transfers always drop back to normal speed.
+- CPU speed: the CoCo 3 runs at its official 1.79 MHz by default. On the CoCo 2, full double speed breaks the display and is never used; the address-dependent speed-up (POKE 65495,0) is fast for ROM only, so it gains TIGER, which runs in all-RAM mode, next to nothing (2026-12-27); it is not used. Disk transfers always drop back to normal speed.
 
 Priority order, on both machines:
 1. Time-critical driver interrupts that would lose data if delayed: serial receive, and a sector transfer in progress.
@@ -686,7 +686,7 @@ This brings the 2026-10-31 manager plan up to date. The Kernal becomes a small c
 | Display | split in three: the display core (drawing, patterns, icons, letters, the pointer); the GUI (menus, dialogs, text input, TigerDraw, the theme, the UI Library); fonts (finding, loading, caching) | the video drivers (6847, and the GIME for TIGER/3) |
 | Sound | the Sound Library and Speech | DAC, Speech/Sound Cartridge, Orchestra-90, Games Master |
 
-**The CoCo 2 speed-up under the managers (2026-12-12).** The address-dependent rate (`POKE 65495,0`, `$FFD7`; `$FFD6` back) keeps the display and runs code in the upper 32K at 1.79 MHz. In all-RAM mode that is the Kernal, where the display core and GUI stay, so drawing, letters, menus and dialogs gain while programs in the lower 32K and writes to the screen stay at the normal rate. The full double rate (`$FFD9`) loses the display and is not used for normal running. It stays an option, off by default (not every CoCo 2 copes; there is no test for it but a crash): on at once, with a "keep this setting?" box that reverts by itself after a few seconds. The Kernal does the switching, not the drivers: a driver's header marks it "needs normal speed" (the floppy transfer, the DriveWire bit-banger, software sound and speech), and its manager drops to the normal rate around its calls and returns afterwards; short delay loops scale with the current rate.
+**No speed-up on the CoCo 2 (2026-12-27; it replaces the plan of 2026-12-12).** The address-dependent rate (`POKE 65495,0`, `$FFD7`) is fast for ROM only. In all-RAM mode the upper 32K is RAM too and stays at 0.89 MHz, so the Kernal would gain next to nothing (from XRoar's SAM and a register summary; not tried on a real machine). The full double rate (`$FFD9`) makes RAM fast but loses the display and the refresh. So there is no "Faster" setting.
 
 An experiment, not a promise: the full double rate only loses the picture while the screen is drawn. Inside the vertical blank, a few milliseconds a frame, the Kernal could run background work (decompressing, mixing) at the full rate. How the SAM keeps memory refreshed in that mode is to be checked in XRoar, then on a real machine, before it is used.
 

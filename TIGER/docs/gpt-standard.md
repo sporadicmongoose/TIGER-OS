@@ -70,7 +70,7 @@ Nothing is converted by itself. Conversion needs LBA 1-33 and the last 33 free, 
 ## 10. Where each stands (2026-12-27)
 | | Reads GPT | Still to do |
 |---|---|---|
-| Thistle | yes, and starts TIGER and Moto-DOS from it | publishing it |
+| Thistle | yes, and starts TIGER and Moto-DOS from it | nothing |
 | Moto-DOS | yes; its disk images carry GPT and TPT1 | nothing |
 | TIGER | not yet: it finds its partition through TPT1. It refuses a drive with only a GPT (0.8.26), and its Partitions program writes nothing on a shared drive (0.8.28) | reading it; whole-sector access in the IDE and MOOH SD drivers; then Partitions and the installer |
 

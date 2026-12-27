@@ -1,11 +1,9 @@
 # Contributing to TIGER-OS
 
-## Branches
-- `main`: released TIGER only, one commit per release whose message starts "TIGER 0.NNN".
-- Work goes on a branch named for its area: `system/...`, `apps/...`, `tiger3/...`, `ui/...`,
-  `docs/...` (for example `apps/tigerwrite-0046`). Start from the newest `main`.
-- To get work into a release, open a pull request into `main`. It is reviewed, built and tested
-  (stock 64K, MOOH, Color Computer 3, Dragon) before it is merged.
+## How changes get in
+- `main` is the only lasting branch. Work arrives as patches (`git format-patch`) on the newest `main`; it is
+  built and tested before it goes in.
+- From outside the team: pull requests are off. Please open an issue or a discussion; a patch may be attached.
 
 ## Areas
 - Applications: the paths in `TIGER/tools/app-paths.txt`, plus the side projects on their own
@@ -17,15 +15,16 @@
 - System: everything else (Kernal, drivers, libraries, deskTop, Settings, tools, disks, the
   Makefile, version.inc, the changelog and TODO).
 
-A change one area needs in another's files goes in a pull request the area's owner reviews.
+A change one area needs in another's files goes in as a patch the area's owner reviews.
 
 ## Rules
-- Every OS change adds 0.001 to TIGER's version (`include/version.inc`), set when merging.
+- Versions are MAJOR.MINOR.REVISION; every OS change adds 1 to the revision (`include/version.inc`), set
+  when merging.
   TigerWRITE and the Kernal keep their own numbers.
 - On-screen text says "Color Computer", never "CoCo" (product names such as the CoCo SDC stay).
 - Never commit: GEOS or DeskMate disks and other reference material, ROMs, copyrighted songs,
   build output (`TIGER/build/`).
-- Release disk images go in `releases/0.NNN/` (`make release` puts them there); file names inside
+- Release disk images go in `releases/X.Y/X.Y.Z/` (`make release` puts them there); file names inside
   are 8.3, as the CoCo SDC needs.
 
 ## TIGER is hard-drive centric (2026-12-07)
