@@ -47,6 +47,7 @@ FR_ENT          equ     4
 ; sectors instead of swap slots (docs/virtual-memory.md). Such a page's
 ; "slot" is BK_SLOT + its page number; no bit in VM_SB is used.
 BK_SLOT         equ     $0380
+HY_SLOT         equ     $0300           ; (2026-12-27) + the page: its place on HyFS
 BK_N            equ     4               ; handles backed at once
 BK_RUNS         equ     16              ; runs each
 BK_H            equ     0               ; its handle ($FF free)

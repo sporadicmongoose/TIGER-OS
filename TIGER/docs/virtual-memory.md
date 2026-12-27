@@ -364,7 +364,7 @@ to hold it (a table of 8192 pages does not fit in the Kernal's RAM).
   for the larger sizes, and never overlapping a page already in a frame. A single page takes a frame as before, even
   into the reserve. Frames, ages and eviction are the ordinary ones. Unmapped pages of a span are written back
   (changed ones only) when the frame goes.
-- **Limits:** the volume must be HyFS with 256-byte clusters on a hard drive (a swap file on an RBF drive no longer holds big handles); sector numbers are 16 bits in the Kernal's calls but 24 on the disk. At most 4 big handles at once (one record each), and a record in at most 6 runs. The HyFS calls (File Tools' 17-20) load the "HyFS Memory" module (4.4K, 18 pool pages) for each call, so a big handle is made while that many pool pages are free: with the manager in the MOOH's 8K block they are, on a stock 64K Color Computer 2 the manager's own 8K sits in the pool and leaves too few beside the desktop (11 pages free with a 1.3K program: the call fails with WR_PR_ON).
+- **Limits:** the volume must be HyFS with 256-byte clusters on a hard drive (a swap file on an RBF drive no longer holds big handles); sector numbers are 16 bits in the Kernal's calls but 24 on the disk. At most 4 big handles at once (one record each), and a record in at most 6 runs. HyFS's calls load the "HyFS Memory" module (4.4K, 18 pool pages in one piece) for each call, so a handle on HyFS is made while that much is free.
 - **Room:** the VM Manager with the sliding text was about 9.7K with its data (38 pool pages), too big for the 8K
   block a window library gets on a MOOH or Color Computer 3, so it took pool pages, and beside the HyFS driver, the
   I/O Manager and the running program a frame (2 pages) did not fit ("insufficient space", error 3, at the first
@@ -388,6 +388,17 @@ to hold it (a table of 8192 pages does not fit in the Kernal's RAM).
   `tools/check_vmfree.py` (apps/lftest.asm: 16K written, read and freed eight times beside 24K of swap) checks it.
 - **How much fits on a stock 64K:** the swap file plus the 2K frames in the pool: 28K with the 360K disk's 24K file.
   Linear Test wants 40K, so it needs the 720K test disk (64K of swap) or a MOOH.
+- **Ordinary handles on a HyFS drive (2026-12-27).** A HyFS drive has no swap file, so an ordinary handle's page (8K,
+  or 2K for linear memory up to 128K) that finds no MOOH block and no swap slot goes to the program's HyFS temporary
+  file: record 4 for 8K pages, record 5 for 2K pages. There are 128 virtual pages in all, so each has a fixed place
+  (page x 32 or x 8 sectors in) and nothing is given out or taken back. In the page table its slot is `HY_SLOT` + the
+  page. VMAlloc makes the room, before frames take the pool, and only when all the pages promised so far do not fit
+  the MOOH's blocks and the swap files; so on a HyFS drive VMAlloc uses the disk and `diskBlkBuf` (r0-r15 are kept).
+  The file goes when the program ends, or when a big handle is freed and no handle is left.
+- **HyFS's calls without File Tools (2026-12-27).** The manager loads "HyFS Memory" for HyTemp, HyGrow, HyRuns and
+  HyDel itself and calls the HyFS module (+17), and gives idle frames back first. File Tools (14 pages) and it (18)
+  did not both fit beside a program on a stock 64K, where a big handle now works. It still needs 18 pages in one
+  piece: a program with VM Text (SWOpen) leaves two pieces of 13 and 12, and gets no file.
 - **Tests:** `tools/test_linmem.py` (the library against a model, handles up to 4.7M); `tools/check_hyfsbig.sh` (a
   3000K handle in a HyFS temporary file, `--sectors` makes the volume big enough);
   `make build/coco2/hyfsbig.dsk` for the test disk; `tools/check_sw.py` (apps/swtest.asm: the sliding text, on a

@@ -57,7 +57,7 @@ vm_exports      fdb     k_VMAlloc,k_VMFree,k_VMMap,k_VMUnmap,vm_reset
                 fdb     vm_back,k_VMFlush ; (2026-12-26)
                 fdb     k_VMAllocW,k_VMMapW,k_VMUnmapW ; (2026-12-26) big handles
                 fdb     vm_nfio ; (2026-12-26) for the sliding text (vmsw.asm)
-                fdb     vm_pte,vm_salloc,vm_sfree,vm_sio ; (2026-12-27) the streams
+                fdb     vm_pte,vm_sallocs,vm_sfree,vm_sio ; (2026-12-27) the streams
                                         ;   module's calls back (vmstream.asm)
 
 
@@ -155,7 +155,8 @@ vma_m           ldd     #VP_USED*256
                 leax    pv_sm,pcr
                 lda     pv_af,pcr
                 sta     b,x
-                lda     vm_h
+                lbsr    hy_prep         ; (2026-12-27) its room on HyFS, if
+                lda     vm_h            ;   it may need it
                 ldx     #0
                 andcc   #~CC_C
                 puls    u,pc
@@ -238,11 +239,11 @@ vmf_big         stx     bg_e,pcr        ; its entry free, its frames let go
                 tfr     b,a
                 inca
                 lbsr    bg_free
-                lbsr    bg_idle         ; the last one: no file left
                 puls    a
                 lbsr    vm_obj
                 clr     ,x
                 clr     1,x
+                lbsr    bg_idle         ; the last one: no file left
                 ldx     #0
                 andcc   #~CC_C
                 puls    u,pc
@@ -521,6 +522,10 @@ vf_w            ldb     vm_ovp          ; backed: its place is fixed
                 std     ,x
                 bra     vf_free
 vf_sw           lbsr    vm_sallocf      ; a slot for it
+                bcc     vf_wr
+                ldb     vm_ovp          ; none: its place on HyFS
+                lda     FR_SZ,u
+                lbsr    hy_slot
                 bcs     vf_full
 vf_wr           sty     vm_slot
                 lda     FR_PG,u
@@ -570,7 +575,7 @@ vm_salloc       jsr     k_VMInfo        ; r2 = slots in all
                 ldy     #0
 vsa_l           cmpy    <r2
                 bhs     vsa_no
-                cmpy    #BK_SLOT        ; (those are backed pages')
+                cmpy    #HY_SLOT        ; (those are HyFS's and backed pages')
                 bhs     vsa_no
                 bsr     vm_sbit
                 anda    ,x
@@ -584,7 +589,7 @@ vsa_got         bsr     vm_sbit
                 rts
 vsa_no          orcc    #CC_C
                 rts
-vm_sfree        cmpy    #BK_SLOT
+vm_sfree        cmpy    #HY_SLOT
                 bhs     vsf_x
                 bsr     vm_sbit
                 coma
@@ -673,7 +678,7 @@ vss_x           puls    u,pc
 vm_sfreef       lda     FR_SZ,u
                 cmpa    #VM_FPG
                 lbeq    vm_sfree
-vm_sfree_s      cmpy    #BK_SLOT
+vm_sfree_s      cmpy    #HY_SLOT
                 bhs     vsfs_x
                 pshs    d,u
                 tfr     y,d
@@ -708,7 +713,7 @@ vm_pio          lda     FR_SZ,u
                 cmpa    #VM_FPG
                 lbeq    vm_slot_io
                 sta     pv_sz,pcr       ; a small page: 8 sectors
-                cmpy    #BK_SLOT
+                cmpy    #HY_SLOT
                 bhs     vpi_b
                 tfr     y,d             ; at its quarter of the carrier
                 andb    #3
@@ -1015,6 +1020,8 @@ vm_sio          stx     vm_mem          ; (pv_pc, pv_np: the pieces)
                 clr     bk_on,pcr
                 cmpy    #BK_SLOT
                 lbhs    bk_io
+                cmpy    #HY_SLOT
+                lbhs    hy_io
                 ldb     moohN           ; the MOOH's blocks come first
                 beq     vsi_sw
                 clra
@@ -1391,8 +1398,7 @@ vl_h            fcb     0
 vl_i            fcb     0
 vl_w3           fcb     0
 
-vm_reset        lbsr    bg_gone         ; the big handles' temporary file
-                leax    bk_tab,pcr      ; nothing backed
+vm_reset        leax    bk_tab,pcr      ; nothing backed
                 ldb     #BK_N
                 lda     #$FF
 vmr_bk          sta     BK_H,x
@@ -1410,8 +1416,10 @@ vmr_n           puls    b
                 incb
                 cmpb    #VM_FRAMES
                 blo     vmr_l
+                lbsr    bg_gone         ; the temporary file (after the frames:
+                                        ;   it needs their room)
 vm_clr          leax    pv_sm,pcr       ; (2026-12-26) no small handles
-                ldy     #16+128+BG_N*BGE+24+4+1 ;   or quarters, 8K slots;
+                ldy     #16+128+(BG_N+2)*BGE+24+4+1 ;   or quarters, 8K slots;
                                         ;   (2026-12-26) no big handles
 vmi_s           clr     ,x+
                 leay    -1,y
@@ -1885,7 +1893,7 @@ bge_h           ldd     bg_have,pcr
                 ldd     bg_need,pcr             ; short: the rest, unwritten
                 subd    bg_have,pcr
                 tfr     d,y
-                lda     #18*3
+                lda     #5
                 sta     bg_cn,pcr
                 lda     bg_i,pcr
                 ldb     bg_file,pcr
@@ -1905,7 +1913,7 @@ bge_f           orcc    #CC_C
 
 ; the record bg_i's runs into the entry bg_e: BG_NR; bg_have its sectors
 ; (saturated at 65535). Carry set: none, or more than BG_RN.
-bg_runs         lda     #19*3
+bg_runs         lda     #6
                 sta     bg_cn,pcr
                 ldy     #diskBlkBuf     ; (outside the MOOH's window: the
                 ldu     #BG_RN          ;   writer would fill what is mapped
@@ -1948,7 +1956,12 @@ bgr_no          ldx     #INSUFF_SPACE
 bgr_x           rts
 
 ; the first hard drive that takes a HyFS temporary file: bg_drv, bg_file
-bg_open         clr     bg_drv,pcr
+bg_open         ldx     bv_fs           ; (no HyFS module: no such drive)
+                bne     bgp_a
+                ldx     #INSUFF_SPACE
+                orcc    #CC_C
+                rts
+bgp_a           clr     bg_drv,pcr
 bgp_l           ldb     bg_drv,pcr
                 cmpb    numDrives
                 bhs     bgp_no
@@ -1956,7 +1969,7 @@ bgp_l           ldb     bg_drv,pcr
                 lda     b,x
                 bita    #DRV_KIND
                 beq     bgp_n
-                lda     #17*3
+                lda     #4
                 sta     bg_cn,pcr
                 lbsr    bg_hy
                 bcc     bgp_ok
@@ -1973,38 +1986,239 @@ bgp_ok          stb     bg_file,pcr
                 andcc   #~CC_C
                 rts
 
-; File Tools' call bg_cn (17-20, times 3) on drive bg_drv, the registers as
-; the call takes them (docs/hyfs.md); the current drive is put back
+; HyFS's own call bg_cn (4 HyTemp, 5 HyGrow, 6 HyRuns, 7 HyDel) on drive
+; bg_drv, the registers as the call takes them (docs/hyfs.md). (2026-12-27)
+; Straight to the HyFS module (its +17) with "HyFS Memory" loaded for the call,
+; as File Tools does it, but without File Tools: beside a program on a stock
+; 64K there is no room for both. The descriptor and the name are on the stack:
+; this module's own bytes are not to be seen while the window shows another
+; block. The current drive and folder are put back.
 bg_hy           pshs    d,x,y,u
+                clrb                    ; the frames holding nothing go back to
+bgh_i           pshs    b               ;   the pool first: the module needs
+                lbsr    vm_fent         ;   the room (18 pages)
+                tst     FR_PG,u
+                beq     bgh_j
+                lda     FR_VP,u
+                cmpa    #$FF
+                bne     bgh_j
+                ldb     ,s
+                lbsr    vm_frel
+bgh_j           puls    b
+                incb
+                cmpb    #VM_FRAMES
+                blo     bgh_i
                 ldb     curDrive
                 stb     bg_sd,pcr
+                ldx     rbf_dir
+                pshs    x
+                leas    -18,s           ; descriptor 0, name 6, folder 18,
+                lda     #$FF            ;   the registers 20
+                ldb     #1
+                std     ,s
+                leay    6,s
+                sty     2,s
+                leax    s_hm,pcr
+                ldb     #12
+bgh_n           lda     ,x+
+                sta     ,y+
+                decb
+                bne     bgh_n
+                leax    ,s              ; loaded, its routine with A = 0
+                clra
+                bsr     bgh_go
+                bcs     bgh_e
                 lda     bg_drv,pcr
                 adda    #8
                 jsr     k_SetDevice
-                bcs     bgh_e
-                puls    d,x,y,u
-                bsr     bg_hys
-                pshs    cc,d,x,y,u
+                bcs     bgh_f
+                ldu     bv_fs           ; given to the HyFS module, called,
+                leay    ,s              ;   taken back
+                sty     9,u
+                leax    20,s
+                lda     bg_cn,pcr
+                jsr     17,u
+bgh_f           pshs    cc,x
+                ldu     bv_fs
+                ldx     #0
+                stx     9,u
+                leax    3,s
+                jsr     md_free
+                puls    cc,x
+bgh_e           bcc     bgh_k
+                stx     22,s            ; (the error)
+bgh_k           pshs    cc
                 lda     bg_sd,pcr
                 adda    #8
                 jsr     k_SetDevice
-                puls    cc,d,x,y,u,pc
-bgh_e           leas    8,s
-                ldx     #INSUFF_SPACE
-                orcc    #CC_C
-                rts
-bg_hys          leas    -2,s
-                pshs    d,x,y,u
-                ldb     bg_cn,pcr
-                jmp     ftg_ix
+                ldx     19,s
+                stx     rbf_dir
+                puls    cc
+                leas    20,s
+                puls    d,x,y,u,pc
+bgh_go          pshs    d,x,y,u
+                clrb
+                jmp     md_go
+s_hm            fcn     "HyFS Memory"
 
-; no big handle left: the temporary file goes (the next makes it again)
-bg_idle         leax    bg_tab,pcr
-                ldy     #BG_N
-bgk_l           ldd     BG_NP,x
-                bne     bgk_x
+;----------------------------------------------------------------------
+; Ordinary handles on HyFS (2026-12-27). A machine whose drive is HyFS has no
+; swap file: a page with no MOOH block or swap slot for it goes to the
+; program's temporary file, record 4 (8K pages) or 5 (2K pages). There are
+; 128 virtual pages in all, so each has a place of its own there, page x 32
+; or x 8 sectors in: no slots to give out or take back. Its "slot" is
+; HY_SLOT + the page. The entries (hy_ent) are as a big handle's, BG_BM the
+; pages the record has room for.
+;
+; hy_slot: B = a virtual page, A = its size (VM_FPG or VM_SPG) -> Y = its
+; slot; carry set: no room was made for it. X, U kept.
+hy_slot         pshs    x
+                leax    hy_ent,pcr
+                cmpa    #VM_SPG
+                bne     hys_1
                 leax    BGE,x
+hys_1           cmpb    BG_BM,x
+                bhs     hys_no
+                lda     #HY_SLOT/256
+                tfr     d,y
+                andcc   #~CC_C
+                puls    x,pc
+hys_no          orcc    #CC_C
+                puls    x,pc
+
+; the streams module's vm_salloc: for the page vm_pte found (vm_vp)
+vm_sallocs      lbsr    vm_salloc
+                bcc     hys_x
+                ldb     vm_vp
+                lda     #VM_FPG
+                bra     hy_slot
+hys_x           rts
+
+; vm_sio's side of it: Y = HY_SLOT + the page, pv_pc its first piece
+hy_io           pshs    u
+                ldd     bg_e,pcr        ; (a big handle's work may have asked
+                pshs    d               ;   for the frame)
+                leax    hy_ent,pcr
+                tfr     y,d
+                lda     #32
+                tst     pv_sz,pcr
+                beq     hyi_1
+                leax    BGE,x
+                lda     #8
+hyi_1           stx     bg_e,pcr
+                mul
+                addb    pv_pc
+                adca    #0
+                std     vm_lsn
+                lbsr    bg_rw
+                puls    d
+                std     bg_e,pcr        ; (the carry kept)
+                bcs     hyi_x
+                ldx     #0
+hyi_x           puls    u,pc
+
+; hy_prep: a handle was made (vm_vp its first page, vm_h, pv_af: small). If
+; every page promised so far fits the MOOH's blocks and the swap files,
+; nothing. Else the record is grown to hold its pages now, before frames
+; take the pool the HyFS calls need. No HyFS drive, or no room: as before
+; (a page with nowhere to go fails when it must leave its frame). r0-r15 kept.
+hy_prep         ldx     #VM_OBJ         ; promised, in 2K
+                clrb
+                pshs    b
+                clra
+                pshs    d               ; sum 0, handle 2
+hyp_l           lda     1,x
+                beq     hyp_n
+                ldb     ,x
+                cmpb    #$FE            ; (a big one: its own record)
+                beq     hyp_n
+                leay    pv_sm,pcr
+                ldb     2,s
+                tst     b,y
+                bne     hyp_s
+                ldb     #4
+                bra     hyp_m
+hyp_s           ldb     #1
+hyp_m           mul
+                addd    ,s
+                std     ,s
+hyp_n           leax    2,x
+                inc     2,s
+                ldb     2,s
+                cmpb    #VM_OBJS
+                blo     hyp_l
+                ldb     moohN           ; the room there is, in 2K
+                clra
+                pshs    d
+                ldx     #sw_tab
+                ldy     #4
+hyp_w           tst     SW_DRV,x
+                bmi     hyp_wn
+                ldb     SW_SLOTS,x
+                clra
+                addd    ,s
+                std     ,s
+hyp_wn          leax    SW_ENT,x
                 leay    -1,y
+                bne     hyp_w
+                puls    d
+                lslb
+                rola
+                lslb
+                rola
+                cmpd    ,s
+                leas    3,s
+                bhs     hyp_x           ; it all fits
+                ldb     vm_h            ; the pages the record must hold
+                ldx     #VM_OBJ
+                abx
+                abx
+                lda     1,x
+                adda    ,x
+                leax    hy_ent,pcr
+                ldb     #BG_N
+                tst     pv_af,pcr
+                beq     hyp_e
+                leax    BGE,x
+                incb
+hyp_e           cmpa    BG_BM,x
+                bls     hyp_x           ; it does
+                stx     bg_e,pcr
+                stb     bg_i,pcr
+                sta     hy_n,pcr
+                ldb     #32
+                tst     pv_af,pcr
+                beq     hyp_z
+                ldb     #8
+hyp_z           mul
+                std     bg_need,pcr
+                ldx     #r0             ; r0-r15 over the disk calls
+                ldb     #16
+hyp_sv          ldy     ,x++
+                pshs    y
+                decb
+                bne     hyp_sv
+                lbsr    bg_ext
+                bcs     hyp_no
+                ldx     bg_e,pcr
+                lda     hy_n,pcr
+                sta     BG_BM,x
+hyp_no          ldx     #r0+32
+                ldb     #16
+hyp_rs          puls    y
+                sty     ,--x
+                decb
+                bne     hyp_rs
+hyp_x           rts
+hy_n            fcb     0
+
+; no handle left at all: the temporary file goes (the next makes it again)
+bg_idle         ldx     #VM_OBJ
+                ldb     #VM_OBJS
+bgk_l           tst     1,x
+                bne     bgk_x
+                leax    2,x
+                decb
                 bne     bgk_l
                 bra     bg_gone
 bgk_x           rts
@@ -2013,7 +2227,9 @@ bgk_x           rts
 bg_gone         tst     bg_fok,pcr
                 beq     bgg_x
                 clr     bg_fok,pcr
-                lda     #20*3
+                clr     hy_ent+BG_BM,pcr ; (the small handles' records too)
+                clr     hy_ent+BGE+BG_BM,pcr
+                lda     #7
                 sta     bg_cn,pcr
                 ldb     bg_file,pcr
                 ldx     bg_file+1,pcr
@@ -2717,6 +2933,7 @@ bgl_x           rts
 pv_sm           zmb     16              ; each handle: 2K pages (1)
 pv_su           zmb     128             ; each carrier: quarters in use
 bg_tab          zmb     BG_N*BGE        ; (2026-12-26) the big handles (vm_clr)
+hy_ent          zmb     2*BGE           ; (2026-12-27) records 4 and 5: 8K, 2K pages
 pv_bf           zmb     VM_FRAMES*BFE   ;   and the big page in each frame
 pv_sub          zmb     VM_FRAMES       ;   a small page's mapped fourths
 bg_tag          fcb     0               ;   the bitmap sector cached
@@ -2742,7 +2959,7 @@ bgr_a           fdb     0               ;   the raw call
 bgr_n           fcb     0               ;   sectors left
 bgr_k           fcb     0               ;   in this piece
 bgr_c           fcb     0               ;   runs left to look in
-bg_cn           fcb     0               ; a HyFS call's number * 3
+bg_cn           fcb     0               ; a HyFS call's number
 bg_sd           fcb     0               ;   the drive to put back
 bg_file         fcb     0,0,0           ; the program's temporary file
 bg_drv          fcb     0               ;   its drive

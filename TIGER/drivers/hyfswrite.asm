@@ -2027,8 +2027,8 @@ hy_runs         ldx     hy_pb,pcr
                 bcs     hru_d
                 ldx     hy_e,pcr
                 lda     8,x
-                cmpa    #2
-                bne     hru_d
+                eora    #2              ; (2026-12-27: was CMPA, which set the
+                bne     hru_d           ;   carry for one extent: an error)
                 leay    16,x
                 bsr     hy_emit
                 bra     hru_d
