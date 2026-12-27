@@ -29,6 +29,23 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.20 [Kernal 0.2.37] (27 December)
+
+#### Added
+- **A new Task Manager,** with four pages: Tasks, Performance, Devices and Modules. The graphs scroll as they go. End task closes a background task or the running program, after asking.
+- **Linear memory in the SDK,** with an example program, Big Memory.
+
+#### Changed
+- **The Color Computer 3's video driver is split into smaller modules,** so a program's colour screen has room to load.
+- **The manual** covers 0.8.19: linear memory, the Math Library, TigerSHELL, default programs and the SDK.
+
+#### Fixed
+- **Memory paged to a swap file was never given back** until the program ended, for the 2K pages linear memory uses. A program could run out of memory by reading its own data again.
+- **"Please insert the TIGER system disk" after leaving a program with background tasks, on a Color Computer 3.** The tasks and the Scheduler now end with the program, so the deskTop has room to load. On every machine, tasks left behind no longer go on running in memory that has been given back.
+- **The deskTop says "Not enough memory"** when that is the reason it cannot load, instead of asking for the disk.
+- **"Please insert the TIGER system disk" with a Color Computer 3's four-colour desk on.** The desk left the deskTop too little room to load.
+- **A crash in the Color Computer 3's 320 x 225 screen of 16 colours (mode $24).**
+
 ### 0.8.19 [Kernal 0.2.36] (27 December)
 
 #### Changed

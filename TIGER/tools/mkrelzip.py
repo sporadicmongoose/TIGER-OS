@@ -16,6 +16,8 @@ for _, n, _ in items:
 lines = ["TIGER %s" % ver, "",
          "File names are 8.3 (the CoCo SDC reads no longer names).", ""]
 lines += ["%-13s %s" % (n, d) for _, n, d in items]
+lines += ["", "Files beginning with TW in System are parts of TigerWRITE.",
+          "Do not delete, rename or move them."]
 with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr("README.TXT", "\r\n".join(lines) + "\r\n")
     for f, n, _ in items:
