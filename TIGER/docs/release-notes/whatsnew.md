@@ -29,6 +29,11 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.27 (27 December)
+
+#### Fixed
+- **A hard drive that is one FAT volume, with no partition table,** is left alone too. Install TIGER took it for an empty drive.
+
 ### 0.8.26 [Kernal 0.2.42] (27 December)
 
 #### Fixed

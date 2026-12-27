@@ -270,7 +270,10 @@ uiNoAsk         equ     $91FF           ; $91FF  (0.631) questions not to ask ag
                                         ;   bit 0 the joystick-port one (TIGER Prefs 46;
                                         ;   apps/portask.inc); bit 1 (2026-12-19) the
                                         ;   Color Computer 3's RGB or composite one,
-                                        ;   answered (apps/clock.asm mon_ask)
+                                        ;   answered (apps/clock.asm mon_ask);
+                                        ;   bit 2 (2026-12-27, reserved) colour
+                                        ;   fills on (RG6's artifact colours): the
+                                        ;   red or blue question asked
 DC_DATA         equ     $9200           ; $9200-$94FF  disk cache: 3 sectors (
                                         ;              2026-11-02; the I/O manager's)
 MM_BASE         equ     $9500           ; $9500-$97FF  the memory manager (out of the

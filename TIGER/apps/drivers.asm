@@ -971,8 +971,8 @@ d63_is          fcb     0               ; 0 a 6809, 1 a 6309 not patched, 2 patc
 ; partition, the next drive of the kind the next one; a drive of the other
 ; kinds (an image, or a server's drive, of its own) its first. No table: as
 ; dr_parts left it. Floppies and RAM disks have none.
-; (2026-12-27) A table with no volume for the drive, or a GPT ("EFI PART" in
-; sector 1): the drive is other systems'. Its start is made $FF0000, and the
+; (2026-12-27) A table with no volume for the drive, a GPT ("EFI PART" in
+; sector 1) or a FAT volume instead of a table: the drive is other systems'. Its start is made $FF0000, and the
 ; Kernal's dk_rw refuses it. It was left the whole device before: Install
 ; TIGER offered to erase it. The Partitions tool still reads the table (it
 ; sets the start to 0 meanwhile).
@@ -1041,7 +1041,11 @@ dpt_rs          std     dv_alsn+1       ; (again with 1: a GPT's header)
                 ldd     2,x
                 cmpd    #$5431          ; "T1"
                 beq     dpt_t
-dpt_1           ldd     #1
+dpt_1           cmpa    #$EB            ; a FAT volume over all of the drive (its
+                beq     dpt_no          ;   first sector starts with a jump; no
+                cmpa    #$E9            ;   volume of TIGER's has that many
+                beq     dpt_no          ;   sectors)
+                ldd     #1
                 bra     dpt_rs
 dpt_g           cmpd    #$4546          ; "EF"
                 bne     dpt_n
