@@ -65,6 +65,8 @@ def tree(disk, lsn):
 
 
 BOOT_TRACKS = (34, 68)          # (0.694) LSN 612 (the SDC), 1224 (XRoar)
+ANY_TRACK = 70                  # (2026-12-27) LSN 1260: every other drive's,
+                                #   where DD.BT points (Thistle reads it there)
 
 
 class HyImage:
@@ -114,7 +116,8 @@ class HyImage:
 
 
 def build(mb=15, swap_k=1024, name="HARD DISK", system=None, drives=None,
-          boot=None, kernal=None, bootdrv=None, mouse=False, apps=None, hy=False):
+          boot=None, kernal=None, bootdrv=None, mouse=False, apps=None, hy=False,
+          anytrack=None):
     total = min(mb * 4096, 65536)                       # 256-byte sectors
     tracks = total // SPT                               # (RBF's tracks: the
     if hy:                              # (2026-12-26) HyFS: launched from a
@@ -124,19 +127,25 @@ def build(mb=15, swap_k=1024, name="HARD DISK", system=None, drives=None,
     else:
         img = mkrbf.RBFImage(tracks, SPT, name, 0x4844,     #   Kernal reads LSNs)
                              when=datetime.datetime(2026, 1, 1), dir_sectors=8,
-                             reserve_tracks=BOOT_TRACKS if boot else ())
+                             reserve_tracks=(BOOT_TRACKS if boot else ()) +
+                             ((ANY_TRACK,) if anytrack else ()))
     if boot:                            # (0.694) a boot disk on the CoCo SDC
         track, _ = mkdsk.boot_track(bytearray(boot), kernal, load=0x9500, entry=0x9800,
                                     drv=bootdrv)   # (as mkdsk.py; 0.718: the driver apart)
         for t in BOOT_TRACKS:
             img.put(t * SPT, bytes(track))
         img.boot = (BOOT_TRACKS[0] * SPT, len(boot))
+        if anytrack:                    # (2026-12-27) tools/mkboothd.py any
+            img.put(ANY_TRACK * SPT, anytrack)
+            img.boot = (ANY_TRACK * SPT, len(anytrack))
         fd, start, n = img.add_file(mkdsk.KERNAL_NAME, bytes(kernal))
         print("%s: %d sectors from LSN %d" % (mkdsk.KERNAL_NAME, n, start))
     note = (b"This is TIGER's hard drive: drive C, on the IDE interface.\r\r"
             b"Its driver is the IDE file in System/Drivers, loaded at start-up for the "
             b"drives whose kind is IDE (Settings > Drives).")
     if boot:                            # (0.694)
+        if anytrack:
+            note += (b"\r\rThe Thistle disk starts it: IDE, or an emulator's virtual hard disk.")
         note += (b"\r\rOn a CoCo SDC it starts TIGER by itself: the image in "
                  b"the SDC's drive 0, then DOS. It is drive C then, as from a floppy.")
     user = [("Notepad Notes", mkdsk.make_geos_file(
@@ -209,6 +218,8 @@ def main():
     ap.add_argument("--hyfs", action="store_true", help="(2026-12-26) the volume as HyFS "
                     "(docs/hyfs.md), no swap file (memory backed by temporary files); "
                     "launched from a floppy")
+    ap.add_argument("--anytrack", help="(2026-12-27) with --boot: a second start-up track, "
+                    "for every other kind of drive (tools/mkboothd.py any), named in DD.BT")
     ap.add_argument("out")
     a = ap.parse_args()
     drv = [int(v, 0) for v in a.drives.split(",")] if a.drives else None
@@ -218,7 +229,8 @@ def main():
                     open(a.boot, "rb").read() if a.boot else None,
                     open(a.kernal, "rb").read() if a.kernal else None,
                     (a.bootdrv.split("=", 1)[0], open(a.bootdrv.split("=", 1)[1], "rb").read())
-                    if a.bootdrv else None, a.mouse, a.apps, a.hyfs)
+                    if a.bootdrv else None, a.mouse, a.apps, a.hyfs,
+                    open(a.anytrack, "rb").read() if a.anytrack else None)
     open(a.out, "wb").write(data)
     print("%s: %d sectors (%dK), %s" % (a.out, n, n // 4,
                                        "HyFS, no swap" if a.hyfs else "swap %dK" % a.swap))

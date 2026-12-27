@@ -282,8 +282,16 @@ $(BUILD)/tigeride.dsk: $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $(BUILD)
 # then the image itself, its TIGER Prefs one drive (launched from a floppy,
 # the launch disk's drives are kept: apps/drivers.asm)
 SDCBOOT := --boot $(BUILD)/bootsdc.bin --kernal $(BUILD)/kernal.bin --bootdrv "SDC Boot=$(BUILD)/sdcboot.drv"
-$(BUILD)/tigerhd.vhd: $(BUILD)/tiger.dsk $(BUILD)/applications.dsk $(BUILD)/bootsdc.bin $(BUILD)/kernalsdc.img tools/mkhdd.py tools/mkdsk.py tools/mkrbf.py tools/rbf.py
-	$(PYTHON) tools/mkhdd.py --system $(BUILD)/tiger.dsk --apps $(BUILD)/applications.dsk --drives 1,0,0,0 $(SDCBOOT) $@
+# (2026-12-27) the hard drive image starts by itself in every kind of drive:
+# a second start-up track has all their drivers (tools/mkboothd.py any; the
+# kinds as Thistle numbers them, 0 when Thistle did not say). The CoCo SDC's
+# own DOS command reads track 34: its loader stays there as it was
+ANYBOOT := $(SDCBOOT) --anytrack $(BUILD)/anytrack.bin
+ANYDRV := 2=$(BUILD)/ideboot.drv 6=$(BUILD)/vhdboot.drv 5=$(BUILD)/msdboot.drv 4=$(BUILD)/dwboot.drv 3=$(BUILD)/sdcboot.drv 0=$(BUILD)/ideboot.drv
+$(BUILD)/anytrack.bin: tools/mkboothd.py $(BUILD)/boothd.bin $(BUILD)/kernal.bin $(BUILD)/ideboot.drv $(BUILD)/vhdboot.drv $(BUILD)/msdboot.drv $(BUILD)/dwboot.drv $(BUILD)/sdcboot.drv
+	$(PYTHON) tools/mkboothd.py any $(BUILD)/boothd.bin $(BUILD)/kernal.bin $@ $(ANYDRV)
+$(BUILD)/tigerhd.vhd: $(BUILD)/tiger.dsk $(BUILD)/applications.dsk $(BUILD)/anytrack.bin $(BUILD)/bootsdc.bin $(BUILD)/kernalsdc.img tools/mkhdd.py tools/mkdsk.py tools/mkrbf.py tools/rbf.py
+	$(PYTHON) tools/mkhdd.py --system $(BUILD)/tiger.dsk --apps $(BUILD)/applications.dsk --drives 1,0,0,0 $(ANYBOOT) $@
 
 # (2026-12-19) the 360K OS disk: the wallpapers (all eight) left off, for
 # room; they and the fonts not on it are on the 360K Extras disk (a disk to
@@ -413,7 +421,7 @@ $(BUILD)/ttgo720.dsk: $(BUILD)/tigeros.dsk
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x0F,0,0 --notes 64 \
 		--mouse $(DSKFILES) $@
 $(BUILD)/ttgohd.vhd: $(BUILD)/tigerhd.vhd
-	$(PYTHON) tools/mkhdd.py --system $(BUILD)/tiger.dsk --apps $(BUILD)/applications.dsk --drives 1,0,0,0 --mouse $(SDCBOOT) $@
+	$(PYTHON) tools/mkhdd.py --system $(BUILD)/tiger.dsk --apps $(BUILD)/applications.dsk --drives 1,0,0,0 --mouse $(ANYBOOT) $@
 $(BUILD)/ttgovhdlaunch.dsk: $(BUILD)/tigervhdlaunch.dsk
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py $(THREEWAY) --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" \
 		--runtime --drives 3,0x01,0x73,0 --mouse --util "Drivers=$(BUILD)/drivers.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Write=$(BUILD)/hyfswr.mod" --util "Scheduler=$(BUILD)/sched.mod" --util "Scheduler 3=$(BUILD)/sched3.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" $@
@@ -437,8 +445,8 @@ $(BUILD)/tigermoohsd.img: $(BUILD)/tigerhd.vhd tools/mksdimg.py
 # disk's, and the real SDC mounts a .VHD as it is). A 2MB copy for XRoar
 # only: its CoCo SDC reads an image as a floppy, at most 256 tracks of two
 # sides (2.3MB), and by a floppy's name (.dsk)
-$(BUILD)/tigersdc2.dsk: $(BUILD)/tiger.dsk $(BUILD)/bootsdc.bin $(BUILD)/kernalsdc.img tools/mkhdd.py tools/mkdsk.py tools/mkrbf.py tools/rbf.py
-	$(PYTHON) tools/mkhdd.py --mb 2 --swap 256 --system $(BUILD)/tiger.dsk --drives 1,0,0,0 $(SDCBOOT) $@
+$(BUILD)/tigersdc2.dsk: $(BUILD)/tiger.dsk $(BUILD)/anytrack.bin $(BUILD)/bootsdc.bin $(BUILD)/kernalsdc.img tools/mkhdd.py tools/mkdsk.py tools/mkrbf.py tools/rbf.py
+	$(PYTHON) tools/mkhdd.py --mb 2 --swap 256 --system $(BUILD)/tiger.dsk --drives 1,0,0,0 $(ANYBOOT) $@
 
 # Disk drivers (0.543: out of the Kernal, drivers/*.asm, assembled at its end
 # against its symbols) and boot images: the Kernal with the disk's own

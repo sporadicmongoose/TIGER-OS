@@ -17,7 +17,13 @@ the 16-bit sum of its other bytes in its last two.
       The installer puts the driver after the loader, its length at offset
       41, the volume's first sector at 38, and the sum.
   mkboothd.py track LOADER KERNAL OUT DRIVER [BASE]
-      one finished track (tests; tools/mkhdd.py)
+      one finished track (tests)
+  mkboothd.py any LOADER KERNAL OUT KIND=DRIVER ...
+      one finished track with several drivers, for an image used in every
+      kind of drive (tools/mkhdd.py --track): KIND is Thistle's number for
+      the drive it started from (its information block, byte 39: 2 IDE, 3
+      CoCo SDC, 4 DriveWire, 5 MOOH SD, 6 virtual hard disk); 0, the last
+      one, is taken when Thistle did not start it
 """
 import sys
 
@@ -47,8 +53,29 @@ def track(b, drv, base=0):
     return bytes(t) + (sum(t) & 0xFFFF).to_bytes(2, "big")
 
 
+def anydrive(ents):
+    tab, body, seen = b"", b"", {}
+    o = 5 * len(ents)
+    for k, d in ents:
+        if d not in seen:               # (one driver for two kinds: once)
+            seen[d] = o + len(body)
+            body += d
+        tab += bytes([k]) + seen[d].to_bytes(2, "big") + len(d).to_bytes(2, "big")
+    if ents[-1][0]:
+        sys.exit("mkboothd: the last driver must be kind 0's")
+    return tab + body
+
+
 def main():
     a = sys.argv[1:]
+    if a[0] == "any":
+        ents = [(int(k, 0), open(f, "rb").read()) for k, f in (x.split("=", 1) for x in a[4:])]
+        t = bytearray(track(loader(a[1], a[2]), anydrive(ents)))
+        t[O_BLOB:O_BLOB + 2] = b"\0\0"
+        t[-2:] = (sum(t[:-2]) & 0xFFFF).to_bytes(2, "big")
+        open(a[3], "wb").write(t)
+        print("mkboothd: %d drivers in one track, %d bytes free" % (len(ents), TRACK - 2 - len(bytes(t[:-2]).rstrip(b"\0"))))
+        return
     if a[0] == "track":
         open(a[3], "wb").write(track(loader(a[1], a[2]), open(a[4], "rb").read(),
                                      int(a[5], 0) if len(a) > 5 else 0))

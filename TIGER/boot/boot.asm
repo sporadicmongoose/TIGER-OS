@@ -62,6 +62,7 @@ BEND            equ     BOOT_END
                 include "geosregs.inc"
                 include "geosvars.inc"
                 include "dvsyms.inc"
+                include "thistle.inc"
         endc
                 org     BOOT_LOAD
                 fcc     "OS"
@@ -90,7 +91,9 @@ d_dname         zmb     24              ;   (DRV_AREA) and its file's name in
 ; tools/mkboothd.py makes the tracks; d_csum is the sum of .KERNAL's bytes.
 ;----------------------------------------------------------------------
 d_base          fcb     0,0,0           ; (offset 38) the volume's first sector
-d_blob          fdb     0               ; (offset 41) the driver's bytes
+d_blob          fdb     0               ; (offset 41) the driver's bytes; 0: a
+                                        ;   table of them, for every kind of
+                                        ;   drive (hd_drv)
         endc
 
 ; RBF structure offsets (refs/nitros9/rbf.d)
@@ -486,11 +489,35 @@ loaded          lbsr    dot
                 jmp     [d_entry,pcr]
 hd_bad          leax    s_kernbad,pcr
                 lbra    fail
-; hd_drv: the driver at the track's end into its place
+; hd_drv: the driver at the track's end into its place. (2026-12-27) d_blob
+; 0: several drivers (the hard drive image is one for all kinds of drive):
+; entries of 5 bytes, the kind as Thistle numbers it (THB_KIND), the driver's
+; offset from hd_blob, its bytes; the last one, kind 0, is taken if Thistle
+; did not start this or named no kind here
 hd_drv          sta     SAM_TYS
                 leax    hd_blob,pcr
-                ldy     #DRV_AREA
                 ldu     d_blob,pcr
+                bne     hdd_go
+                clrb                    ; B: the kind
+                ldy     #THB_AT
+                ldu     ,y
+                cmpu    #$5448          ; "THST"
+                bne     hdd_k
+                ldu     2,y
+                cmpu    #$5354
+                bne     hdd_k
+                ldb     THB_KIND,y
+hdd_k           lda     ,x
+                beq     hdd_f
+                cmpb    ,x
+                beq     hdd_f
+                leax    5,x
+                bra     hdd_k
+hdd_f           ldu     3,x
+                ldd     1,x
+                leax    hd_blob,pcr
+                leax    d,x
+hdd_go          ldy     #DRV_AREA
 hdd_l           lda     ,x+
                 sta     ,y+
                 leau    -1,u
