@@ -215,6 +215,7 @@ drm_z           lbsr    dr_sxr          ; (0.693) Swap Windows' unused: back
                 ldx     dr_fx,pcr
                 jsr     mm_rel
 drm_zz          lbsr    dr_low          ; (0.691) a MOOH: a driver out of the pool
+                lbsr    dr_up           ; (2026-12-27) a stock 64K: up beside HyFS
                 lda     #$FF            ; (0.554) the search path found again
                 sta     sp_drv          ;   (File Tools, with the pool free and
                 lbra    dr_wd           ;   from the system drive now); (0.707)
@@ -310,6 +311,93 @@ dlo_n           puls    b
                 lbne    dlo_l
 dlo_x           rts
 dlo_st          fdb     0
+
+;----------------------------------------------------------------------
+; dr_up (2026-12-27): on a stock 64K with a HyFS volume, the drivers loaded
+; before the HyFS module were left at the bottom of the pages it was loaded
+; through, 13 pages below the rest: the pool in two pieces, neither with
+; room for the UI Library's 15 beside the deskTop (its boxes had no frames,
+; its menu bar no clock). Each is copied to the highest free pages, as
+; dr_low copies one down, and its old pages let go.
+;----------------------------------------------------------------------
+dr_up           tst     dr_hf,pcr
+                lbeq    dlo_x
+                tst     mmuKind
+                lbne    dlo_x
+                leau    dr_desc,pcr
+                ldb     #KINDS
+dru_l           pshs    b,u
+                lda     MD_H,u          ; loaded, in the pool?
+                lbmi    dru_n
+                ldb     #4              ; its handle's entry: page, pages
+                mul
+                addd    #HANDLE_TAB
+                tfr     d,x
+                ldd     ,x
+                std     du_pg,pcr
+                lda     #DU_LOW/256     ; (one of 512 bytes or less: into the
+                sta     mm_start        ;   disk cache's last two sectors, out
+                lda     #$FE            ;   of the pool: a hard drive needs no
+                cmpb    #2              ;   cache of three)
+                bne     dru_p
+                tst     du_lo,pcr
+                bne     dru_p
+                inc     du_lo,pcr
+                sta     du_h,pcr
+                ldy     bv_rd           ; the cache: one sector, emptied
+                lda     #1
+                sta     -1,y
+                jsr     [bv_dci]
+                lda     mm_start
+                bra     dru_m
+dru_p           jsr     mm_newtop       ; (A: the new pages' handle)
+                bcs     dru_n
+                sta     du_h,pcr
+                lda     mm_start
+                cmpa    du_pg,pcr
+                blo     dru_f           ; (no higher: as it is)
+dru_m           pshs    cc              ; (no interrupt while it moves)
+                orcc    #$50
+                clrb
+                tfr     d,y             ; Y: where to
+                lda     du_pg,pcr
+                tfr     d,x             ; X: from
+dru_c           ldd     ,x++
+                std     ,y++
+                tfr     y,d
+                tstb
+                bne     dru_c
+                dec     du_pg+1,pcr
+                bne     dru_c
+                ldx     #dv_tab         ; its table there; every drive it
+                lda     mm_start        ;   serves
+                suba    du_pg,pcr
+                clrb
+                addd    MD_VEC,u
+dru_t           ldy     ,x++
+                cmpy    MD_VEC,u
+                bne     dru_t2
+                std     -2,x
+dru_t2          cmpx    #dv_tab+2*4
+                blo     dru_t
+                std     MD_VEC,u
+                puls    cc
+                lda     MD_H,u          ; the old pages back, the new its own
+                ldb     du_h,pcr
+                stb     MD_H,u
+                bra     dru_g
+dru_f           lda     du_h,pcr
+dru_g           jsr     mm_dispose
+dru_n           puls    b,u
+                leau    6,u
+                decb
+                lbne    dru_l
+                rts
+du_pg           fcb     0,0             ; its page, its pages
+du_h            fcb     0
+du_lo           fcb     0
+DU_LOW          equ     DC_DATA+$100
+dr_hf           fcb     0               ; the HyFS module was loaded
 
 ;----------------------------------------------------------------------
 ; dr_swin (0.674, Memory stage 2): the Memory page's "On the hard drive"
@@ -646,6 +734,7 @@ drf_l           ldb     dr_d,pcr
                 ldx     #rb_desc        ; one is enough: loaded
                 jsr     ld_res
                 bcs     drf_x
+                inc     dr_hf,pcr
                 jsr     ,x
                 bra     drf_x
 drf_n           inc     dr_d,pcr
@@ -1044,7 +1133,13 @@ drp_n           leax    3,x
 ; waits for a sector (dk_live: its timing).
 ;----------------------------------------------------------------------
 WD_PG           equ     3
-dr_wd           ldb     #WD_PG          ; at the pool's top, below the drivers
+; (2026-12-27) Nor on a stock 64K with a HyFS volume: it can only stop a
+; program there, not repair, and the deskTop needs its pages.
+dr_wd           lda     mmuKind
+                bne     dwd_y
+                tst     dr_hf,pcr
+                lbne    dwd_x
+dwd_y           ldb     #WD_PG          ; at the pool's top, below the drivers
                 jsr     mm_newtop       ;   (the pool kept in one piece)
                 lbcs    dwd_x
                 lda     mm_start

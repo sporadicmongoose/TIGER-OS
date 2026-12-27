@@ -1259,7 +1259,11 @@ k_LdApplic      lbsr    k_GetFHdrInfo   ; r1 = first data block
                 ldd     la_hdr+M_ID
                 cmpd    #M_SYNC
                 lbne    la_geos
-                ldd     la_hdr+M_SIZE   ; pages = (size + data + 255) / 256:
+                lda     dt_h            ; (2026-12-27) no deskTop in memory:
+                inca                    ;   nothing left at the pool's bottom,
+                bne     la_sz           ;   which split it under the one read
+                lbsr    lda_fu
+la_sz           ldd     la_hdr+M_SIZE   ; pages = (size + data + 255) / 256:
                 addd    la_hdr+M_MEM    ;   the data memory it asks for
                 addd    #255            ;   follows it (as OS-9's)
                 tfr     a,b
@@ -1426,6 +1430,11 @@ k_StartAppl     orcc    #CC_I|CC_F      ; mask interrupts during re-init
 ; that, recovers the whole screen from the back and returns from
 ; LdDeskAcc (as GEOS: the caller carries on after the call). A GEOS-style
 ; file (not a module) loads at its header's address and is called.
+; File Tools' pages and the UI Library's back
+lda_fu          ldx     #ft_desc
+                lbsr    md_free
+                ldx     #ui_desc
+                lbra    md_free
 k_LdDeskAcc     sts     da_sp           ; RstrAppl returns from here
                 lbsr    k_GetFHdrInfo   ; r9: its directory entry
                 lbcs    lda_err
@@ -1446,10 +1455,10 @@ k_LdDeskAcc     sts     da_sp           ; RstrAppl returns from here
                 tfr     a,b
                 clr     da_evdt
                 pshs    b
-                ldx     #ft_desc        ; (0.644) File Tools (the deskTop's)
-                lbsr    md_free         ;   and the UI Library let go first: the
-                ldx     #ui_desc        ;   accessory then sits low, beside the
-                lbsr    md_free         ;   deskTop, with room above it for what
+                bsr     lda_fu          ; (0.644) File Tools (the deskTop's)
+                                        ;   and the UI Library let go first: the
+                                        ;   accessory then sits low, beside the
+                                        ;   deskTop, with room above it for what
                                         ;   it loads; not above them in the
                                         ;   pool's middle, where it split the
                                         ;   room a library it loads needs (the
@@ -1461,11 +1470,12 @@ k_LdDeskAcc     sts     da_sp           ; RstrAppl returns from here
                 bcc     lda_got
                 lda     dt_h            ; no room: the deskTop, if it is the
                 cmpa    #$FF            ;   one running, goes (and is read
-                beq     lda_nm          ;   again when the accessory ends:
+                beq     lda_td          ;   again when the accessory ends:
                 cmpa    app_h           ;   2026-11-02, no room
                 bne     lda_nm          ;   for the Calculator)
-                lbsr    dt_evict
                 inc     da_evdt
+lda_td          lbsr    dt_evict        ; (2026-12-27: with no deskTop, an idle
+                bcs     lda_nm          ;   Display Manager)
                 ldb     ,s
                 lbsr    mm_newtop
                 bcc     lda_got

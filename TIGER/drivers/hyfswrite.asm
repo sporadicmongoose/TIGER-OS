@@ -129,6 +129,7 @@ hm_go           sta     hm_op,pcr
                 lbsr    isdesc
                 bcc    wd_fd           ; a descriptor
                 ldd     wv_lsn,pcr
+                leax    rw2,pcr         ; (as it is on the disk: in_rng)
                 jsr     [w_inrw,pcr]
                 lbcc    wd_dir          ; a folder's block (U its range)
                 ldd     wv_lsn,pcr      ; data: as it is
@@ -1180,6 +1181,7 @@ wf_nq           ldd     #0
 wf_r1           ldd     wf_c,pcr        ; a folder's block: forgotten
                 ldu     rv_ds,pcr
                 addd    DS_ZS,u
+                leax    w_nul,pcr       ; (only if remembered)
                 jsr     [w_inrw,pcr]
                 bcs     wf_n1
                 clr     ,u
@@ -2180,6 +2182,7 @@ w_rd            fdb     0
 rv_ds           fdb     0
 w_rngw          fdb     0
 w_inrw          fdb     0
+w_nul           fcb     0
 w_b4            fdb     0               ; (2026-12-22) the HyFS module's rw1:
                                         ;   a buffer it doesn't use while
                                         ;   writing (a page less here)

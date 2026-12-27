@@ -77,6 +77,10 @@ mm_pg_test      pshs    a,x             ; B = page: Z set when free
 ; user 2026-11-02).
 mm_init         ldx     #ALLOC_MAP
                 ldd     #$FFFF
+                sta     FM_H            ; (2026-12-27) no File Manager: before the
+                                        ;   first deskTop it held anything, and
+                                        ;   md_load, short of room, let go what
+                                        ;   it named (the I/O Manager, at 1)
 mmi_fill        std     ,x++
                 cmpx    #ALLOC_MAP+32
                 blo     mmi_fill

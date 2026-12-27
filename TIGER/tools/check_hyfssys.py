@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+"""check_hyfssys.py - the system on a HyFS hard drive, on a stock 64K, in XRoar
+(IDE; launched from tigerhdlaunch360.dsk): the start-up's boxes, the deskTop,
+its drive's window, a folder made, TigerWRITE started; then the volume checked.
+From TIGER/. About a minute.   tools/check_hyfssys.py [--shots DIR]"""
+import os
+import subprocess
+import sys
+import tempfile
+
+sys.path.insert(0, "tools")
+import hyfs                                             # noqa: E402
+
+B = "build/coco2/"
+T = tempfile.mkdtemp(prefix="hyfssys")
+S = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else T
+HD = os.path.join(T, "h.vhd")
+subprocess.run([sys.executable, "tools/mkhdd.py", "--hyfs", "--system", B + "tiger360.dsk",
+                "--apps", B + "apps360.dsk", "--drives", "1,0,0,0", HD], check=True, stdout=subprocess.DEVNULL)
+steps = """at 130 type AL
+at 134 key enter
+at 160 shot %s/clock.png
+at 165 key enter
+at 190 key r
+at 225 key enter
+at 255 ckey u
+at 275 type STUFF
+at 280 key enter
+at 310 shot %s/folder.png
+at 310 ram %s/a.ram
+at 314 point 76 52
+at 316 dclick
+at 340 point 20 52
+at 342 dclick
+at 385 shot %s/write.png
+at 385 ram %s/b.ram
+end 387
+""" % (S, S, T, S, T)
+open(os.path.join(T, "s"), "w").write(steps)
+subprocess.run([sys.executable, "tools/xrdev.py", B + "tigerhdlaunch360.dsk", os.path.join(T, "s"), "--keep"],
+               env=dict(os.environ, IDEHD=HD), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+bad = 0
+
+
+def say(what, ok):
+    global bad
+    bad += not ok
+    print("check_hyfssys: %-44s %s" % (what, "ok" if ok else "FAILED"))
+
+
+def runs(ram, mod):                     # the module at the pool's bottom
+    m, r = open(B + mod + ".mod", "rb").read(), open(os.path.join(T, ram), "rb").read()
+    return r[0x2800:0x2810] == m[:16] and sum(a == b for a, b in zip(r[0x2800:0x3800], m[:4096])) > 3000
+
+
+v = hyfs.Volume(bytearray(open(HD, "rb").read()))
+say("the deskTop, whole", runs("a.ram", "desktop"))
+try:
+    v.walk("/STUFF")
+    ok = True
+except Exception:
+    ok = False
+say("a folder made", ok)
+say("TigerWRITE running", runs("b.ram", "tigerwrite"))
+p = v.check()
+say("the volume sound %s" % "; ".join(p[:3]), p == [])
+sys.exit(bad != 0)

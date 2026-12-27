@@ -50,7 +50,7 @@ DS_TC           equ     16              ; (2026-12-26) 1: its temporary files
 DS_BL           equ     17              ; (2026-12-26) the bootstrap area's
 DS_BN           equ     19              ;   first LSN and sectors (0: none)
 DS_SZ           equ     21
-NRANGE          equ     8               ; folders' blocks remembered
+NRANGE          equ     16              ; folders' blocks remembered
 RG_SZ           equ     7               ;   (drive + 1, first LSN, sectors,
                                         ;   the folder's descriptor)
 ; RBF
@@ -285,7 +285,8 @@ rv_rngw         std     rv_lsn,pcr
                 bsr     nsegs
                 stb     mf_ns,pcr
                 lbra    rng_fd
-; rv_inrw (the writer's): D = an LSN: carry clear if a folder's block,
+; rv_inrw (the writer's): D = an LSN, X = its sector as it is on the disk:
+; carry clear if a folder's block,
 ; U its entry (5,u its folder's FD)
 rv_inrw         std     rv_lsn,pcr
                 lbra    in_rng
@@ -344,7 +345,8 @@ rvr_2           cmpa    #1              ; the second: a small one's bytes?
                 bne     rvr_fb0
                 lbra    mk_inl
 rvr_fb0
-rvr_fb          lbsr    in_rng          ; a folder's block?
+rvr_fb          ldx     rv_buf,pcr
+                lbsr    in_rng          ; a folder's block?
                 lbcs    ok
                 ldx     rv_buf,pcr      ; yes: as an RBF folder sector
                 lbsr    cp_w1
@@ -845,7 +847,7 @@ rng_fd          ldx     rv_buf,pcr      ; the FD just made: its segments
                 ldb     mf_ns,pcr
 rf_l            tstb
                 beq     rf_x
-                pshs    b,x
+                pshs    b
                 lda     rg_nx,pcr       ; the next place, round
                 inca
                 anda    #NRANGE-1
@@ -864,13 +866,17 @@ rf_l            tstb
                 std     3,u
                 ldd     rv_lsn,pcr      ; (2026-12-21) its folder's descriptor
                 std     5,u
-                puls    b,x
+                puls    b
                 leax    5,x
                 decb
                 bra     rf_l
 rf_x            rts
-; carry clear if rv_lsn is in one (U: its entry; 5,u its folder's FD)
-in_rng          leau    rg_tab,pcr
+; X = the sector rv_lsn as it is on the disk: carry clear if it is in one
+; (U: its entry; 5,u its folder's FD)
+in_rng          bsr     ir_s
+                bcs     ir_z
+                rts
+ir_s            leau    rg_tab,pcr
                 ldb     #NRANGE
                 lda     curDrive
                 anda    #3
@@ -891,6 +897,64 @@ ir_n            leau    RG_SZ,u
                 rts
 ir_y            puls    a,b
                 andcc   #$FE
+                rts
+; (2026-12-27) forgotten since (another drive's LSN 0 read, or a module
+; loaded: other folders took its place)? The deskTop then had the block raw
+; as an RBF one, and the writer took it for data and wrote RBF's bytes over
+; it. A block says what it is: its first entry (length = the name's + 15,
+; an address below 64K) and its CRC; the first file's descriptor says whose
+; it is ($20). Remembered again.
+ir_z            ldu     rv_ds,pcr
+                tst     DS_SH,u
+                bne     ir_no
+                lda     ,x
+                suba    #15
+                bls     ir_no
+                cmpa    1,x
+                bne     ir_no
+                ldd     4,x
+                bne     ir_no
+                lbsr    crc_ok
+                bcs     ir_no
+                tfr     x,y
+ir_f            clra                    ; the first entry in use
+                ldb     ,y
+                beq     ir_no
+                ldu     6,y
+                bne     ir_g
+                leay    d,y
+                bra     ir_f
+ir_g            stx     rv_buf,pcr      ; (X, the sector's buffer: the
+                tfr     u,d             ;   folder's FD is made in it, then
+                bsr     ir_rd           ;   the sector read again)
+                bcs     ir_no
+                ldd     rw1+$22,pcr     ; its folder: does it have this block?
+                bsr     ir_rd           ;   (a freed one, now a file's data,
+                bcs     ir_no           ;   can look the same)
+                lda     rw1+3,pcr
+                cmpa    #2
+                bne     ir_no
+                ldx     rv_lsn,pcr
+                pshs    x
+                ldd     ir_d,pcr
+                std     rv_lsn,pcr
+                lbsr    mk_fd           ; (its blocks remembered: rng_fd)
+                puls    d
+                std     rv_lsn,pcr
+                lbsr    raw
+                bcs     ir_no
+                lbra    ir_s
+; D = a cluster: its descriptor into rw1 (ir_d its LSN); carry set: none
+ir_rd           lbsr    c2lsn
+                std     ir_d,pcr
+                leax    rw1,pcr
+                lbsr    raw_at
+                bcs     ir_rx
+                leax    rw1,pcr
+                lbra    isdesc
+ir_rx           rts
+ir_d            fdb     0
+ir_no           orcc    #1
                 rts
 ; the drive's forgotten
 rng_clr         leau    rg_tab,pcr

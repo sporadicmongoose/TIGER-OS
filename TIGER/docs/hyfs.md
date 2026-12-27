@@ -83,6 +83,11 @@ works unchanged:
   its cluster taken from the map, the Kernal's copy of that map sector
   marked too). Written anywhere else it is kept as it is (an RBF FD not
   yet in a folder, or a file's data: the view cannot tell them apart).
+- **A folder block** is one the view remembers from its folder's
+  descriptor (16 runs). A sector not remembered that has a folder block's
+  form (its first entry, its CRC) is asked about: the first entry's
+  descriptor names its folder, and the folder's own extents say whether
+  the sector is still its (2026-12-27; a freed block keeps its form).
 - **A folder sector** written (a remembered folder block) is turned into
   HyFS entries. An entry whose sector holds an RBF FD is first made a
   HyFS descriptor from it (its folder at $20 the folder written); an

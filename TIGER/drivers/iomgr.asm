@@ -91,7 +91,7 @@ m_dcinv         pshs    d,x
                 lda     curDrive
                 anda    #3
                 ldx     #DC_TAG
-                ldb     #DC_N
+                ldb     dc_n,pcr
 dcv_l           cmpa    ,x
                 bne     dcv_n
                 clr     1,x             ; (and its drive below)
@@ -110,7 +110,7 @@ dc_find         std     dc_lsn,pcr
                 anda    #3
                 ldu     #DC_TAG
                 ldy     #DC_DATA
-                ldb     #DC_N
+                ldb     dc_n,pcr
 dcf_l           cmpa    ,u
                 bne     dcf_n
                 pshs    d
@@ -132,7 +132,7 @@ dcf_y           andcc   #~CC_C
 dc_slot         ldu     #DC_TAG
                 ldy     #DC_DATA
                 clr     dc_best,pcr
-                ldb     #DC_N
+                ldb     dc_n,pcr
 dcs_l           lda     ,u
                 cmpa    #$FF
                 beq     dcs_x
@@ -163,6 +163,10 @@ dcc_l           ldu     ,y++
 ; ReadLSN: D = a logical sector of curDrive's disk, X = a 256-byte buffer.
 ; Carry set, X = the error. Y and U kept.
 ;----------------------------------------------------------------------
+dc_n            fcb     DC_N            ; (2026-12-27) the cache's sectors: 1 once
+                                        ;   the Drivers module has a driver in
+                                        ;   the others' place (at bv_rd's
+                                        ;   routine less one: apps/drivers.asm)
 m_rd            pshs    y,u
                 ldu     bv_fs           ; (2026-12-20) the HyFS module first,
                 beq     mrd_p           ;   if loaded: it reads through rrl_c

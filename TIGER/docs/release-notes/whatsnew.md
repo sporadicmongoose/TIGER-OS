@@ -29,6 +29,20 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.23 [Kernal 0.2.40] (27 December)
+
+#### Added
+- **TIGER runs from a HyFS hard drive on a 64K machine:** the start-up, the deskTop, folders and programs. This is for trying out: the hard drive images still use the older file system, large programs such as TigerWRITE cannot save to HyFS on 64K yet, and a Color Computer 3 or a MOOH cannot start from HyFS yet.
+
+#### Changed
+- **More room for the deskTop on a 64K machine with a HyFS hard drive:** 18 pages in one piece beside it, where there were 13 in two.
+
+#### Fixed
+- **HyFS could damage a folder.** After other folders had been read, a change to a folder could be written in the wrong form, and its files lost. Names in a HyFS folder could also show as garbage.
+- **A crash on a Color Computer 3 with a hard drive,** when making a folder or opening another small window soon after starting.
+- **The Clock box was skipped at start-up** when memory was short.
+- **Less room after making a folder on a 64K machine:** the deskTop came back in the middle of memory, and a window could then be empty.
+
 ### 0.8.22 [Kernal 0.2.39] (27 December)
 
 #### Added

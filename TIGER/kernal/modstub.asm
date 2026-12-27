@@ -575,15 +575,14 @@ mdl_ix          fcb     0
 mdl_drv         fcb     0
 mdl_pg          fcb     0
 ; mdl_nw (2026-12-22): B pages for the module being loaded (mm_new); the
-; Display Manager on a MOOH or Color Computer 3 at the pool's top
-; (mm_newtop): it maps the GIME's or MOOH's blocks into the window at
-; $2000-$3FFF, and the pool's bottom is inside it
+; Display Manager at the pool's top (mm_newtop): on a MOOH or Color
+; Computer 3 it maps their blocks into the window at $2000-$3FFF, and the
+; pool's bottom is inside it; on a stock 64K (2026-12-27) it was left idle
+; at the bottom, the deskTop read in above it, the room in two pieces
 mdl_nw          ldx     mdl_d
                 cmpx    #td_desc
-                bne     mdn_l
-                tst     mmuKind
-                lbne    mm_newtop
-mdn_l           lbra    mm_new
+                lbeq    mm_newtop
+                lbra    mm_new
 mdl_jmp         fdb     0
 mdl_cd          fdb     0
 mdl_r1          fdb     0

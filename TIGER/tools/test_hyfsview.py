@@ -482,6 +482,26 @@ check("after the delete only the extent block left over (%s)" % "; ".join(probs[
       len(probs) == 1 and "in no file" in probs[0])
 check("every cluster back but the block's (%d -> %d)" % (free1, v2.z_free), v2.z_free == free1 - 1)
 
+print("a folder's block forgotten (2026-12-27)")
+ld = k.dir_lsns(user)[0]
+seen = hv.read(ld)[1]
+
+
+def forget():
+    for q in range(16 * 7):
+        hv.bus.m[BASE + SY["rg_tab"] + q] = 0
+
+
+forget()
+check("read: an RBF folder sector all the same", hv.read(ld)[1] == seen)
+forget()
+ok, _ = hv.write(ld, bytes(seen))
+v2 = hyfs.Volume(img)
+probs = v2.check()
+check("written: still a sound HyFS block (%s)" % "; ".join(probs[:3]), ok and len(probs) == 1 and "in no file" in probs[0])
+forget()
+check("and the same names in it", hv.read(ld)[1] == seen and seen[0] != 0)
+
 if FAIL:
     print("%d failed" % len(FAIL))
     sys.exit(1)
