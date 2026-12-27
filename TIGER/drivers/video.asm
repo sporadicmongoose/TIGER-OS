@@ -237,10 +237,10 @@ ST_IF           equ     $80             ; (2026-12-19) + kind: shown only if
 v_tab           fdb     vidCfg
                 fcb     24,8
                 fcb     ST_CHOICE|ST_IF,0,7,0
-                fcn     "Screen:"
-                fcb     2
-                fcn     "Black and white"
-                fcn     "Green"
+                fcn     "Look:"         ; (2026-12-27) one 2-colour screen, two
+                fcb     2               ;   looks: only the VDG's CSS differs
+                fcn     "White"
+                fcn     "Green (clearer on a TV)"
 ; (2026-12-22) on a Color Computer 3, a third: Colour, the four-colour desk
 ; (GIME Video's g_desk: artifact colour on any monitor)
 ; (2026-12-22, stage C1) and the GIME's own 640 x 225 x 4 and 320 x 225 x
@@ -261,15 +261,15 @@ v_tab           fdb     vidCfg
                 fcb     2
                 fcn     "RGB"
                 fcn     "Composite"
-                fcb     ST_TILES,2
-                fcn     "Background:"
-                fcb     8
-                fcb     7,2,5,3,15,17,19,0
                 fcb     ST_CHOICE,3     ; (2026-12-27) the names under icons: the
                 fcn     "Icon names:"   ;   system font, or TIGER 5 (the deskTop)
                 fcb     2
                 fcn     "Normal"
                 fcn     "Small"
+                fcb     ST_TILES,2
+                fcn     "Background:"
+                fcb     8
+                fcb     7,2,5,3,15,17,19,0
                 fcb     ST_PICTURE,5
                 fcn     "Wallpaper:"
                 fcn     "Wallpaper "

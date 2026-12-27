@@ -48,7 +48,7 @@ pointer speed), so the panel code is one routine for every driver.
 ## 3. The video driver (decided with 2026-11-02)
 
 **CoCo 2 driver (built, apps/video.asm, file "Video"):**
-- **GUI modes (256 x 192, the VDG's RG6):** "Black and white", "Green" (the VDG's other colour set, CSS 0: black and
+- **GUI modes (256 x 192, the VDG's RG6; Display calls them "Look": White, Green):** "Black and white", "Green" (the VDG's other colour set, CSS 0: black and
   green, as DeskMate's green screen) or "Color mode" (artifact colour: black, white, orange,
   blue). The phase is not a setting with a "normal" value (2026-11-02: it changes at every power-up and
   reset): in color mode the Display panel shows a box in pattern $55 and asks "This box looks: Blue / Red", and

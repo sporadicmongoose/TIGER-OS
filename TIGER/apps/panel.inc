@@ -430,8 +430,9 @@ tl_l            lda     pn_c,pcr        ; its x: TX + 18 c
 ; count, names. The picture (64 x 48, BitmapUp's form, from byte 6144 of
 ; "prefix n": art/wallpapers.py) in a frame, < and > beside it, the name
 ; under it. X past the setting.
-PI_X            equ     96              ; the picture (byte column 12)
-PI_SIZE         equ     10+48+10        ; the rows it takes, label included
+PI_X            equ     128             ; the picture (byte column 16: 96 ran
+                                        ;   over the list's line, x 70)
+PI_SIZE         equ     12+48+10        ; the rows it takes, label included
 picture         stx     pn_ppf,pcr
 pic_p           tst     ,x+
                 bne     pic_p
@@ -445,7 +446,7 @@ pic_n           tst     ,x+
                 bne     pic_n
                 pshs    x
                 lda     pn_y,pcr        ; the picture's top (under the label)
-                adda    #10
+                adda    #12
                 sta     pn_py,pcr
                 adda    #18             ; < and >: noted (their row)
                 sta     pn_y,pcr
