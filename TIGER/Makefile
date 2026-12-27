@@ -927,3 +927,9 @@ $(BUILD)/sttest.dsk: $(BUILD)/tiger360.dsk $(BUILD)/sttest.mod
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 3,0x06,0x33,0 \
 		--notes 16 --fonts California,University $(DSK360) --app "Stream Test=$(BUILD)/sttest.mod" --autostart "Stream Test" $@
+# (2026-12-27) Free Test: swap slots given back (apps/lftest.asm; tools/check_vmfree.py)
+$(BUILD)/lftest.mod: apps/linmem.asm
+$(BUILD)/lftest.dsk: $(BUILD)/tiger360.dsk $(BUILD)/lftest.mod
+	cp $(BUILD)/tiger360.dsk $@
+	$(PYTHON) sdk/tools/tigerdisk.py put $@ $(BUILD)/lftest.mod "Free Test"
+	$(PYTHON) sdk/tools/tigerdisk.py start $@ "Free Test"

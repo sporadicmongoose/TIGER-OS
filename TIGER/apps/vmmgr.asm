@@ -682,9 +682,9 @@ vm_sfree_s      cmpy    #BK_SLOT
                 lsra
                 rorb
                 pshs    b               ; the carrier
-                lda     #1              ; the quarter's bit
-                tfr     y,d
-                andb    #3
+                tfr     y,d             ; the quarter's bit (2026-12-27: A was
+                lda     #1              ;   set before the TFR, which cleared it:
+                andb    #3              ;   no quarter was ever given back)
 vsfs_k          tstb
                 beq     vsfs_b
                 lsla

@@ -383,6 +383,11 @@ to hold it (a table of 8192 pages does not fit in the Kernal's RAM).
   (`VM_SHARE`, memmap.inc). The manager is 6.6K as a result. `tools/check_stream.py` (apps/sttest.asm, with
   `--mooh` only: no swap needed) runs the stream calls with frames across page boundaries; `tools/check_sw.py
   --mooh` runs them with pieces only.
+- **Swap slots of small pages (fixed 2026-12-27):** a 2K page's quarter of a swap slot was never given back, neither
+  when the page was read back in nor by VMFree, so a swap file filled up for good until the program ended.
+  `tools/check_vmfree.py` (apps/lftest.asm: 16K written, read and freed eight times beside 24K of swap) checks it.
+- **How much fits on a stock 64K:** the swap file plus the 2K frames in the pool: 28K with the 360K disk's 24K file.
+  Linear Test wants 40K, so it needs the 720K test disk (64K of swap) or a MOOH.
 - **Tests:** `tools/test_linmem.py` (the library against a model, handles up to 4.7M); `tools/check_hyfsbig.sh` (a
   3000K handle in a HyFS temporary file, `--sectors` makes the volume big enough);
   `make build/coco2/hyfsbig.dsk` for the test disk; `tools/check_sw.py` (apps/swtest.asm: the sliding text, on a
