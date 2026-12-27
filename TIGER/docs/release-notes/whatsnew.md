@@ -29,6 +29,17 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.33 [Kernal 0.2.44] (27 December)
+
+#### Changed
+- **For programmers: far calls,** which let a program be larger than the 64K, are faster (1.4 ms a call and its return on a 64K machine) and have left the Kernal, which has more room for it.
+
+#### Fixed
+- **For programmers:** on a machine without extra memory a program running in pieces could crash when a piece came back to another place in memory.
+
+#### Tested
+- In an emulator only, not on a real Color Computer.
+
 ### 0.8.32 [Kernal 0.2.43] (27 December)
 
 #### Fixed
