@@ -17,7 +17,11 @@
 ; memory only; Undo takes the last change back (4 deep); Apply writes the
 ; table and gives each new TIGER or NitrOS-9 partition an empty RBF volume,
 ; each new swap partition its header. A partition a drive is using cannot
-; be deleted or retyped. Next: Create table, Resize and Move.
+; be deleted or retyped. (2026-12-27) New on a disk without a table makes an
+; empty one, in memory like the rest: Apply writes it. Not on another
+; system's disk. Next: Resize and Move.
+;
+; Started by Install TIGER (utilCmd PT_RET), Close goes back to it.
 ;
 ; The device's sector 0 is read with the drive's partition start set to 0
 ; for the moment (the Kernal's dv_part), then put back.
@@ -51,6 +55,9 @@ CX_SIZE         equ     150
 CX_USE          equ     200
 DY              equ     166             ; the detail line
 PT_MAX          equ     7
+PT_RET          equ     $49             ; (apps/instui.inc)
+P_FIRST         equ     64              ; a table's first free sector (a GPT's
+                                        ;   place, 1-33, left: docs/gpt-standard.md)
 PT_TIGER        equ     $54
 PT_NITROS       equ     $4F
 PT_RSDOS        equ     $52
@@ -83,7 +90,12 @@ mod_start       fdb     M_SYNC
 mod_name        fcs     "Partitions"
 
 ;----------------------------------------------------------------------
-app_start       clr     p_sel,pcr
+app_start       lda     utilCmd
+                clr     utilCmd
+                cmpa    #PT_RET
+                bne     as_n
+                inc     p_ret,pcr
+as_n            clr     p_sel,pcr
                 lbsr    p_drives        ; the drives that can hold a table
                 tst     p_nd,pcr
                 bne     as_d
@@ -163,28 +175,41 @@ p_load          ldb     p_di,pcr
                 pshs    cc              ; (2026-12-19) the caches forget the
                 jsr     xc_inval        ;   drive: sector 0 was read as its
                 puls    cc              ;   LSN 0
-                clr     p_tab,pcr
-                bcs     pl_x
-                leax    mod_end+BUF,pcr ; the mark
-                ldd     ,x
-                cmpd    #$5450          ; "TP"
+                clr     p_frn,pcr
+                bcs     pl_f
+                bsr     p_mark
                 bne     pl_x
-                ldd     2,x
-                cmpd    #$5431          ; "T1"
+                lda     p_ps,pcr        ; no table, and Drivers found another
+                inca                    ;   system's ($FF0000): left alone
                 bne     pl_x
-                inc     p_tab,pcr
+pl_f            clr     p_tab,pcr
+                inc     p_frn,pcr
 pl_x            clr     p_sel,pcr
                 clr     p_nu,pcr        ; (a new drive: nothing pending)
                 clr     p_newm,pcr
                 ;
+                bra     p_rows
+; p_mark: p_tab = 1 if BUF holds a table (Z clear), else 0
+p_mark          clr     p_tab,pcr
+                leax    mod_end+BUF,pcr
+                ldd     ,x
+                cmpd    #$5450          ; "TP"
+                bne     pmk_x
+                ldd     2,x
+                cmpd    #$5431          ; "T1"
+                bne     pmk_x
+                inc     p_tab,pcr
+pmk_x           tst     p_tab,pcr
+                rts
+
 ; p_rows: the table's entries in order of their start, with the free space
 ; between and after them (the device's size from the table)
 p_rows          clr     p_nr,pcr
                 tst     p_tab,pcr
                 lbeq    pr_x
-                ldd     #0              ; the next sector to account for: 1
+                ldd     #0              ; the next sector to account for: P_FIRST
                 std     p_at,pcr        ;   (sector 0 is the table)
-                lda     #1
+                lda     #P_FIRST
                 sta     p_at+2,pcr
                 clr     p_done,pcr      ; (entries placed: a bit each)
 pr_l            lbsr    pr_next         ; the lowest start not yet placed
@@ -375,13 +400,23 @@ pdw_2           pshs    b
                 UI      UI_LBTN
                 tst     p_tab,pcr       ; the disk's ID, or "no table"
                 bne     pdw_t
+                leax    s_frn1,pcr
+                leau    s_frn2,pcr
+                tst     p_frn,pcr
+                bne     pdw_n
+                leax    s_notab3,pcr
+                ldy     #CX_NAME
+                lda     #70
+                lbsr    text
+                leax    s_notab,pcr
+                leau    s_notab2,pcr
+pdw_n           pshs    u
                 ldy     #CX_NAME
                 lda     #46
-                leax    s_notab,pcr
                 lbsr    text
+                puls    x
                 ldy     #CX_NAME
                 lda     #58
-                leax    s_notab2,pcr
                 lbsr    text
                 lbra    pdw_b
 pdw_t           ldy     #124
@@ -884,8 +919,9 @@ pc_dd           tfr     a,b
                 lbra    p_pick
 pc_x            rts
 
-p_quit          jmp     EnterDeskTop
-
+p_quit          tst     p_ret,pcr
+                lbne    pq_i
+                jmp     EnterDeskTop
 p_prev          lda     p_di,pcr
                 bne     pp_d
                 lda     p_nd,pcr
@@ -921,9 +957,9 @@ p_key           lda     keyData
                 cmpa    #KEY_RIGHT
                 beq     p_next
                 cmpa    #KEY_STOP
-                beq     p_quit
+                lbeq    p_quit
                 cmpa    #KEY_ESC
-                beq     p_quit
+                lbeq    p_quit
                 leax    p_keys,pcr      ; (2026-12-19) a button's letter
                 clrb
 pk_l            cmpa    b,x
@@ -935,7 +971,7 @@ pk_l            cmpa    b,x
 pk_b            tfr     b,a
                 lbra    p_act
 pk_u            lda     p_sel,pcr
-                beq     pc_x
+                lbeq    pc_x
                 deca
                 bra     p_pick
 pk_d            lda     p_sel,pcr
@@ -946,6 +982,42 @@ pk_d            lda     p_sel,pcr
                 lbhs    pc_x
                 bra     p_pick
 
+
+pq_d            jmp     EnterDeskTop
+pq_i            clra                    ; Install TIGER again, at this drive
+                jsr     SetDevice
+                jsr     OpenDisk
+                bcs     pq_d
+                leax    s_instf,pcr
+                stx     <r6
+                jsr     FindFile
+                bcs     pq_d
+                ldx     #dirEntryBuf
+                stx     <r9
+                clr     <r0L
+                lda     p_drv,pcr
+                sta     utilDrive
+                lda     #PT_RET
+                sta     utilCmd
+                jsr     td_evict        ; the libraries this used split the
+                ldx     #gs_desc        ;   pool: it needs 40 pages in a piece
+                jsr     md_free
+                lda     ft_desc
+                bmi     pq_f
+                ldx     #ft_desc
+                jsr     md_free
+pq_f            lda     ui_desc
+                bmi     pq_g
+                ldx     #ui_desc
+                jsr     md_free
+pq_g
+                lda     app_h           ; (this one's pages first: 64K)
+                jsr     mm_dispose
+                lda     #$FF
+                sta     app_h
+                ldx     #EnterDeskTop
+                pshs    x
+                jmp     LdApplic
 
 ;----------------------------------------------------------------------
 ; stage 2 (2026-12-19): the buttons and the changes
@@ -993,7 +1065,13 @@ p_can           cmpa    #6              ; Close: always
 pcn_y           andcc   #$FE
                 rts
 pcn_r           tst     p_tab,pcr       ; the rest: a table and a row
-                beq     pcn_n
+                bne     pcn_t
+                tsta                    ; New: a table, on no one else's disk
+                bne     pcn_n
+                tst     p_frn,pcr
+                bne     pcn_n
+                bra     pcn_y
+pcn_t
                 tst     p_nr,pcr
                 beq     pcn_n
                 pshs    a
@@ -1116,6 +1194,7 @@ p_undo          dec     p_nu,pcr
                 leax    d,x
                 leay    mod_end+BUF,pcr
                 lbsr    cp256
+                lbsr    p_mark          ; (before there was a table)
                 bra     p_redo
 
 ; p_selent: X -> the selected row's entry, A = its index
@@ -1179,8 +1258,97 @@ p_name          bsr     p_selent
                 lbra    p_redo
 pn_x2           lbra    p_draw
 
-; New: on the selected free space, a name and a size asked
-p_new           lbsr    p_sely
+; an empty table on a disk without one: its sectors found by reading (24
+; bits, through the drive's partition start), the largest that answers
+p_mktab         lda     p_drv,pcr
+                jsr     SetDevice
+                lbsr    pp_zero
+                leax    p_tmp,pcr
+                clr     ,x
+                clr     1,x
+                clr     2,x
+                ldy     #0              ; Y: the bit's place, from the top
+pmt_l           ldx     p_pp,pcr        ; the sector tried: found so far with
+                ldd     p_tmp,pcr       ;   this bit
+                std     ,x
+                lda     p_tmp+2,pcr
+                sta     2,x
+                lbsr    pmt_bit         ; A = its mask, B = its byte
+                ora     b,x
+                sta     b,x
+                pshs    y
+                leax    mod_end+UNDO,pcr
+                ldd     #0
+                jsr     ReadLSN
+                puls    y
+                bcs     pmt_n
+                ldx     p_pp,pcr
+                ldd     ,x
+                std     p_tmp,pcr
+                lda     2,x
+                sta     p_tmp+2,pcr
+pmt_n           leay    1,y
+                cmpy    #24
+                blo     pmt_l
+                lbsr    pp_back
+                ldd     p_tmp+1,pcr     ; how many: one more
+                addd    #1
+                std     p_tmp+1,pcr
+                bcc     pmt_1
+                inc     p_tmp,pcr
+pmt_1           lda     p_tmp,pcr       ; (under 1K sectors: no use)
+                bne     pmt_2
+                ldd     p_tmp+1,pcr
+                cmpd    #1024
+                lblo    p_draw
+pmt_2           lbsr    p_snap          ; Undo: no table again
+                leax    mod_end+BUF,pcr
+                clrb
+pmt_c           clr     ,x+
+                decb
+                bne     pmt_c
+                leax    mod_end+BUF,pcr
+                ldd     #$5450          ; "TPT1", version 1, no entries
+                std     ,x
+                ldd     #$5431
+                std     2,x
+                lda     #1
+                sta     4,x
+                ldd     p_tmp,pcr
+                std     6,x
+                lda     p_tmp+2,pcr
+                sta     8,x
+                ldd     k_ticks         ; its ID
+                std     9,x
+                eora    <mouseXPos+1
+                eorb    year
+                std     11,x
+                inc     p_tab,pcr
+                lbra    p_redo
+; pmt_bit: Y = 0-23 -> A = the bit's mask, B = its byte (0-2)
+pmt_bit         tfr     y,d
+                pshs    b
+                lsrb
+                lsrb
+                lsrb
+                pshs    b
+                ldb     1,s
+                andb    #7
+                lda     #$80
+pmb_l           tstb
+                beq     pmb_x
+                lsra
+                decb
+                bra     pmb_l
+pmb_x           puls    b
+                leas    1,s
+                rts
+
+; New: on the selected free space, a name and a size asked; without a table:
+; the table
+p_new           tst     p_tab,pcr
+                lbeq    p_mktab
+                lbsr    p_sely
                 sty     p_ey,pcr
                 leax    s_newnm,pcr     ; "WORK"
                 lbsr    nm_in
@@ -1327,9 +1495,12 @@ pap_n           inc     p_i2,pcr
                 bra     pap_l
 pap_d           clr     p_nu,pcr
                 clr     p_newm,pcr
+                tst     p_ret,pcr       ; (Install TIGER uses them at once)
+                bne     pap_d2
                 leax    dlg_done,pcr
                 stx     <r0
                 jsr     DoDlgBox
+pap_d2
                 lbsr    p_load
                 lbra    p_draw
 pap_sh          leax    dlg_shr,pcr
@@ -1762,7 +1933,11 @@ s_lt            fcn     "<"
 s_gt            fcn     ">"
 s_diskid        fcn     "Disk ID"
 s_notab         fcn     "This drive's disk has no partition table:"
-s_notab2        fcn     "it is one volume (or the old 16MB slices)."
+s_notab2        fcn     "it is one volume, or empty. New makes a"
+s_notab3        fcn     "table: all that is on the disk is lost."
+s_frn1          fcn     "Another system uses this disk, or it does"
+s_frn2          fcn     "not answer. TIGER leaves it alone."
+s_instf         fcn     "Install TIGER"
 s_hname         fcn     "Name"
 s_htype         fcn     "Type"
 s_hsize         fcn     "Size"
@@ -1835,6 +2010,8 @@ p_nm            zmb     8
 p_str           zmb     20
 p_nu            fcb     0               ; (2026-12-19) changes kept for Undo
 p_un            zmb     NUNDO           ;   p_newm before each
+p_ret           fcb     0               ; Install TIGER started this
+p_frn           fcb     0               ; another system's disk
 p_newm          fcb     0               ; entries new since the last Apply
 p_i2            fcb     0
 p_ex            fdb     0

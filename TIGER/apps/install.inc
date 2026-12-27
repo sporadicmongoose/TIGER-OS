@@ -6,8 +6,9 @@
 ; disk starts it by itself (Autostart); while it is on drive A no hard
 ; drive is taken as the system drive (apps/drivers.asm).
 ;
-; 1. Which hard drive: each one that answers is offered in turn. A drive
-;    with TIGER on it can be updated (its other files kept) or erased.
+; 1. Where: the window (apps/instui.inc) gives the drive and the place on it,
+;    a TIGER partition or all of a drive without a table. TIGER already there
+;    can be updated (the other files kept) or erased.
 ; 2. Erased: an empty RBF volume over all the drive, or over the partition
 ;    TIGER gives it (at most 65,528 sectors, 16MB): how much there is is
 ;    found by reading. The two boot track places are kept free, LSN 612 and
@@ -18,113 +19,35 @@
 ; 4. .KERNAL, a swap file (1MB, or an eighth of a smaller drive), and the
 ;    folders System, Applications, USER and Storage. The new system becomes
 ;    the system drive: the install disk may be taken out.
-; 5. More disks (Applications, Extras), as many as there are.
+; 5. Disks 2 and 3 (programs; wallpapers and fonts), or none of them.
 ;----------------------------------------------------------------------
 BTLSN           equ     612             ; the boot track, and its other place
 BTLSN2          equ     1224
-                ifndef  INMORE          ; the drive the next disks go in (a
-INMORE          equ     0               ;   test that cannot change disks: 1)
-                endc
 NROOT           equ     8               ; the root directory's sectors
 MINTOT          equ     4096            ; the smallest drive: 1MB
 SWSLOTS         equ     128             ; the swap file: 1MB
 INROOM          equ     17              ; pages left for the libraries
-BPG             equ     18              ; "Boot Tracks" in memory: pages
 
-app_start       clr     in_d,pcr        ; the drives: any that is no floppy
-in_nx           inc     in_d,pcr
-                lda     in_d,pcr
-                cmpa    numDrives
-                lbhs    in_none
-                ldx     #driveType
-                lda     a,x
-                anda    #DRV_KIND
-                beq     in_nx
-                sta     in_kind,pcr
-                lda     in_d,pcr
-                leax    in_nm,pcr       ; "HD0:"
-                lbsr    sn_put
-                lda     in_d,pcr
-                jsr     SetDevice
-                lda     in_d,pcr        ; does it answer?
-                sta     utilDest
+                include "instui.inc"    ; the window (2026-12-27)
+
+; in_first: the drive made ready (in_upd: TIGER's files replaced only) and
+; this disk's files across. Carry set: stopped (the window says why, or the
+; engine's box has)
+in_first        lbsr    in_free
+                lbsr    in_libs         ; (2026-12-27) the UI Library let go:
+                lbsr    in_uil          ;   the window does without it
                 clr     utilDrive
-                ldd     #0
-                lbsr    in_rd
-                bcs     in_nx
-                lbsr    in_cap          ; how big: f_tot
-                ldd     f_tot,pcr
-                cmpd    #MINTOT
-                blo     in_nx
-                inc     in_any,pcr
-                leax    s_q1,pcr        ; "Install TIGER on HD0:?"
-                leay    in_t1,pcr
-                lbsr    in_msg
-                ldd     f_tot,pcr       ; "It holds 15M."
-                addd    #2048
-                lsra
-                lsra
-                lsra
-                lsra
-                leax    s_q2,pcr
-                leay    in_t2,pcr
-                lbsr    in_num
-                leax    dlg_pick,pcr
-                lbsr    in_ask
-                cmpa    #CANCEL
-                lbeq    in_quit
-                cmpa    #YES
-                lbne    in_nx
-                clr     in_upd,pcr      ; TIGER on it already?
-                lda     in_d,pcr
-                lbsr    open
-                bcs     in_er
-                leax    s_kern,pcr
-                stx     <r6
-                jsr     FindFile
-                bcs     in_er
-                leax    s_has,pcr
-                stx     <a2
-                leax    dlg_upd,pcr
-                lbsr    dlg
-                cmpa    #CANCEL
-                lbeq    in_quit
-                cmpa    #YES
-                bne     in_er
-                inc     in_upd,pcr
-                bra     in_go
-in_er           leax    s_all,pcr       ; "Everything on HD0: is erased."
-                leay    in_t1,pcr
-                lbsr    in_msg
-                leax    dlg_erase,pcr
-                lbsr    in_ask
-                cmpa    #OK
-                lbne    in_quit
-
-in_go           lbsr    in_libs         ; (2026-12-27) the UI Library high in the
-                lbsr    in_uil          ;   pool: where the start-up box had left
-                clr     in_hp,pcr       ;   it, it cut the free pages in two, and
-                ldb     #28             ;   the libraries were read again for each
-                jsr     mm_alloc        ;   file. These pages held while it loads
-                bcs     ig_b
-                stx     in_hp,pcr
-ig_b            leax    s_prep,pcr
-                lbsr    in_box
-                ldx     in_hp,pcr
-                beq     ig_c
-                ldb     #28
-                jsr     mm_rel
-ig_c
                 tst     in_upd,pcr
                 bne     in_tr
                 lbsr    in_vol
-                lbcs    in_ewr
+                bcs     in_ewr
 in_tr           lbsr    in_boot         ; its boot tracks
-                lbcs    in_ewr
+                bcs     in_ewr
                 lbsr    in_getm         ; the turns' memory
-                lbcs    in_emem
+                bcs     in_emem
                 lda     in_d,pcr
                 sta     utilDest
+                lbsr    cp_tot
                 leax    s_kern,pcr      ; the Kernal
                 stx     in_fp,pcr
                 lbsr    in_name
@@ -132,60 +55,37 @@ in_tr           lbsr    in_boot         ; its boot tracks
                 clr     c_dir+1,pcr
                 leax    copy1,pcr
                 lbsr    in_do
-                lbcs    in_quit
+                bcs     in_stop
                 lbsr    in_swap         ; the swap file
-                lbcs    in_ewr
+                bcs     in_ewr
                 lbsr    in_disk         ; the folders
-                lbcs    in_quit
+                bcs     in_stop
                 lda     in_d,pcr        ; the system is there now: this disk
                 sta     sysDrv          ;   may go
                 lda     #$FF
                 sta     sp_drv
-in_more         lda     in_d,pcr
-                lbsr    open
-                leax    dlg_more,pcr    ; the next disk?
-                lbsr    dlg
-                cmpa    #OK
-                bne     in_done
-                lda     #INMORE
-                sta     utilDrive
-                lbsr    open            ; (none in the drive: asked again)
-                bcs     in_more
-                lbsr    in_disk
-                bra     in_more
-in_done         tst     in_nob,pcr      ; it does not start by itself
-                beq     in_dn2
-                leax    dlg_nob,pcr
-                lbsr    in_ask
-in_dn2          leax    s_dn1,pcr
-                leay    in_t1,pcr
-                lbsr    in_msg
-                leax    dlg_done,pcr
-                tst     th_blk          ; (2026-12-27) Thistle started this:
-                beq     in_dn3          ;   what to choose there
-                leax    dlg_dnth,pcr
-in_dn3          lbsr    in_ask
-in_quit         tst     in_gm,pcr
-                beq     in_q1
-                ldx     in_mp,pcr
-                ldb     in_gm,pcr
-                jsr     mm_rel
-in_q1           lda     sysDrv
-                jsr     SetDevice
-                jsr     OpenDisk
-                jmp     EnterDeskTop
-in_none         leax    dlg_none,pcr
-                tst     in_any,pcr      ; (all of them passed over: no box)
-                bne     in_quit
-                lbsr    dlg
-                bra     in_quit
+                andcc   #$FE
+                rts
 in_ewr          leax    s_ewr,pcr
                 bra     in_e
 in_emem         leax    s_emem,pcr
-in_e            stx     <a2
-                leax    dlg_ierr,pcr
-                lbsr    dlg
-                bra     in_quit
+in_e            lbsr    set_err
+in_stop         orcc    #1
+                rts
+
+; in_quit: the deskTop, from the system drive
+in_quit         bsr     in_free
+                lda     sysDrv
+                jsr     SetDevice
+                jsr     OpenDisk
+                jmp     EnterDeskTop
+in_free         tst     in_gm,pcr       ; the turns' memory back
+                beq     ifr_x
+                ldx     in_mp,pcr
+                ldb     in_gm,pcr
+                jsr     mm_rel
+                clr     in_gm,pcr
+ifr_x           rts
 
 ; in_getm: memory for the copy's turns: up to 32 pages in a piece, what the
 ; UI Library, File Tools and a dialog box need left free (a stock 64K has
@@ -201,7 +101,12 @@ igm_l           pshs    b
                 jsr     mm_free_pages   ; (D)
                 tsta
                 bne     igm_t
-                subb    #INROOM
+                tst     mmuKind         ; (2026-12-27: with an MMU the
+                beq     igm_r           ;   libraries go outside the 64K)
+                subb    #4
+                bra     igm_r2
+igm_r           subb    #INROOM
+igm_r2
                 bls     igm_n
                 cmpb    ,s
                 blo     igm_n
@@ -227,8 +132,12 @@ in_libs         jsr     td_evict
                 jmp     md_free
 ; in_uil: the UI Library let go
 in_uil          lda     ui_desc
-                bmi     iu_x
+                bmi     iu_f
                 ldx     #ui_desc
+                jsr     md_free
+iu_f            lda     ft_desc         ; and File Tools (loaded again for the
+                bmi     iu_x            ;   folders)
+                ldx     #ft_desc
                 jsr     md_free
 iu_x            rts
 in_rds          bsr     in_slot
@@ -638,44 +547,45 @@ in_boot         clr     in_nob,pcr
                 ldd     #0
                 lbsr    in_wr
                 lbcs    ibt_x
-ibt_w           lbsr    in_libs
-                ldb     #BPG            ; the file, in memory
-                jsr     mm_alloc
-                bcc     ibt_m
-                lbsr    in_uil          ; (no room: the UI Library goes)
-                ldb     #BPG
-                jsr     mm_alloc
-                lbcs    ibt_no
-ibt_m
-                stx     f_bp,pcr
-                clra
+; (2026-12-27) the file read a sector at a time as the track is made: it is
+; in one piece on the install disk (tools/mkrbf.py), and 18 pages for all of
+; it are more than a machine with an MMU has beside this program
+ibt_w           clra
                 lbsr    open
                 leax    s_btf,pcr
                 stx     <r6
                 jsr     FindFile
-                bcs     ibt_f
-                ldd     #BPG*256
-                std     <r2
-                ldx     f_bp,pcr
-                stx     <r7
-                jsr     ReadFile
-                bcs     ibt_f
+                bcs     ibt_no
+                lda     <r1L            ; its descriptor's LSN (as copy1)
+                deca
+                ldb     <r1H
+                leax    mod_end+SFDO,pcr
+                jsr     ReadLSN
+                bcs     ibt_no
+                ldd     mod_end+SFDO+FD_SEG+1,pcr
+                std     f_bp,pcr
+                lda     #$FF
+                sta     f_bs,pcr
+                clr     f_be,pcr
                 lda     in_d,pcr
                 lbsr    open
-                ldy     f_bp,pcr        ; "TBT1", the loader's size, the kinds
-                ldd     ,y
+                ldd     #0              ; "TBT1", the loader's size, the kinds
+                bsr     ibt_wd
                 cmpd    #$5442          ; "TB"
-                bne     ibt_f
-                ldb     6,y
-                leax    7,y
-ibt_k           lda     ,x
+                lbne    ibt_no
+                ldd     #6
+                lbsr    ibt_by
+                sta     f_k,pcr
+                ldd     #7
+ibt_k           std     f_sp,pcr
+                lbsr    ibt_by
                 cmpa    in_kind,pcr
                 beq     ibt_g
-                leax    5,x
-                decb
+                ldd     f_sp,pcr
+                addd    #5
+                dec     f_k,pcr
                 bne     ibt_k
-ibt_f           bsr     ibt_rel         ; (no file, no driver of its kind)
-ibt_no          lda     #1
+ibt_no          lda     #1              ; (no file, no driver of its kind)
                 sta     in_nob,pcr
                 lda     #$FF            ; (what was marked: not written)
                 sta     c_msec,pcr
@@ -684,39 +594,61 @@ ibt_no          lda     #1
                 lbsr    open
                 andcc   #$FE
 ibt_x           rts
-ibt_rel         ldx     f_bp,pcr
-                ldb     #BPG
-                jmp     mm_rel
-ibt_g           ldd     3,x             ; the driver's bytes, where
+; ibt_wd: D = an offset in the file -> D = the two bytes there
+ibt_wd          pshs    d
+                lbsr    ibt_by
+                pshs    a
+                ldd     1,s
+                addd    #1
+                lbsr    ibt_by
+                tfr     a,b
+                puls    a
+                leas    2,s
+                rts
+ibt_g           ldd     f_sp,pcr        ; the driver: where, its bytes
+                addd    #3
+                bsr     ibt_wd
                 std     f_dn,pcr
-                ldd     1,x
-                leau    d,y
-                stu     f_dp,pcr
-                ldb     6,y             ; the loader after the list
-                lda     #5
+                std     f_dl,pcr
+                ldd     f_sp,pcr
+                addd    #1
+                bsr     ibt_wd
+                std     f_dp,pcr
+                ldd     #6              ; the loader after the list
+                lbsr    ibt_by
+                ldb     #5
                 mul
                 addd    #7
-                leax    d,y
-                stx     f_sp,pcr
-                ldd     4,y
+                std     f_sp,pcr
+                ldd     #4
+                bsr     ibt_wd
                 std     f_ln,pcr
-                ldd     in_base,pcr     ; the volume's start, the driver's
-                std     38,x            ;   length (tools/mkboothd.py)
-                lda     in_base+2,pcr
-                sta     40,x
-                ldd     f_dn,pcr
-                std     41,x
                 ldd     #0
                 std     f_sum,pcr
+                std     f_n,pcr         ; (the byte of the track)
                 clr     f_k,pcr
 ibt_s           lbsr    in_clr          ; 18 sectors, made as they go
 ibt_c           ldd     f_ln,pcr        ; the loader, then the driver
                 beq     ibt_c2
                 subd    #1
                 std     f_ln,pcr
-                ldu     f_sp,pcr
-                lda     ,u+
-                stu     f_sp,pcr
+                ldd     f_sp,pcr
+                addd    #1
+                std     f_sp,pcr
+                subd    #1
+                bsr     ibt_by
+                ldu     f_n,pcr         ; the volume's start (offset 38), the
+                cmpu    #43             ;   driver's length: its own
+                bhs     ibt_p
+                cmpu    #38
+                blo     ibt_p
+                leau    -38,u
+                tfr     u,d
+                leay    in_base,pcr
+                cmpb    #3
+                blo     ibt_p1
+                leay    f_dl-3,pcr
+ibt_p1          lda     b,y
                 bra     ibt_p
 ibt_c2          ldd     f_dn,pcr
                 beq     ibt_z
@@ -726,16 +658,42 @@ ibt_c2          ldd     f_dn,pcr
                 ldd     f_dp,pcr
                 std     f_sp,pcr
                 bra     ibt_c
+; ibt_by: D = an offset in the file -> A = the byte there (X kept)
+ibt_by          cmpa    f_bs,pcr
+                beq     iby_h
+                sta     f_bs,pcr
+                pshs    b,x             ; (opened: the sides a sector's place
+                clra                    ;   is worked out from are the disk's)
+                lbsr    open
+                ldb     f_bs,pcr
+                clra
+                addd    f_bp,pcr
+                leax    mod_end+SECO,pcr
+                jsr     ReadLSN
+                bcc     iby_r
+                inc     f_be,pcr
+iby_r           lda     in_d,pcr
+                lbsr    open
+                puls    b,x
+iby_h           leay    mod_end+SECO,pcr
+                clra
+                lda     d,y
+                rts
 ibt_p           sta     ,x+
                 tfr     a,b
                 clra
                 addd    f_sum,pcr
                 std     f_sum,pcr
+                ldd     f_n,pcr
+                addd    #1
+                std     f_n,pcr
                 pshs    x
                 leay    mod_end+DIRO+256,pcr
                 cmpy    ,s++
-                bne     ibt_c
-ibt_z           lda     f_k,pcr         ; the last: the sum at its end
+                lbne    ibt_c
+ibt_z           tst     f_be,pcr        ; (the file could not be read)
+                lbne    ibt_no
+                lda     f_k,pcr         ; the last: the sum at its end
                 cmpa    #17
                 bne     ibt_z2
                 ldd     f_sum,pcr
@@ -754,13 +712,8 @@ ibt_z2          ldb     f_k,pcr
                 lda     f_k,pcr
                 cmpa    #18
                 lblo    ibt_s
-                bsr     ibt_rel2
                 andcc   #$FE
-                rts
-ibt_e           bsr     ibt_rel2
-                orcc    #1
-                rts
-ibt_rel2        lbra    ibt_rel
+ibt_e           rts
 
 ; in_swap: the swap file, on a new volume. Carry set: a disk error
 in_swap         tst     in_upd,pcr
@@ -898,129 +851,11 @@ inu_u           tstb
 inu_o           adda    #'0
                 sta     ,y+
                 bra     in_msg
-; in_ask: X = a dialog whose lines are in_t1 and in_t2
-in_ask          leay    in_t1,pcr
-                sty     <a2
-                leay    in_t2,pcr
-                sty     <a3
-                lbra    dlg
-; in_box: X = the progress box's second line
-in_box          pshs    x
-                leax    s_inst,pcr
-                puls    y
-                UI      UI_PBOX
-                rts
-; in_show: the file being copied, in the box (scr_draw's, by the engine)
-in_show         ldx     #utilName
-                leay    s_inst,pcr
-                UI      UI_PBOX
-                rts
-
-dlg_pick        fcb     DEF_DB_POS|1
-                fcb     DBVARSTR,16,24
-                fcb     a2
-                fcb     DBVARSTR,16,38
-                fcb     a3
-                fcb     YES,1,72
-                fcb     NO,9,72
-                fcb     CANCEL,17,72
-                fcb     0
-dlg_upd         fcb     DEF_DB_POS|1
-                fcb     DBVARSTR,16,20
-                fcb     a2
-                fcb     DBTXTSTR,16,34
-                fdb     s_up2
-                fcb     DBTXTSTR,16,46
-                fdb     s_up3
-                fcb     YES,1,72
-                fcb     NO,9,72
-                fcb     CANCEL,17,72
-                fcb     0
-dlg_erase       fcb     DEF_DB_POS|1
-                fcb     DBVARSTR,16,24
-                fcb     a2
-                fcb     DBTXTSTR,16,38
-                fdb     s_sure
-                fcb     OK,1,72
-                fcb     CANCEL,17,72
-                fcb     0
-dlg_more        fcb     DEF_DB_POS|1
-                fcb     DBTXTSTR,16,20
-                fdb     s_mo1
-                fcb     DBTXTSTR,16,34
-                fdb     s_mo2
-                fcb     DBTXTSTR,16,46
-                fdb     s_mo3
-                fcb     OK,1,72
-                fcb     CANCEL,17,72
-                fcb     0
-dlg_done        fcb     DEF_DB_POS|1
-                fcb     DBVARSTR,16,24
-                fcb     a2
-                fcb     DBTXTSTR,16,38
-                fdb     s_dn2
-                fcb     DBTXTSTR,16,50
-                fdb     s_dn3
-                fcb     OK,17,72
-                fcb     0
-dlg_dnth        fcb     DEF_DB_POS|1
-                fcb     DBVARSTR,16,24
-                fcb     a2
-                fcb     DBTXTSTR,16,38
-                fdb     s_dt2
-                fcb     DBTXTSTR,16,50
-                fdb     s_dt3
-                fcb     OK,17,72
-                fcb     0
-dlg_nob         fcb     DEF_DB_POS|1
-                fcb     DBTXTSTR,16,24
-                fdb     s_nb1
-                fcb     DBTXTSTR,16,38
-                fdb     s_nb2
-                fcb     OK,17,72
-                fcb     0
-dlg_none        fcb     DEF_DB_POS|1
-                fcb     DBTXTSTR,16,24
-                fdb     s_no1
-                fcb     DBTXTSTR,16,38
-                fdb     s_no2
-                fcb     OK,17,72
-                fcb     0
-dlg_ierr        fcb     DEF_DB_POS|1
-                fcb     DBTXTSTR,16,24
-                fdb     s_ie
-                fcb     DBVARSTR,16,38
-                fcb     a2
-                fcb     OK,17,72
-                fcb     0
-
-s_q1            fcn     "Install TIGER on ~?"
-s_q2            fcn     "It holds ~M."
-s_has           fcn     "TIGER is already on it."
-s_up2           fcn     "Yes: update it, keep my files"
-s_up3           fcn     "No: erase it first"
-s_all           fcn     "Everything on ~ is erased."
-s_sure          fcn     "Go on?"
-s_mo1           fcn     "Another disk to install?"
-s_mo2           fcn     "OK: with it in the drive"
-s_mo3           fcn     "Cancel: no more"
-s_dn1           fcn     "TIGER is on ~ now."
-s_dn2           fcn     "Take out the disk, then"
-s_dn3           fcn     "restart from the hard drive."
-s_dt2           fcn     "Restart, and in Thistle's menu"
-s_dt3           fcn     "choose Hard drive."
-s_nb1           fcn     "It cannot start by itself:"
-s_nb2           fcn     "keep using a launch disk."
-s_no1           fcn     "No hard drive answers, or it"
-s_no2           fcn     "has no 1M space for TIGER."
-s_ie            fcn     "The installation stopped:"
-s_ewr           fcn     "the drive could not be written."
-s_inst          fcn     "Installing TIGER"
+s_ewr           fcn     "The drive can't be written."
 s_prep          fcn     "Preparing the drive"
 s_kern          fcn     ".KERNAL"
 s_prefs         fcn     "TIGER Prefs"
 s_btf           fcn     "Boot Tracks"
-in_hp           fdb     0
 s_self          fcn     "Install TIGER"
 s_swf           fcn     ".swap"
 s_swp           fcc     "TIGERSWP"
@@ -1028,12 +863,10 @@ s_swp           fcc     "TIGERSWP"
 s_vname         fcs     "HARD DISK"
 
 in_t1           zmb     40
-in_t2           zmb     24
 in_nm           zmb     8
 in_nm2          fcb     0
 in_d            fcb     0               ; the drive, its kind
 in_kind         fcb     0
-in_any          fcb     0
 in_upd          fcb     0               ; an update
 in_nob          fcb     0
 in_gm           fcb     0               ; the turns' pages, where
@@ -1052,7 +885,10 @@ f_hi            fdb     0
 f_n             fdb     0
 f_k             fcb     0
 f_pp            fdb     0
-f_bp            fdb     0
+f_bp            fdb     0               ; Boot Tracks: its first sector, the
+f_bs            fcb     0               ;   one held, an error
+f_be            fcb     0
+f_dl            fdb     0
 f_dn            fdb     0
 f_dp            fdb     0
 f_sp            fdb     0

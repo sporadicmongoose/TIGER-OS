@@ -1,17 +1,22 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
-"""check_install.py - the install disk (build/coco2/install360.dsk) in XRoar:
-a blank IDE drive, or the TIGER partition of a partitioned one, installed on;
-every file compared with the disk's, the allocation map with what is used,
-the sectors outside the partition with what they were; then the drive starts
-by itself, from a floppy with nothing on it but the drive's own boot track (as
-a boot manager loads it), and the deskTop runs. From TIGER/. About 2 minutes.
+"""check_install.py - the install disks (build/coco2/install360*.dsk) in XRoar:
+Install TIGER's window worked by its keys, disk 2 or 3 in the second drive;
+every file compared with the disks', the allocation map with what is used,
+the sectors outside the partition with what they were; then the drive is
+started by TIGER's Thistle disk and the deskTop runs from it. From TIGER/.
+Some minutes each.
 
-  tools/check_install.py [ide] [part] [--machine coco3] [--shots DIR]
+  tools/check_install.py [ide] [part] [new] [again] [--machine coco3] [--shots DIR]
+
+  ide    a blank drive, all of it          part   the TIGER partition of a table
+  new    a blank drive, the table and the partition made with Partitions...
+  again  as part, then TIGER put on it once more, the files kept (disk 3)
 """
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -20,14 +25,14 @@ sys.path.insert(0, "tools")
 import rbf                                              # noqa: E402
 
 B = "build/coco2/"
-DISK = B + "install360.dsk"
+DISK, DISK2, DISK3 = (B + "install360%s.dsk" % x for x in ("", "-2", "-3"))
 BT = 612
 
 
-def run(disk, steps, hd, mach):
+def run(disk, steps, hd, mach, more=()):
     f = os.path.join(T, "s")
     open(f, "w").write("\n".join(steps) + "\n")
-    subprocess.run([sys.executable, "tools/xrdev.py", disk, f, "--machine", mach, "--keep"],
+    subprocess.run([sys.executable, "tools/xrdev.py", disk, f, "--machine", mach, "--keep", "--"] + list(more),
                    env=dict(os.environ, IDEHD=hd), check=True,
                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
@@ -75,7 +80,7 @@ def mapcheck(d):
 
 def check(kind, mach):
     hd, base, size = os.path.join(T, "hd.vhd"), 0, 32768
-    if kind == "part":
+    if kind in ("part", "again"):
         subprocess.run([sys.executable, "tools/mkpart.py", hd, "--part", "rsdos:640:OLD", "--part",
                         "tiger:5000:WORK", "--part", "swap:512"], check=True, stdout=subprocess.DEVNULL)
         base, size = 2561, 20000
@@ -83,10 +88,33 @@ def check(kind, mach):
         open(hd, "wb").write(b"\xE5" * (size * 256))
     was = open(hd, "rb").read()
     shot = os.path.join(SH, kind)
-    run(DISK, ["at 60 key enter", "at 90 key enter", "at 115 key enter", "at 151 key y", "at 160 key y",
-               "at 172 key enter", "at 900 shot %s-installed" % shot, "end 902"], hd, mach)
+    start = ["at 60 key enter", "at 76 key enter", "at 112 key enter"]
+    if kind == "new":
+        start += ["at 136 key p", "at 166 key n", "at 186 key n", "at 200 key enter", "at 216 key enter",
+                  "at 225 key a", "at 235 key enter", "at 272 key break"]
+        base, size = 64, size - 64
+    go = 315 if kind == "new" else 128
+    d1 = os.path.join(T, "d1.dsk")
+    shutil.copy(DISK, d1)
+    second = DISK2
+
+    def install(t0, mid, end, disk2, skip, tag):
+        run(d1, start + ["at %d key enter" % t0, "at %d shot %s-%sready" % (t0 + 8, shot, tag),
+                         "at %d key enter" % (t0 + 10), "at %d shot %s-%sdisk" % (mid, shot, tag)]
+            + (["at %d key break" % (mid + 2)] if skip else []) + ["at %d key enter" % (mid + 10), "at %d shot %s-%snext" % (end - 24, shot, tag)]
+            + ([] if skip else ["at %d key break" % (end - 22)])
+            + ["at %d shot %s-%sfinish" % (end - 12, shot, tag), "end %d" % end], hd, mach, ["-load-fd1", disk2])
+    install(go, 1000, 1700, DISK2, False, "")
+    if kind == "again":                 # a file of the user's: kept
+        start = start[:3]
+        install(go, 1700, 2400, DISK3, True, "again-")
+        second = DISK3
     now, bad = open(hd, "rb").read(), []
-    if now[:base * 256] != was[:base * 256] or now[(base + size) * 256:] != was[(base + size) * 256:]:
+    if kind == "new":
+        if now[:4] != b"TPT1" or now[0x20] != 0x54 or int.from_bytes(now[0x22:0x25], "big") != 64:
+            return ["no table, or not the partition asked for"]
+        size = int.from_bytes(now[0x25:0x28], "big")
+    elif now[:base * 256] != was[:base * 256] or now[(base + size) * 256:] != was[(base + size) * 256:]:
         bad.append("sectors outside the volume changed")
     vol = os.path.join(T, "vol")
     open(vol, "wb").write(now[base * 256:(base + size) * 256])
@@ -94,6 +122,9 @@ def check(kind, mach):
     if int.from_bytes(d[0:3], "big") != size & ~7:
         return ["no volume, or the wrong size"]
     a, b = files(DISK), files(vol)
+    for x in {DISK2, second}:
+        for k, v in files(x).items():
+            a.setdefault(k, v)
     for k, v in a.items():
         if k in (".swap", "Autostart", "System/TIGER Prefs") or k.endswith(("Boot Tracks", "Install TIGER")):
             continue
@@ -101,13 +132,11 @@ def check(kind, mach):
             bad.append(("differs: " if k in b else "missing: ") + k)
     if mapcheck(d) != (0, 0):
         bad.append("the map: %d used twice, %d wrong" % mapcheck(d))
-    fl = bytearray(b"\xFF" * (35 * 18 * 256))
-    fl[BT * 256:(BT + 18) * 256] = d[BT * 256:(BT + 18) * 256]
-    fd = os.path.join(T, "track.dsk")
-    open(fd, "wb").write(fl)
     ram = os.path.join(T, "ram")
-    run(fd, ["at %d key enter" % t for t in (60, 90, 130)] + ["at 200 shot %s-started" % shot,
-                                                            "at 201 ram " + ram, "end 202"], hd, mach)
+    fd = os.path.join(T, "thistle.dsk")
+    shutil.copy(B + "thistle.dsk", fd)
+    run(fd, ["at %d key enter" % t for t in (75, 91, 107)] + ["at 200 shot %s-started" % shot,
+                                                             "at 201 ram " + ram, "end 202"], hd, mach)
     r = open(ram, "rb").read()
     r = r[0x70000:] if len(r) > 0x70000 else r
     s = dict(re.findall(r"(\w+)\s+equ\s+\$(\w+)", subprocess.run(
@@ -122,9 +151,9 @@ a = sys.argv[1:]
 M = a[a.index("--machine") + 1] if "--machine" in a else "coco2bus"
 T = tempfile.mkdtemp()
 SH = a[a.index("--shots") + 1] if "--shots" in a else T
-subprocess.run(["make", "-s", DISK], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+subprocess.run(["make", "-s", DISK, DISK2, DISK3, B + "thistle.dsk"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 rc = 0
-for k in [x for x in a if x in ("ide", "part")] or ["ide", "part"]:
+for k in [x for x in a if x in ("ide", "part", "new", "again")] or ["ide", "part", "new"]:
     e = check(k, M)
     rc |= bool(e)
     print("check_install: %s, %s: %s" % (k, M, "; ".join(e) or "ok"))

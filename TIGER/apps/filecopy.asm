@@ -40,7 +40,11 @@ SFDO            equ     MAPO+256        ; the file's descriptor
 DFDO            equ     SFDO+256        ; the copy's
 DIRO            equ     DFDO+256        ; a sector: LSN 0, the directory
 NAMO            equ     DIRO+256        ; (0.557) a folder's files' names
+        ifdef   INSTALL
+NNAM            equ     0
+        else
 NNAM            equ     32              ;   (17 bytes each, 32 at most)
+        endc
 SECO            equ     NAMO+NNAM*17    ; (0.567) a sector to or from the stream
 DATSZ           equ     SECO+256
 FD_SIZ          equ     9
@@ -897,13 +901,18 @@ scr_draw        lda     #2
         endc
 
 ; the bar: (c_n - c_left) / c_n of 154 pixels
-progress        ldd     c_n,pcr         ; (0.536: the UI Library's bar)
+progress
+        ifdef   INSTALL
+                lbra    in_prog
+        else
+                ldd     c_n,pcr         ; (0.536: the UI Library's bar)
                 subd    c_left,pcr
                 tfr     d,x
                 ldy     c_n,pcr
                 lda     #1
                 UI      UI_PBAR
                 rts
+        endc
 
         ifndef  INSTALL
 dlg_repl        fcb     DEF_DB_POS|1

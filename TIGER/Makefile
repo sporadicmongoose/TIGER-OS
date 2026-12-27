@@ -39,10 +39,10 @@ REL := $(BUILD)/release/tiger-$(VER)
 # the series (MAJOR.MINOR) has a folder of its own: releases/0.8/0.8.1/
 SERIES := $(shell echo $(VER) | cut -d. -f1,2)
 .PHONY: release
-release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/tigerhdlaunch180.dsk $(BUILD)/tigerhdlaunch360.dsk $(BUILD)/tigerlaunch.dsk $(BUILD)/tigervhdlaunch.dsk $(BUILD)/tigerfnlaunch.dsk $(BUILD)/tigerbklaunch.dsk \
-		$(BUILD)/tigerhd.vhd $(BUILD)/tigersdclaunch.dsk $(BUILD)/tigersdc2.dsk \
-		$(BUILD)/tigermsdlaunch.dsk $(BUILD)/tigermoohsd.img $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk \
-		$(BUILD)/tiger360.dsk $(BUILD)/apps360.dsk $(BUILD)/extras360.dsk  $(BUILD)/install360.dsk \
+release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/thistle.dsk $(BUILD)/tigerhd.vhd $(BUILD)/tigersdc2.dsk \
+		$(BUILD)/tigermoohsd.img $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk \
+		$(BUILD)/tiger360.dsk $(BUILD)/apps360.dsk $(BUILD)/extras360.dsk \
+		$(BUILD)/install360.dsk $(BUILD)/install360-2.dsk $(BUILD)/install360-3.dsk \
 		$(BUILD)/ttgohd.vhd $(BUILD)/ttgovhdlaunch.dsk svcheck
 	# (2026-11-17: no floppy-only disks any more; the release is the
 	# 156K launch disks and the hard drive images. The floppies are still made
@@ -52,18 +52,11 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/tigerhdlaunch180.dsk $(BUILD)/tiger
 	# (0.717; 2026-12-07: the CoCo SDC takes 8.3 names only) the
 	# files inside are named 8.3; the zip and README.TXT say which is which
 	$(PYTHON) tools/mkrelzip.py $(REL)-hdd.zip $(VER) \
+		$(BUILD)/thistle.dsk THISTLE.DSK "156K boot disk for TIGERHD.VHD: Thistle, a boot manager (IDE, XRoar, VCC's hard drive). DOS starts it" \
+		thistle/README.md THISTLE.TXT "About Thistle, and its licence" \
 		$(BUILD)/tigerhd.vhd TIGERHD.VHD "15MB hard drive image (IDE, DriveWire, CoCo SDC, VCC/MAME virtual hard disk; boots on its own on the SDC)" \
 		$(BUILD)/tigersdc2.dsk TIGER2MB.DSK "2MB hard drive image, boots on its own on the CoCo SDC (and XRoar's)" \
-		$(BUILD)/tigerhdlaunch.dsk LNCHHD.DSK "156K launch disk for any hard drive: HD0: is the first that answers (virtual hard disk, IDE, MOOH SD, CoCo SDC, Becker port, else DriveWire)" \
-		$(BUILD)/tigerhdlaunch180.dsk LNCHHD40.DSK "180K (40 tracks, one side) launch disk for any hard drive, as LNCHHD.DSK" \
-		$(BUILD)/tigerhdlaunch360.dsk LNCHHD36.DSK "360K (40 tracks, two sides) launch disk for any hard drive, as LNCHHD.DSK" \
-		$(BUILD)/tigerlaunch.dsk LNCHIDE.DSK "156K launch disk: IDE" \
-		$(BUILD)/tigervhdlaunch.dsk LNCHVHD.DSK "156K launch disk: an emulator's virtual hard disk (VCC, MAME), TIGERHD.VHD as its hard disk" \
-		$(BUILD)/tigerfnlaunch.dsk LNCHFN.DSK "156K launch disk: FujiNet / DriveWire (bit banger)" \
-		$(BUILD)/tigerbklaunch.dsk LNCHBK.DSK "156K launch disk: Becker port" \
-		$(BUILD)/tigersdclaunch.dsk LNCHSDC.DSK "156K launch disk: CoCo SDC (hard drive image in SDC drive 1)" \
-		$(BUILD)/install360.dsk INSTALL.DSK "360K install disk: boots, and puts TIGER on a hard drive that starts by itself" \
-		$(BUILD)/tigermsdlaunch.dsk LNCHMSD.DSK "156K launch disk: MOOH SD card" \
+		$(BUILD)/tigerhdlaunch.dsk LNCHHD.DSK "156K launch disk for the drives Thistle can't start yet (MOOH SD card, CoCo SDC's drive 1, FujiNet and DriveWire); works with IDE and VCC too" \
 		$(BUILD)/tigermoohsd.img MOOHSD.IMG "30MB MOOH SD card image" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	# (0.720; 2026-12-12: the images go on GitHub, not Drive) a copy
@@ -78,7 +71,6 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/tigerhdlaunch180.dsk $(BUILD)/tiger
 		$(BUILD)/tiger360.dsk OS360.DSK "360K TIGER OS disk (drive A; boots; 40 tracks, two sides)" \
 		$(BUILD)/apps360.dsk APPS360.DSK "360K Applications disk (drive B)" \
 		$(BUILD)/extras360.dsk EXTRA360.DSK "360K Extras disk: wallpapers and more fonts, to copy from" \
-		$(BUILD)/install360.dsk INSTALL.DSK "360K install disk: boots, and puts TIGER on a hard drive (then APPS360.DSK, EXTRA360.DSK)" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	# (2026-12-15) the TTGO VGA32 board's set: the pointer a mouse;
 	# (2026-12-19) a hard drive install: the 156K launch disk and the
@@ -88,11 +80,19 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/tigerhdlaunch180.dsk $(BUILD)/tiger
 		$(BUILD)/ttgohd.vhd TIGERHD.VHD "15MB hard drive image for the board's virtual hard disk" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	# (2026-12-23) no test program on any image that ships
-	$(PYTHON) tools/relcheck.py Makefile $(REL)-hdd.zip $(REL)-720k.zip $(REL)-360k.zip $(REL)-ttgo.zip
+	# (2026-12-27) installing: three 360K disks, and Thistle to start it after
+	$(PYTHON) tools/mkrelzip.py $(REL)-install.zip $(VER) \
+		$(BUILD)/install360.dsk INSTALL1.DSK "360K install disk 1: DOS starts it. Puts TIGER on a hard drive, with partitions if wanted" \
+		$(BUILD)/install360-2.dsk INSTALL2.DSK "360K install disk 2: programs and games" \
+		$(BUILD)/install360-3.dsk INSTALL3.DSK "360K install disk 3: wallpapers and fonts" \
+		$(BUILD)/thistle.dsk THISTLE.DSK "156K boot disk: starts the installed hard drive (IDE, VCC's)" \
+		thistle/README.md THISTLE.TXT "About Thistle, and its licence" \
+		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
+	$(PYTHON) tools/relcheck.py Makefile $(REL)-install.zip $(REL)-hdd.zip $(REL)-720k.zip $(REL)-360k.zip $(REL)-ttgo.zip
 	# (2026-12-22) the SDK, from the same tree: headers, tools, examples
 	$(PYTHON) tools/mksdk.py $(BUILD) $(REL)-sdk.zip
 	mkdir -p ../releases/$(SERIES)/$(VER)
-	cp $(REL)-hdd.zip $(REL)-720k.zip $(REL)-360k.zip $(REL)-ttgo.zip $(REL)-sdk.zip ../releases/$(SERIES)/$(VER)/
+	cp $(REL)-install.zip $(REL)-hdd.zip $(REL)-720k.zip $(REL)-360k.zip $(REL)-ttgo.zip $(REL)-sdk.zip ../releases/$(SERIES)/$(VER)/
 	# (2026-12-15) each release folder's WHATSNEW.md, made from
 	# docs/release-notes/whatsnew.md (its entry for this version written first)
 	$(PYTHON) tools/relnotes.py
@@ -299,6 +299,8 @@ $(BUILD)/tigerhd.vhd: $(BUILD)/tiger.dsk $(BUILD)/applications.dsk $(BUILD)/anyt
 # Settings > Display). The 720K and hard drive disks keep them all.
 WP360 := --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr" --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr"
 DSK360 := $(subst --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr",,$(subst --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr",,$(subst --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr",,$(subst --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr",,$(subst --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr",,$(subst --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr",,$(subst --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr",,$(subst --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr",,$(DSKFILES)))))))))
+# (the install disk's: Wallpapers 2 and 5 left to disk 3, for room)
+DSK360I = $(subst --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr",,$(subst --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr",,$(DSK360)))
 $(BUILD)/extras360.dsk: $(BUILD)/boot.bin $(WALLP) tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
 		--name Extras --runtime --swap -1 --fonts Roma,Manx,Dwinelle,Cory,Tolman,Bubble $(WP360) $@
@@ -698,7 +700,7 @@ $(BUILD)/ksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(KSYMS) > $@
 # and the programs' few (0.554: Fonts borrows pool pages; it has the GEOS
 # variables, so only these)
-AKSYMS := th_blk td_evict gs_desc sp_drv td_busy bv_fs k_lastkey g_dirty gs_table g_setbuf g_hsetup m_hide k_artph xc_inval vid_desc md_go dv_part am_set fs_click rs_fs appBase tkg_d f_cur_fd fx_n fx_b0 fx_load fx_put fn_buf fn_pg f_vlir_open tk_unload ftg_ix mm_alloc mm_rel mm_free_pages md_free ui_desc ft_desc mm_pg_test mm_pg_use wl_reserve fn_desc sw_tab SW_ENT SW_DRV SW_SLOTS dt_h app_h da_h da_evdt dt_evict md_load mdl_d tk_desc dv_tab
+AKSYMS := th_blk td_evict gs_desc sp_drv td_busy bv_fs k_lastkey g_dirty gs_table g_setbuf g_hsetup m_hide k_artph xc_inval vid_desc md_go dv_part am_set fs_click rs_fs appBase tkg_d f_cur_fd fx_n fx_b0 fx_load fx_put fn_buf fn_pg f_vlir_open tk_unload ftg_ix mm_alloc mm_rel mm_dispose mm_free_pages md_free ui_desc ft_desc mm_pg_test mm_pg_use wl_reserve fn_desc sw_tab SW_ENT SW_DRV SW_SLOTS dt_h app_h da_h da_evdt dt_evict md_load mdl_d tk_desc dv_tab
 $(BUILD)/aksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(AKSYMS) > $@
 $(BUILD)/tigerbasic.mod $(BUILD)/zmachine.mod $(BUILD)/fonts.mod $(BUILD)/tdraw.mod $(BUILD)/diskcopy.mod $(BUILD)/filecopy.mod $(BUILD)/iolib.mod $(BUILD)/printer.mod $(BUILD)/fontlib.mod $(BUILD)/tigerwrite.mod $(BUILD)/tigerpaint.mod $(BUILD)/desktop.mod $(BUILD)/filemgr.mod $(BUILD)/fsel.mod: $(BUILD)/aksyms.inc
@@ -1021,14 +1023,25 @@ $(BUILD)/tktest.dsk $(BUILD)/tktest2.dsk: $(BUILD)/%.dsk: $(BUILD)/tiger360.dsk 
 # started by itself (apps/install.inc), and the hard drives' boot tracks.
 # Drive C is the hard drive that answers. More disks (Applications, Extras)
 # are asked for by the program. tools/check_install.py tries it in XRoar.
-$(BUILD)/install.mod: apps/filecopy.asm apps/install.inc include/*.inc $(BUILD)/aksyms.inc $(BUILD)/geosapi.inc
+$(BUILD)/install.mod: apps/filecopy.asm apps/install.inc apps/instui.inc include/*.inc $(BUILD)/aksyms.inc $(BUILD)/geosapi.inc
 	$(LWASM) $(ASFLAGS) -DINSTALL -I apps --format=raw --list=$(BUILD)/install.lst -o $(BUILD)/install.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/install.raw $@
+# (2026-12-27) three 360K disks (40 tracks, two sides), named INSTALL DISK 1
+# to 3: the program looks for 2 (the Applications disk's files) and 3 (the
+# Extras disk's) by those names, in any floppy drive: B is one
 $(BUILD)/install360.dsk: $(BUILD)/tiger360.dsk $(BUILD)/install.mod $(BUILD)/boottracks.bin
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
-		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER INSTALL" --drives 3,0x06,0x93,0 \
-		--swap 16 --notes 16 --fonts California,University $(DSK360) --app "Install TIGER=$(BUILD)/install.mod" \
+		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "INSTALL DISK 1" --drives 3,0x06,0x93,0 \
+		--swap 16 --notes 16 --fonts California,University $(DSK360I) --app "Install TIGER=$(BUILD)/install.mod" \
 		--file "SYSTEM:Boot Tracks=$(BUILD)/boottracks.bin" --autostart "Install TIGER" $@
+# (2026-12-27) Thistle, with TIGER on the hard drive its first choice; the
+# disk as its own project makes it is kept in thistle/ (thistle/README.md)
+$(BUILD)/thistle.dsk: thistle/thistle.dsk tools/mkthistle.py
+	$(PYTHON) tools/mkthistle.py $< $@
+$(BUILD)/install360-2.dsk: $(BUILD)/apps360.dsk tools/dskname.py
+	$(PYTHON) tools/dskname.py $< $@ "INSTALL DISK 2"
+$(BUILD)/install360-3.dsk: $(BUILD)/extras360.dsk tools/dskname.py
+	$(PYTHON) tools/dskname.py $< $@ "INSTALL DISK 3"
 # (2026-12-27) ordinary handles on a HyFS drive (tools/check_hyfssmall.py): a
 # disk that starts the machine, no swap file, drive C a hard drive
 $(BUILD)/hysmall.dsk: $(BUILD)/tiger360.dsk $(BUILD)/lftest.mod $(BUILD)/sttest.mod $(BUILD)/lmtest.mod

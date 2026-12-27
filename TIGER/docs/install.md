@@ -2,20 +2,28 @@
 SPDX-FileCopyrightText: 2026 The TIGER contributors
 SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 -->
-# Installing TIGER, and starting it from its own drive (0.8.21)
+# Installing TIGER, and starting it from its own drive (0.8.36)
 
-## The install disk
-`INSTALL.DSK` (360K: 40 tracks, two sides) starts with `DOS` and runs **Install TIGER** (apps/install.inc, around File
-Copy's copy engine) in place of the deskTop.
+## The install disks
+Three 360K disks (40 tracks, two sides), INSTALL1.DSK to INSTALL3.DSK. The first starts with `DOS` and runs **Install
+TIGER** in place of the deskTop: a window in the look of "Set up TIGER" (apps/instui.inc), with the work in
+apps/install.inc around File Copy's copy engine.
 
-1. It offers each hard drive that answers: IDE, a CoCo SDC image, the MOOH's SD card, DriveWire, an emulator's virtual
-   hard disk. The size shown is found by reading the drive, at most 16M a volume.
-2. A drive that has TIGER can be **updated**: the system and the programs are replaced; USER's files, TIGER Prefs, the
-   swap file and everything else stay. Otherwise, or on No, it is **erased** after a second question.
-3. The system is copied. Then the Applications and Extras disks, or any other TIGER disk, one after another.
+1. **Drive:** each hard drive that answers: IDE, a CoCo SDC image, the MOOH's SD card, DriveWire, an emulator's virtual
+   hard disk.
+2. **Space:** the TIGER partitions of the drive's table, or all of a drive that has none (at most 16M a volume; at least
+   1M). **Partitions...** opens the Partitions tool and comes back; there, New on a disk without a table makes one.
+   Another system's drive is left alone.
+3. **Copy:** a place that has TIGER is **updated** if "Keep my files" is ticked: the system and the programs are
+   replaced; USER's files, TIGER Prefs, the swap file and everything else stay. Otherwise it is **erased**; the page says
+   so before Install is pressed. Then the disks: 2 (programs) and 3 (wallpapers and fonts) are looked for by their names
+   in every floppy drive, and each can be skipped.
+4. **Finish.** The Thistle disk starts the drive.
+
+The keys: ENTER is the solid button, BREAK the other, up and down choose, P opens Partitions, K keeps the files.
 
 On a partitioned drive only TIGER's own partition is touched (docs/partitions.md). A volume is RBF for now, not HyFS.
-On a CoCo SDC the install disk is in drive 0 and the hard drive image in drive 1; to start from it, mount the image in
+On a CoCo SDC install disk 1 is in drive 0 and the hard drive image in drive 1; to start from it, mount the image in
 drive 0. A stock 64K takes about ten minutes for the first disk.
 
 While the install disk is in drive A, no hard drive is taken for the system or for swap (apps/drivers.asm looks for the
@@ -51,15 +59,21 @@ track: the installer always writes both.
 **With no floppy driver in memory, floppies cannot be used after such a start** (the same as an image started on a CoCo
 SDC). To do: the floppy driver as a file, loaded beside the hard drive's.
 
+## The hard drive image (0.8.36)
+TIGERHD.VHD and TIGER2MB.DSK have two loaders. Track 34 (LSN 612 and 1224) is the CoCo SDC's, for SDC-DOS's `DOS`. LSN
+1260, where `DD.BT` points, is `boothd.bin` with five drivers behind it (`tools/mkboothd.py any`): a driver's length of 0
+at offset 41 means a table follows the loader, 5 bytes an entry (the kind as Thistle numbers it in its block's byte 39,
+the driver's offset, its length), the last of kind 0 for a start without Thistle: IDE.
+
 ## With Thistle (0.8.22)
-Thistle's boot entry "Hard drive" does the two steps above on an IDE drive, partitioned or not. Its "Boot disk" entry does
+Thistle's boot entry "Hard drive" does the two steps above on an IDE drive or an emulator's virtual hard disk, partitioned or not. TIGER's
+disks carry a copy, THISTLE.DSK, with the hard drive its first choice (`thistle/`, tools/mkthistle.py). Its "Boot disk" entry does
 them on whatever the disk ROM reaches as a drive (HDB-DOS, SDC-DOS).
 
 Thistle leaves a block about the machine at $01DA (`include/thistle.inc`). The Kernal keeps it at a cold start (`th_blk`,
 0 if TIGER was started some other way). Used so far:
 - the date and time, if both are right in Thistle: start-up sets the clock and doesn't ask for them;
 - its settings, as TIGER's first ones (2026-12-27; `apps/setup.asm`, th_in; below);
-- Install TIGER's last box names Thistle's menu.
 
 **First settings.** What the user saved in Thistle's Setup is taken at TIGER's first start. After that TIGER's own Settings
 win, unless a value has changed in Thistle since TIGER last saw it: then that one is taken. Settings never saved in Thistle
@@ -78,8 +92,8 @@ The drives' step rate is remembered, not used. TIGER Prefs 52 is 1 when 53-61 ho
 bytes 16-23 and 26).
 
 ## Tested
-`tools/check_install.py [ide] [part] [--machine coco3]` in XRoar: a blank IDE drive and a partitioned one, every file
-compared, the allocation map checked, and the drive then started by its own boot track. By hand: Thistle's own disk starting an installed
-IDE drive (whole on a Color Computer 2, a partition on a Color Computer 3), the MOOH's SD card and
-the Becker port (DriveWire). **Not tried:** a CoCo SDC, the virtual hard disk, DriveWire on the serial port, and any real
-hardware.
+`tools/check_install.py [ide] [part] [new] [again] [--machine coco3]` in XRoar: a blank IDE drive, a partitioned one, one
+partitioned from the installer, and TIGER put on a second time with the files kept; every file compared, the allocation
+map checked, and the drive then started by the Thistle disk. By hand: TIGERHD.VHD started by Thistle from IDE and from
+the virtual hard disk; the MOOH's SD card and the Becker port (DriveWire) in 0.8.21. **Not tried:** a CoCo SDC,
+DriveWire on the serial port, VCC itself, and any real hardware.

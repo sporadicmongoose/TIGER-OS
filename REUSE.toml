@@ -99,3 +99,10 @@ path = "TIGER/sdk/icons/**"
 precedence = "override"
 SPDX-FileCopyrightText = "2026 The TIGER contributors"
 SPDX-License-Identifier = "CC0-1.0"
+
+# Thistle's disk, as its own project builds it
+[[annotations]]
+path = "TIGER/thistle/thistle.dsk"
+precedence = "override"
+SPDX-FileCopyrightText = "2026 The TIGER contributors"
+SPDX-License-Identifier = "GPL-2.0-or-later"
