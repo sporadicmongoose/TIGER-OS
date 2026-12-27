@@ -55,6 +55,10 @@ B2L             equ     192
 B2R             equ     248
 NPAGES          equ     4
 HN              equ     60              ; samples kept: a minute
+SER             equ     HN+3            ; a series: the two that left last, HN,
+S_PCT           equ     HN              ;   the newest as a percent
+JIT             equ     3               ; rows a line holds still for (a 60th of
+                                        ;   a second, the CPU's measure, is one)
 MAXI            equ     32              ; rows a page may have
 KD_PRG          equ     1               ; a row's kind: the program,
 KD_DESK         equ     2               ;   the deskTop, running
@@ -66,6 +70,33 @@ SC_KILL         equ     5
 TR_STATE        equ     0               ; a task's entry (drivers/sched.asm)
 TR_LEVEL        equ     1
 TR_NAME         equ     2
+
+; what is used most, in the application's direct-page registers a3-a11
+; (shorter and faster). The program under this one has its own there: they
+; are kept in zpsv and put back
+ZP0             equ     a3
+gp              equ     ZP0+0           ; what is being drawn
+gd              equ     ZP0+2           ; the graph
+tt              equ     ZP0+4           ; a task's entry
+gi              equ     ZP0+6
+gx              equ     ZP0+7
+gn              equ     ZP0+8
+rmin            equ     ZP0+9           ; a strip's rows (these two together)
+rmax            equ     ZP0+10
+ti              equ     ZP0+11          ; a task's number
+sel             equ     ZP0+12          ; the row chosen (negative: none)
+row             equ     ZP0+13          ; the baseline text goes on
+page            equ     ZP0+14
+top             equ     ZP0+15          ; the first row showing
+cnt             equ     ZP0+16          ; how many the page has
+step            equ     ZP0+17          ; the second's drawing: the next step
+ZPN             equ     18
+; and what lives only while something is drawn: the sector buffer (nothing
+; is read then) and, for halo, the registers the lists' drawing starts with
+halo_zp         equ     gd              ; (10)
+halo_buf        equ     diskBlkBuf      ; (161)
+blk             equ     diskBlkBuf      ; Performance's strip: its lines (15),
+gbuf            equ     diskBlkBuf+16   ;   its rows (56)
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -83,8 +114,17 @@ mod_name        fcs     "Task Manager"
                 fcb     191,0
                 fdb     0,255
 
-da_start        leax    hc,pcr          ; no samples yet
-                ldb     #HN*4
+da_start        ldx     #ZP0            ; the program's registers kept
+                leau    zpsv,pcr
+                ldb     #ZPN
+ds_z            lda     ,x+
+                sta     ,u+
+                decb
+                bne     ds_z
+                lda     #PSTEPS
+                sta     <step
+                leax    hc-2,pcr        ; no samples yet
+                ldb     #SER*4
                 lda     #$FF
 ds_l            sta     ,x+
                 decb
@@ -129,19 +169,23 @@ tick            lda     seconds
                 sta     lastsec,pcr
                 tst     paused,pcr
                 bne     tk_x
-                lbsr    sample
-                lda     page,pcr
+tk_f            lda     <step        ; (a second not all drawn yet: now, as
+                cmpa    #PSTEPS         ;   the next is told from it)
+                bhs     tk_s
+                lbsr    pf_step
+                bra     tk_f
+tk_s            lbsr    sample
+                lda     <page
                 beq     tk_t
                 deca
                 bne     tk_x
-                clr     step,pcr
+                clr     <step
 tk_x            rts
-tk_st           lda     step,pcr
+tk_st           lda     <step
                 cmpa    #PSTEPS
-                bhs     tk_x
-                inc     step,pcr
-                lbra    pf_step
-tk_t            lbsr    t_sig
+                lblo    pf_step
+                rts
+tk_t            bsr     t_sig
                 cmpa    sig,pcr
                 beq     tk_x
                 lbra    pg_draw
@@ -187,18 +231,18 @@ ck_t            cmpb    ,x
                 cmpa    #NPAGES
                 blo     ck_t
                 rts
-ck_tp           cmpa    page,pcr
+ck_tp           cmpa    <page
                 lbeq    ck_x
                 lbra    go_page
 ck_1            cmpa    #FY
                 lbhi    ck_foot
-                ldb     page,pcr
+                ldb     <page
                 cmpb    #1
                 beq     ck_pf
-ck_sb           lda     page,pcr        ; the scroll bar
+ck_sb           lda     <page        ; the scroll bar
                 cmpa    #1
                 lbeq    ck_x
-                ldb     cnt,pcr         ; (none on a short page)
+                ldb     <cnt         ; (none on a short page)
                 subb    #ROWS
                 bls     ck_row
                 pshs    b
@@ -207,13 +251,13 @@ ck_sb           lda     page,pcr        ; the scroll bar
                 pshs    b               ; (a place it has: with no room for
                 cmpa    ,s+             ;   the UI Library, A is anything)
                 bhi     ck_row
-                cmpa    top,pcr
+                cmpa    <top
                 lbeq    ck_x
-                sta     top,pcr
+                sta     <top
                 lbra    pg_draw
 ck_row          tst     <mouseData
-                lbmi    ck_x
-                lda     page,pcr        ; a row (Tasks, Devices)
+                bmi     ck_x
+                lda     <page        ; a row (Tasks, Devices)
                 bita    #1
                 bne     ck_x
                 ldd     <mouseXPos
@@ -222,19 +266,19 @@ ck_row          tst     <mouseData
                 lda     <mouseYPos
                 suba    #ROW0-8
                 blo     ck_x
-                ldb     top,pcr
+                ldb     <top
 ck_r            suba    #RH
                 blo     ck_r1
                 incb
                 bra     ck_r
-ck_r1           cmpb    cnt,pcr
+ck_r1           cmpb    <cnt
                 bhs     ck_x
-                cmpb    sel,pcr
+                cmpb    <sel
                 beq     ck_x
                 pshs    b
-                bsr     inv_sel         ; the old one back, the new one
+                lbsr    inv_sel         ; the old one back, the new one
                 puls    b
-                stb     sel,pcr
+                stb     <sel
                 bsr     inv_sel
                 lbra    foot
 ck_pf           cmpa    #42             ; "Kernal time"
@@ -259,26 +303,33 @@ ck_foot         cmpa    #BT
                 blo     ck_x
                 cmpd    #B1R
                 bhi     ck_x
-                tst     page,pcr        ; "Switch to": back to what runs
+                tst     <page        ; "Switch to": back to what runs
                 bne     ck_x
-                lbsr    sel_kind
+                bsr     sel_kind
                 beq     ck_x
                 cmpa    #KD_DESK
                 bls     quit
 ck_x            rts
-ck_b2           lda     page,pcr
-                lbeq    end_task
+ck_b2           lda     <page
+                beq     end_task
                 deca
                 bne     ck_x
                 com     paused,pcr      ; "Pause", "Resume"
                 bne     ck_pz
                 lbsr    cpu_take        ; (what was counted meanwhile: gone)
 ck_pz           lbra    foot
-quit            jmp     RstrAppl
+quit            ldx     #ZP0            ; the program's registers back
+                leau    zpsv,pcr
+                ldb     #ZPN
+qu_z            lda     ,u+
+                sta     ,x+
+                decb
+                bne     qu_z
+                jmp     RstrAppl
 
 ; sel_kind: A = the chosen row's kind (Z: none)
 sel_kind        clra
-                ldb     sel,pcr
+                ldb     <sel
                 bmi     sk_x
                 leax    kinds,pcr
                 lda     b,x
@@ -286,9 +337,9 @@ sk_x            tsta
                 rts
 
 ; inv_sel: the chosen row reversed, if it shows
-inv_sel         lda     sel,pcr
+inv_sel         lda     <sel
                 bmi     sk_x
-                suba    top,pcr
+                suba    <top
                 blo     sk_x
                 cmpa    #ROWS
                 bhs     sk_x
@@ -307,20 +358,20 @@ inv_sel         lda     sel,pcr
 ;----------------------------------------------------------------------
 ; End task
 ;----------------------------------------------------------------------
-end_task        lbsr    sel_kind
+end_task        bsr     sel_kind
                 bmi     et_task
                 cmpa    #KD_PRG
                 bne     sk_x
                 leax    pname,pcr
-                lbsr    et_ask
+                bsr     et_ask
                 bne     sk_x
                 lda     #SC_LIST        ; its own tasks end with it
                 jsr     Sched
                 bcs     et_go
                 sta     tsz,pcr
                 stb     tn,pcr
-                clr     ti,pcr
-et_l            stx     tt,pcr
+                clr     <ti
+et_l            stx     <tt
                 lda     TR_STATE,x
                 beq     et_n
                 lda     TR_LEVEL,x      ; (a program's level, or its name is
@@ -338,29 +389,29 @@ et_l            stx     tt,pcr
                 blo     et_n
                 cmpa    1,u             ; (MM_H_COUNT)
                 bhs     et_n
-et_k            ldb     ti,pcr
+et_k            ldb     <ti
                 lda     #SC_KILL
                 jsr     Sched
-et_n            ldx     tt,pcr
+et_n            ldx     <tt
                 lda     tsz,pcr
                 leax    a,x
-                inc     ti,pcr
+                inc     <ti
                 dec     tn,pcr
                 bne     et_l
 et_go           inc     vidQuit         ; the next frame: vid_exit
                 andcc   #~CC_I
 et_w            bra     et_w
 et_task         anda    #$7F
-                sta     ti,pcr
-                lbsr    task_at         ; X = its entry
+                sta     <ti
+                bsr     task_at         ; X = its entry
                 ldx     TR_NAME,x
                 bsr     et_ask
                 bne     et_x
-                ldb     ti,pcr
+                ldb     <ti
                 lda     #SC_KILL
                 jsr     Sched
                 lda     #$FF
-                sta     sel,pcr
+                sta     <sel
                 lbra    pg_draw
 et_x            rts
 ; et_ask: X = a name: End it? Z set: yes
@@ -394,10 +445,10 @@ dlg_end         fcb     DEF_DB_POS|1
 ;----------------------------------------------------------------------
 ; a page: A = which
 ;----------------------------------------------------------------------
-go_page         sta     page,pcr
-                clr     top,pcr
+go_page         sta     <page
+                clr     <top
                 lda     #$FE            ; (Tasks: the program, once found)
-                sta     sel,pcr
+                sta     <sel
                 bsr     tabs
                 lbra    pg_draw
 
@@ -412,45 +463,45 @@ tabs            clra
                 jsr     Rectangle
                 lda     #PT
                 lbsr    rule
-                clr     gi,pcr
+                clr     <gi
                 lda     #4
-                sta     gx,pcr
+                sta     <gx
                 leax    s_tabs,pcr
-tb_l            stx     gp,pcr
+tb_l            stx     <gp
                 clr     <currentMode
                 lbsr    twidth          ; D = its width
                 addb    #10
-                addb    gx,pcr
+                addb    <gx
                 leau    tabx,pcr
-                lda     gi,pcr
+                lda     <gi
                 lsla
                 leau    a,u
-                lda     gx,pcr
+                lda     <gx
                 std     ,u
                 pshs    b
                 clra
                 std     <r4
-                ldb     gx,pcr
+                ldb     <gx
                 std     <r3
                 lda     #TBT
                 sta     <r2L
                 lda     #TBB
                 sta     <r2H
                 clrb
-                ldx     gp,pcr
+                ldx     <gp
                 UI      UI_LBTN
-                lda     gi,pcr
-                cmpa    page,pcr
+                lda     <gi
+                cmpa    <page
                 bne     tb_n
                 bsr     tb_inv
 tb_n            puls    a
                 adda    #2
-                sta     gx,pcr
-                ldx     gp,pcr
+                sta     <gx
+                ldx     <gp
 tb_s            lda     ,x+
                 bne     tb_s
-                inc     gi,pcr
-                lda     gi,pcr
+                inc     <gi
+                lda     <gi
                 cmpa    #NPAGES
                 blo     tb_l
                 rts
@@ -464,7 +515,7 @@ ti_l            lda     ,u
                 lda     1,u
                 sta     <r2H
                 leax    tabx,pcr
-                lda     gi,pcr
+                lda     <gi
                 lsla
                 leax    a,x
                 clra
@@ -488,7 +539,7 @@ tb_shp          fcb     TBT+1,TBT+1,3
                 fcb     0
 
 pg_draw         lda     #PSTEPS         ; (all of it is drawn: no steps left)
-                sta     step,pcr
+                sta     <step
                 clra                    ; the page's area white
                 jsr     SetPattern
                 lda     #PT+1
@@ -496,16 +547,16 @@ pg_draw         lda     #PSTEPS         ; (all of it is drawn: no steps left)
                 lda     #FY-1
                 sta     <r2H
                 bsr     r_inside
-                lda     page,pcr
+                lda     <page
                 cmpa    #1
                 beq     pd_all
                 ldd     #LR             ; (a list: up to the scroll bar)
                 std     <r4
 pd_all          jsr     Rectangle
-                clr     cnt,pcr
+                clr     <cnt
                 lda     #FY
                 lbsr    rule
-                lda     page,pcr
+                lda     <page
                 cmpa    #1
                 lbeq    pg_perf
                 tsta
@@ -518,16 +569,16 @@ pd_1            cmpa    #2
                 bra     pd_l
 pd_2            lbsr    pg_mod
 pd_l            clr     <currentMode
-                ldb     cnt,pcr
-                cmpb    sel,pcr         ; (the row chosen is gone: none)
+                ldb     <cnt
+                cmpb    <sel         ; (the row chosen is gone: none)
                 bhi     pd_l1
                 lda     #$FF
-                sta     sel,pcr
+                sta     <sel
 pd_l1                                   ; the scroll bar, if it's longer
                 subb    #ROWS
                 bhs     pd_sb
                 clrb
-pd_sb           lda     top,pcr
+pd_sb           lda     <top
                 UI      UI_PAGER
                 lbsr    inv_sel
                 bra     foot
@@ -555,8 +606,8 @@ foot            clr     <currentMode
                 std     <r4
                 jsr     Rectangle
                 lda     #FB
-                sta     row,pcr
-                lda     page,pcr
+                sta     <row
+                lda     <page
                 beq     ft_task
                 deca
                 beq     ft_perf
@@ -641,12 +692,12 @@ f_b             std     <r4
 ft_dev          lbsr    sel_kind        ; Devices: the row's size, its flags
                 cmpa    #KD_DEV
                 bne     ftd_x
-                ldb     sel,pcr
+                ldb     <sel
                 lda     #3
                 mul
                 leax    dinf,pcr
                 leax    b,x
-                stx     gp,pcr
+                stx     <gp
                 ldd     #5
                 std     <r11
                 lda     1,x
@@ -656,7 +707,7 @@ ft_dev          lbsr    sel_kind        ; Devices: the row's size, its flags
                 lbsr    putn
                 leax    f_trk,pcr
                 lbsr    putsh
-                ldx     gp,pcr
+                ldx     <gp
                 ldb     2,x
                 clra
                 lbsr    putn
@@ -670,7 +721,7 @@ ftd_f           leax    fl_sys,pcr
                 bsr     ftd_fl
                 leax    fl_swp,pcr
                 lda     #DF_SWAP
-ftd_fl          ldu     gp,pcr          ; X = a flag's word, A = its bit:
+ftd_fl          ldu     <gp          ; X = a flag's word, A = its bit:
                 bita    ,u              ;   written after the last, if set
                 beq     ftd_x
                 lbra    putsh
@@ -686,21 +737,21 @@ heads           lda     #PT+1
 
 ; item: A = its kind: the next row begins (row: its baseline; 255, which
 ; puts and putn skip, when it is scrolled out)
-item            ldb     cnt,pcr
+item            ldb     <cnt
                 leau    kinds,pcr
                 sta     b,u
-                inc     cnt,pcr
-                subb    top,pcr
+                inc     <cnt
+                subb    <top
                 blo     it_h
                 cmpb    #ROWS
                 bhs     it_h
                 lda     #RH
                 mul
                 addb    #ROW0
-                stb     row,pcr
+                stb     <row
                 rts
 it_h            lda     #255
-                sta     row,pcr
+                sta     <row
                 rts
 
 ; size: D = pages: "nK" (a quarter K a page; 0: "-"), right-aligned
@@ -715,7 +766,7 @@ size            cmpd    #0
                 ldb     szx,pcr
                 clra
                 std     <r11
-                lda     row,pcr
+                lda     <row
                 cmpa    #FY-1
                 bhi     sz_x
                 sta     <r1H
@@ -730,14 +781,17 @@ sz_0            ldb     szx,pcr
                 lbra    puts
 sz_x            rts
 
-; state: X = a state's word
+; state: X = a state's word; st_run, st_load: those
+st_run          leax    s_run,pcr
+                bra     state
+st_load         leax    s_load,pcr
 state           ldd     #196
                 lbra    puts
 
 ; d_row: X = a module's descriptor, Y = its name, U = its level (0: none):
 ; a row if it is loaded, or always for the Modules page (U = 0)
 d_row           stx     dvp,pcr
-                sty     gp,pcr
+                sty     <gp
                 stu     gq,pcr
                 bne     dr_t
                 bsr     part            ; (Modules: a part on its tree)
@@ -747,9 +801,8 @@ dr_t            lda     MD_H,x
                 beq     sz_x
                 clra
                 lbsr    item
-                ldx     gp,pcr
-                ldd     #5
-                lbsr    puts
+                ldx     <gp
+                lbsr    puts5
                 ldx     gq,pcr
                 ldd     #100
                 lbsr    puts
@@ -777,9 +830,9 @@ part            inc     parts,pcr
                 clra
                 lbsr    item
                 ldd     #16
-                ldx     gp,pcr
+                ldx     <gp
                 lbsr    puts
-                lda     row,pcr
+                lda     <row
                 cmpa    #FY-1
                 lbhi    sz_x
                 suba    #4              ; its branch: down, then across
@@ -803,7 +856,7 @@ pr_v            sta     <r3L
                 jmp     HorizontalLine
 
 ; mgr: X = a manager's name: its row, bold
-mgr             stx     gp,pcr
+mgr             stx     <gp
                 lda     #1
                 sta     fst,pcr
                 inc     mgrs,pcr
@@ -811,9 +864,8 @@ mgr             stx     gp,pcr
                 lbsr    item
                 lda     #SET_BOLD
                 sta     <currentMode
-                ldx     gp,pcr
-                ldd     #5
-                lbsr    puts
+                ldx     <gp
+                lbsr    puts5
                 clr     <currentMode
                 ldd     #0
                 lbsr    size
@@ -836,8 +888,7 @@ pg_task         lbsr    t_sig
                 lbsr    nm_lv
                 ldd     #(KERNAL_END-MM_BASE)/256
                 lbsr    size
-                leax    s_run,pcr
-                lbsr    state
+                lbsr    st_run
                 ldd     bv_rd           ; the I/O Manager (no size kept)
                 cmpd    #rd_raw
                 beq     pt_io
@@ -848,8 +899,7 @@ pg_task         lbsr    t_sig
                 lbsr    nm_lv
                 ldd     #0
                 lbsr    size
-                leax    s_load,pcr
-                lbsr    state
+                lbsr    st_load
 pt_io           lda     app_h           ; is a program running under this?
                 cmpa    #$FF
                 beq     pt_dk
@@ -869,11 +919,11 @@ pt_io           lda     app_h           ; is a program running under this?
                 leax    s_disk,pcr
 pt_d1           lbsr    state
                 lbsr    pt_ui
-                lda     cnt,pcr         ; the program: chosen at first
-                ldb     sel,pcr
+                lda     <cnt         ; the program: chosen at first
+                ldb     <sel
                 cmpb    #$FE
                 bne     pt_p
-                sta     sel,pcr
+                sta     <sel
 pt_p            lda     #KD_PRG
                 lbsr    item
                 lda     app_h           ; its module: at its first page
@@ -908,8 +958,7 @@ pt_d2           lbsr    state
                 lbsr    pt_ui
                 bra     pt_tm
 pt_e            lbsr    size
-                leax    s_run,pcr
-                lbsr    state
+                lbsr    st_run
 pt_tm           clra                    ; this accessory
                 lbsr    item
                 leax    s_title,pcr
@@ -918,39 +967,38 @@ pt_tm           clra                    ; this accessory
                 lda     da_h
                 lbsr    hpages
                 lbsr    size
-                leax    s_run,pcr
-                lbsr    state
+                lbsr    st_run
                 lda     #SC_LIST        ; the Scheduler's tasks
                 jsr     Sched
                 bcs     pt_y
-                stx     tt,pcr
+                stx     <tt
                 stb     tn,pcr
                 sta     tsz,pcr
-                clr     ti,pcr
-pt_t            ldx     tt,pcr
+                clr     <ti
+pt_t            ldx     <tt
                 lda     TR_STATE,x      ; (0: free)
                 beq     pt_tn
-                lda     ti,pcr
+                lda     <ti
                 ora     #KD_TASK
                 lbsr    item
-                ldx     tt,pcr
+                ldx     <tt
                 ldx     TR_NAME,x
                 leay    l_back,pcr
                 lbsr    nm_lv
                 ldd     #1              ; (its stack's page)
                 lbsr    size
-                ldx     tt,pcr
+                ldx     <tt
                 lda     TR_STATE,x
                 leax    s_run,pcr       ; 1 ready, 2 asleep
                 cmpa    #1
                 beq     pt_ts
                 leax    s_slp,pcr
 pt_ts           lbsr    state
-pt_tn           ldx     tt,pcr
+pt_tn           ldx     <tt
                 lda     tsz,pcr
                 leax    a,x
-                stx     tt,pcr
-                inc     ti,pcr
+                stx     <tt
+                inc     <ti
                 dec     tn,pcr
                 bne     pt_t
 pt_y            leau    s_kern,pcr      ; the rest of TIGER's own, as loaded
@@ -985,8 +1033,7 @@ desk_nm         leax    s_dtop,pcr
                 leay    l_gui,pcr
 ; nm_lv: X = a name, Y = a level
 nm_lv           pshs    y
-                ldd     #5
-                lbsr    puts
+                lbsr    puts5
                 puls    x
                 ldd     #100
                 lbra    puts
@@ -997,10 +1044,10 @@ nm_lv           pshs    y
 ;----------------------------------------------------------------------
 pg_dev          leax    h_dev,pcr
                 lbsr    heads
-                lda     sel,pcr         ; (the first one, at first)
+                lda     <sel         ; (the first one, at first)
                 cmpa    #$FE
                 bne     pdv_0
-                clr     sel,pcr
+                clr     <sel
 pdv_0           lda     devTab
                 lbeq    pdv_no
                 clrb
@@ -1008,17 +1055,17 @@ pdv_0           lda     devTab
                 ldd     DTH_MAGIC,x
                 cmpd    #$5444
                 lbne    pdv_no
-                clr     gi,pcr
-pdv_l           lda     gi,pcr          ; each device in use
+                clr     <gi
+pdv_l           lda     <gi          ; each device in use
                 IO      IO_DEVLIST
                 lbcs    pdv_x
-                sta     gi,pcr
+                sta     <gi
                 leau    vbuf,pcr        ; (0.734) its volume's name copied
                 stu     dvp,pcr         ;   here (on a MOOH or Color Computer
                 IO      IO_DEVINFO      ;   3, Y's memory is gone after)
                 lbcs    pdv_n
-                stx     gp,pcr
-                lda     cnt,pcr         ; what the foot shows of it
+                stx     <gp
+                lda     <cnt         ; what the foot shows of it
                 ldb     #3
                 mul
                 leau    dinf,pcr
@@ -1037,14 +1084,13 @@ pdv_i           lda     #KD_DEV
                 lbsr    item
                 lda     #SET_BOLD       ; "FD0:"
                 sta     <currentMode
-                ldx     gp,pcr
+                ldx     <gp
                 leax    DE_SNAME,x
-                ldd     #5
-                lbsr    puts
+                lbsr    puts5
                 leax    s_colon,pcr
                 lbsr    putsh
                 clr     <currentMode
-                ldx     gp,pcr
+                ldx     <gp
                 lda     DE_KIND,x       ; (not a disk: the printer)
                 cmpa    #DK_DISK
                 beq     pdv_dk
@@ -1064,7 +1110,7 @@ pdv_k           lslb
                 leax    d,x
                 ldd     #44
                 lbsr    puts
-                ldx     gp,pcr          ; the volume
+                ldx     <gp          ; the volume
                 lda     DE_FLAGS,x
                 bita    #DF_MEDIA
                 bne     pdv_v
@@ -1078,8 +1124,8 @@ pdv_w           ldd     #124
                 lbsr    puts
                 leax    s_ready,pcr
 pdv_s           lbsr    state
-pdv_n           inc     gi,pcr
-                lda     gi,pcr
+pdv_n           inc     <gi
+                lda     <gi
                 cmpa    #DEV_MAX
                 lblo    pdv_l
 pdv_x           rts
@@ -1104,11 +1150,11 @@ pg_mod          leax    h_mod,pcr
                 lbsr    mgr
                 ldx     #vm_desc
                 leay    p_vm,pcr
-                lbsr    p_row
+                bsr     p_row
                 leax    m_io,pcr        ; the I/O Manager
                 lbsr    mgr
                 leax    p_blk,pcr       ;   its block layer (0.726)
-                stx     gp,pcr
+                stx     <gp
                 lbsr    part
                 ldd     #0
                 lbsr    size
@@ -1124,21 +1170,20 @@ pm_b            lbsr    state
                 lda     devTab          ;   the device table
                 beq     pm_t
                 leax    s_devt,pcr
-                stx     gp,pcr
+                stx     <gp
                 lbsr    part
                 ldd     #1
                 lbsr    size
-                leax    s_load,pcr
-                lbsr    state
-pm_t            clr     gi,pcr          ;   the drivers, each once
-pm_d            ldb     gi,pcr
+                lbsr    st_load
+pm_t            clr     <gi          ;   the drivers, each once
+pm_d            ldb     <gi
                 lslb
                 ldx     #dv_tab
                 ldd     b,x
                 std     dvp,pcr
                 clr     bi,pcr          ; seen before?
 pm_e            lda     bi,pcr
-                cmpa    gi,pcr
+                cmpa    <gi
                 bhs     pm_new
                 lsla
                 ldx     #dv_tab
@@ -1151,19 +1196,18 @@ p_row           ldu     #0              ; (a part's row)
                 lbra    d_row
 pm_new          ldx     dvp,pcr
                 leax    DV_NAME,x
-                stx     gp,pcr
+                stx     <gp
                 lbsr    part
-                ldx     gp,pcr          ; "Floppy driver"
+                ldx     <gp          ; "Floppy driver"
                 ldd     #16
                 lbsr    puts
                 leax    s_drv,pcr
                 lbsr    putsh
                 ldd     #0
                 lbsr    size
-                leax    s_load,pcr
-                lbsr    state
-pm_dn           inc     gi,pcr
-                lda     gi,pcr
+                lbsr    st_load
+pm_dn           inc     <gi
+                lda     <gi
                 cmpa    #4
                 blo     pm_d
                 leax    m_ui,pcr        ; the UI Manager
@@ -1187,49 +1231,64 @@ pm_dn           inc     gi,pcr
                 bra     p_row
 
 ;----------------------------------------------------------------------
-; Performance: three graphs. The samples are rings: the newest sweeps
-; across, a gap ahead of it, so a second draws three columns of each
+; Performance: three graphs that scroll left, the newest sample at the
+; right. The picture isn't moved: each second, for each byte column, only the
+; rows that change are made and drawn (g_strip). Above a line it is blank
+; and below it dotted, the same wherever the line goes, so a level graph
+; costs next to nothing
 ;----------------------------------------------------------------------
 G_SER           equ     0               ; a graph: its samples (from hc),
-G_X             equ     1               ;   the first column's x, a column's
-G_W             equ     2               ;   width, its top and bottom rows
-G_T             equ     3
-G_B             equ     4               ;   (55 rows)
-G_FL            equ     5               ;   its frame's left, right
-G_FR            equ     6
-G_SIZE          equ     7
-graphs          fcb     0,7,4,44,98,3,250
-                fcb     HN,4,2,115,169,3,124
-                fcb     HN*2,130,2,115,169,129,250
+G_X             equ     1               ;   its first byte column, samples a
+G_W             equ     2               ;   byte, how many bytes, its top and
+G_N             equ     3               ;   bottom rows (55 of them),
+G_T             equ     4
+G_B             equ     5
+G_FL            equ     6               ;   its frame's left, right,
+G_FR            equ     7
+G_OFF           equ     8               ;   the oldest sample it has room for,
+G_DOT           equ     9               ;   the dotted lines under it, a byte
+G_SIZE          equ     10
+graphs          fcb     0,1,2,30,44,98,3,251,0,$80
+                fcb     SER,1,4,14,115,169,3,124,HN-56,$A0
+                fcb     SER*2,17,4,14,115,169,130,251,HN-56,$A0
+STRIPS          equ     30+14+14
 
 pg_perf         clr     <currentMode
                 lbsr    g_first         ; the frames
-pp_f            lda     G_T,u
-                deca
-                sta     <r2L
-                lda     G_B,u
-                inca
-                sta     <r2H
-                clra
+pp_f            clra                    ; its frame: the corners rounded
                 ldb     G_FL,u
+                addb    #2
                 std     <r3
                 ldb     G_FR,u
+                subb    #2
                 std     <r4
-                pshs    u
-                lda     #$FF
-                jsr     FrameRectangle
-                puls    u
+                lda     G_T,u
+                deca
+                lbsr    pp_h
+                lda     G_B,u
+                inca
+                lbsr    pp_h
+                ldb     G_FL,u          ; down its sides, the corners' dots
+                lbsr    pp_v
+                ldb     G_FL,u
+                incb
+                lbsr    pp_d
+                ldb     G_FR,u
+                lbsr    pp_v
+                ldb     G_FR,u
+                decb
+                lbsr    pp_d
                 lbsr    g_next
                 bne     pp_f
                 lda     #SET_BOLD       ; the names
                 sta     <currentMode
                 lda     #40
-                sta     row,pcr
+                sta     <row
                 leax    s_cpu,pcr
                 ldd     #4
                 lbsr    puts
                 lda     #111
-                sta     row,pcr
+                sta     <row
                 leax    s_mem,pcr
                 ldd     #4
                 lbsr    puts
@@ -1261,175 +1320,350 @@ pp_f            lda     G_T,u
                 std     <r4
                 jsr     Rectangle
 pp_t            lda     #40
-                sta     row,pcr
+                sta     <row
                 leax    f_ktime,pcr
                 ldd     #52
                 lbsr    puts
                 lbsr    pf_figs
-                bsr     g_first         ; every column
-pp_g            clr     gi,pcr
-pp_c            lbsr    g_col
-                inc     gi,pcr
-                lda     gi,pcr
-                cmpa    #HN
-                blo     pp_c
-                ldu     gd,pcr
-                bsr     g_next
-                bne     pp_g
+                clr     <gi          ; every strip, whole
+                lda     #1
+                sta     force,pcr
+pp_g            lda     <gi
+                lbsr    g_strip
+                inc     <gi
+                lda     <gi
+                cmpa    #STRIPS
+                blo     pp_g
+                clr     force,pcr
                 lbra    foot
+
+pp_h            sta     <r11L           ; A = a row: across
+                lda     #$FF
+                jsr     HorizontalLine
+                ldu     <gd
+                rts
+pp_v            lda     G_T,u           ; B = an x: down
+                inca
+                sta     <r3L
+                lda     G_B,u
+                deca
+                sta     <r3H
+                bra     pp_l
+pp_d            lda     G_T,u           ; B = an x: the dots by its corners
+                sta     <r3L
+                sta     <r3H
+                pshs    b
+                bsr     pp_l
+                puls    b
+                lda     G_B,u
+                sta     <r3L
+                sta     <r3H
+pp_l            clra
+                std     <r4
+                lda     #$FF
+                jsr     VerticalLine
+                ldu     <gd
+                rts
 
 ; g_first, g_next: U = gd = the first graph, the next (Z: no more)
 g_first         leau    graphs,pcr
                 lda     #3
-                sta     gn,pcr
-                stu     gd,pcr
+                sta     <gn
+                stu     <gd
                 rts
 g_next          leau    G_SIZE,u
-                stu     gd,pcr
-                dec     gn,pcr
+                stu     <gd
+                dec     <gn
                 rts
 
-; pf_step: A = a step of the second's: 0-8 a graph's newest column, the
-; gap, the one after; 9-11 the figures
-PSTEPS          equ     12
-pf_step         cmpa    #9
+; pf_step: the second's drawing, from step: the next strip that changed, or
+; a figure that did
+PSTEPS          equ     STRIPS+3
+pf_step         lda     <step
+                cmpa    #PSTEPS
+                bhs     ps_x
+                inc     <step
+                cmpa    #STRIPS
                 bhs     ps_f
-                leau    graphs,pcr
-                clrb
-ps_g            cmpa    #3              ; the graph, its column
-                blo     ps_c
-                suba    #3
-                leau    G_SIZE,u
-                bra     ps_g
-ps_c            stu     gd,pcr
-                adda    rp,pcr
-                cmpa    #HN
-                blo     ps_d
-                suba    #HN
-ps_d            sta     gi,pcr
-                bra     g_col
+                bsr     g_strip
+                bcc     pf_step
+                rts
 ps_f            beq     ps_f0
-                cmpa    #10
-                lbeq    pf_fig1
-                lbra    pf_fig2
-ps_f0           lbra    pf_fig0
-
-; g_col: the graph gd's column gi
-g_col           ldu     gd,pcr
-                lda     gi,pcr
-                ldb     G_W,u
-                mul
-                addb    G_X,u
-                clra
-                std     <r3
-                addb    G_W,u
-                decb
-                std     <r4
-                lda     G_T,u
-                sta     <r2L
-                lda     G_B,u
-                sta     <r2H
-                clra                    ; cleared
-                jsr     SetPattern
-                jsr     Rectangle
-                ldu     gd,pcr          ; the grid's dots across it
-                lda     G_T,u
-                adda    #13
-gc_h            sta     <r11L
-                lda     #$88
-                jsr     HorizontalLine
-                ldu     gd,pcr
-                lda     <r11L
-                adda    #14
-                cmpa    G_B,u
-                blo     gc_h
-                lda     gi,pcr          ; its value: none, no more
-                lbsr    g_val
-                lbmi    gc_x
-                lbsr    g_y             ; A = its line's row
-                sta     gy,pcr
-                cmpa    G_B,u
-                bhs     gc_l
-                inca                    ; under it, a light grey
-                sta     <r2L
-                lda     #5
-                jsr     SetPattern
-                jsr     Rectangle
-                ldu     gd,pcr
-                tst     ktime,pcr       ; (0.729) the Kernal's part of the
-                beq     gc_l            ;   CPU, black, at its foot
-                tst     G_SER,u
-                bne     gc_l
-                leax    hk,pcr
-                lda     gi,pcr
-                lda     a,x
-                bsr     g_y
-                cmpa    G_B,u
-                bhs     gc_l
-                sta     <r2L
-                lda     #1
-                jsr     SetPattern
-                jsr     Rectangle
-gc_l            lda     gy,pcr          ; the line
-                sta     <r11L
-                lda     #$FF
-                jsr     HorizontalLine
-                lda     gi,pcr          ; up or down from the one before
-                beq     gc_x
-                deca
-                bsr     g_val
-                bmi     gc_x
-                bsr     g_y
-                ldb     gy,pcr
-                pshs    b
-                cmpa    ,s
-                bls     gc_v
-                exg     a,b
-gc_v            leas    1,s
-                pshs    a,b             ; (the upper row, the lower)
-                ldu     gd,pcr
-                lda     gi,pcr
-                ldb     G_W,u
-                mul
-                addb    G_X,u
-                clra
-                std     <r4
-                puls    a,b
-                sta     <r3L
-                stb     <r3H
-                lda     #$FF
-                jmp     VerticalLine
-gc_x            rts
-; g_val: A = a column -> A = the graph's sample there, negative: none, or
-; the gap ahead of the newest. U = the graph
-g_val           ldu     gd,pcr
-                ldb     rp,pcr
-                incb
-                cmpb    #HN
-                blo     gv_1
-                clrb
-gv_1            pshs    b
-                cmpa    ,s+
-                beq     gv_g
+                cmpa    #STRIPS+1
+                beq     ps_f1
+                ldx     slu,pcr         ; swap: moved?
+                ldd     slt,pcr
+                cmpx    lsw,pcr
+                bne     ps_f2
+                cmpd    lsw+2,pcr
+                beq     ps_x
+ps_f2           lbra    pf_fig2
+ps_f1           ldd     usedp,pcr       ; memory
+                cmpd    lmem,pcr
+                beq     ps_x
+                lbra    pf_fig1
+ps_f0           leax    hk,pcr          ; the CPU
+                lda     S_PCT,x
                 leax    hc,pcr
-                ldb     G_SER,u
-                abx
-                lda     a,x
-                rts
-gv_g            lda     #$FF
-                rts
-; g_y: A = a percent -> A = its row (100: the top, 0: the bottom)
-g_y             ldb     #139            ; (v x 139 / 256: 100 -> 54)
+                ldb     S_PCT,x
+                cmpd    lcpu,pcr
+                beq     ps_x
+                std     lcpu,pcr
+                lbra    pf_fig0
+ps_x            rts
+
+; g_strip: A = a strip (a byte column of one of the graphs): its rows that
+; differ from a second ago (force: all) drawn. C set: something was
+g_strip         leau    graphs,pcr
+gs_g            cmpa    G_N,u
+                blo     gs_1
+                suba    G_N,u
+                leau    G_SIZE,u
+                bra     gs_g
+gs_1            stu     <gd
+                tfr     a,b
+                addb    G_X,u
+                stb     <gx
+                ldb     G_W,u
                 mul
-                ldu     gd,pcr
+                addb    G_OFF,u
+                leax    hc-1,pcr        ; from the sample before its first: what
+                abx                     ;   a place showed is to its left now
+                ldb     G_SER,u
+                abx                     ; X = that sample (kept as it goes)
+                ldb     G_W,u
+                incb
+                stb     <gn
+                tst     force,pcr       ; all level here, and before: nothing
+                bne     gs_go           ;   to draw
+                leay    -1,x
+                lda     ,y+
+gs_q            cmpa    ,y+
+                bne     gs_go
+                decb
+                bne     gs_q
+                tst     ktime,pcr
+                beq     gs_no
+                tst     G_SER,u
+                bne     gs_no
+                ldb     <gn
+                leay    (hk-hc)-1,x
+                lda     ,y+
+gs_qk           cmpa    ,y+
+                bne     gs_go
+                decb
+                bne     gs_qk
+gs_no           andcc   #~CC_C
+                rts
+gs_go           ldy     #blk
+gs_b            leax    -1,x            ; each one's line: its rows, from the
+                lbsr    g_row           ;   sample before's to its own
+                pshs    a
+                leax    1,x
+                lbsr    g_row
+                puls    b
+                cmpa    #$FF
+                beq     gs_n
+                cmpb    #$FF
+                bne     gs_b1
+gs_n            tfr     a,b
+gs_b1           pshs    b
+                cmpa    ,s+
+                bls     gs_b2
+                exg     a,b
+gs_b2           std     ,y++
+                lda     #$FF            ; (0.729) the Kernal's part of the
+                tst     ktime,pcr       ;   CPU: black from here down
+                beq     gs_b3
+                tst     G_SER,u
+                bne     gs_b3
+                leax    hk-hc,x
+                bsr     g_row
+                leax    hc-hk,x
+                cmpa    G_B,u
+                bne     gs_b3
+                lda     #$FF
+gs_b3           sta     ,y+
+                leax    1,x
+                dec     <gn
+                bne     gs_b
+                lda     G_T,u           ; the rows to draw: all,
+                ldb     G_B,u
+                tst     force,pcr
+                bne     gs_r
+                lda     G_W,u           ;   or those that changed
+                sta     <gn
+                ldd     #$FF00
+                std     <rmin
+                ldy     #blk
+gs_c            ldd     ,y
+                cmpd    3,y
+                beq     gs_c1
+                bsr     gs_mm
+                ldd     3,y
+                bsr     gs_mm
+gs_c1           lda     2,y
+                cmpa    5,y
+                beq     gs_c2
+                tfr     a,b
+                bsr     gs_mm
+                lda     5,y
+                tfr     a,b
+                bsr     gs_mm
+gs_c2           leay    3,y
+                dec     <gn
+                bne     gs_c
+                ldd     <rmin
+                cmpa    #$FF
+                bne     gs_r
+                andcc   #~CC_C          ; (nothing did)
+                rts
+gs_r            cmpb    G_B,u
+                bls     gs_r1
+                ldb     G_B,u
+gs_r1           std     <rmin
+                bra     g_make
+; gs_mm: rows A to B are among those
+gs_mm           cmpa    <rmin
+                bhs     gm_1
+                sta     <rmin
+gm_1            cmpb    <rmax
+                bls     gm_2
+                stb     <rmax
+gm_2            rts
+
+; g_row: X = a sample -> A = its row; $FF: none. U = the graph, kept
+g_row           lda     ,x
+                bmi     gr_x
                 nega
                 adda    G_B,u
+gr_x            rts
+
+; g_make: the strip's rows rmin to rmax made (gbuf) and drawn
+g_make          ldy     #gbuf
+                sty     <r0
+                subb    <rmin
+                incb
+                stb     <r2H
+                orb     #$80            ; (that many bytes as they are)
+                stb     ,y+
+                lda     <rmin
+                sta     <r1H
+                ldb     <r2H            ; blank,
+gk_c            clr     ,y+
+                decb
+                bne     gk_c
+                ldu     <gd          ;   the grid's rows, fourteen apart,
+                lda     G_T,u
+                adda    #13
+gk_g            pshs    a
+                ldb     #$88
+                bsr     gk_dot
+                puls    a
+                adda    #14
+                cmpa    G_B,u
+                blo     gk_g
+                leax    gm_cpu,pcr      ;   and each sample's part of it:
+                lda     G_W,u
+                cmpa    #4
+                bne     gk_3
+                leax    gm_sml,pcr
+gk_3            ldu     #blk+3
+gk_s            ldb     ,x+
+                beq     gk_n
+                stb     gdt,pcr
+                ldd     ,u              ; its line,
+                cmpa    #$FF            ;   (none here)
+                beq     gk_k2
+                bsr     gk_run
+                pshs    x               ;   the dotted line under it, every
+                ldx     <gd          ;   other row, down to the foot or the
+                lda     G_DOT,x         ;   Kernal's part,
+                puls    x
+                anda    gdt,pcr
+                beq     gk_k
+                sta     gdo,pcr
+                lda     1,u
+                inca
+                ldb     2,u
+                decb
+                bsr     gk_dts
+gk_k            lda     2,u             ;   and that, under the line
+                cmpa    1,u
+                bhi     gk_k1
+                lda     1,u
+gk_k1           ldb     #$FF
+                bsr     gk_run
+gk_k2           leau    3,u
+                bra     gk_s
+gk_n            equ     *
+                lda     <gx
+                sta     <r1L
+                lda     #1
+                sta     <r2L
+                jsr     BitmapUp
+                orcc    #CC_C
                 rts
+; gk_at: Y = the made row of row A
+gk_at           suba    <rmin
+                ldy     #gbuf+1
+                leay    a,y
+                rts
+; gk_dot: B's dots on row A, if it is among them
+gk_dot          cmpa    <rmin
+                blo     gk_x
+                cmpa    <rmax
+                bhi     gk_x
+                bsr     gk_at
+                orb     ,y
+                stb     ,y
+gk_x            rts
+; gk_lim: rows A to B, those there are: B = how many, Y the first; Z: none
+gk_lim          cmpb    <rmax
+                bls     gl_1
+                ldb     <rmax
+gl_1            cmpa    <rmin
+                bhs     gl_2
+                lda     <rmin
+gl_2            pshs    a
+                subb    ,s+
+                bcs     gl_0
+                incb
+                bsr     gk_at
+                tstb
+                rts
+gl_0            clrb
+                rts
+; gk_run: rows A to B black in the sample's part (gdt)
+gk_run          bsr     gk_lim
+                beq     gk_x
+gr_l            lda     ,y
+                ora     gdt,pcr
+                sta     ,y+
+                decb
+                bne     gr_l
+                rts
+; gk_dts: rows A to B dotted (gdo), the even ones
+gk_dts          cmpa    <rmin
+                bhs     gd_1
+                lda     <rmin
+gd_1            inca
+                anda    #$FE
+                bsr     gk_lim
+                beq     gk_x
+gd_l            lda     ,y
+                ora     gdo,pcr
+                sta     ,y++
+                subb    #2
+                bhi     gd_l
+                rts
+gm_cpu          fcb     $F0,$0F,0
+gm_sml          fcb     $C0,$30,$0C,$03,0
 
 ; the figures over the graphs
 pf_figs         bsr     pf_fig0
                 bsr     pf_fig1
-                lbra    pf_fig2
+                bra     pf_fig2
 pf_fig0         clra                    ; the CPU: the Kernal's part (if
                 jsr     SetPattern      ;   shown), all
                 lda     #33
@@ -1438,7 +1672,7 @@ pf_fig0         clra                    ; the CPU: the Kernal's part (if
                 ldy     #250
                 lbsr    f_clr
                 lda     #40
-                sta     row,pcr
+                sta     <row
                 tst     ktime,pcr
                 beq     pff_1
                 leax    f_kern,pcr
@@ -1451,11 +1685,13 @@ pff_1           leax    f_use,pcr
                 lbsr    puts
                 leax    hc,pcr
                 lbra    f_pct
-pf_fig1         ldx     #62             ; memory
+pf_fig1         ldd     usedp,pcr       ; memory
+                std     lmem,pcr
+                ldx     #76
                 bsr     f_place
                 ldd     usedp,pcr
                 ldx     totp,pcr
-                lbra    f_uof
+                bra     f_uof
 ; f_place: X = where a small graph's figures start: cleared, r11 there
 f_place         pshs    x
                 clra
@@ -1467,13 +1703,17 @@ f_place         pshs    x
                 ldy     #250
 fp_1            lda     #104
                 ldb     #112
-                lbsr    f_clr
+                bsr     f_clr
                 puls    x
                 stx     <r11
                 lda     #111
-                sta     row,pcr
+                sta     <row
                 rts
-pf_fig2         ldx     #178            ; swap
+pf_fig2         ldd     slu,pcr         ; swap
+                std     lsw,pcr
+                ldd     slt,pcr
+                std     lsw+2,pcr
+                ldx     #198
                 bsr     f_place
                 ldd     slt,pcr         ; (VMInfo: blocks of 8K, extended
                 beq     pff_n           ;   RAM's too)
@@ -1500,7 +1740,7 @@ pff_n           leax    s_none,pcr
                 lbra    putsh
 ; f_uof: D, X = pages: "nK / nK"
 f_uof           pshs    x
-                lbsr    kb_here
+                bsr     kb_here
                 leax    s_sl,pcr
                 lbsr    putsh
                 puls    d
@@ -1514,8 +1754,7 @@ k_here          lbsr    putn
                 leax    s_k,pcr
                 lbra    putsh
 ; f_pct: X = a series: its newest as n%
-f_pct           ldb     rp,pcr
-                ldb     b,x
+f_pct           ldb     S_PCT,x
                 clra
                 lbsr    putn
                 leax    s_pc,pcr
@@ -1545,13 +1784,7 @@ cpu_take        pshs    cc
                 std     2,x
                 std     4,x
                 puls    cc,pc
-sample          lda     rp,pcr          ; (0.729) the next place in the rings
-                inca
-                cmpa    #HN
-                blo     sm_r
-                clra
-sm_r            sta     rp,pcr
-                bsr     cpu_take
+sample          bsr     cpu_take
                 ldd     cpu_c+2,pcr     ; all: idle + Kernal + programs
                 addd    cpu_c+4,pcr
                 std     pu,pcr
@@ -1559,14 +1792,14 @@ sm_r            sta     rp,pcr
                 tfr     d,x
                 pshs    x
                 ldd     pu,pcr          ; in use: Kernal + programs
-                lbsr    pct
+                bsr     pct
                 leax    hc,pcr
-                lbsr    push
+                bsr     push
                 puls    x
                 ldd     cpu_c+2,pcr     ; the Kernal's
-                lbsr    pct
+                bsr     pct
                 leax    hk,pcr
-                lbsr    push
+                bsr     push
                 jsr     VMInfo          ; r0 pool free, r1 pool size, r2 VM
                 ldd     <r1             ;   slots, r3 slots free
                 std     totp,pcr
@@ -1576,7 +1809,7 @@ sm_r            sta     rp,pcr
                 subd    <r0
                 std     usedp,pcr
                 ldx     totp,pcr
-                lbsr    pct
+                bsr     pct
                 leax    hm,pcr
                 bsr     push
                 ldd     <r2
@@ -1584,12 +1817,32 @@ sm_r            sta     rp,pcr
                 subd    <r3
                 std     slu,pcr
                 ldx     slt,pcr
-                lbsr    pct
+                bsr     pct
                 leax    hs,pcr
 ; push: A into history X (the oldest goes)
-push            ldb     rp,pcr          ; (0.729: a ring, the newest at rp;
-                sta     b,x             ;   the graphs sweep across, one
-                rts                     ;   column a second to draw)
+push            sta     S_PCT,x         ; all of them one to the left, in
+                pshs    x               ;   order (0.729: a ring), then the new
+                leax    -2,x            ;   one, as rows up from the foot (v x
+                ldb     #HN+1           ;   139 / 256: 100 -> 54); one that
+pu_l            lda     1,x             ;   hardly moves stays, so a level line
+                sta     ,x+             ;   isn't drawn again and again
+                decb
+                bne     pu_l
+                ldx     ,s
+                lda     S_PCT,x
+                ldb     #139
+                mul
+                ldb     HN-2,x
+                bmi     pu_2            ; (the first)
+                pshs    a
+                subb    ,s+
+                bpl     pu_1
+                negb
+pu_1            cmpb    #JIT
+                bhi     pu_2
+                lda     HN-2,x
+pu_2            sta     HN-1,x
+                puls    x,pc
 
 ; pct: D = used, X = all -> A = used as a percent (0-100)
 pct             std     pu,pcr
@@ -1630,9 +1883,10 @@ pc_z            clra
 ; small helpers
 ;----------------------------------------------------------------------
 ; puts: X = a string (0-ended), D = x, at the baseline row; putsh: at r11
+puts5           ldd     #5              ; (at x = 5, a list's first column)
 puts            std     <r11
 putsh           stx     <r0
-                lda     row,pcr
+                lda     <row
                 cmpa    #WB             ; (scrolled out: nothing)
                 bhi     pt_skip
                 sta     <r1H
@@ -1640,7 +1894,7 @@ putsh           stx     <r0
 pt_skip         rts
 ; putn: D = a number, at r11 (left-aligned, no leading zeroes)
 putn            std     <r0
-                lda     row,pcr
+                lda     <row
                 cmpa    #WB
                 bhi     pt_skip
                 sta     <r1H
@@ -1815,33 +2069,25 @@ k_psg           fcn     "RAM"
 k_unk           fcn     "?"
 k_prn           fcn     "printer"
 
-page            fcb     0
-top             fcb     0               ; the first row showing
-cnt             fcb     0               ; how many the page has
-sel             fcb     0               ; the row chosen (negative: none)
 sig             fcb     0
 tsum            fcb     0
 paused          fcb     0
-step            fcb     PSTEPS          ; the second's drawing: the next step
 ktime           fcb     0               ; Kernal time shown (an option)
 mgrs            fcb     0
 parts           fcb     0
 fst             fcb     0               ; the next part is its manager's first
 lastsec         fcb     0
-row             fcb     0
 szx             fcb     0               ; the size column's left
 bi              fcb     0
-gi              fcb     0
-gn              fcb     0
-gx              fcb     0
+gdt             fcb     0
+gdo             fcb     0
+force           fcb     0
 gy              fcb     0
-gd              fdb     0
-gp              fdb     0
+lcpu            fdb     0               ; the figures showing
+lmem            fdb     0
+lsw             fdb     0,0
 gq              fdb     0
-rp              fcb     HN-1            ; the rings' newest place
-tt              fdb     0
 tn              fcb     0
-ti              fcb     0
 tsz             fcb     0
 dvp             fdb     0
 cpu_c           fdb     0,0,0           ; the samples taken: idle, Kernal,
@@ -1856,16 +2102,16 @@ pa              fdb     0
 pacc            fdb     0
 pcnt            fcb     0
 tabx            zmb     NPAGES*2        ; the pages' buttons: left, right
-; these share halo's rows: each is filled after the heads are drawn, and
-; the next heads come only with a new page
-kinds           equ     hl_1            ; the rows' kinds (MAXI: 32)
-dinf            equ     hl_2            ; the devices' flags, tracks, sides
-vbuf            equ     hl_m            ; (0.734) a volume's name (33)
-pname           equ     hl_o            ; the program's name (26)
-hc              zmb     HN              ; (0.729) the CPU in use, a minute;
-hm              zmb     HN              ;   memory;
-hs              zmb     HN              ;   swap;
-hk              zmb     HN              ;   the Kernal's share of the CPU
+zpsv            zmb     ZPN
+kinds           zmb     MAXI            ; the rows' kinds
+dinf            zmb     DEV_MAX*3       ; the devices' flags, tracks, sides
+vbuf            zmb     33              ; (0.734) a volume's name
+pname           equ     vbuf            ;   (Tasks: the program's name)
+                zmb     2               ; the series: a ring of a minute, before
+hc              zmb     SER             ;   it the two gone last: (0.729) the
+hm              zmb     SER             ;   CPU in use; memory; swap; the
+hs              zmb     SER             ;   Kernal's share of the CPU
+hk              zmb     SER-2
 ui_rec          zmb     UR_SIZE
 
                 fcb     0,0,0           ; (the CRC: tools/mkmod.py)
