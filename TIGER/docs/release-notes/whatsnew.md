@@ -29,6 +29,14 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.26 [Kernal 0.2.42] (27 December)
+
+#### Fixed
+- **Install TIGER could erase other systems.** On a hard drive with a partition table but no TIGER or NitrOS-9 partition, it offered to install over the whole drive. TIGER now leaves such a drive alone: no program can read or write it, except Partitions, which can add a TIGER partition. Drives with a PC's GPT table are left alone too. **If you share a hard drive with other systems, use this release's install disk.**
+
+#### Known problem
+- **Apply in Partitions clears a PC's own partition table** (an MBR) if one shares the drive's first sector with TIGER's.
+
 ### 0.8.25 [Kernal 0.2.41] (27 December)
 
 #### Added

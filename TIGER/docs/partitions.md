@@ -46,6 +46,9 @@ Like a PC's partition types, one byte each:
 | 4F | NitrOS-9 | an RBF volume |
 | 52 | RS-DOS | a 35- or 40-track disk, 18 sectors a track |
 | 82 | swap | TIGER's swap format without a file system: a header sector, then 8K slots (the same number Linux uses for swap) |
+| 01 | FAT-12 | Moto-DOS's; TIGER leaves it alone |
+| 06 | FAT-16 | Moto-DOS's; TIGER leaves it alone |
+| 4D | Moto-DOS swap | left alone |
 | 0B, 0C | FAT32 | reserved for FAT, if it comes |
 
 Another ID is shown as "Other (xx)" and left alone.
@@ -71,6 +74,13 @@ own driver:
   first TIGER or NitrOS-9 partition.
 - **No table** (no "TPT1"): as before 0.748. The IDE drives are the hard
   drive's 16MB slices in order; every other drive is the whole device.
+- **A table with no TIGER or NitrOS-9 partition left for the drive, or a GPT**
+  (`EFI PART` in sector 1): the drive is not TIGER's (0.8.26). Its dv_part is
+  $FF0000, and the Kernal's dk_rw refuses every sector with DEV_NOT_FOUND. The
+  Partitions tool still reads the table, to add a partition to it. Before
+  0.8.26 the whole device was used, and Install TIGER offered to erase it.
+- A PC's MBR alone is not seen: its mark is in the half of sector 0 the
+  drivers do not read.
 - Floppies and RAM disks have no table.
 
 The partition's start goes to the Kernal's dv_part for that drive, and every

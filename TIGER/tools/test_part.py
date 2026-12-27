@@ -57,7 +57,7 @@ def main():
         bus.m[syms["dv_tab"] + 2 * d:syms["dv_tab"] + 2 * d + 2] = bytes([FAKE >> 8, FAKE & 0xFF])
     bus.m[FAKE + 12] = 0x39                      # its DV_RW: RTS
     cases = [(0, 0x000000, 0x1234, 0x001234), (1, 0x010000, 0x0005, 0x010005),
-             (2, 0x02FFFF, 0x0002, 0x030001), (3, 0xFE8000, 0x9000, 0xFF1000)]
+             (2, 0x02FFFF, 0x0002, 0x030001), (3, 0xFE0000, 0x9000, 0xFE9000)]
     for drive, part, lsn, want in cases:
         p = syms["dv_part"] + 3 * drive
         bus.m[p:p + 3] = part.to_bytes(3, "big")
@@ -74,6 +74,22 @@ def main():
         got = int.from_bytes(bus.m[syms["dv_alsn"]:syms["dv_alsn"] + 3], "big")
         check("drive %d: $%06X + $%04X = $%06X" % (drive, part, lsn, want),
               c.pc == DONE and got == want and c.x == 0x1111, (hex(got), hex(c.x)))
+    for drive in range(4):                       # not TIGER's: refused
+        p = syms["dv_part"] + 3 * drive
+        bus.m[p:p + 3] = b"\xFF\0\0"
+        bus.m[syms["curDrive"]] = drive
+        bus.m[syms["dv_lsn"]:syms["dv_lsn"] + 2] = (0, 1, 0x1234, 0xFFFF)[drive].to_bytes(2, "big")
+        c = bus.cpu
+        c.s = STACK_TOP - 2
+        bus.m[c.s], bus.m[c.s + 1] = DONE >> 8, DONE & 0xFF
+        c.pc, c.cc, ran = syms["dk_rw"], 0x50, False
+        for _ in range(10000):
+            if c.pc == DONE:
+                break
+            ran |= c.pc == FAKE + 12
+            c.step()
+        check("drive %d: another system's: refused" % drive,
+              c.pc == DONE and c.cc & 1 and not ran and c.x == 13 and c.s == STACK_TOP, (hex(c.cc), ran, c.x))
     print("test_part: %d failed" % len(fails))
     sys.exit(1 if fails else 0)
 

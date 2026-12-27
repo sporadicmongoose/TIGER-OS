@@ -971,6 +971,11 @@ d63_is          fcb     0               ; 0 a 6809, 1 a 6309 not patched, 2 patc
 ; partition, the next drive of the kind the next one; a drive of the other
 ; kinds (an image, or a server's drive, of its own) its first. No table: as
 ; dr_parts left it. Floppies and RAM disks have none.
+; (2026-12-27) A table with no volume for the drive, or a GPT ("EFI PART" in
+; sector 1): the drive is other systems'. Its start is made $FF0000, and the
+; Kernal's dk_rw refuses it. It was left the whole device before: Install
+; TIGER offered to erase it. The Partitions tool still reads the table (it
+; sets the start to 0 meanwhile).
 ;----------------------------------------------------------------------
 dr_ptab         lbsr    dr_parts        ; (the letters settled: the old
                 lda     curDrive        ;   layout first, then the tables)
@@ -1007,9 +1012,9 @@ dpt_c           tstb
                 bra     dpt_c
 dpt_r           ldb     dp_d,pcr        ; the device's sector 0
                 stb     curDrive
-                clr     dv_alsn
                 ldd     #0
-                std     dv_alsn+1
+dpt_rs          std     dv_alsn+1       ; (again with 1: a GPT's header)
+                clr     dv_alsn
                 clr     dk_wr
                 ldd     #diskBlkBuf
                 std     <r4
@@ -1029,13 +1034,23 @@ dpt_r           ldb     dp_d,pcr        ; the device's sector 0
                 bcs     dpt_n
                 ldx     #diskBlkBuf     ; the mark
                 ldd     ,x
+                tst     dv_alsn+2       ; (sector 1: "EFI "?)
+                bne     dpt_g
                 cmpd    #$5450          ; "TP"
-                bne     dpt_n
+                bne     dpt_1
                 ldd     2,x
                 cmpd    #$5431          ; "T1"
+                beq     dpt_t
+dpt_1           ldd     #1
+                bra     dpt_rs
+dpt_g           cmpd    #$4546          ; "EF"
                 bne     dpt_n
-                ldb     5,x             ; its entries
-                beq     dpt_n
+                ldd     2,x
+                cmpd    #$4920          ; "I "
+                bne     dpt_n
+                bra     dpt_no
+dpt_t           ldb     5,x             ; its entries
+                beq     dpt_no
                 leax    $20,x
                 lda     dp_i,pcr
 dpt_e           pshs    b
@@ -1051,13 +1066,13 @@ dpt_s           puls    b
                 leax    32,x
                 decb
                 bne     dpt_e
-                bra     dpt_n           ; (fewer than its drives: as before)
+dpt_no          lbsr    dpt_pt          ; none for this drive: not TIGER's
+                ldd     #$FF00
+                std     ,u
+                stb     2,u
+                bra     dpt_n
 dpt_f           puls    b
-                ldb     dp_d,pcr        ; found: its start, the drive's
-                lda     #3
-                mul
-                ldu     #dv_part
-                leau    d,u
+                bsr     dpt_pt          ; found: its start, the drive's
                 ldd     2,x
                 std     ,u
                 lda     4,x
@@ -1066,6 +1081,12 @@ dpt_n           inc     dp_d,pcr
                 lbra    dpt_l
 dpt_x           puls    a
                 sta     curDrive
+                rts
+dpt_pt          ldb     dp_d,pcr        ; U = the drive's dv_part
+                lda     #3
+                mul
+                ldu     #dv_part
+                leau    d,u
                 rts
 dp_d            fcb     0               ; the drive
 dp_k            fcb     0               ; its kind

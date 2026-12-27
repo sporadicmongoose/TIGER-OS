@@ -54,3 +54,11 @@ asb_3           ldx     #$0400          ; the switch runs from low RAM: the
                 lda     #$FE
                 sta     6,x
                 jmp     ,x              ; (the text screen: BASIC clears it)
+
+; dvs_no (2026-12-27): dv_sum's refusal (kernal/module.asm; here for the room):
+; dk_rw's caller gets the error, and no driver is called
+dvs_no          puls    d,x
+                leas    2,s             ; (dk_rw's own return)
+                ldx     #DEV_NOT_FOUND
+                orcc    #CC_C
+                rts

@@ -142,6 +142,8 @@ md_h            fcb     0
 ; dv_sum (0.747; kernal/disk.asm dk_rw, here for the high part's room):
 ; the sector on the device, dv_alsn = the drive's partition start (dv_part,
 ; 3 bytes a drive) + dv_lsn: 24 bits for the drivers. All registers kept.
+; (2026-12-27) A sector of $FFxxxx: the drive's start was made $FF0000, no part
+; of it being TIGER's (Drivers, dr_ptab): dvs_no (kernal/autostart.asm).
 ;----------------------------------------------------------------------
 dv_sum          pshs    d,x
                 ldb     curDrive
@@ -156,6 +158,8 @@ dv_sum          pshs    d,x
                 lda     ,x
                 adca    #0
                 sta     dv_alsn
+                inca
+                lbeq    dvs_no
                 puls    d,x,pc
 dv_alsn         fcb     0,0,0           ; the sector on the device (24 bits)
 dv_part         zmb     3*4             ; each drive's partition start (set by
