@@ -371,8 +371,10 @@ def main():
     check("FindFile fails for old name 'AppTest'", err(cpu) == FILE_NOT_FOUND)
 
     print("DupFile")
-    bus_g, cpu_dup = call("DupFile", bus=bus_g, regs={r6: 0x4000, r7: 0x4020},
-                          mem={0x4000: b"RenamedApp\x00", 0x4020: b"DupApp\x00"})
+    # (2026-12-27) the names past the modules' pages: File Tools (a page bigger
+    # now) and the Toolkit are loaded from the pool's start, over $4000
+    bus_g, cpu_dup = call("DupFile", bus=bus_g, regs={r6: 0x5000, r7: 0x5020},
+                          mem={0x5000: b"RenamedApp\x00", 0x5020: b"DupApp\x00"})
     check("DupFile succeeds (carry clear)", (cpu_dup.cc & 1) == 0)
     bus_g, cpu = call("FindFile", bus=bus_g, regs={r6: 0x4000},
                       mem={0x4000: b"DupApp\x00"})
