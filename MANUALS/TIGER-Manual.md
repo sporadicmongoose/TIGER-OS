@@ -1,6 +1,6 @@
 # TIGER Manual
 
-As of 22 December 2026, TIGER 0.798
+As of 27 December 2026, TIGER 0.8.19
 
 This manual covers TIGER, the GEOS-like operating system for the Color Computer 2, with the Color Computer 3 and the Dragon 64 versions in development: what it is, how to use it, how to write programs for it, and every call in its API.
 
@@ -160,6 +160,20 @@ The menus show a small square before a shortcut's letter. The square stands for 
 
 Open a folder, or start a program, by double-clicking it. The bar under a window's title shows the path, such as `/USER`. A window with many files has pages. Use the scroll bar, or press a number from 1 to 9 to go straight to a page.
 
+### Opening a file in its default program
+
+Double-click a program and it runs. Double-click a GEOS document and it opens in the program that made it. Any other file opens in its default program, which the deskTop chooses by the extension of the file’s name:
+
+| Extension | Program |
+| --- | --- |
+| `.TXT` `.ASC` `.DOC` `.MD` | TigerWRITE |
+| `.SNG` | Music |
+| `.SCR` `.PIC` | TigerPAINT |
+| `.DAF` | DAF Player |
+| `.Z3` `.Z5` | Zork |
+
+The deskTop looks for the program beside the file, then on the system drive. If the program is not there, or the extension is not in the table, the deskTop says the file is not a program or document. Music plays the song it was opened for. TigerWRITE and TigerPAINT are started, but they do not read these files in yet. Zork and the DAF Player are not on the release disks.
+
 ### Desk accessories
 
 A desk accessory opens over whatever you are doing and closes with BREAK or its close box. An application takes the whole screen and returns to the deskTop when it quits.
@@ -197,6 +211,28 @@ TIGER's disks use OS-9's RBF file system, so an OS-9 system can read them. The s
 | `Storage` | Anything else |
 
 TIGER finds programs, libraries, drivers and fonts along a search path (System, then its Libraries, Drivers and Fonts), so a program can be anywhere along it. Settings are kept in TIGER Prefs on the boot disk.
+
+The 360K set is two disks. The System disk, `OS360.DSK`, starts the machine and holds only what TIGER needs. The Applications disk, `APPS360.DSK`, holds the programs and desk accessories. Open the Applications disk’s window and its accessories fill the TIGER menu.
+
+**The TW files.** The System folder also holds files whose names begin with `TW`. They are parts of TigerWRITE, which loads each one when it needs it so that it fits in 64K. Do not delete, rename or move them.
+
+| File | What it does |
+| --- | --- |
+| `TW Code` | Drawing and editing |
+| `TW Ov A` | Starting up, a new document, the About box |
+| `TW Ov B` | Save, and the “save changes?” question |
+| `TW Ov C` | Selecting text |
+| `TW Ov D` | Cut, copy and paste |
+| `TW Ov E` | The row of format boxes |
+| `TW Ov F` | The font menu |
+| `TW Ov G` | Applying a font or style |
+| `TW Ov H`, `TW Ov M` | Splitting text into pages |
+| `TW Ov I` | Save as |
+| `TW Ov J` | Search |
+| `TW Ov K` | Change (find and replace) |
+| `TW Ov L` | Keeping the document’s pages in memory |
+| `TW Ov N`, `TW Ov O` | Printing |
+| `TW Overlays` | All the `Ov` parts in one file, for machines with virtual memory |
 
 ### Copying and moving files
 
@@ -295,6 +331,20 @@ Settings, in the TIGER menu, has an icon for each panel. See "Settings and the T
 
 Press SHIFT+CLEAR+BREAK once to open it. See "Settings and the Task Manager".
 
+### TigerSHELL
+
+TigerSHELL is a command shell in a window, for people who would rather type. Type HELP for the list of commands. Its commands are `dir`, `cd`, `type`, `copy`, `rename`, `delete`, `makedir`, `run`, `devices`, `date`, `echo`, `cls`, `ver`, `mode` and `exit`. `cd` takes a folder, a path or a device such as `FD1:`. `mode 32`, `mode 40` and `mode 64` set the number of columns.
+
+| Key | Does |
+| --- | --- |
+| UP, DOWN | Go back and forward through earlier commands |
+| TAB (SHIFT+RIGHT) | Completes a name |
+| LEFT | Deletes the character before the cursor |
+| CLEAR | Empties the line |
+| BREAK | Cancels the line |
+
+On the 360K set, TigerSHELL is on the Applications disk.
+
 ### Partitions
 
 The Partitions tool is in System. Open it from disk > Disk Utilities, on the second row of icons. It shows a disk's partition table (see Appendix C). Choose a drive with the < and > buttons or the left and right keys.
@@ -310,7 +360,7 @@ Nothing is written until you choose Apply. Undo takes back the last change, up t
 Settings is one window. The categories are listed at the left: Display, Keyboard, Joystick, Sound, Printer, Clock, Drives, Memory, Multi-Pak (if there is one) and System Info. The chosen category’s name and a short summary show at the right, with Open and Close at the bottom. UP and DOWN choose, ENTER (or a second click) opens the category’s page inside the window (OK or Cancel returns to the list), and BREAK closes the window. Settings keeps its choices in TIGER Prefs on the boot disk, and in the registry on a hard drive. The panels are:
 
 - **Drives:** a list of up to four floppy drives, each with its tracks, sides and size, then every other drive by its device name, scrolling when there are more than fit. “Add a drive...” is at the end. A chosen drive’s settings show under the list, with Change kind and Remove for drives that are not floppies. A drive can be a floppy, a hard drive (auto, or an image), DriveWire, Becker, IDE, an SD card or a RAM disk. The arrow keys move the choice.
-- **Swap Files:** the size of the swap file on each disk. A disk can hold a swap file of 0K or more, in steps of 8K.
+- **Swap Files:** the size of the swap file on each disk. A disk can hold a swap file of 0K or more, in steps of 8K. A HyFS hard drive needs none: TIGER makes hidden temporary files there as programs ask for memory, and deletes them afterwards.
 - **Clock:** the time and date, and how they are shown: 12 or 24 hours, and the order of the date.
 - **Display:** black and white or artifact colour, on a Color Computer 3 the kind of monitor, RGB or composite (start-up asks once, and the answer is kept), and the desk's background.
 - **Input:** the joystick, the hi-res mouse interfaces (the CoCo Max 3 adapter on the right or left port, and Colorware’s CoCo Max Hi-Res Input Module) and the keyboard mouse: its keys, speed and the double-click time.
@@ -428,7 +478,7 @@ name    fcc     "HD0"
         fcb     0
 ```
 
-The `IO` macro assembles a `JSR` to `IOCall` followed by one function byte. The I/O Library calls take their arguments in registers as the call lists them, and report an error with carry set and the code in X. GEOS calls report an error with carry set and the code in B. Part 4 gives each call's convention in its entry.
+The `IO` macro assembles a `JSR` to `IOCall` followed by one function byte. The I/O Library calls take their arguments in registers as the call lists them, and report an error with carry set and the code in X. GEOS calls report errors the same way. Part 4 gives each call's convention in its entry.
 
 ### The Kernal core
 
@@ -964,6 +1014,37 @@ The graphics row is GEOS’s print buffer: 8 lines of 80 bytes, the top line fir
 
 The program `apps/prntest.asm` (Print Test) is a complete example.
 
+## Large data: linear memory
+
+A program that needs more data than the 64K map holds can use linear memory. It names a byte by a handle and one 24-bit position, and gets back an ordinary pointer. The code is a file the program includes, `apps/linmem.asm` (about 670 bytes), built on the Memory Manager’s calls, and the same source runs on every machine.
+
+1. Call `lm_alloc` with the size in K. It returns a handle.
+2. Call `lm_open` to tie a cursor, 9 bytes of the program’s own memory, to the handle.
+3. Call `lm_ptr` with a position. X is the address, and D is how many bytes follow it in the same page.
+4. Work through those D bytes, then call `lm_ptr` again for the next run.
+5. When finished, call `lm_drop` on each cursor and `VMFree` on the handle.
+
+A pointer is good until the next call on its cursor or on the cursor paired with it, or until any other Memory Manager call. Keep data that is used together close together. On a machine with room for one page at a time, two cursors far apart make TIGER move pages in and out at every turn.
+
+A block of up to 128K uses extra RAM or a swap file. A larger block, up to 16MB, is kept in a temporary file on a HyFS hard drive. It reads as zeros until it is written, and the file is deleted when the last large block is freed or the program ends. A program may have four large blocks at once. For now large blocks need extra RAM such as a MOOH’s as well: on a stock 64K Color Computer 2 there is not enough room to make one, and the call returns with carry set. Part 4 lists the calls.
+
+## Arithmetic: the Math Library
+
+The Math Library gives every program real numbers: 5 bytes each, in Microsoft BASIC’s form, good to about 9 digits. It loads on the first call. Call it with the `MA` macro in `include/mathlib.inc`. X points at the first number, which is also where the answer goes, and Y points at the second:
+
+```
+        leax    total,pcr
+        leay    price,pcr
+        MA      MA_ADD          ; total = total + price
+        bcs     toobig          ; carry set: X = the error
+```
+
+The numbers must not be in `a0` to `a9`, nor in `$2000` to `$3FFF` on a machine with more than 64K, because libraries run there.
+
+## A text window: the Console
+
+The Console is a text window for programs that talk in lines of text, such as a shell or a language. TigerSHELL uses it. A program includes `include/conlib.inc` and `apps/conlib.asm`, fills in a record with the window’s place and size, and calls `CN_OPEN`. It then writes with `CN_PUTS`, and passes keys to `CN_KEY`, which edits the input line, keeps a history and says when ENTER was pressed. `CN_MODE` chooses 32, 40 or 64 columns. A program that writes and then waits for something other than a line calls `CN_FLUSH` first.
+
 ## Background tasks with the Scheduler
 
 A program can start tasks that run beside it: printing, sound sequencing, or a long job done in small steps. The Scheduler runs them.
@@ -1101,6 +1182,27 @@ Programs are built without the option that lets a missing name pass, so a call t
 
 The tests load the Kernal and a module into the simulator and call each entry through the jump table.
 
+### The TIGER SDK
+
+You do not need TIGER’s source to write a program for it. Each release has an SDK, `tiger-0.8.19-sdk.zip` for this one, with the headers, the module builder, a tool that puts a program on a TIGER disk, and a guide. You need `lwasm`, Python 3 and `make`.
+
+```
+cd examples/hello
+make                              # hello.mod
+make disk DISK=~/OS360.DSK        # a copy of that disk with Hello on it
+make run  DISK=~/OS360.DSK        # the same, then the emulator
+```
+
+| Example | Shows |
+| --- | --- |
+| `hello` | The smallest program: a dialog box |
+| `counter` | A full application: menu bar, keyboard, pointer, MainLoop |
+| `today` | A desk accessory |
+| `virtualhd` | A disk driver for the simplest hardware there is |
+| `ide` | A disk driver for real hardware: finding it, waiting, trying again |
+
+The examples are CC0, so copy from them freely. `tigerpub.inc` holds the system variables a program may use. Anything not in it may move between versions. The files for linear memory and the Console are not in the SDK yet; take them from TIGER’s source. `drvtest.py` tests a disk driver on the PC.
+
 ## Licensing and your programs
 
 You may use any licence you like for your own program that runs on TIGER, closed source included. Nothing in TIGER's licence stops that.
@@ -1141,7 +1243,7 @@ Each call is described in the same way, in the style of the OS-9 system-call ent
 - **Name and purpose:** the call's name and what it does in one line.
 - **Entry:** the registers and variables the call reads. A register not listed is not used.
 - **Exit:** the registers the call returns, and which are kept.
-- **Errors:** what a failure looks like. GEOS calls return carry set with the code in B. The library calls (`IOCall`, `UICall` and the Font and Sound calls) return carry set with the code in X. Carry clear means the call worked. Codes are in Appendix B.
+- **Errors:** what a failure looks like. Carry set means the call failed, and X holds the code. This is so for GEOS calls and for the library calls (`IOCall`, `UICall` and the Font and Sound calls) alike. Carry clear means the call worked. A call that cannot fail promises nothing about the carry. Codes are in Appendix B.
 - **Notes:** anything else a programmer needs to know.
 
 Registers `r0` to `r15` are the GEOS pseudo-registers in the direct page, in 6809 order (high byte first). `rNL` and `rNH` are the low and high bytes of `rN`. If the library behind a call cannot be loaded, the call returns carry set and the error in X, having done nothing.
@@ -1419,6 +1521,39 @@ A program asks the Memory Manager for room. The calls below are in TIGER's jump 
 
 - *Exit:* the total, used and free amounts of each.
 
+**Small pages:** `VMAlloc` with bit 7 of A set makes 1 to 64 pages of 2K instead of 8K. They fit on a stock 64K machine where an 8K page finds no room. The stream calls and the sliding text do not take small pages.
+
+**VMFlush:** write a file-backed handle’s changed pages to its file.
+
+- *Entry:* A = the handle.
+- *Notes:* a mapped page counts only for the changes an earlier `VMUnmap` reported. On memory with no file behind it, the call does nothing.
+
+**VMAllocW, VMMapW, VMUnmapW:** the same work for large blocks, in pages of 512 bytes.
+
+| Call | Entry | Exit |
+| --- | --- | --- |
+| `VMAllocW` | X = pages of 512 bytes (1 to 32,752) | A = the handle |
+| `VMMapW` | A = the handle, X = the page | Y = the page’s address |
+| `VMUnmapW` | A = the handle, X = the page, Y = 0 unchanged or 1 changed |  |
+
+*Errors:* carry set, X = the code. Most programs use linear memory instead of these calls.
+
+### Linear memory
+
+These are routines a program includes from `apps/linmem.asm`, not calls in the jump table (Part 3, “Large data: linear memory”). U points at a cursor. B:X is a 24-bit position: B holds bits 16 to 23 and X the rest. Carry set means an error, with the code in X. `r0` to `r4` may change.
+
+| Routine | Entry | Exit |
+| --- | --- | --- |
+| `lm_alloc` | D = the size in K (1 to 16,376) | A = a handle |
+| `lm_open` | U = a cursor (9 bytes), A = the handle, X = another cursor or 0 |  |
+| `lm_ptr` | U, B:X, A = 0 to read or 1 to write | X = the address, D = the bytes to the page’s end |
+| `lm_ld` | U, B:X | A = the byte |
+| `lm_st` | U, B:X, A = the byte |  |
+| `lm_ldw` | U, B:X | D = the word |
+| `lm_stw` | U, B:X, Y = the word |  |
+| `lm_read`, `lm_write` | U, B:X, Y = memory, the count pushed on the stack | Y past the bytes |
+| `lm_drop` | U | The cursor’s page is let go |
+
 ### Streams
 
 Stream registers `v0` and `v1` (direct page `$74` to `$7B`) let a program read and write a handle's pages as a stream of bytes. Each register holds a VM handle and a 24-bit byte position, so a program seeks by writing the position.
@@ -1435,9 +1570,51 @@ Stream registers `v0` and `v1` (direct page `$74` to `$7B`) let a program read a
 
 ### Tiers
 
-A page lives in the fastest tier that has room: a RAM frame in the pool, then banked RAM on a MOOH, then a swap file on a drive. Swap files are named `.swap` in a disk's root, in steps of 8K. Settings > Swap Files sets their size. RAM0, when it is present, is the swap drive ahead of any hard drive.
+A page lives in the fastest tier that has room: a RAM frame in the pool, then banked RAM on a MOOH, then a swap file on a drive. Swap files are named `.swap` in a disk's root, in steps of 8K. Settings > Swap Files sets their size. RAM0, when it is present, is the swap drive ahead of any hard drive. A HyFS hard drive has no swap file: large blocks live in a hidden temporary file, one for each program.
 
 The disk cache and the RAM cache are the Memory Manager's too. They need no calls: file reads and writes use them automatically.
+
+## Math Library
+
+Call it with the `MA` macro (`JSR MACall`, then the function byte), from `include/mathlib.inc`. X = the first number and the answer’s place, Y = the second. Every register is kept except those a call answers in. On an error, carry is set, X = the code (`MATH_OVF`, `MATH_DIV0`, `MATH_TEXT`, `INV_PARAM` or `NOT_AVAILABLE`) and the numbers are as they were.
+
+| Call | Number | Does |
+| --- | --- | --- |
+| `MA_ADD`, `MA_SUB`, `MA_MUL`, `MA_DIV` | 30, 33, 36, 39 | X’s number = X’s number, plus, minus, times or divided by Y’s |
+| `MA_CMP` | 42 | A = `$FF`, 0 or 1: X’s number is less, equal or more |
+| `MA_INT` | 45 | The whole number not above it |
+| `MA_SQR` | 48 | Square root |
+| `MA_LOG`, `MA_EXP` | 51, 54 | Natural logarithm, and its reverse |
+| `MA_SIN`, `MA_COS`, `MA_TAN`, `MA_ATN` | 57, 60, 63, 66 | In radians |
+| `MA_POW` | 69 | X’s number to the power of Y’s |
+| `MA_FROMW` | 72 | D (signed) to the number at X |
+| `MA_TOW` | 75 | The number at X to D, toward 0 |
+| `MA_FROMTXT` | 78 | The text at Y to the number at X. Y is left past it |
+| `MA_TOTXT` | 81 | The number at X to text at Y (16 bytes) |
+| `MA_POLY` | 84 | A polynomial of X’s number. Y = a count byte, then the numbers, highest first |
+| `MA_WHO` | 96 | X = 16 bytes for the engine’s name, or 0. A = 0 for a 6809, or its `MAE_` bits |
+
+The header also names whole-number, angle and list calls. They are not built yet and return `NOT_AVAILABLE`.
+
+## Console
+
+Call it with the `CN` macro from `include/conlib.inc`, with U pointing at the console’s record. Every register not returned is kept.
+
+| Call | Entry | Does |
+| --- | --- | --- |
+| `CN_OPEN`, `CN_CLOSE` |  | Clears the window and starts at the top left; takes the cursor off |
+| `CN_CLS` |  | Clears the window |
+| `CN_PUTC` | A = a character | Writes it. 13 or 10 is a new line, 8 goes back one, 9 is a tab, 12 clears |
+| `CN_PUTS` | X = a 0-ended string | Writes it |
+| `CN_PUTN`, `CN_PUTHEX` | D = a number; A = a byte | Writes it in decimal; as two hex digits |
+| `CN_GOTO` | A = column, B = row | Moves the cursor |
+| `CN_NL`, `CN_TAB` | `CN_TAB`: A = a column | A new line; spaces up to the column |
+| `CN_EDIT` |  | Starts an input line at the cursor |
+| `CN_KEY` | A = a key | A = 0 taken, 1 line done (X = the line), 2 TAB, 3 cancelled, 4 not used (the key is in B) |
+| `CN_INSERT`, `CN_SETLINE` | X = a 0-ended string | Puts it into the input line; replaces the line |
+| `CN_CURSOR` | A = 0 or 1 | Hides or shows the cursor |
+| `CN_FLUSH` |  | Draws output still waiting |
+| `CN_MODE` | A = columns, B = rows (0: as many as fit) | Sets the text mode. Carry set: too many columns |
 
 ## Sound Manager and Sched
 
@@ -1485,7 +1662,7 @@ The jump table runs from `InterruptMain` through the drawing, text, menu, icon, 
 ### Differences a programmer meets
 
 - **Registers and words.** The pseudo-registers `r0` to `r15` and `a0` to `a15` are in the direct page, and words are in 6809 order, high byte first. Load a word with `LDD <r0`.
-- **Errors.** GEOS calls return carry set with the code in B. The library calls return the code in X.
+- **Errors.** Every call that fails returns carry set with the code in X, GEOS calls included.
 - **Position independence.** Programs are modules assembled at origin 0. The pointers in dialog and menu tables are offsets, which the Kernal makes absolute when it follows them.
 - **Pixels.** The screen is 256 by 192, and a screen byte holds 8 pixels. Programs read the screen's size from the system and never assume it.
 - **Folders.** A folder is named by its RBF descriptor's sector. 0 always means the top folder.
@@ -1499,7 +1676,7 @@ Call names, error code names and file formats keep GEOS's own names.
 
 Appendix B lists every error code, its name and its message, and explains the ranges.
 
-In short, a failed call returns carry set. GEOS calls put the code in B and the library calls put it in X. Hand the code to `ErrorBox` to show it to the user, or to `ErrorText` to get the message as a line of text.
+In short, a failed call returns carry set with the code in X. Hand the code to `ErrorBox` to show it to the user, or to `ErrorText` to get the message as a line of text.
 
 # Appendices
 
@@ -1556,7 +1733,7 @@ On the Color Computer 3, the Alt key can act as the shortcut key, and F1 and F2 
 
 ## Appendix B: Error codes and messages
 
-TIGER keeps the GEOS error codes and adds its own above them. A call that fails returns with carry set and the code in X (the high byte is 0) for the library calls, or in B for GEOS calls. TIGER 0.745 added two calls that turn a code into words:
+TIGER keeps the GEOS error codes and adds its own above them. A call that fails returns with carry set and the code in X (the high byte is 0), for every call. TIGER 0.745 added two calls that turn a code into words:
 
 - **ErrorBox:** X = the code as the call returned it, Y = what it concerns (a 0-ended name) or 0. It shows the message, then that name, then the number with its name, for example `Error 13 (DEV_NOT_FOUND)`, and an OK button.
 - **ErrorText:** X = the code, U = an 80-byte buffer. It returns the message as one line. Carry set means only `Error 13` style text was available.
@@ -1659,6 +1836,10 @@ TIGER is hard-drive centric. The hard drive image is a 15MB `.vhd` file, the sam
 
 A swap file is named `.swap` in a disk's root folder. It is made in one contiguous run, in steps of 8K, so a page's place is its first sector plus 32 sectors for each page. Its first sector is a header that begins with `TIGERSWP`. Every TIGER disk has a swap file of 0K, so its size can be changed from Settings. TIGER does not show names that begin with a full stop.
 
+### Memory on HyFS
+
+A HyFS volume has no swap file. Large blocks of memory live in a hidden temporary file, one for each program, which is deleted when the program is done with it. Anything a crash leaves behind is deleted the first time memory is asked for after the next start-up. A HyFS volume of 1MB or more also has a hidden 64K bootstrap area, reserved when the volume is made for the Memory Manager’s use.
+
 ### RAM0
 
 RAM0 is the CoCoPSG's 512K static RAM as a drive. Its volume is 113 tracks of 18 sectors (2,034 sectors), with a 256K swap file. The RAM keeps it over a reset but not over power-off. A RAM disk uses only real RAM.
@@ -1758,7 +1939,7 @@ The screen is 256 by 192 pixels, 32 bytes a row, in PMODE 4.
 
 ## Appendix E: Version history
 
-Every change to any part of TIGER adds 0.001 to its number. The Kernal has its own number, in the form MAJOR.MINOR.REVISION. The earlier series 0.001 to 0.999 is 0.1.1 to 0.1.999. This manual follows TIGER 0.798 (Kernal 0.2.28).
+TIGER and its Kernal each have a number in the form MAJOR.MINOR.REVISION. Every change to any part of TIGER adds 1 to the last number: 0.8.1, 0.8.2 and so on. The middle number marks the milestones: 0.9.0 when HyFS is the default on hard drives, 0.95.0 with full Color Computer 3 support, and 1.0.0 for TIGER 1.0. Before 0.8.1 every change added 0.001, so 0.798 reads as 0.7.98 and 0.800 as 0.8.0. This manual follows TIGER 0.8.19 (Kernal 0.2.36).
 
 | TIGER | What changed |
 | --- | --- |
@@ -1825,6 +2006,30 @@ Every change to any part of TIGER adds 0.001 to its number. The Kernal has its o
 | 0.796 | The TIGER Look Book is the built-in theme; the earlier one is Classic |
 | 0.797 | A checksum overwrote Floppy Format’s last bytes: fixed |
 | 0.798 | The Display Manager loads above the memory window on a MOOH and a Color Computer 3 (Kernal 0.2.28) |
+
+| TIGER | What changed |
+| --- | --- |
+| 0.799 | The TIGER SDK, for writing programs on a PC |
+| 0.800 | Writing to a HyFS drive on a stock 64K machine could hang and empty the volume: fixed (Kernal 0.2.29) |
+| 0.8.1 | Versions are numbered MAJOR.MINOR.REVISION |
+| 0.8.2 | A 6309 is detected (`PC_CPU_6309`). Linear memory, first step (Kernal 0.2.30) |
+| 0.8.3 | The SDK’s `tigerpub.inc` in place of the whole memory map |
+| 0.8.4 | TigerBASIC’s new core, not on the disks yet |
+| 0.8.5 | The Math Library (`MACall`). The processor’s speed is measured at start-up (Kernal 0.2.31) |
+| 0.8.6 | TigerSHELL and the Console |
+| 0.8.7 | The 360K set is a System disk and an Applications disk |
+| 0.8.8 | Default programs, chosen by a file’s extension |
+| 0.8.9 | Every program on the hard drive image. Exit to BASIC and the Trash fixed on a MOOH (Kernal 0.2.32) |
+| 0.8.10 | Memory paged to a HyFS volume, step 1 |
+| 0.8.11 | Memory backed by a file’s sectors |
+| 0.8.12 | The Display Manager has a memory block of its own on a MOOH (Kernal 0.2.33) |
+| 0.8.13 | `VMFlush` (Kernal 0.2.34) |
+| 0.8.14 | Small 2K pages. Memory paged to HyFS on a stock 64K machine |
+| 0.8.15 | A hard drive in HyFS can be the system drive; the deskTop does not finish starting from it yet |
+| 0.8.16 | Memory in HyFS temporary files, with no swap file |
+| 0.8.17 | Blocks of up to 16MB on HyFS, with 24-bit positions. The VM Text module (Kernal 0.2.35) |
+| 0.8.18 | A 64K bootstrap area on every HyFS volume |
+| 0.8.19 | The VM Streams module. A disk driver template in the SDK (Kernal 0.2.36) |
 
 The "What's new in TIGER" page gives the changes release by release.
 
