@@ -54,6 +54,9 @@ v_palart        fcb     $00,$0B,$26,$3F,$3F,$24,$12,$09
 ; colour, 2 bits a dot)
 v_tart          fcb     $00,$05,$0A,$0F,$50,$55,$5A,$5F
                 fcb     $A0,$A5,$AA,$AF,$F0,$F5,$FA,$FF
+; kind 4: a nibble (four dots) -> a byte (each dot 2 bits: 0 or 1)
+v_tsp           fcb     $00,$01,$04,$05,$10,$11,$14,$15
+                fcb     $40,$41,$44,$45,$50,$51,$54,$55
 
 ; v_take: v_need blocks next to each other, free: A = the first, now taken
 ; (VM_SB); carry set if there are none. Slot s is block moohB0 + s; looked
@@ -122,9 +125,11 @@ vb_x            puls    b,pc
 ; (dk_live) or a full-screen mode is on (vidFull). A row takes about 1000
 ; cycles, so a whole screen shows in a fifth of a second.
 ;
-; This part is resident: dk_beg to dk_end is copied into DK_PG pool pages
-; (include/gimedesk.inc: its layout), with its 512-byte table after it,
-; and stays there while the desk is on: GIME Desk itself is let go.
+; This part is resident: dk_beg to dk_end is copied into DK_PGW pool pages
+; (include/gimedesk.inc: its layout), with its table (32 bytes at most)
+; after it, and stays there while the desk is on: GIME Desk itself is let
+; go. (2026-12-27: kinds 1 and 4 had a 512-byte table and 7 pages; the
+; deskTop, 48 pages, then had no room and asked for the system disk.)
 ;
 ; g_desk: A = 1: the desk on (on already: its colours again, for the
 ; monitor or the phase). A = 0: off, everything given back. Carry set, X
@@ -164,14 +169,9 @@ gdk_nn          stb     v_need,pcr
                 lbsr    v_take
                 lbcs    gdk_nr
                 sta     v_dkb,pcr
-                ldb     #DK_PG          ; the pages: at the pool's top (below
-                lda     v_dkk,pcr       ;   the drivers), so the pool stays in
-                cmpa    #1              ;   one piece for the programs (kinds
-                beq     gdk_np          ;   1 and 4: a 512-byte table)
-                cmpa    #4
-                beq     gdk_np
-                ldb     #DK_PGW
-gdk_np          jsr     mm_newtop
+                ldb     #DK_PGW         ; the pages: at the pool's top (below
+                                        ;   the drivers), so the pool stays in
+                jsr     mm_newtop
                 lbcs    gdk_nb          ;   one piece for the programs
                 sta     v_dkh,pcr
                 jsr     mm_lock
@@ -183,28 +183,20 @@ gdk_c           lda     ,y+
                 sta     ,u+
                 leax    -1,x
                 bne     gdk_c
-                ldx     v_dkx,pcr       ; the table: a byte of the 1-bit screen
-                leax    dk_tab-dk_beg,x ;   -> its 8 dots as 4 pairs, each pair
-                lda     v_dkk,pcr       ;   two dots of its colour
+                ldx     v_dkx,pcr       ; the table: kinds 1 and 4, a nibble of
+                leax    dk_tab-dk_beg,x ;   the 1-bit screen -> a byte (16
+                leay    v_tsp,pcr       ;   bytes); kinds 2, 3 and 5, gdk_w
+                lda     v_dkk,pcr
                 cmpa    #4
-                lbeq    gdk_4
+                beq     gdk_t
+                leay    v_tart,pcr
                 cmpa    #1
                 lbne    gdk_w
-                leay    v_tart,pcr
-                clrb
-gdk_t           pshs    b
-                lsrb
-                lsrb
-                lsrb
-                lsrb
-                lda     b,y
-                ldb     ,s
-                andb    #15
-                ldb     b,y
-                std     ,x++
-                puls    b
-                incb
-                bne     gdk_t
+gdk_t           ldb     #16
+gdk_tl          lda     ,y+
+                sta     ,x+
+                decb
+                bne     gdk_tl
 gdk_tx          ldx     v_dkx,pcr
                 lda     v_dkk,pcr
                 sta     DK_KIND,x
@@ -329,32 +321,6 @@ gdk_w0          std     v_dkw,pcr
                 lda     v_dkn,pcr
                 cmpa    #16
                 blo     gdk_wl
-                lbra    gdk_tx
-; the table for kind 4: a byte of the 1-bit screen (8 dots) -> 2 bytes,
-; each dot 2 bits: 0 -> 0, 1 -> 1 (index 1, white)
-gdk_4           clrb
-gdk_4l          pshs    b               ; (and a copy to shift)
-                pshs    b
-                clra
-                sta     v_dkw,pcr
-                sta     v_dkw+1,pcr
-                lda     #8
-                sta     v_k2,pcr
-gdk_4b          lsl     v_dkw+1,pcr     ; (two bits left)
-                rol     v_dkw,pcr
-                lsl     v_dkw+1,pcr
-                rol     v_dkw,pcr
-                lsl     ,s
-                bcc     gdk_40
-                inc     v_dkw+1,pcr
-gdk_40          dec     v_k2,pcr
-                bne     gdk_4b
-                ldd     v_dkw,pcr
-                std     ,x++
-                leas    1,s
-                puls    b
-                incb
-                bne     gdk_4l
                 lbra    gdk_tx
 ; gdk_doff: X = the resident part: the desk off, everything given back
 gdk_doff        pshs    cc
@@ -628,31 +594,27 @@ dkr_0           stb     >win3
                 addd    #WIN_ADDR
                 tfr     d,y
                 leau    dk_tab,pcr
-                lda     #8
+                lda     #16
                 sta     dk_k,pcr
-dkr_l           ldb     ,x+
-                clra
-                lslb
-                rola
-                ldd     d,u
-                std     ,y++
+dkr_l           ldb     ,x              ; (2026-12-27: a nibble at a time)
+                lsrb
+                lsrb
+                lsrb
+                lsrb
+                lda     b,u
                 ldb     ,x+
-                clra
-                lslb
-                rola
-                ldd     d,u
+                andb    #15
+                ldb     b,u
                 std     ,y++
+                ldb     ,x
+                lsrb
+                lsrb
+                lsrb
+                lsrb
+                lda     b,u
                 ldb     ,x+
-                clra
-                lslb
-                rola
-                ldd     d,u
-                std     ,y++
-                ldb     ,x+
-                clra
-                lslb
-                rola
-                ldd     d,u
+                andb    #15
+                ldb     b,u
                 std     ,y++
                 dec     dk_k,pcr
                 bne     dkr_l
@@ -718,14 +680,18 @@ dkw_n           dec     dk_k,pcr
                 bne     dkw_l
                 puls    a,u,pc
 ; kind 4: a source byte -> 2 bytes (8 dots at 2 bits: 0 -> 0, 1 -> 1) by
-; the 512-byte table; 80 bytes a row; a block's end only between pairs
+; the nibble table; 80 bytes a row; a block's end only between pairs
 dkw_4           lda     #80
                 sta     dk_k,pcr
-dk4_l           ldb     ,x+
-                clra
-                lslb
-                rola
-                ldd     d,u
+dk4_l           ldb     ,x              ; (2026-12-27: a nibble at a time)
+                lsrb
+                lsrb
+                lsrb
+                lsrb
+                lda     b,u
+                ldb     ,x+
+                andb    #15
+                ldb     b,u
                 std     ,y++
                 cmpy    #WIN_ADDR+$2000
                 blo     dk4_n
@@ -932,16 +898,13 @@ dk_rnd          fcb     1               ; the sweep's rounds
 dk_hk           fcb     0
 dk_hv           fdb     0               ; the row's hash
 dk_end          equ     *
-dk_tab          equ     dk_end          ; (the table: 512 bytes, after it in
+dk_tab          equ     dk_end          ; (the table: 32 bytes, after it in
                                         ;   the pages, made by g_desk)
                 ifne    dk_mark-dk_beg-DK_MARK
                 error   "dk_mark: not at DK_MARK"
                 endc
                 ifne    dk_beg+DK_MAG+12-dk_mark
                 error   "DK_MAG"
-                endc
-                ifgt    dk_end-dk_beg+512-DK_PG*256
-                error   "DK_PG: too few pages"
                 endc
                 ifgt    dk_end-dk_beg+32-DK_PGW*256
                 error   "DK_PGW: too few pages"

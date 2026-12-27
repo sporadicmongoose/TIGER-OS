@@ -3,7 +3,7 @@
 ;----------------------------------------------------------------------
 ; gimedesk.inc - the Color Computer 3's four-colour desk (2026-12-22): the
 ; layout of its resident pages (drivers/video3.asm's dk_beg, copied into
-; DK_PG pool pages by GIME Video's export 11). Video (drivers/video.asm)
+; DK_PGW pool pages by GIME Desk, drivers/desk3.asm). Video (drivers/video.asm)
 ; finds them from the Kernal's g_dirty hook: a JMP to DK_MARK, with
 ; "DSK3" at DK_MAG.
 ;----------------------------------------------------------------------
@@ -35,6 +35,6 @@ DK_S0           equ     58              ; kinds 4, 5: the 1-bit screen's first
                                         ;   block (DK_B0 + 5; 0 for 1-3)
 DK_SB           equ     59              ; its bytes a row (32, 80 or 40)
 DK_MARK         equ     60              ; g_dirty's routine
-DK_PGW          equ     5               ; pages for kinds 2 and 3 (the code,
-                                        ;   then 32 bytes of table)
-DK_PG           equ     7               ; pages (the code, then 512 bytes of table)
+DK_PGW          equ     5               ; its pages, every kind (the code, then
+                                        ;   32 bytes of table; 2026-12-27:
+                                        ;   kinds 1 and 4 took 7)
