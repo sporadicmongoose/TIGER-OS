@@ -36,6 +36,7 @@
                 include "uilib.inc"
                 include "iolib.inc"
                 include "drvif.inc"
+                include "tmsyms.inc"    ; md_free, io_desc
 
 UC_START        equ     $55             ; utilCmd: run by Start-up
 UA_ADD          equ     $40             ; the manager's box: Add, Admin, Delete
@@ -225,7 +226,9 @@ dlg_um          fcb     1               ; shadow
                 fdb     um_click
                 fcb     0
 
-um_draw         ldd     #BY1*256+BY0
+um_draw         ldx     #io_desc        ; (2026-12-28: the accounts are read; on
+                jsr     md_free         ;   a stock 64K the UI Library wants its
+                ldd     #BY1*256+BY0    ;   room)
                 std     ui_rec+UR_B,pcr
                 ldd     #BX0
                 std     ui_rec+UR_L,pcr

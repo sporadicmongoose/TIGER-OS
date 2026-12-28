@@ -165,7 +165,7 @@ DSKFILES := --app "DESK TOP=$(BUILD)/desktop.mod" --app TigerSHELL=$(BUILD)/shst
 # code runs from far memory. Checked by tools/check_access.py (each opened from
 # HyFS or RBF and closed again) and tools/check_gime24.py. Not Set Up: during
 # start-up from an RBF drive it stops a Color Computer 3 at its second page
-BANKED := calc mines notepad sysinfo taskmgr clock drives thset settings setup
+BANKED := calc mines notepad sysinfo taskmgr clock drives thset settings setup swapset users
 DSKWHOLE := $(DSKFILES)
 $(foreach m,$(BANKED),$(eval DSKFILES := $$(subst $$(BUILD)/$(m).mod,$$(BUILD)/banks/$(m).mod,$$(DSKFILES))))
 MODS += $(BANKED:%=$(BUILD)/banks/%.mod)
@@ -836,6 +836,7 @@ $(BUILD)/tmsyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
 # its lists' heads' letters, from the system font (apps/halo.inc)
 $(BUILD)/tmhalo.inc: tools/mkhalofont.py $(SYSFONT) | $(BUILD)
 	$(PYTHON) tools/mkhalofont.py $(SYSFONT) $@ Name Level Size State Device Kind Volume Module
+$(BUILD)/users.mod $(BUILD)/banks/users.mod: $(BUILD)/tmsyms.inc
 $(BUILD)/taskmgr.mod: apps/halo.inc $(BUILD)/tmhalo.inc $(BUILD)/tmsyms.inc
 # (TigerWRITE 0.032) its drawing and editing code as "TW Code" too
 $(BUILD)/twov_a.bin: $(BUILD)/tigerwrite.mod tools/twov.py
