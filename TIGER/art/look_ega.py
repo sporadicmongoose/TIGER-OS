@@ -15,7 +15,6 @@ NAMES = ("black", "blue", "green", "cyan", "red", "magenta", "orange", "lt grey"
 TEXT, LINE, OFF, SHADE, SHADE2 = 1, 2, 3, 4, 5            # OFF: text of what can't be used now
 SEL, SELT = 16, 17                                        # the roles
 ORANGE = 0x26                                             # the interface's 6, where EGA has brown
-FOUR = [0x00, 0x38, 0x3F, 0x26]                           # 640 x 225: black, light grey, white, orange
 
 
 def rgb(c):
@@ -27,17 +26,6 @@ def pal(brown=False):
     if not brown:
         p[6] = ORANGE
     return p
-
-
-def dot(q, x, y):
-    """one of q dots in four: a checkerboard at a half"""
-    if q == 2:
-        return (x + y) & 1
-    if q == 1:
-        return x & 1 == 0 and (y & 1 == 0) and True
-    if q == 3:
-        return not (x & 1 == 0 and y & 1 == 0)
-    return q == 4
 
 
 class Scene:
@@ -123,29 +111,35 @@ def scene(w, h, xs, font):
     return s
 
 
-def drive(s, colors, brown=False):
+def drive(s, colors, brown=False, four="GREY"):
     """a screen's driver: numbers -> its own colors, as GIME codes"""
     p = pal(brown)
+    inks, mix = INKS[four], MIX[four]
     p += [p[6], 0] if colors > 2 else [0, 0x3F]
     out = []
     for y, r in enumerate(s.p):
         q = []
         for x, (n, t) in enumerate(r):
-            if t == OFF and colors > 2:                   # grey where there is a grey
+            if t == OFF and (colors == 16 or colors == 4 and inks[1] == 0x38):                   # grey where there is a grey
                 q.append(p[7])
             elif t >= SHADE and colors > 2:
-                q.append(p[8] if colors == 16 else FOUR[(x + y) & 1])
+                q.append(p[8] if colors == 16 else inks[(x + y) & 1])
             elif t == SHADE:
                 q.append(0)
             elif colors == 16:
                 q.append(p[n])
-            elif colors == 4:
-                if p[n] in FOUR:
+            elif colors == 4:                             # 2 x 2 dots of the four inks
+                k = "0231"[(x & 1) | (y & 1) << 1]
+                if t == OFF and inks[1] != 0x38:          # (no grey ink: in dots, as with 2 colors)
+                    q.append(0x3F if (0x44, 0x11)[y & 1] >> (7 - (x & 7)) & 1 else 0)
+                elif t == LINE and n in (7, 8) and inks[1] != 0x38:
+                    q.append(0x3F if (x + y) & 1 else 0)
+                elif p[n] in inks:
                     q.append(p[n])
                 elif t:
                     q.append(0x3F if n in LIGHT else 0)
                 else:
-                    a, b, k = T4[n]; q.append(FOUR[b if dot(k, x, y) else a])
+                    q.append(inks[int(mix[n][int(k)])])
             elif t == OFF:                                # one dot in four let go, as TIGER's grey
                 q.append(0x3F if (0x44, 0x11)[y & 1] >> (7 - (x & 7)) & 1 else 0)
             elif t == LINE and 7 <= n < 15:               # a grey or light line: every other dot
@@ -159,11 +153,14 @@ def drive(s, colors, brown=False):
 
 
 LIGHT = (7, 9, 10, 11, 12, 13, 14, 15)
-# (color a, color b, quarters of b): 0 black, 1 light grey, 2 white, 3 orange.
-# By hand: orange dots in warm colors only, all 16 different but 3 and 7 (the
-# desk is plain light grey there, as decided)
-T4 = ((0, 0, 0), (0, 1, 1), (0, 2, 1), (1, 1, 0), (0, 3, 2), (0, 3, 1), (3, 3, 0), (1, 1, 0),
-      (0, 1, 2), (1, 0, 1), (1, 2, 2), (2, 1, 1), (3, 2, 2), (3, 1, 2), (2, 3, 1), (2, 2, 0))
+# 4 colors, the owner's 16 gradients: each of the 16 is 2 x 2 dots of the four inks,
+# no two alike (found by trying all 35 mixes for the nearest, by OKLab)
+INKS = {"GREY": (0, 0x38, 0x3F, 0x26), "TEAL": (0, 0x18, 0x3F, 0x26), "BLUE": (0, 0x0F, 0x3F, 0x26)}
+MIX = {
+    "GREY": "0000 0011 0002 1111 0003 1133 3333 1111 0001 1123 1112 1222 1333 2233 1122 2222".split(),
+    "TEAL": "0000 0001 0011 1111 0003 1133 3333 1123 0013 1113 1112 1222 1333 2233 1122 2222".split(),
+    "BLUE": "0000 0011 0002 0012 0003 1133 3333 0123 0001 1111 0022 1222 1333 1113 2233 2222".split(),
+}
 # 8 rows of 8 dots, 1 = white: as dark or light as the color, and each its own
 # texture, so that two bars of a chart can be told apart
 T2 = [bytes.fromhex(v) for v in (
