@@ -65,6 +65,7 @@ dm_tab          lbra    dm_blit         ; 96
                 lbra    dm_flip         ; 117
                 lbra    dm_modes        ; 120
                 lbra    dm_vsync        ; 123
+                lbra    dm_color        ; 126
                 include "iodisp.asm"
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

@@ -67,6 +67,11 @@ def rect_off(cpu):
 def driver(cpu):
     """DR_PUT, DR_GET, DR_COPY called: done on the model `big`"""
     n = (cpu.pc - DRP) // 3
+    if n == 3:                              # DR_FILL
+        calls.append(("fill", cpu.a))
+        cpu.pc = bus.m[cpu.s] << 8 | bus.m[cpu.s + 1]
+        cpu.s += 2
+        return
     row, col, cnt = cpu.a, cpu.b, cpu.x
     calls.append((n, row, col, cnt))
     if not (row < big.h and 1 <= cnt and col + cnt <= big.bpr):
@@ -96,7 +101,7 @@ def enter(tkix, a=0, b=0, x=0, u=0):
             if (cpu.a, cpu.b, cpu.x, cpu.u, cpu.y) != (a, b, x, u, 0x1234) or cpu.cc & 1:
                 T.FAIL.append("registers or carry after call %d" % tkix)
             return
-        if big and DRP <= cpu.pc < DRP + 9:
+        if big and DRP <= cpu.pc < DRP + 12:
             driver(cpu)
             continue
         if big and cpu.pc == RECT:
@@ -264,6 +269,32 @@ for name, w, h, bpp, gui in (("the GUI's 256 x 192", 256, 192, 1, 1), ("RG3, 1 b
             if len(T.FAIL) > bad:
                 break
         check("%s, %d at random" % (op.__name__, n), len(T.FAIL) == bad)
+print("DM_COLOR")
+DOTS = """0000000000000000 8800220088002200 55AA11AA55AA44AA AA55AA55AA55AA55 8844221188442211 FF000000FF000000
+33CC33CC33CC33CC 77DD77DD77DD77DD AA005500AA005500 9999999999999999 77BBDDEE77BBDDEE FFDDFF77FFDDFF77
+CC663399CC663399 FF00FF00FF00FF00 FFFFFFFFFF7FFFF7 FFFFFFFFFFFFFFFF""".split()      # (context/color-numbers.md)
+s = S(256, 192, 1, 1)
+show(s)
+for n in list(range(16)) + [0x80, 0x81, 0x82, 0x83]:
+    for line in (0, 1):
+        t = 3 + n % 16 * 8
+        bus.m[MM["r2L"]], bus.m[MM["r2H"]] = t, t if line else t + 9
+        w16(min(MM["r3L"], MM["r3H"]), 40)
+        w16(min(MM["r4L"], MM["r4H"]), 87)
+        enter(126, n, line)
+        c = {0x80: 0, 0x81: 15, 0x82: 7, 0x83: 0}.get(n, n)
+        c = c if not line or c == 15 else 0 if c < 7 else 3
+        for y in range(t, t + (1 if line else 10)):
+            for x in range(5, 11):
+                s.b[y * 32 + x] = 255 ^ bytes.fromhex(DOTS[c])[y & 7]
+        same(s, "DM_COLOR %X, %s" % (n, "line" if line else "area"))
+check("2 colours: areas in dots, lines, roles", not T.FAIL)
+s = S(320, 225, 1, 1)
+show(s)
+calls.clear()
+for n in (0, 6, 15, 0x80, 0x81, 0x82, 0x83):
+    enter(126, n, 0)
+check("16 colours: the driver's DR_FILL", calls == [("fill", v) for v in (0, 6, 15, 6, 0, 7, 8)])
 if T.FAIL:
     print("\n".join(T.FAIL[:12]))
     print("test_dispcalls: %d failed" % len(T.FAIL)); sys.exit(1)

@@ -204,6 +204,7 @@ The Display Manager's calls for programs (DM_BLIT, DM_READ, DM_SCROLL, DM_FILL; 
 - A group is 8 dots, a bit a dot, 1 = black: the driver turns it into its own colours. COPY keeps the colours, so scrolling doesn't lose them. In a full-screen mode of a program's a group is a byte as that screen holds it.
 - The piece is always inside the screen, 1 group at least. Every register is kept.
 - **A driver for a screen that isn't 256 wide** has them at `DR_PUT`, `DR_GET`, `DR_COPY` (`include/draw3.inc`), in the old screen's place. It keeps the pointer off the rows, and what a menu or a box covers stays covered.
+- **Colors by number (DM_COLOR, 2026-12-28).** A program names a color, 0-15 (EGA's order; 6 is orange), or a role (selected, its text, unavailable, shadow; `include/displib.inc`), for an area or a line. A 16-color screen's driver draws it (`DR_FILL`: r2-r4, A = the color). For 2 colors the Display Manager has the dots (`dmc_tab`), and a line is solid, every other dot, or white. A picture read back as 1 bit: 0-6 and 8 are black. `apps/coltest.asm` shows them all.
 - **The 256 x 192 screen, the VDG's modes and the GIME's** have theirs in `drivers/rows.inc`, assembled into the module "Display Calls", so they take no near memory while no program uses them.
 - A program's DM_ calls don't change.
 - Test: `tools/test_dispcalls.py`, against a model, at 256, 320 and 640 dots across.

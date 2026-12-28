@@ -53,15 +53,16 @@ d_bs            fcb     0               ; DR_BS: the save-under's
 d_sn            fcb     0               ; DR_SN: how many
 d_stab          fdb     0               ; DR_STAB: -> 8 words in the part that
                                         ;   stays: where each entry starts
-; (2026-12-28: the GUI's 16: 0-7 are dark, 8-15 light, n and 15 - n opposites)
-d_pal           fcb     $00,$01,$02,$09,$28,$22,$24,$07 ; DR_PAL: black, navy, dark green,
-                                        ;   blue, purple, brown, red, dark grey
-                fcb     $38,$36,$12,$1D,$18,$2D,$26,$3F ; light grey, yellow, green, sky
-                                        ;   blue, teal, magenta, orange, white
+; (2026-12-28: EGA's 16, but orange at 6; n and 15 - n are opposites)
+d_pal           fcb     $00,$08,$10,$18,$20,$28,$26,$38 ; DR_PAL: black, blue, green, cyan,
+                                        ;   red, magenta, orange, light grey
+                fcb     $07,$0F,$17,$1F,$27,$2F,$37,$3F ; dark grey, light blue, light green,
+                                        ;   light cyan, light red, light magenta, yellow, white
                 jmp     d_grey          ; DR_GREY: for TigerDraw
                 jmp     d_cput          ; DR_PUT, DR_GET, DR_COPY: for the
                 jmp     d_cget          ;   Display Manager (include/draw3.inc)
                 jmp     d_copy
+                jmp     d_cfil          ; DR_FILL: a colour
 
 ;----------------------------------------------------------------------
 ; d_on: IRQs held, the pointer off: takes the drawing over
@@ -163,8 +164,8 @@ drg_l           lda     ,x+
 d_rts           rts
 
 ; d_pal in a composite monitor's codes (video3cmp.inc's table)
-d_palc          fcb     $00,$00,$02,$0B,$08,$04,$06,$10
-                fcb     $20,$24,$1F,$2C,$1D,$08,$15,$30
+d_palc          fcb     $00,$0B,$0F,$1D,$06,$08,$15,$20
+                fcb     $10,$1B,$2F,$2C,$16,$28,$35,$30
 d_hooks         fdb     PutChar,d_putc  ; (first: d_putc goes on to it, d_old)
                 fdb     Rectangle,d_rect
                 fdb     InvertRectangle,d_irect
@@ -871,27 +872,28 @@ dir_l           lbsr    d_row
                 blo     dir_l
                 bra     dre_o
 
-; DR_GREY: r2-r4, A and B the masks of even and odd rows: their 1 dots
-; made white, the others left (TigerDraw's TD_GREY)
-d_grey          std     d_gm
+; DR_GREY: r2-r4: what is black there made light grey, white left (an
+; unavailable item: TigerDraw's TD_GREY, in dots on a screen without greys)
+d_grey          lda     #7
+                ldx     #op_or          ; (0 OR 7, 15 OR 7)
+                bra     dcf_1
+; DR_FILL: r2-r4 in colour A (0-15)
+d_cfil          ldx     #op_fill
+dcf_1           ldb     #$11
+                mul
+                pshs    b,x
                 lbsr    d_box
+                puls    b,x
                 bcs     dre_x
+                stx     d_op
+                tfr     b,a
+                ldx     #d_pt
+dcf_2           std     ,x++
+                cmpx    #d_pt+8
+                blo     dcf_2
                 pshs    u
                 lbsr    d_in
-                ldd     #op_or
-                std     d_op
-dgy_l           lda     d_gm
-                ldb     d_y
-                lsrb
-                bcc     dgy_1
-                lda     d_gm+1
-dgy_1           lbsr    d_pat
-                lbsr    d_row
-                lda     d_y
-                inc     d_y
-                cmpa    d_y1
-                blo     dgy_l
-                bra     dre_o
+                bra     dir_l
 
 ; HorizontalLine: A = the pattern; InvertLine: r3, r4, row r11L
 d_hline         coma
@@ -1007,12 +1009,15 @@ d_test          ldd     <r3
                 lbsr    d_out
                 puls    u
                 lda     d_tv
-                cmpa    #8              ; (0-7 are dark)
-                bhs     dte_w
+                bsr     dte_n           ; (a dark one: carry set)
+                lda     d_v
+                lsra
+                bcc     dte_w
                 orcc    #$01
                 rts
 dte_w           andcc   #$FE
                 rts
+dte_n           lbra    ogt_n
 
 ; GetScanLine: a program may not write to this screen itself: a row that
 ; isn't shown
@@ -1601,17 +1606,24 @@ omp_n           ldu     #d_tab          ; 4 dots: A's high half which, B's what
                 eorb    1,x
                 std     ,x++
                 rts
-; op_get: the piece's dots to d_src, a bit each (1: a dark one, 0-7)
+; ogt_n: A's low half: a dark one (0-6, 8)? 1 into d_v's low end, else 0
+ogt_n           anda    #$0F
+                cmpa    #7              ; (light grey: carry clear)
+                beq     ogn_1
+                cmpa    #9
+ogn_1           rol     d_v
+                rts
+; op_get: the piece's dots to d_src, a bit each (1: a dark one)
 op_get          lbsr    op_grp
 ogt_l           ldb     #4
 ogt_b           lda     ,x
-                coma                    ; (carry: a dark one)
-                lsla
-                rol     d_v
+                lsra
+                lsra
+                lsra
+                lsra
+                bsr     ogt_n
                 lda     ,x+
-                anda    #$08
-                suba    #1
-                rol     d_v
+                bsr     ogt_n
                 decb
                 bne     ogt_b
                 lbsr    op_msk

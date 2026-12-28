@@ -2,7 +2,7 @@
 ; SPDX-License-Identifier: LGPL-2.1-or-later WITH LicenseRef-TIGER-static-linking-exception
 ;----------------------------------------------------------------------
 ; iodisp.asm - the Display manager's calls for programs (2026-12-19; in
-; the Display Manager module since 2026-12-22, apps/tdraw.asm: IOCall 96-125,
+; the Display Manager module since 2026-12-22, apps/tdraw.asm: IOCall 96-128,
 ; include/displib.inc).
 ; No program touches screen memory (the design document, "No direct screen
 ; access"): these draw a program's own pictures, read them back, scroll and
@@ -110,44 +110,26 @@ dcl_x           rts
 
 ; x (r3, dots of the mode) -> db_c0 its byte column, db_sh the bits before
 ; it in that byte; carry set: past 255 byte columns, or left of 0 (db_hi $FF)
-dm_xcol         ldd     <r3
-                pshs    d
-                lda     dm_bpp,pcr      ; dots a byte: 8, 4 or 2
-                cmpa    #2
+dm_xcol         ldb     dm_bpp,pcr      ; x times the bits a dot (1, 2, 4), a
+                pshs    b               ;   byte of 8 of them: the column, and
+                ldd     <r3             ;   the bits left over
+dx_1            lsr     ,s
                 beq     dx_2
-                bhi     dx_4
-                ldb     1,s             ; 1 bit: x & 7, x / 8
+                lslb
+                rola
+                bvc     dx_1
+                lda     #$20            ; (far off the screen)
+dx_2            stb     ,s
+                asra
+                rorb
+                asra
+                rorb
+                asra
+                rorb
+                std     <db_hc          ; (db_hi: 0, or $FF: left of the screen)
+                puls    b
                 andb    #7
-                stb     <db_sh
-                puls    d
-                asra
-                rorb
-                asra
-                rorb
-                asra
-                rorb
-                bra     dx_c
-dx_2            ldb     1,s             ; 2 bits: (x & 3) x 2, x / 4
-                andb    #3
-                lslb
-                stb     <db_sh
-                puls    d
-                asra
-                rorb
-                asra
-                rorb
-                bra     dx_c
-dx_4            ldb     1,s             ; 4 bits: (x & 1) x 4, x / 2
-                andb    #1
-                lslb
-                lslb
-                stb     <db_sh
-                puls    d
-                asra
-                rorb
-dx_c            stb     <db_c0
-                sta     <db_hi       ; (0, or $FF: left of the screen)
-                ldb     <db_sh       ; the shift as multipliers, 2^sh and
+                stb     <db_sh          ; the shift as multipliers, 2^sh and
                 lda     #1              ;   2^(8-sh): one MUL gives both halves
                 sta     <db_mul
                 sta     <db_ml2
@@ -159,12 +141,8 @@ dx_ml           decb
                 lda     #$80
                 sta     <db_mul
                 bra     dx_ml
-dx_m            equ     *
-                tst     <db_hi
-                beq     dx_ok
-                orcc    #1
-                rts
-dx_ok           andcc   #$FE
+dx_m            lda     <db_hi
+                nega                    ; (carry set: not 0)
                 rts
 ; for DM_BLIT and DM_READ: as dm_xcol, but x may be left of the screen
 ; (db_hi = $FF, db_c0 the column - 256); carry set: right of it, or so far
@@ -173,10 +151,7 @@ dm_sxcol        lbsr    dm_xcol
                 bcc     dsx_x
                 lda     <db_hi
                 inca
-                beq     dsx_l
-                orcc    #1
-                rts
-dsx_l           andcc   #$FE
+                nega                    ; (carry clear: it was $FF)
 dsx_x           rts
 
 ;----------------------------------------------------------------------
@@ -652,7 +627,7 @@ ds_row          clra
 dm_fill         pshs    cc,d,x,y,u
                 tst     dm_fs,pcr
                 bne     dmf_f
-                ldd     <curPattern     ; the GUI's: Rectangle, the pattern
+dmf_g           ldd     <curPattern     ; the GUI's: Rectangle, the pattern
                 pshs    d               ;   in use for the moment
                 stx     <curPattern
                 jsr     Rectangle
@@ -668,6 +643,88 @@ dmf_f           stx     <db_src      ; a full-screen mode: byte by byte
                 sta     <db_n
                 lbsr    dm_rows_fill
                 lbra    dm_ret
+
+;----------------------------------------------------------------------
+; DM_COLOR (2026-12-28; include/displib.inc): r2-r4 in a colour or a role (A),
+; B = 0 an area, 1 a line. A screen with 16 colours: its driver; with 2: dots,
+; dmc_tab. Carry set: a full-screen mode is on (its colours are the program's)
+;----------------------------------------------------------------------
+dm_color        pshs    cc,d,x,y,u
+                tst     dm_fs,pcr
+                lbne    dm_no
+                lbsr    rw_big
+                pshs    cc
+                tsta
+                bpl     dmc_1
+                leax    dmc_rol,pcr
+                anda    #3
+                puls    cc
+                pshs    cc
+                bne     dmc_0
+                leax    4,x
+dmc_0           lda     a,x
+dmc_1           anda    #15
+                puls    cc
+                beq     dmc_2
+                jsr     DR_FILL
+                lbra    dm_ret
+dmc_2           tstb                    ; a line: black, every other dot, white
+                beq     dmc_3
+                cmpa    #15
+                beq     dmc_3
+                cmpa    #7
+                lda     #3
+                bhs     dmc_3
+                clra
+dmc_3           leax    dmc_tab,pcr     ; half a byte a row, 1 = black
+                ldb     #4
+                pshs    a
+                mul
+                abx
+                leau    rb_d,pcr
+                ldy     #4
+dmc_4           lda     ,x
+                lsra
+                lsra
+                lsra
+                lsra
+                ldb     #$11
+                mul
+                stb     ,u+
+                lda     ,x+
+                anda    #15
+                ldb     #$11
+                mul
+                stb     ,u+
+                leay    -1,y
+                bne     dmc_4
+                puls    a
+                cmpa    #14             ; (yellow: two dots in 64)
+                bne     dmc_5
+                lda     #$80
+                sta     -3,u
+                lda     #$08
+                sta     -1,u
+dmc_5           leax    rb_d,pcr
+                lbra    dmf_g
+dmc_rol         fcb     6,0,7,8         ; selection, its text, unavailable, shadow
+                fcb     0,15,7,0
+dmc_tab         fcb     $FF,$FF,$FF,$FF ; 0
+                fcb     $7F,$DF,$7F,$DF ; 1
+                fcb     $A5,$E5,$A5,$B5 ; 2
+                fcb     $5A,$5A,$5A,$5A ; 3
+                fcb     $7B,$DE,$7B,$DE ; 4
+                fcb     $0F,$FF,$0F,$FF ; 5
+                fcb     $C3,$C3,$C3,$C3 ; 6
+                fcb     $82,$82,$82,$82 ; 7
+                fcb     $5F,$AF,$5F,$AF ; 8
+                fcb     $66,$66,$66,$66 ; 9
+                fcb     $84,$21,$84,$21 ; 10
+                fcb     $02,$08,$02,$08 ; 11
+                fcb     $39,$C6,$39,$C6 ; 12
+                fcb     $0F,$0F,$0F,$0F ; 13
+                fcb     $00,$00,$00,$00 ; 14
+                fcb     $00,$00,$00,$00 ; 15
 
 ;----------------------------------------------------------------------
 ; DM_FULL: A = the mode (0-3 PMODE; $10-$24 a GIME mode), B = the lines for

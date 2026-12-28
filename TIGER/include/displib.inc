@@ -49,6 +49,15 @@
 ;              driver's mode list in it. Carry set, X = the error.
 ;   DM_VSYNC   waits for the next frame: draw then, for movement without
 ;              tearing.
+;   DM_COLOR   (2026-12-28) r2L/r2H, r3/r4 = a rectangle, A = a colour, 0-15
+;              (EGA's order, 6 is orange; 15 - n is n's opposite), or
+;              a role, DMC_*; B = 0 an area, 1 a line (1 dot wide or high). A
+;              screen with fewer colours shows an area in dots and a line
+;              solid, dotted or white. Carry set in a full-screen mode.
+DMC_SELECT      equ     $80             ; what is selected
+DMC_SELTEXT     equ     $81             ;   and the text on it
+DMC_UNAVAIL     equ     $82             ; what can't be used now
+DMC_SHADOW      equ     $83
 DMR_MODE        equ     0               ; DM_FULL's record
 DMR_WIDTH       equ     1               ; (2) dots
 DMR_LINES       equ     3               ; (2)
@@ -65,6 +74,7 @@ DM_PALETTE      equ     114
 DM_FLIP         equ     117
 DM_MODES        equ     120
 DM_VSYNC        equ     123
+DM_COLOR        equ     126
 
 DM              macro
                 jsr     IOCall
