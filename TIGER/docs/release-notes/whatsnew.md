@@ -32,6 +32,7 @@ Newest first. The Kernal's number is in brackets where it changed.
 ### 0.8.43 (28 December)
 
 #### Added
+- **TIGERHY.VHD,** a ready hard drive image in HyFS, in the hard drive set. THISTLE.DSK starts it.
 - Settings says "Set in Thistle" on the Joystick, Sound, Printer and Monitor pages when Thistle gave the value. Change it there and TIGER keeps yours.
 
 #### Changed
