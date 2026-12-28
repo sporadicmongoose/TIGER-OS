@@ -33,9 +33,11 @@ sc_open         pshs    d,x,y
                 lda     SC_FLAGS,u
                 anda    #~SCF_NODM
                 sta     SC_FLAGS,u
-                ldd     SC_ORG,u
+                ldb     SC_ORG,u
+                ldx     SC_ORG+1,u
                 lbsr    sc_limit
-                std     SC_ORG,u
+                stb     SC_ORG,u
+                stx     SC_ORG+1,u
                 bra     sal_1
 sc_all          pshs    d,x,y
 sal_1           lbsr    sc_whole
@@ -49,61 +51,92 @@ sc_redraw       pshs    d,x,y
                 andcc   #$FE
                 puls    d,x,y,pc
 
-; -> D = the last place there is
-sc_last         ldd     SC_DOC,u
+; -> SC_Q = the last place there is: the lines less the rows, 0 at least
+sc_last         ldd     SC_DOC+1,u
                 subb    SC_ROWS,u
                 sbca    #0
+                std     SC_Q+1,u
+                lda     SC_DOC,u
+                sbca    #0
+                sta     SC_Q,u
                 bpl     scl_x
-                clra
-                clrb
+                clr     SC_Q,u
+                clr     SC_Q+1,u
+                clr     SC_Q+2,u
 scl_x           rts
-; D = a line (signed) -> limited to 0 .. the last place
-sc_limit        tsta
-                bpl     sli_1
-                clra
-                clrb
-sli_1           pshs    d
+; B:X = a line (signed) -> B:X limited to 0 .. the last place
+sc_limit        pshs    b
                 bsr     sc_last
-                cmpd    ,s
-                blo     sli_2
-                ldd     ,s
-sli_2           leas    2,s
+                puls    b
+                tstb
+                bpl     sli_1
+                clrb
+                ldx     #0
+sli_1           stb     SC_P,u
+                stx     SC_P+1,u
+                ldd     SC_Q+1,u        ; (the carry goes through the loads)
+                subd    SC_P+1,u
+                lda     SC_Q,u
+                sbca    SC_P,u
+                bhs     sli_2
+                ldb     SC_Q,u          ; past it
+                ldx     SC_Q+1,u
+                rts
+sli_2           ldb     SC_P,u
                 rts
 
-sc_doclen       std     SC_DOC,u
-                pshs    d
-                ldd     SC_ORG,u
+sc_doclen       pshs    d,x,y
+                stb     SC_DOC,u
+                stx     SC_DOC+1,u
+                ldb     SC_ORG,u
+                ldx     SC_ORG+1,u
                 bra     sct_1
-sc_by           pshs    d               ; (D kept but for A)
-                addd    SC_ORG,u
-                bvc     sct_1           ; (past 32767: the end)
-                ldd     #$7FFF
-                bra     sct_1
-sc_to           pshs    d
-sct_1           pshs    x,y
-                bsr     sc_limit
+sc_by           pshs    d,x,y
+                ldd     SC_ORG+1,u
+                addd    2,s
                 tfr     d,x
-                subd    SC_ORG,u        ; how far
+                lda     SC_ORG,u
+                adca    1,s
+                bvs     sct_end         ; (past the most there can be)
+                tfr     a,b
+                bra     sct_1
+sct_end         ldb     #$7F
+                ldx     #$FFFF
+                bra     sct_1
+sc_to           pshs    d,x,y
+; B:X = the place wanted; the caller's D, X, Y on the stack
+sct_1           bsr     sc_limit
+                stb     SC_P,u
+                stx     SC_P+1,u
+                ldd     SC_P+1,u        ; how far
+                subd    SC_ORG+1,u
+                std     SC_TMP+1,u
+                lda     SC_P,u
+                sbca    SC_ORG,u
+                sta     SC_TMP,u
+                ora     SC_TMP+1,u
+                ora     SC_TMP+2,u
                 beq     sct_x           ; (A = 0: as it was)
-                stx     SC_ORG,u
+                ldb     SC_P,u
+                stb     SC_ORG,u
+                stx     SC_ORG+1,u
                 bsr     sc_whole
-                tsta                    ; -128 to 127: moved (a page or
-                beq     sct_2           ;   more is drawn there too)
-                inca
+                ldd     SC_TMP,u        ; -128 to 127: moved (a page or more
+                beq     sct_2           ;   is drawn there too)
+                addd    #1
                 bne     sct_a
-                tstb
+                ldb     SC_TMP+2,u
                 bmi     sct_m
                 bra     sct_a
-sct_2           tstb
+sct_2           ldb     SC_TMP+2,u
                 bpl     sct_m
 sct_a           lbsr    sc_white
                 bra     sct_y
 sct_m           lbsr    sc_move
 sct_y           lda     #1
-sct_x           sta     4,s             ; (in the D kept)
+sct_x           sta     ,s              ; (in the D kept)
                 andcc   #$FE
-                puls    x,y
-                puls    d,pc
+                puls    d,x,y,pc
 
 ; every row of it
 sc_whole        clr     SC_F,u
@@ -114,10 +147,14 @@ sc_whole        clr     SC_F,u
                 puls    a,pc
 
 ; A = the action
-sc_do           pshs    d
+sc_do           pshs    d,x,y
                 cmpa    #SCA_TOP
-                bhs     sdo_e
-                ldb     #1              ; a line, or the rows but one
+                blo     sdo_l
+                bne     sct_end
+                clrb
+                ldx     #0
+                bra     sct_1
+sdo_l           ldb     #1              ; a line, or the rows but one
                 bita    #2
                 beq     sdo_1
                 ldb     SC_ROWS,u
@@ -125,80 +162,104 @@ sc_do           pshs    d
                 bne     sdo_1
                 incb
 sdo_1           bita    #1
-                bne     sdo_dn
-                clra
-                nega
-                negb
-                sbca    #0
-                bra     sdo_go
-sdo_dn          clra
-sdo_go          bsr     sc_by
-                bra     sdo_x
-sdo_e           beq     sdo_t
-                ldd     #$7FFF
-                bra     sdo_to
-sdo_t           clra
+                bne     sdo_2
+                negb                    ; back: -n (n is 255 at most)
+                lda     #$FF
+                tfr     d,x
+                tfr     a,b
+                bra     sdo_g
+sdo_2           clra
+                tfr     d,x
                 clrb
-sdo_to          bsr     sc_to
-sdo_x           sta     ,s
-                puls    d,pc
+sdo_g           lbsr    sc_by           ; (A its answer)
+                bra     ssh_y
 
-; D = a line
-sc_show         pshs    d
-                cmpd    SC_ORG,u
-                blo     ssh_to          ; above: it is the first
-                subd    SC_ORG,u
+; B:X = a line
+sc_show         pshs    d,x,y
+                stb     SC_P,u
+                stx     SC_P+1,u
+                ldd     SC_P+1,u
+                subd    SC_ORG+1,u
+                std     SC_TMP+1,u
+                lda     SC_P,u
+                sbca    SC_ORG,u
+                blo     ssh_t           ; above: it is the first
+                bne     ssh_b
+                ldd     SC_TMP+1,u
+                tsta
+                bne     ssh_b
+                cmpb    SC_ROWS,u
+                blo     ssh_0           ; showing
+ssh_b           ldd     SC_P+1,u        ; below: it is the last
                 subb    SC_ROWS,u
                 sbca    #0
-                blo     ssh_0           ; showing
-                addd    SC_ORG,u        ; below: it is the last
+                pshs    cc
                 addd    #1
-ssh_to          lbsr    sc_to
-                bra     sdo_x
-ssh_0           clr     ,s
+                tfr     d,x
+                ldb     SC_P,u
+                bcc     ssh_c
+                incb
+ssh_c           lda     ,s+             ; (the borrow)
+                bita    #1
+                beq     ssh_t2
+                decb
+                bra     ssh_t2
+ssh_t           ldb     SC_P,u
+                ldx     SC_P+1,u
+ssh_t2          lbsr    sc_to
+                bra     ssh_y
+ssh_0           clra
+ssh_y           sta     ,s
                 andcc   #$FE
-                puls    d,pc
+                puls    d,x,y,pc
 
 ; for the scroll bar: both halved until they fit in a byte
 sc_bar          pshs    x
-                ldd     SC_ORG,u
-                std     SC_TMP,u
+                ldb     SC_ORG,u
+                ldx     SC_ORG+1,u
+                stb     SC_P,u
+                stx     SC_P+1,u
                 lbsr    sc_last
-scb_1           tsta
+scb_1           ldd     SC_Q,u
                 beq     scb_x
-                lsra
-                rorb
-                lsr     SC_TMP,u
-                ror     SC_TMP+1,u
+                leax    SC_P,u
+                bsr     sc_half
+                bsr     sch_q
                 bra     scb_1
-scb_x           lda     SC_TMP+1,u
+scb_x           lda     SC_P+2,u
+                ldb     SC_Q+2,u
                 andcc   #$FE
                 puls    x,pc
-sc_hit          pshs    d
+sch_q           leax    SC_Q,u
+sc_half         lsr     ,x
+                ror     1,x
+                ror     2,x
+                rts
+sc_hit          pshs    d,x,y
                 cmpa    #$FF
                 beq     ssh_0
                 lbsr    sc_last         ; the last halved as sc_bar did, the
-                pshs    d               ;   position doubled as often
-                clr     ,-s             ; (0,s, 1,s the last; 0,s: times)
-sch_1           lda     1,s
+                clr     SC_TMP,u        ;   position doubled as often
+sch_1           ldd     SC_Q,u
                 beq     sch_2
-                lsr     1,s
-                ror     2,s
-                inc     ,s
+                bsr     sch_q
+                inc     SC_TMP,u
                 bra     sch_1
-sch_2           lda     3,s
-                cmpa    2,s             ; the bar's end: the very last
-                bhs     sch_e
-                tfr     a,b
-                clra
-sch_3           dec     ,s
+sch_2           lda     ,s
+                cmpa    SC_Q+2,u        ; the bar's end: the very last
+                lbhs    sct_end
+                clr     SC_P,u
+                clr     SC_P+1,u
+                sta     SC_P+2,u
+sch_3           dec     SC_TMP,u
                 bmi     sch_4
-                lslb
-                rola
+                lsl     SC_P+2,u
+                rol     SC_P+1,u
+                rol     SC_P,u
                 bra     sch_3
-sch_e           ldd     #$7FFF
-sch_4           leas    3,s
-                bra     ssh_to
+sch_4           ldb     SC_P,u
+                ldx     SC_P+1,u
+                lbra    sct_1
 
 ; A = rows (+ up), X = the first row and the last
 sc_roll         pshs    d,x,y
@@ -273,13 +334,16 @@ sc_white        jsr     TempHideMouse
                 jsr     Rectangle
                 ldd     SC_F,u
 ; A..B: the program's routine
-sc_ask          pshs    d
+sc_ask          std     SC_F,u          ; (SC_F, SC_E)
+                pshs    a
                 tfr     a,b
                 clra
-                addd    SC_ORG,u
+                addd    SC_ORG+1,u
                 tfr     d,x
+                ldb     SC_ORG,u
+                adcb    #0
                 ldy     SC_USER,u
-                puls    d
+                puls    a
                 pshs    u
                 jsr     [SC_DRAW,u]
                 puls    u

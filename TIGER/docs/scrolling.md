@@ -1,7 +1,7 @@
 # Scrolling text on graphics screens
 
 For a terminal, a word processor, a list: any program whose window shows part of something longer. The calls are in
-`include/scroll.inc`, the code in `apps/scrlib.asm` (560 bytes). For now a program includes the code; as a system module
+`include/scroll.inc`, the code in `apps/scrlib.asm` (754 bytes). For now a program includes the code; as a system module
 only the `SC` macro changes.
 
 ## Where the model comes from
@@ -33,6 +33,9 @@ only the `SC` macro changes.
    `UI UI_PGHIT` and then `SC SC_HIT`.
 
 A document with lines of different heights is measured in dots: a row's height of 1.
+
+**The document can be larger than memory.** A place in it is 24 bits (B:X, as in linear memory), so it may have 8,388,607
+lines. The view only asks for the rows it shows; where they come from is the program's: near or far memory, or a file.
 
 **A terminal** doesn't move through a document; its text moves in the window. It moves its own text first and then calls
 `SC_ROLL` with the rows and how far. A scroll region, a line put in and a line taken out are the same call.

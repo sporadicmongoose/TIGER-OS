@@ -441,8 +441,9 @@ cn_view         lbsr    cn_area
                 std     SC_L,x
                 ldd     <r4
                 std     SC_R,x
-                ldd     #0
-                std     SC_ORG,x
+                clr     SC_ORG,x
+                clr     SC_ORG+1,x
+                clr     SC_ORG+2,x
                 stu     SC_USER,x
                 leay    cs_draw,pcr
                 sty     SC_DRAW,x
@@ -455,8 +456,9 @@ cn_view         lbsr    cn_area
                 ora     #SCF_DRAW
 cv_x            sta     SC_FLAGS,x
                 rts
-; SC_DRAW: the rows A..B from the text kept (Y = the console)
-cs_draw         tfr     y,u
+; SC_DRAW: the rows A.. SC_E from the text kept (Y = the console)
+cs_draw         ldb     SC_E,u
+                tfr     y,u
                 ldx     CN_SBUF,u
                 beq     csr_x           ; (none: they stay white)
                 pshs    b               ; the last

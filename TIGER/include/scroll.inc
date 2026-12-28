@@ -7,25 +7,29 @@
 ; The model is GenView of the later GEOS: a view shows part of a document.
 ; The program says how long the document is; the view keeps the place
 ; (the first line showing), its limits, and moves what is on the screen.
-; The program only draws the rows it is asked for.
+; The program only draws the rows it is asked for, so the document may be
+; anywhere: near or far memory, the swap file, a file.
+;
+; A place in the document is 24 bits, B:X as in linear memory (docs/linear-
+; memory.md): B = bits 16-23, X = bits 0-15; lines 0 to $7FFFFF.
 ;
 ; A view is a record (SC_SIZE bytes) in the caller's memory: U points at it
 ; for every call. The caller fills SC_T to SC_USER, then calls SC_OPEN.
 ;
 ;   SC_DRAW is the program's routine (MSG_META_EXPOSED there): called with
-;   A = the first row of the view to draw, B = the last, X = the document's
-;   line in the first, Y = SC_USER, U = the view. The rows are white. It may
-;   change every register but U and S. Text drawn is the Kernal's.
+;   A = the first row of the view to draw, B:X = the document's line in it,
+;   SC_E,u = the last row to draw, Y = SC_USER, U = the view. The rows are
+;   white. It may change every register but U and S.
 ;
 ; Calls (the SC macro: "SC SC_TO"). B, X, Y and U are kept, and A but where
 ; it is returned; r2-r4 are changed; carry clear.
 ;   SC_OPEN    the place limited to the document, all of it drawn
 ;   SC_ALL     all of it drawn again
-;   SC_TO      D = a line: it is the first one showing (limited)
-;   SC_BY      D = lines (signed, + towards the end): scrolled so far
+;   SC_TO      B:X = a line: it is the first one showing (limited)
+;   SC_BY      B:X = lines (signed, + towards the end): scrolled so far
 ;   SC_DO      A = an action (SCA_ below)
-;   SC_SHOW    D = a line: scrolled only as far as needed to show it
-;   SC_DOCLEN  D = the document's new length: the place limited again
+;   SC_SHOW    B:X = a line: scrolled only as far as needed to show it
+;   SC_DOCLEN  B:X = the document's new length: the place limited again
 ;              (what changed in the document is the program's to draw)
 ;     These five -> A = 0: the place is as it was, 1: it moved (then the
 ;     scroll bar is out of date)
@@ -71,17 +75,19 @@ SC_ROWS         equ     2               ; rows showing (ROWS * LH: up to 255)
 SC_FLAGS        equ     3               ; SCF_ below
 SC_L            equ     4               ; (2) its left dot (a multiple of 8)
 SC_R            equ     6               ; (2) and right dot (the last of a byte)
-SC_DOC          equ     8               ; (2) the document's lines, to 32767
-SC_ORG          equ     10              ; (2) the first line showing
-SC_DRAW         equ     12              ; (2) the program's drawing routine
-SC_USER         equ     14              ; (2) its own: comes back in Y
+SC_DOC          equ     8               ; (3) the document's lines, to $7FFFFF
+SC_ORG          equ     11              ; (3) the first line showing
+SC_DRAW         equ     14              ; (2) the program's drawing routine
+SC_USER         equ     16              ; (2) its own: comes back in Y
 ; the view's own
-SC_F            equ     16              ; the rows being moved: first,
-SC_E            equ     17              ;   last,
-SC_N            equ     18              ;   how many,
-SC_ND           equ     19              ;   and in dots
-SC_TMP          equ     20              ; (2)
-SC_SIZE         equ     22
+SC_F            equ     18              ; the rows being moved or drawn: first,
+SC_E            equ     19              ;   last,
+SC_N            equ     20              ;   how many,
+SC_ND           equ     21              ;   and in dots
+SC_TMP          equ     22              ; (3)
+SC_P            equ     25              ; (3) the place wanted
+SC_Q            equ     28              ; (3) the last place there is
+SC_SIZE         equ     31
 
 SCF_DRAW        equ     $01             ; never move, always draw again (a
                                         ;   program that wants the Display

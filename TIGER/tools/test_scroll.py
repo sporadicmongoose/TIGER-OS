@@ -64,19 +64,36 @@ def p16(p, v):
     bus.m[p], bus.m[p + 1] = v >> 8 & 255, v & 255
 
 
+class Doc:                                  # a line is its number, but those changed
+    def __init__(s, n):
+        s.n, s.c = n, {}
+
+    def __len__(s):
+        return s.n
+
+    def __getitem__(s, i):
+        if isinstance(i, slice):
+            return [s[k] for k in range(i.start, i.stop)]
+        return s.c.get(i, i)
+
+    def __setitem__(s, i, v):
+        s.c.update(zip(range(i.start, i.stop), v))
+
+
 class View:
     def __init__(s, top, lh, rows, left, right, doc, org, mode):
         s.top, s.lh, s.rows, s.left, s.right = top, lh, rows, left, right
         s.mode, s.moves, s.tries, s.asked = mode, 0, 0, 0
-        s.text = list(range(doc))               # the document
+        s.text = Doc(doc)                       # the document
         s.scr = [None] * rows                   # what each row shows; W: white
-        bus.m[REC:REC + 22] = bytes(rnd.randrange(256) for _ in range(22))
+        bus.m[REC:REC + 31] = bytes(rnd.randrange(256) for _ in range(31))
         bus.m[REC], bus.m[REC + 1], bus.m[REC + 2], bus.m[REC + 3] = top, lh, rows, 1 if mode == "draw" else 0
-        for o, v in ((4, left), (6, right), (8, doc), (10, org), (12, DRAWN), (14, 0xBEEF)):
+        for o, v in ((4, left), (6, right), (9, doc), (12, org), (14, DRAWN), (16, 0xBEEF)):
             p16(REC + o, v)
+        bus.m[REC + 8], bus.m[REC + 11] = doc >> 16, org >> 16
 
     def org(s):
-        return w16(REC + 10)
+        return bus.m[REC + 11] << 16 | w16(REC + 12)
 
     def area(s):
         if (w16(R3), w16(R4)) != (s.left, s.right):
@@ -105,9 +122,9 @@ class View:
                     s.scr[f:e] = ["W"] * (e - f)
                 elif pc == DRAWN:
                     s.asked += 1
-                    if cpu.y != 0xBEEF or cpu.u != REC or cpu.x != (s.org() + cpu.a & 0xFFFF):
+                    if cpu.y != 0xBEEF or cpu.u != REC or (cpu.b << 16 | cpu.x) != s.org() + cpu.a:
                         FAIL.append("%s: SC_DRAW's registers" % name)
-                    for r in range(cpu.a, cpu.b + 1):
+                    for r in range(cpu.a, bus.m[REC + 19] + 1):
                         if s.scr[r] != "W":
                             FAIL.append("%s: row %d not white" % (name, r))
                         i = s.org() + r
@@ -143,17 +160,18 @@ class View:
 
 
 def d(v):
-    return dict(a=v >> 8 & 255, b=v & 255)
+    return dict(a=0x5A, b=v >> 16 & 255, x=v & 0xFFFF)
 
 
+TOP = 0x7FFFFF
 tried = 0
-for case in range(240):
+for case in range(480):
     mode = ("dm", "dm", "fail", "draw")[case % 4]
     lh = rnd.choice((1, 6, 8, 9, 12))
     rows = rnd.randrange(1, min(255 // lh, 200) + 1) if lh > 1 else rnd.randrange(20, 170)
     top = rnd.randrange(0, 256 - rows * lh)
     left, right = rnd.choice(((0, 255), (8, 247), (16, 639), (3, 247), (8, 250)))
-    doc = rnd.choice((0, 1, rows, rows + 1, rows * 3, 700, 32767))
+    doc = rnd.choice((0, 1, rows, rows + 1, rows * 3, 700, 65535, 65536 + rows, 200000, TOP))
     v = View(top, lh, rows, left, right, doc, rnd.randrange(doc + 9), mode)
     last = max(0, doc - rows)
     v.call("OPEN")
@@ -165,23 +183,23 @@ for case in range(240):
         name = rnd.choice(CALLS[1:])
         a = None
         if name == "TO":
-            t = rnd.choice((rnd.randrange(doc + 5), o + rnd.randrange(4), 32767, 0xFFFF))
-            a, want = v.call(name, **d(t))[0], min(last, 0 if t > 32767 else t)
+            t = rnd.choice((rnd.randrange(doc + 5), o + rnd.randrange(4), 65535, 65536, TOP, 0xFFFFFF))
+            a, want = v.call(name, **d(t))[0], min(last, 0 if t > TOP else t)
         elif name == "BY":
-            t = rnd.choice((1, -1, 3, -3, rows, -rows, 127, -128, 300, -300, 32767, -32768, 0))
+            t = rnd.choice((1, -1, 3, -3, rows, -rows, 127, -128, 300, -300, 32767, -32768, 70000, -70000, TOP, -TOP - 1, 0))
             a, want = v.call(name, **d(t))[0], max(0, min(last, o + t))
         elif name == "DO":
             act = rnd.randrange(6)
             pg = max(1, rows - 1)
             a = v.call(name, a=act, b=7)[0]
-            want = max(0, min(last, (o - 1, o + 1, o - pg, o + pg, 0, 32767)[act]))
+            want = max(0, min(last, (o - 1, o + 1, o - pg, o + pg, 0, TOP)[act]))
         elif name == "SHOW":
-            t = rnd.randrange(max(1, doc))
+            t = rnd.choice((rnd.randrange(max(1, doc)), min(max(doc - 1, 0), max(0, o + rnd.randrange(-300, 300)))))
             a = v.call(name, **d(t))[0]
             want = max(0, min(last, t if t < o else t - rows + 1 if t >= o + rows else o))
         elif name == "DOCLEN":
-            doc = rnd.choice((doc, max(0, doc - rnd.randrange(9)), min(32767, doc + 5)))
-            v.text = list(range(doc))
+            doc = rnd.choice((doc, max(0, doc - rnd.randrange(9)), min(TOP, doc + 5)))
+            v.text = Doc(doc)
             for r in range(rows):               # (the program's part)
                 v.scr[r] = o + r if o + r < doc else "W"
             last = max(0, doc - rows)
