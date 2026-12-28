@@ -251,7 +251,7 @@ pd_de           tst     pn_tb,pcr       ; (0.625: the pages are tabs)
                 beq     pd_dx
                 lda     pn_pg,pcr
                 ldb     pn_np,pcr
-                leax    s_tabs,pcr
+                ldx     pn_tn,pcr
                 lbsr    sf_tabs
 pd_dx           rts
 s_tabs          fcn     "Page 1"
@@ -1019,7 +1019,7 @@ p_click         tst     <mouseData      ; presses
                 tst     pn_tb,pcr       ; (0.625) a tab: its page
                 beq     pc_r
                 ldb     pn_np,pcr
-                leax    s_tabs,pcr
+                ldx     pn_tn,pcr
                 lbsr    sf_thit
                 tsta
                 bmi     pc_r
@@ -1351,6 +1351,7 @@ pn_apply        fdb     0
 pn_ttl          fdb     0               ; (0.541: the panel's title, lines)
 pn_e1           fdb     0
 pn_e2           fdb     0
+pn_tn           fdb     0               ; (2026-12-28) the pages' names
 pn_note         fdb     0               ; (0.623) the panel's note routine
 pn_tb           fcb     0               ; (0.625) the pages shown as tabs
 pn_y0           fcb     WY0+18          ;   and the settings' first row

@@ -125,8 +125,7 @@ uw_frame        ldd     <r2
                 lbra    uw_rbx
 ; UI_TITLE: X = the title: the title bar and the close box (again)
 uw_title        stx     uw_ttl,pcr
-                ldx     uw_ttl,pcr      ; the title bar
-                stx     <r0
+                stx     <r0             ; the title bar
                 lda     uw_t,pcr
                 inca
                 sta     <r2L
@@ -139,9 +138,39 @@ uw_title        stx     uw_ttl,pcr
                 subd    #1
                 std     <r4
                 jsr     TitleBar
-                lbsr    uw_cbox         ; the close box: white, rounded
-                ldb     #TH_PART
-                lbsr    uw_rbx
+; (2026-12-28) the Look Book's stripes: five, white, slanting down to the
+; right, between the title and the close box; none if the title needs the room
+                lda     <r2L            ; their left at the top row: r - 64 to
+                anda    #7              ;   r - 50, where the pattern's stripe
+                pshs    a               ;   starts on that row
+                ldd     uw_r,pcr
+                subd    #64
+                andb    #$F8
+                orb     ,s+
+                std     <r3
+                subd    <r11            ; (where the title ended)
+                ble     uwt_x
+                leax    uw_sp,pcr
+                stx     <curPattern
+                lda     #10
+                pshs    a
+uwt_l           lda     <r2L
+                sta     <r2H
+                ldx     <r3
+                leax    34,x
+                stx     <r4
+                jsr     Rectangle
+                inc     <r2L
+                ldx     <r3
+                leax    1,x
+                stx     <r3
+                dec     ,s
+                bne     uwt_l
+                leas    1,s
+uwt_x           lbsr    uw_cbox         ; the close box: white, square (rounded, its
+                clra                    ;   corners ate the X where TigerDraw is
+                jsr     SetPattern      ;   loaded)
+                jsr     Rectangle
                 lda     #1              ; its X
                 jsr     SetPattern
                 leax    uw_xm,pcr
@@ -167,6 +196,8 @@ uwx_x           rts
 uw_xm           fcb     3,2,4,3,5,4,6,5,7,6
                 fcb     3,6,4,5,6,3,7,2
                 fcb     $FF,0
+
+uw_sp           fcb     $1F,$8F,$C7,$E3,$F1,$F8,$7C,$3E ; a stripe 3 wide in 8
 
 ; the close box's rectangle into r2-r4
 uw_cbox         lda     uw_t,pcr

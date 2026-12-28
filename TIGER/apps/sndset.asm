@@ -117,6 +117,10 @@ s_err2          fcn     ""
 pn_par          fdb     m_apply-pn_par,s_title-pn_par
                 fdb     s_err1-pn_par,s_err2-pn_par
                 fdb     m_note-pn_par       ; (0.623) its note before OK
+                fdb     s_pg-pn_par
+s_pg            fcn     "Output"
+                fcn     "Voice"
+                fcn     "More"
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

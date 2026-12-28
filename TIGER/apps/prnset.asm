@@ -142,6 +142,10 @@ s_tnm           fcn     "Print Test"
 pn_par          fdb     p_apply-pn_par,s_title-pn_par
                 fdb     s_err1-pn_par,s_err2-pn_par
                 fdb     p_note-pn_par
+                fdb     s_pg-pn_par
+s_pg            fcn     "Printer"
+                fcn     "Cable"
+                fcn     "More"
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

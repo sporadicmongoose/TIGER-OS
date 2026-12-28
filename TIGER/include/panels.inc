@@ -12,7 +12,9 @@
 ; each setting into effect through the panel's routine (A = the setting's
 ; index), saves TIGER Prefs on OK, and ends it with RstrAppl.
 ; The PN_PAR block: four offsets from itself (FDB x-block): the routine,
-; the title, and two lines said when there is no table.
+; the title, and two lines said when there is no table; a routine asked before
+; OK (0: none); (2026-12-28) the pages' names, 0-ended, one after another (0:
+; "Page 1"...): one for each page there can be.
 ;----------------------------------------------------------------------
 PE_RUN          equ     $80
 ST_ONOFF        equ     1

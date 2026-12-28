@@ -52,6 +52,12 @@ pe_main         ldd     ,u              ; the block's offsets: addresses
                 leay    d,u
                 tfr     y,d
 pm_nn           std     pn_note,pcr
+                ldd     10,u            ; (2026-12-28) its pages' names, if any
+                bne     pm_tn           ;   (0: "Page 1"...)
+                leay    s_tabs,pcr
+                bra     pm_ts
+pm_tn           leay    d,u
+pm_ts           sty     pn_tn,pcr
                 clr     pn_noted,pcr
                 clr     pn_x2,pcr
                 clr     pn_x2+1,pcr

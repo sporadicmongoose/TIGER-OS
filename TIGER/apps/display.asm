@@ -35,8 +35,12 @@ mod_name        fcs     "Display"
 da_start        jsr     VidSettings     ; X = the video driver's table
                 bcc     ds_t
                 ldx     #0              ; (none: said why)
-ds_t
-                leau    pn_par,pcr      ; (0.541: the Panels module draws and
+ds_t            lda     vidCfg+7        ; a Color Computer 3 has a page more
+                cmpa    #3
+                bne     ds_2
+                ldd     #s_pg3-pn_par
+                std     pn_nm,pcr
+ds_2            leau    pn_par,pcr      ; (0.541: the Panels module draws and
                 jsr     UICall          ;   runs it)
                 fcb     PE_RUN
                 bcc     ds_x
@@ -51,6 +55,14 @@ s_err2          fcn     "could not be loaded."
 pn_par          fdb     d_apply-pn_par,s_title-pn_par
                 fdb     s_err1-pn_par,s_err2-pn_par
                 fdb     0               ; (0.623) no note
+pn_nm           fdb     s_pg-pn_par
+s_pg            fcn     "Screen"
+                fcn     "Desk"
+                fcn     "More"
+s_pg3           fcn     "Screen"
+                fcn     "Monitor"
+                fcn     "Desk"
+                fcn     "More"
 
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
