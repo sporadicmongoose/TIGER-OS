@@ -248,7 +248,7 @@ VM_SHARE        equ     $8ED0           ; $8ED0-$8EDF  (2026-12-27) the VM Manag
                                         ;   used), +2 pv_pc and +3 pv_np (the pieces' first and
                                         ;   how many: the core and "VM Streams" both), +4..+7
                                         ;   fc_cnt (far calls: the frames kept for waiting
-                                        ;   segments), 8 spare.
+                                        ;   segments), +8 cd_h (its own code), 7 spare.
                                         ;   ($8ECD-$8ECF and $8EE0-$8EFF still free)
 gimeNat         equ     $8ECC           ; $8ECC  (2026-12-27) a Color Computer 3's INIT0 ($FF90, which
                                         ;   can't be read) as last written, EOR GIME_INIT0: bit 7

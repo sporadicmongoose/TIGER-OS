@@ -20,7 +20,7 @@ for disk, how in (("tktest", "main loop"), ("tktest2", "inside a task")):
     for mach, off in (("coco2bus", 0), ("coco3", 0x70000)):
         t = tempfile.mkdtemp()
         with open(t + "/s", "w") as f:
-            f.write("at 90 key enter\nat 118 key enter\n" + "".join(f"at {n} ram {t}/r{n}\n" for n in TIMES) + "end 262\n")
+            f.write("at 100 key enter\nat 118 key enter\n" + "".join(f"at {n} ram {t}/r{n}\n" for n in TIMES) + "end 262\n")
         subprocess.run(["python3", "tools/xrdev.py", B + disk + ".dsk", t + "/s", "--machine", mach],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         seen, last = False, None

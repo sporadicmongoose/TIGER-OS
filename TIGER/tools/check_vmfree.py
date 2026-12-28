@@ -10,7 +10,7 @@ t = tempfile.mkdtemp()
 subprocess.run(["make", "-s", "build/coco2/lftest.dsk"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 SCHED = list(range(200, 2001, 100))
 with open(f"{t}/run.txt", "w") as f:
-    f.write("at 90 key enter\nat 130 key enter\n")
+    f.write("at 100 key enter\nat 140 key enter\n")
     for n in SCHED:
         f.write(f"at {n} ram {t}/r{n}\n")
     f.write(f"end {SCHED[-1] + 2}\n")

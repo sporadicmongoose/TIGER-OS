@@ -416,3 +416,42 @@ to hold it (a table of 8192 pages does not fit in the Kernal's RAM).
   3000K handle in a HyFS temporary file, `--sectors` makes the volume big enough);
   `make build/coco2/hyfsbig.dsk` for the test disk; `tools/check_sw.py` (apps/swtest.asm: the sliding text, on a
   stock machine and with `--mooh`).
+
+## 16. Programs in banks (built 2026-12-27)
+A program's code can stay in its own file and run from there, with a small part of it in the 64K. The source is an
+ordinary module's; `tools/mkprog.py` divides it. No swap file is used, and the same file runs on a stock 64K, a MOOH and
+a Color Computer 3.
+
+- **Applications only, so far.** There is one vmCode and one table of waiting pieces, the running application's: desk
+  accessories, panels and libraries (File Manager) stay whole until each program has its own.
+- **Making one:** `make build/coco2/banks/NAME.mod` for `apps/NAME.asm` (or `tools/mkprog.py -Iinclude -Ibuild/coco2
+  -Iapps -DTARGET=2 apps/NAME.asm OUT.mod`), then the .mod goes on a disk as any program's. `--report` lists what stayed
+  in the 64K and why.
+- **What stays in the 64K:** all data; code that uses its caller's stack, changes itself or runs in an interrupt; branch
+  tables; and what the source names with `resident LABEL[,LABEL]`. A routine whose address is taken (menus, icons,
+  vectors) moves out, and a stub of 6 bytes stands for it, so the Kernal can call it: nothing need be marked.
+- **What the source must do:** as any module it is position independent; and a page mapped with VMMap is let
+  go (VMUnmap) before the routine returns.
+- **Speed:** a call from one piece to another takes about 1.4 ms on a stock 64K when both are in memory (1 ms with an
+  MMU), else a read of 2K from the drive. Menus, boxes and drawing show no difference. Code that calls back and forth all the
+  time does: Chess divided answers in 40 to 90 seconds from a HyFS drive on a stock 64K, where whole it takes about 4 (with
+  a MOOH: 4 at most). **Keep such a loop in one routine group or name it `resident`; and leave a program whole that fits well.**
+- **The file:** the module, then from the next whole sector banks of 8K. A bank is one unit of 8K, or (as mkprog.py makes
+  them) four units of 2K, whole in themselves. A unit's last two bytes are the place in it of a list (0: none) of the
+  addresses of the resident part in it: each byte the distance to the next address's high byte (from -1), 255 only a step
+  of 255, 0 the end. The resident part begins on a page, so its page is added to that byte.
+- **The call:** VMLoadVLIR with r0 = 0, as the program starts. A bit 0: units of 2K; bit 1: the program makes no other VM
+  call. It sets vmCode, whose bit 7 (`CD_PCS`) says that pages are 8K while far calls count pieces of 2K. -> A = the
+  handle, B = its pages. mkprog.py writes this call, and a box "Not enough memory for it." if it fails.
+- **With no MMU** nothing is read then: a page is backed by the file, read into a frame when called and corrected there
+  (`cd_fix`). It is never written. When the pool has no room for something else, frames with code that neither runs nor
+  waits are given up (`fc_give`, apps/farcall.asm).
+- **With a MOOH or a Color Computer 3** the blocks are filled once, at that call (`vb_fill`); no frame is used.
+- **"VM Bank"** (apps/vmbank.asm, 0.9K) does the call, read in for it as "VM Load" is.
+- **"VM Core"** (apps/vmmgr.asm with `VMCORE`, 1.9K) is loaded in place of the VM Manager (7.1K) on a machine with no MMU
+  when bit 1 is set: code only, no data (VMAlloc answers INSUFF_SPACE), no swap. It takes a second frame only when the
+  Display Manager is loaded or still fits. mkprog.py sets the bit when the source makes no VM call; `--full-vm` prevents it.
+- **Fixed on the way:** the manager's search for a frame counted wrongly after the first, so only two of the four frames
+  were ever used and a wrong one could go back to the pool; the windows' registers started as page 0, not as none; and a
+  far call that finds no room for its module has an idle 8K frame put away first.
+- **Tests:** `tools/check_banks.py` (two programs, divided and whole, must look the same).

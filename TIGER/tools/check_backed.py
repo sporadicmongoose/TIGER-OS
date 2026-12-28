@@ -14,10 +14,9 @@ import tempfile
 
 DSK = "build/coco2/bktest.dsk"
 S0, HEAD = 2300, 2
-# past TIGER's start-up box, apps > All programs..., Backed Test
-BOOT = ("at 90 key enter;at 130 key enter;"
-        "at 200 point 30 5;at 201 click;at 225 point 48 94;at 226 click;"
-        "at 290 point 93 48;at 291 dclick;at 700 shot SHOT;end 701")
+# past TIGER's start-up box (the disk starts the test by itself)
+BOOT = ("at 100 key enter;at 140 key enter;"
+        "at 700 shot SHOT;end 701")
 RUNS = [(S0, 40), (S0 + 100, 50), (S0 + 200, 102)]
 SECTORS = [s + i for s, n in RUNS for i in range(n)]
 

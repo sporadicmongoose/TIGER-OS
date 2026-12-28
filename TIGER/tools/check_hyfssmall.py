@@ -22,7 +22,7 @@ for name, mod, mark in (("Free Test", "lftest", b"LFT!"), ("Stream Test", "sttes
     subprocess.run(["python3", "sdk/tools/tigerdisk.py", "put", f"{t}/a.dsk", f"{B}{mod}.mod", name], **q)
     subprocess.run(["python3", "sdk/tools/tigerdisk.py", "start", f"{t}/a.dsk", name], **q)
     with open(f"{t}/run.txt", "w") as f:
-        f.write("at 90 key enter\nat 130 key enter\n")
+        f.write("at 100 key enter\nat 140 key enter\n")
         # Linear Test: OK in its box; the others loop, their result read
         f.write("at 700 ram %s/r0\nat 702 ram %s/r\nend 704\n" % (t, t) if mark else "at 510 key enter\nend 700\n")
     subprocess.run(["python3", "tools/xrdev.py", f"{t}/a.dsk", f"{t}/run.txt", "--keep"] + sys.argv[1:],

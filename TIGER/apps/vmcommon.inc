@@ -48,13 +48,22 @@ FR_ENT          equ     4
 ; "slot" is BK_SLOT + its page number; no bit in VM_SB is used.
 BK_SLOT         equ     $0380
 HY_SLOT         equ     $0300           ; (2026-12-27) + the page: its place on HyFS
+                ifndef  VMCORE
 BK_N            equ     4               ; handles backed at once
+                else
+BK_N            equ     1               ; (the program's code only)
+                endc
 BK_RUNS         equ     16              ; runs each
 BK_H            equ     0               ; its handle ($FF free)
 BK_DRV          equ     1
 BK_NR           equ     2
 BK_R            equ     3               ; (first sector 2, sectors 2)
-BK_ENT          equ     BK_R+BK_RUNS*4
+; (2026-12-27) a program's code, in its own file (VMLoadVLIR with r0 = 0):
+; BK_DRV's bit 7 set: never written, and each unit's addresses corrected as
+; it is read (vmmgr.asm cd_fix)
+BK_BS           equ     BK_R+BK_RUNS*4  ;   the program's first page in memory
+BK_UN           equ     BK_BS+1         ;   a unit's sectors: 8 (2K) or 32
+BK_ENT          equ     BK_UN+1
 
 SS_H            equ     0               ; a stream's state: the handle,
 SS_P            equ     1               ;   the page mapped ($FF none),
@@ -70,3 +79,8 @@ pv_np           equ     VM_SHARE+3
 ; "homes": apps/farcall.asm); such a frame is never given back to the pool,
 ; and only lent to data
 fc_cnt          equ     VM_SHARE+4      ; (VM_FRAMES bytes)
+; (2026-12-27) the handle of the program's own code + 1, 0 none ($FF while
+; it is made): it needs no place on HyFS
+cd_h            equ     VM_SHARE+8
+; vmCode's bit 7: 8K pages whose far calls count 2K pieces (page = piece / 4)
+CD_PCS          equ     $80

@@ -15,7 +15,7 @@ make build/coco2/hyfs64.dsk > "$T/make.log" 2>&1 || { tail -20 "$T/make.log"; ex
 $PY tools/mkhyfstest.py "$T/c.vhd" > "$T/vhd.log"
 cp build/coco2/hyfs64.dsk "$T/a.dsk"
 cat > "$T/run.txt" <<S
-at 90 key enter
+at 100 key enter
 at 120 key b
 at 260 shot $T/shot
 end 261

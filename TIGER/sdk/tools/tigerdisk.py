@@ -219,7 +219,9 @@ def program_file(name, module, kind="app", icon_bits=None, version="1.0",
                  author="", info=""):
     """A program as TIGER keeps it: a directory entry's sector and a GEOS
     file header, then the module."""
-    if module[:2] != b"\x87\xCD" or u16(module, 2) != len(module):
+    n = u16(module, 2)                          # (its banks after it: tools/mkprog.py)
+    if module[:2] != b"\x87\xCD" or n > len(module) or \
+            n < len(module) and (len(module) - -(-n // SEC) * SEC) % 8192:
         fail("not a finished module (tools/mkmod.py makes one)")
 
     def text(s, n, what):
@@ -272,6 +274,9 @@ def main():
     p = sub.add_parser("start")
     p.add_argument("image")
     p.add_argument("name", nargs="?", default="")
+    p = sub.add_parser("delete")
+    for a in ("image", "path"):
+        p.add_argument(a)
     p = sub.add_parser("get")
     for a in ("image", "path", "out"):
         p.add_argument(a)
@@ -288,6 +293,13 @@ def main():
         if not hit:
             fail("no %s on this disk" % a.path)
         open(a.out, "wb").write(v.read(hit[1]))
+        return
+    if a.cmd == "delete":
+        folder, _, name = a.path.rpartition("/")
+        if not v.find(v.folder(folder), name):
+            fail("no %s on this disk" % a.path)
+        v.delete(v.folder(folder), name)
+        v.save()
         return
     if a.cmd == "start":                        # the Autostart file: the name, CR
         if a.name:

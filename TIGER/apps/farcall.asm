@@ -53,6 +53,7 @@ mod_start       fdb     M_SYNC
 mod_name        fcs     "Far Calls"
 fc_exports      fdb     fc_first
 
+                lbra    fc_give         ; (at fc_first-3: kernal/modstub.asm fcg_go)
 ; from the Kernal's fc_swi3 (its BSR's return on the SWI3's frame)
 fc_first        leas    2,s
                 leax    fc_call,pcr
@@ -76,6 +77,18 @@ fcc_m           ldu     6,x
                 ldu     ,x++            ; the routine's offset
                 stx     16,s            ; back past the three bytes
                 stu     10,s
+                lda     vmCode          ; (2026-12-27) 8K pages of four pieces
+                bpl     fcc_1           ;   (CD_PCS): the piece's page, and
+                tfr     b,a             ;   where it is in it
+                lsrb
+                lsrb
+                anda    #3
+                lsla
+                lsla
+                lsla
+                adda    10,s
+                sta     10,s
+fcc_1
                 lda     fc_cur
                 sta     14,s
                 lbsr    place
@@ -184,6 +197,7 @@ pl_ram          lbsr    win_off
                 bita    #VP_RAM
                 bne     pl_in           ; in a frame: no need to ask
                 lda     vmCode
+                anda    #~CD_PCS
                 ldb     ,s
                 jsr     k_VMMap
                 bcc     pl_new
@@ -285,6 +299,7 @@ lent            pshs    d,x
                 bita    #VP_MAP
                 beq     le_ok
                 lda     vmCode          ; mapped: code?
+                anda    #~CD_PCS
                 ldx     #VM_OBJ
                 lsla
                 leax    a,x
@@ -296,6 +311,81 @@ le_ok           andcc   #~CC_C
                 puls    d,x,pc
 le_no           orcc    #CC_C
                 puls    d,x,pc
+
+; fc_give (2026-12-27; the Kernal's, when the pool has no room): the frame
+; used longest ago with a page of the program's own code (cd_h) that neither
+; runs nor waits: let go, for the file has it. Carry set: there is none
+fc_give         ldd     #NONE*256
+                pshs    d               ; (0 the best, 1 its age)
+                clrb
+fg_l            ldx     #fc_cnt
+                tst     b,x
+                bne     fg_n
+                tfr     b,a
+                lbsr    frame
+                tst     FR_PG,u
+                beq     fg_n
+                bsr     fg_pte
+                bcs     fg_n
+                lda     ,x
+                bita    #VP_MAP|VP_CHG
+                bne     fg_n
+                lda     VM_AGE
+                suba    FR_AGE,u
+                cmpa    1,s
+                blo     fg_n
+                stb     ,s
+                sta     1,s
+fg_n            incb
+                cmpb    #VM_FRAMES
+                blo     fg_l
+                puls    d
+                cmpa    #NONE
+                beq     fg_no
+                lbsr    frame
+                bsr     fg_pte
+                lda     #VP_USED|VP_SWAP|(BK_SLOT/256)
+                ldb     FR_VP,u
+                addb    #BK_SLOT&255
+                std     ,x
+                lda     #NONE
+                sta     FR_VP,u
+                lda     FR_PG,u
+                clr     FR_PG,u
+                clrb
+                tfr     d,x
+                ldb     FR_SZ,u
+                jsr     mm_rel
+                andcc   #~CC_C
+                rts
+fg_no           orcc    #CC_C
+                rts
+; U = a frame: X the table entry of the page in it, carry set if that is not
+; the program's own code. B kept
+fg_pte          pshs    b
+                ldb     cd_h
+                beq     fgp_no
+                decb
+                cmpb    #VM_OBJS
+                bhs     fgp_no
+                ldx     #VM_OBJ
+                abx
+                abx
+                ldb     FR_VP,u
+                cmpb    #VM_PAGES
+                bhs     fgp_no
+                subb    ,x
+                bcs     fgp_x
+                cmpb    1,x
+                bhs     fgp_no
+                ldb     FR_VP,u
+                ldx     #VM_PT
+                abx
+                abx
+                andcc   #~CC_C
+fgp_x           puls    b,pc
+fgp_no          orcc    #CC_C
+                puls    b,pc
 
 ; A = a frame, B = a segment: put in it, what is there moved out. If it
 ; cannot be read, what was there is brought back: it waits there
@@ -309,6 +399,7 @@ swap            pshs    d
                 pshs    x
                 ldx     #VM_OBJ         ; its page's number to its segment
                 ldb     vmCode
+                andb    #~CD_PCS
                 lslb
                 abx
                 ldb     2,s
@@ -331,6 +422,7 @@ mapat           pshs    b
                 tfr     d,x
                 puls    b
                 lda     vmCode
+                anda    #~CD_PCS
                 bsr     ma_go
                 rts
 ma_go           pshs    d,x,y,u
@@ -351,6 +443,7 @@ pte             cmpb    #SEGS
                 bhs     pt_no
                 pshs    b
                 ldb     vmCode
+                andb    #~CD_PCS
                 cmpb    #VM_OBJS
                 bhs     pt_no1
                 ldx     #VM_OBJ
@@ -390,6 +483,7 @@ block           ldb     2,s
                 andcc   #~CC_C
 bl_x            rts
 bl_ask          lda     vmCode
+                anda    #~CD_PCS
                 ldb     2,s
                 jmp     k_VMBlock
 

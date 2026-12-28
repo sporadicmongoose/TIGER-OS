@@ -2371,15 +2371,17 @@ mnt_f           ldb     2,x             ; (MM_H_FLAGS)
 mnt_no          puls    x,u
                 orcc    #CC_C
                 rts
+mnt_nm          ldd     #mm_newtop      ; no room: idle code goes, then again
+                lbra    fcg_go
 mnt_g           sta     mm_hnd
                 stx     mm_entp
                 lda     mme_2+1         ; the pool's end (a MOOH's: patched)
                 suba    mm_want
-                bcs     mnt_no
+                bcs     mnt_nm
                 sta     mm_start
 mnt_t           lda     mm_start        ; a run from mm_start: all free?
                 cmpa    mmp_2+1         ; (below the pool's start: none)
-                blo     mnt_no
+                blo     mnt_nm
                 ldb     mm_want
 mnt_c           pshs    a,b
                 tfr     a,b

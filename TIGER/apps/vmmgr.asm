@@ -39,6 +39,14 @@
 
                 include "vmcommon.inc"
 
+; VMCORE (2026-12-27): "VM Core", the same source built small for a machine
+; without an MMU: only a program's own code from its own file (VMLoadVLIR,
+; r0 = 0, A bit 1), read into frames for the far calls. No memory for data
+; (VMAlloc and the others say INSUFF_SPACE), so no swap, no big handles, no
+; streams; and nothing for blocks. The Kernal picks it (modstub.asm k_VMLdV).
+
+TD_PGS          equ     16              ; the Display Manager's pages (15), one more
+
                 org     0
 mod_start       fdb     M_SYNC
                 fdb     mod_end
@@ -48,8 +56,13 @@ mod_start       fdb     M_SYNC
                 fcb     0
                 fdb     vm_exports      ; (the "entry": the export table)
                 fdb     PV_DATA         ; (0.561) the streams' piece buffers
+                ifndef  VMCORE
 mod_name        fcs     "VM Manager"
+                else
+mod_name        fcs     "VM Core"
+                endc
 ; offsets the Kernal adds the module's base to (vmstub.asm, VM_X_*)
+                ifndef  VMCORE
 vm_exports      fdb     k_VMAlloc,k_VMFree,k_VMMap,k_VMUnmap,vm_reset
                 fdb     vs_get,vs_put,vs_read,vs_write,vs_flush
                 fdb     vw_sync,vw_page
@@ -61,7 +74,26 @@ vm_exports      fdb     k_VMAlloc,k_VMFree,k_VMMap,k_VMUnmap,vm_reset
                                         ;   module's calls back (vmstream.asm)
                 fdb     vm_piece_mx,bk_set ; (2026-12-27) and "VM Load"'s (vmload.asm)
                 fdb     vm_mapat ; (2026-12-27) and the far calls' (farcall.asm)
+                fdb     vm_give ; (2026-12-27) the Kernal's, when they find no room
 
+                else
+vm_exports      fdb     k_VMAlloc,k_VMFree,k_VMMap,k_VMUnmap,vm_reset
+                fdb     vm_none,vm_none,vm_none,vm_none,vm_none
+                fdb     vm_none,vm_none
+                fdb     vm_lvlir,vm_none
+                fdb     vm_none,vm_ok
+                fdb     vm_none,vm_none,vm_none
+                fdb     vm_none
+                fdb     vm_pte,vm_none,vm_none,vm_none
+                fdb     vm_none,bk_set
+                fdb     vm_mapat,vm_none
+vm_none         ldx     #INSUFF_SPACE
+                orcc    #CC_C
+                rts
+vm_ok           ldx     #0
+                andcc   #~CC_C
+                rts
+                endc
 
 ; A = handle -> X its object entry (first page, count); carry set if none
 vm_obj          cmpa    #VM_OBJS
@@ -102,6 +134,11 @@ vmp_bad         ldx     #INV_RECORD
 
 ;----------------------------------------------------------------------
 k_VMAlloc       pshs    u
+                ifdef   VMCORE
+                ldb     cd_h            ; (only for the code's own pages)
+                incb
+                lbne    vma_bad
+                endc
                 tsta
                 lbeq    vma_bad         ; (2026-12-26: 0 pages is an error)
                 tfr     a,b             ; bit 7: pages of 2K each, for linear
@@ -157,8 +194,12 @@ vma_m           ldd     #VP_USED*256
                 leax    pv_sm,pcr
                 lda     pv_af,pcr
                 sta     b,x
+                ifndef  VMCORE
                 lbsr    hy_prep         ; (2026-12-27) its room on HyFS, if
                 lda     vm_h            ;   it may need it
+                else
+                tfr     b,a             ; the handle
+                endc
                 ldx     #0
                 andcc   #~CC_C
                 puls    u,pc
@@ -171,6 +212,7 @@ vma_bad         ldx     #INSUFF_SPACE
 
 ;----------------------------------------------------------------------
 k_VMFree        pshs    u
+                ifndef  VMCORE
                 pshs    a               ; (2026-12-26) a big handle
                 lbsr    bg_obj
                 bcs     vmf_n1
@@ -181,13 +223,18 @@ vmf_n1          puls    a
                 lbsr    vmf_ss
                 ldu     #VM_SS+SS_ENT
                 lbsr    vmf_ss
+                endc
                 sta     vm_h
                 lbsr    vm_obj
                 bcs     vmf_x
                 pshs    x
                 lda     vm_h
                 lbsr    bk_drop         ; its backing forgotten
-                ldb     vm_h            ; small pages' slots are not 8K
+                inca
+                cmpa    cd_h
+                bne     vmf_nc
+                clr     cd_h
+vmf_nc          ldb     vm_h            ; small pages' slots are not 8K
                 leax    pv_sm,pcr
                 lda     b,x
                 sta     pv_af,pcr
@@ -212,6 +259,7 @@ vmf_l           ldb     vm_vp
                 abx
                 abx
                 lda     ,x
+                ifndef  VMCORE
 vmf_s           bita    #VP_SWAP        ; its slot free again
                 beq     vmf_c
                 anda    #VP_HI
@@ -223,6 +271,9 @@ vmf_s           bita    #VP_SWAP        ; its slot free again
                 bra     vmf_c
 vmf_sm          lbsr    vm_sfree_s
 vmf_c           ldb     vm_vp
+                else
+vmf_s           ldb     vm_vp
+                endc
                 ldx     #VM_PT
                 abx
                 abx
@@ -235,6 +286,7 @@ vmf_c           ldb     vm_vp
                 andcc   #~CC_C
 vmf_x           puls    u,pc
 
+                ifndef  VMCORE
 vmf_big         stx     bg_e,pcr        ; its entry free, its frames let go
                 clr     BG_NP,x
                 clr     BG_NP+1,x
@@ -256,6 +308,7 @@ vmf_ss          cmpa    SS_H,u
                 stb     SS_P,u
 vfs_x           rts
 
+                endc
 ; B = frame: its memory back to the pool, the entry empty
 vm_frel         lda     #FR_ENT
                 mul
@@ -328,13 +381,17 @@ vmm_ld          ldx     vm_pp
                 lbsr    vm_pio
                 puls    u,y
                 bcs     vmm_fail
+                ifndef  VMCORE
                 cmpy    #BK_SLOT        ; backed: unchanged until the
                 blo     vmm_sl          ;   program says otherwise
+                endc
                 ldx     vm_pp
                 lda     ,x
                 anda    #~(VP_SWAP|VP_HI|VP_CHG)
                 sta     ,x
+                lbsr    cd_fix          ; (a program's code: its addresses)
                 bra     vmm_in
+                ifndef  VMCORE
 vmm_sl          lbsr    vm_sfreef       ; its slot let go: the entry's second
                 ldx     vm_pp           ;   byte will hold the frame, not the
                 lda     ,x              ;   slot (2026-11-03: a page dropped
@@ -353,6 +410,9 @@ vmm_zl          std     ,x++
                 pshs    y
                 cmpx    ,s++
                 blo     vmm_zl
+                else
+vmm_z
+                endc
 vmm_in          ldx     vm_pp           ; in its frame now
                 lda     ,x
                 ora     #VP_RAM
@@ -380,8 +440,35 @@ vmm_fail        pshs    x               ; the frame stays free
                 orcc    #CC_C
                 puls    u,pc
 
+                ifndef  VMCORE
+; vm_give (the Kernal's, modstub.asm fc_swi3): an idle 8K frame moved out, its
+; memory back to the pool. Carry set: there is none (or there are 2K ones)
+vm_give         pshs    u
+                clrb
+vgi_l           lbsr    vm_fent
+                tst     FR_PG,u
+                beq     vgi_n
+                lda     FR_SZ,u
+                cmpa    #VM_FPG
+                bne     vgi_no
+vgi_n           incb
+                cmpb    #VM_FRAMES
+                blo     vgi_l
+                lda     #VM_FPG
+                sta     pv_fs,pcr
+                lbsr    vf_old
+                bcs     vgi_no
+                ldb     vm_fr
+                lbsr    vm_frel
+                andcc   #~CC_C
+                puls    u,pc
+vgi_no          ldx     #INSUFF_SPACE
+                orcc    #CC_C
+                puls    u,pc
+
 ; U = a frame: carry clear if the page in it is one of vmCode's
 vf_code         ldb     vmCode
+                andb    #~CD_PCS
                 cmpb    #VM_OBJS
                 bhs     vfc_no
                 ldx     #VM_OBJ
@@ -399,6 +486,7 @@ vfc_x           rts
 vfc_no          orcc    #CC_C
                 rts
 
+                endc
 ; vm_mapat (the far calls' only): VMMap into the frame X (0-3), the page in
 ; it moved out: code, mapped or not, or data that is not mapped (else
 ; INSUFF_SPACE). The page itself is in no frame.
@@ -417,6 +505,7 @@ vm_mapat        pshs    u
                 lda     FR_VP,u
                 cmpa    #$FF
                 lbeq    vmm_ld
+                ifndef  VMCORE
                 bsr     vf_code
                 bcc     vma_o2
                 cmpa    #FR_BIG         ; data: is it mapped?
@@ -432,20 +521,25 @@ vma_d           tfr     a,b
                 lda     ,x
                 bita    #VP_MAP
 vma_m2          bne     vma_no2
+                endc
 vma_o2          lbsr    vf_out
                 lbcs    vmm_x
                 lbra    vmm_ld
+                ifndef  VMCORE
 vma_no2         ldx     #INSUFF_SPACE
                 orcc    #CC_C
                 puls    u,pc
 
-; B = frame -> U its entry, vm_fr = B
+                endc
+; B = frame -> U its entry, vm_fr = B; B kept
 vm_fent         stb     vm_fr
                 lda     #FR_ENT
                 mul
                 ldu     #VM_FR
                 leau    d,u
-                rts
+                ldb     vm_fr           ; (2026-12-27: B kept, as the searches
+                rts                     ;   count with it: it came back x 4, so
+                                        ;   only two frames were ever used)
 
 ;----------------------------------------------------------------------
 ; vm_frame: a free frame -> U its entry, vm_fr its number, carry clear.
@@ -463,7 +557,7 @@ vf_e            bsr     vm_fent
                 bne     vf_n
                 lda     FR_SZ,u         ; of its size? else it goes back
                 cmpa    pv_fs,pcr       ;   to the pool
-                beq     vf_ok
+                lbeq    vf_ok
                 pshs    b
                 lbsr    vm_frel
                 puls    b
@@ -477,10 +571,47 @@ vf_p            bsr     vm_fent
                 incb
                 cmpb    #VM_FRAMES
                 blo     vf_p
-                bra     vf_old
+                lbra    vf_old
+                ifndef  VMCORE
 vf_new          ldb     pv_fs,pcr
                 jsr     mm_alloc
                 bcc     vf_got
+                else
+; The core's rule: the first frame at any price; another one only if the
+; Display Manager is loaded or can still be (its pages in one piece). Else the
+; code gets along with the frames it has: a module pushed out for code would
+; be read again at the next box, and one that finds no room draws nothing
+vf_new          ldx     #VM_FR
+                clra
+                ldb     #VM_FRAMES
+vfw_c           ora     ,x              ; (FR_PG)
+                leax    FR_ENT,x
+                decb
+                bne     vfw_c
+                sta     vm_best         ; 0: none yet
+                ldb     pv_fs,pcr
+                jsr     mm_alloc
+                bcs     vfw_no
+                tst     vm_best
+                lbeq    vf_got
+                lda     td_desc
+                inca
+                lbne    vf_got
+                pshs    x
+                ldb     #TD_PGS
+                jsr     mm_alloc
+                bcs     vfw_r
+                ldb     #TD_PGS
+                jsr     mm_rel
+                puls    x
+                lbra    vf_got
+vfw_r           puls    x
+                ldb     pv_fs,pcr
+                jsr     mm_rel
+                lbra    vf_old
+vfw_no          tst     vm_best
+                lbne    vf_old
+                endc
                 tst     ft_busy         ; (2026-12-26) no room: File Tools, then
                 bne     vf_e2           ;   TigerDraw, idle in the pool, go
                 ldx     #ft_desc        ;   (a MOOH's pool is 16K: a big page's
@@ -524,12 +655,14 @@ vf_o            lbsr    vm_fent
                 ldb     FR_VP,u
                 cmpb    #$FF            ; (kept for a segment, of another size)
                 beq     vf_on
+                ifndef  VMCORE
                 cmpb    #FR_BIG         ; (2026-12-26) a big page: mapped
                 bne     vf_rg           ;   by its record's flag
                 lbsr    bg_bfe
                 tst     BF_MM,y
                 bne     vf_on
                 bra     vf_ag
+                endc
 vf_rg           ldx     #VM_PT
                 abx
                 abx
@@ -549,10 +682,15 @@ vf_on           ldb     vm_fr
                 blo     vf_o
                 ldb     vm_best
                 cmpb    #$FF
+                ifndef  VMCORE
                 lbeq    vf_lend
+                else
+                beq     vf_none
+                endc
 vf_oo           lbsr    vm_fent         ; move its page out
 vf_out          ldb     FR_VP,u
                 stb     vm_ovp
+                ifndef  VMCORE
                 cmpb    #FR_BIG         ; (2026-12-26) a big page: out to
                 bne     vf_nbg          ;   its extent
                 lbsr    bg_out
@@ -574,7 +712,15 @@ vf_nbg          ldx     #VM_PT
 vf_w            ldb     vm_ovp          ; backed: its place is fixed
                 pshs    u               ; (the frame's entry kept)
                 lbsr    bk_find
-                puls    u
+                bcs     vf_wn
+                lda     BK_DRV,u        ; a program's code: never written
+                bpl     vf_wy
+                ldx     vm_op
+                lda     ,x
+                anda    #~VP_CHG
+                sta     ,x
+vf_wy           andcc   #~CC_C
+vf_wn           puls    u
                 bcs     vf_sw
                 ldb     vm_ovp
                 clra
@@ -614,6 +760,14 @@ vf_wr           sty     vm_slot
                 bra     vf_free
 vf_drop         anda    #~(VP_RAM|VP_MAP|VP_CHG)
                 sta     ,x
+                else
+                ldx     #VM_PT          ; (its file has it)
+                abx
+                abx
+                addb    #BK_SLOT&255
+                lda     #VP_USED|VP_SWAP|(BK_SLOT/256)
+                std     ,x
+                endc
 vf_free         lda     #$FF
                 sta     FR_VP,u
                 lda     FR_SZ,u         ; (2026-12-26) of another size than
@@ -627,6 +781,7 @@ vf_free         lda     #$FF
                 lbra    vm_frame2
 vf_fok          andcc   #~CC_C
                 rts
+                ifndef  VMCORE
 vf_full         ldx     #INSUFF_SPACE
                 bra     vf_err
 ; every frame is mapped: one of the size wanted that is kept for a waiting
@@ -662,19 +817,35 @@ vfl_no          ldb     vm_fr
                 ldb     vm_best
                 cmpb    #$FF
                 lbne    vf_oo
+                endc
 vf_none         ldx     #INSUFF_SPACE
 vf_err          orcc    #CC_C
                 rts
 
 ;----------------------------------------------------------------------
+                ifndef  VMCORE
 ; Swap slots: numbered across the pool (sw_tab, in drive order), one bit
 ; each in VM_SB (1 = in use).
 ; vm_salloc -> Y = a free slot, taken; carry set if none
 ; vm_sfree: Y = a slot, free again
 ;----------------------------------------------------------------------
-vm_salloc       jsr     k_VMInfo        ; r2 = slots in all
+vm_salloc       ldd     <r3             ; (2026-12-27: VMInfo's registers kept:
+                pshs    d               ;   a far call may come here, and the
+                ldd     <r2             ;   program's r0-r3 were lost)
+                ldx     <r1
+                ldy     <r0
+                pshs    d,x,y
+                jsr     k_VMInfo        ; r2 = slots in all
+                ldd     <r2
+                std     vsa_n,pcr
+                puls    d,x,y
+                std     <r2
+                stx     <r1
+                sty     <r0
+                puls    d
+                std     <r3
                 ldy     #0
-vsa_l           cmpy    <r2
+vsa_l           cmpy    vsa_n,pcr
                 bhs     vsa_no
                 cmpy    #HY_SLOT        ; (those are HyFS's and backed pages')
                 bhs     vsa_no
@@ -697,6 +868,7 @@ vm_sfree        cmpy    #HY_SLOT
                 anda    ,x
                 sta     ,x
 vsf_x           rts
+vsa_n           fdb     0
 ; Y = a slot -> X its byte in VM_SB, A its bit
 vm_sbit         tfr     y,d
                 pshs    b
@@ -809,11 +981,13 @@ vsfs_d          leas    1,s
                 puls    d,u
 vsfs_x          rts
 
+                endc
 ; U = the frame's entry
 vm_pio          lda     FR_SZ,u
                 cmpa    #VM_FPG
                 lbeq    vm_slot_io
                 sta     pv_sz,pcr       ; a small page: 8 sectors
+                ifndef  VMCORE
                 cmpy    #HY_SLOT
                 bhs     vpi_b
                 tfr     y,d             ; at its quarter of the carrier
@@ -829,6 +1003,7 @@ vm_pio          lda     FR_SZ,u
                 rorb
                 tfr     d,y
                 bra     vpi_g
+                endc
 vpi_b           clr     pv_pc
 vpi_g           lda     #VM_SPG
                 sta     pv_np
@@ -855,15 +1030,25 @@ vpi_g           lda     #VM_SPG
 vm_lvlir        pshs    d,x,y,u
                 clrb                    ; (routine 0)
                 bra     vn_go
+                ifndef  VMCORE
 vm_back         pshs    d,x,y,u
                 ldb     #1*2
+                endc
 vn_go           leas    -16,s           ; descriptor 0, name 8, registers 16
                 stb     4,s
                 ldd     #$FF02
                 std     ,s
                 leay    8,s
                 sty     2,s
-                leax    s_vn,pcr
+                leax    s_vb,pcr        ; (r0 = 0: the program's own banks)
+                ifndef  VMCORE
+                tst     4,s
+                bne     vn_ld
+                ldy     <r0
+                beq     vn_bk
+vn_ld           leax    s_vn,pcr
+vn_bk           leay    8,s
+                endc
                 ldb     #8
 vn_n            lda     ,x+
                 sta     ,y+
@@ -887,7 +1072,10 @@ vn_c            ldy     24,s            ; the caller's registers again, U to D,
                 ldy     24,s
                 pshs    y
                 jmp     md_go
+                ifndef  VMCORE
 s_vn            fcn     "VM Load"
+                endc
+s_vb            fcn     "VM Bank"
 
 ; bk_set (for it): A = a handle, X -> its entry (BK_ENT bytes; in the pool or
 ; on the stack), vm_tmp the sectors in its runs, vm_n its pages: an entry it
@@ -933,6 +1121,7 @@ bks_x           leas    3,s
                 orcc    #CC_C
                 puls    u,pc
 
+                ifndef  VMCORE
 ; VMFlush (TIGER, 2026-12-26): A = handle: its changed pages that are in
 ; frames written to their runs; they stay where they are, now unchanged. A
 ; page still mapped counts only for what an earlier VMUnmap told. Memory
@@ -957,6 +1146,8 @@ vfl_n1          puls    a
 vfl_l           ldb     vm_vp
                 lbsr    bk_find
                 bcs     vfl_n
+                tst     BK_DRV,u        ; (a program's code: never)
+                bmi     vfl_n
                 ldx     #VM_PT
                 abx
                 abx
@@ -989,6 +1180,7 @@ vfl_n           inc     vm_vp
                 andcc   #~CC_C
 vfl_x           puls    u,pc
 
+                endc
 ; A = a handle: its backing entry freed (all kept but X)
 bk_drop         leax    bk_tab,pcr
                 ldb     #BK_N
@@ -1067,6 +1259,7 @@ bki_p           mul
                 lda     curDrive
                 sta     vm_odrv
                 lda     BK_DRV,u
+                anda    #$7F
                 clr     pv_fix,pcr
                 ldy     #driveType
                 ldb     a,y
@@ -1091,6 +1284,7 @@ bk_c            fcb     0
 bk_e            fdb     0
 bk_tab          fcb     $FF
                 zmb     BK_ENT-1
+                ifndef  VMCORE
                 fcb     $FF
                 zmb     BK_ENT-1
                 fcb     $FF
@@ -1098,12 +1292,14 @@ bk_tab          fcb     $FF
                 fcb     $FF
                 zmb     BK_ENT-1
 
+                endc
 ;----------------------------------------------------------------------
 ; vm_slot_io: Y = a slot, X = 8K of memory, vm_wr = 0 read / 1 write.
 ; Finds the swap file holding the slot, switches to its drive (its disk
 ; must be the one the pool saw: same ID), moves 32 sectors, and switches
 ; back. Carry set, X = the error.
 ;----------------------------------------------------------------------
+                ifndef  VMCORE
 vm_slot_io      clr     pv_pc       ; (0.561) the whole page: pieces 0-31
                 lda     #32
                 sta     pv_np
@@ -1207,6 +1403,14 @@ vsi_chk         jsr     rbf_mount       ; its disk still? If not (another
                 ldd     curDirHead+RBF_DD_DSK
                 cmpd    SW_DSK,x
                 bne     vsi_ask
+                else
+vm_slot_io      clr     pv_pc
+                lda     #32
+                sta     pv_np
+vm_sio          stx     vm_mem
+                clr     bk_on,pcr       ; (bk_io counts it up)
+                lbra    bk_io
+                endc
 vsi_ok          lda     pv_np
                 sta     vm_n2
 vsi_l           ldd     vm_lsn
@@ -1232,6 +1436,7 @@ vsi_d           bcs     vsi_back
                 ldx     #0
                 andcc   #~CC_C
                 bra     vsi_back
+                ifndef  VMCORE
 vsi_ask         ldx     vm_swe          ; "Put back the disk that was in
                 lda     SW_DRV,x        ;   drive B: it holds swapped
                 leax    s_sw1,pcr       ;   memory." OK: look again;
@@ -1248,6 +1453,7 @@ vsi_ask         ldx     vm_swe          ; "Put back the disk that was in
                 lda     <r0L
                 cmpa    #OK
                 lbeq    vsi_chk
+                endc
 vsi_gone        ldx     #DEV_NOT_FOUND
                 orcc    #CC_C
 vsi_back        pshs    cc,x            ; back to the drive it was
@@ -1258,6 +1464,7 @@ vsi_back        pshs    cc,x            ; back to the drive it was
                 bne     vsi_bx
                 jsr     rbf_mount
 vsi_bx          puls    cc,x,pc
+                ifndef  VMCORE
 dlg_sw          fcb     DEF_DB_POS|1    ; (registers a2, a3: no addresses in
                 fcb     DBVARSTR,16,22  ;   it, so it works wherever the
                 fcb     a2              ;   module is loaded)
@@ -1271,10 +1478,63 @@ s_sw1a          fcn     "Put back the disk from "
 s_nul           fcb     0
                 include "sname.inc"
 s_sw2           fcn     "it holds swapped memory."
+                endc
+
+;----------------------------------------------------------------------
+; A program's code in its own file (2026-12-27; apps/vmbank.asm,
+; docs/virtual-memory.md). A unit is 2K or 8K, whole in itself. Its last
+; two bytes are where in it a list begins (0: none) of the addresses of
+; the program's resident part in it: each byte the distance to the next
+; address's high byte (from -1), 255 only a step of 255, 0 the end. The
+; resident part begins on a page, so its page is added to that byte.
+;
+; cd_fix: U = the frame a page was read into (bk_e its entry). U kept.
+;----------------------------------------------------------------------
+cd_fix          ldx     bk_e,pcr
+                tst     BK_DRV,x
+                bpl     cdf_x
+                pshs    u
+                ldd     BK_BS,x
+                std     cd_bs,pcr       ; (and the unit's sectors)
+                lda     FR_PG,u
+                ldb     FR_SZ,u
+                stb     cd_n,pcr
+                clrb
+                tfr     d,x             ; X = the unit
+cdf_u           lda     cd_un,pcr
+                clrb
+                leau    d,x             ; its end
+                ldd     -2,u
+                beq     cdf_n
+                leay    d,x
+                pshs    x,u
+                leax    -1,x
+cdf_l           ldb     ,y+
+                beq     cdf_e
+                abx
+                cmpb    #255
+                beq     cdf_l
+                lda     ,x
+                adda    cd_bs,pcr
+                sta     ,x
+                bra     cdf_l
+cdf_e           puls    x,u
+cdf_n           tfr     u,x
+                lda     cd_n,pcr
+                suba    cd_un,pcr
+                sta     cd_n,pcr
+                bhi     cdf_u
+                puls    u
+cdf_x           rts
+
+cd_bs           fcb     0               ; the page to add,
+cd_un           fcb     0               ;   a unit's sectors
+cd_n            fcb     0
 
 ; vm_reset: every frame back to the pool, everything empty (EnterDeskTop:
 ; the program that owned the pages has ended)
 ;----------------------------------------------------------------------
+                ifndef  VMCORE
 ; vm_block (0.684, VMBlock): A = handle, B = page -> A = the block that
 ; holds it, as the window's register wants it (moohB0 added). A page
 ; never written is given one now (vm_salloc: a MOOH's or CoCo 3's blocks
@@ -1311,7 +1571,7 @@ vbk_f           lda     ,x
                 lbsr    vm_sfree
                 bra     vbk_no
 vbk_s           anda    #VP_HI          ; its slot: one of the blocks?
-                bne     vbk_no
+                bne     vbk_no          ;   (backed: no)
                 ldb     1,x
                 cmpb    moohN
                 bhs     vbk_no
@@ -1323,9 +1583,11 @@ vbk_no          ldx     #INSUFF_SPACE
                 orcc    #CC_C
 vbk_x           puls    u,pc
 
+                endc
 vm_reset        ldd     #0              ; no frame kept for code
                 std     fc_cnt
                 std     fc_cnt+2
+                sta     cd_h
                 leax    bk_tab,pcr      ; nothing backed
                 ldb     #BK_N
                 lda     #$FF
@@ -1344,11 +1606,17 @@ vmr_n           puls    b
                 incb
                 cmpb    #VM_FRAMES
                 blo     vmr_l
+                ifndef  VMCORE
                 lbsr    bg_gone         ; the temporary file (after the frames:
                                         ;   it needs their room)
+                endc
 vm_clr          leax    pv_sm,pcr       ; (2026-12-26) no small handles
+                ifndef  VMCORE
                 ldy     #16+128+(BG_N+2)*BGE+24+4+1 ;   or quarters, 8K slots;
                                         ;   (2026-12-26) no big handles
+                else
+                ldy     #16
+                endc
 vmi_s           clr     ,x+
                 leay    -1,y
                 bne     vmi_s
@@ -1373,6 +1641,7 @@ vmi_w           sta     ,x+
                 bne     vmi_w
                 rts
 
+                ifndef  VMCORE
 ; The stream registers (docs/virtual-memory.md section 10; their code is the
 ; module "VM Streams", apps/vmstream.asm, loaded at the first stream call:
 ; here a call is a trampoline into it, the registers as the caller left
@@ -2050,13 +2319,21 @@ hyi_x           puls    u,pc
 ; nothing. Else the record is grown to hold its pages now, before frames
 ; take the pool the HyFS calls need. No HyFS drive, or no room: as before
 ; (a page with nowhere to go fails when it must leave its frame). r0-r15 kept.
-hy_prep         ldx     #VM_OBJ         ; promised, in 2K
+hy_prep         lda     cd_h            ; (code in its own file: no place)
+                inca
+                lbeq    hyp_x
+                ldx     #VM_OBJ         ; promised, in 2K
                 clrb
                 pshs    b
                 clra
                 pshs    d               ; sum 0, handle 2
 hyp_l           lda     1,x
                 beq     hyp_n
+                lda     2,s             ; (code in its own file: none)
+                inca
+                cmpa    cd_h
+                beq     hyp_n
+                lda     1,x
                 ldb     ,x
                 cmpb    #$FE            ; (a big one: its own record)
                 beq     hyp_n
@@ -2856,9 +3133,11 @@ bgl_n           inc     bg_f,pcr
                 andcc   #~CC_C
 bgl_x           rts
 
+                endc
 ; (2026-12-26) small pages' state: in the module itself, as the data area
 ; after it is not cleared when the module loads
 pv_sm           zmb     16              ; each handle: 2K pages (1)
+                ifndef  VMCORE
 pv_su           zmb     128             ; each carrier: quarters in use
 bg_tab          zmb     BG_N*BGE        ; (2026-12-26) the big handles (vm_clr)
 hy_ent          zmb     2*BGE           ; (2026-12-27) records 4 and 5: 8K, 2K pages
@@ -2894,6 +3173,7 @@ bg_drv          fcb     0               ;   its drive
 bg_fok          fcb     0               ;   1: made
 bg_er           fdb     INSUFF_SPACE    ; why no drive took one
 pv_sa           fcb     0               ; (VMMapW: was it mapped)
+                endc
 pv_sz           fcb     0               ; a page's sectors if 8 (0: 32)
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
@@ -2909,5 +3189,11 @@ pv_fs           equ     mod_end+6       ; (2026-12-26) the frame wanted: VM_FPG,
 pv_mh           equ     mod_end+7       ; VMMap's handle
 pv_af           equ     mod_end+8       ; VMAlloc's: small; VMFree's
 PV_END          equ     mod_end+9
+                ifndef  VMCORE
 pv_bmc          equ     PV_END          ; (2026-12-26) a big handle's bitmap sector
+                endc
+                ifndef  VMCORE
 PV_DATA         equ     9+256         ; (the sliding text's 512, sw_tmp and sw_ld, are in vmsw.asm now)
+                else
+PV_DATA         equ     9
+                endc

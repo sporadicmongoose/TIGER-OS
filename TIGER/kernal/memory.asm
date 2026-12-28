@@ -218,9 +218,7 @@ mmn_got         sta     mm_hnd
                 puls    x,u
                 andcc   #~CC_C
                 rts
-mmn_nomem       puls    x,u
-                orcc    #CC_C
-                rts
+mmn_nomem       lbra    fcg_nm          ; (2026-12-27: idle code gives room)
 
 ;----------------------------------------------------------------------
 ; mm_lock: A = handle -> X = its address, carry clear.

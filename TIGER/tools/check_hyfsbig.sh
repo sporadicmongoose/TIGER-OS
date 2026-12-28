@@ -17,11 +17,11 @@ make build/coco2/hyfsbig.dsk > "$T/make.log" 2>&1 || { tail -20 "$T/make.log"; e
 $PY tools/mkhyfstest.py "$T/c.vhd" --sectors 32768 > "$T/vhd.log"
 cp "$T/c.vhd" "$T/c0.vhd"
 cp build/coco2/hyfsbig.dsk "$T/a.dsk"
-# ENTER: the Clock box; R: the colour box's Red (keys work with a MOOH too,
-# where the harness's pointer pokes do not)
+# ENTER, ENTER: the start-up box (keys work with a MOOH too, where the
+# harness's pointer pokes do not)
 cat > "$T/run.txt" <<S
-at 90 key enter
-at 120 key r
+at 100 key enter
+at 140 key enter
 at 1500 shot $T/shot
 end 1501
 S

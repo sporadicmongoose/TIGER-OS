@@ -36,12 +36,12 @@ WL_B            equ     $C1             ;   routine: in block A, or B (fontx.asm
                                         ;   (0.688) $A0 + n: block C
 WL_H            equ     $E0             ; MD_H of one in the window: WL_H + block
 
-vm_desc         fcb     $FF,$A0+27      ; (0.688: a window library in a block
+vm_desc         fcb     $FF,$A0+28      ; (0.688: a window library in a block
                                         ;   of its own, C: on a MOOH or CoCo 3
                                         ;   no pool pages, so it is there beside
                                         ;   any program; the applications' note)
                 fdb     s_vmmod
-                zmb     2*27
+                zmb     2*28
 ; (2026-12-26) the sliding text, SWOpen to SWLoad, is a module of its own
 ; (apps/vmsw.asm): the VM Manager with it was over 8K, too big for its block
 vt_desc         fcb     $FF,6
@@ -61,6 +61,8 @@ fc_desc         fcb     $FF,1
 
 vm_init         lda     #$FF            ; no module loaded (a warm start too)
                 sta     vm_desc+MD_H
+                ldx     #s_vmmod
+                stx     vm_desc+MD_NAME
                 sta     vt_desc+MD_H
                 sta     vx_desc+MD_H
                 sta     fc_desc+MD_H
@@ -77,7 +79,9 @@ vm_init         lda     #$FF            ; no module loaded (a warm start too)
                 ldd     #0              ; no segment waits in a frame
                 std     VM_SHARE+4
                 std     VM_SHARE+6
-                ldx     #VM_WC          ; the windows: empty
+                sta     VM_SHARE+8      ; no code of its own
+                ldx     #VM_WC          ; the windows: empty (2026-12-27: they
+                lda     #$FF            ;   were left at page 0)
                 sta     ,x+
                 sta     ,x+
                 sta     ,x+
@@ -170,13 +174,31 @@ md_stub         pshs    d               ; (the caller's A and B)
                 cmpb    #26*2
                 bhs     mds_v
                 cmpb    #14*2           ; (2026-12-26) 14-19 are the sliding
-                blo     md_go           ;   text's, in their own module;
+                blo     mds_a           ;   text's, in their own module;
                 cmpb    #20*2           ;   20-25 are the VM Manager's 14-19
                 bhs     mds_c
                 subb    #14*2
                 ldx     #vt_desc
                 bra     md_go
 mds_c           subb    #6*2
+                bra     md_go
+; (2026-12-27) VMLoadVLIR for a program's own code (r0 = 0) that says it has
+; no other use for the VM Manager (A bit 1), no MMU and no manager loaded:
+; "VM Core" is enough (apps/vmmgr.asm VMCORE: 8 pages, not 30)
+mds_a           cmpb    #12*2
+                bne     md_go
+                lda     ,s
+                bita    #2
+                beq     md_go
+                lda     <r0
+                ora     <r0+1
+                ora     mmuKind
+                bne     md_go
+                lda     MD_H,x
+                inca
+                bne     md_go
+                ldu     #s_vcmod
+                stu     MD_NAME,x
                 bra     md_go
 mds_v           subb    #26*2
                 ldx     #vid_desc
@@ -423,6 +445,8 @@ mua_m           ldx     #vt_desc
                 stx     SV_SWI3+1
                 ldx     #fc_desc
                 bsr     md_free
+                ldx     #s_vmmod        ; (it may have been the small one)
+                stx     vm_desc+MD_NAME
                 ldx     #vm_desc
 ; X = a descriptor: its pages freed if loaded
 md_free         lda     MD_H,x
@@ -466,7 +490,13 @@ erb_x           ldx     #er_desc
 ; here: the module is loaded and takes the vector. It cannot be loaded: the
 ; call is skipped, carry set, X the error.
 ;----------------------------------------------------------------------
-fc_swi3         bsr     fcs_go
+fc_swi3         bsr     fcs_go          ; (comes back only if it failed)
+                lda     vm_desc+MD_H    ; (2026-12-27) no room: the VM Manager
+                inca                    ;   puts an idle 8K frame away, and
+                beq     fcs_e           ;   again
+                bsr     fcs_gv
+                bcc     fc_swi3
+fcs_e
                 stx     4,s             ; the SWI3's frame: CC A B DP X Y U PC
                 lda     ,s
                 ora     #CC_C
@@ -475,10 +505,33 @@ fc_swi3         bsr     fcs_go
                 addd    #3
                 std     10,s
                 rti
+fcs_gv          pshs    d,x,y,u
+                ldx     #vm_desc
+                ldb     #27*2
+                lbra    md_go
 fcs_go          pshs    d,x,y,u
                 ldx     #fc_desc
                 clrb
                 lbra    md_go
+; mm_new has no room (its X, U pushed): a frame that holds idle code of a
+; program in banks is let go (farcall.asm fc_give, three bytes before its
+; first routine) and it is tried again. Carry set: nothing more to give
+; (fcg_go: D the routine to try again: mm_newtop)
+fcg_nm          ldd     #mm_new
+fcg_go          std     fcg_j
+                lda     fc_desc+MD_H    ; (no far calls: none)
+                inca
+                beq     fcg_no
+                ldx     fc_desc+MD_VEC
+                jsr     -3,x
+                bcs     fcg_no
+                ldb     mm_want
+                puls    x,u
+                jmp     [fcg_j]
+fcg_no          puls    x,u
+                orcc    #CC_C
+                rts
+fcg_j           fdb     0
 
 ; CLEAR+BREAK in a full-screen mode (2026-11-02): the interrupt
 ; returns here instead of to the program: the GUI back, then the deskTop

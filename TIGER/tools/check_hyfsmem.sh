@@ -21,7 +21,7 @@ $PY tools/mkhyfstest.py "$T/c.vhd" --temp > "$T/vhd.log"
 cp "$T/c.vhd" "$T/c0.vhd"
 cp build/coco2/hymem.dsk "$T/a.dsk"
 cat > "$T/run.txt" <<S
-at 90 key enter
+at 100 key enter
 at 120 key r
 at 400 shot $T/shot
 end 401

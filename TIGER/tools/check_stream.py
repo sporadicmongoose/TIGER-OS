@@ -10,7 +10,7 @@ t = tempfile.mkdtemp()
 subprocess.run(["make", "-s", "build/coco2/sttest.dsk"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 SCHED = list(range(130, 300, 20))   # (xrdev drops the first dump after a key: the schedule starts with a spare)
 with open(f"{t}/run.txt", "w") as f:
-    f.write("at 90 key enter\nat 120 key enter\n")
+    f.write("at 100 key enter\nat 120 key enter\n")
     for n in SCHED:
         f.write(f"at {n} ram {t}/r{n}\n")
     f.write(f"end {SCHED[-1] + 2}\n")
