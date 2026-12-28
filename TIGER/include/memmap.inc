@@ -250,7 +250,10 @@ VM_SHARE        equ     $8ED0           ; $8ED0-$8EDF  (2026-12-27) the VM Manag
                                         ;   fc_cnt (far calls: the frames kept for waiting
                                         ;   segments), +8 cd_h (its own code), +9 cd_d (an
                                         ;   accessory's), 6 spare.
-                                        ;   ($8ECD-$8ECF and $8EEC-$8EFF still free)
+                                        ;   ($8ECD-$8ECF and $8EF0-$8EFF still free)
+dt_wpy          equ     $8EEC           ; $8EEC  (2026-12-28) how far the deskTop's window is
+dt_wpx          equ     $8EED           ; $8EED-$8EEE  moved from its first place: rows, dots,
+dt_wpc          equ     $8EEF           ; $8EEF    the dots in bytes
 DT_POS          equ     $8EE0           ; $8EE0-$8EEB  (2026-12-28) the desk's icons (4 drives,
 DT_POSN         equ     12              ;   Trash, Printer): each one's byte column and
                                         ;   top row, 0 its own place (TIGER Prefs 64-75;

@@ -156,6 +156,10 @@ de_d3           lda     dt_cur_drive,pcr ; its drive again (an application may
                 clra
                 ldb     #FM_PLACES
                 lbsr    fm_call
+                clra
+                clrb
+                std     dt_wpy           ; (and the window at its first place)
+                std     dt_wpx+1
 de_pl
                 lbsr    dt_layout
                 lda     #$80            ; (one screen since 0.525: drawn in
@@ -425,25 +429,27 @@ DT_WT           equ     15
 DT_WR           equ     214
 DT_WB           equ     124
 dt_draw_window
-                lda     #DT_WT
-                sta     <r2L
-                lda     #DT_WB
-                sta     <r2H
-                ldd     #DT_WL
-                std     <r3
-                ldd     #DT_WR
-                std     <r4
+                lbsr    dt_wrect
+                fcb     DT_WT,DT_WB,DT_WL,DT_WR
                 UI      UI_FRAME        ; (0.536: the UI Library)
                 ldd     #(DT_WT+22)*256+2 ; (0.551) the scroll bar: from the
+                adda    dt_wpy
                 std     ui_rec+UR_PGT,pcr ;   folder line's rule; the track
                                         ;   turns 2 rows (a page)
-                leax    dt_wchrome,pcr  ; the rules (the up button: the
-                lbsr    dt_rects        ;   UI Library's path line, 0.542)
+                lda     #1              ; the rules (the up button: the UI
+                lbsr    dt_setpat       ;   Library's path line, 0.542)
+                leax    dt_wchrome,pcr
+                bsr     dt_wrule
+                bsr     dt_wrule
                 lbsr    dt_load_files   ; (OpenDisk: the name as it is now,
                 lbsr    dt_update_title_badge ; for the title and the
                 lbsr    dt_draw_drives  ;   drive's label)
                 lbsr    dt_draw_footer
                 lbra    dt_draw_grid
+dt_wrule        bsr     dt_wrx
+                pshs    x
+                jsr     Rectangle
+                puls    x,pc
 
 DT_GRID_Y0      equ     DT_WT+23        ; the icon area's rows (38..111)
 DT_GRID_Y1      equ     DT_WB-13
@@ -453,30 +459,38 @@ DT_LBL_W        equ     46              ; a name's widest (0.551: a slot is
                                         ;   48, the scroll bar at the right)
 DT_SBX          equ     DT_WR-12        ; the scroll bar's line
 
-dt_wchrome      fcb     1,DT_WT+22,DT_WT+22,DT_WL+1,DT_WR-1 ; under the folder line
-                fcb     1,DT_WB-11,DT_WB-11,DT_WL+1,DT_WR-1 ; over the status line
-                fcb     $FF
-; X = table of rectangles: pattern, y0, y1, x0, x1 (bytes); $FF ends it
-dt_rects        lda     ,x+
-                cmpa    #$FF
-                beq     drc_x
-                pshs    x
-                lbsr    dt_setpat
-                puls    x
-                lda     ,x+
-                sta     <r2L            ; y0
-                lda     ,x+
-                sta     <r2H            ; y1
+dt_wchrome      fcb     DT_WT+22,DT_WT+22,DT_WL+1,DT_WR-1 ; under the folder line
+                fcb     DT_WB-11,DT_WB-11,DT_WL+1,DT_WR-1 ; over the status line
+
+; (2026-12-28) the window is DT_WL.. DT_WB moved by dt_wpx dots (a multiple of
+; 8; dt_wpc: in bytes) and dt_wpy rows. dt_wrect: the four bytes after the call
+; (top, bottom, left, right) -> r2L/r2H, r3/r4, moved with it. X is kept
+dt_wrect        pshs    d,x
+                ldx     4,s
+                bsr     dt_wrx
+                stx     4,s
+                puls    d,x,pc
+dt_wrx          ldd     ,x++
+                adda    dt_wpy
+                addb    dt_wpy
+                sta     <r2L
+                stb     <r2H
                 clra
                 ldb     ,x+
+                addd    dt_wpx
                 std     <r3
+                clra
                 ldb     ,x+
+                addd    dt_wpx
                 std     <r4
-                pshs    x
-                jsr     Rectangle
-                puls    x
-                bra     dt_rects
-drc_x           rts
+                rts
+; the pointer in the window's own dots: D = x, A = y
+dt_mx           ldd     <mouseXPos
+                subd    dt_wpx
+                rts
+dt_my           lda     <mouseYPos
+                suba    dt_wpy
+                rts
 
 ; Close the window (its close box): the desk shows through; a click on a
 ; drive opens it again
@@ -487,16 +501,10 @@ dt_close_win    clr     dt_win_open,pcr
                                         ;   the kept list had lost its count)
                 lda     #$FF
                 sta     dt_selected,pcr
-                lda     #DT_PAT_DESK
+dt_win_gone     lda     #DT_PAT_DESK    ; the desk where the window is
                 lbsr    dt_setpat
-                lda     #DT_WT
-                sta     <r2L
-                lda     #DT_WB+1
-                sta     <r2H
-                ldd     #DT_WL
-                std     <r3
-                ldd     #DT_WR+1
-                std     <r4
+                lbsr    dt_wrect
+                fcb     DT_WT,DT_WB+1,DT_WL,DT_WR+1
                 lbsr    dt_drect
                 ldb     #DO_LAST        ; (2026-12-28) the icons it covered
 dcl_l           pshs    b
@@ -602,14 +610,8 @@ dut_sf          stx     dt_wp,pcr
                 ldx     #DT_TITLE+80
                 bra     dut_dr
 dut_one         ldx     dt_wp,pcr
-dut_dr          lda     #DT_WT+12       ; the folder line (0.542: the UI
-                sta     <r2L            ;   Library's: the up button, the
-                lda     #DT_WT+20       ;   folder glyph, the path)
-                sta     <r2H
-                ldd     #DT_WL+3
-                std     <r3
-                ldd     #DT_WR-1
-                std     <r4
+dut_dr          lbsr    dt_wrect        ; the folder line (0.542: the UI
+                fcb     DT_WT+12,DT_WT+20,DT_WL+3,DT_WR-1 ; Library's: up, folder, path)
                 ldy     #0
                 UI      UI_PATH
                 rts
@@ -769,17 +771,17 @@ dt_mv_here      fdb     0
 dt_name_buf2    zmb     17
 
 ; dt_slot_at: the slot under the pointer, in A; carry set: none (no file)
-dt_slot_at      ldd     <mouseXPos
+dt_slot_at      lbsr    dt_mx
                 cmpd    #DT_WL+1
                 blo     dsa_no
                 cmpd    #DT_SBX-1
                 bhi     dsa_no
-                lda     <mouseYPos
+                lbsr    dt_my
                 cmpa    #DT_GRID_Y0
                 blo     dsa_no
                 cmpa    #DT_GRID_Y1
                 bhi     dsa_no
-                ldd     <mouseXPos
+                lbsr    dt_mx
                 clra
                 cmpb    #52
                 blo     dsa_c
@@ -791,7 +793,7 @@ dt_slot_at      ldd     <mouseXPos
                 blo     dsa_c
                 inca
 dsa_c           tfr     a,b
-                lda     <mouseYPos
+                lbsr    dt_my
                 suba    #DT_GRID_Y0
                 cmpa    #DT_ROW1_Y-DT_GRID_Y0-2
                 blo     dsa_r
@@ -811,15 +813,10 @@ dsa_no          orcc    #1
 ; and the bottom (y 120..137): the dog-ear and the page number, centred
 dt_draw_footer
                 clra                    ; the status line, white. Drawn here,
-                lbsr    dt_setpat       ;   not by the UI Library (2026-12-13:
-                lda     #DT_WB-10       ;   after the Trash on a 64K machine
-                sta     <r2L            ;   there was no room to read the
-                adda    #9              ;   library back, and the new line
-                sta     <r2H            ;   was written over the old one)
-                ldd     #DT_WL+3
-                std     <r3
-                ldd     #DT_WR-3
-                std     <r4
+                lbsr    dt_setpat       ;   not by the UI Library (2026-12-13: no
+                                        ;   room for it after the Trash on a 64K)
+                lbsr    dt_wrect
+                fcb     DT_WB-10,DT_WB-1,DT_WL+3,DT_WR-3
                 jsr     Rectangle
                 ; sizes from the GEOS call (CalcBlksFree: r4 = free,
                 ; r3 = total, in 256-byte sectors: 4 to a K)
@@ -832,8 +829,10 @@ dt_draw_footer
                 leax    dt_files_buf,pcr
                 stx     <r0
                 ldd     #DT_WL+4
+                addd    dt_wpx
                 std     <r11
                 lda     #DT_WB-3
+                adda    dt_wpy
                 sta     <r1H
                 jsr     PutString
                 ldd     <r11            ; then "nnnK free" (the Trash's:
@@ -850,6 +849,7 @@ dif_k           lbsr    dt_kstr
                 ldd     dt_bar_l,pcr
                 std     <r11
                 lda     #DT_WB-3
+                adda    dt_wpy
                 sta     <r1H
                 jsr     PutString
                 lbsr    dt_last_page    ; "< 1/2 >" at the right (0.536:
@@ -1042,19 +1042,26 @@ ddh_ok          andcc   #~CC_C
 ; or would, were it open). A, B kept
 dt_winov        tst     dt_win_open,pcr
                 beq     ddh_ok
-dt_winreg       cmpa    #(DT_WR+1+4)/8+1
-                bhs     ddh_ok
-                cmpb    #DT_WB+1+2      ; (carry: above this)
-                rts
+dt_winreg       pshs    d
+                suba    dt_wpc
+                adda    #3
+                cmpa    #(DT_WR+1+4)/8+4
+                bhs     dwr_no
+                subb    dt_wpy
+                addb    #32-DT_WT
+                cmpb    #DT_WB+1-DT_WT+34 ; (carry: under it)
+                puls    d,pc
+dwr_no          andcc   #~CC_C
+                puls    d,pc
 
 ; carry set: the pointer is in the open window
 dt_inwin        tst     dt_win_open,pcr
                 beq     ddh_ok
-                ldd     <mouseXPos
+                lbsr    dt_mx
                 subd    #DT_WL
                 cmpd    #DT_WR+2-DT_WL
                 bhs     ddh_ok
-                lda     <mouseYPos
+                lbsr    dt_my
                 suba    #DT_WT
                 cmpa    #DT_WB+2-DT_WT
                 rts
@@ -1550,14 +1557,8 @@ dt_tb_n         fcb     0
 dt_redraw_canvas
                 clra
                 lbsr    dt_setpat
-                lda     #DT_GRID_Y0
-                sta     <r2L
-                lda     #DT_GRID_Y1
-                sta     <r2H
-                ldd     #DT_WL+1
-                std     <r3
-                ldd     #DT_SBX-1
-                std     <r4
+                lbsr    dt_wrect
+                fcb     DT_GRID_Y0,DT_GRID_Y1,DT_WL+1,DT_SBX-1
                 jsr     Rectangle
                 lbra    dt_draw_grid
 
@@ -1931,18 +1932,23 @@ dt_drag_arm     pshs    a               ; A = slot
                 bsr     dt_dg_at
                 lda     ,s              ; the icon's top left: x = byte
                 anda    #3              ;   column * 8, y = its row's
-                leax    dt_dg_cols,pcr
-                ldb     a,x
-                lda     #8
-                mul
+                bsr     dt_colx
                 std     dt_dg_ix,pcr
                 lda     #DT_ROW0_Y
                 ldb     ,s
                 cmpb    #4
                 blo     dda_r
                 lda     #DT_ROW1_Y
-dda_r           sta     dt_dg_iy,pcr
+dda_r           adda    dt_wpy
+                sta     dt_dg_iy,pcr
                 puls    a,pc
+; A = a slot's column (0-3) -> D = its icon's left (the window's columns are 6
+; bytes apart from byte 2)
+dt_colx         ldb     #48
+                mul
+                addd    #16
+                addd    dt_wpx
+                rts
 ; A = what is pressed (a slot, or $80 + a desk object): armed, from here
 dt_dg_at        sta     dt_dg_slot,pcr
                 ldd     <mouseXPos
@@ -1964,12 +1970,64 @@ dt_obj_arm      tfr     b,a
                 mul
                 std     dt_dg_ix,pcr
                 rts
-dt_dg_cols      fcb     2,9,15,22
+
+; (2026-12-28) the title bar pressed: the window's outline follows the
+; pointer (dt_dg_slot $40), the window goes where it is let go
+dt_win_arm      lda     #$40
+                bsr     dt_dg_at
+                ldd     dt_wpx
+                std     dt_dg_ix,pcr
+                lda     dt_wpy
+                sta     dt_dg_iy,pcr
+                rts
+; its outline, inverted, at dt_dg_sx, dt_dg_sy (again: gone)
+dt_wline        ldd     dt_wpx           ; (dt_wrect's, for there)
+                ldy     dt_wpy
+                pshs    d,y
+                ldd     dt_dg_sx,pcr
+                std     dt_wpx
+                lda     dt_dg_sy,pcr
+                sta     dt_wpy
+                leax    dt_wlt,pcr
+dwl_l           lbsr    dt_wrx
+                pshs    x
+                jsr     InvertRectangle
+                puls    x
+                tst     ,x
+                bne     dwl_l
+                puls    d,y
+                std     dt_wpx
+                sty     dt_wpy
+                rts
+dt_wlt          fcb     DT_WT,DT_WT,DT_WL,DT_WR
+                fcb     DT_WB,DT_WB,DT_WL,DT_WR
+                fcb     DT_WT+1,DT_WB-1,DT_WL,DT_WL
+                fcb     DT_WT+1,DT_WB-1,DT_WR,DT_WR
+                fcb     0
+dt_win_drop     bsr     dt_wline
+                ldd     dt_dg_sx,pcr
+                cmpd    dt_wpx
+                bne     dwd_go
+                lda     dt_dg_sy,pcr
+                cmpa    dt_wpy
+                beq     dwd_x
+dwd_go          lbsr    dt_win_gone     ; the desk where it was, then the window
+                ldd     dt_dg_sx,pcr
+                std     dt_wpx
+                lsra
+                rorb
+                lsrb
+                lsrb
+                stb     dt_wpc
+                lda     dt_dg_sy,pcr
+                sta     dt_wpy
+                lbra    dt_draw_window
+dwd_x           rts
 
 dt_drag_tick    lda     dt_drag,pcr
                 lbeq    ddt_x
                 tst     <mouseData      ; bit 7 set: the button is up
-                bmi     ddt_up
+                lbmi    ddt_up
                 cmpa    #2
                 beq     ddt_mv
                 ldd     <mouseXPos      ; armed: moved 3 pixels yet?
@@ -1985,8 +2043,15 @@ ddt_ax          cmpd    #3
                 bpl     ddt_ay
                 nega
 ddt_ay          cmpa    #3
-                bls     ddt_x
-ddt_go          lda     #1              ; the copy: the slot's icon (skip its
+                lbls    ddt_x
+ddt_go          lda     #2
+                sta     dt_drag,pcr
+                lda     dt_dg_slot,pcr
+                cmpa    #$40
+                bne     ddt_gs
+                lbsr    dt_dg_pos
+                lbra    dt_wline
+ddt_gs          lda     #1              ; the copy: the slot's icon (skip its
                 sta     <r3L            ;   BitmapUp count byte)
                 ldb     dt_dg_slot,pcr
                 bpl     ddt_gf
@@ -1999,8 +2064,6 @@ ddt_gf          lslb
 ddt_gi          addd    #1
                 std     <r4
                 jsr     DrawSprite
-                lda     #2
-                sta     dt_drag,pcr
                 lbsr    dt_dg_pos
                 lda     #1
                 sta     <r3L
@@ -2011,10 +2074,18 @@ ddt_mv          ldd     <mouseXPos      ; dragging: follow the pointer
                 lda     <mouseYPos
                 cmpa    dt_dg_ly,pcr
                 beq     ddt_x
-ddt_mv2         lbra    dt_dg_pos
+ddt_mv2         lda     dt_dg_slot,pcr
+                cmpa    #$40
+                lbne    dt_dg_pos
+                lbsr    dt_wline
+                lbsr    dt_dg_pos
+                lbra    dt_wline
 ddt_up          clr     dt_drag,pcr     ; released
                 cmpa    #2
                 bne     ddt_ck          ; (only armed: a plain click)
+                lda     dt_dg_slot,pcr
+                cmpa    #$40
+                lbeq    dt_win_drop
                 lda     #1
                 sta     <r3L
                 jsr     DisablSprite
@@ -2022,7 +2093,7 @@ ddt_up          clr     dt_drag,pcr     ; released
                 lbmi    dt_obj_drop
                 lbra    dt_drop
 ddt_ck          lda     dt_dg_slot,pcr  ; a desk object clicked: a drive
-                bpl     ddt_x
+                bpl     ddt_x           ; (a file, the title bar: nothing)
                 anda    #$7F
                 cmpa    #DO_TRASH
                 lblo    dt_select_drive
@@ -2047,7 +2118,16 @@ ddp_x           addd    #4              ; in 8-pixel steps across (0.6, the
                 andb    #$F8            ;   drag flicker: no shifting, so the
                 std     <r4             ;   icon is redrawn in far less time)
                 std     dt_dg_sx,pcr
-                lda     dt_dg_y0,pcr    ; y likewise
+                lda     dt_dg_slot,pcr  ; (a window: kept on the screen)
+                cmpa    #$40
+                bne     ddp_y0
+                ldd     scrWidth
+                subd    #DT_WR+2
+                andb    #$F8
+                cmpd    <r4
+                bhs     ddp_y0
+                std     dt_dg_sx,pcr
+ddp_y0          lda     dt_dg_y0,pcr    ; y likewise
                 suba    dt_dg_iy,pcr
                 pshs    a
                 lda     <mouseYPos
@@ -2056,6 +2136,17 @@ ddp_x           addd    #4              ; in 8-pixel steps across (0.6, the
                 clra
 ddp_y           sta     <r5L
                 sta     dt_dg_sy,pcr
+                ldb     dt_dg_slot,pcr
+                cmpb    #$40
+                bne     ddp_sp
+                ldb     dt_sbt,pcr
+                subb    #DT_WB+1
+                pshs    b
+                cmpa    ,s+
+                bls     ddp_yx
+                stb     dt_dg_sy,pcr
+ddp_yx          rts
+ddp_sp
                 lda     #1
                 sta     <r3L
                 jmp     PosSprite
@@ -2101,45 +2192,25 @@ dt_dg_lp        lda     dt_clk_slot,pcr
                 ; Slot position: col = slot & 3, row = slot >> 2
                 lda     dt_clk_slot,pcr ; (0.551: the slot, not the file:
                 anda    #3              ;   the view's order maps them)
-                sta     dt_slot_col,pcr
+                pshs    a
+                ldb     #6              ; its byte column, its centre
+                mul
+                addb    #2
+                addb    dt_wpc
+                stb     dt_slot_col,pcr
+                puls    a
+                bsr     dt_colx2
+                addd    #12
+                std     dt_slot_x,pcr
                 lda     dt_clk_slot,pcr
-                lsra
-                lsra                    ; 0 or 1
-                bne     dt_dg_r1
-
+                cmpa    #4
                 lda     #DT_ROW0_Y
+                blo     dt_dg_r1
+                lda     #DT_ROW1_Y
+dt_dg_r1        adda    dt_wpy
                 sta     dt_slot_y,pcr
-                bra     dt_dg_col
-dt_dg_r1        lda     #DT_ROW1_Y
-                sta     dt_slot_y,pcr
-
-dt_dg_col       ldb     dt_slot_col,pcr
-                cmpb    #0
-                bne     dt_c1
-                lda     #2              ; col 0: byte col 2 (x=16)
-                sta     dt_slot_col,pcr
-                ldd     #28             ; icon centre x (byte col 2: x 16..39)
-                std     dt_slot_x,pcr
                 bra     dt_c_set
-dt_c1           cmpb    #1
-                bne     dt_c2
-                lda     #8              ; col 1: byte col 8 (x=64)
-                sta     dt_slot_col,pcr
-                ldd     #76             ; icon centre x (byte col 8: x 64..87)
-                std     dt_slot_x,pcr
-                bra     dt_c_set
-dt_c2           cmpb    #2
-                bne     dt_c3
-                lda     #14             ; col 2: byte col 14 (x=112)
-                sta     dt_slot_col,pcr
-                ldd     #124            ; icon centre x (byte col 14: x 112..135)
-                std     dt_slot_x,pcr
-                bra     dt_c_set
-dt_c3           lda     #20             ; col 3: byte col 20 (x=160)
-                sta     dt_slot_col,pcr
-                ldd     #172            ; icon centre x (byte col 20: x 160..183)
-                std     dt_slot_x,pcr
-
+dt_colx2        lbra    dt_colx
 dt_c_set
 
                 ; Fetch file name from dt_names (17 bytes per entry)
@@ -2329,8 +2400,9 @@ dt_ic_ok        stx     <r0
 dt_lbl_go       ldd     dt_slot_x,pcr   ; the name, centred under the icon,
                 std     dt_bl_cx,pcr    ;   inside the window (x 2..215)
                 ldd     #DT_WL+1
+                addd    dt_wpx
                 std     dt_bl_min,pcr
-                ldd     #DT_SBX-1
+                addd    #DT_SBX-DT_WL-2
                 std     dt_bl_max,pcr
                 lbsr    dt_wrap         ; one line, cut with "..."
                 leax    dt_l1,pcr
@@ -2424,59 +2496,27 @@ dt_ck_no
 
 dcw_w           tst     dt_win_open,pcr ; a closed window: nothing there
                 lbeq    dt_clk_done
-                lda     <mouseYPos      ; the title bar: the close box
+                lbsr    dt_my      ; the title bar: the close box
                 cmpa    #DT_WT+10
                 bhi     dcw_fl
                 UI      UI_INCLOSE      ; (0.536: the UI Library)
                 lbcs    dt_close_box
-                rts
+                lbra    dt_win_arm      ; else the window may be dragged
 dcw_fl          cmpa    #DT_WT+20       ; the folder line: the up button
                 bhi     dcw_body
-                ldd     <mouseXPos
+                lbsr    dt_mx
                 cmpd    #DT_WL+13
                 lbls    dt_up_folder
                 rts
 dcw_body        cmpa    #DT_WB-11       ; the status line
                 bhs     dcw_x
-                ldd     <mouseXPos      ; (0.551) the scroll bar
+                lbsr    dt_mx      ; (0.551) the scroll bar
                 cmpd    #DT_SBX
                 blo     dcw_grid
                 lbra    dt_pgclick
 dcw_x           rts
-dcw_grid        ldd     <mouseXPos      ; the icons
-                cmpd    #DT_WL+1
-                lblo    dt_clk_done
-                cmpd    #DT_SBX-1
-                lbhi    dt_clk_done
-                lda     <mouseYPos
-                cmpa    #DT_GRID_Y0
-                lblo    dt_clk_done
-                cmpa    #DT_GRID_Y1
-                lbhi    dt_clk_done
-                ldd     <mouseXPos
-
-                ; the column (A): boundaries halfway between the slot
-                ; centres 28, 84, 132, 188 (x fits in B)
-                clra
-                cmpb    #52
-                blo     dt_col_fnd
-                inca
-                cmpb    #100
-                blo     dt_col_fnd
-                inca
-                cmpb    #148
-                blo     dt_col_fnd
-                inca
-dt_col_fnd      tfr     a,b             ; B = col (0..3)
-                lda     <mouseYPos
-                suba    #DT_GRID_Y0
-                cmpa    #DT_ROW1_Y-DT_GRID_Y0-2
-                blo     dt_row0
-                addb    #4              ; Row 1: slot = col + 4
-dt_row0         tfr     b,a             ; A = slot (0..7)
-                lbsr    dt_slot_fidx    ; a file there on this page? (the
-                lbhs    dt_clk_empty    ;   old test took the slot for the
-                tfr     b,a             ;   file: page 2's empty slots)
+dcw_grid        lbsr    dt_slot_at      ; the icons (none: the choice undone)
+                lbcs    dt_clk_empty
                 lbsr    dt_drag_arm     ; a drag may start from this press
 
                 ; Check double click
@@ -3228,14 +3268,8 @@ dt_page_redraw  lda     #$FF            ; the page's files are different ones
                 sta     dt_selected,pcr
                 clra                    ; pattern 0 = white
                 lbsr    dt_setpat
-                lda     #DT_GRID_Y0
-                sta     <r2L
-                lda     #DT_GRID_Y1
-                sta     <r2H
-                ldd     #DT_WL+1
-                std     <r3
-                ldd     #DT_SBX-1
-                std     <r4
+                lbsr    dt_wrect
+                fcb     DT_GRID_Y0,DT_GRID_Y1,DT_WL+1,DT_SBX-1
                 jsr     Rectangle
                 lbsr    dt_draw_footer
                 lbra    dt_draw_grid

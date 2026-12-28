@@ -12,12 +12,12 @@ dt_fold_err     pshs    x
 
 ; a file dropped on a folder in the window (or on the up-arrow box): moved
 ; into it (MoveFile). Z clear: it was not one
-dt_drop_fold    lda     <mouseYPos      ; the up-arrow box: the folder above
+dt_drop_fold    jsr     dt_my      ; the up-arrow box: the folder above
                 cmpa    #15+11          ; (0.677: where the box is, as the
                 blo     ddf_g           ;   deskTop's click on it: the folder
                 cmpa    #15+20          ;   line, DT_WT+11..+20, x up to
                 bhi     ddf_g           ;   DT_WL+13; it said 17-27, the
-                ldd     <mouseXPos      ;   title bar)
+                jsr     dt_mx      ;   title bar)
                 cmpd    #DT_WL+13
                 bhi     ddf_no
                 jsr     GetCurDir       ; (at the top: nowhere)
