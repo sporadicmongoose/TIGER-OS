@@ -684,18 +684,20 @@ v_desk          pshs    d,x,y,u
                 clra
                 bra     vdk_go
 vdk_on          deca                    ; (the kind: Screen 2-4 -> 1-3)
-vdk_go          sta     v_dka,pcr
+vdk_go          pshs    a
                 lbsr    v_kload         ; (2026-12-26: GIME Desk, on its own)
+                puls    a
                 bcs     vdk_f
-                lda     v_dka,pcr
                 jsr     [v_kd+MD_VEC,pcr]
                 pshs    cc
                 lbsr    v_kfree
                 puls    cc
                 bcc     vdk_x
-vdk_f           tst     v_dka,pcr       ; (on, but no room or no file)
-                beq     vdk_x
-                clr     vidCfg
+vdk_f           bsr     v_dfind         ; no room, or no file. (2026-12-28) On
+                bcs     vdk_f1          ;   already: it stays, its colours put
+                jsr     DK_SHOW,x       ;   back (128K, HyFS and Set Up)
+                bra     vdk_x
+vdk_f1          clr     vidCfg
 vdk_x           puls    d,x,y,u
                 andcc   #$FE
                 rts
@@ -716,7 +718,6 @@ v_dfind         pshs    d
 vdf_n           puls    d
                 orcc    #$01
                 rts
-v_dka           fcb     0
 
 v_rec           zmb     V3_SIZE         ; the mode on
 v_bin           fcb     0               ; VidFull's B

@@ -58,7 +58,7 @@ ff_pl           ldb     sp_i            ;   Libraries, Drivers and Fonts,
                 bhs     ff_pnf          ;   Applications, the folders USER/
                 inc     sp_i            ;   .profile names (
                 lslb                    ;   2026-11-09: the order built in,
-                ldx     #sp_tab         ;   the own path after it)
+                ldx     #ffs_tab         ;   the own path after it)
                 ldd     b,x
                 beq     ff_pl
                 cmpd    rbf_dir
@@ -77,7 +77,7 @@ ff_pe
 ff_pnf          ldd     #s_fsys         ; (System, while the path is being
                 tst     sp_busy         ;   found, or when it could not be)
                 bne     ff_pp
-                ldx     sp_tab
+                ldx     ffs_tab
                 bne     ff_root
 ff_pp
                 bsr     ff_path
@@ -133,7 +133,7 @@ spg_n           lda     curDrive
                 sta     sp_drv
                 ldd     curDirHead+RBF_DD_DSK
                 std     sp_id
-                ldx     #sp_tab
+                ldx     #ffs_tab
                 ldb     #SP_N*2
 spg_c           clr     ,x+
                 decb
@@ -172,7 +172,6 @@ sp_busy         fcb     0
 sp_drv          fcb     $FF
 sp_id           fdb     0
 sp_i            fcb     0
-sp_tab          zmb     SP_N*2
 
 ; ff_dir: D = a folder's FD LSN: the entry named r6 in it (as FindFile)
 ff_dir          ldx     #rbf_scratch
@@ -1404,7 +1403,6 @@ la_r1           fdb     0
 dt_r1           fdb     0
 la_base         fdb     0
 la_new          fcb     $FF             ; the module being loaded
-la_hdr          zmb     M_PRGSIZE
 app_h           fcb     $FF             ; the running app's pages, $FF none
 
 ; k_StartAppl (1-352): Prepares machine and jumps to application start at r7.
@@ -2497,7 +2495,6 @@ fpe_x           rts
 md_name         fdb     0
 md_fd           fdb     0
 mv_org          fdb     0               ; MoveFile's origin, for f_put_ent
-md_l            zmb     10                  ; the descriptor, 4 sectors
 
 ;----------------------------------------------------------------------
 ; MoveFile (TIGER): r6 = a name in the current directory, D = a directory's
@@ -2514,4 +2511,3 @@ mv_from         fdb     0
 mv_sec          fdb     0
 mv_off          fcb     0
 mv_t            fdb     0
-mv_cd           zmb     4

@@ -722,7 +722,7 @@ rn_err          puls    u,pc
 
 ;----------------------------------------------------------------------
 ; the search path (0.554; 2026-11-09), for the Kernal's FindFile
-; and FindFTypes (kernal/files.asm sp_get: once a disk): sp_tab, the FD
+; and FindFTypes (kernal/files.asm sp_get: once a disk): ffs_tab, the FD
 ; LSNs of System, System/Libraries, System/Drivers, System/Fonts, USER,
 ; Applications, USER/Applications, then (the system drive only) up to
 ; three folders USER/.profile names, one a line from the top
@@ -736,12 +736,12 @@ tk_spbuild      pshs    u
                 leax    s_sys,pcr       ; System and its folders
                 lbsr    spb_root
                 bcs     spb_u
-                std     sp_tab
+                std     ffs_tab
                 leay    s_lib,pcr
-                ldu     #sp_tab+2
+                ldu     #ffs_tab+2
 spb_s           tst     ,y
                 beq     spb_u
-                ldx     sp_tab
+                ldx     ffs_tab
                 tfr     y,d
                 pshs    y,u
                 jsr     ff_in
@@ -755,22 +755,22 @@ spb_sk          tst     ,y+             ; (the next name)
 spb_u           leax    s_usr,pcr       ; USER, Applications, USER's
                 lbsr    spb_root        ;   Applications
                 bcs     spb_a
-                std     sp_tab+8
+                std     ffs_tab+8
 spb_a           leax    s_app,pcr
                 lbsr    spb_root
                 bcs     spb_ua
-                std     sp_tab+10
-spb_ua          ldx     sp_tab+8
+                std     ffs_tab+10
+spb_ua          ldx     ffs_tab+8
                 lbeq    spb_x
                 leay    s_app,pcr
                 tfr     y,d
                 jsr     ff_in
                 bcs     spb_p
-                std     sp_tab+12
+                std     ffs_tab+12
 spb_p           lda     curDrive        ; the profile: the system drive's
                 cmpa    sysDrv
                 lbne    spb_x
-                ldx     sp_tab+8
+                ldx     ffs_tab+8
                 leay    s_prof,pcr
                 tfr     y,d
                 jsr     ff_in
@@ -790,8 +790,8 @@ spb_sz          std     sp_left,pcr
                 jsr     rbf_read_lsn
                 bcs     spb_x
                 ldy     #diskBlkBuf
-                ldu     #sp_tab+14
-spb_ln          cmpu    #sp_tab+SPN*2   ; a line: its folder, step by step
+                ldu     #ffs_tab+14
+spb_ln          cmpu    #ffs_tab+SPN*2   ; a line: its folder, step by step
                 bhs     spb_x           ;   from the top
                 ldx     rbf_root_fd
                 stx     sp_fd,pcr
@@ -860,7 +860,7 @@ spc_e           puls    d
                 orcc    #CC_C
                 rts
 s_sys           fcn     "System"
-s_lib           fcn     "Libraries"     ; (System's: in sp_tab's order)
+s_lib           fcn     "Libraries"     ; (System's: in ffs_tab's order)
                 fcn     "Drivers"
                 fcn     "Fonts"
                 fcb     0
@@ -1419,11 +1419,11 @@ tk_fftypes      pshs    u
                 clr     fft_count,pcr
                 ldd     rbf_dir         ; the current folder, then System
                 bsr     fft_dir         ;   and Applications in the root
-                ldd     sp_tab          ;   (2026-11-03: programs,
+                ldd     ffs_tab          ;   (2026-11-03: programs,
                 bsr     fft_fd          ;   accessories and fonts live
-                ldd     sp_tab+10       ;   there; GEOS's FindFTypes looks
+                ldd     ffs_tab+10       ;   there; GEOS's FindFTypes looks
                 bsr     fft_fd          ;   through the whole disk), and
-                ldd     sp_tab+12       ;   USER's own Applications (the
+                ldd     ffs_tab+12       ;   USER's own Applications (the
                 bsr     fft_fd          ;   user, 2026-11-03)
 fft_exit        lda     fft_count,pcr
                 ldx     #0

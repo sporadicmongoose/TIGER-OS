@@ -253,10 +253,15 @@ dr_lend         ldd     #0
                 stx     dbw_l,pcr
                 leay    dbw_c,pcr
                 bsr     dbw_1
-                ldx     dbw_l,pcr
-                leax    1,x
+                ldx     dbw_l,pcr       ; (253)
+                leax    -1,x
                 stx     dbw_l,pcr
                 leay    dbw_c+256,pcr
+                bsr     dbw_1
+                ldx     dbw_l,pcr       ; (255)
+                leax    2,x
+                stx     dbw_l,pcr
+                leay    dbw_c+512,pcr
 dbw_1           pshs    y               ; Y = one piece, dbw_l its sector
                 ldy     #diskBlkBuf
                 ldb     #11             ; (rv_rawr)

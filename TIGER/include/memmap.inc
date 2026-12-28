@@ -43,7 +43,13 @@ sv_fp           equ     $1C13           ; $1C13-$1C14  an entry's rows in the po
 sv_nb           equ     $1C15           ; $1C15-$1C16  a new entry's bytes
 sv_k            equ     $1C17           ; $1C17        an entry: its first k rows are here ($FF: all)
 sv_fdat         equ     $1C18           ; $1C18-$1C19  where they start
-SV_BUF          equ     $1C1A           ; $1C1A-$27FF  the entries
+spr_save        equ     $1C1A           ; $1C1A-$1C6D  (2026-12-28; out of the Kernal, for room)
+                                        ;   what sprite 1 covers: 21 rows x 4 (mouse.asm)
+ffs_tab         equ     $1C6E           ; $1C6E-$1C81  (2026-12-28; kernal/files.asm's, for room
+la_hdr          equ     $1C82           ; $1C82-$1C8E    too) FindFile's search path; the header of a
+md_l            equ     $1C8F           ; $1C8F-$1C98    module being loaded; MakeDir's descriptor and
+mv_cd           equ     $1C99           ; $1C99-$1C9C    sectors; MoveFile's folder
+SV_BUF          equ     $1C9E           ; $1C9E-$27FF  the entries
 SV_END          equ     $2800
 FREE_POOL       equ     $2800           ; $2800-$7CFF  app, overlays, data, RAM cache (21K)
 FREE_POOL_END   equ     $7D00
@@ -78,7 +84,8 @@ DT_PATHN        equ     $84A7           ; $84A7        (0.638) the deskTop's fol
 DT_PATHD        equ     $84A8           ; $84A8          their drive ($FF none),
 DT_PATHC        equ     $84A9           ; $84A9-$84AA    the folder they lead to (GetCurDir); kept
                                         ;   out of its module, valid with DTK_V
-                                        ; $84AB-$84AD  free (2026-12-28; the File Manager's)
+bw_p            equ     $84AB           ; $84AB  (2026-12-28) the page hyborrow.asm chose
+                                        ;   ($84AC-$84AD free; were the File Manager's)
 DT_WOPEN        equ     $84AE           ; $84AE        (0.652) the File Manager window open (not 0),
                                         ;   kept while programs run; a fresh start: closed
                                         ;   (2026-11-15: a bare desk at start-up)

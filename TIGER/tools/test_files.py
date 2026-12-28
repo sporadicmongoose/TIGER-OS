@@ -7,6 +7,7 @@ Tests OpenDisk, GetDirHead, PutDirHead, CalcBlksFree, FindFile, FindFTypes,
 GetFHdrInfo, ReadFile, OpenRecordFile, PointRecord, and error handling over
 tiger.dsk on the simulated 6809 CPU and WD1793 floppy controller model.
 """
+import re
 import os
 import sys
 
@@ -58,6 +59,9 @@ PRISTINE = PRISTINE[len(PRISTINE) % 256:]   # (its JVC header off)   # (0.678: t
 fails = []
 
 
+SV_BUF = int(re.search(r"^SV_BUF +equ +\$(\w+)", open("include/memmap.inc").read(), re.M)[1], 16)
+
+
 def check(name, ok, detail=""):
     print("  %-56s %s" % (name, "ok" if ok else "FAIL  " + str(detail)))
     if not ok:
@@ -70,7 +74,7 @@ class Bus:
         # (0.612) as start-up leaves it: the save-under stack empty (sv_sp =
         # SV_BUF, include/memmap.inc); LdApplic empties it, and with sv_sp 0
         # it never would
-        self.m[0x1C00], self.m[0x1C01] = 0x1C, 0x1A
+        self.m[0x1C00], self.m[0x1C01] = SV_BUF >> 8, SV_BUF & 255
         self.m[0x9500:0x9500 + len(IMAGE)] = IMAGE  # (the image starts at MM_BASE)
         self.disk = bytearray(PRISTINE if disk is None else disk)
         if len(self.disk) > 35 * 18 * 256:      # (0.678) the 720K system disk:

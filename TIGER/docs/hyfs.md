@@ -174,10 +174,14 @@ outermost File Tools call ends. Never lent: the stack's page, the code that
 called, or what the call's own registers point at (File Tools' table `ftm_m`).
 If pages can't be written out, the call fails before the volume is changed.
 
-- Sectors 208 to 253 of the area hold the pages. 254 and 255 hold the code that
+- Sectors 208 to 252 of the area hold the pages. 253 to 255 hold the code that
   lends and gives back (`drivers/hyborrow.asm`, 256 bytes each), written there
   at each start by the Drivers module (`dr_lend`) and run in the disk cache's
   sector. The Kernal keeps only the calls (`bw_get`, `bw_put`).
+- A program in banks has few pages of its own. HyFS Write may therefore have any
+  from the program's first page up to File Tools: the far calls', the frames with
+  its code, an accessory's. They all wait. While the Sound Library is in, only the
+  program's own, as it plays by interrupts.
 - Not used where HyFS has a block of its own, nor while the Scheduler is in.
 - `tools/check_files.py` tries it.
 

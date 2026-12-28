@@ -798,7 +798,7 @@ su_x            puls    cc,d,x,y,u,pc
 
 spr_restore     bsr     s_dty           ; (2026-12-20: DvDirty)
                 ldx     spr_sa,pcr      ; put back what sprite 1 covered
-                leau    spr_save,pcr
+                ldu     #spr_save
                 ldb     spr_rows,pcr
                 stb     spr_rc,pcr
 srs_r           ldb     spr_cols,pcr
@@ -867,7 +867,7 @@ sd_rw           sta     spr_rows,pcr
                 tfr     d,x
                 stx     spr_sa,pcr
                 lbsr    s_dty           ; (2026-12-20: DvDirty)
-                leau    spr_save,pcr
+                ldu     #spr_save
                 leay    spr_data,pcr
                 lda     spr_rows,pcr
                 sta     spr_rc,pcr
@@ -919,7 +919,6 @@ spr_cols        fcb     1
 spr_rc          fcb     0
 spr_sh          fcb     0
 spr_m           zmb     4
-spr_save        zmb     4*21
 spr_enab        fcb     0
 spr_pos         zmb     24              ; 8 sprites * 3 bytes (X word, Y byte)
 spr_data        zmb     64              ; sprite 1's picture (0.604)

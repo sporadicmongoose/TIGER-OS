@@ -98,7 +98,7 @@ bw_go           ldb     curDrive
                 ldb     ,s
                 abx
                 tfr     x,d
-                ldx     #DC_DATA
+bw_nxt          ldx     #DC_DATA        ; (D: a piece goes on in another)
                 lbsr    rrl_1
                 bcs     bwg_e
                 jsr     DC_DATA

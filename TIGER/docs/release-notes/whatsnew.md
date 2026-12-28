@@ -1,6 +1,6 @@
 # What's new in TIGER: 0.720 to now
 
-As of 27 December 2026
+As of 28 December 2026
 
 TIGER went from 0.720 to 0.8.19 between 12 and 27 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
 
@@ -28,6 +28,21 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.8.42 [Kernal 0.2.50] (28 December)
+
+#### Added
+- **A HyFS hard drive runs TIGER on a Color Computer 3 with 128K.** Until now it needed 512K.
+- **For programmers:** a program in banks can be divided by a measured profile (`apps/NAME.prof`), so code that works together stays together.
+
+#### Changed
+- **The deskTop runs from 24-bit memory,** the File Manager in it. It takes 5.75K of the 64K where the two took 17K, so it stays in memory beside more programs, and windows open and come forward faster on a 64K Color Computer 2.
+
+#### Fixed
+- A click made while TIGER was busy was lost. It counts now, if it is not older than a second and a half.
+- After a file was moved on a 64K Color Computer 2 with a HyFS drive, the window's inside stayed grey.
+- Folders with many files open on a 64K Color Computer 2.
+- Copying from the hard drive to a floppy said "not enough memory" on a 64K Color Computer 2.
 
 ### 0.8.41 [Kernal 0.2.49] (27 December)
 

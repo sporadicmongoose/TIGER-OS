@@ -8,14 +8,20 @@
 ; pages wanted are written to the volume's 64K bootstrap area, the module is
 ; loaded there, and when the outermost call is over they are read back.
 ;
-; Two pieces of 256 bytes, each run at DC_DATA (the disk cache's one sector)
+; Three pieces of 256 bytes, each run at DC_DATA (the disk cache's one sector)
 ; by the Kernal's bw_go, which reads it from the bootstrap area: the Drivers
 ; module has put them there at start-up.
-;   sector 254  lend: md_load found no room for mdl_pg pages: carry clear,
-;               there is now
+;   sector 254  choose: md_load found no room for mdl_pg pages: which can go;
+;               then sector 253 is read over it
+;   sector 253  write them: carry clear, there is room now
 ;   sector 255  give back
 ; bw_lsn = the area's first LSN, the system drive current. The pages go to the
-; sectors from BW_FIRST on.
+; sectors from BW_FIRST on, 45 at most.
+;
+; (2026-12-28) A program in banks has few pages of its own (the deskTop 23), so
+; HyFS Write may have any from the program's first page up to File Tools: the
+; far calls', the frames with its code, an accessory's: all of it waits. Only
+; the program's own while the Sound Library is in (it plays by interrupts).
 ;
 ; Not with the Scheduler in (a task's code could be in those pages), not for
 ; FindFTypes (it writes to the program).
@@ -26,6 +32,7 @@
                 include "bwsyms.inc"
 
 BW_FIRST        equ     208             ; (bw_cnt counts from it)
+BW_LAST         equ     252
 MM_H_PAGE       equ     0
 MM_H_COUNT      equ     1
 
@@ -84,15 +91,29 @@ l_4             leax    2,x
                 bcc     l_8
 l_no            orcc    #1
                 rts
-l_8
-                ldd     MM_H_PAGE,u     ; A = the first, B = how many
+l_8             lda     MM_H_PAGE,u
+                sta     l_a
+                ldb     MM_H_COUNT,u
+                tst     ft_busy
+                beq     l_9
+                lda     sn_desc         ; (its handle)
+                inca
+                bne     l_9
+                lda     ft_desc
+                jsr     mm_ent
+                bcs     l_9
+                ldb     MM_H_PAGE,u     ; up to File Tools
+                subb    l_a
+                bls     l_no
+l_9             lda     l_a
                 subb    mdl_pg
                 bcs     l_no
                 incb                    ; places to try
-; do pages A.. (mdl_pg of them) touch none of those?
+; do pages A.. (mdl_pg of them) touch none of those, and is none free?
 l_try           pshs    d
                 tfr     a,b
                 addb    mdl_pg          ; (past the last)
+                stb     l_e
                 ldx     #l_av
 l_5             cmpa    1,x
                 bhi     l_6
@@ -101,6 +122,12 @@ l_5             cmpa    1,x
 l_6             leax    2,x
                 cmpx    #l_av+2*(4+BW_SEG)
                 blo     l_5
+                ldb     ,s
+l_u             jsr     mm_pg_test
+                beq     l_7
+                incb
+                cmpb    l_e
+                bne     l_u
                 puls    d
                 bra     l_got
 l_7             puls    d
@@ -108,21 +135,46 @@ l_7             puls    d
                 decb
                 bne     l_try
                 bra     l_no
-; A = the first page: written, then free for the module
-l_got           ldb     bw_n
+; A = the first page: the next piece in this one's place
+l_got           sta     bw_p
+                leas    2,s             ; (bw_go's call of this one)
+                ldd     bw_lsn
+                addd    #253
+                jmp     bw_nxt
+l_a             fcb     0
+l_e             fcb     0
+l_m             fcb     0
+l_tb            fcb     30,30-12,30-18
+l_av            fdb     $FF00,$FF00,$FF00,$FF00 ; (none)
+                zmb     2*BW_SEG
+l_end           equ     *
+                if      l_end>DC_DATA+256
+                error   "hyborrow: choose is over 256 bytes"
+                endc
+                zmb     DC_DATA+256-l_end
+
+;----------------------------------------------------------------------
+; write: bw_tab's piece bw_n, its pages free for the module then
+;----------------------------------------------------------------------
+                org     DC_DATA
+                ldb     bw_cnt
+                stb     w_c
+                addb    mdl_pg
+                bcs     w_no
+                cmpb    #BW_LAST+1
+                bhi     w_no
+                ldb     bw_n
                 aslb
                 ldx     #bw_tab
                 abx
-                sta     ,x
+                lda     bw_p
+                tfr     a,b
                 adda    mdl_pg
                 deca
-                sta     1,x
-                ldb     bw_cnt
-                addb    mdl_pg
-                cmpb    #254            ; (so never a third piece)
-                bhi     l_no2
-                ldb     ,x
-l_w             pshs    b,x
+                exg     a,b
+                std     ,x              ; the first, the last
+                tfr     a,b
+w_l             pshs    b,x
                 tfr     b,a
                 clrb
                 tfr     d,x
@@ -130,31 +182,27 @@ l_w             pshs    b,x
                 clra
                 addd    bw_lsn
                 jsr     rwl_1
-                bcs     l_we
-                puls    b,x
+                puls    b,x             ; (the carry survives)
+                bcs     w_e
                 inc     bw_cnt
                 incb
                 cmpb    1,x
-                bls     l_w
-l_f             decb                    ; (B: past the last)
+                bls     w_l
+w_f             decb                    ; (B: past the last)
                 jsr     mm_pg_free
                 cmpb    ,x
-                bhi     l_f
+                bhi     w_f
                 inc     bw_n            ; (carry clear, by CMPB)
                 rts
-l_we            puls    b,x
-l_no2           ldd     #$FF00          ; (no piece)
+w_e             ldd     #$FF00          ; (no piece)
                 std     ,x
-                bra     l_no
-l_m             fcb     0
-l_tb            fcb     30,30-12,30-18
-l_av            fdb     $FF00,$FF00,$FF00,$FF00 ; (none)
-                zmb     2*BW_SEG
-l_end           equ     *
-                if      l_end>DC_DATA+256
-                error   "hyborrow: lend is over 256 bytes"
-                endc
-                zmb     DC_DATA+256-l_end
+                lda     w_c
+                sta     bw_cnt
+w_no            orcc    #1
+                rts
+w_c             fcb     0
+w_end           equ     *
+                zmb     DC_DATA+256-w_end
 
 ;----------------------------------------------------------------------
 ; give back

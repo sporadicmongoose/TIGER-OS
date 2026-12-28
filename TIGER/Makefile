@@ -674,8 +674,8 @@ KSYMS := g_dirty td_desc da_h da_evdt f_cur_fd xc_wdk dk_live dv_part dv_alsn dk
 TKSYMS := bw_put t_fblk g_dirty db_fi db_cmds t_rel mn_kbd mk_type mc_hit mn_invert mn_i menuOptionTab menuOptNumber rbf_mount sp_get GEO_MAGIC_0 GEO_MAGIC_1 GEO_MAGIC_2 vr_ent vr_map vr_ep vr_tl vr_rel vr_len vr_lsn vr_l0 vr_n vr_ob vr_nb vr_rn vr_rk vr_rs rbf_scratch rbf_mapb rbf_mapw rbf_msec rbf_total rbf_write_lsn f_vlir_fd f_lsn_to_geos GEO_HDR_OFF rbf_mount rbf_read_lsn rbf_dir rbf_root_fd rs_fs ff_dir RBF_FD_SEG RBF_DIR_FD RBF_DIR_ENT \
 	f_cur_fd f_is_geos rbf_scratch RBF_FD_SIZ ov_on db_on gs_x gs_y \
 	RBF_DD_DSK RBF_FD_ATT RBF_FD_DAT RBF_FD_LNK cd_ent f_cur_dir_lsn f_cur_dir_off f_put_ent \
-	k_FindFile k_SetNextFree md_clr md_date md_fd md_l md_name mv_cd mv_from mv_off mv_org mv_sec \
-	mv_t mv_to rbf_write_lsn ff_in sp_tab f_vlir_open sw_tab f_cur_fd ft_busy bv_fs md_go md_free hw_desc
+	k_FindFile k_SetNextFree md_clr md_date md_fd md_name mv_from mv_off mv_org mv_sec \
+	mv_t mv_to rbf_write_lsn ff_in f_vlir_open sw_tab f_cur_fd ft_busy bv_fs md_go md_free hw_desc
 $(BUILD)/tksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(TKSYMS) > $@
 $(BUILD)/ksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
@@ -709,7 +709,7 @@ $(BUILD)/vtsyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
 $(BUILD)/vmsw.mod: $(BUILD)/ksyms.inc $(BUILD)/vtsyms.inc
 $(BUILD)/drivers.mod: $(BUILD)/ksyms.inc
 # (2026-12-27) pages lent to File Tools and HyFS Write (drivers/hyborrow.asm): in the Drivers module
-BWSYMS := rrl_1 rwl_1 mm_ent mm_pg_test mm_pg_use mm_pg_free md_free ft_desc hw_desc mdl_pg app_h sc_h ft_busy
+BWSYMS := bw_nxt sn_desc rrl_1 rwl_1 mm_ent mm_pg_test mm_pg_use mm_pg_free md_free ft_desc hw_desc mdl_pg app_h sc_h ft_busy
 $(BUILD)/bwsyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(BWSYMS) > $@
 $(BUILD)/hyborrow.bin: drivers/hyborrow.asm include/*.inc $(BUILD)/bwsyms.inc

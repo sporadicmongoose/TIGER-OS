@@ -386,7 +386,7 @@ check("bank 0 without virtual memory: an error, not a crash", bool(c.cc & 1), Tr
 print("Folders (sectors from the 720K disk image)")
 DISK = open(B + "/tiger.dsk", "rb").read()
 bus = Bus()
-bus.m[0x1C00], bus.m[0x1C01] = 0x1C, 0x1A          # the save-under stack empty
+bus.m[0x1C00], bus.m[0x1C01] = 0x1C, 0x9E          # the save-under stack empty
 bus.disk = bytearray(DISK)
 bus.dhdr = len(DISK) % 256
 bus.m[0x848E] = 0x0F                                # drive A: 80 tracks, double sided
