@@ -594,4 +594,31 @@ rbf_total       fdb     630
 rbf_map_sz      fdb     79
 rbf_root_fd     fdb     2
 rbf_tmp_ptr     fdb     0
-rbf_scratch     zmb     256
+
+; a sector's buffer. (2026-12-28) Until the first disk call it holds code run
+; once, first of all at a cold start (k_cold), never at a reset
+rbf_scratch     equ     *
+; th_get (2026-12-27; include/thistle.inc), at a cold start, before the tables
+; are cleared over it: the block of the boot manager Thistle, if it started
+; TIGER, kept in th_blk (its first byte 0: none)
+th_get          clr     th_blk
+                ldx     #THB_AT
+                ldd     ,x
+                cmpd    #$5448          ; "TH"
+                bne     thg_x
+                clra
+                ldb     #THB_SIZE
+thg_s           adda    ,x+             ; (all of it sums to 0)
+                decb
+                bne     thg_s
+                tsta
+                bne     thg_x
+                ldx     #THB_AT
+                ldy     #th_blk
+                ldb     #THB_KEEP
+thg_c           lda     ,x+
+                sta     ,y+
+                decb
+                bne     thg_c
+thg_x           rts
+                zmb     256-(*-rbf_scratch)

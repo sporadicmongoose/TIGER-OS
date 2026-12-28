@@ -25,36 +25,17 @@ adt_good        lbsr    dt_prep_throw_msg ; (before: the box is fitted to it)
                 lda     <r0L
                 cmpa    #YES
                 bne     adt_done
-                leax    dt_name_buf,pcr
+                lbsr    dt_nmu
                 stx     <r0
                 jsr     DeleteFile
                 bcc     adt_ok
-                lbsr    dt_rdonly       ; a read-only disk (RS-DOS): said
-                beq     adt_done
-                cmpx    #DIR_NOT_EMPTY  ; a folder with files: kept
-                bne     adt_ok
-                leax    dlg_notempty,pcr
-                stx     <r0
-                jmp     DoDlgBox
+                lbra    dt_ferr         ; (a folder with files, a protected disk)
 adt_ok          lda     #$FF
                 sta     dt_selected,pcr
                 lbsr    dt_load_files
                 lbsr    dt_draw_footer
                 lbsr    dt_redraw_canvas
 adt_done        rts
-
-; X = an error: WR_PR_ON (a disk TIGER can only read, as RS-DOS for now)
-; is said, Z set; anything else: Z clear, X kept
-dt_rdonly       cmpx    #WR_PR_ON
-                bne     drd_x
-                pshs    x
-                leax    dlg_rdonly,pcr
-                stx     <r0
-                jsr     DoDlgBox
-                puls    x
-                clra                    ; Z set
-drd_x           rts
-
 
 dt_no_sel       leax    dlg_nosel,pcr
                 stx     <r0

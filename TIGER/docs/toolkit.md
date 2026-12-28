@@ -67,7 +67,12 @@ The pointer is taken off first (TempHideMouse). Speed on a CoCo 2, 100 rows of t
 
 ## DupFile
 
-TIGER's own DupFile call moved from the Kernal into the Toolkit in 0.518 (as routine 18), to make room for the disk cache. Programs call it as before.
+TIGER's own call: r6 = a file, r7 = the copy's name, in the current folder. File Tools' since 2026-12-28 (the Toolkit's from 0.518). All
+the file's pieces are copied, into as few as the disk has room for. Refused: a name already there (NAME_EXISTS), a folder (IS_FOLDER), too
+little room (INSUFF_SPACE; nothing is taken then). It uses fileHeader, fileTrScTab and r10-r15. Until then only the first piece was
+copied, and the copy shared the others' sectors with the original.
+
+RenameFile refuses a name another file in the folder has; MoveFile refuses a folder into one inside it (IN_ITSELF).
 
 ## Tests
 

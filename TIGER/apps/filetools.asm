@@ -72,7 +72,8 @@ ft_tgt          fdb     0
 ; $20, r7 for r2 bytes $10 (drivers/hyborrow.asm leaves those pages alone)
 ftm_m           fcb     $80,$40,$C0,0   ; MakeDir, MoveFile, RenameFile, the path
                 fcb     $F0,$F0,$F0,$F0,$F0 ; the records
-                fcb     $80,$20,0,0,0   ; DeleteFile, FreeFile, FindFTypes
+                fcb     $80,$20,0,$50,$30 ; DeleteFile, FreeFile, FindFTypes, DupFile,
+                                        ;   SaveFile
                 fcb     $A0,0,0         ; BldGDirEntry, GetFreeDirBlk, SwapScan
                 fcb     0,0,0,0
 
@@ -163,8 +164,8 @@ ft_tab          lbra    tk_mkdir        ; 0: MakeDir
                 lbra    tk_delfile      ; 9: DeleteFile (0.598)
                 lbra    tk_freefile     ; 10: FreeFile (0.598)
                 lbra    tk_fftypes      ; 11: FindFTypes (0.600)
-                lbra    ft_none         ; 12, 13: (the Kernal's own)
-                lbra    ft_none
+                lbra    tk_dupfile      ; 12: DupFile (2026-12-28, out of the Toolkit)
+                lbra    tk_save         ; 13: SaveFile, SetGDirEntry (2026-12-28)
                 lbra    tk_bldgde       ; 14: BldGDirEntry (out of the Kernal in 0.600)
                 lbra    tk_getfdb       ; 15: GetFreeDirBlk
                 lbra    tk_swapscan     ; 16: SwapScan (0.743)
@@ -264,8 +265,7 @@ fsws_ok
                 leas    4,s
                 bcs     fsws_x           ; no swap file: fine
                 ldd     f_cur_fd        ; its descriptor: one segment?
-                ldx     #rbf_scratch
-                jsr     rbf_read_lsn
+                lbsr    r_s
                 bcs     fsws_x
                 ldd     rbf_scratch+RBF_FD_SEG+5+3 ; a second segment: not
                 bne     fsws_x                      ;   usable as swap
@@ -273,8 +273,7 @@ fsws_ok
                 pshs    d
                 ldd     rbf_scratch+RBF_FD_SEG+1   ; the header
                 pshs    d
-                ldx     #rbf_scratch
-                jsr     rbf_read_lsn
+                lbsr    r_s
                 puls    d,u             ; D header LSN, U length
                 bcs     fsws_x
                 ldx     #rbf_scratch    ; "TIGERSWP", version 1
@@ -356,22 +355,9 @@ tk_mkdir        pshs    u,y
                 ldx     #NAME_EXISTS
                 lbra    md_err
 md_new
-                clr     <r3L            ; its descriptor and 4 sectors
-                ldy     #md_l
-                ldb     #5
-md_al           pshs    b
-                jsr     k_SetNextFree
-                puls    b
+                lbsr    al_5            ; its descriptor and 4 sectors
                 lbcs    md_err
-                lda     <r3L
-                deca
-                sta     ,y+
-                lda     <r3H
-                sta     ,y+
-                decb
-                bne     md_al
-                ldx     #diskBlkBuf     ; the first sector: . and ..
-                jsr     md_clr
+                lbsr    c_d             ; the first sector: . and ..
                 lda     #$AE
                 sta     diskBlkBuf
                 ldd     md_l
@@ -381,15 +367,12 @@ md_al           pshs    b
                 ldd     rbf_dir
                 std     diskBlkBuf+RBF_DIR_ENT+RBF_DIR_FD+1
                 ldd     md_l+2
-                ldx     #diskBlkBuf
-                jsr     rbf_write_lsn
+                lbsr    w_d
                 lbcs    md_err
-                ldx     #diskBlkBuf     ; the other three: empty
-                jsr     md_clr
+                lbsr    c_d             ; the other three: empty
                 ldy     #md_l+4
 md_ws           ldd     ,y++
-                ldx     #diskBlkBuf
-                jsr     rbf_write_lsn
+                lbsr    w_d
                 lbcs    md_err
                 cmpy    #md_l+10
                 blo     md_ws
@@ -397,8 +380,7 @@ md_ws           ldd     ,y++
                 sta     nr_att,pcr      ;   bytes long
                 ldd     #64
                 std     nr_siz,pcr
-md_fdw          ldx     #diskBlkBuf
-                jsr     md_clr
+md_fdw          lbsr    c_d
                 lda     nr_att,pcr
                 sta     diskBlkBuf+RBF_FD_ATT
                 ldx     #diskBlkBuf+RBF_FD_DAT
@@ -434,14 +416,13 @@ md_sgj          ldd     3,x
                 leay    2,y
                 bra     md_sg
 md_sgx          ldd     md_l
-                ldx     #diskBlkBuf
-                jsr     rbf_write_lsn
+                lbsr    w_d
                 bcs     md_err
                 ldx     md_name         ; its entry here
                 ldd     md_l
                 jsr     f_put_ent
                 bcs     md_err
-                ldx     #0
+ft_ok           ldx     #0              ; (done: Y and U back, no error)
                 andcc   #~CC_C
                 puls    u,y,pc
 md_err          orcc    #CC_C
@@ -469,24 +450,10 @@ tk_newrec       pshs    u,y
                 jsr     k_FindFile      ; (mounts it, too)
                 bcs     nr_new
                 ldx     #NAME_EXISTS
-                bra     md_err
-nr_new
-                clr     <r3L
-                ldy     #md_l
-                ldb     #5
-nr_al           pshs    b
-                jsr     k_SetNextFree
-                puls    b
-                bcs     md_err
-                lda     <r3L
-                deca
-                sta     ,y+
-                lda     <r3H
-                sta     ,y+
-                decb
-                bne     nr_al
-                ldx     #diskBlkBuf     ; TIGER's block: "GEO", a record file,
-                jsr     md_clr          ;   its directory entry as GEOS's
+                lbra    md_err
+nr_new          lbsr    al_5
+                lbcs    md_err
+                lbsr    c_d             ; TIGER's block: "GEO", a record file,
                 ldd     #$4745
                 std     diskBlkBuf
                 lda     #$4F
@@ -499,15 +466,7 @@ nr_al           pshs    b
                 sta     diskBlkBuf+5
                 ldx     md_name
                 ldy     #diskBlkBuf+5+3
-                ldb     #16
-nr_n            lda     ,x
-                beq     nr_np
-                leax    1,x
-                bra     nr_ns
-nr_np           lda     #$A0
-nr_ns           sta     ,y+
-                decb
-                bne     nr_n
+                lbsr    gn_put
                 lda     nr_typ,pcr
                 sta     diskBlkBuf+5+22
                 ldx     #diskBlkBuf+5+23
@@ -515,11 +474,9 @@ nr_ns           sta     ,y+
                 ldd     #4              ; (its size: 4 blocks)
                 std     diskBlkBuf+5+28
                 ldd     md_l+2
-                ldx     #diskBlkBuf
-                jsr     rbf_write_lsn
+                lbsr    w_d
                 lbcs    md_err
-                ldx     #diskBlkBuf     ; the header block
-                jsr     md_clr
+                lbsr    c_d             ; the header block
                 lda     #$FF
                 sta     diskBlkBuf+1
                 ldu     nr_pl,pcr
@@ -534,18 +491,14 @@ nr_c            lda     ,u+
                 bne     nr_c
                 bra     nr_p
 nr_pe           ldd     md_l+4
-                ldx     #diskBlkBuf
-                jsr     rbf_write_lsn
+                lbsr    w_d
                 lbcs    md_err
-                ldx     #diskBlkBuf     ; the record table: two sectors
-                jsr     md_clr
+                lbsr    c_d             ; the record table: two sectors
                 ldd     md_l+6
-                ldx     #diskBlkBuf
-                jsr     rbf_write_lsn
+                lbsr    w_d
                 lbcs    md_err
                 ldd     md_l+8
-                ldx     #diskBlkBuf
-                jsr     rbf_write_lsn
+                lbsr    w_d
                 lbcs    md_err
                 lda     #$03            ; its descriptor: a file's, 1024 bytes
                 sta     nr_att,pcr
@@ -599,24 +552,23 @@ tk_movef        pshs    u,y
                 ldd     mv_from
                 std     rbf_dir
                 puls    cc
-                bcc     mv_ex
+                lbcc    mv_ex
+                bsr     mv_in           ; (2026-12-28) not into a folder that
+                lbcs    mv_x            ;   is inside it
                 ldd     md_fd           ; a folder: its .. is the new place
-                ldx     #rbf_scratch
-                jsr     rbf_read_lsn
-                bcs     mv_x
+                lbsr    r_s
+                lbcs    mv_x
                 tst     rbf_scratch+RBF_FD_ATT
                 bpl     mv_1
                 ldd     rbf_scratch+RBF_FD_SEG+1
                 std     mv_t
-                ldx     #rbf_scratch
-                jsr     rbf_read_lsn
-                bcs     mv_x
+                lbsr    r_s
+                lbcs    mv_x
                 ldd     mv_to
                 std     rbf_scratch+RBF_DIR_ENT+RBF_DIR_FD+1
                 ldd     mv_t
-                ldx     #rbf_scratch
-                jsr     rbf_write_lsn
-                bcs     mv_x
+                lbsr    w_s
+                lbcs    mv_x
 mv_1            ldd     mv_from         ; (where it came from: stamped)
                 std     mv_org
                 ldd     mv_to           ; the entry there
@@ -629,9 +581,12 @@ mv_1            ldd     mv_from         ; (where it came from: stamped)
                 std     rbf_dir
                 puls    cc
                 bcs     mv_x
-                ldd     mv_sec          ; and not here
-                ldx     #diskBlkBuf
-                jsr     rbf_read_lsn
+                ldd     mv_from         ; and not here. (2026-12-28) Its folder's
+                lbsr    r_s             ;   descriptor read first: HyFS then knows
+                ldd     mv_sec          ;   the block. It kept 16; forgotten, a
+                lbsr    r_d             ;   block is known by its first file, and
+                                        ;   if that is the one just moved, the
+                                        ;   folder was overwritten as data
                 bcs     mv_x
                 ldx     #diskBlkBuf
                 ldb     mv_off
@@ -641,15 +596,33 @@ mv_c            clr     ,x+
                 decb
                 bne     mv_c
                 ldd     mv_sec
-                ldx     #diskBlkBuf
-                jsr     rbf_write_lsn
+                lbsr    w_d
                 bcs     mv_x
-                ldx     #0
-                andcc   #~CC_C
-                puls    u,y,pc
+                lbra    ft_ok
+; the way up from mv_to: carry set, X = the error if md_fd is on it
+mv_in           ldd     mv_to
+mvi_l           cmpd    md_fd
+                beq     mvi_no
+                cmpd    rbf_root_fd
+                beq     mvi_ok
+                std     mv_t
+                lbsr    r_s
+                bcs     mvi_x
+                ldd     rbf_scratch+RBF_FD_SEG+1
+                lbsr    r_s
+                bcs     mvi_x
+                ldd     rbf_scratch+RBF_DIR_ENT+RBF_DIR_FD+1 ; its ".."
+                cmpd    mv_t            ; (the top's is itself)
+                bne     mvi_l
+mvi_ok          andcc   #~CC_C
+mvi_x           rts
+mvi_no          ldx     #IN_ITSELF
+                orcc    #CC_C
+                rts
+
 mv_ex           ldx     #NAME_EXISTS
                 bra     mv_e
-mv_bad          ldx     #STRUCT_MISMAT
+mv_bad          ldx     #IN_ITSELF
 mv_e            orcc    #CC_C
 mv_x            puls    u,y,pc
 
@@ -663,11 +636,23 @@ tk_rename       pshs    u
                 bcs     rn_err
                 lbsr    ft_wp           ; (0.705) not a protected file
                 bcs     rn_err
+                ldd     f_cur_fd        ; (2026-12-28) the name another file's:
+                pshs    d               ;   no
+                ldx     <r0
+                lbsr    nm_here
+                puls    d               ; (the carry kept)
+                bcs     rn_new
+                cmpd    f_cur_fd        ; (its own, in other letters: yes)
+                beq     rn_new
+                ldx     #NAME_EXISTS
+                orcc    #CC_C
+                bra     rn_err
+rn_new          jsr     k_FindFile
+                bcs     rn_err
 
                 ; Update name in directory sector
                 ldd     f_cur_dir_lsn
-                ldx     #diskBlkBuf
-                jsr     rbf_read_lsn
+                lbsr    r_d
                 bcs     rn_err
 
                 clra
@@ -686,33 +671,20 @@ rn_last         lda     -1,y
                 sta     -1,y
 
                 ldd     f_cur_dir_lsn
-                ldx     #diskBlkBuf
-                jsr     rbf_write_lsn
+                lbsr    w_d
                 bcs     rn_err
 
                 ; If GEOS file, also update name in Block 0 container
                 tst     f_is_geos
                 beq     rn_ok
                 ldd     rbf_scratch+RBF_FD_SEG+1 ; block 0 LSN
-                ldx     #diskBlkBuf
-                jsr     rbf_read_lsn
+                lbsr    r_d
                 bcs     rn_ok
                 ldx     <r0             ; new name
                 ldy     #diskBlkBuf+GEO_HDR_OFF+3
-                ldb     #16
-rn_gcp          lda     ,x+
-                beq     rn_gpad
-                sta     ,y+
-                decb
-                bne     rn_gcp
-                bra     rn_gwr
-rn_gpad         lda     #$A0
-                sta     ,y+
-                decb
-                bne     rn_gpad
+                lbsr    gn_put
 rn_gwr          ldd     rbf_scratch+RBF_FD_SEG+1
-                ldx     #diskBlkBuf
-                jsr     rbf_write_lsn
+                lbsr    w_d
 
 rn_ok           ldx     #0
                 andcc   #~CC_C
@@ -775,8 +747,7 @@ spb_p           lda     curDrive        ; the profile: the system drive's
                 tfr     y,d
                 jsr     ff_in
                 lbcs    spb_x
-                ldx     #rbf_scratch    ; its descriptor: the first data
-                jsr     rbf_read_lsn    ;   sector, the size (a page)
+                lbsr    r_s             ; its descriptor: the first data
                 lbcs    spb_x
                 ldd     rbf_scratch+RBF_FD_SIZ+2
                 tst     rbf_scratch+RBF_FD_SIZ+1
@@ -786,8 +757,7 @@ spb_p           lda     curDrive        ; the profile: the system drive's
 spb_256         ldd     #256
 spb_sz          std     sp_left,pcr
                 ldd     rbf_scratch+RBF_FD_SEG+1
-                ldx     #diskBlkBuf
-                jsr     rbf_read_lsn
+                lbsr    r_d
                 bcs     spb_x
                 ldy     #diskBlkBuf
                 ldu     #ffs_tab+14
@@ -972,8 +942,7 @@ wr_f            ldd     rbf_scratch+RBF_FD_SIZ+1 ; the file's size: more by
                 bcc     wr_g
                 inc     rbf_scratch+RBF_FD_SIZ
 wr_g            ldd     f_vlir_fd
-                ldx     #rbf_scratch
-                jsr     rbf_write_lsn
+                lbsr    w_s
                 lbcs    wrr_x
                 ldd     vr_lsn
                 bra     wr_w
@@ -1015,12 +984,10 @@ ww_z            cmpx    #diskBlkBuf+256
                 clr     ,x+
                 bra     ww_z
 ww_o            ldd     vr_lsn
-                ldx     #diskBlkBuf
-                jsr     rbf_write_lsn
+                lbsr    w_d
                 bcs     wrr_x
 wr_tab          ldd     vr_tl           ; the table's entry: the block and
-                ldx     #diskBlkBuf     ;   the length, low bytes first
-                jsr     rbf_read_lsn
+                lbsr    r_d             ;   the length, low bytes first
                 bcs     wrr_x
                 jsr     vr_ep
                 ldd     vr_rel
@@ -1030,8 +997,7 @@ wr_tab          ldd     vr_tl           ; the table's entry: the block and
                 stb     2,x
                 sta     3,x
                 ldd     vr_tl
-                ldx     #diskBlkBuf
-                jsr     rbf_write_lsn
+                lbsr    w_d
                 bcs     wrr_x
                 ldb     curRecord       ; GEOS's index: its first sector
                 lslb
@@ -1044,9 +1010,7 @@ wr_tab          ldd     vr_tl           ; the table's entry: the block and
 wr_i            std     ,x
                 lda     #$FF
                 sta     fileWritten
-                ldx     #0
-                andcc   #~CC_C
-                puls    y,u,pc
+                lbra    ft_ok
 
 ; B = sectors (1 up): a run of that many free ones, marked in use ->
 ; D = the first; carry set: none (X = INSUFF_SPACE) or a disk error
@@ -1054,47 +1018,355 @@ wrr_no          ldx     #UNOPENED_VLIR
                 ldb     #UNOPENED_VLIR
                 orcc    #CC_C
 wrr_x           puls    y,u,pc
-vr_run          stb     vr_rn
+ru_n            fdb     0
+ru_k            fdb     0
+mp_dty          fcb     0
+fr_n            fcb     0
+vr_run          clra
+; ru_16: D = sectors (1 up), the same, any number (2026-12-28: DupFile)
+ru_16           std     ru_n,pcr
                 lda     #$FF
                 sta     rbf_msec
+                clr     mp_dty,pcr
                 ldy     #4
-vrr_s           sty     vr_rs
-                clr     vr_rk
-vrr_l           cmpy    rbf_total
-                bhs     vrr_full
+ru_s            sty     vr_rs
+                ldd     ru_n,pcr
+                std     ru_k,pcr
+ru_l            cmpy    rbf_total
+                bhs     ru_full
                 tfr     y,d
                 jsr     rbf_mapb
-                bcs     vrr_x
+                bcs     ru_x
                 leay    1,y
                 bita    ,u
-                bne     vrr_s           ; in use: from the next one
-                inc     vr_rk
-                lda     vr_rk
-                cmpa    vr_rn
-                blo     vrr_l
-                ldy     vr_rs           ; found: marked, the map written
-vrr_m           tfr     y,d             ;   as each of its sectors is done
-                jsr     rbf_mapb
-                bcs     vrr_x
+                beq     ru_f
+                ldb     ,u              ; in use: from the next one, eight on
+                cmpb    #$FF            ;   where the whole byte is
+                bne     ru_s
+                tfr     y,d
+                addd    #7
+                andb    #$F8
+                tfr     d,y
+                cmpy    #8              ; (past 65535)
+                blo     ru_full
+                bra     ru_s
+ru_f            ldd     ru_k,pcr
+                subd    #1
+                std     ru_k,pcr
+                bne     ru_l
+                ldy     vr_rs           ; found: marked, each sector of the
+                ldd     ru_n,pcr        ;   map written once
+                std     ru_k,pcr
+ru_m            tfr     y,d
+                bsr     mp_at
+                bcs     ru_x
                 ora     ,u
                 sta     ,u
                 leay    1,y
-                dec     vr_rk
-                beq     vrr_w
-                tfr     y,d
-                anda    #7
-                cmpd    #0
-                bne     vrr_m
-                jsr     rbf_mapw
-                bcs     vrr_x
-                bra     vrr_m
-vrr_w           jsr     rbf_mapw
-                bcs     vrr_x
+                ldd     ru_k,pcr
+                subd    #1
+                std     ru_k,pcr
+                bne     ru_m
+                bsr     mp_fl
+                bcs     ru_x
                 ldd     vr_rs
-                andcc   #~CC_C
-vrr_x           rts
-vrr_full        ldx     #INSUFF_SPACE
+ru_x            rts
+ru_full         ldx     #INSUFF_SPACE
                 orcc    #CC_C
+                rts
+
+; (2026-12-28) the map changed in MAPBUF, written when another of its sectors
+; is wanted and at the end (mp_fl), not once a bit: on a HyFS drive each
+; write took a second. mp_at: D = an LSN -> U, A as rbf_mapb, to be changed;
+; rbf_msec $FF and mp_dty 0 to begin
+mp_at           pshs    d
+                lsra
+                lsra
+                lsra
+                cmpa    rbf_msec
+                beq     mp_a1
+                bsr     mp_fl
+                bcs     mp_ax
+mp_a1           ldd     ,s
+                jsr     rbf_mapb
+                bcs     mp_ax
+                inc     mp_dty,pcr
+                bne     mp_ax
+                inc     mp_dty,pcr      ; (256 changes)
+mp_ax           leas    2,s             ; (the carry and A kept)
+                rts
+mp_fl           tst     mp_dty,pcr
+                beq     mp_fx           ; (tst: the carry as it was)
+                clr     mp_dty,pcr
+                jsr     rbf_mapw
+                rts
+mp_fx           andcc   #~CC_C
+                rts
+
+; fr_list: Y = a descriptor's list of segments (5 bytes each, a count of 0
+; or 48 of them the end): all given back
+fr_list         lda     #48
+                sta     fr_n,pcr
+                lda     #$FF
+                sta     rbf_msec
+                clr     mp_dty,pcr
+fr_s            ldd     3,y
+                beq     mp_fl
+                std     ff_del_cnt,pcr
+                ldd     1,y
+                std     ff_del_lsn,pcr
+fr_b            ldd     ff_del_lsn,pcr
+                cmpd    rbf_total
+                bhs     fr_n1
+                bsr     mp_at
+                bcs     ru_x
+                coma
+                anda    ,u
+                sta     ,u
+fr_n1           lbsr    ff_next
+                bne     fr_b
+                leay    5,y
+                dec     fr_n,pcr
+                bne     fr_s
+                bra     mp_fl
+
+;----------------------------------------------------------------------
+; 12: DupFile (TIGER's own; from the Toolkit, 2026-12-28): r6 = a file, r7 =
+; the copy's name, in the current folder. All its segments are copied, into
+; as few as the disk has room for; the space is taken first and the folder's
+; entry made last, and given back if anything fails. (The one before copied
+; the first segment and kept the list of all: the two files then shared the
+; others' sectors.) Carry set, X = NAME_EXISTS, INSUFF_SPACE, IS_FOLDER,
+; a disk error), a disk error. Uses fileHeader, fileTrScTab
+; and r10-r15.
+;----------------------------------------------------------------------
+dp_s            equ     fileHeader      ; the file's descriptor
+dp_n            equ     fileTrScTab     ; the copy's segments (240 bytes); then
+dp_cs           equ     dp_n+240        ;   the places in the two lists
+dp_cd           equ     dp_n+246
+dp_dst          equ     r10             ; (r10-r15: no disk call uses them)
+dp_fd           equ     r11
+dp_cnt          equ     r12
+dp_left         equ     r13
+dp_max          equ     r14
+dp_geo          equ     r15
+tk_dupfile      pshs    u,y
+                ldx     <r7             ; (FindFile may use r7)
+                stx     <dp_dst
+                jsr     k_FindFile
+                lbcs    dp_x
+                lda     f_is_geos
+                sta     <dp_geo
+                ldd     f_cur_fd
+                std     <dp_fd
+                ldx     <dp_dst         ; the name taken here?
+                lbsr    nm_here
+                ldx     #NAME_EXISTS
+                lbcc    dp_e
+                ldd     <dp_fd
+                ldx     #dp_s
+                jsr     rbf_read_lsn
+                lbcs    dp_x
+                ldx     #IS_FOLDER      ; a folder: its files would be in two
+                tst     dp_s+RBF_FD_ATT
+                lbmi    dp_e
+                ldy     #dp_s+RBF_FD_SEG ; its sectors
+                ldd     #0
+dp_c            ldx     3,y
+                beq     dp_c1
+                addd    3,y
+                leay    5,y
+                cmpy    #dp_s+RBF_FD_SEG+48*5
+                blo     dp_c
+dp_c1           std     <dp_cnt
+                addd    #1              ; and the descriptor's, taken with them
+                lbsr    al_list
+                lbcs    dp_e
+                ldd     -4,y            ; the last one: the descriptor's
+                addd    -2,y
+                subd    #1
+                std     <dp_fd
+                ldx     #dp_s+RBF_FD_SEG-5 ; the sectors across
+                ldu     #dp_cs
+                lbsr    cu_x
+                ldu     #dp_cd
+                lbsr    cu_n
+                ldd     <dp_cnt
+                std     <dp_left
+                beq     dp_d
+dp_l            ldu     #dp_cs
+                lbsr    dp_nx
+                lbsr    r_d
+                bcs     dp_un
+                tst     <dp_geo         ; the first of a TIGER file: the
+                beq     dp_w            ;   name in it
+                clr     <dp_geo
+                ldx     <dp_dst
+                ldy     #diskBlkBuf+GEO_HDR_OFF+3
+                lbsr    gn_put
+dp_w            ldu     #dp_cd
+                lbsr    dp_nx
+                lbsr    w_d
+                bcs     dp_un
+                ldd     <dp_left
+                subd    #1
+                std     <dp_left
+                bne     dp_l
+dp_d            ldx     #dp_s           ; its descriptor: the file's, with
+                ldy     #diskBlkBuf     ;   the segments of its own
+                ldb     #RBF_FD_SEG
+                lbsr    dp_cp
+                lda     #1
+                sta     diskBlkBuf+RBF_FD_LNK
+                ldx     #dp_n
+                ldb     #48*5
+                lbsr    dp_cp
+                ldy     #diskBlkBuf+RBF_FD_SEG-5 ; (less the descriptor's)
+dp_d3           leay    5,y
+                ldd     3,y
+                addd    1,y
+                subd    #1
+                cmpd    <dp_fd
+                bne     dp_d3
+                ldd     3,y
+                subd    #1
+                std     3,y
+                bne     dp_d4
+                std     1,y
+dp_d4           ldd     <dp_fd
+                lbsr    w_d
+                bcs     dp_un
+                ldx     <dp_dst         ; its entry
+                ldd     <dp_fd
+                jsr     f_put_ent
+                bcs     dp_un
+                lbra    ft_ok
+dp_un           bsr     al_un
+dp_e            orcc    #CC_C
+dp_x            puls    y,u,pc
+
+; al_list: D = sectors: taken, their segments into dp_n (Y past the last), in
+; as few as can be. Carry set, X = the error: nothing taken
+al_list         std     <dp_left
+                std     <dp_max         ; the longest run asked for: all of
+                ldx     #dp_n           ;   it, then half, a quarter ...
+                jsr     md_clr
+                ldy     #dp_n
+al_l            ldd     <dp_max
+                cmpd    <dp_left
+                bls     al_1
+                ldd     <dp_left
+                std     <dp_max
+al_1            pshs    y
+                lbsr    ru_16
+                puls    y
+                bcc     al_2
+                cmpx    #INSUFF_SPACE
+                bne     al_un
+                lsr     <dp_max
+                ror     <dp_max+1
+                ldd     <dp_max
+                bne     al_1
+                bra     al_un           ; (the disk is full)
+al_2            std     1,y
+                ldd     <dp_max
+                std     3,y
+                leay    5,y
+                ldd     <dp_left
+                subd    <dp_max
+                std     <dp_left
+                beq     al_ok
+                cmpy    #dp_n+48*5
+                blo     al_l
+                ldx     #INSUFF_SPACE   ; (in too many pieces)
+al_un           pshs    x               ; what was taken given back
+                ldy     #dp_n
+                lbsr    fr_list
+                puls    x
+                orcc    #CC_C
+al_ok           rts                     ; (subd to 0: the carry clear)
+
+; al_5: a folder's or a record file's descriptor and 4 sectors, into md_l
+al_5            ldd     #5
+                bsr     al_list
+                bcs     al_ok
+                ldu     #dp_cd
+                bsr     cu_n
+                ldy     #md_l
+a5_l            bsr     dp_nx
+                std     ,y++
+                cmpy    #md_l+10
+                blo     a5_l
+                andcc   #~CC_C
+                rts
+
+dp_cp           lda     ,x+
+                sta     ,y+
+                decb
+                bne     dp_cp
+                rts
+
+; U = a place in a list, before its first sector: dp_n's (cu_n), or X's
+cu_n            ldx     #dp_n-5
+cu_x            stx     ,u
+                clr     4,u
+                clr     5,u
+                rts
+
+; U = a place in a list (the segment, its next sector, those left) -> D = the
+; next sector
+dp_nx           ldd     4,u
+                bne     dpn_1
+                ldx     ,u
+                leax    5,x
+                stx     ,u
+                ldd     1,x
+                std     2,u
+                ldd     3,x
+dpn_1           subd    #1
+                std     4,u
+                ldd     2,u
+                addd    #1
+                std     2,u
+                subd    #1
+                rts
+
+; (2026-12-28) D = an LSN: read into diskBlkBuf (r_d), rbf_scratch (r_s);
+; written from them (w_d, w_s)
+r_d             ldx     #diskBlkBuf
+                jmp     rbf_read_lsn
+r_s             ldx     #rbf_scratch
+                jmp     rbf_read_lsn
+w_d             ldx     #diskBlkBuf
+                jmp     rbf_write_lsn
+c_d             ldx     #diskBlkBuf     ; (cleared)
+                jmp     md_clr
+w_s             ldx     #rbf_scratch
+                jmp     rbf_write_lsn
+
+; X = a name: carry clear if the current folder itself has it (not FindFile's
+; path), f_cur_fd its descriptor. r6 kept
+nm_here         ldd     <r6
+                pshs    d
+                stx     <r6
+                ldd     rbf_dir
+                jsr     ff_dir
+                puls    d
+                std     <r6             ; (the carry kept)
+                rts
+
+; X = a name, Y = where: 16 characters, padded with $A0
+gn_put          ldb     #16
+gn_l            lda     ,x+
+                beq     gn_p
+                sta     ,y+
+                decb
+                bne     gn_l
+                rts
+gn_p            lda     #$A0
+gn_p1           sta     ,y+
+                decb
+                bne     gn_p1
                 rts
 
 ;----------------------------------------------------------------------
@@ -1133,8 +1405,7 @@ tk_insrec       pshs    y,u
                 tst     f_vlir_open
                 lbeq    ir_notopen
                 ldd     f_vlir_fd       ; (the file's descriptor: vr_map)
-                ldx     #rbf_scratch
-                jsr     rbf_read_lsn
+                bsr     r_s
                 lbcs    ir_x
                 ldd     #2              ; the table's two sectors
                 jsr     vr_map
@@ -1142,16 +1413,15 @@ tk_insrec       pshs    y,u
                 std     ir_l0
                 ldd     #3
                 jsr     vr_map
-                lbcs    ir_x
+                bcs     ir_x
                 std     ir_l1
                 ldd     ir_l0           ; (the first into rbf_scratch: the
                 ldx     #ir_b0          ;   descriptor is not needed again)
                 jsr     rbf_read_lsn
-                lbcs    ir_x
+                bcs     ir_x
                 ldd     ir_l1
-                ldx     #diskBlkBuf
-                jsr     rbf_read_lsn
-                lbcs    ir_x
+                lbsr    r_d
+                bcs     ir_x
                 lda     #125            ; from the top down: i+1 = i
 ir_l            cmpa    curRecord
                 blo     ir_c
@@ -1189,8 +1459,7 @@ ir_c            lda     curRecord       ; the record itself: empty
                 clr     ,x
                 clr     1,x
                 ldd     ir_l1           ; the table written back (the second
-                ldx     #diskBlkBuf     ;   first: writing the first goes
-                jsr     rbf_write_lsn   ;   through diskBlkBuf)
+                lbsr    w_d             ;   first: writing the first goes
                 bcs     ir_x
                 ldd     ir_l0
                 ldx     #ir_b0
@@ -1263,8 +1532,7 @@ ar_notopen      ldx     #UNOPENED_VLIR
 ; protected (its descriptor's owner-write bit off, as the registry's);
 ; its descriptor read into diskBlkBuf
 ft_wp           ldd     f_cur_fd
-                ldx     #diskBlkBuf
-                jsr     rbf_read_lsn
+                lbsr    r_d
                 bcs     fwp_x
                 lda     diskBlkBuf+RBF_FD_ATT
                 bita    #$02
@@ -1284,8 +1552,7 @@ tk_delfile      pshs    u
                 jsr     k_FindFile
                 bcs     df_err
                 ldd     f_cur_fd        ; its descriptor (FreeFile's segments;
-                ldx     #rbf_scratch    ;   FindFile leaves a directory
-                jsr     rbf_read_lsn    ;   sector there for a plain file)
+                lbsr    r_s             ;   FindFile leaves a directory
                 bcs     df_err
                 lda     rbf_scratch+RBF_FD_ATT ; (0.705) protected (the owner
                 bita    #$02            ;   may not write: the registry)
@@ -1296,13 +1563,12 @@ tk_delfile      pshs    u
 df_nwp
                 tst     rbf_scratch+RBF_FD_ATT ; a folder: only when empty
                 bpl     df_go
-                lbsr    f_dir_empty
+                bsr     f_dir_empty
                 bcs     df_err
 df_go
                 ; Re-read directory sector to mark entry empty
                 ldd     f_cur_dir_lsn
-                ldx     #diskBlkBuf
-                jsr     rbf_read_lsn
+                lbsr    r_d
                 bcs     df_err
 
                 clra
@@ -1311,8 +1577,7 @@ df_go
                 leax    d,x
                 clr     ,x              ; set first byte to 0 = empty
                 ldd     f_cur_dir_lsn
-                ldx     #diskBlkBuf
-                jsr     rbf_write_lsn
+                lbsr    w_d
                 bcs     df_err
 
                 ; Free blocks if GEOS file
@@ -1330,22 +1595,8 @@ tk_freefile     pshs    u,y
                 ldu     <r9
                 ; Free the data sectors: every segment (rbf_scratch: the FD)
                 ldy     #rbf_scratch+RBF_FD_SEG
-ff_seg          ldd     3,y
-                beq     ff_no_seg
-                std     ff_del_cnt,pcr
-                ldd     1,y
-                std     ff_del_lsn,pcr
-ff_del_lp       ldd     ff_del_lsn,pcr
-                jsr     f_lsn_to_geos
-                sta     <r6L
-                stb     <r6H
-                jsr     FreeBlock
-                bsr     ff_next
-                bne     ff_del_lp
-                leay    5,y
-                cmpy    #rbf_scratch+256
-                blo     ff_seg
-
+                lbsr    fr_list         ; (2026-12-28: the map once, not a sector)
+                ldu     <r9
 ; (2026-12-27: the header is block 1, one of the segments' sectors: not
 ; freed again by OFF_GHDR_PTR, which could be another file's)
 ff_no_seg       ; Free FD block
@@ -1356,9 +1607,7 @@ ff_no_seg       ; Free FD block
                 stb     <r6H
                 jsr     FreeBlock
 
-ff_done_free    ldx     #0
-                andcc   #~CC_C
-                puls    u,y,pc
+ff_done_free    lbra    ft_ok
 
 ; f_dir_empty: rbf_scratch = a directory's FD: carry set (X = DIR_NOT_EMPTY)
 ; when it holds anything but . and .. (rbf_scratch kept; diskBlkBuf used)
@@ -1370,8 +1619,7 @@ fde_seg         ldd     3,y
                 ldd     1,y
                 std     ff_del_lsn,pcr
 fde_sec         ldd     ff_del_lsn,pcr
-                ldx     #diskBlkBuf
-                jsr     rbf_read_lsn
+                lbsr    r_d
                 bcs     fde_x
                 ldx     #diskBlkBuf
 fde_ent         lda     ,x
@@ -1442,8 +1690,7 @@ fts_x           rts
 ; fft_dir: D = a folder's FD LSN: its matches onto r6
 fft_dir         tst     <r7H
                 lbeq    fftd_x
-                ldx     #rbf_scratch
-                jsr     rbf_read_lsn
+                lbsr    r_s
                 lbcs    fftd_x
 
                 ldd     rbf_scratch+RBF_FD_SEG+1
@@ -1453,19 +1700,17 @@ fft_dir         tst     <r7H
                 std     ff_del_cnt,pcr
 
 fft_sec_lp      ldd     ff_del_lsn,pcr
-                ldx     #diskBlkBuf
-                jsr     rbf_read_lsn
+                lbsr    r_d
                 lbcs    fftd_x
 
                 ldy     #0
 fft_ent_lp      lda     diskBlkBuf,y
-                lbeq    fft_nxt_ent
+                beq     fft_nxt_ent
 
                 ; Fetch FD LSN
                 ldd     diskBlkBuf+RBF_DIR_FD+1,y
                 pshs    y
-                ldx     #rbf_scratch
-                jsr     rbf_read_lsn
+                lbsr    r_s
                 puls    y
                 bcs     fft_nxt_ent
 
@@ -1473,8 +1718,7 @@ fft_ent_lp      lda     diskBlkBuf,y
                 ldd     rbf_scratch+RBF_FD_SEG+1
                 std     fft_b0_lsn,pcr
                 pshs    y
-                ldx     #rbf_scratch
-                jsr     rbf_read_lsn
+                lbsr    r_s
                 puls    y
                 bcs     fft_nxt_ent
 
@@ -1584,8 +1828,7 @@ bgde_cp_nm      lda     ,x+
 ;----------------------------------------------------------------------
 tk_getfdb       pshs    u,y
                 ldd     rbf_dir
-                ldx     #rbf_scratch
-                jsr     rbf_read_lsn
+                lbsr    r_s
                 lbcs    gfdb_err
                 ldd     #0
                 std     gfd_off,pcr         ; the slot's offset in the directory
@@ -1596,8 +1839,7 @@ gfd_seg         ldd     3,y             ; a segment: its sectors
                 ldd     1,y
                 std     gfd_lsn,pcr
 gfd_sec         ldd     gfd_lsn,pcr
-                ldx     #diskBlkBuf
-                jsr     rbf_read_lsn
+                lbsr    r_d
                 lbcs    gfdb_err
                 ldx     #diskBlkBuf
 gfd_ent         tst     ,x
@@ -1633,8 +1875,7 @@ gfd_full        cmpy    #rbf_scratch+256-5
                 ldb     <r3H
                 std     gfd_lsn,pcr
                 ldd     rbf_dir         ; (the map's search used the buffer)
-                ldx     #rbf_scratch
-                jsr     rbf_read_lsn
+                lbsr    r_s
                 bcs     gfd_ne
                 puls    d,y
                 std     <r3
@@ -1652,11 +1893,9 @@ gfd_new         clr     ,y
 gfd_add         ldd     3,y
                 addd    #1
                 std     3,y
-                ldx     #diskBlkBuf     ; empty
-                jsr     md_clr
+                lbsr    c_d             ; empty
                 ldd     gfd_lsn,pcr
-                ldx     #diskBlkBuf
-                jsr     rbf_write_lsn
+                lbsr    w_d
                 bcs     gfdb_er2
                 ldx     #diskBlkBuf
                 bra     gfd_found
@@ -1675,27 +1914,98 @@ gfd_found       stx     <r5
                 std     rbf_scratch+RBF_FD_SIZ+2
                 pshs    x
                 ldd     rbf_dir
-                ldx     #rbf_scratch
-                jsr     rbf_write_lsn   ; (its verify reads into diskBlkBuf:
+                lbsr    w_s             ; (its verify reads into diskBlkBuf:
                 bcc     gfd_w           ;   the directory sector again)
                 leas    2,s             ; (a failed write: its error kept, a
                 bra     gfdb_err        ;   protected disk said so; 0.6)
 gfd_w           puls    x
                 ldd     gfd_lsn,pcr
-                ldx     #diskBlkBuf
-                jsr     rbf_read_lsn
+                lbsr    r_d
                 bcs     gfdb_err
 gfd_ok          ldd     gfd_lsn,pcr
                 jsr     f_lsn_to_geos
                 sta     <r1L
                 stb     <r1H
-                ldx     #0
-                andcc   #~CC_C
-                puls    u,y,pc
+                lbra    ft_ok
 gfdb_err        puls    u,y,pc
 gfd_off         fdb     0
 gfd_cnt         fdb     0
 gfd_lsn         fdb     0
+
+
+;----------------------------------------------------------------------
+; 13: SaveFile (1-330; A = 1), r9 = the file's header, its data from
+; O_GHST_ADDR to O_GHEND_ADDR; and SetGDirEntry (1-331; A = 0), dirEntryBuf
+; into the current folder. Out of the Kernal, 2026-12-28: on a HyFS drive
+; they can write only as calls of this module.
+;----------------------------------------------------------------------
+tk_save         pshs    u
+                tsta
+                beq     sgde_go
+                ldd     #0              ; (no old file's date to touch)
+                std     f_cur_fd
+                ; Copy fileHeader from r9 to fileHeader buffer
+                ldx     <r9
+                ldy     #fileHeader
+                ldb     #0
+sf_cp_hdr       lda     ,x+
+                sta     ,y+
+                decb
+                bne     sf_cp_hdr
+
+                ; Calculate file size in bytes
+                ldd     fileHeader+O_GHEND_ADDR
+                subd    fileHeader+O_GHST_ADDR
+                addd    #$FE
+                std     <r2
+
+                ldx     #fileTrScTab
+                stx     <r6
+                lda     #1
+                sta     <r3L            ; track 1
+                clr     <r3H            ; sector 0
+                jsr     BlkAlloc
+                bcs     sf_err
+
+                ; Write Block 1 (file header)
+                ldd     fileTrScTab+2   ; block 1 (track, sector)
+                std     <r1
+                ldx     #fileHeader
+                stx     <r4
+                jsr     PutBlock
+                bcs     sf_err
+
+                ; Write file data
+                ldx     #fileTrScTab+4
+                stx     <r6
+                ldx     fileHeader+O_GHST_ADDR
+                stx     <r7
+                jsr     WriteFile
+                bcs     sf_err
+
+                ; Create directory entry (sgde_go, on)
+sgde_go         lbsr    tk_getfdb
+                bcs     sf_err
+                ; r5 points to directory entry slot in diskBlkBuf
+                ldx     <r5
+                ldy     #dirEntryBuf
+                ldb     #30
+sgde_cp         lda     ,y+
+                sta     ,x+
+                decb
+                bne     sgde_cp
+
+                ; Write directory sector back to disk
+                ldx     #diskBlkBuf
+                stx     <r4
+                jsr     PutBlock
+                bcs     sf_err
+
+                ldx     #0
+                andcc   #~CC_C
+                puls    u,pc
+
+sf_err          puls    u,pc
 
 
 ft_none         orcc    #1

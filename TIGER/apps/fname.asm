@@ -53,19 +53,22 @@ da_start        lda     utilDrive       ; the deskTop's drive and folder
                 beq     fn_copy
                 leay    s_nf,pcr
                 bra     fn_ask
-fn_copy         leau    s_copyof,pcr    ; "Copy <name>" (8 of the name)
+fn_copy         leau    s_copyof,pcr    ; "Copy <name>" (11 of the name)
 fn_c0           lda     ,u+
                 beq     fn_c1
                 sta     ,x+
                 bra     fn_c0
 fn_c1           ldu     #utilName
-                ldb     #8
+                ldb     #11
 fn_c2           lda     ,u+
                 beq     fn_c4
                 sta     ,x+
                 decb
                 bne     fn_c2
-fn_c4           clr     ,x
+fn_c4           clr     ,x              ; (cut at a space: without it)
+                lda     ,-x
+                cmpa    #$20
+                beq     fn_c4
                 bra     fn_ask
 fn_cp           ldu     #utilName       ; rename: the name as it is
                 ldb     #16
@@ -103,23 +106,16 @@ fn_d1           cmpa    #FN_DUP
                 stx     <r6
                 leax    buf,pcr
                 stx     <r7
+                ldd     #17             ; (its length, for the pages lent to
+                std     <r2             ;   File Tools: drivers/hyborrow.asm)
                 jsr     DupFile
                 bra     fn_end
 fn_d2           leax    buf,pcr         ; MakeDir: r0 the name
                 stx     <r0
                 jsr     MakeDir
 fn_end          bcc     fn_x
-fn_err          leay    s_e_ro1,pcr     ; a disk TIGER only reads, or
-                leau    s_e_ro2,pcr     ;   write-protected
-                cmpx    #WR_PR_ON
-                beq     fn_say
-                leay    s_e1,pcr
-                leau    s_e2,pcr
-fn_say          sty     <a2
-                stu     <a3
-                leax    dlg_err,pcr
-                stx     <r0
-                jsr     DoDlgBox
+fn_err          leay    buf,pcr         ; (2026-12-28: said as it is)
+                jsr     ErrorBox
 fn_x            jmp     RstrAppl
 
 dlg_name        fcb     DEF_DB_POS|1
@@ -131,23 +127,11 @@ dlg_name        fcb     DEF_DB_POS|1
                 fcb     OK,2,72
                 fcb     CANCEL,16,72
                 fcb     0
-dlg_err         fcb     DEF_DB_POS|1
-                fcb     DBVARSTR,16,24
-                fcb     a2
-                fcb     DBVARSTR,16,38
-                fcb     a3
-                fcb     OK,16,70
-                fcb     0
-
 s_rn            fcn     "Rename file to:"
 s_dup           fcn     "Duplicate as:"
 s_nf            fcn     "The new folder's name:"
 s_la            fcn     "(left arrow erases)"
 s_copyof        fcn     "Copy "
-s_e1            fcn     "That could not be done: the name"
-s_e2            fcn     "is in use, or there is no room."
-s_e_ro1         fcn     "This disk cannot be written: it is"
-s_e_ro2         fcn     "write-protected, or an RS-DOS disk."
 buf             zmb     18
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py

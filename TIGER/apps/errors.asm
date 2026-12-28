@@ -245,6 +245,14 @@ er_tab          fcb     NO_BLOCKS
                 fcn     "INV_PARAM"
                 fcn     "A value given was not valid."
                 fcn     "(The program's mistake.)"
+                fcb     IN_ITSELF
+                fcn     "IN_ITSELF"
+                fcn     "A folder cannot be moved into"
+                fcn     "itself or a folder inside it."
+                fcb     IS_FOLDER
+                fcn     "IS_FOLDER"
+                fcn     "A folder cannot be duplicated."
+                fcn     "Its files can, one by one."
                 fcb     HDR_NOT_THERE
                 fcn     "HDR_NOT_THERE"
                 fcn     "A sector was not found."

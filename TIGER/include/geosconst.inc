@@ -154,6 +154,8 @@ INCOMPATIBLE    equ     14
 NAME_EXISTS     equ     15              ; TIGER: MakeDir / MoveFile, the name is there
 DIR_NOT_EMPTY   equ     16              ; TIGER: DeleteFile on a folder with files in it
 INV_PARAM       equ     17              ; TIGER: a call given a value it cannot take
+IN_ITSELF       equ     18              ; TIGER: MoveFile, a folder into itself or one in it
+IS_FOLDER       equ     19              ; TIGER: DupFile on a folder
 HDR_NOT_THERE   equ     $20
 NO_SYNC         equ     $21
 DBLK_NOT_THERE  equ     $22

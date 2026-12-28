@@ -344,6 +344,8 @@ DSK156 := $(subst --util "GIME Sound=$(BUILD)/sound3.mod",,$(DSK156))
 # (2026-12-20) TigerDraw out of the Kernal into its own module: Notepad off
 # the 156K test disk to make room
 DSK156 := $(subst --da Notepad=$(BUILD)/notepad.mod,,$(DSK156))
+# (2026-12-28) no Display Calls: no program on it makes one
+DSK156 := $(subst --util "Display Calls=$(BUILD)/dispcalls.mod",,$(DSK156))
 # (2026-12-20) TigerDraw's vector commands: the Sound panel off again
 DSK156 := $(subst --panel "Sound=$(BUILD)/sndset.mod",,$(DSK156))
 # (2026-12-22) the Print Library: its panels are off it already
@@ -674,7 +676,7 @@ $(BUILD)/desktop.mod: apps/desktop.asm apps/desktop/desktop.prof apps/desktop/*.
 KSYMS := g_dirty td_desc da_h da_evdt f_cur_fd xc_wdk dk_live dv_part dv_alsn dk_wr bv_rd bv_dci mm_dispose mm_newtop mm_start xc_start sp_drv dv_tab md_load md_free vm_desc vx_desc md_go rbf_dir mdl_d cf_load k_InpApply mm_alloc mm_rel mm_free_pages dt_evict td_evict ft_desc ft_busy dt_h app_h k_VMInfo k_SetDevice rbf_mount rbf_read_lsn rbf_write_lsn mooh_xfer vr_ent ftg_ix bv_fs vr_map vr_rel vr_len f_vlir_open svp_1 svp_2 sv_pool sv_nbk \
 	sw_tab curDrive ld_res ld_h mdl_base hw_desc rb_desc RBF_DD_DSK SW_ENT SW_DRV SW_DSK SW_LSN SW_SLOTS SW_FD RBF_FD_SEG
 # and the Toolkit's (it has the GEOS variables too, so not curDrive)
-TKSYMS := bw_put t_fblk g_dirty db_fi db_cmds t_rel mn_kbd mk_type mc_hit mn_invert mn_i menuOptionTab menuOptNumber rbf_mount sp_get GEO_MAGIC_0 GEO_MAGIC_1 GEO_MAGIC_2 vr_ent vr_map vr_ep vr_tl vr_rel vr_len vr_lsn vr_l0 vr_n vr_ob vr_nb vr_rn vr_rk vr_rs rbf_scratch rbf_mapb rbf_mapw rbf_msec rbf_total rbf_write_lsn f_vlir_fd f_lsn_to_geos GEO_HDR_OFF rbf_mount rbf_read_lsn rbf_dir rbf_root_fd rs_fs ff_dir RBF_FD_SEG RBF_DIR_FD RBF_DIR_ENT \
+TKSYMS := bw_put t_fblk g_dirty db_fi db_cmds t_rel mn_kbd mk_type mc_hit mn_invert mn_i menuOptionTab menuOptNumber rbf_mount sp_get GEO_MAGIC_0 GEO_MAGIC_1 GEO_MAGIC_2 vr_ent vr_map vr_ep vr_tl vr_rel vr_len vr_lsn vr_l0 vr_n vr_ob vr_nb vr_rs rbf_scratch rbf_mapb rbf_mapw rbf_msec rbf_total rbf_write_lsn f_vlir_fd f_lsn_to_geos GEO_HDR_OFF rbf_mount rbf_read_lsn rbf_dir rbf_root_fd rs_fs ff_dir RBF_FD_SEG RBF_DIR_FD RBF_DIR_ENT \
 	f_cur_fd f_is_geos rbf_scratch RBF_FD_SIZ ov_on db_on gs_x gs_y \
 	RBF_DD_DSK RBF_FD_ATT RBF_FD_DAT RBF_FD_LNK cd_ent f_cur_dir_lsn f_cur_dir_off f_put_ent \
 	k_FindFile k_SetNextFree md_clr md_date md_fd md_name mv_from mv_off mv_org mv_sec \

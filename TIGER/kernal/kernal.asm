@@ -72,13 +72,14 @@ k_cold          orcc    #CC_I|CC_F
                 lds     #STACK_TOP
                 clra
                 tfr     a,dp
-                ldx     #0              ; clear the direct page
+                lbsr    th_get          ; (2026-12-27) started by Thistle? Once
+                                        ;   only: its code is in a buffer (rbf.asm)
+k_lost          ldx     #0              ; clear the direct page
 kc_clr          clr     ,x+
                 cmpx    #$0100
                 blo     kc_clr
                 lda     #$A5
                 sta     <k_coldflag
-                lbsr    th_get          ; (2026-12-27) started by Thistle?
                 bra     k_start
 
 k_land          orcc    #CC_I|CC_F      ; from the $A027 landing pad
@@ -95,7 +96,7 @@ k_warm          orcc    #CC_I|CC_F      ; from the reset stub
                 lda     #1
 k_warm2         ldb     <k_coldflag
                 cmpb    #$A5
-                bne     k_cold          ; memory lost: start from scratch
+                bne     k_lost          ; memory lost: start from scratch
                 sta     <k_howstart
                 ldd     <k_resets
                 addd    #1
@@ -630,35 +631,8 @@ dbf_no          lda     #CANCEL         ; refused
                 leas    2,s
                 lbra    k_RstrFrmDialogue
 
-; th_get (2026-12-27; include/thistle.inc), at a cold start, before the tables
-; are cleared over it: the block of the boot manager Thistle, if it started
-; TIGER, kept in th_blk (its first byte 0: none)
-th_get          clr     th_blk
-                ldx     #THB_AT
-                ldd     ,x
-                cmpd    #$5448          ; "TH"
-                bne     thg_x
-                clra
-                ldb     #THB_SIZE
-thg_s           adda    ,x+             ; (all of it sums to 0)
-                decb
-                bne     thg_s
-                tsta
-                bne     thg_x
-                ldx     #THB_AT
-                ldy     #th_blk
-                ldb     #THB_KEEP
-thg_c           lda     ,x+
-                sta     ,y+
-                decb
-                bne     thg_c
-thg_x           rts
+; what Thistle handed over (th_get, rbf.asm; its first byte 0: not started by it)
 th_blk          zmb     THB_KEEP
-; (2026-12-28: here again, the 360K driver's room in the high part)
-s_vmmod         fcn     "VM Manager"
-s_vcmod         fcn     "VM Core"
-s_vxmod         fcn     "VM Streams"
-s_fcmod         fcn     "Far Calls"
 kernal_lo_end   equ     *               ; must stay below BUS_HOLE (kcheck.py)
 
 ;----------------------------------------------------------------------
@@ -685,6 +659,10 @@ s_vtmod         fcn     "VM Text"    ; (0.704, from modstub.asm: room in
 s_vidmod        fcn     "Video"         ;   the high part for UpperMap)
 s_fsmod         fcn     "File Selector"
 s_mpmod         fcn     "Maps"          ; (0.706)
+s_vmmod         fcn     "VM Manager"
+s_vcmod         fcn     "VM Core"
+s_vxmod         fcn     "VM Streams"
+s_fcmod         fcn     "Far Calls"
 ; (0.745) ErrorBox's and ErrorText's (modstub.asm) here: room
 k_ErrorText     stx     er_code
                 pshs    u

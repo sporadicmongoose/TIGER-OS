@@ -37,7 +37,7 @@ it cannot; the number can then be looked up here.
 | Codes | Whose |
 |---|---|
 | 1-14, $20-$2E, $73 | GEOS's, unchanged |
-| 15-17 | TIGER's, in GEOS's first range (since 0.5) |
+| 15-19 | TIGER's, in GEOS's first range (since 0.5) |
 | $40-$7F | TIGER's own (0.745 on) |
 | $80-$FE | a program's own: ErrorBox says "The program reported an error." |
 | $FF | not available in this TIGER (a call not there yet) |
@@ -66,6 +66,8 @@ modules, $50 users, $60 tasks, $6C maths). A code is never renumbered or reused.
 | 15 | $0F | NAME_EXISTS | That name is already in use. Choose another name. |
 | 16 | $10 | DIR_NOT_EMPTY | The folder is not empty. Delete what is in it first. |
 | 17 | $11 | INV_PARAM | A value given was not valid. (The program's mistake.) |
+| 18 | $12 | IN_ITSELF | A folder cannot be moved into itself or a folder inside it. |
+| 19 | $13 | IS_FOLDER | A folder cannot be duplicated. Its files can, one by one. |
 | 32 | $20 | HDR_NOT_THERE | A sector was not found. Is the disk formatted? |
 | 33 | $21 | NO_SYNC | The disk could not be read. Is it formatted for this drive? |
 | 34 | $22 | DBLK_NOT_THERE | A part of the file is missing. The disk may be damaged. |

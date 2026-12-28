@@ -481,7 +481,7 @@ check("FdFTypesInDir finds System's desk accessories", n >= 3, True)
 c = call(bus, "GetCurDir")
 check("and the current folder is still the top", path(), "/")
 
-print("DupFile (now in the Toolkit)")
+print("DupFile (File Tools since 2026-12-28)")
 bus.m[0x6300:0x630E] = b"Notepad Notes\0"
 bus.m[0x6320:0x632B] = b"Notes Copy\0"
 bus.m[0x6100:0x6105] = b"USER\0"
@@ -505,6 +505,84 @@ a = d.read(d.lookup("USER/Notepad Notes"))
 b2 = d.read(d.lookup("USER/Notes Copy"))
 check("same length", len(a), len(b2))
 check("same data after the GEOS block (block 0 has the new name)", a[256:] == b2[256:], True)
+
+print("DupFile on a disk in pieces, and what must be refused (2026-12-28)")
+dup_f, H = dup, bus.dhdr
+
+def rbf_map():
+    n = (bus.disk[H + 4] << 8) | bus.disk[H + 5]
+    return bytes(bus.disk[H + 256:H + 256 + n])
+def fname(at, t):
+    bus.m[at:at + len(t) + 1] = t.encode() + b"\0"
+    return at
+def copy(a, b):
+    bus.w(r[6], fname(0x6300, a)); bus.w(r[7], fname(0x6320, b))
+    return err(call(bus, "DupFile", limit=60000000))
+def move(a, to):
+    bus.w(r[6], fname(0x6300, a)); c = call(bus, "MoveFile", a=to >> 8, b=to & 255)
+    return err(c)
+def rename(a, b):
+    bus.w(r[6], fname(0x6300, a)); bus.w(r[0], fname(0x6320, b))
+    return err(call(bus, "RenameFile"))
+def fd_of(path):
+    open(dup_f, "wb").write(bus.disk)
+    return Disk(dup_f).lookup(path)
+def segs(fd):
+    f, o = bus.disk[H + fd * 256:H + fd * 256 + 256], []
+    for i in range(16, 256, 5):
+        n = f[i + 3] * 256 + f[i + 4]
+        if not n:
+            break
+        o.append((f[i] * 65536 + f[i + 1] * 256 + f[i + 2], n))
+    return o
+def data(path):
+    open(dup_f, "wb").write(bus.disk)
+    d = Disk(dup_f)
+    return d.read(d.lookup(path))
+whole, tot = bytes(rbf_map()), (bus.disk[H + 1] << 8) | bus.disk[H + 2]
+def set_map(free):
+    """only the sectors free() likes stay free"""
+    for q in range(4, tot):
+        if not bus.disk[H + 256 + q // 8] & (0x80 >> (q % 8)) and not free(q):
+            bus.disk[H + 256 + q // 8] |= 0x80 >> (q % 8)
+set_map(lambda q: q % 4)                # runs of three at most
+before = rbf_map()
+check("a copy of Notepad Notes, its pieces three sectors long", copy("Notepad Notes", "Pieces 1"), 0)
+one = segs(fd_of("USER/Pieces 1"))
+check("in more than one piece (%d)" % len(one), len(one) > 1, True)
+check("a copy of that copy", copy("Pieces 1", "Pieces 2"), 0)
+two = segs(fd_of("USER/Pieces 2"))
+flat = lambda l: {q + i for q, n in l for i in range(n)}
+check("the two share no sector", flat(one) & flat(two), set())
+check("each has all its sectors", (len(flat(one)), len(flat(two))), (sum(n for _, n in one),) * 2)
+check("the same data", data("USER/Pieces 1")[256:] == a[256:] == data("USER/Pieces 2")[256:], True)
+check("the name taken: NAME_EXISTS", copy("Pieces 1", "Pieces 2"), 15)
+check("RenameFile to a name taken: NAME_EXISTS", rename("Pieces 1", "Pieces 2"), 15)
+check("RenameFile to its own name in capitals", rename("Pieces 1", "PIECES 1"), 0)
+for n in ("PIECES 1", "Pieces 2"):
+    bus.w(r[0], fname(0x6300, n))
+    check("DeleteFile " + n, err(call(bus, "DeleteFile")), 0)
+check("and the map is as it was", rbf_map() == before, True)
+set_map(lambda q: q < 0)                # two sectors less than needed
+need = len(flat(one)) + 1
+hole = [q for q in range(4, tot) if not before[q // 8] & (0x80 >> (q % 8))][:need - 2]
+for q in hole:
+    bus.disk[H + 256 + q // 8] &= ~(0x80 >> (q % 8)) & 255
+short = rbf_map()
+check("too little room: INSUFF_SPACE", copy("Notepad Notes", "No Room"), 3)
+check("and nothing is taken", rbf_map() == short, True)
+bus.disk[H + 256:H + 256 + len(whole)] = whole
+bus.w(r[0], fname(0x6300, "Outer"))
+check("MakeDir Outer", err(call(bus, "MakeDir")), 0)
+outer = fd_of("USER/Outer")
+check("DupFile on a folder: IS_FOLDER", copy("Outer", "Outer 2"), 19)
+bus.w(r[6], fname(0x6300, "Outer")); call(bus, "FindFile"); bus.w(r[9], 0x8400); call(bus, "DownDirectory")
+bus.w(r[0], fname(0x6300, "Inner")); check("MakeDir Inner in it", err(call(bus, "MakeDir")), 0)
+inner = fd_of("USER/Outer/Inner")
+call(bus, "UpDirectory")
+check("MoveFile Outer into Inner: IN_ITSELF", move("Outer", inner), 18)
+check("MoveFile Notes Copy into Inner", move("Notes Copy", inner), 0)
+check("there with its data", data("USER/Outer/Inner/Notes Copy")[256:] == a[256:], True)
 
 print()
 if FAIL:

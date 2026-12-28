@@ -38,7 +38,8 @@ dt_open_trash   lbsr    dt_trash_need
                 lda     dt_cur_drive,pcr
                 sta     DT_PATHD
                 lbra    ado_go
-dot_e           lbsr    dt_rdonly      
+dot_e           leay    s_dt_trash,pcr
+                jsr     ErrorBox
                 orcc    #CC_C
                 rts
 
@@ -49,13 +50,13 @@ dt_to_trash     lbsr    dt_trash_need
                 lbcs    dtt_e
                 std     dt_mv_to,pcr
                 leax    dt_name_buf,pcr ; (the name as it is now)
-                leay    dt_name_buf2,pcr
+                ldy     #dt_name_buf2
 dtt_cp          lda     ,x+
                 sta     ,y+
                 bne     dtt_cp
                 lda     #'2
                 sta     dt_tr_n,pcr
-dtt_mv          leax    dt_name_buf2,pcr
+dtt_mv          ldx     #dt_name_buf2
                 stx     <r6
                 ldd     dt_mv_to,pcr
                 jsr     MoveFile
@@ -79,14 +80,14 @@ dtt_c3          lda     #$20
                 sta     ,y+
                 clr     ,y
                 inc     dt_tr_n,pcr
-                leax    dt_name_buf2,pcr ; renamed (from what it is now)
+                ldx     #dt_name_buf2 ; renamed (from what it is now)
                 stx     <r6
                 leax    nm_buf,pcr
                 stx     <r0
                 jsr     RenameFile
                 bcs     dtt_mv0         ; (that name here too: the next)
                 leax    nm_buf,pcr
-                leay    dt_name_buf2,pcr
+                ldy     #dt_name_buf2
 dtt_c4          lda     ,x+
                 sta     ,y+
                 bne     dtt_c4
@@ -95,16 +96,14 @@ dtt_mv0         lda     dt_tr_n,pcr
                 cmpa    #'9
                 bls     dtt_mv
 dtt_back        pshs    x               ; could not: its own name back
-                leax    dt_name_buf2,pcr
+                ldx     #dt_name_buf2
                 stx     <r6
-                leax    dt_name_buf,pcr
+                ldy     #nm_buf
+                lbsr    dt_nmy
                 stx     <r0
                 jsr     RenameFile
                 puls    x
-dtt_e           lbsr    dt_rdonly      
-                beq     dtt_x
-                leax    dt_name_buf,pcr
-                lbra    dt_fold_err    
+dtt_e           lbra    dt_ferr
 dtt_ok          lda     dt_trfull,pcr     ; the waste basket full
                 bne     dtt_x
                 inc     dt_trfull,pcr

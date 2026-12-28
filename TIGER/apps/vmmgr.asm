@@ -46,6 +46,7 @@
 ; streams; and nothing for blocks. The Kernal picks it (modstub.asm k_VMLdV).
 
 TD_PGS          equ     9               ; the Display Manager's pages (8), one more
+UI_PGS          equ     15              ; the UI Library's
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -630,21 +631,26 @@ vfw_z           leax    FR_ENT,x
                 lda     vm_best
                 beq     vf_got
                 deca                    ; (2026-12-28) the deskTop has a second:
-                bne     vfw_d           ;   the UI Library just fits beside two,
+                bne     vfw_3           ;   the UI Library just fits beside two,
                 lda     app_h           ;   and it does without the other
                 cmpa    dt_h
                 bne     vfw_d
                 lda     da_h
                 inca
                 beq     vf_got
-vfw_d           lda     td_desc
+vfw_d           ldb     #TD_PGS
+                lda     td_desc
                 inca
                 bne     vf_got
-                pshs    x
-                ldb     #TD_PGS
+                bra     vfw_e
+vfw_3           ldb     #TD_PGS+UI_PGS  ; (2026-12-28) a third or fourth: only
+                                        ;   with room for the UI Library too, or
+                                        ;   it never came back after a file was
+                                        ;   moved on a stock 64K
+vfw_e           pshs    b,x
                 jsr     mm_alloc
+                puls    b
                 bcs     vfw_r
-                ldb     #TD_PGS
                 jsr     mm_rel
                 puls    x
                 bra     vf_got

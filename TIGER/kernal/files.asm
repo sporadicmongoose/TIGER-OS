@@ -740,95 +740,23 @@ fst_e           puls    d
 fst_x           rts
 
 ;----------------------------------------------------------------------
-; k_SaveFile (1-330): Saves file to disk.
-; Inputs: r9 = pointer to fileHeader (or r0 parameter block).
+; k_SaveFile (1-330), k_SetGDirEntry (1-331): File Tools' routine 13 since
+; 2026-12-28 (A = 1, 0), which HyFS's writer is loaded for. r7, r2 = the
+; data, for the pages lent (drivers/hyborrow.asm).
 ;----------------------------------------------------------------------
-k_SaveFile      pshs    u
-                ldd     #0              ; (no old file's date to touch)
-                std     f_cur_fd
-                ; Copy fileHeader from r9 to fileHeader buffer
-                ldx     <r9
-                ldy     #fileHeader
-                ldb     #0
-sf_cp_hdr       lda     ,x+
-                sta     ,y+
-                decb
-                bne     sf_cp_hdr
-
-                ; Calculate file size in bytes
-                ldd     fileHeader+O_GHEND_ADDR
-                subd    fileHeader+O_GHST_ADDR
-                addd    #$FE
+k_SaveFile      ldx     <r9
+                ldd     O_GHST_ADDR,x
+                std     <r7
+                ldd     O_GHEND_ADDR,x
+                subd    <r7
                 std     <r2
-
-                ; Allocate blocks for file: 2 header sectors + data sectors
-                addd    #512+255
-                tfr     a,b
-                clra                    ; D = total 256-byte blocks needed
-                std     sf_total_blks
-
-                ldx     #fileTrScTab
-                stx     <r6
                 lda     #1
-                sta     <r3L            ; track 1
-                clr     <r3H            ; sector 0
-                lbsr    k_BlkAlloc
-                bcs     sf_err
-
-                ; Write Block 1 (file header)
-                ldd     fileTrScTab+2   ; block 1 (track, sector)
-                std     <r1
-                ldx     #fileHeader
-                stx     <r4
-                lbsr    k_PutBlock
-                bcs     sf_err
-
-                ; Write file data
-                ldx     #fileTrScTab+4
-                stx     <r6
-                ldx     fileHeader+O_GHST_ADDR
-                stx     <r7
-                lbsr    k_WriteFile
-                bcs     sf_err
-
-                ; Create directory entry
-                bsr     k_SetGDirEntry
-                bcs     sf_err
-
-                ldx     #0
-                andcc   #~CC_C
-                puls    u,pc
-
-sf_err          puls    u,pc
-
-sf_total_blks   fdb     0
-
-;----------------------------------------------------------------------
-; k_SetGDirEntry (1-331): Writes dirEntryBuf to disk.
-;----------------------------------------------------------------------
-k_SetGDirEntry  pshs    u
-                bsr     k_GetFreeDirBlk
-                bcs     sgde_err
-                ; r5 points to directory entry slot in diskBlkBuf
-                ldx     <r5
-                ldy     #dirEntryBuf
-                ldb     #30
-sgde_cp         lda     ,y+
-                sta     ,x+
-                decb
-                bne     sgde_cp
-
-                ; Write directory sector back to disk
-                ldx     #diskBlkBuf
-                stx     <r4
-                lbsr    k_PutBlock
-                bcs     sgde_err
-
-                ldx     #0
-                andcc   #~CC_C
-                puls    u,pc
-
-sgde_err        puls    u,pc
+                fcb     $21             ; (brn: over the clra)
+k_SetGDirEntry  clra
+                leas    -2,s
+                pshs    d,x,y,u
+                ldb     #13*3
+                lbra    ftg_ix
 
 ;----------------------------------------------------------------------
 ; k_BldGDirEntry (1-332), k_GetFreeDirBlk (1-333): File Tools' routines 14
@@ -1171,8 +1099,6 @@ vr_l0           fdb     0
 vr_n            fdb     0
 vr_ob           fcb     0
 vr_nb           fcb     0
-vr_rn           fcb     0
-vr_rk           fcb     0
 vr_rs           fdb     0
 
 ; DeleteRecord, InsertRecord, AppendRecord (1-346..348): File Tools'

@@ -830,6 +830,19 @@ dt_name_sel     pshs    a               ; (these two need a file)
                 lbeq    dt_no_sel
                 pshs    a
                 lbsr    dt_get_selected_name
+                lda     ,s              ; (2026-12-28) a folder: not duplicated
+                cmpa    #FN_DUP
+                bne     dna_n
+                lda     dt_selected,pcr
+                lbsr    dt_slot_fidx
+                leax    dt_ftype,pcr
+                lda     a,x
+                cmpa    #FOLDER
+                bne     dna_n
+                puls    a
+                ldx     #IS_FOLDER
+                lbra    dt_ferr
+dna_n
                 leax    dt_name_buf,pcr
                 ldy     #utilName
 dna_c           lda     ,x+
@@ -848,21 +861,12 @@ dt_name_acc     sta     utilCmd
 s_dt_fnacc      fcn     "File Name"
 
                 include "../fm/move.asm"
-dlg_ferr        fcb     DEF_DB_POS|1
-                fcb     DBVARSTR,8,24
-                fcb     a2
-                fcb     DBTXTSTR,8,38
-                fdb     s_fe1
-                fcb     DBTXTSTR,8,50
-                fdb     s_fe2
-                fcb     OK,16,70
-                fcb     0
-s_fe1           fcn     "could not be moved: the name"
-s_fe2           fcn     "is in use, or the disk is full."
-s_fe_full       fcn     ""
 dt_mv_to        fdb     0
 dt_mv_here      fdb     0
-dt_name_buf2    zmb     17
+; the names a File Tools call reads are outside the program (2026-12-28): on
+; a stock 64K nearly all its pages can be lent for the call then
+; (drivers/hyborrow.asm), where one name in their middle left too few in a row
+dt_name_buf2    equ     utilName
 
 ; dt_slot_at: the slot under the pointer, in A; carry set: none (no file)
 dt_slot_at      lbsr    dt_mx
@@ -2265,13 +2269,12 @@ ddr_dsk         lbsr    dt_inw2         ; the window behind: into its folder
                 cmpb    dt_cur_drive,pcr
                 bne     ddr_cpy         ;   (another drive: copied)
                 lbsr    dt_get_selected_name
-                leax    dt_name_buf,pcr
+                lbsr    dt_nmu
                 stx     <r6
                 ldd     w2_dir,pcr
                 jsr     MoveFile
                 lbcc    dt_w2front
-                leax    dt_name_buf,pcr
-                lbra    dt_fold_err
+                lbra    dt_ferr
 ddr_dk2         lbsr    dt_ohit         ; on the desk: which icon
                 bcs     ddr_none
                 cmpb    #DO_TRASH       ; the wastebasket
@@ -3403,24 +3406,6 @@ dlg_noopen      fcb     DEF_DB_POS|1
                 fcb     0
 s_noopen        fcn     "is not a program or document."
                 include "../fm/delete.asm"
-dlg_rdonly      fcb     DEF_DB_POS|1
-                fcb     DBTXTSTR,8,24
-                fdb     s_ro1
-                fcb     DBTXTSTR,8,38
-                fdb     s_ro2
-                fcb     OK,16,70
-                fcb     0
-s_ro1           fcn     "This disk cannot be written:"
-s_ro2           fcn     "it is write-protected or RS-DOS."
-dlg_notempty    fcb     DEF_DB_POS|1
-                fcb     DBTXTSTR,8,24
-                fdb     s_ne1
-                fcb     DBTXTSTR,8,38
-                fdb     s_ne2
-                fcb     OK,16,70
-                fcb     0
-s_ne1           fcn     "The folder is not empty:"
-s_ne2           fcn     "move or delete what is in it first."
 dlg_file_picker fcb     DEF_DB_POS|1
                 fcb     DBGETFILES,4,4
                 fcb     OPEN,17,8

@@ -43,7 +43,7 @@
 ; 15 DeleteDir         r0 -> the name of an empty folder in this one: gone
 ; 16 FdFTypesInDir     FindFTypes in the folder r1 (FD LSN; 0 the top)
 ; 17 FndFilinDir       FindFile in the folder r1 alone (no search path)
-; 18 DupFile           TIGER's own (from the Kernal: kernal/toolstub.asm)
+; 18                   (DupFile, until 2026-12-28: File Tools)
 ; 19 GetString         GEOS's (from the Kernal in 0.522, to make room)
 ; 20 SetMsePic         r0 = 0 or 1: the arrow; else r0 -> a picture: 10
 ;                      rows, each a halo word then a picture word (GEOS
@@ -106,7 +106,7 @@ tk_tab          lbra    tk_savef        ; 0
                 lbra    tk_deldir       ; 15
                 lbra    tk_ftindir
                 lbra    tk_ffindir
-                lbra    tk_dupfile      ; 18: DupFile (out of the Kernal, 0.518)
+                lbra    tk_none         ; 18: (DupFile: File Tools', 2026-12-28)
                 lbra    tk_err          ; 19: (GetString 0.522-0.655: now the Text
                                         ;   Box module, apps/textin.asm)
                 lbra    tk_msepic       ; 20: SetMsePic (0.522)
@@ -772,179 +772,8 @@ tkpp_f          leau    1,u
                 orcc    #CC_C
                 rts
 
-;----------------------------------------------------------------------
-; DupFile (TIGER call, moved here from the Kernal in 0.518 to make room):
-; r6 = the name of the file to copy, r7 = the copy's name (zero-
-; terminated). Its first segment's sectors are copied; the copy is put in
-; the current folder.
-;----------------------------------------------------------------------
-tk_dupfile      pshs    u,y
-                ldx     <r7             ; FindFile may use r7
-                stx     ddf_dst,pcr
-                jsr     FindFile
-                lbcs    ddf_err
-
-                ; Read source FD into rbf_scratch
-                ldd     f_cur_fd
-                ldx     #rbf_scratch
-                jsr     ReadLSN
-                lbcs    ddf_err
-
-                ; Cache file attributes and segment info
-                ldd     rbf_scratch+RBF_FD_SIZ+2
-                std     ddf_sz,pcr
-                ldd     rbf_scratch+RBF_FD_SEG+1
-                std     ddf_src_lsn,pcr
-                ldd     rbf_scratch+RBF_FD_SEG+3
-                std     ddf_cnt,pcr
-                lda     f_is_geos
-                sta     ddf_is_geos,pcr
-
-                ; Allocate 1 sector for new FD
-                clr     <r3L
-                jsr     SetNextFree
-                lbcs    ddf_err
-                lda     <r3L
-                deca
-                ldb     <r3H
-                std     ddf_new_fd,pcr
-
-                ; Allocate sectors for file data and copy them
-                clr     ddf_idx,pcr
-                clr     ddf_idx+1,pcr
-ddf_lp          ldd     ddf_idx,pcr
-                cmpd    ddf_cnt,pcr
-                bhs     ddf_data_done
-
-                ; Allocate next sector
-                jsr     SetNextFree
-                lbcs    ddf_err
-                lda     <r3L
-                deca
-                ldb     <r3H
-                std     ddf_cur_lsn,pcr
-
-                ; If first sector, save start LSN
-                ldd     ddf_idx,pcr
-                bne     ddf_rd
-                ldd     ddf_cur_lsn,pcr
-                std     ddf_new_start,pcr
-
-ddf_rd          ; Read source sector: ddf_src_lsn + ddf_idx
-                ldd     ddf_src_lsn,pcr
-                addd    ddf_idx,pcr
-                ldx     #diskBlkBuf
-                jsr     ReadLSN
-                lbcs    ddf_err
-
-                ; If sector 0 of GEOS file, update name in Block 0
-                ldd     ddf_idx,pcr
-                bne     ddf_wr
-                tst     ddf_is_geos,pcr
-                beq     ddf_wr
-
-                ; Update GEOS directory entry name in diskBlkBuf+GEO_HDR_OFF+3
-                ldx     ddf_dst,pcr
-                ldy     #diskBlkBuf+GEO_HDR_OFF+3
-                ldb     #16
-ddf_gn_lp       lda     ,x+
-                beq     ddf_gn_pad
-                sta     ,y+
-                decb
-                bne     ddf_gn_lp
-                bra     ddf_wr
-ddf_gn_pad      lda     #$A0
-                sta     ,y+
-                decb
-                bne     ddf_gn_pad
-
-ddf_wr          ; Write to new sector: ddf_cur_lsn
-                ldd     ddf_cur_lsn,pcr
-                ldx     #diskBlkBuf
-                jsr     WriteLSN
-                lbcs    ddf_err
-
-                ldd     ddf_idx,pcr
-                addd    #1
-                std     ddf_idx,pcr
-                bra     ddf_lp
-
-ddf_data_done   ; Read source FD into diskBlkBuf to preserve permissions, dates, etc.
-                ldd     f_cur_fd
-                ldx     #diskBlkBuf
-                jsr     ReadLSN
-                lbcs    ddf_err
-
-                ; Update segment start and count
-                ldd     ddf_new_start,pcr
-                std     diskBlkBuf+RBF_FD_SEG+1
-                ldd     ddf_cnt,pcr
-                std     diskBlkBuf+RBF_FD_SEG+3
-
-                ; Write new FD sector to ddf_new_fd
-                ldd     ddf_new_fd,pcr
-                ldx     #diskBlkBuf
-                jsr     WriteLSN
-                lbcs    ddf_err
-
-                ; Create entry in root directory
-                jsr     GetFreeDirBlk
-                lbcs    ddf_err
-
-                ; r5 points to free 32-byte slot in diskBlkBuf
-                ldx     <r5
-                ldb     #32
-ddf_clr_de      clr     ,x+
-                decb
-                bne     ddf_clr_de
-
-                ; Copy name from nm_buf (up to 28 chars) into slot
-                ldx     ddf_dst,pcr
-                ldy     <r5
-                ldb     #28
-ddf_cp_nm       lda     ,x+
-                beq     ddf_nm_end
-                sta     ,y+
-                decb
-                bne     ddf_cp_nm
-ddf_nm_end      lda     -1,y
-                ora     #$80            ; bit 7 on last char
-                sta     -1,y
-
-                ; Store FD LSN at byte 29..31 (3 bytes BE)
-                ldy     <r5
-                clr     29,y
-                lda     ddf_new_fd,pcr
-                sta     30,y
-                lda     ddf_new_fd+1,pcr
-                sta     31,y
-
-                ; Write directory sector back to disk
-                lda     <r1L            ; (GEOS track and sector: the LSN)
-                deca
-                ldb     <r1H
-                ldx     #diskBlkBuf
-                jsr     WriteLSN
-                lbcs    ddf_err
-
-                ldx     #0
-                andcc   #~CC_C
-                puls    y,u,pc
-
-ddf_err         orcc    #CC_C
-                puls    y,u,pc
-
-ddf_sz          fdb     0
-ddf_src_lsn     fdb     0
-ddf_cnt         fdb     0
-ddf_is_geos     fcb     0
-ddf_new_fd      fdb     0
-ddf_cur_lsn     fdb     0
-ddf_new_start   fdb     0
-ddf_idx         fdb     0
-ddf_dst         fdb     0               ; the copy's name
-
-;----------------------------------------------------------------------
+tk_none         orcc    #CC_C
+                rts
 
 ;----------------------------------------------------------------------
 ; SetMsePic: the 8 shifts of the picture made into the Kernal's m_image

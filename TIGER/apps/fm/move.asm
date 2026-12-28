@@ -1,14 +1,9 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
-dt_fold_err     pshs    x
-                leax    s_fe_full,pcr
-                cmpx    #0
-                ldd     ,s
-                std     <a2
-                puls    x
-                leax    dlg_ferr,pcr
-                stx     <r0
-                jmp     DoDlgBox
+; X = why dt_name_buf's file could not be moved, deleted ...: ErrorBox says it
+; (2026-12-28; it was "the name is in use, or the disk is full" for all)
+dt_ferr         leay    dt_name_buf,pcr
+                jmp     ErrorBox
 
 ; a file dropped on a folder in the window (or on the up-arrow box): moved
 ; into it (MoveFile). Z clear: it was not one
@@ -46,7 +41,7 @@ ddf_g           lbsr    dt_slot_at           ; a slot with a folder, not itself
                 leax    dt_names,pcr
                 leax    d,x
                 lbsr    dt_nm_buf2
-                leax    dt_name_buf2,pcr
+                ldx     #dt_name_buf2
                 stx     <r6
                 jsr     FindFile
                 bcs     ddf_no
@@ -55,7 +50,7 @@ ddf_g           lbsr    dt_slot_at           ; a slot with a folder, not itself
                 ldb     dirEntryBuf+OFF_DE_TR_SC+1
                 std     dt_mv_to,pcr
 ddf_mv          lbsr    dt_get_selected_name ; the dragged one
-                leax    dt_name_buf,pcr
+                bsr     dt_nmu
                 stx     <r6
                 ldd     dt_mv_to,pcr
                 jsr     MoveFile
@@ -63,15 +58,23 @@ ddf_mv          lbsr    dt_get_selected_name ; the dragged one
                 lbsr    ado_go
                 clra                    ; Z set: done
                 rts
-ddf_err         leax    dt_name_buf,pcr
-                lbsr    dt_fold_err
+ddf_err         lbsr    dt_ferr
                 clra
                 rts
 ddf_no          lda     #1              ; Z clear
                 rts
 
+; dt_name_buf's name into utilName (dt_nmu), or Y -> X (Y used)
+dt_nmu          ldy     #utilName
+dt_nmy          leax    dt_name_buf,pcr
+                pshs    y
+dnu_l           lda     ,x+
+                sta     ,y+
+                bne     dnu_l
+                puls    x,pc
+
 ; X = a dt_names entry: into dt_name_buf2, zero-terminated
-dt_nm_buf2      leay    dt_name_buf2,pcr
+dt_nm_buf2      ldy     #dt_name_buf2
                 ldb     #16
 dnb_l           lda     ,x+             ; (0.677: the loop, left behind in the
                 beq     dnb_e           ;   deskTop when this moved in 0.650:
