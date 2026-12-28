@@ -1389,6 +1389,8 @@ td_evict        tst     vidFull         ; (2026-12-22: not while a full-screen
                 bhs     dte_n2          ;   kept there until room is wanted;
                 ldx     #td_desc        ;   loaded again at the next box)
                 lbsr    md_free
+                ldx     #dc_desc        ; (2026-12-28: "Display Calls", its other
+                lbsr    md_free         ;   half, with it)
                 andcc   #~CC_C
                 rts
 dte_n2          orcc    #CC_C

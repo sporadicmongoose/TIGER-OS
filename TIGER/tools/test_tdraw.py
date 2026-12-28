@@ -30,6 +30,16 @@ for line in open(lst, errors="replace"):
     m = re.match(r"^([0-9A-F]{4}) [0-9A-F]*\s+\([^)]*\):\d+\s+(\w+)\s", line)
     if m and m.group(2) not in TD:
         TD[m.group(2)] = int(m.group(1), 16)
+# (2026-12-28) "Display Calls", the calls for programs, a module of its own
+clst, craw = lst[:-6] + "dc.lst", lst[:-6] + "dc.raw"
+subprocess.run(["lwasm", "--6809", "--pragma=forwardrefmax", "-I", "include", "-I", "build/coco2",
+                "-I", "apps", "-DTARGET=2", "--format=raw", "--list=" + clst, "-o", craw,
+                "apps/dispcalls.asm"], cwd=ROOT, check=True)
+DC = None
+for line in open(clst, errors="replace"):
+    m = re.match(r"^([0-9A-F]{4}) [0-9A-F]*\s+\([^)]*\):\d+\s+dc_entry\s", line)
+    if m and DC is None:
+        DC = int(m.group(1), 16)
 CONST = {}
 for line in open(os.path.join(ROOT, "include", "theme.inc")):
     m = re.match(r"(\w+)\s+equ\s+(\$?[0-9A-Fa-f]+)", line)
@@ -131,12 +141,12 @@ check("script 0 drawn with P0 $12", bus.m[T.SCREEN + 60 * 32 + 16] == 0)
 
 print("the Display Manager's two ways in (2026-12-22)")
 TKIX = 0x91FE
-def enter(tkix, a=0, b=0, x=0):
+def enter(tkix, a=0, b=0, x=0, pc=None):
     cpu = T.CPU(bus)
     cpu.dp, cpu.a, cpu.b, cpu.x, cpu.s = 0, a, b, x, 0x03FE
     bus.m[0x3FE], bus.m[0x3FF] = 0xDE, 0xAD
     bus.m[TKIX] = tkix
-    cpu.pc = BASE + TD["dm_entry"]
+    cpu.pc = BASE + TD["dm_entry"] if pc is None else pc
     for _ in range(5000000):
         if cpu.pc == 0xDEAD:
             return cpu
@@ -148,18 +158,26 @@ bus.m[THEME + 32:THEME + 32 + len(box)] = bytes(box)
 T.rect(bus, 50, 80, 100, 199)
 enter(0xFF, a=0, b=0)
 check("tkIx $FF: script 0 drawn", bus.m[T.SCREEN + 60 * 32 + 16] == 0)
-# tkIx 105: DM_FILL, rows 10-19, dots 64-127, a black pattern
+# tkIx 105 in "Display Calls": DM_FILL, rows 10-19, dots 64-127, black
 white()
-pat = 0x7000
+CALLS = 0x6800
+code = open(craw, "rb").read()
+bus.m[CALLS:CALLS + len(code)] = code
+pat = 0x7400
 bus.m[pat:pat + 8] = b"\xff" * 8
 T.rect(bus, 10, 19, 64, 127)
 bus.m[MM["r5L"]] = bus.m[MM["r5H"]] = 0
-cpu = enter(105, x=pat)
+cpu = enter(105, x=pat, pc=CALLS + DC)
 check("DM_FILL: carry clear", (cpu.cc & 1) == 0)
 check("DM_FILL: rows 10-19, bytes 8-15 black", all(bus.m[T.SCREEN + r * 32 + c] == 0
       for r in range(10, 20) for c in range(8, 16)))
 check("DM_FILL: byte 7 and row 9 untouched", bus.m[T.SCREEN + 12 * 32 + 7] == 0xFF
       and bus.m[T.SCREEN + 9 * 32 + 10] == 0xFF)
+
+bus.m[T.SCREEN + 12 * 32 + 9] = 0x55
+cpu = enter(0xFF, pc=CALLS + DC)
+check("tkIx $FF (loading it): nothing drawn, carry clear",
+      (cpu.cc & 1) == 0 and bus.m[T.SCREEN + 12 * 32 + 9] == 0x55)
 
 if T.FAIL:
     print("%d failed" % len(T.FAIL)); sys.exit(1)

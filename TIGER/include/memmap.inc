@@ -246,13 +246,15 @@ db_sv_font      equ     $8E90           ;   room: what a dialog box (kernal/dlgb
 da_sv_vec       equ     $8EA0           ;   and a desk accessory (kernal/files.asm) keep
 da_sv_font      equ     $8EB0           ;   of the program's vectors, font and
 da_sv_vreg      equ     $8EC0           ;   registers while they run
+dc_desc         equ     $8EDA           ; $8EDA-$8EDF  (2026-12-28) "Display Calls", loaded by the
+                                        ;   Display Manager (apps/tdraw.asm): its descriptor
 VM_SHARE        equ     $8ED0           ; $8ED0-$8EDF  (2026-12-27) the VM Manager's core and its
                                         ;   on-demand parts: +0..+1 the core's data base (not yet
                                         ;   used), +2 pv_pc and +3 pv_np (the pieces' first and
                                         ;   how many: the core and "VM Streams" both), +4..+7
                                         ;   fc_cnt (far calls: the frames kept for waiting
                                         ;   segments), +8 cd_h (its own code), +9 cd_d (an
-                                        ;   accessory's), 6 spare.
+                                        ;   accessory's), +10 dc_desc.
                                         ;   ($8ECD-$8ECF and $8EFD-$8EFF still free)
 dt_wpy          equ     $8EEC           ; $8EEC  (2026-12-28) how far the deskTop's window is
 dt_wpx          equ     $8EED           ; $8EED-$8EEE  moved from its first place: rows, dots,

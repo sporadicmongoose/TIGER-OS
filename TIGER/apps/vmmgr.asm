@@ -45,7 +45,7 @@
 ; (VMAlloc and the others say INSUFF_SPACE), so no swap, no big handles, no
 ; streams; and nothing for blocks. The Kernal picks it (modstub.asm k_VMLdV).
 
-TD_PGS          equ     16              ; the Display Manager's pages (15), one more
+TD_PGS          equ     9               ; the Display Manager's pages (8), one more
 
                 org     0
 mod_start       fdb     M_SYNC

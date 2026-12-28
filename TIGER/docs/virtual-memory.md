@@ -500,3 +500,18 @@ icon. mkprog.py now
   was read from a floppy for longer than the click lasted, and took the press for a release.
 - A click made while a program is busy is not lost: the main loop hands over the press, if it is not older than 1.5
   seconds, and then the release (the second press of a double click came while the first was being drawn).
+
+### The Display Manager in two modules (2026-12-28)
+TigerDraw and the Display manager's calls for programs shared a module but no routine. They are two now, each under 2K, the size of
+a code frame on a stock 64K:
+
+| Module | What | Size | Pages |
+|---|---|---|---|
+| Display Manager (`apps/tdraw.asm`) | TigerDraw: the theme's scripts | 1,949 | 8 (it was 15) |
+| Display Calls (`apps/dispcalls.asm`) | IOCall 96-125: DM_BLIT, DM_FULL... | 1,847 | 8 |
+
+- **Nothing changes for a program.** The Display Manager reads Display Calls in on the first call, hands it every register, and is
+  let go together with it. Its descriptor is `dc_desc` (memmap.inc).
+- **A disk with the Display Manager needs Display Calls too,** or the calls answer with an error.
+- On a MOOH both are window libraries, in a block outside the pool. On a stock 64K and a Color Computer 3 they are in the pool, not
+  in frames yet.

@@ -490,6 +490,18 @@ landing_pad     equ     *                   ; must = BASIC_RESET (kcheck.py)
                 jmp     k_land
                 include "hw_vsync.asm"
 
+; mdl_nw (2026-12-22): B pages for the module being loaded (mm_new); the
+; Display Manager at the pool's top (mm_newtop): on a MOOH or Color
+; Computer 3 it maps their blocks into the window at $2000-$3FFF, and the
+; pool's bottom is inside it; on a stock 64K (2026-12-27) it was left idle
+; at the bottom, the deskTop read in above it, the room in two pieces
+mdl_nw          ldx     mdl_d
+                cmpx    #td_desc
+                beq     mdl_nt
+                cmpx    #dc_desc        ; (2026-12-28: "Display Calls" as well)
+                lbne    mm_new
+mdl_nt          lbra    mm_newtop
+
 ; vm_gone (2026-12-28): the running program's code in banks is given up, with
 ; the VM Manager (or VM Core) and the far calls: another program starts, or the
 ; deskTop goes to make room

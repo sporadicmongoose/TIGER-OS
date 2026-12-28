@@ -70,6 +70,7 @@ vm_init         lda     #$FF            ; no module loaded (a warm start too)
                 sta     fs_desc+MD_H
                 sta     mp_desc+MD_H
                 sta     er_desc+MD_H    ; (0.745)
+                sta     dc_desc
                 clr     vidFull
                 clr     vidQuit
                 sta     VM_SS+1         ; the streams: no page mapped
@@ -548,15 +549,6 @@ mdl_d           fdb     0
 mdl_ix          fcb     0
 mdl_drv         fcb     0
 mdl_pg          fcb     0
-; mdl_nw (2026-12-22): B pages for the module being loaded (mm_new); the
-; Display Manager at the pool's top (mm_newtop): on a MOOH or Color
-; Computer 3 it maps their blocks into the window at $2000-$3FFF, and the
-; pool's bottom is inside it; on a stock 64K (2026-12-27) it was left idle
-; at the bottom, the deskTop read in above it, the room in two pieces
-mdl_nw          ldx     mdl_d
-                cmpx    #td_desc
-                lbeq    mm_newtop
-                lbra    mm_new
 mdl_jmp         fdb     0
 mdl_cd          fdb     0
 mdl_r1          fdb     0
