@@ -29,6 +29,14 @@
 ; - Calls with bytes after the JSR: UICall, IOCall and MACall put their
 ;   return past the byte before they work, and only that is trapped; the
 ;   i_ calls never are.
+; - A task's code may be in 24-bit memory (2026-12-28; docs/virtual-
+;   memory.md, "Programs in banks"): each task has its own running piece
+;   (fc_cur, fc_base) beside its window. While one runs, its own code is
+;   its resident part and that piece, seen in the window: s3_find maps it
+;   to look at what stands before a return. Another piece of it may have
+;   made a call that is not seen so, so a return into other code above the
+;   one found, or anywhere when none is, means: not now. The Far Calls
+;   module and the VM Manager are other code, as the Kernal is.
 ; - Not while the disk driver waits for a byte (dk_live): only the
 ;   Kernal's shortest path then.
 ;
@@ -54,7 +62,8 @@ TR_PTR          equ     53              ;   where it was
 TR_AGE          equ     55              ;   the frames it has waited
 TR_SKP          equ     56              ;   returns to pass over (s3_find)
 TR_W            equ     57              ; its W, on a 6309
-TR_SIZE         equ     59
+TR_FCC          equ     59              ; its fc_cur, fc_base
+TR_SIZE         equ     62
 TF_PRE          equ     1
 CX_AGE          equ     8
 
@@ -89,15 +98,21 @@ s3_post         ldd     <k_ticks        ; the frame over? (another IRQ: no)
                 beq     s3p_x
                 ldd     TR_RET,u        ; a trap already set
                 bne     s3p_t
+                lbsr    s3_piece        ; (its piece in the window to look at)
                 bsr     s3_find
+                pshs    cc
+                lda     s3_bk,pcr       ; (the window as it was)
+                bmi     s3p_w
+                lda     s3_win,pcr
+                sta     win3
+                sta     WIN_TR
+s3p_w           puls    cc
                 bcc     s3p_x
                 bne     s3p_x           ; (one passed over: never forced)
                 ldx     s3_isp,pcr      ; not in a call: its own code?
-                ldx     10,x
-                cmpx    TR_LO,u
-                blo     s3p_x
-                cmpx    TR_HI,u
-                bhs     s3p_x
+                ldy     10,x
+                lbsr    s3_pc
+                bcs     s3p_x
                 lds     s3_isp,pcr      ; it goes: its frame is where it is
                 lbra    s3_out
 s3p_x           lds     s3_isp,pcr
@@ -118,6 +133,8 @@ s3p_t           inc     TR_AGE,u        ; not taken for long: put back, and the
                 bne     s3p_n
                 ldd     TR_RET,u
                 std     ,x
+                tst     fc_cur          ; (in a piece: the same one again)
+                bpl     s3p_n
                 inc     TR_SKP,u
 s3p_n           clra
                 clrb
@@ -139,11 +156,17 @@ s3f_l           leax    -1,x
                 cmpx    ,s
                 blo     s3f_n
                 ldy     ,x
-                cmpy    TR_LO,u
-                bls     s3f_l
-                cmpy    TR_HI,u
-                bhs     s3f_l
-                lbsr    s3_jt
+                lbsr    s3_own
+                bcc     s3f_o
+                lda     s3_bk,pcr       ; (a piece running, and a return into
+                bmi     s3f_l           ;   other code above any of its own)
+                bsr     s3_call
+                bcs     s3f_l
+                puls    x
+                lda     #1
+                orcc    #CC_C
+                rts
+s3f_o           lbsr    s3_jt
                 bcs     s3f_l
                 bsr     s3_deep         ; (its own code running: called back?)
                 bcs     s3f_l
@@ -171,43 +194,92 @@ s3f_n           puls    x
 ; Else it is an old one, left in the task's own stack space (X, Y, U kept)
 s3_deep         pshs    x,y
                 ldx     s3_isp,pcr
-                ldd     10,x
-                cmpd    TR_LO,u
-                blo     s3e_y
-                cmpd    TR_HI,u
-                bhs     s3e_y
+                ldy     10,x
+                lbsr    s3_pc
+                bcs     s3e_y
                 leax    12,x
 s3e_l           cmpx    ,s
                 bhs     s3e_n
                 ldy     ,x+             ; (each byte)
-                cmpy    TR_LO,u         ; (its own: no)
-                blo     s3e_o
-                cmpy    TR_HI,u
-                blo     s3e_l
-s3e_o           cmpy    #$2000
-                blo     s3e_l
-                cmpy    #$4000          ; (a library's, its window perhaps not
-                blo     s3e_y           ;   mapped now: taken as one)
-                cmpy    #$FE00
-                bhs     s3e_l
-                lda     -2,y            ; after JSR n,r; JSR <n; BSR?
-                anda    #$CF
-                cmpa    #$8D
-                beq     s3e_y
-                lda     -3,y            ; JSR n; JSR n,r; LBSR?
-                cmpa    #$BD
-                beq     s3e_y
-                cmpa    #$AD
-                beq     s3e_y
-                cmpa    #$17
-                beq     s3e_y
-                lda     -4,y
-                cmpa    #$AD
-                bne     s3e_l
+                lbsr    s3_own          ; (its own: no)
+                bcc     s3e_l
+                bsr     s3_call
+                bcs     s3e_l
 s3e_y           andcc   #~CC_C
                 puls    x,y,pc
 s3e_n           orcc    #CC_C
                 puls    x,y,pc
+; s3_call: Y = a word: carry clear if it can be a return into code: it
+; stands after a call (X, Y, U kept)
+s3_call         cmpy    #$2000
+                blo     s3c_n
+                cmpy    #$4000          ; (a library's, its window perhaps not
+                blo     s3c_y           ;   mapped now: taken as one)
+                cmpy    #$FE00
+                bhs     s3c_n
+                lda     -2,y            ; after JSR n,r; JSR <n; BSR?
+                anda    #$CF
+                cmpa    #$8D
+                beq     s3c_y
+                lda     -3,y            ; JSR n; JSR n,r; LBSR?
+                cmpa    #$BD
+                beq     s3c_y
+                cmpa    #$AD
+                beq     s3c_y
+                cmpa    #$17
+                beq     s3c_y
+                lda     -4,y
+                cmpa    #$AD
+                bne     s3c_n
+s3c_y           andcc   #~CC_C
+                rts
+s3c_n           orcc    #CC_C
+                rts
+; s3_own: Y = an address: carry clear if in the task's own code: its
+; resident part, or the piece it runs. s3_pc: the same for its PC: the
+; piece only if the window was showing it (a library's, else)
+s3_pc           cmpy    #WIN_ADDR+$2000
+                bhs     s3_own
+                lda     s3_win,pcr
+                cmpa    s3_bk,pcr
+                bne     s3w_r
+s3_own          lda     s3_bk,pcr
+                bmi     s3w_r
+                cmpy    #WIN_ADDR+$2000
+                bhs     s3w_r
+                cmpy    #WIN_ADDR
+                blo     s3w_n
+s3w_y           andcc   #~CC_C
+                rts
+s3w_r           cmpy    TR_LO,u
+                blo     s3w_n
+                cmpy    TR_HI,u
+                blo     s3w_y
+s3w_n           orcc    #CC_C
+                rts
+; s3_piece: s3_win = the window as it is; s3_bk = the block of the piece
+; that runs, and it in the window (win3 first: GIME Sound's FIRQ puts win3
+; back), or $FF: none runs, or it is not in a block
+s3_piece        lda     win3
+                sta     s3_win,pcr
+                lda     #$FF
+                sta     s3_bk,pcr
+                ldb     fc_cur
+                bmi     s3b_x
+                ldx     #VM_PT          ; (as apps/farcall.asm, block)
+                abx
+                abx
+                ldd     ,x
+                anda    #VP_USED|VP_RAM|VP_SWAP|VP_HI
+                cmpa    #VP_USED|VP_SWAP
+                bne     s3b_x
+                cmpb    moohN
+                bhs     s3b_x
+                addb    moohB0
+                stb     s3_bk,pcr
+                stb     win3
+                stb     WIN_TR
+s3b_x           rts
 ; s3_jt: Y = a return: carry clear if it comes after a JSR into the jump
 ; table that has read all it reads after the JSR (X, Y, U kept)
 s3_jt           lda     -3,y
@@ -268,3 +340,9 @@ s3_oirq         fdb     0               ; the IRQ's handler before the pass
 s3_isp          fdb     0               ; the interrupted task's S
 s3_over         fcb     0               ; 1: a task was stopped by the frame
 s3_k            fcb     0
+s3_win          fcb     0               ; the window the task was stopped with
+s3_bk           fcb     0               ; the block of the piece it runs ($FF)
+VP_USED         equ     $80             ; (apps/vmcommon.inc)
+VP_RAM          equ     $40
+VP_SWAP         equ     $20
+VP_HI           equ     $03

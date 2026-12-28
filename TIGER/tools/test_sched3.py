@@ -29,6 +29,7 @@ BUILD = os.path.join(HERE, "..", "build", "coco2")
 STACK_TOP, DONE, TICKS = 0x0400, 0xDEAD, 0x40
 MOD_BASE = 0x7000
 MMUKIND, WIN_TR, SV_FIRQ, SV_IRQ = 0x85F9, 0xFFA1, 0x010F, 0x010C
+FC_CUR, FC_BASE, VM_PT, MOOHN, MOOHB0, WIN3 = 0x91FB, 0x91FC, 0x9028, 0x85F8, 0x85FA, 0x84A0
 CYC_LINE = 114                       # a line at 1.79 MHz
 FRAME = 262 * CYC_LINE
 HANDLER = 0x0130
@@ -76,7 +77,9 @@ class Bus:
         self.m[0xFFF8], self.m[0xFFF9] = SV_IRQ >> 8, SV_IRQ & 0xFF
         self.m[SV_IRQ:SV_IRQ + 3] = bytes([0x7E, HANDLER >> 8, HANDLER & 0xFF])
         self.frame, self.irqs, self.irq_s = FRAME, 0, []
-        self.m[WIN_TR] = 0x39
+        self.m[WIN_TR] = self.m[WIN3] = 0x39
+        self.m[FC_CUR] = 0xFF               # (no piece of 24-bit code runs)
+        self.blocks = {}                    # (2026-12-28) blocks the window shows
         self.init0, self.fen_src, self.pending = 0x4C, 0, 0
         self.m[0x8ECC] = 0x80           # (2026-12-27) gimeNat: a GIME screen on, its mode kept
         self.tmr, self.count, self.lines_left = 0, 0, 0
@@ -96,6 +99,8 @@ class Bus:
             return v
         if WIN_TR == a:
             return self.m[a] | 0xC0                 # (the top bits float)
+        if 0x2000 <= a < 0x4000 and self.m[WIN_TR] & 0x3F in self.blocks:
+            return self.blocks[self.m[WIN_TR] & 0x3F][a - 0x2000]
         return self.m[a]
 
     def write(self, a, v):
@@ -217,7 +222,7 @@ def basics():
     tab, size, n = table(bus)
     f = lambda t, k: bus.m[tab + t * size + TR[k]]
     w = lambda t, k: bus.w16(tab + t * size + TR[k])
-    check("List: 6 entries of 59", n == 6 and size == 59, (n, size))
+    check("List: 6 entries of 62", n == 6 and size == 62, (n, size))
     check("A, B, C preemptible, D not (its level without the flag)",
           [f(i, "FLG") for i in range(4)] == [1, 1, 1, 0] and f(3, "LEVEL") == 2)
     check("A's module found: $3000-$3100", w(0, "LO") == 0x3000 and w(0, "HI") == 0x3100)
@@ -363,6 +368,105 @@ def calls():
     check("an old return left in a local: the task gives way all the same", len(bus.outs) == 2)
 
 
+def pieces():
+    """tasks whose code is in 24-bit memory: 8K banks seen in the window"""
+    S = syms["Sched"]
+    JT, UIC = 0x9897, 0x9AB5
+    print(" code in 24-bit memory (a piece in the window, fc_cur):")
+
+    def win(blk):                                           # lda #blk; sta win3; sta WIN_TR
+        return [0x86, blk, 0xB7, WIN3 >> 8, WIN3 & 0xFF, 0xB7, 0xFF, 0xA1]
+
+    def cur(pg):                                            # ldb #pg; stb fc_cur
+        return [0xC6, pg, 0xF7, FC_CUR >> 8, FC_CUR & 0xFF]
+
+    def setup():
+        bus = Bus(2)
+        load(bus)
+        bus.m[MOOHN], bus.m[MOOHB0] = 40, 0x10
+        for pg, blk in ((5, 0x15), (6, 0x16), (7, 0x17)):   # the program's, the tasks'
+            bus.blocks[blk] = bytearray([0x3F] * 8192)
+            bus.m[VM_PT + 2 * pg], bus.m[VM_PT + 2 * pg + 1] = 0xA0, blk - 0x10
+        bus.blocks[0x1A] = bytearray([0x3F] * 8192)         # a library's
+        asm(bus, 0x5000, HDR)
+        asm(bus, 0x50C0, b"A\0")
+        # the resident part: a far call into page 6 (or 7) at $2010, as "Far Calls" leaves things
+        for at, pg in ((0x5010, 6), (0x5040, 7)):
+            asm(bus, at, win(0x10 + pg) + cur(pg) + [0x8E, 0x20, 0x00, 0xBF, FC_BASE >> 8, FC_BASE & 0xFF,
+                                                     0xBD, 0x20, 0x10, 0x20, 0xFE])
+        # the program: its own piece runs (page 5) while the main loop does
+        bus.m[WIN3] = bus.m[WIN_TR] = 0x15
+        bus.m[FC_CUR], bus.m[FC_BASE], bus.m[FC_BASE + 1] = 5, 0x20, 0
+        return bus
+
+    def spawn5(bus, at):
+        return bus.call(S, a=0, b=2, x=at, y=0x50C0).b
+
+    def main_ok(bus):
+        return (bus.m[FC_CUR], bus.w16(FC_BASE), bus.m[WIN3], bus.m[WIN_TR] & 0x3F) == (5, 0x2000, 0x15, 0x15)
+
+    def put(bus, blk, at, code):
+        bus.blocks[blk][at - 0x2000:at - 0x2000 + len(code)] = bytes(code)
+
+    bus = setup()
+    put(bus, 0x16, 0x2010, [0x30, 0x01, 0xBF, 0x51, 0x04, 0x20, 0xF9])      # leax 1,x; stx $5104; bra
+    put(bus, 0x17, 0x2010, [0x30, 0x01, 0xBF, 0x51, 0x06, 0x20, 0xF9])
+    a, b = spawn5(bus, 0x5010), spawn5(bus, 0x5040)
+    good = True
+    for _ in range(8):
+        bus.pass_()
+        good &= main_ok(bus)
+    n1, n2 = bus.w16(0x5104), bus.w16(0x5106)
+    tab, size, _ = table(bus)
+    check("two that never yield, a piece each: stopped in the window, turn about",
+          len(bus.outs) == 8 and all(0x2010 <= p < 0x2017 for p in bus.outs) and n2 and 0.5 < n1 / n2 < 2,
+          ([hex(p) for p in bus.outs], n1, n2))
+    check("the program's own piece and window back after each", good)
+    check("each task's piece kept", [bus.m[tab + t * size + 59] for t in (a, b)] == [6, 7])
+
+    # a Kernal call from the piece: stopped at its return into the piece
+    bus = setup()
+    asm(bus, JT, [0x7E, 0x40, 0x00])
+    asm(bus, 0x4000, [0x8E, 0x13, 0x80, 0x30, 0x1F, 0x26, 0xFC, 0x39])
+    put(bus, 0x16, 0x2010, [0xBD, JT >> 8, JT & 0xFF, 0x7C, 0x51, 0x02, 0x20, 0xF8])
+    spawn5(bus, 0x5010)
+    for _ in range(8):
+        bus.pass_()
+    check("a Kernal call from a piece: stopped as it returns", set(bus.outs) == {0x2013} and bus.m[0x5102] >= 5,
+          ([hex(p) for p in bus.outs], bus.m[0x5102]))
+
+    # a library's call, its own block in the window while it works
+    bus = setup()
+    asm(bus, UIC, [0x7E, 0x40, 0x00])
+    asm(bus, 0x4000, [0xEE, 0xE4, 0xE6, 0xC0, 0xEF, 0xE4] + win(0x1A) + [0xBD, 0x20, 0x10] + win(0x16) + [0x39])
+    put(bus, 0x1A, 0x2010, [0x7C, 0x51, 0x0E, 0x8E, 0x13, 0x80, 0x30, 0x1F, 0x26, 0xFC, 0x7A, 0x51, 0x0E, 0x39])
+    put(bus, 0x16, 0x2010, [0xBD, UIC >> 8, UIC & 0xFF, 0x2A, 0x7C, 0x51, 0x02, 0x20, 0xF7])
+    spawn5(bus, 0x5010)
+    inside = 0
+    for _ in range(8):
+        bus.pass_()
+        inside |= bus.m[0x510E]
+    check("a library in the window meanwhile: never stopped in it", not inside and set(bus.outs) == {0x2014}
+          and bus.m[0x5102] >= 5 and main_ok(bus), ([hex(p) for p in bus.outs], bus.m[0x5102], inside))
+
+    # the Kernal calls the program back, and that far calls another piece (page 7), which works there;
+    # between the calls the first piece works a while on its own, and there it may be stopped
+    bus = setup()
+    asm(bus, JT, [0x7E, 0x40, 0x00])
+    asm(bus, 0x4000, [0x7C, 0x51, 0x0E, 0xBD, 0x50, 0x70, 0x7A, 0x51, 0x0E, 0x39])
+    asm(bus, 0x5070, win(0x17) + cur(7) + [0xBD, 0x20, 0x20] + win(0x16) + cur(6) + [0x39])
+    put(bus, 0x17, 0x2020, [0x8E, 0x16, 0x00, 0x30, 0x1F, 0x26, 0xFC, 0x39])
+    put(bus, 0x16, 0x2010, [0xBD, JT >> 8, JT & 0xFF, 0x7C, 0x51, 0x02, 0x8E, 0x0D, 0x00, 0x30, 0x1F, 0x26, 0xFC, 0x20, 0xF1])
+    spawn5(bus, 0x5010)
+    inside = 0
+    for _ in range(12):
+        bus.pass_()
+        inside |= bus.m[0x510E]
+    check("called back into another piece: never stopped inside the Kernal's call",
+          not inside and bus.m[0x5102] >= 6 and len(bus.outs) == 12 and main_ok(bus),
+          ([hex(p) for p in bus.outs], bus.m[0x5102], inside))
+
+
 def ending():
     print(" a program that ends inside a task (End, the Kernal's stack put back):")
     bus, S = fresh()
@@ -453,6 +557,7 @@ def main():
     basics()
     hold()
     calls()
+    pieces()
     ending()
     h6309()
     with_sound()

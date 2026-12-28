@@ -21,7 +21,7 @@
 ;   tasks don't halve the speed of a busy program.
 ; - A task whose entry is in no module, or spawned with bit 7 of B set, is
 ;   cooperative only.
-; - Each task keeps its own r0-r15, its paging window (segment 1, WIN_TR)
+; - Each task keeps its own piece of 24-bit code, r0-r15, its paging window (segment 1, WIN_TR)
 ;   and, on a 6309, its W.
 ;
 ; Sched (TIGER's jump table), A = the function:
@@ -171,7 +171,11 @@ sps_z           clr     ,y+             ;   its return
                 std     TR_CPU,u
                 lda     WIN_TR          ; its window: the one in use now
                 anda    #$3F
-                sta     TR_WIN,u
+                tst     fc_cur          ; (spawned from a piece of 24-bit code:
+                bmi     sps_w           ;   resident code's: the entry is in
+                lda     #GIME_OWN+1     ;   the program's resident part)
+sps_w           sta     TR_WIN,u
+                com     TR_FCC,u        ; ($FF: no piece)
                 tst     1,s             ; never preempted: as asked
                 bmi     sps_r
                 ldx     2,s
@@ -271,7 +275,15 @@ sw_r            lda     ,x+
                 lda     sc_mwin,pcr
                 sta     win3            ; (win3 first: GIME Sound's FIRQ puts
                 sta     WIN_TR          ;   win3 back in the window)
-sw_m            ldd     #0              ; (no task: the IRQ goes straight on)
+sw_m            lda     fc_cur          ; the piece of 24-bit code it runs kept,
+                ldx     fc_base         ;   the main loop's again (2026-12-28)
+                sta     TR_FCC,u
+                stx     TR_FCC+1,u
+                lda     sc_mfc,pcr
+                ldx     sc_mfc+1,pcr
+                sta     fc_cur
+                stx     fc_base
+                ldd     #0              ; (no task: the IRQ goes straight on)
                 std     sc_cur,pcr
                 lds     sc_msp,pcr      ; the main loop's stack again
                 lda     #1              ; (its time is idle again: the
@@ -287,7 +299,7 @@ sc_exit         ldu     sc_cur,pcr
                 clr     TR_STATE,u
                 pshs    u,y,x,dp,b,a,cc
                 orcc    #CC_I
-                bra     sc_sw
+                lbra    sc_sw
 
 ; List
 sc_list         leax    sc_t,pcr
@@ -415,7 +427,15 @@ si_r            lda     ,x+
                 lda     TR_WIN,u        ; its window (win3 first)
                 sta     win3
                 sta     WIN_TR
-si_go           tst     s3_63,pcr       ; (a 6309: its own W)
+si_go           lda     fc_cur          ; its piece of 24-bit code
+                ldx     fc_base
+                sta     sc_mfc,pcr
+                stx     sc_mfc+1,pcr
+                lda     TR_FCC,u
+                ldx     TR_FCC+1,u
+                sta     fc_cur
+                stx     fc_base
+                tst     s3_63,pcr       ; (a 6309: its own W)
                 beq     si_g2
                 fcb     $10,$A6,$C8,TR_W ; LDW TR_W,U
 si_g2           lds     TR_SP,u
@@ -453,6 +473,7 @@ sc_nx           fcb     0               ; the task whose turn is next
 s3_63           fcb     0               ; 1: a 6309 (W kept for each task)
 s3_on           fcb     0               ; 1: a Color Computer 3: tasks preempted
 sc_mwin         fcb     0               ; the main loop's window block
+sc_mfc          fcb     $FF,0,0         ;   and its fc_cur, fc_base
 sb_cnt          fcb     0
 sc_jmp          fdb     0
 sc_n            fcb     0
