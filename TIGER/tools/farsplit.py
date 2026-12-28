@@ -55,7 +55,7 @@ def die(line, why):
 def cut(text):
     """-> the shared lines, the pieces (lists of lines), label -> piece"""
     shared, pieces, where = [], [[]], {}
-    macro, ended, last = False, True, ""
+    macro, ended, last, inline, called = False, True, "", False, False
     for n, raw in enumerate(text, 1):
         ln = Line(n, raw)
         if macro or ln.op == "macro":
@@ -73,7 +73,9 @@ def cut(text):
             where[ln.label] = len(pieces) - 1
         pieces[-1].append(ln)
         if ln.op:
-            ended = ln.ends_flow() or ln.op in DATA
+            inline = not ln.label and ln.op in DATA and (inline or called)   # a call's own data
+            called = ln.op in CALLS
+            ended = ln.ends_flow() or (ln.op in DATA and not inline)
             last = ln.op
     for ln in shared:
         for name in ln.refs():

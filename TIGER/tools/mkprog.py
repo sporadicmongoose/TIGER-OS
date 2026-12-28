@@ -147,7 +147,7 @@ class Prog:
                     and ("*" in re.sub(r"\w\s*\*\s*[\w(]|\)\s*\*", "", ln.arg)
                          or any(r in self.names for r in ln.refs()))}
             self.names |= more
-        ended = True
+        ended, inline, called = True, False, False
         for n, raw in enumerate(text, 1):
             ln = farsplit.Line(n, raw)
             if not ln.op and not ln.label:
@@ -169,7 +169,12 @@ class Prog:
                 self.where[ln.label] = len(self.pieces) - 1
             self.pieces[-1].append(ln)
             if ln.op:
-                ended = ln.ends_flow() or ln.op in DATA
+                # (2026-12-28) data right after a call is the call's (UI, IO, DM_:
+                # jsr UICall, fcb n): the routine goes on behind it, and what it
+                # runs on into must stay with it
+                inline = not ln.label and ln.op in DATA and (inline or called)
+                called = ln.op in farsplit.CALLS
+                ended = ln.ends_flow() or (ln.op in DATA and not inline)
         self.flat, self.at = [], {}
         for p, lines in enumerate(self.pieces):
             for ln in lines:
