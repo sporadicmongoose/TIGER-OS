@@ -11,6 +11,10 @@
 ;     type MENU_ACTION ($00): target = routine, called with A = item
 ;     type SUB_MENU ($80): target = submenu structure
 ;     type DYN_SUB_MENU ($40): target = routine returning r0 = submenu
+;   MENU_SIDE ($20) with the count (2026-12-28), a pull-down only: a bar up its
+;     left side, 16 dots wide. The word before the structure is the routine
+;     that draws it, called each time the menu has been drawn, with the menu's
+;     box in r2L, r2H, r3, r4. The items stand to the bar's right.
 ;
 ; Menus are drawn in the system font; what an opening submenu covers is
 ; kept in the save-under area (0.525) and put back when it closes; open
@@ -32,23 +36,31 @@ M_ITEM          equ     5               ; bytes per item entry
 OFF_ITEMS       equ     7               ; first item after the header
 
 ; X = menu structure -> menuTop/Bottom/Left/Right/OptNumber
-mn_desc         lda     ,x
-                sta     menuTop
-                lda     1,x
-                sta     menuBottom
+mn_desc         ldd     ,x
+                std     menuTop         ; (and menuBottom)
                 ldd     2,x
                 std     menuLeft
                 ldd     4,x
                 std     menuRight
                 lda     6,x
                 sta     menuOptNumber
+                ldb     #4              ; the items' text from the left: past
+                bita    #MENU_SIDE      ;   the bar, if it has one
+                beq     mnd_in
+                ldb     #4+MN_SIDEW
+mnd_in          stb     mn_in
+                rts
+MN_SIDEW        equ     15
+mn_in           fcb     4
+mn_inx          ldb     mn_in           ; -> D = where the items' text starts
+                clra
+                addd    menuLeft
                 rts
 
 ; the current menu's box -> r2L/r2H/r3/r4
-mn_box          lda     menuTop
+mn_box          ldd     menuTop         ; (and menuBottom)
                 sta     <r2L
-                lda     menuBottom
-                sta     <r2H
+                stb     <r2H
                 ldd     menuLeft
                 std     <r3
                 ldd     menuRight
@@ -114,15 +126,7 @@ mnh_loop        lbsr    mn_limit_x      ; limit[i] = x
                 addd    #4
                 std     <r11
                 lda     menuTop
-                adda    #2
-                adda    <baselineOffset
-                sta     <r1H
-                ldx     mn_item
-                ldd     ,x              ; item text (offset from the app base)
-                lbsr    t_rel
-                tfr     d,x
-                stx     <r0
-                bsr     mn_text
+                bsr     mn_itext
                 ldd     <r11
                 addd    #3
                 std     mn_x
@@ -134,19 +138,10 @@ mnh_end         lbsr    mn_limit_x      ; final limit
 mnd_vert        lda     menuTop
                 sta     mn_y
 mnv_loop        lbsr    mn_limit_y
-                ldd     menuLeft
-                addd    #4
+                lbsr    mn_inx
                 std     <r11
                 lda     mn_y
-                adda    #2
-                adda    <baselineOffset
-                sta     <r1H
-                ldx     mn_item
-                ldd     ,x              ; item text (offset from the app base)
-                lbsr    t_rel
-                tfr     d,x
-                stx     <r0
-                bsr     mn_text
+                bsr     mn_itext
                 lbsr    mn_dim          ; (0.713) a dimmed item greyed
                 lda     mn_y
                 adda    <curHeight
@@ -155,6 +150,17 @@ mnv_loop        lbsr    mn_limit_y
                 lbsr    mn_next
                 bne     mnv_loop        ; (no lines between items: 0.525)
 mnv_end         lbsr    mn_limit_y
+                tst     mn_meas         ; (2026-12-28) the bar up its side
+                bne     mnd_done
+                lda     menuOptNumber
+                bita    #MENU_SIDE
+                beq     mnd_done
+                lbsr    mn_box
+                ldx     mn_cur
+                ldd     -2,x
+                lbsr    t_rel
+                tfr     d,x
+                jsr     ,x
 mnd_done        puls    a
                 sta     <dispBufferOn
                 tst     menuNumber      ; protect an open submenu
@@ -163,6 +169,13 @@ mnd_done        puls    a
                 lbsr    ov_set
 mnd_x           rts
 
+; the text of the item mn_item in the row A begins
+mn_itext        adda    #2
+                adda    <baselineOffset
+                sta     <r1H
+                ldd     [mn_item]       ; its text (offset from the app base)
+                lbsr    t_rel
+                std     <r0
 ; draw the item text at r0, or with mn_meas only advance r11 by its width
 mn_text         tst     mn_meas
                 beq     mt_draw
@@ -229,7 +242,8 @@ mn_dim          tst     mn_meas
                 lda     2,x
                 bita    #ITEM_DIM
                 beq     mdm_x
-                ldd     menuLeft
+                lbsr    mn_inx
+                subd    #4
                 std     <r3
                 ldd     menuRight
                 std     <r4
@@ -243,22 +257,21 @@ mn_dim          tst     mn_meas
 mdm_x           rts
 
 ; store limit[mn_i] = mn_x (horizontal, words)
-mn_limit_x      ldb     mn_i
+mn_limit_x      ldd     mn_x
+mn_limit        pshs    d
+                bsr     mn_lim
+                puls    d
+                std     ,x
+                rts
+mn_lim          ldb     mn_i            ; -> X = limit[mn_i]
                 lslb
                 ldx     #menuLimitTab
                 abx
-                ldd     mn_x
-                std     ,x
                 rts
 ; store limit[mn_i] = mn_y (vertical, as words too)
-mn_limit_y      ldb     mn_i
-                lslb
-                ldx     #menuLimitTab
-                abx
-                clra
+mn_limit_y      clra
                 ldb     mn_y
-                std     ,x
-                rts
+                bra     mn_limit
 ; next item: Z set when all items are done
 mn_next         ldx     mn_item
                 leax    M_ITEM,x
@@ -468,10 +481,7 @@ mc_dim          bsr     mn_invert       ; (its highlight off again)
                 bra     mc_done
 
 ; invert item mn_i of the current menu
-mn_invert       ldb     mn_i
-                lslb
-                ldx     #menuLimitTab
-                abx
+mn_invert       lbsr    mn_lim
                 tst     menuOptNumber
                 bmi     mi_v
                 ldd     ,x              ; horizontal: between two limits
@@ -493,8 +503,8 @@ mi_v            lda     1,x             ; vertical
                 lda     3,x
                 deca
                 sta     <r2H
-                ldd     menuLeft        ; (inside the rounded corners: 0.525)
-                addd    #3
+                lbsr    mn_inx          ; (inside the rounded corners: 0.525)
+                subd    #1
                 std     <r3
                 ldd     menuRight
                 subd    #3
@@ -524,12 +534,7 @@ mf_sw           lbsr    k_DoPreviousMenu ; back to the bar (limits measured)
                 lbsr    mn_find
                 bcs     mf_x
                 ldb     mn_i            ; open it only if it has a submenu:
-                lda     #M_ITEM         ;   hovering never runs an action
-                mul
-                ldx     mn_cur
-                leax    OFF_ITEMS,x
-                leax    d,x
-                lda     2,x
+                lbsr    mk_ty1          ;   hovering never runs an action
                 bmi     mf_open
                 bita    #DYN_SUB_MENU
                 beq     mf_x
@@ -579,10 +584,9 @@ mf_par          ldb     menuNumber      ; the parent's box
 mfd_0           clra
                 rts
 ; X = a menu structure -> r2L/r2H, r3/r4: its box
-mf_rect         lda     ,x
+mf_rect         ldd     ,x
                 sta     <r2L
-                lda     1,x
-                sta     <r2H
+                stb     <r2H
                 ldd     2,x
                 std     <r3
                 ldd     4,x
@@ -624,7 +628,7 @@ mk_no           andcc   #~CC_C
 mk_type         ldb     menuNumber
                 ldx     #menuOptionTab
                 ldb     b,x
-                lda     #M_ITEM
+mk_ty1          lda     #M_ITEM         ; (B = the item)
                 mul
                 ldx     mn_cur
                 leax    OFF_ITEMS,x

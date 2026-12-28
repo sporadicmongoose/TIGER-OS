@@ -25,7 +25,7 @@ dmd_lp          cmpb    dt_nda,pcr
 dmd_end         lda     dt_nda,pcr
                 adda    #DT_GEOS_N
                 pshs    a
-                ora     #VERTICAL
+                ora     #VERTICAL|MENU_SIDE
                 sta     m_geos+6,pcr
                 puls    a
                 ldb     #11

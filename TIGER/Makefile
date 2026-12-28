@@ -699,7 +699,7 @@ apps/tigerwrite/twmenus.inc: tools/twmenus.py fonts/tiger8n.txt
 # at org 0 against the app API (geosapi.inc), finished by mkmod.py
 # (2026-12-28) one program with the File Manager's routines (apps/fm), in
 # banks: 15.9K, of which the part here stays in memory (tools/mkprog.py)
-$(BUILD)/desktop.mod: apps/desktop.asm apps/desktop/desktop.prof apps/desktop/*.asm apps/desktop/*.inc apps/fm/*.asm $(BUILD)/geosvars.inc $(BUILD)/aksyms.inc apps/desktop/dtmenus.inc apps/desktop/dticons.inc apps/desktop/dtbutton.inc tools/mkprog.py tools/farsplit.py
+$(BUILD)/desktop.mod: apps/desktop.asm apps/desktop/desktop.prof apps/desktop/*.asm apps/desktop/*.inc apps/fm/*.asm $(BUILD)/geosvars.inc $(BUILD)/aksyms.inc apps/desktop/dtmenus.inc apps/desktop/dtband.inc apps/desktop/dticons.inc apps/desktop/dtbutton.inc tools/mkprog.py tools/farsplit.py
 	LWASM=$(LWASM) $(PYTHON) tools/mkprog.py --profile apps/desktop/desktop.prof -Iinclude -I$(BUILD) -Iapps -DTARGET=$(TARGET) apps/desktop.asm $@
 	@# a size limit, as the Kernal's: what stays in memory (before 2026-12-28 the
 	@# whole deskTop, 51 pages, and the File Manager's 17 as it was wanted)
@@ -759,6 +759,8 @@ $(BUILD)/filetools.mod: $(BUILD)/tksyms.inc
 # the deskTop's generated tables
 apps/desktop/dtmenus.inc: tools/mkmenus.py fonts/tiger8n.txt
 	$(PYTHON) tools/mkmenus.py
+apps/desktop/dtband.inc: art/menu_band.py
+	$(PYTHON) art/menu_band.py $@
 apps/desktop/dticons.inc: art/icons.py
 	$(PYTHON) art/icons.py
 apps/desktop/dtbutton.inc: art/button.py fonts/tiger8.txt

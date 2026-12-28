@@ -43,9 +43,10 @@ trash_menu      fcb     0,12
                 fcb     SUB_MENU
                 fdb     m_trash
 
+                fdb     dt_band         ; (MENU_SIDE: what draws it)
 m_geos          fcb     12,45
-                fdb     0,90
-                fcb     VERTICAL|3
+                fdb     0,105
+                fcb     VERTICAL|MENU_SIDE|3
                 fdb     mi_tinfo
                 fcb     MENU_ACTION
                 fdb     act_about

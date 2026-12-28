@@ -16,6 +16,7 @@ while i < len(L) and L[i].startswith("char"):
 def w(s):
     return sum(len(g[ord(c)][0]) for c in s)
 CLR = "\x80"
+SIDE_W = 15                      # the Kernal's MN_SIDEW: a MENU_SIDE bar
 KSLOT = 14                       # the Kernal's MN_KSLOT: symbol and widest letter
 DA_MAX = 6                       # desk accessories listed under geos
 ITEM_H = 11                      # the Kernal's vertical item height (8-high font)
@@ -105,11 +106,12 @@ for lab, title, items in MENUS_ALL:
     right = min(255, left + 4 + widest + 5)
     if right == 255:
         left = right - (4 + widest + 5)
-    if lab == "geos":                    # room for the disk's desk accessories
-        right = max(right, left + 90)
+    if lab == "geos":                    # room for the disk's desk accessories,
+        right = max(right, left + 90) + SIDE_W   #   and the bar up its side
+        out.append("                fdb     dt_band         ; (MENU_SIDE: what draws it)")
     out += ["m_%s%s fcb     12,%d" % (lab, " " * max(1, 13 - len(lab)), 12 + ITEM_H * len(items)),
             "                fdb     %d,%d" % (left, right),
-            "                fcb     VERTICAL|%d" % len(items)]
+            "                fcb     VERTICAL|%s%d" % ("MENU_SIDE|" if lab == "geos" else "", len(items))]
     for il, t, s, act in items:
         # (0.713, the CUA rules) an item not there yet is dimmed, not hidden
         typ = "MENU_ACTION|ITEM_DIM" if act == "act_notyet" else "MENU_ACTION"

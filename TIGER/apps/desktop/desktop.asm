@@ -2971,6 +2971,85 @@ s_dt_printer    fcn     "Printer"
 ; tools/mkmenus.py with their CLEAR+key shortcuts (dt_keys)
                 include "tiger5.inc"    ; TIGER 5, the names' font (art/tiger5.py)
                 include "dtmenus.inc"
+; (2026-12-28) the bar up the TIGER menu's side: TIGER OS, the stripes above
+; it (art/menu_band.py). The Kernal calls it when it has drawn the menu. A
+; menu too short for all of it shows TIGER alone, black above.
+; Include dtband.inc: the picture, as code (far memory; data would be near)
+dt_band         lda     <r2H            ; (r2, r3, r4: the menu's box)
+                suba    #3              ; the last 3 rows: the corner is round
+                sta     dbn_y,pcr
+                suba    <r2L
+                deca                    ; the rows between
+                cmpa    #DT_BAND_H
+                blo     dbn_1
+                lda     #DT_BAND_H      ; (taller: black over the picture)
+dbn_1           cmpa    #DT_BAND_F
+                bhs     dbn_2
+                cmpa    #DT_BAND_S
+                lblo    dbn_x           ; no room: no bar
+                lda     #DT_BAND_S
+dbn_2           sta     dbn_h,pcr
+                inc     <r2L            ; black behind it all
+                dec     <r2H
+                ldd     <r3
+                pshs    d
+                addd    #1
+                std     <r3
+                addd    #14
+                std     <r4
+                ldd     <curPattern
+                pshs    d
+                lda     #1
+                jsr     SetPattern
+                jsr     Rectangle
+                puls    d
+                std     <curPattern
+                puls    d
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                stb     dbn_x0,pcr
+                lda     dbn_y,pcr
+                suba    dbn_h,pcr
+                sta     dbn_y,pcr       ; the first row's place
+                lda     #DT_BAND_H      ;   and the picture's rows before it
+                suba    dbn_h,pcr
+                sta     dbn_h,pcr
+                include "dtband.inc"
+dbn_x           rts
+; D, X, Y, U = four rows of the picture: drawn at dbn_y, which goes down one
+; for each; the first dbn_h are passed over
+dbn_4           pshs    x,y,u
+                bsr     dbn_row
+                puls    d
+                bsr     dbn_row
+                puls    d
+                bsr     dbn_row
+                puls    d
+dbn_row         tst     dbn_h,pcr
+                beq     dbr_1
+                dec     dbn_h,pcr
+                rts
+dbr_1           std     dbn_b+1,pcr
+                leax    dbn_b,pcr
+                stx     <r0
+                lda     dbn_x0,pcr
+                sta     <r1L
+                lda     dbn_y,pcr
+                sta     <r1H
+                inc     dbn_y,pcr
+                lda     #2
+                sta     <r2L
+                deca
+                sta     <r2H
+                jmp     BitmapUp
+dbn_y           fcb     0
+dbn_h           fcb     0
+dbn_x0          fcb     0
+dbn_b           fcb     130,0,0         ; (BitmapUp: 2 bytes as they are)
                 include "trash.asm"
 
 ; (0.659; 2026-11-17) with no window

@@ -109,6 +109,7 @@ HORIZONTAL      equ     %00000000
 VERTICAL        equ     %10000000
 CONSTRAINED     equ     %01000000
 UN_CONSTRAINED  equ     %00000000
+MENU_SIDE       equ     %00100000       ; (2026-12-28) a bar up a pull-down's side (kernal/menu.asm)
 MENU_ACTION     equ     $00
 SUB_MENU        equ     $80
 DYN_SUB_MENU    equ     $40
