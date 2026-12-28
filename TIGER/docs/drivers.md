@@ -140,9 +140,9 @@ OS-9 has it. Voices, songs and speech go through a sound device chosen in Settin
   Toolkit's Bell return at once: the frame's interrupt gives 2 ms of each of six frames to the single-bit sound.
 - **A driver's module** (apps/sndssc.asm, sndo90.asm, sndgmc.asm) is its table (DV_, apps/soundlib.asm) and
   drivers/snddrv.inc. The library loads the one in use at SN_OPEN and lets it go at SN_CLOSE. It stays in near memory.
-- **The Speech/Sound Cartridge on a Color Computer 3** runs from the computer's clock and was made before that
-  machine: TIGER is at 0.89 MHz for every byte to it and while it sounds or speaks, then fast again. Nothing timed for
-  1.79 MHz (serial DriveWire, the hi-res joystick) may run meanwhile, so programs read their files before SN_OPEN.
+- **The Speech/Sound Cartridge on a Color Computer 3** runs from the computer's clock. The computer stays at
+  1.79 MHz; the driver doubles the periods it gives the sound chip, so the notes are at their pitch. 12 bits hold them
+  up from key 13, the lowest key SN_CAPS gives there. The speech chip has a clock of its own.
 - **DV_RUN** gets the library's tick in X and calls it each 60th until it answers carry set.
 - **No device plays a song in the background yet** (SNF_BGSONG): the sound chips' is next, stepped by the frame's
   interrupt. GIME Sound (drivers/sound3.asm), a Color Computer 3's DAC in the background, is off the disks.

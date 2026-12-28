@@ -66,7 +66,7 @@ class Bus:
         self.lastvs = 0
         self.ssc = False
         self.psg = []
-        self.speed, self.fast = [], 0
+        self.speed = []
         self.irq = None
 
     def read(self, a):
@@ -91,8 +91,6 @@ class Bus:
             self.dac.append((self.cpu[0].cycles, a, v))
         if a in (0xFFD8, 0xFFD9):
             self.speed.append(a & 1)
-        if a == 0xFF7E and self.speed and self.speed[-1]:
-            self.fast += 1
         if a in (0xFF41, 0xFF7E):
             self.psg.append((a, v))
         self.m[a] = v
@@ -274,12 +272,18 @@ def device_checks():
     ok(L.cpu.cc & 1, "SN_PLAY: not a song, refused")
     L.bus.m[MM["mmuKind"]] = 2
     L.note(1, 0)
-    L.bus.speed = []
+    L.bus.psg = []
     L.note(2, 49)
-    held = L.bus.speed[-1]
+    v = [v for a, v in L.bus.psg if a == 0xFF7E]
+    ok(v == [4, 508 & 255, 5, 1, 10, 13], "on a Color Computer 3: twice the period, the same pitch %s" % v)
     L.note(2, 0)
-    ok(held == 0 and L.bus.speed[-1] == 1 and L.bus.fast == 0,
-       "on a Color Computer 3: 0.89 MHz for every byte to it and while a note is held, then fast again")
+    ok(L.caps()[4] == 13, "on a Color Computer 3: its lowest key 13")
+    for k, per in ((13, 4068), (12, 2155)):         # (12 bits: below, an octave up)
+        L.bus.psg = []
+        L.note(2, k)
+        v = [v for a, v in L.bus.psg if a == 0xFF7E]
+        ok(v[:4] == [4, per & 255, 5, per >> 8], "key %d there: period %d %s" % (k, per, v))
+    ok(L.bus.speed == [], "the computer's speed never touched")
     L.bus.m[MM["mmuKind"]] = 0
     L.call(CLOSE)
     ok(L.frees == 1, "SN_CLOSE: its driver let go")

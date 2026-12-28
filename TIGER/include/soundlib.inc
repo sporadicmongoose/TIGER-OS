@@ -19,10 +19,6 @@
 ;       bitb  #SNF_MUSIC
 ;       beq   nomusic           ; "This needs a sound device."
 ;
-; Read files before SN_OPEN, or after SN_CLOSE: a Color Computer 3 runs at
-; 0.89 MHz while the Speech/Sound Cartridge plays or speaks (it was made for
-; that clock), and serial DriveWire is timed for 1.79.
-;
 ; A call the device can't do returns carry set, X = NO_SOUND_DEV (the
 ; computer's own sound) or DEV_NOT_FOUND (a sound device without it);
 ; ErrorBox has the words for both. A song with more voices than the device

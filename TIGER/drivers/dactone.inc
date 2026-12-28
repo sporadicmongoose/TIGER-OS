@@ -72,14 +72,7 @@ tn_b            zmb     7               ; phase, step, level, the 60ths left, al
 
 ; the cartridge reset, then its status' bit 7 within about a
 ; second, half that on a Color Computer 3 (no cartridge: the bus floats, bit 7 clear)
-smt_ssc         lda     mmuKind         ; (a Color Computer 3: at the pak's
-                cmpa    #2              ;   speed, apps/snd_ssc.asm)
-                bne     smt_0
-                sta     $FFD8
-                bsr     smt_0
-                sta     $FFD9
-                rts
-smt_0           lda     #1
+smt_ssc         lda     #1
                 sta     $FF7D
                 ldx     #200
 smt_1           leax    -1,x

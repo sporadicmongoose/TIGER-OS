@@ -27,71 +27,52 @@ SAY_CUT         equ     60              ; text sent at most this much at once
 
 ssc_drv         fcb     3
                 fcb     SNF_MUSIC|SNF_TONE|SNF_SPEECH|SNF_NOISE|SNF_BACKGND
-                lbra    z_ssc_find
-                lbra    z_ssc_opn         ; (0.642: the sound on only while a
-                lbra    z_ssc_close       ;   note is set or it speaks; no buzz
+                lbra    ssc_find
+                lbra    ssc_opn         ; (0.642: the sound on only while a
+                lbra    ssc_close       ;   note is set or it speaks; no buzz
                 lbra    z_ssc_nt          ;   while a program waits with it open)
-                lbra    z_ssc_qt
+                lbra    ssc_qt
                 lbra    z_hw_run
-                lbra    z_ssc_sy
+                lbra    ssc_sy
                 lbra    ssc_stat
-                lbra    z_ssc_reg
+                lbra    ssc_reg
 
-; (2026-12-28; the owner: a real pak has trouble at double speed) the pak
-; runs from the computer's own clock and was made before the Color Computer 3:
-; there every call to it, and all the time a voice sounds or it speaks, is at
-; 0.89 MHz; then fast again. Its notes and its speech are so at their pitch.
-; (Nothing timed for 1.79 MHz may run meanwhile: the serial DriveWire, the
-; hi-res joystick. Programs read their files before they open sound.)
-z_ssc_find      bsr     ssc_slow
-                lbsr    ssc_find
-                bra     ssc_fast
-z_ssc_opn       bsr     ssc_slow
-                lbsr    ssc_opn
-                bra     ssc_fast
-z_ssc_close     bsr     ssc_slow
-                lbsr    ssc_close
-                bra     ssc_fast
-z_ssc_nt        bsr     ssc_slow
-                tst     sm_hold,pcr     ; (a song: kept for the tick's end)
-                bne     z_sn_k
-                lbsr    ssc_nt
-                bra     ssc_fast
-z_sn_k          lbra    ssc_keep
-z_ssc_qt        bsr     ssc_slow
-                lbsr    ssc_qt
-                bra     ssc_fast
-z_hw_run        bsr     ssc_slow
-                stx     ssc_tk,pcr      ; (the library's tick, inside ours)
+; (2026-12-28; the owner: assume it works at 2 MHz) a Color Computer 3 keeps
+; its speed. The pak's processor and its sound chip run from the computer's
+; clock: there the periods are doubled (ssc_pit), or all is an octave high.
+; That takes 12 bits up to key 13, what SN_CAPS says is the lowest; below it
+; a key sounds an octave up. The speech chip has a clock of its own.
+z_ssc_nt        tst     sm_hold,pcr     ; (a song: kept for the tick's end)
+                lbne    ssc_keep
+                lbra    ssc_nt
+z_hw_run        stx     ssc_tk,pcr      ; (the library's tick, inside ours)
                 lbsr    ssc_none
                 leax    ssc_tick,pcr
-                lbsr    hw_run
-                bra     ssc_fast
-z_ssc_sy        bsr     ssc_slow
-                lbsr    ssc_sy
-                bra     ssc_fast
-z_ssc_reg       bsr     ssc_slow
-                lbsr    ssc_reg
-                bra     ssc_fast
-                include "../drivers/sndslow.inc"
+                lbra    hw_run
 
 ; ssc_wait: until the cartridge takes a byte (status bit 7 set), then a
 ; moment more (its User Guide's programs wait so). Carry set: it never did
-; (about half a second: no cartridge, or it has gone).
+; (about a second and a half: no cartridge, or it has gone).
 ssc_wait        pshs    x
-                ldx     #0
+                lda     mmuKind         ; (a Color Computer 3: twice round, the
+                pshs    a               ;   same time)
+ssw_r           ldx     #0
 ssw_l           lda     SSC_DATA
                 bmi     ssw_ok
                 leax    -1,x
                 cmpx    #0
                 bne     ssw_l
+                lda     ,s
+                clr     ,s
+                cmpa    #2
+                beq     ssw_r
                 orcc    #1
-                puls    x,pc
+                puls    a,x,pc
 ssw_ok          ldx     #24
 ssw_d           leax    -1,x
                 bne     ssw_d
                 andcc   #$FE
-                puls    x,pc
+                puls    a,x,pc
 
 ; ssc_put: A sent to the cartridge. Carry set: it did not take it.
 ssc_put         pshs    a
@@ -275,10 +256,7 @@ ssc_qt          lbsr    ssc_none
                 clr     sm_vm,pcr
                 lbsr    snd_off
                 lbra    ssc_quiet
-ssc_sy          lda     mmuKind         ; (2026-12-28) a Color Computer 3: always
-                cmpa    #2              ;   waited for, at the pak's speed
-                beq     syw_r
-                tst     joyPort         ; (0.655; a tester on 0.644: the system
+ssc_sy          tst     joyPort         ; (0.655; a tester on 0.644: the system
                 beq     syw_r           ;   paused while the cartridge spoke)
                 lbsr    snd_on          ; the mouse on the left port: its reads
                 lbra    ssc_say         ;   keep the cartridge's sound line
@@ -408,8 +386,16 @@ ssc_pit         pshs    a
                 lslb
                 leax    ssc_per,pcr
                 abx
-                ldd     ,x              ; coarse, fine
-                pshs    a
+                lda     mmuKind
+                cmpa    #2
+                bne     spt_1
+                ldd     ,x              ; a Color Computer 3: twice the clock,
+                lslb                    ;   twice the period
+                rola
+                cmpa    #$10            ; (12 bits)
+                blo     spt_2
+spt_1           ldd     ,x              ; coarse, fine
+spt_2           pshs    a
                 lda     1,s
                 lsla
                 lbsr    ssc_sreg        ; fine

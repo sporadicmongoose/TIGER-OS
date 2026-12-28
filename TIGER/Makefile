@@ -873,7 +873,7 @@ $(BUILD)/iolib.mod: apps/iolreg.asm apps/ioldev.asm apps/iodisp.asm include/devt
 $(BUILD)/printer.mod: apps/iolprn.asm include/devtab.inc
 $(BUILD)/maps.mod: apps/vmupper.asm apps/vmatask.asm $(BUILD)/ksyms.inc
 $(BUILD)/soundlib.mod: $(BUILD)/aksyms.inc drivers/sndmux.inc drivers/dactone.inc $(BUILD)/snd_tab.inc
-$(BUILD)/sndssc.mod $(BUILD)/sndo90.mod $(BUILD)/sndgmc.mod: drivers/snddrv.inc drivers/sndmux.inc drivers/sndslow.inc apps/snd_ssc.asm apps/snd_soft.asm apps/snd_gmc.asm $(BUILD)/snd_tab.inc
+$(BUILD)/sndssc.mod $(BUILD)/sndo90.mod $(BUILD)/sndgmc.mod: drivers/snddrv.inc drivers/sndmux.inc apps/snd_ssc.asm apps/snd_soft.asm apps/snd_gmc.asm $(BUILD)/snd_tab.inc
 $(BUILD)/speech.mod: $(BUILD)/speech_tab.inc $(BUILD)/aksyms.inc
 $(BUILD)/speech_tab.inc: tools/mkspeech.py speech/rules.txt
 	$(PYTHON) tools/mkspeech.py $@
