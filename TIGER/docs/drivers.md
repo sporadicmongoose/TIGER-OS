@@ -183,7 +183,7 @@ starts on it; nothing offers it yet. Needs 512K for now: without room, the 320 x
 - The Kernal still shapes each character, a bit a dot, in a strip at $1400; the driver puts it on the screen.
 - What a menu or a box covers is kept in the save-under area's blocks; what doesn't fit is redrawn by its program.
 - One page of the pool stays, to bring $0400 back after a full-screen mode.
-- It has the driver standard's class, card and entries (`include/drvcard.inc`): FIND, START, STOP, and INFO as export 1.
+- It is made to the driver standard (docs/driver-standard.md): its card, and FIND, START, STOP, HIDE, SHOW, COLOURS and SCREEN.
 
 A Kernal routine calls `Rectangle`, never `k_Rectangle`: the same three bytes. `make tests` checks it (tools/drawcheck.py).
 

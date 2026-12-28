@@ -391,6 +391,7 @@ $(BUILD)/tigerprod.dsk: $(BUILD)/boot.bin $(BUILD)/tora.da $(BUILD)/music.mod $(
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin \
 		--name Productivity --runtime --swap -1 $(PRODFILES) $@
 # (2026-12-28) nor the display drivers' full parts: it has no Display panel
+DSK156 := $(subst --util "GIME Screen=$(BUILD)/full3.mod",,$(DSK156))
 DSK156 := $(subst --util "Display.VDG=$(BUILD)/vidvdg.mod",,$(subst --util "Display.GIME=$(BUILD)/vidgime.mod",,$(DSK156)))
 $(BUILD)/tiger156.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(MODS) $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" \

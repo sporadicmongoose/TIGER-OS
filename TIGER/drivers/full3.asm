@@ -7,11 +7,8 @@
 ; go after, as it does GIME Desk (the 1-bit screen shown another way), and
 ; finds it in the same way (include/gimedesk.inc).
 ;
-; The first driver made to the driver standard (2026-12-28, draft 3): the
-; module's class, the card, and the entries FIND, START and STOP after it.
-; Export 0 is the card, export 1 INFO (it belongs in the full part, in far
-; memory, with FEATURES and APPLY, when drivers can be divided).
-; What stays: one pool page (ds_beg), and the part that draws
+; Made to the driver standard (docs/driver-standard.md): the card, and the low
+; part's calls, FIND to SCREEN. What stays: one pool page (ds_beg), and the part that draws
 ; (drivers/draw3.asm) at $0400, where the 1-bit screen was. A full-screen
 ; mode may use that memory, so the page brings it back from a copy past the
 ; end of the picture in the screen's fifth block.
@@ -20,7 +17,7 @@
                 include "geosregs.inc"
                 include "geosconst.inc"
                 include "module.inc"
-                include "drvcard.inc"
+                include "driver.inc"
                 include "geosapi.inc"
                 include "geosvars.inc"
                 include "memmap.inc"
@@ -47,24 +44,14 @@ mod_start       fdb     M_SYNC
                 fdb     0
                 fcb     MC_VIDEO
                 fcb     0
-mod_name        fcs     "GIME Screen"
-f_exports       fdb     f_card,f_info
+; the card (include/driver.inc): its full part is "Display.GIME", as Video's
+f_card          DRIVER_CARD MC_DISPLAY,5,DRM_CC3,0,DRB_BUILTIN
+                fcn     "Display.GIME"
 
-; the card (include/drvcard.inc)
-f_card          fcc     "DR"
-                fcb     1               ; the standard's version
-                fcb     MC_VIDEO
-                fcb     5               ; its kind: Display's Screen
-                fcb     DRM_CC3
-                fcb     0               ; (no flags: its interrupt is the pointer's)
-                fcb     3               ; entries
-                fdb     f_title-f_card
-                fdb     0               ; (no far part yet)
-                fdb     0,0
-                lbra    f_there         ; FIND
-                lbra    f_start         ; START
-                lbra    f_stop          ; STOP
-f_title         fcn     "Color Computer 3, 320 x 225"
+mod_name        fcs     "GIME Screen"
+; the low part's calls (docs/driver-standard.md, 5; DRL_)
+f_exports       fdb     f_there,f_start,f_stop,f_hide,f_show,f_show,f_info
+f_nexp          equ     (*-f_exports)/2
 
 ; FIND: carry set: not a Color Computer 3
 f_there         pshs    a
@@ -77,7 +64,20 @@ f_there         pshs    a
                 rts
 fth_y           andcc   #$FE
                 rts
-; INFO: X = what it shows, as it is now (DRV_* in include/drvcard.inc)
+; HIDE, SHOW (a full-screen mode comes and goes), COLOURS (SHOW: on already, it
+; sets the GIME again). Not on: nothing to do. Every register kept
+f_hide          pshs    x
+                lbsr    f_find
+                bcs     fhs_x
+                jsr     DK_HIDE,x
+                bra     fhs_x
+f_show          pshs    x
+                lbsr    f_find
+                bcs     fhs_x
+                jsr     DK_SHOW,x
+fhs_x           andcc   #$FE
+                puls    x,pc
+; SCREEN: X = what it shows, as it is now (DSC_*, include/driver.inc)
 f_info          pshs    d,y
                 lbsr    f_find
                 clra

@@ -69,7 +69,7 @@ The module's type is `MT_DRIVR`, with the class at +13 and the lowest Kernal ver
 | 0 | FIND | is the device there? Carry set if not. Leaves the hardware as it was |
 | 1 | START | take the device, with the settings block in X. Carry set, X = the error: nothing has changed |
 | 2 | STOP | give everything back. May be called twice. Carry set, X = DEVICE_BUSY: something is using it (a program laid out for this screen), nothing has changed |
-| 3 up | the class's | display: 3 HIDE and 4 SHOW (a full-screen program comes and goes; no memory is given back), 5 COLOURS (the monitor or the palette changed) |
+| 3 up | the class's | display: 3 HIDE and 4 SHOW (a full-screen program comes and goes; no memory is given back), 5 COLOURS (the monitor or the palette changed), 6 SCREEN (X = its size, colours, bytes a row, bits a dot and blocks now: DSC_ in driver.inc) |
 
 What only START and STOP need may be let go in between: the module is loaded again for them, and only what works stays in near memory. 1K is the aim; a screen's drawing takes more (the first is 3.8K, in the old screen's place).
 

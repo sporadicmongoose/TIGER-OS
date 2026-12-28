@@ -33,6 +33,26 @@ DRF_SLOW        equ     4               ; can't run at 1.79 MHz
 DRF_NOFULL      equ     8               ; it has no full part
 DRF_FULL        equ     128             ; this is a full part
 
+; the low part's exports: three for every class, then the class's
+DRL_FIND        equ     0               ; carry set: it isn't there
+DRL_START       equ     1               ; X = its settings. Carry set, X = the
+                                        ;   error: nothing has changed
+DRL_STOP        equ     2               ; everything given back
+DRL_CLASS       equ     3
+; display's
+DRL_HIDE        equ     3               ; a full-screen program comes,
+DRL_SHOW        equ     4               ;   and goes
+DRL_COLOURS     equ     5               ; the monitor or the palette changed
+DRL_SCREEN      equ     6               ; X = what it shows, as it is now:
+DSC_WIDTH       equ     0               ; (2) dots across
+DSC_ROWS        equ     2               ; (2)
+DSC_COLS        equ     4               ; (2) colours
+DSC_BPR         equ     6               ; (2) bytes a row
+DSC_BITS        equ     8               ; bits a dot
+DSC_NB          equ     9               ; 8K blocks it takes
+DSC_B0          equ     10              ; the first (0: not on)
+DSC_FLIP        equ     11              ; nonzero: two screens
+
 ; the full part's exports, the same for every class; the class's follow
 DRX_FEATURES    equ     0               ; X = a buffer, D its size, U = the low
                                         ;   part's card -> the settings table in

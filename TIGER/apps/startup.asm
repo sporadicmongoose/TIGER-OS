@@ -17,7 +17,6 @@
                 include "geosconst.inc"
                 include "memmap.inc"
                 include "module.inc"
-                include "drvcard.inc"
                 include "geosvars.inc"
                 include "susyms.inc"
                 include "geosapi.inc"
@@ -114,9 +113,9 @@ fs_on           lda     vidCfg
                 stx     mdl_d
                 jsr     md_load
                 bcs     fso_no
-                ldy     fs_d+4,pcr      ; (its card, then START)
+                ldy     fs_d+6,pcr      ; (START, include/driver.inc)
                 ldx     #vidCfg
-                jsr     DRC_START,y
+                jsr     ,y
                 pshs    cc
                 leax    fs_d,pcr
                 jsr     md_free
@@ -125,8 +124,8 @@ fs_on           lda     vidCfg
 fso_no          lda     #4
                 sta     vidCfg
 fso_x           rts
-fs_d            fcb     $FF,2           ; its descriptor (kernal/modstub.asm)
-                fdb     0,0,0
+fs_d            fcb     $FF,3           ; its descriptor (kernal/modstub.asm)
+                fdb     0,0,0,0
 fs_nm           fcn     "GIME Screen"
 
 ;----------------------------------------------------------------------
