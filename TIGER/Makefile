@@ -474,7 +474,7 @@ $(BUILD)/tigersdc2.dsk: $(BUILD)/tiger.dsk $(BUILD)/anytrack.bin $(BUILD)/bootsd
 # port (XRoar, FPGA CoCos). The DriveWire disks are 35-track images.
 DVSYMS := DRV_AREA dk_live dk_wr dk_side dk_dstep dv_lsn dv_alsn dv_part dk_stx xc_wdk xc_inval rs_fs kb_mscan kb_cur
 # (0.707) the watchdog's map of the Kernal's code blocks
-$(BUILD)/wdmap.inc: $(BUILD)/kernal720.bin $(BUILD)/kernal.bin tools/mkwdmap.py
+$(BUILD)/wdmap.inc: $(BUILD)/kernal720.bin $(BUILD)/kernal.bin tools/mkwdmap.py drivers/draw3.asm
 	$(PYTHON) tools/mkwdmap.py $@ $(BUILD)/kernal.lst $(BUILD)/kernal720.lst
 $(BUILD)/drivers.mod: $(BUILD)/wdmap.inc
 $(BUILD)/p6309.inc: $(BUILD)/kernal720.bin tools/mk6309.py

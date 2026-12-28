@@ -9,7 +9,11 @@ writes, nothing outside the listing such as a driver put after it) and it
 lies past the jump table ($9B00 on: the upper-area gate patches it). Those
 blocks are the Kernal's code that nothing should change while TIGER runs;
 the watchdog sums them a block a tick and compares.
+(2026-12-28) Nor the blocks where a screen's driver puts a JMP over the
+Kernal's own drawing (drivers/draw3.asm, d_hooks): the watchdog took that for
+damage, put the Kernal back under the driver and stopped the program.
 """
+import os
 import re
 import sys
 
@@ -20,13 +24,34 @@ STI = {0xA7: 1, 0xE7: 1, 0xED: 2, 0xAF: 2, 0xEF: 2, 0x6F: 1, 0x6C: 1, 0x6A: 1,
        0x63: 1, 0x60: 1, 0x68: 1, 0x67: 1, 0x64: 1, 0x66: 1, 0x69: 1}
 
 
+DRAW3 = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "drivers", "draw3.asm")
+
+
+def hooks():
+    """the names in draw3.asm's d_hooks"""
+    names, on = [], False
+    for line in open(DRAW3):
+        on = on or line.startswith("d_hooks")
+        m = on and re.match(r"(?:d_hooks)?\s+fdb\s+(\w+),d_|(?:d_hooks)?\s+fdb\s+(\w+),\w+", line)
+        if on and re.match(r"\s+fdb\s+0\b", line):
+            return names
+        if m:
+            names.append(m.group(1) or m.group(2))
+    raise SystemExit("mkwdmap: no d_hooks in draw3.asm")
+
+
 def scan(path):
     code, bad = set(), set()
+    left = set(hooks())
     for line in open(path, errors="replace"):
         m = re.match(r"^([0-9A-F]{4}) ((?:[0-9A-F]{2})+)\s+(.*)$", line)
         if not m:
             continue
         a, b, t = int(m.group(1), 16), bytes.fromhex(m.group(2)), m.group(3).upper()
+        lab = re.match(r"\([^)]*\):\d+\s{1,9}(\w+)", m.group(3))
+        if lab and lab.group(1) in left:
+            left.discard(lab.group(1))
+            bad.update(range(a, a + 3))
         if re.search(r"\b(FCB|FDB|FCC|FCN|FCS|ZMB|RMB|FILL|BSZ)\b", t):
             bad.update(range(a, a + len(b)))
             continue
@@ -52,6 +77,8 @@ def scan(path):
                 n = None
         if n:
             bad.update(range(tgt - 1, tgt + n + 1))
+    if left:
+        raise SystemExit("mkwdmap: %s: not found: %s" % (path, " ".join(sorted(left))))
     return code, bad
 
 

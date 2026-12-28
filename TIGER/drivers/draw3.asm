@@ -53,8 +53,11 @@ d_bs            fcb     0               ; DR_BS: the save-under's
 d_sn            fcb     0               ; DR_SN: how many
 d_stab          fdb     0               ; DR_STAB: -> 8 words in the part that
                                         ;   stays: where each entry starts
-d_pal           fcb     $00,$3E,$38,$26,$24,$12,$09,$36 ; DR_PAL
-                fcb     $1B,$2D,$07,$22,$02,$01,$0B,$3F
+; (2026-12-28: the GUI's 16: 0-7 are dark, 8-15 light, n and 15 - n opposites)
+d_pal           fcb     $00,$01,$02,$09,$28,$22,$24,$07 ; DR_PAL: black, navy, dark green,
+                                        ;   blue, purple, brown, red, dark grey
+                fcb     $38,$36,$12,$1D,$18,$2D,$26,$3F ; light grey, yellow, green, sky
+                                        ;   blue, teal, magenta, orange, white
                 jmp     d_grey          ; DR_GREY: for TigerDraw
                 jmp     d_cput          ; DR_PUT, DR_GET, DR_COPY: for the
                 jmp     d_cget          ;   Display Manager (include/draw3.inc)
@@ -160,8 +163,8 @@ drg_l           lda     ,x+
 d_rts           rts
 
 ; d_pal in a composite monitor's codes (video3cmp.inc's table)
-d_palc          fcb     $00,$36,$20,$15,$06,$1F,$0B,$24
-                fcb     $1D,$08,$10,$04,$02,$00,$0C,$30
+d_palc          fcb     $00,$00,$02,$0B,$08,$04,$06,$10
+                fcb     $20,$24,$1F,$2C,$1D,$08,$15,$30
 d_hooks         fdb     PutChar,d_putc  ; (first: d_putc goes on to it, d_old)
                 fdb     Rectangle,d_rect
                 fdb     InvertRectangle,d_irect
@@ -1004,7 +1007,8 @@ d_test          ldd     <r3
                 lbsr    d_out
                 puls    u
                 lda     d_tv
-                bne     dte_w
+                cmpa    #8              ; (0-7 are dark)
+                bhs     dte_w
                 orcc    #$01
                 rts
 dte_w           andcc   #$FE
@@ -1597,15 +1601,15 @@ omp_n           ldu     #d_tab          ; 4 dots: A's high half which, B's what
                 eorb    1,x
                 std     ,x++
                 rts
-; op_get: the piece's dots to d_src, a bit each (colour 0 = 1)
+; op_get: the piece's dots to d_src, a bit each (1: a dark one, 0-7)
 op_get          lbsr    op_grp
 ogt_l           ldb     #4
 ogt_b           lda     ,x
-                anda    #$F0
-                suba    #1              ; (carry: it was 0)
+                coma                    ; (carry: a dark one)
+                lsla
                 rol     d_v
                 lda     ,x+
-                anda    #$0F
+                anda    #$08
                 suba    #1
                 rol     d_v
                 decb
