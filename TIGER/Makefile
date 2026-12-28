@@ -161,11 +161,10 @@ DSKFILES := --app "DESK TOP=$(BUILD)/desktop.mod" --app TigerSHELL=$(BUILD)/shst
 	--panel "Clock Info=$(BUILD)/clockinfo.mod" --panel "Settings=$(BUILD)/settings.mod" --panel "Disk Utilities=$(BUILD)/diskutil.mod" --panel "TIGER Info=$(BUILD)/tigerinfo.mod" --panel "Trash=$(BUILD)/trash.mod" --panel "Thistle=$(BUILD)/thset.mod" --panel "Joystick=$(BUILD)/joystick.mod" --panel "Multi-Pak=$(BUILD)/mpiset.mod" --panel "File Name=$(BUILD)/fname.mod" --util "Error Messages=$(BUILD)/errors.mod" --util "Partitions=$(BUILD)/parted.mod" --util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "Display Manager=$(BUILD)/tdraw.mod" --util "Display Calls=$(BUILD)/dispcalls.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Print Library=$(BUILD)/printer.mod" --util "Math Library=$(BUILD)/mathlib.mod" --util "Font Library=$(BUILD)/fontlib.mod" --util "Sound Library=$(BUILD)/soundlib.mod" --util "Sound SSC=$(BUILD)/sndssc.mod" --util "Sound O90=$(BUILD)/sndo90.mod" --util "Sound GMC=$(BUILD)/sndgmc.mod" --util "Speech=$(BUILD)/speech.mod" --panel "Sound=$(BUILD)/sndset.mod" --panel "Printer=$(BUILD)/prnset.mod" --panel "Print Test=$(BUILD)/prntest.mod" --util "Panels=$(BUILD)/panels.mod" --util "Sprites=$(BUILD)/sprites.mod" --util "Drivers=$(BUILD)/drivers.mod" --util "DriveWire=$(BUILD)/dwdrv.mod" --util "Becker=$(BUILD)/bkdrv.mod" --util "IDE=$(BUILD)/idedrv.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" --util "PSG RAM=$(BUILD)/psgdrv.mod" --util "SDC=$(BUILD)/sdcdrv.mod" --util "MOOH SD=$(BUILD)/moohsd.mod" --util "Disk Cache=$(BUILD)/xcache.mod" --util "Swap Windows=$(BUILD)/swapwin.mod" --util "Start-up=$(BUILD)/startup.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Gate=$(BUILD)/hyfsgate.mod" --util "HyFS Write=$(BUILD)/hyfswr.mod" --util "HyFS Memory=$(BUILD)/hyfsmem.mod" --util "Scheduler=$(BUILD)/sched.mod" --util "Scheduler 3=$(BUILD)/sched3.mod" --util "Floppy Format=$(BUILD)/fmtflp.mod" --panel "RS-DOS Disk=$(BUILD)/rsdos.mod" --panel "Programs=$(BUILD)/programs.mod" --panel "User Manager=$(BUILD)/users.mod"
 
 # (2026-12-28) programs that go on the disks divided (tools/mkprog.py): their
-# code runs from far memory. None yet: with calc mines notepad sysinfo taskmgr
-# clock drives thset setup settings divided, System Info stopped a stock 64K
-# from HyFS (tools/check_access.py stock) and a Color Computer 3 stopped after a
-# full-screen GIME mode (tools/check_gime24.py)
-BANKED :=
+# code runs from far memory. Checked by tools/check_access.py (each opened from
+# HyFS or RBF and closed again) and tools/check_gime24.py. Not Set Up: during
+# start-up from an RBF drive it stops a Color Computer 3 at its second page
+BANKED := calc mines notepad sysinfo taskmgr clock drives thset settings
 DSKWHOLE := $(DSKFILES)
 $(foreach m,$(BANKED),$(eval DSKFILES := $$(subst $$(BUILD)/$(m).mod,$$(BUILD)/banks/$(m).mod,$$(DSKFILES))))
 MODS += $(BANKED:%=$(BUILD)/banks/%.mod)

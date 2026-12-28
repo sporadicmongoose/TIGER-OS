@@ -2,7 +2,7 @@
 
 As of 28 December 2026
 
-TIGER went from 0.720 to 0.8.48 between 12 and 28 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.8.49 between 12 and 28 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -32,6 +32,20 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.8.49 [Kernal 0.2.55] (28 December)
+
+#### Added
+- **Nine programs run from far memory:** Calculator, Minesweeper, Notepad, System Info, Task Manager, Clock, Drives, Thistle and Settings. A program can now be larger than the memory it runs in.
+- **Background tasks whose code is in far memory** work on a Color Computer 2, with or without a memory board.
+
+#### Changed
+- The Kernal keeps the screen's size in variables. Nothing looks different yet; it is the first step to a Kernal that draws on a Color Computer 3's larger screens.
+- Sound drivers may be told the note that comes next (docs/drivers.md).
+
+#### Fixed
+- **Speech/Sound Cartridge music.** The notes of a chord began up to 18 thousandths of a second apart, and a Color Computer 3 changed speed at every rest. They now begin together, as near as the cartridge can, and the speed stays the same for the whole song.
+- A Color Computer 3 could stop after a program's full-screen mode.
 
 ### 0.8.48 [Kernal 0.2.54] (28 December)
 

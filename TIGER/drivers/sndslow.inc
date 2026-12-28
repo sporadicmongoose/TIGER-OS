@@ -12,6 +12,8 @@ ssc_fast        pshs    cc,a
                 lda     mmuKind
                 cmpa    #2
                 bne     ssf_x
+                tst     sm_hold,pcr     ; (a song: slow to its end)
+                bne     ssf_x
                 tst     sm_vm,pcr       ; (a note is held: still slow)
                 bne     ssf_x
                 sta     $FFD9

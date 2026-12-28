@@ -49,7 +49,9 @@ DV_FLAGS        equ     1               ; fcb: SNF_ bits
 DV_FIND         equ     2               ; there? carry set if not
 DV_OPEN         equ     5               ; the CoCo's sound switched to it
 DV_CLOSE        equ     8               ; quiet, the CoCo's sound as it was
-DV_NOTE         equ     11              ; A = voice, B = key (0 off)
+DV_NOTE         equ     11              ; A = voice, B = key (0 off); A = voice
+                                        ;   + 8: the key it sounds next (a
+                                        ;   driver may ignore it)
 DV_QUIET        equ     14
 DV_RUN          equ     17              ; sm_tick each 60th until carry set
 DV_SAY          equ     20              ; r0 = text
@@ -1093,6 +1095,7 @@ spv             ldx     V_PTR,u
                 blo     spv_n
                 clr     V_ON,u
                 lbsr    vo_off
+                bsr     vo_next         ; (what comes after the gap)
 spv_n           ldd     sp_t,pcr
                 cmpd    V_TEND,u
                 blo     spv_x
@@ -1142,13 +1145,37 @@ spv_end         ldd     #0
                 lbra    vo_off
 spv_x           rts
 
+; vo_next (2026-12-28): U = a voice just let go: the key it sounds next told
+; to the driver (DV_NOTE, A = the voice + 8), which may set its pitch in the
+; gap between. The Speech/Sound Cartridge takes 4.5 ms a register: a chord's
+; second voice was heard up to 18 ms after its first
+vo_next         ldx     V_PTR,u
+von_w           cmpx    s_end,pcr
+                bhs     vo_x
+                ldd     ,x++
+                cmpd    #$FF7F
+                beq     vo_x
+                tstb
+                bpl     von_w           ; (the score's own words)
+                anda    #$3F
+                beq     vo_x            ; a rest
+                adda    #12
+                cmpa    #88
+                bhi     vo_x
+                tfr     a,b
+                lda     V_IX,u
+                cmpa    sm_nv,pcr
+                bhs     vo_x
+                adda    #8
+                bra     vo_do
+
 ; vo_on: U = a voice, B = a key: sounded (if the device has the voice);
 ; vo_off: let go
 vo_off          clrb
 vo_on           lda     V_IX,u
                 cmpa    sm_nv,pcr
                 bhs     vo_x
-                pshs    u
+vo_do           pshs    u
                 pshs    d
                 lbsr    sm_drv
                 puls    d

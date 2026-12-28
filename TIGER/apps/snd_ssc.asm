@@ -53,12 +53,18 @@ z_ssc_close     bsr     ssc_slow
                 lbsr    ssc_close
                 bra     ssc_fast
 z_ssc_nt        bsr     ssc_slow
+                tst     sm_hold,pcr     ; (a song: kept for the tick's end)
+                bne     z_sn_k
                 lbsr    ssc_nt
                 bra     ssc_fast
+z_sn_k          lbra    ssc_keep
 z_ssc_qt        bsr     ssc_slow
                 lbsr    ssc_qt
                 bra     ssc_fast
 z_hw_run        bsr     ssc_slow
+                stx     ssc_tk,pcr      ; (the library's tick, inside ours)
+                lbsr    ssc_none
+                leax    ssc_tick,pcr
                 lbsr    hw_run
                 bra     ssc_fast
 z_ssc_sy        bsr     ssc_slow
@@ -177,31 +183,13 @@ ssc_quiet       ldd     #8*256+0
 ; DV_NOTE: A = voice (0-2), B = key (1-88; 0 off)
 ssc_note        cmpa    #3
                 bhs     ssc_ok
-                pshs    a
                 tstb
-                beq     ssn_off
-                decb
-                lslb
-                leax    ssc_per,pcr
-                abx
-                ldd     ,x              ; the period: coarse, fine
-                pshs    a
-                lda     1,s
-                lsla
-                bsr     ssc_sreg        ; fine
-                puls    b
-                lda     ,s
-                lsla
-                inca
-                bsr     ssc_sreg        ; coarse
+                beq     ssn_a
+                lbsr    ssc_pit
                 ldb     #13
-ssn_a           puls    a
-                adda    #8
-                bsr     ssc_sreg        ; its amplitude
+ssn_a           lbsr    ssc_amp
                 andcc   #$FE
                 rts
-ssn_off         clrb
-                bra     ssn_a
 
 ; DV_STAT: A bit 0 set while it speaks
 ssc_stat        clra
@@ -283,7 +271,8 @@ ssc_opn         lbsr    ssc_open
                 lbra    snd_off
 ssc_nt          lbsr    snd_nv          ; (0.660: on while a voice sounds)
                 lbra    ssc_note
-ssc_qt          clr     sm_vm,pcr
+ssc_qt          lbsr    ssc_none
+                clr     sm_vm,pcr
                 lbsr    snd_off
                 lbra    ssc_quiet
 ssc_sy          lda     mmuKind         ; (2026-12-28) a Color Computer 3: always
@@ -339,6 +328,101 @@ ssc_per         fdb     4068,3839,3624,3420,3228,3047,2876,2715
                 fdb     64,60,57,53,50,48,45,42
                 fdb     40,38,36,34,32,30,28,27
 
+; A song's tick (2026-12-28; the owner: the music sounds as if it conflicts
+; with something, the speech is clear). The pak's own processor hands its
+; sound chip a byte each 2.3 ms at 0.89 MHz, a register each 4.5: a chord sent
+; voice by voice (pitch, volume, pitch, volume) began 9 to 18 ms apart. So
+; the tick's notes are kept and sent together: the voices let go, the pitches
+; begun now, their volumes one after another, then the pitches that come next
+; (DV_NOTE, A = voice + 8), set while their voice is silent.
+ssc_none        ldd     #$FFFF
+                std     ssc_pn,pcr
+                std     ssc_pn+2,pcr
+                std     ssc_pn+4,pcr
+                rts
+ssc_keep        lbsr    snd_nv          ; (the voices sounding; voice + 8: not)
+                leax    ssc_pn,pcr
+                bita    #8
+                beq     skp_1
+                leax    3,x
+skp_1           anda    #7
+                cmpa    #3
+                bhs     skp_x
+                stb     a,x
+skp_x           andcc   #$FE
+                rts
+ssc_tick        jsr     [ssc_tk,pcr]
+                pshs    cc
+                clra                    ; let go: those that sound and change
+skt_1           leax    ssc_pn,pcr
+                ldb     a,x
+                cmpb    #$FF
+                beq     skt_1n
+                clrb
+                bsr     ssc_amp
+skt_1n          inca
+                cmpa    #3
+                bne     skt_1
+                clra                    ; the pitches begun now
+skt_2           leax    ssc_pn,pcr
+                bsr     skt_p
+                inca
+                cmpa    #3
+                bne     skt_2
+                clra                    ; their volumes
+skt_3           leax    ssc_pn,pcr
+                ldb     a,x
+                beq     skt_3n
+                cmpb    #$FF
+                beq     skt_3n
+                ldb     #13
+                bsr     ssc_amp
+skt_3n          inca
+                cmpa    #3
+                bne     skt_3
+                clra                    ; the pitches to come, if silent
+skt_4           leax    ssc_sh+8,pcr
+                tst     a,x
+                bne     skt_4n
+                leax    ssc_pn+3,pcr
+                bsr     skt_p
+skt_4n          inca
+                cmpa    #3
+                bne     skt_4
+                bsr     ssc_none
+                puls    cc,pc
+; X = three keys, A = a voice: its pitch, if a key is there. A kept
+skt_p           ldb     a,x
+                beq     skp_r
+                cmpb    #$FF
+                bne     ssc_pit
+skp_r           rts
+; A = a voice, B = its amplitude (A kept)
+ssc_amp         pshs    a
+                adda    #8
+                lbsr    ssc_sreg
+                puls    a,pc
+; A = a voice, B = a key: its period (A kept)
+ssc_pit         pshs    a
+                decb
+                lslb
+                leax    ssc_per,pcr
+                abx
+                ldd     ,x              ; coarse, fine
+                pshs    a
+                lda     1,s
+                lsla
+                lbsr    ssc_sreg        ; fine
+                puls    b
+                lda     ,s
+                lsla
+                inca
+                lbsr    ssc_sreg        ; coarse
+                puls    a,pc
+
+ssc_tk          fdb     0
+ssc_pn          rmb     3               ; the tick's keys ($FF none, 0 let go)
+                rmb     3               ; the keys to come
 ssc_mode        fcb     0               ; in the register pairs
 ssc_end         fdb     0
 ssc_beg         fdb     0

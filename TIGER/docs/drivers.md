@@ -131,6 +131,7 @@ OS-9 has it. Voices, songs and speech go through a sound device chosen in Settin
 
 0 is "found by TIGER": the Speech/Sound Cartridge if it answers, else 4.
 
+- **The note that comes next:** DV_NOTE with A = voice + 8 gives the key that voice sounds next. A driver may ignore it; the Speech/Sound Cartridge's sets the pitch ahead.
 - **What a program asks:** SN_OPEN gives the voices and the SNF_ flags, SN_CAPS fills 24 bytes (device, kind, voices,
   flags, lowest and highest key, name). A call the device can't do returns carry set and NO_SOUND_DEV ($70) or
   DEV_NOT_FOUND. include/soundlib.inc has the calls.

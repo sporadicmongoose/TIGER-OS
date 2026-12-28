@@ -35,7 +35,8 @@ def dots(a, b):
 def run(mach, late=0):
     t = tempfile.mkdtemp(prefix="access")
     hd, dsk = t + "/h.vhd", t + "/t.dsk"
-    shutil.copy(B + "tigerhy.vhd", hd)
+    rbf = mach.endswith("-rbf")          # (2026-12-28) from the RBF drive too
+    shutil.copy(B + ("tigerhd.vhd" if rbf else "tigerhy.vhd"), hd)
     shutil.copy(B + "thistle.dsk", dsk)
     s = ["at 95 type AL"] + ["at %d key enter" % n for n in (99, 125, 150)] + ["at 218 point 128 150", "at 222 shot %s/desk" % t]
     n = 225 + late      # (a poked pointer's click is missed now and then: tried again later)
@@ -46,7 +47,7 @@ def run(mach, late=0):
               "at %d shot %s/back%d" % (n + 74, t, i)]
         n += 78
     open(t + "/s", "w").write("\n".join(s + ["end %d" % n, ""]))
-    subprocess.run([sys.executable, "tools/xrdev.py", dsk, t + "/s", "--keep"] + M[mach], check=True,
+    subprocess.run([sys.executable, "tools/xrdev.py", dsk, t + "/s", "--keep"] + M[mach.replace("-rbf", "")], check=True,
                    env=dict(os.environ, IDEHD=hd), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     p = lambda k: t + "/" + k + "1"
     if SH:
@@ -63,7 +64,7 @@ def run(mach, late=0):
 
 
 rc = 0
-for m in [x for x in sys.argv[1:] if x in M] or list(M):
+for m in [x for x in sys.argv[1:] if x.replace("-rbf", "") in M] or list(M) + ["coco3-rbf"]:
     b = run(m)
     if b and all("didn't open" in x for x in b):
         missed = b
