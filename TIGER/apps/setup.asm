@@ -1930,10 +1930,14 @@ nt_x            rts
 radio           exg     d,x             ; (the button is at a byte column:
                 andb    #$F8            ;   its text is placed from there)
                 exg     d,x
-                pshs    a,x,y
+                pshs    a,b,x,y
+                ldx     #io_desc        ; (2026-12-28) idle: its 19 pages are the
+                jsr     md_free         ;   UI Library's room on a stock 64K, with
+                ldd     ,s              ;   this program in pieces (no buttons)
+                ldx     2,s
                 suba    #7
                 UI      UI_RADIO
-                puls    a,x,y
+                puls    a,b,x,y
                 exg     x,y
                 leay    11,y
 ; text: Y = x, X = a string, A = its baseline

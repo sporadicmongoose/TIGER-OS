@@ -22,9 +22,9 @@ for name, mod, mark in (("Free Test", "lftest", b"LFT!"), ("Stream Test", "sttes
     subprocess.run(["python3", "sdk/tools/tigerdisk.py", "put", f"{t}/a.dsk", f"{B}{mod}.mod", name], **q)
     subprocess.run(["python3", "sdk/tools/tigerdisk.py", "start", f"{t}/a.dsk", name], **q)
     with open(f"{t}/run.txt", "w") as f:
-        f.write("at 115 key enter\nat 145 key enter\n")   # (2026-12-28: the box is up at 101-105)
+        f.write("at 135 key enter\nat 180 key enter\n")   # (2026-12-28: Set Up in pieces: its page is whole at 120-130)
         # Linear Test: OK in its box; the others loop, their result read
-        f.write("at 700 ram %s/r0\nat 702 ram %s/r\nend 704\n" % (t, t) if mark else "at 510 key enter\nend 700\n")
+        f.write("at 740 ram %s/r0\nat 742 ram %s/r\nend 744\n" % (t, t) if mark else "at 550 key enter\nend 740\n")
     subprocess.run(["python3", "tools/xrdev.py", f"{t}/a.dsk", f"{t}/run.txt", "--keep"] + sys.argv[1:],
                    env=dict(os.environ, IDEHD=f"{t}/c.vhd"), **q)
     a, b = open(f"{t}/c0.vhd", "rb").read(), open(f"{t}/c.vhd", "rb").read()

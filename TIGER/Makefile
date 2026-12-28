@@ -164,7 +164,7 @@ DSKFILES := --app "DESK TOP=$(BUILD)/desktop.mod" --app TigerSHELL=$(BUILD)/shst
 # code runs from far memory. Checked by tools/check_access.py (each opened from
 # HyFS or RBF and closed again) and tools/check_gime24.py. Not Set Up: during
 # start-up from an RBF drive it stops a Color Computer 3 at its second page
-BANKED := calc mines notepad sysinfo taskmgr clock drives thset settings
+BANKED := calc mines notepad sysinfo taskmgr clock drives thset settings setup
 DSKWHOLE := $(DSKFILES)
 $(foreach m,$(BANKED),$(eval DSKFILES := $$(subst $$(BUILD)/$(m).mod,$$(BUILD)/banks/$(m).mod,$$(DSKFILES))))
 MODS += $(BANKED:%=$(BUILD)/banks/%.mod)

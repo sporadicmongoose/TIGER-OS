@@ -195,11 +195,14 @@ wh_res          lda     1,s
                 cmpa    2,x             ; (M_SIZE)
                 bls     wh_da
                 lda     1,s
-                ldx     da_sv_base
-                suba    da_sv_base
+                ldx     da_sv_base      ; (2026-12-28) 0: no application waits
+                beq     wh_run          ;   under it (Set Up, at start-up). 0 was
+                suba    da_sv_base      ;   taken for one's place, its size the
+                                        ;   byte at $0002: with a large one there
+                                        ;   the accessory's calls went to nobody
                 cmpa    2,x
                 bls     wh_a
-                lda     fc_cur
+wh_run          lda     fc_cur
                 inca
                 beq     wh_a
 wh_pc           lda     fc_cur
@@ -213,15 +216,15 @@ wh_da           ldx     <sv_ret,pcr      ; its first call: RstrAppl will go
                 bne     wh_h            ;   through fc_out
                 ldx     da_sp
                 ldd     ,x
-                std     sv_ret,pcr
+                std     <sv_ret,pcr
                 lda     fc_cur
-                sta     sv_seg,pcr
+                sta     <sv_seg,pcr
                 lda     #NONE           ; (2026-12-28) that one waits until then:
                 sta     19,s            ;   this call goes back to none (fc_call's
                                         ;   14,s). It was brought in again after
                                         ;   every call of the accessory's: the
                                         ;   disk ran all the time on a stock 64K
-                leau    fc_out,pcr
+                leau    <fc_out,pcr
                 stu     ,x
 wh_h            puls    b,x
                 lda     cd_d
