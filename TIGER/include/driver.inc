@@ -29,7 +29,7 @@ DRB_CASSETTE    equ     4
 DRB_DEVICE      equ     5               ; through another device
 DRF_IRQ         equ     1               ; uses interrupts
 DRF_WAITS       equ     2               ; the machine waits while it works
-DRF_SLOW        equ     4               ; can't run at 1.79 MHz
+DRF_RSVD4       equ     4               ; (kept free: no driver changes the speed)
 DRF_NOFULL      equ     8               ; it has no full part
 DRF_FULL        equ     128             ; this is a full part
 
@@ -60,6 +60,9 @@ DSC_B0          equ     10              ; the first (0: not on)
 DSC_FLIP        equ     11              ; nonzero: two screens
 DRL_FILL        equ     10              ; A = a color, 0-15 (docs/driver-standard.md, 5), the rectangle r2L,
                                         ;   r2H, r3, r4. Every register kept
+DRL_TEXT        equ     11              ; text from now on: A = the letters'
+                                        ;   color, B = what is behind them (bit
+                                        ;   7: nothing, what is there stays)
 
 ; the full part's exports, the same for every class; the class's follow
 DRX_FEATURES    equ     0               ; X = a buffer, D its size, U = the low

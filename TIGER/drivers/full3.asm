@@ -51,7 +51,7 @@ f_card          DRIVER_CARD MC_DISPLAY,5,DRM_CC3,0,DRB_BUILTIN
 mod_name        fcs     "GIME Screen"
 ; the low part's calls (docs/driver-standard.md, 5; DRL_)
 f_exports       fdb     f_there,f_start,f_stop,f_hide,f_show,f_show
-                fdb     f_put,f_get,f_copy,f_info,f_fill
+                fdb     f_put,f_get,f_copy,f_info,f_fill,f_text
 f_nexp          equ     (*-f_exports)/2
 
 ; FIND: carry set: not a Color Computer 3
@@ -78,7 +78,7 @@ f_show          pshs    x
                 jsr     DK_SHOW,x
 fhs_x           andcc   #$FE
                 puls    x,pc
-; PUT, GET, COPY, FILL: the drawing part's own (include/draw3.inc), if it is on
+; PUT, GET, COPY, FILL, TEXT: the drawing part's own (include/draw3.inc), if it is on
 f_put           bsr     f_row
                 jmp     DR_PUT
 f_get           bsr     f_row
@@ -87,6 +87,8 @@ f_copy          bsr     f_row
                 jmp     DR_COPY
 f_fill          bsr     f_row
                 jmp     DR_FILL
+f_text          bsr     f_row
+                jmp     DR_TEXT
 f_row           pshs    d,x
                 lbsr    f_find
                 puls    d,x
