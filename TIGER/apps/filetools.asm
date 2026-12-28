@@ -1323,15 +1323,9 @@ ff_del_lp       ldd     ff_del_lsn,pcr
                 cmpy    #rbf_scratch+256
                 blo     ff_seg
 
-ff_no_seg       ; Free header block if present
-                lda     OFF_GHDR_PTR,u
-                beq     ff_no_hdr
-                sta     <r6L
-                ldb     OFF_GHDR_PTR+1,u
-                stb     <r6H
-                jsr     FreeBlock
-
-ff_no_hdr       ; Free FD block
+; (2026-12-27: the header is block 1, one of the segments' sectors: not
+; freed again by OFF_GHDR_PTR, which could be another file's)
+ff_no_seg       ; Free FD block
                 lda     OFF_DE_TR_SC,u
                 beq     ff_done_free
                 sta     <r6L

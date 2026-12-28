@@ -15,10 +15,11 @@ make build/coco2/hyfs64.dsk > "$T/make.log" 2>&1 || { tail -20 "$T/make.log"; ex
 $PY tools/mkhyfstest.py "$T/c.vhd" > "$T/vhd.log"
 cp build/coco2/hyfs64.dsk "$T/a.dsk"
 cat > "$T/run.txt" <<S
-at 100 key enter
-at 120 key b
-at 260 shot $T/shot
-end 261
+at 125 key enter
+at 155 key enter
+at 230 key b
+at 380 shot $T/shot
+end 381
 S
 IDEHD="$T/c.vhd" $PY tools/xrdev.py "$T/a.dsk" "$T/run.txt" --keep "$@" > "$T/run.log" 2>&1 ||
 	{ tail -20 "$T/run.log"; exit 1; }

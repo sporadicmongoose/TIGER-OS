@@ -21,11 +21,11 @@ $PY tools/mkhyfstest.py "$T/c.vhd" --temp > "$T/vhd.log"
 cp "$T/c.vhd" "$T/c0.vhd"
 cp build/coco2/hymem.dsk "$T/a.dsk"
 cat > "$T/run.txt" <<S
-at 100 key enter
-at 120 key enter
-at 150 key r
-at 400 shot $T/shot
-end 401
+at 125 key enter
+at 155 key enter
+at 200 key r
+at 460 shot $T/shot
+end 461
 S
 IDEHD="$T/c.vhd" $PY tools/xrdev.py "$T/a.dsk" "$T/run.txt" --keep "$@" > "$T/run.log" 2>&1 ||
 	{ tail -20 "$T/run.log"; exit 1; }

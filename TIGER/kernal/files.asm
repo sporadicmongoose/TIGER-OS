@@ -277,13 +277,7 @@ ff_cp_geos      lda     ,x+
                 sta     <r1L
                 stb     <r1H
 
-                ; Set OFF_GHDR_PTR = Block 1 LSN (header block)
-                ; Block 1 is block 0 LSN + 1
-                ldd     rbf_scratch+RBF_FD_SEG+1
-                addd    #1
-                lbsr    f_lsn_to_geos
-                sta     dirEntryBuf+OFF_GHDR_PTR
-                stb     dirEntryBuf+OFF_GHDR_PTR+1
+                lbsr    f_hdrp          ; OFF_GHDR_PTR = block 1 (the header)
 
                 lbra    ff_done
 
@@ -449,6 +443,21 @@ f_nc_done       rts
 
 ; Convert 16-bit LSN in D to GEOS logical track (A) / sector (B)
 f_lsn_to_geos   inca                    ; track = (LSN / 256) + 1
+                rts
+
+; f_hdrp (2026-12-27): rbf_scratch = a GEOS file's descriptor: where its
+; header, block 1, is, into dirEntryBuf. It is the next sector only if the
+; first segment has two or more; else it is the second segment's first (the
+; sector taken was another file's: its header was read, and freed)
+f_hdrp          ldd     rbf_scratch+RBF_FD_SEG+1
+                addd    #1
+                ldx     rbf_scratch+RBF_FD_SEG+3
+                leax    -1,x
+                bne     fhp_1
+                ldd     rbf_scratch+RBF_FD_SEG+6
+fhp_1           bsr     f_lsn_to_geos
+                sta     dirEntryBuf+OFF_GHDR_PTR
+                stb     dirEntryBuf+OFF_GHDR_PTR+1
                 rts
 
 ; Convert GEOS logical track (A) / sector (B) to 16-bit LSN in D
@@ -2023,7 +2032,6 @@ gnd_has         inc     gde_i
                 tst     rbf_scratch+RBF_FD_ATT ; a directory: a FOLDER
                 bmi     gnd_fold
                 ldd     rbf_scratch+RBF_FD_SEG+1 ; block 0: the GEOS entry
-                std     gde_b0
                 ldx     #diskBlkBuf
                 lbsr    rbf_read_lsn
                 bcs     gnd_lp
@@ -2047,11 +2055,7 @@ gnd_cp          lda     ,x+
                 lbsr    f_lsn_to_geos
                 sta     dirEntryBuf+OFF_DE_TR_SC
                 stb     dirEntryBuf+OFF_DE_TR_SC+1
-                ldd     gde_b0          ; the header: block 1
-                addd    #1
-                lbsr    f_lsn_to_geos
-                sta     dirEntryBuf+OFF_GHDR_PTR
-                stb     dirEntryBuf+OFF_GHDR_PTR+1
+                lbsr    f_hdrp          ; the header: block 1
                 ldd     #dirEntryBuf
                 std     <r5
                 ldy     #0
@@ -2140,7 +2144,6 @@ gnd_end         ldy     #$FF
 
 gde_n           fcb     0
 gde_i           fcb     0
-gde_b0          fdb     0
 gde_k           fdb     0               ; an OS-9 file: CBM type, module type
 gde_ty          fcb     0
 gde_p           fdb     0

@@ -20,10 +20,10 @@ cp build/coco2/hyfsbig.dsk "$T/a.dsk"
 # ENTER, ENTER: the start-up box (keys work with a MOOH too, where the
 # harness's pointer pokes do not)
 cat > "$T/run.txt" <<S
-at 100 key enter
-at 140 key enter
-at 1500 shot $T/shot
-end 1501
+at 125 key enter
+at 155 key enter
+at 1600 shot $T/shot
+end 1601
 S
 IDEHD="$T/c.vhd" $PY tools/xrdev.py "$T/a.dsk" "$T/run.txt" --keep "$@" > "$T/run.log" 2>&1 ||
 	{ tail -20 "$T/run.log"; exit 1; }

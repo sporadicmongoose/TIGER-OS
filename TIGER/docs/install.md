@@ -2,12 +2,12 @@
 SPDX-FileCopyrightText: 2026 The TIGER contributors
 SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 -->
-# Installing TIGER, and starting it from its own drive (0.8.39)
+# Installing TIGER, and starting it from its own drive (0.8.40)
 
-## The install disks
-Three 360K disks (40 tracks, two sides), INSTALL1.DSK to INSTALL3.DSK. The first starts with `DOS` and runs **Install
-TIGER** in place of the deskTop: a window in the look of "Set up TIGER" (apps/instui.inc), with the work in
-apps/install.inc around File Copy's copy engine.
+## The install disk
+One 720K disk (80 tracks, two sides), INSTALL.DSK, with all of TIGER on it (three 360K disks until 0.8.39). It starts
+with `DOS` and runs **Install TIGER** in place of the deskTop: a window in the look of "Set up TIGER"
+(apps/instui.inc), with the work in apps/install.inc around File Copy's copy engine.
 
 1. **Drive:** each hard drive that answers: IDE, a CoCo SDC image, the MOOH's SD card, DriveWire, an emulator's virtual
    hard disk.
@@ -16,14 +16,13 @@ apps/install.inc around File Copy's copy engine.
    Another system's drive is left alone.
 3. **Copy:** a place that has TIGER is **updated** if "Keep my files" is ticked: the system and the programs are
    replaced; USER's files, TIGER Prefs, the swap file and everything else stay. Otherwise it is **erased**; the page says
-   so before Install is pressed. Then the disks: 2 (programs) and 3 (wallpapers and fonts) are looked for by their names
-   in every floppy drive, and each can be skipped.
+   so before Install is pressed.
 4. **Finish.** The Thistle disk starts the drive.
 
 The keys: ENTER is the solid button, BREAK the other, up and down choose, P opens Partitions, K keeps the files.
 
 On a partitioned drive only TIGER's own partition is touched (docs/partitions.md). A volume is RBF for now, not HyFS.
-On a CoCo SDC install disk 1 is in drive 0 and the hard drive image in drive 1; to start from it, mount the image in
+On a CoCo SDC the install disk is in drive 0 and the hard drive image in drive 1; to start from it, mount the image in
 drive 0. A stock 64K takes about ten minutes for the first disk.
 
 While the install disk is in drive A, no hard drive is taken for the system or for swap (apps/drivers.asm looks for the
@@ -59,7 +58,7 @@ track: the installer always writes both.
 **With no floppy driver in memory, floppies cannot be used after such a start** (the same as an image started on a CoCo
 SDC). To do: the floppy driver as a file, loaded beside the hard drive's.
 
-## The hard drive image (0.8.39)
+## The hard drive image (0.8.40)
 TIGERHD.VHD and TIGER2MB.DSK have two loaders. Track 34 (LSN 612 and 1224) is the CoCo SDC's, for SDC-DOS's `DOS`. LSN
 1260, where `DD.BT` points, is `boothd.bin` with five drivers behind it (`tools/mkboothd.py any`): a driver's length of 0
 at offset 41 means a table follows the loader, 5 bytes an entry (the kind as Thistle numbers it in its block's byte 39,

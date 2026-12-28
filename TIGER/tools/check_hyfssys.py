@@ -2,11 +2,12 @@
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """check_hyfssys.py - the system on a HyFS hard drive, on a stock 64K, in XRoar
-(IDE; launched from tigerhdlaunch360.dsk): the start-up's boxes, the deskTop,
+(IDE; launched from tigerhdlaunch720.dsk): the start-up's boxes, the deskTop,
 its drive's window, a folder made, TigerWRITE started; then the volume checked.
 From TIGER/. About a minute.
   tools/check_hyfssys.py [mooh|coco3] [--shots DIR]"""
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,11 +20,15 @@ M = next((a for a in sys.argv[1:] if a in ("mooh", "coco3")), "")
 POOL, OFF = (0x4000 if M else 0x2800), (0x70000 if M == "coco3" else 0)
 T = tempfile.mkdtemp(prefix="hyfssys")
 S = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else T
-subprocess.run(["make", "-s"] + [B + n for n in ("tiger360.dsk", "apps360.dsk", "tigerhdlaunch360.dsk")],
+subprocess.run(["make", "-s"] + [B + n for n in ("system.dsk", "applications.dsk", "tigerhdlaunch720.dsk")],
                check=True, stdout=subprocess.DEVNULL)     # (never old ones)
 HD = os.path.join(T, "h.vhd")
-subprocess.run([sys.executable, "tools/mkhdd.py", "--hyfs", "--system", B + "tiger360.dsk",
-                "--apps", B + "apps360.dsk", "--drives", "1,0,0,0", HD], check=True, stdout=subprocess.DEVNULL)
+SYS = os.path.join(T, "sys.dsk")        # (the system without its programs: the Applications disk's come first)
+shutil.copy(B + "system.dsk", SYS)
+for n in ("TigerSHELL", "Calculator", "Minesweeper", "Notepad", "Say & Play", "Music", "Fonts", "Tora"):
+    subprocess.run([sys.executable, "sdk/tools/tigerdisk.py", "delete", SYS, "Applications/" + n], check=True, stdout=subprocess.DEVNULL)
+subprocess.run([sys.executable, "tools/mkhdd.py", "--hyfs", "--system", SYS,
+                "--apps", B + "applications.dsk", "--drives", "1,0,0,0", HD], check=True, stdout=subprocess.DEVNULL)
 steps = """at 130 type AL
 at 134 key enter
 at 160 shot %s/clock.png
@@ -42,9 +47,9 @@ at 342 dclick
 at 385 shot %s/write.png
 at 385 ram %s/b.ram
 end 387
-""" % (S, S, T, 116 if M else 20, S, T)     # (54 pages of TigerWRITE don't fit with a pool of 61)
+""" % (S, S, T, 164 if M else 68, S, T)     # (54 pages of TigerWRITE don't fit with a pool of 61)
 open(os.path.join(T, "s"), "w").write(steps)
-subprocess.run([sys.executable, "tools/xrdev.py", B + "tigerhdlaunch360.dsk", os.path.join(T, "s"), "--keep"]
+subprocess.run([sys.executable, "tools/xrdev.py", B + "tigerhdlaunch720.dsk", os.path.join(T, "s"), "--keep"]
                + {"mooh": ["--mooh"], "coco3": ["--machine", "coco3"]}.get(M, []),
                env=dict(os.environ, IDEHD=HD), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 bad = 0

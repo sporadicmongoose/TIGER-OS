@@ -9,7 +9,7 @@ import re, subprocess, sys, tempfile
 B = "build/coco2/"
 subprocess.run(["make", "-s", B + "tktest.dsk", B + "tktest2.dsk"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 sym = {}
-for l in subprocess.run(["python3", "tools/ksyms.py", B + "kernal360.lst", "sc_h", "app_h", "dt_h"],
+for l in subprocess.run(["python3", "tools/ksyms.py", B + "kernal720.lst", "sc_h", "app_h", "dt_h"],
                         check=True, capture_output=True, text=True).stdout.splitlines():
     m = re.match(r"(\w+)\s+equ\s+\$([0-9A-Fa-f]+)", l)
     if m:

@@ -15,7 +15,7 @@ import collections
 import re
 import sys
 
-K = "build/coco2/kernal360.lst"
+K = "build/coco2/kernal720.lst"
 LIN = re.compile(r"^([0-9A-F]{4}) ([0-9A-F]*)\s*\(\s*(.*?)\):(\d+)(?: {9}|\s)(.*)$")
 NAME = re.compile(r"(?<![\w$@?.'])([A-Za-z_][\w$@?.]*)")
 ENDS = ("rts", "rti", "jmp", "bra", "lbra")

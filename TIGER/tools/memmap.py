@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """memmap.py - who has the free pool: the handles in a 64K RAM dump (xrdev.py's
 "ram"), named by the Kernal's module descriptors and by the module files.
-From TIGER/.   tools/memmap.py RAM [kernal360.lst]"""
+From TIGER/.   tools/memmap.py RAM [kernal720.lst]"""
 import glob
 import re
 import sys
@@ -12,7 +12,7 @@ r = open(sys.argv[1], "rb").read()
 if len(r) > 0x10000:
     r = r[0x70000:]
 L = {}
-for l in open(sys.argv[2] if len(sys.argv) > 2 else "build/coco2/kernal360.lst", errors="replace"):
+for l in open(sys.argv[2] if len(sys.argv) > 2 else "build/coco2/kernal720.lst", errors="replace"):
     m = re.match(r"([0-9A-F]{4}) .*?\):\d+\s+(\w+)(?:\s|$)", l)
     if m:
         L.setdefault(m[2], int(m[1], 16))

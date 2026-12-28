@@ -29,6 +29,16 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.40 [Kernal 0.2.48] (27 December)
+
+#### Changed
+- **TIGER is on one 720K disk,** TIGEROS.DSK: the system, the programs, all the fonts and all the wallpapers. There is no separate Applications disk any more.
+- **One install disk,** INSTALL.DSK (720K), in place of three. It copies everything without asking for another disk.
+- **720K is TIGER's floppy.** The 360K set isn't made any more. TIGER still reads, writes and formats 360K disks.
+
+#### Fixed
+- **Deleting or replacing a file could damage another one.** When a disk's free space was in pieces, a TIGER file could be split right after its first sector. Deleting such a file then also marked a sector of another file as free, and opening it could show the wrong icon or details. If you have deleted or updated files on a nearly full disk, copy what matters to a new one.
+
 ### 0.8.39 [Kernal 0.2.47] (27 December)
 
 #### Added

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
-"""check_install.py - the install disks (build/coco2/install360*.dsk) in XRoar:
-Install TIGER's window worked by its keys, disk 2 or 3 in the second drive;
-every file compared with the disks', the allocation map with what is used,
+"""check_install.py - the install disk (build/coco2/install.dsk) in XRoar:
+Install TIGER's window worked by its keys;
+every file compared with the disk's, the allocation map with what is used,
 the sectors outside the partition with what they were; then the drive is
 started by TIGER's Thistle disk and the deskTop runs from it. From TIGER/.
 Some minutes each.
@@ -12,7 +12,7 @@ Some minutes each.
 
   ide    a blank drive, all of it          part   the TIGER partition of a table
   new    a blank drive, the table and the partition made with Partitions...
-  again  as part, then TIGER put on it once more, the files kept (disk 3)
+  again  as part, then TIGER put on it once more, the files kept
 """
 import os
 import re
@@ -25,7 +25,7 @@ sys.path.insert(0, "tools")
 import rbf                                              # noqa: E402
 
 B = "build/coco2/"
-DISK, DISK2, DISK3 = (B + "install360%s.dsk" % x for x in ("", "-2", "-3"))
+DISK = B + "install.dsk"
 BT = 612
 
 
@@ -96,19 +96,15 @@ def check(kind, mach):
     go = 315 if kind == "new" else 128
     d1 = os.path.join(T, "d1.dsk")
     shutil.copy(DISK, d1)
-    second = DISK2
 
-    def install(t0, mid, end, disk2, skip, tag):
+    def install(t0, end, tag):
         run(d1, start + ["at %d key enter" % t0, "at %d shot %s-%sready" % (t0 + 8, shot, tag),
-                         "at %d key enter" % (t0 + 10), "at %d shot %s-%sdisk" % (mid, shot, tag)]
-            + (["at %d key break" % (mid + 2)] if skip else []) + ["at %d key enter" % (mid + 10), "at %d shot %s-%snext" % (end - 24, shot, tag)]
-            + ([] if skip else ["at %d key break" % (end - 22)])
-            + ["at %d shot %s-%sfinish" % (end - 12, shot, tag), "end %d" % end], hd, mach, ["-load-fd1", disk2])
-    install(go, 1000, 1700, DISK2, False, "")
+                         "at %d key enter" % (t0 + 10), "at %d shot %s-%scopy" % (t0 + 300, shot, tag),
+                         "at %d shot %s-%sfinish" % (end - 2, shot, tag), "end %d" % end], hd, mach)
+    install(go, 2000, "")
     if kind == "again":                 # a file of the user's: kept
         start = start[:3]
-        install(go, 1700, 2400, DISK3, True, "again-")
-        second = DISK3
+        install(go, 2400, "again-")
     now, bad = open(hd, "rb").read(), []
     if kind == "new":
         if now[:4] != b"TPT1" or now[0x20] != 0x54 or int.from_bytes(now[0x22:0x25], "big") != 64:
@@ -122,9 +118,6 @@ def check(kind, mach):
     if int.from_bytes(d[0:3], "big") != size & ~7:
         return ["no volume, or the wrong size"]
     a, b = files(DISK), files(vol)
-    for x in {DISK2, second}:
-        for k, v in files(x).items():
-            a.setdefault(k, v)
     for k, v in a.items():
         if k in (".swap", "Autostart", "System/TIGER Prefs") or k.endswith(("Boot Tracks", "Install TIGER")):
             continue
@@ -140,7 +133,7 @@ def check(kind, mach):
     r = open(ram, "rb").read()
     r = r[0x70000:] if len(r) > 0x70000 else r
     s = dict(re.findall(r"(\w+)\s+equ\s+\$(\w+)", subprocess.run(
-        [sys.executable, "tools/ksyms.py", B + "kernal360.lst", "app_h", "dt_h"], capture_output=True, text=True).stdout))
+        [sys.executable, "tools/ksyms.py", B + "kernal720.lst", "app_h", "dt_h"], capture_output=True, text=True).stdout))
     h = [r[int(s[k], 16)] for k in ("app_h", "dt_h")]
     if h[0] != h[1] or h[0] == 0xFF or r[0x85BA] != 2:
         bad.append("started by itself: no deskTop from the hard drive (%s, system drive %d)" % (h, r[0x85BA]))
@@ -151,7 +144,7 @@ a = sys.argv[1:]
 M = a[a.index("--machine") + 1] if "--machine" in a else "coco2bus"
 T = tempfile.mkdtemp()
 SH = a[a.index("--shots") + 1] if "--shots" in a else T
-subprocess.run(["make", "-s", DISK, DISK2, DISK3, B + "thistle.dsk"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+subprocess.run(["make", "-s", DISK, B + "thistle.dsk"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 rc = 0
 for k in [x for x in a if x in ("ide", "part", "new", "again")] or ["ide", "part", "new"]:
     e = check(k, M)

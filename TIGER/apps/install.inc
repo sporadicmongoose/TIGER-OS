@@ -19,7 +19,7 @@
 ; 4. .KERNAL, a swap file (1MB, or an eighth of a smaller drive), and the
 ;    folders System, Applications, USER and Storage. The new system becomes
 ;    the system drive: the install disk may be taken out.
-; 5. Disks 2 and 3 (programs; wallpapers and fonts), or none of them.
+; (2026-12-27: one 720K disk has all of it; it was three of 360K.)
 ;----------------------------------------------------------------------
 BTLSN           equ     612             ; the boot track, and its other place
 BTLSN2          equ     1224
@@ -829,28 +829,6 @@ ims_l           lda     ,x+
                 bra     ims_l
 ims_e           puls    x
                 bra     in_msg
-; in_num: the same, A = a number (0-99) at the "~"
-in_num          clr     in_nm2,pcr
-                pshs    a
-inu_c           lda     ,x+
-                cmpa    #'~
-                beq     inu_d
-                sta     ,y+
-                bra     inu_c
-inu_d           puls    a
-                clrb
-inu_t           cmpa    #10
-                blo     inu_u
-                suba    #10
-                incb
-                bra     inu_t
-inu_u           tstb
-                beq     inu_o
-                addb    #'0
-                stb     ,y+
-inu_o           adda    #'0
-                sta     ,y+
-                bra     in_msg
 s_ewr           fcn     "The drive can't be written."
 s_prep          fcn     "Preparing the drive"
 s_kern          fcn     ".KERNAL"
@@ -864,7 +842,7 @@ s_vname         fcs     "HARD DISK"
 
 in_t1           zmb     40
 in_nm           zmb     8
-in_nm2          fcb     0
+                fcb     0               ; (its end)
 in_d            fcb     0               ; the drive, its kind
 in_kind         fcb     0
 in_upd          fcb     0               ; an update

@@ -126,7 +126,7 @@ def main():
             d = os.path.join(kit, "examples", ex)
             check("All passed" in run("make", "test", cwd=d), ex + ": drvtest")
             mod = open(os.path.join(d, ex + ".mod"), "rb").read()
-            for img, folder in (("tigerhdlaunch360.dsk", "System"), ("tigeros.dsk", "System/Drivers")):
+            for img, folder in (("tigerhdlaunch720.dsk", "System"), ("tigeros.dsk", "System/Drivers")):
                 if not os.path.exists(os.path.join(BUILD, img)):
                     continue
                 run("make", "disk", "DISK=" + os.path.join(BUILD, img), cwd=d)

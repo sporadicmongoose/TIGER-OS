@@ -26,7 +26,7 @@ T = tempfile.mkdtemp(prefix="banks")
 S = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else T
 Q = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 APPS = ("TigerPAINT", "Chess")
-subprocess.run(["make", "-s"] + [B + n for n in ("banktest.dsk", "tiger360.dsk", "tigerhdlaunch360.dsk")]
+subprocess.run(["make", "-s"] + [B + n for n in ("banktest.dsk", "system.dsk", "tigerhdlaunch720.dsk")]
                + [B + "%s.mod" % a.lower() for a in APPS]
                + [B + "banks/%s.mod" % a for a in ("calc", "taskmgr")], check=True, **Q)
 
@@ -60,12 +60,12 @@ def run(app, src, where, tag):
     env, t = dict(os.environ), 330
     if where == "hyfs":
         hd = os.path.join(T, tag + ".vhd")
-        subprocess.run([sys.executable, "tools/mkhdd.py", "--mb", "8", "--hyfs", "--system", B + "tiger360.dsk",
+        subprocess.run([sys.executable, "tools/mkhdd.py", "--mb", "8", "--hyfs", "--system", B + "system.dsk",
                         "--apps", src, "--drives", "1,0,0,0", hd], check=True, **Q)
         v = hyfs.Volume(bytearray(open(hd, "rb").read()))
         v.put("/Autostart", app.encode() + b"\r")
         open(hd, "wb").write(v.img)
-        env["IDEHD"], dsk = hd, B + "tigerhdlaunch360.dsk"
+        env["IDEHD"], dsk = hd, B + "tigerhdlaunch720.dsk"
         lines = ["at 130 type AL"] + ["at %d key enter" % n for n in (134, 165, 190)]
     else:
         dsk = os.path.join(T, tag + ".dsk")
@@ -142,7 +142,7 @@ for where, more in (("stock", []), ("mooh", ["--mooh"]), ("cc3", ["--machine", "
         ImageChops.difference(im[0], im[1]).getbbox() is not None
         and ImageChops.difference(im[0], im[2]).getbbox() is None and clean(r))
 SYS, HD = os.path.join(T, "sys.dsk"), os.path.join(T, "acc.vhd")
-shutil.copy(B + "tiger360.dsk", SYS)
+shutil.copy(B + "system.dsk", SYS)
 disk("delete", SYS, "System/Task Manager")
 subprocess.run([sys.executable, "tools/mkhdd.py", "--mb", "8", "--hyfs", "--system", SYS, "--apps", ACC,
                 "--drives", "1,0,0,0", HD], check=True, **Q)
@@ -150,7 +150,7 @@ v = hyfs.Volume(bytearray(open(HD, "rb").read()))
 v.put("/Autostart", b"Solitaire\r")
 open(HD, "wb").write(v.img)
 f = [os.path.join(S, "task%s.png" % k) for k in "abc"]
-go(B + "tigerhdlaunch360.dsk", ["at 130 type AL"] + ["at %d key enter" % n for n in (134, 165, 190)]
+go(B + "tigerhdlaunch720.dsk", ["at 130 type AL"] + ["at %d key enter" % n for n in (134, 165, 190)]
    + ["at 329 shot " + f[0], "at 330 kdown shift", "at 330.1 kdown clear", "at 330.2 kdown break", "at 330.5 kup break",
       "at 330.6 kup clear", "at 330.7 kup shift", "at 370 shot " + f[1]]
    + press(373, "249 5", 3) + ["at 410 shot " + f[2], "end 412"], IDEHD=HD)

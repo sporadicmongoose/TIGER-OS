@@ -10,8 +10,8 @@
 ;   Space    the TIGER partitions of the drive's table, or all of a drive
 ;            without one; Partitions... opens that tool and it comes back
 ;            here (utilCmd IU_RET both ways, utilDrive the drive)
-;   Copy     what will happen, then the copy with its bar, then the next
-;            disks: they are looked for in every floppy drive by their names
+;   Copy     what will happen, then the copy with its bar (one 720K disk
+;            holds all of TIGER, 2026-12-27)
 ;   Finish
 ; The work itself: apps/install.inc, on File Copy's engine.
 ;----------------------------------------------------------------------
@@ -32,14 +32,12 @@ PBY             equ     Y1-35           ; the Partitions button
 BARW            equ     140
 TGMAX           equ     5
 TGSZ            equ     3+3+17          ; a place: start, size, name
-NDISK           equ     3               ; the set's disks
 
 S_DRV           equ     0               ; the states
 S_SPC           equ     1
 S_RDY           equ     2
 S_CPY           equ     3
-S_NXT           equ     4
-S_FIN           equ     5
+S_FIN           equ     4
 
 app_start       lda     utilCmd
                 clr     utilCmd
@@ -188,12 +186,12 @@ dp_nx            lda     ty,pcr
                 leax    mod_start,pcr
                 jmp     d,x
 pages           fdb     pg_drv-mod_start,pg_spc-mod_start,pg_rdy-mod_start
-                fdb     pg_cpy-mod_start,pg_nxt-mod_start,pg_fin-mod_start
+                fdb     pg_cpy-mod_start,pg_fin-mod_start
 step            ldb     st,pcr
                 leax    stp_t,pcr
                 lda     b,x
                 rts
-stp_t           fcb     0,1,2,2,2,3
+stp_t           fcb     0,1,2,2,3
 clr_pg          clra
                 jsr     SetPattern
                 lda     #Y0+12
@@ -536,24 +534,6 @@ pg_cpy          leax    s_h4,pcr
                 lda     #BL+58
                 lbra    para
 
-pg_nxt          leax    s_h5,pcr        ; "Put in disk 2"
-                leay    in_t1,pcr
-                lda     dn,pcr
-                lbsr    in_num
-                leax    in_t1,pcr
-                lbsr    head
-                leax    s_disks,pcr
-                lda     dn,pcr
-                suba    #2
-                lbsr    nth
-                ldy     #PX
-                lda     #BL+20
-                lbsr    text
-                leax    s_any,pcr
-                lda     #BL+36
-                lbsr    para
-                lbra    say_err
-
 pg_fin          leax    s_dn1,pcr       ; "TIGER is on HD0:"
                 leay    in_t1,pcr
                 lbsr    in_msg
@@ -831,11 +811,8 @@ p_parts         lda     st,pcr
 p_left          bsr     no_err
                 lda     st,pcr
                 lbeq    in_quit         ; Quit
-                cmpa    #S_NXT
-                bhi     pl_x
-                beq     pl_s
                 cmpa    #S_CPY
-                beq     pl_x
+                bhs     pl_x
                 dec     st,pcr          ; Back
                 lbsr    part_x          ; (the drive's start as it was)
                 ldd     was,pcr
@@ -843,8 +820,6 @@ p_left          bsr     no_err
                 lda     was+2,pcr
                 sta     2,x
                 jsr     xc_inval
-                lbra    draw_pg
-pl_s            lbsr    nx_disk         ; Skip
                 lbra    draw_pg
 pl_x            rts
 no_err          clr     err,pcr
@@ -867,8 +842,6 @@ p_right         lbsr    can_r
                 beq     go_rdy
                 cmpa    #S_RDY
                 lbeq    go_cpy
-                cmpa    #S_NXT
-                lbeq    go_nxt
                 cmpa    #S_FIN
                 lbeq    in_quit
                 rts
@@ -929,62 +902,8 @@ go_cpy          lda     has,pcr
                 lda     #S_RDY
                 sta     st,pcr
                 lbra    draw_all
-gc_ok           lda     #2
-                sta     dn,pcr
-                inc     st,pcr          ; (S_NXT)
+gc_ok           inc     st,pcr          ; (S_FIN)
                 lbra    draw_pg
-
-; the next disk: in any floppy drive
-go_nxt          clr     i,pcr
-gn_l            lda     i,pcr
-                cmpa    numDrives
-                bhs     gn_no
-                ldx     #driveType
-                ldb     a,x
-                andb    #DRV_KIND
-                bne     gn_n
-                lbsr    open
-                bcs     gn_n
-                ldd     #0
-                lbsr    in_rd
-                bcs     gn_n
-                leax    mod_end+DIRO+$1F,pcr ; its name: "INSTALL DISK 2"
-                leay    s_label,pcr
-gn_c            lda     ,y+
-                beq     gn_d
-                cmpa    ,x+
-                beq     gn_c
-gn_n            inc     i,pcr
-                bra     gn_l
-gn_d            lda     ,x
-                anda    #$7F
-                suba    #'0
-                cmpa    dn,pcr
-                bne     gn_n
-                lda     i,pcr
-                sta     utilDrive
-                dec     st,pcr          ; (S_CPY)
-                lbsr    draw_pg
-                lbsr    cp_disk
-                bcs     gn_bad
-                lda     #S_NXT
-                sta     st,pcr
-                bsr     nx_disk
-                lbra    draw_pg
-gn_bad          lda     #S_NXT
-                sta     st,pcr
-                lbra    draw_all
-gn_no           leax    s_nodsk,pcr
-                lbsr    set_err
-                lbra    draw_pg
-; nx_disk: on to the next disk, or the end
-nx_disk         inc     dn,pcr
-                lda     dn,pcr
-                cmpa    #NDISK
-                bls     nd_x
-                lda     #S_FIN
-                sta     st,pcr
-nd_x            rts
 
 ;----------------------------------------------------------------------
 ; the copy's page: the file's name, the bar over all of the disk
@@ -1007,9 +926,6 @@ cp_tot          ldd     #0
                 addd    #1
                 std     pr_t,pcr
                 rts
-; cp_disk: that disk's folders across. Carry set: stopped
-cp_disk         bsr     cp_tot
-                lbra    in_disk
 in_show         ldd     pr_d,pcr        ; (the last file: all of it)
                 addd    c_n,pcr
                 std     pr_d,pcr
@@ -1200,13 +1116,11 @@ s_left          fcn     "Quit"          ; by state
                 fcn     "Back"
                 fcn     "Back"
                 fcb     0
-                fcn     "Skip"
                 fcb     0
 s_right         fcn     "Next"
                 fcn     "Next"
                 fcn     "Install"
                 fcb     0
-                fcn     "Copy"
                 fcn     "Finish"
 s_h1            fcn     "Choose a hard drive"
 s_none          fcn     "No hard drive answers."
@@ -1244,13 +1158,6 @@ s_kept          fcn     "Only TIGER's own files change."
 s_h4            fcn     "Copying"
 s_wait          fcn     "Leave the disk in the drive."
                 fcb     0
-s_h5            fcn     "Put in disk ~"
-s_disks         fcn     "Programs and games"
-                fcn     "Wallpapers and fonts"
-s_any           fcn     "Any floppy drive will do."
-                fcn     "Skip: go on without it."
-                fcb     0
-s_nodsk         fcn     "That disk isn't in a drive."
 s_this          fcn     "Take the disk out. The"
                 fcn     "Thistle disk starts TIGER:"
                 fcn     "choose Hard drive there."
@@ -1263,7 +1170,6 @@ s_nob           fcn     "It can't start by itself:"
                 fcn     "keep using a launch disk."
                 fcb     0
 s_dn1           fcn     "TIGER is on ~"
-s_label         fcn     "INSTALL DISK "
 s_k             fcn     "K"
 s_m             fcn     "M"
 
@@ -1278,7 +1184,6 @@ frn             fcb     0
 was             zmb     3               ; the drive's dv_part before
 has             fcb     0
 keep            fcb     0
-dn              fcb     0               ; the disk wanted
 err             fdb     0
 pr_d            fdb     0
 pr_t            fdb     0
