@@ -87,6 +87,8 @@ chs_clr         clr     ,x+
                 stx     otherPressVec
                 leax    ch_key,pcr
                 stx     keyVector
+                leax    redraw_all,pcr  ; (2026-12-27: after a desk accessory)
+                stx     recoverVector
                 lbsr    new_game
                 jmp     MainLoop
 

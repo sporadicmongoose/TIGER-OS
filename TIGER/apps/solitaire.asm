@@ -71,8 +71,30 @@ sol_start       jsr     UseSystemFont
                 lbsr    ws_init
                 lbsr    seed_rng
 
-                ; Clear full screen & draw top menu bar divider line
+                lbsr    sol_clear
+                lbsr    new_game
+
+                leax    sol_menu,pcr
+                stx     <r0
                 clra
+                jsr     DoMenu
+
+                leax    sol_click,pcr
+                stx     otherPressVec
+                leax    sol_key,pcr
+                stx     keyVector
+                leax    sol_redraw,pcr  ; (2026-12-27: after a desk accessory)
+                stx     recoverVector
+
+                jmp     MainLoop
+
+sol_redraw      jsr     TempHideMouse
+                bsr     sol_clear
+                jsr     ReDoMenu
+                lbra    draw_board
+
+                ; Clear full screen & draw top menu bar divider line
+sol_clear       clra
                 jsr     SetPattern
                 clr     <r2L
                 lda     scrHeight
@@ -89,21 +111,7 @@ sol_start       jsr     UseSystemFont
                 lda     #MB_H-1
                 sta     <r2L
                 sta     <r2H
-                jsr     Rectangle
-
-                lbsr    new_game
-
-                leax    sol_menu,pcr
-                stx     <r0
-                clra
-                jsr     DoMenu
-
-                leax    sol_click,pcr
-                stx     otherPressVec
-                leax    sol_key,pcr
-                stx     keyVector
-
-                jmp     MainLoop
+                jmp     Rectangle
 
 ws_init         leax    ws_start,pcr
                 ldd     #ws_end-ws_start

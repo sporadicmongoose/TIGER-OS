@@ -51,7 +51,7 @@ HY_SLOT         equ     $0300           ; (2026-12-27) + the page: its place on 
                 ifndef  VMCORE
 BK_N            equ     4               ; handles backed at once
                 else
-BK_N            equ     1               ; (the program's code only)
+BK_N            equ     2               ; (the program's code, an accessory's)
                 endc
 BK_RUNS         equ     16              ; runs each
 BK_H            equ     0               ; its handle ($FF free)
@@ -82,5 +82,10 @@ fc_cnt          equ     VM_SHARE+4      ; (VM_FRAMES bytes)
 ; (2026-12-27) the handle of the program's own code + 1, 0 none ($FF while
 ; it is made): it needs no place on HyFS
 cd_h            equ     VM_SHARE+8
+; (2026-12-27) the running desk accessory's own code: its handle + 1, bit 7 as
+; vmCode's; 0 none (vmCode and cd_h stay the application's)
+cd_d            equ     VM_SHARE+9
+; a page's flags while it is in a frame: a program's own code (cd_fix)
+VP_COD          equ     $02
 ; vmCode's bit 7: 8K pages whose far calls count 2K pieces (page = piece / 4)
 CD_PCS          equ     $80

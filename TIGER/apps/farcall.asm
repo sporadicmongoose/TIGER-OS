@@ -26,6 +26,10 @@
 ;   On a MOOH or Color Computer 3 a page in a block is shown in the paging
 ; window instead: always the same address, no frame and no home.
 ;
+; Two programs can have code in banks: the application and a desk accessory
+; over it (`which`). Inside, a segment is its page's number in the VM
+; Manager's table (fc_cur too), so the two never mix.
+;
 ; A callee that cannot be mapped: the call is skipped, carry set, X the
 ; error. A caller that cannot come back (its disk gone and refused, or data
 ; still mapped in its frame): panic.
@@ -38,8 +42,8 @@
                 include "fcsyms.inc"
                 include "vmcommon.inc"
 
-SEGS            equ     64
 NONE            equ     $FF
+FC_WN           equ     32              ; FC_WT's bytes
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -77,8 +81,11 @@ fcc_m           ldu     6,x
                 ldu     ,x++            ; the routine's offset
                 stx     16,s            ; back past the three bytes
                 stu     10,s
-                lda     vmCode          ; (2026-12-27) 8K pages of four pieces
-                bpl     fcc_1           ;   (CD_PCS): the piece's page, and
+                lda     fc_cur
+                sta     14,s
+                lbsr    which           ; A = the handle of the code it is in
+                bpl     fcc_1           ; (2026-12-27) 8K pages of four pieces
+                pshs    a               ;   (CD_PCS): the piece's page, and
                 tfr     b,a             ;   where it is in it
                 lsrb
                 lsrb
@@ -86,11 +93,22 @@ fcc_m           ldu     6,x
                 lsla
                 lsla
                 lsla
-                adda    10,s
-                sta     10,s
-fcc_1
-                lda     fc_cur
-                sta     14,s
+                adda    11,s
+                sta     11,s
+                puls    a
+                anda    #~CD_PCS
+fcc_1           cmpa    #VM_OBJS        ; the page's own number, from here on
+                bhs     fcc_b
+                ldx     #VM_OBJ
+                lsla
+                leax    a,x
+                cmpb    1,x
+                bhs     fcc_b
+                addb    ,x
+                bpl     fcc_2
+fcc_b           ldx     #INV_RECORD
+                bra     fcc_e
+fcc_2
                 lbsr    place
                 bcs     fcc_e
                 sta     15,s
@@ -107,7 +125,7 @@ fcc_e           stx     4,s             ; skipped: carry set, X the error
                 ora     #CC_C
                 sta     ,s
                 ldb     14,s
-                bsr     back
+                lbsr    back
                 leax    10,s            ; the frame where it was
                 ldb     #5
 fce_m           ldu     ,--x
@@ -123,12 +141,10 @@ fc_ret          pshs    u,y,x,dp,b,a,cc
                 tst     11,s
                 beq     fcr_1
                 ldb     fc_cur
-                leau    home,pcr
-                lda     b,u
-                pshs    a
-                lda     #NONE
-                sta     b,u
-                puls    b
+                lbsr    hget
+                bne     fcr_1
+                ldb     1,x
+                clr     ,x
                 ldu     #fc_cnt
                 dec     b,u
                 bne     fcr_1           ; (another waits for this frame)
@@ -139,10 +155,95 @@ fc_ret          pshs    u,y,x,dp,b,a,cc
                 anda    #~VP_MAP
                 sta     ,x
 fcr_1           ldb     10,s
-                bsr     back
+                lbsr    back
                 puls    cc,a,b,dp,x,y,u
                 leas    2,s
                 rts
+
+; X = past a far call's bytes: A = the handle of the code it calls into (bit 7
+; as vmCode's, N as A), B kept. The application's (vmCode); with a desk
+; accessory in banks (cd_d) the one the call is made from: by its place in the
+; accessory's or the application's resident part, else by the piece running
+which           lda     cd_d
+                bne     wh_two
+wh_app          lda     vmCode
+                rts
+wh_two          pshs    b,x
+                lda     fc_cur
+                inca
+                beq     wh_res
+                lda     1,s             ; (A the call's page)
+                suba    fc_base         ; in the running piece's frame? First,
+                cmpa    #VM_SPG         ;   for that may be where an accessory
+                blo     wh_pc           ;   that has ended was
+wh_res          lda     1,s
+                ldx     da_base
+                suba    da_base
+                cmpa    2,x             ; (M_SIZE)
+                bls     wh_da
+                lda     1,s
+                ldx     da_sv_base
+                suba    da_sv_base
+                cmpa    2,x
+                bls     wh_a
+                lda     fc_cur
+                cmpa    #NONE
+                beq     wh_a
+wh_pc           lda     fc_cur
+                bsr     da_obj
+                suba    ,x
+                cmpa    1,x
+                blo     wh_da
+wh_a            puls    b,x
+                bra     wh_app
+wh_da           ldx     sv_ret,pcr      ; its first call: RstrAppl will go
+                bne     wh_h            ;   through fc_out
+                ldx     da_sp
+                ldd     ,x
+                std     sv_ret,pcr
+                lda     fc_cur
+                sta     sv_seg,pcr
+                leau    fc_out,pcr
+                stu     ,x
+wh_h            puls    b,x
+                lda     cd_d
+                deca
+                rts
+; -> X = the accessory's object entry; A kept
+da_obj          pshs    a
+                lda     cd_d
+                deca
+                lsla                    ; (bit 7 goes)
+                ldx     #VM_OBJ
+                leax    a,x
+                puls    a,pc
+sv_ret          fdb     0               ; where LdDeskAcc returns to, 0: not taken
+sv_seg          fcb     0               ;   the segment that ran then
+
+; the desk accessory has ended (RstrAppl's return to LdDeskAcc's caller):
+; "VM Bank" (r0 = 0, A bit 7: apps/vmbank.asm vb_end) forgets the calls it had
+; not returned from, frees its pages and lets go what only it needed, maybe
+; this module: it runs on to its return. The segment that ran before it is
+; there again
+fc_out          leas    -2,s
+                pshs    cc,x
+                ldd     sv_ret,pcr
+                std     3,s
+                clr     sv_ret,pcr
+                clr     sv_ret+1,pcr
+                ldd     <r0
+                pshs    d
+                clra
+                clrb
+                std     <r0
+                lda     #$80
+                jsr     k_VMLoadVLIR
+                clr     cd_d            ; (whatever became of it)
+                puls    d
+                std     <r0
+                ldb     sv_seg,pcr
+                bsr     back
+                puls    cc,x,pc
 
 ; B = the segment to go on in, or none: there again
 back            stb     fc_cur
@@ -169,16 +270,14 @@ wo_x            rts
 ; place: B = a segment -> Y = where, A = 1 if it was given a home now; B
 ; kept. Carry set: X the error.
 ;----------------------------------------------------------------------
-place           cmpb    #SEGS
+place           cmpb    #VM_PAGES
                 blo     pl_ok
                 ldx     #INV_RECORD
                 orcc    #CC_C
                 rts
 pl_ok           pshs    b
-                leau    home,pcr
-                lda     b,u
-                cmpa    #NONE
-                bne     pl_home
+                bsr     hget
+                lbeq    pl_home
                 tst     mmuKind         ; in a block: through the window
                 beq     pl_ram
                 lbsr    block
@@ -196,9 +295,8 @@ pl_ram          lbsr    win_off
                 lda     ,x
                 bita    #VP_RAM
                 bne     pl_in           ; in a frame: no need to ask
-                lda     vmCode
-                anda    #~CD_PCS
                 ldb     ,s
+                lbsr    hdl
                 jsr     k_VMMap
                 bcc     pl_new
                 pshs    x               ; no room: a home then
@@ -210,24 +308,44 @@ pl_ram          lbsr    win_off
                 bcs     pl_err
 pl_new          ldb     ,s
                 lbsr    pte
-pl_in           lda     1,x             ; its frame is its home now
+pl_in           ldb     1,x             ; its frame is its home now
+                pshs    b,x
+                clrb
+                bsr     hfre
+                bne     pl_full
+                lda     3,s
+                ora     #$80
                 ldb     ,s
-                leau    home,pcr
-                sta     b,u
-                ldu     #fc_cnt
-                inc     a,u
+                std     ,x
+                ldx     #fc_cnt
+                inc     b,x
+                puls    b,x
                 lbsr    touch
                 lda     #1
                 andcc   #~CC_C
                 puls    b,pc
+pl_full         leas    3,s             ; (16 wait already)
+                ldx     #INSUFF_SPACE
 pl_err          orcc    #CC_C
                 puls    b,pc
+; B = a page's number -> Z set: it waits (or runs), X = its place in FC_WT.
+; hfre with B = 0: a free place. A kept
+hget            orb     #$80
+hfre            ldx     #FC_WT
+hg_l            cmpb    ,x
+                beq     hg_x
+                tst     ,x              ; (the last in goes first: no gaps, so
+                beq     hg_n            ;   none after a free one)
+                leax    2,x
+                cmpx    #FC_WT+FC_WN
+                blo     hg_l
+hg_n            andcc   #~CC_Z
+hg_x            rts
 
-pl_home         lbsr    win_off         ; (A changed; read again)
-                ldb     ,s
-                leau    home,pcr
-                lda     b,u
+pl_home         lda     1,x
                 pshs    a
+                lbsr    win_off         ; (A changed)
+                ldb     1,s
                 lbsr    pte             ; there still?
                 puls    a
                 ldb     ,x
@@ -279,41 +397,30 @@ ol_n            incb
                 blo     ol_l
                 puls    d,x,u
                 cmpa    #NONE
-                beq     ol_no
+                beq     fg_no
                 andcc   #~CC_C
                 rts
-ol_no           orcc    #CC_C
-                rts
 
-; U = a frame: carry set if data is mapped there (a big page: taken so)
+; U = a frame: carry set if data is mapped there (a big page: taken so): a
+; page mapped that has no home
 lent            pshs    d,x
                 ldb     FR_VP,u
                 cmpb    #NONE
                 beq     le_ok
-                cmpb    #VM_PAGES
-                bhs     le_no
-                ldx     #VM_PT
-                abx
-                abx
+                lbsr    pte
+                bcs     le_no
                 lda     ,x
                 bita    #VP_MAP
                 beq     le_ok
-                lda     vmCode          ; mapped: code?
-                anda    #~CD_PCS
-                ldx     #VM_OBJ
-                lsla
-                leax    a,x
-                subb    ,x
-                blo     le_no
-                cmpb    1,x
-                bhs     le_no
+                lbsr    hget
+                bne     le_no
 le_ok           andcc   #~CC_C
                 puls    d,x,pc
 le_no           orcc    #CC_C
                 puls    d,x,pc
 
 ; fc_give (2026-12-27; the Kernal's, when the pool has no room): the frame
-; used longest ago with a page of the program's own code (cd_h) that neither
+; used longest ago with a page of a program's own code (VP_COD) that neither
 ; runs nor waits: let go, for the file has it. Carry set: there is none
 fc_give         ldd     #NONE*256
                 pshs    d               ; (0 the best, 1 its age)
@@ -361,31 +468,16 @@ fg_n            incb
 fg_no           orcc    #CC_C
                 rts
 ; U = a frame: X the table entry of the page in it, carry set if that is not
-; the program's own code. B kept
+; a program's own code. B kept
 fg_pte          pshs    b
-                ldb     cd_h
-                beq     fgp_no
-                decb
-                cmpb    #VM_OBJS
-                bhs     fgp_no
-                ldx     #VM_OBJ
-                abx
-                abx
                 ldb     FR_VP,u
-                cmpb    #VM_PAGES
-                bhs     fgp_no
-                subb    ,x
+                bsr     pte
                 bcs     fgp_x
-                cmpb    1,x
-                bhs     fgp_no
-                ldb     FR_VP,u
-                ldx     #VM_PT
-                abx
-                abx
-                andcc   #~CC_C
+                ldb     ,x              ; (the carry clear)
+                bitb    #VP_COD
+                bne     fgp_x
+                orcc    #CC_C
 fgp_x           puls    b,pc
-fgp_no          orcc    #CC_C
-                puls    b,pc
 
 ; A = a frame, B = a segment: put in it, what is there moved out. If it
 ; cannot be read, what was there is brought back: it waits there
@@ -397,14 +489,8 @@ swap            pshs    d
                 bsr     mapat
                 bcc     sw_x
                 pshs    x
-                ldx     #VM_OBJ         ; its page's number to its segment
-                ldb     vmCode
-                andb    #~CD_PCS
-                lslb
-                abx
                 ldb     2,s
-                subb    ,x
-                lbsr    pte             ; (code, and it did leave)
+                lbsr    pte             ; (did it leave?)
                 bcs     sw_no
                 lda     ,x
                 bita    #VP_RAM
@@ -416,14 +502,33 @@ sw_no           puls    x
 sw_x            leas    3,s
                 rts
 ; the VM Manager's vm_mapat: X = the frame
-mapat           pshs    b
-                tfr     a,b
+mapat           bsr     ma_h
+                bra     ma_go
+ma_h            pshs    a
+                bsr     hdl             ; A = the handle, B = the page in it
+                pshs    d
+                ldb     2,s
                 clra
                 tfr     d,x
+                puls    d
+                leas    1,s
+                rts
+; B = a page's number -> A = its handle, B = the page in it (X lost)
+hdl             ldx     #VM_OBJ
+                clra
+hd_l            tst     ,x              ; (a big handle: no pages here)
+                bmi     hd_n
+                pshs    b
+                subb    ,x
+                cmpb    1,x
+                blo     hd_y
                 puls    b
-                lda     vmCode
-                anda    #~CD_PCS
-                bsr     ma_go
+hd_n            leax    2,x
+                inca
+                cmpa    #VM_OBJS
+                blo     hd_l
+                rts                     ; (none: a handle the manager refuses)
+hd_y            leas    1,s
                 rts
 ma_go           pshs    d,x,y,u
                 ldb     #26*2
@@ -439,26 +544,15 @@ frame           pshs    a
                 puls    a,pc
 
 ; B = a segment -> X its page's table entry; carry set if it has none
-pte             cmpb    #SEGS
+pte             cmpb    #VM_PAGES
                 bhs     pt_no
-                pshs    b
-                ldb     vmCode
-                andb    #~CD_PCS
-                cmpb    #VM_OBJS
-                bhs     pt_no1
-                ldx     #VM_OBJ
-                lslb
-                abx
-                puls    b
-                cmpb    1,x
-                bhs     pt_no
-                addb    ,x
                 ldx     #VM_PT
                 abx
                 abx
+                tst     ,x              ; (VP_USED)
+                bpl     pt_no
                 andcc   #~CC_C
                 rts
-pt_no1          puls    b
 pt_no           ldx     #INV_RECORD
                 orcc    #CC_C
                 rts
@@ -482,12 +576,10 @@ block           ldb     2,s
                 adda    moohB0
                 andcc   #~CC_C
 bl_x            rts
-bl_ask          lda     vmCode
-                anda    #~CD_PCS
-                ldb     2,s
+bl_ask          ldb     2,s
+                bsr     hdl
                 jmp     k_VMBlock
 
-home            fill    NONE,SEGS       ; each segment's home (a frame)
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

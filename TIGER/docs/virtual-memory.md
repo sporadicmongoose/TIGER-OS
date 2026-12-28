@@ -422,8 +422,9 @@ A program's code can stay in its own file and run from there, with a small part 
 ordinary module's; `tools/mkprog.py` divides it. No swap file is used, and the same file runs on a stock 64K, a MOOH and
 a Color Computer 3.
 
-- **Applications only, so far.** There is one vmCode and one table of waiting pieces, the running application's: desk
-  accessories, panels and libraries (File Manager) stay whole until each program has its own.
+- **Applications and desk accessories (Settings' panels too).** One of each can have its code in banks at a time. Not
+  yet: libraries, and modules a program loads itself (as File Manager); the deskTop and File Manager can be one source
+  in banks instead.
 - **Making one:** `make build/coco2/banks/NAME.mod` for `apps/NAME.asm` (or `tools/mkprog.py -Iinclude -Ibuild/coco2
   -Iapps -DTARGET=2 apps/NAME.asm OUT.mod`), then the .mod goes on a disk as any program's. `--report` lists what stayed
   in the 64K and why.
@@ -432,7 +433,16 @@ a Color Computer 3.
   vectors) moves out, and a stub of 6 bytes stands for it, so the Kernal can call it: nothing need be marked.
 - **What the source must do:** as any module it is position independent; and a page mapped with VMMap is let
   go (VMUnmap) before the routine returns.
-- **Speed:** a call from one piece to another takes about 1.4 ms on a stock 64K when both are in memory (1 ms with an
+- **A desk accessory:** the tool knows one by its RstrAppl. A far call finds out whose it is (`which`, apps/farcall.asm):
+  one made in the running piece belongs to that piece's program, one in a resident part to the program whose it is.
+  `cd_d` has the accessory's handle, vmCode stays the application's. Its first far call puts `fc_out` in the place of
+  LdDeskAcc's return; there, after RstrAppl, "VM Bank" (A bit 7) frees all it had, and the piece that ran before is back
+  at its address. With no MMU the deskTop waiting under it may go, as for a module, and is read again after it.
+- **The picture under an accessory** ("TW" before its start): divided, its mark is "Tw". With no MMU that picture is not
+  kept in the pool when the program under it can redraw (`recoverVector`): up to 13 pages, which the accessory's code and
+  the UI Library need. **An application should set recoverVector to a routine that draws its whole screen;** without one
+  the picture is kept as before, or lost where it finds no room.
+- **Speed:** a call from one piece to another takes about 1.5 ms on a stock 64K when both are in memory (1 ms with an
   MMU), else a read of 2K from the drive. Menus, boxes and drawing show no difference. Code that calls back and forth all the
   time does: Chess divided answers in 40 to 90 seconds from a HyFS drive on a stock 64K, where whole it takes about 4 (with
   a MOOH: 4 at most). **Keep such a loop in one routine group or name it `resident`; and leave a program whole that fits well.**
@@ -447,11 +457,14 @@ a Color Computer 3.
   (`cd_fix`). It is never written. When the pool has no room for something else, frames with code that neither runs nor
   waits are given up (`fc_give`, apps/farcall.asm).
 - **With a MOOH or a Color Computer 3** the blocks are filled once, at that call (`vb_fill`); no frame is used.
-- **"VM Bank"** (apps/vmbank.asm, 0.9K) does the call, read in for it as "VM Load" is.
+- **"VM Bank"** (apps/vmbank.asm, 1.0K) does the call, read in for it as "VM Load" is.
 - **"VM Core"** (apps/vmmgr.asm with `VMCORE`, 1.9K) is loaded in place of the VM Manager (7.1K) on a machine with no MMU
   when bit 1 is set: code only, no data (VMAlloc answers INSUFF_SPACE), no swap. It takes a second frame only when the
   Display Manager is loaded or still fits. mkprog.py sets the bit when the source makes no VM call; `--full-vm` prevents it.
-- **Fixed on the way:** the manager's search for a frame counted wrongly after the first, so only two of the four frames
+- **Pieces that wait** are in a list of 16 (`FC_WT`), application and accessory together: a chain of far calls through
+  more than 16 different pieces is refused (carry set, X = INSUFF_SPACE).
+- **Fixed on the way:** on a MOOH or Color Computer 3 the VM Manager's tables were not cleared when a program ended, so
+  each that left without VMFree kept its handles until the next cold start; the manager's search for a frame counted wrongly after the first, so only two of the four frames
   were ever used and a wrong one could go back to the pool; the windows' registers started as page 0, not as none; and a
   far call that finds no room for its module has an idle 8K frame put away first.
 - **Tests:** `tools/check_banks.py` (two programs, divided and whole, must look the same).

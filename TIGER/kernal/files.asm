@@ -1543,6 +1543,7 @@ lda_mo
                 lbsr    sv_full         ; the screen kept (0.525: the save-
                 ldx     da_entry        ;   under area, extended RAM, or
                 ldd     -8,x            ;   the program redraws it); 0.532:
+                andb    #$DF            ; ("Tw": see below)
                 cmpd    #$5457          ;   "TW" before its start: only its
                 beq     lda_tw          ;   window (fcb bottom, top; fdb
                 cmpd    #$544D          ;   left, right, the shadow in it);
@@ -1554,7 +1555,11 @@ lda_tw          ldd     -6,x            ;   MOOH or CoCo 3 only (lda_mo)
                 ldd     -2,x
                 std     <r4
                 lda     #$40            ; (0.535: its window may use the pool)
-                bra     lda_p
+                ldb     -7,x            ; (2026-12-27: "Tw", an accessory in
+                bitb    #$20            ;   banks: not when the program can
+                beq     lda_p           ;   redraw; its code needs the pool)
+                ldx     recoverVector
+                beq     lda_p
 lda_sv          clra
 lda_p           lbsr    sv_push
                 lbsr    k_UseSystemFont
@@ -2200,7 +2205,11 @@ tku_n           ldx     #fn_desc        ; (0.951: the Font Library's, and the
                 lbsr    mm_rel
                 clr     fn_buf
                 clr     fn_buf+1
-tku_f           lbsr    wl_release      ; (0.600: the window's pages back)
+tku_f           lda     vm_desc+MD_H    ; (2026-12-27: before the window's go: on
+                inca                    ;   a MOOH or Color Computer 3 it was
+                beq     tku_w           ;   skipped, the handles never freed)
+                lbsr    k_vmrst         ; its vm_reset: frames freed
+tku_w           lbsr    wl_release      ; (0.600: the window's pages back)
                 ldx     #pe_desc
                 lbsr    md_free
                 ldx     #sp_desc

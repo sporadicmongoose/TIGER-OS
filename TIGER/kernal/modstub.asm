@@ -79,7 +79,7 @@ vm_init         lda     #$FF            ; no module loaded (a warm start too)
                 ldd     #0              ; no segment waits in a frame
                 std     VM_SHARE+4
                 std     VM_SHARE+6
-                sta     VM_SHARE+8      ; no code of its own
+                std     VM_SHARE+8      ; no code of its own (cd_h, cd_d)
                 ldx     #VM_WC          ; the windows: empty (2026-12-27: they
                 lda     #$FF            ;   were left at page 0)
                 sta     ,x+
@@ -113,7 +113,7 @@ vmu_l           lsla
                 puls    a
 vmu_z           tsta
                 bne     vmu_l
-                cmpx    #VM_SB+128
+                cmpx    #FC_WT          ; (the map's end)
                 blo     vmu_b
                 puls    d,pc
 
@@ -413,8 +413,8 @@ mdl_end         pshs    cc,x            ; drive A's folder and the drive back
                 puls    cc,x,pc
 
 ; md_unload_all (EnterDeskTop): a full-screen program's screen back to the
-; GUI; the modules' pages back to the pool (the VM Manager's tables reset
-; by its own routine first)
+; GUI; the modules' pages back to the pool (the VM Manager's tables were
+; reset by its own routine: tk_unload)
 md_unload_all   lda     #$FF            ; far calls: none running
                 sta     fc_cur
                 tst     vidFull
@@ -424,10 +424,6 @@ mua_v           ldx     #vid_desc
                 bsr     md_free
                 ldx     #fs_desc
                 bsr     md_free
-                lda     vm_desc+MD_H
-                cmpa    #$FF
-                beq     mua_o
-                lbsr    k_vmrst         ; its vm_reset: frames freed
 mua_o           lda     EnterDeskTop    ; (0.704, 0.706) the upper area's gate
                 cmpa    #$BD            ;   in (the jump table JSRs it), or
                 beq     mua_p           ;   an A map's stubs (the SWI2

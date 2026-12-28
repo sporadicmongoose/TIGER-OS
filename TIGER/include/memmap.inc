@@ -248,7 +248,8 @@ VM_SHARE        equ     $8ED0           ; $8ED0-$8EDF  (2026-12-27) the VM Manag
                                         ;   used), +2 pv_pc and +3 pv_np (the pieces' first and
                                         ;   how many: the core and "VM Streams" both), +4..+7
                                         ;   fc_cnt (far calls: the frames kept for waiting
-                                        ;   segments), +8 cd_h (its own code), 7 spare.
+                                        ;   segments), +8 cd_h (its own code), +9 cd_d (an
+                                        ;   accessory's), 6 spare.
                                         ;   ($8ECD-$8ECF and $8EE0-$8EFF still free)
 gimeNat         equ     $8ECC           ; $8ECC  (2026-12-27) a Color Computer 3's INIT0 ($FF90, which
                                         ;   can't be read) as last written, EOR GIME_INIT0: bit 7
@@ -259,7 +260,10 @@ gimeNat         equ     $8ECC           ; $8ECC  (2026-12-27) a Color Computer 3
 DT_TITLE        equ     $8F00           ; $8F00-$8F9F    module so the accessories fit beside
 DT_PATH         equ     $8FA0           ; $8FA0-$9027    it: header icons (32), title, folders
 VM_PT           equ     $9028           ; $9028-$9127  virtual memory: page table (128 x 2)
-VM_SB           equ     $9128           ; $9128-$91A7  swap slots in use (1 bit each)
+VM_SB           equ     $9128           ; $9128-$9187  swap slots in use (1 bit each: 768)
+FC_WT           equ     $9188           ; $9188-$91A7  (2026-12-27) far calls: the pieces that wait
+                                        ;   (or run): 16 x (page's number + $80, 0 none; its
+                                        ;   frame). Cleared with the tables around it
 VM_FR           equ     $91A8           ; $91A8-$91B7  RAM frames (4 x 4)
 VM_OBJ          equ     $91B8           ; $91B8-$91D7  VM handles (16 x 2: first page, count)
 VM_AGE          equ     $91D8           ; $91D8        the mapping clock

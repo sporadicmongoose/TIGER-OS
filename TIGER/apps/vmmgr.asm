@@ -467,7 +467,16 @@ vgi_no          ldx     #INSUFF_SPACE
                 puls    u,pc
 
 ; U = a frame: carry clear if the page in it is one of vmCode's
-vf_code         ldb     vmCode
+vf_code         ldb     FR_VP,u         ; (2026-12-27) or of a program's own code
+                cmpb    #VM_PAGES
+                bhs     vfc_no
+                ldx     #VM_PT
+                abx
+                abx
+                ldb     ,x
+                bitb    #VP_COD
+                bne     vfc_y
+                ldb     vmCode
                 andb    #~CD_PCS
                 cmpb    #VM_OBJS
                 bhs     vfc_no
@@ -475,13 +484,11 @@ vf_code         ldb     vmCode
                 lslb
                 abx
                 ldb     FR_VP,u
-                cmpb    #VM_PAGES
-                bhs     vfc_no
                 subb    ,x
                 bcs     vfc_x
                 cmpb    1,x
                 bhs     vfc_no
-                andcc   #~CC_C
+vfc_y           andcc   #~CC_C
 vfc_x           rts
 vfc_no          orcc    #CC_C
                 rts
@@ -627,7 +634,16 @@ vf_e2           jsr     td_evict
 vf_e3
                 lda     dt_h            ; the resident deskTop's room (not
                 cmpa    app_h           ;   while it is the one running)
+                ifndef  VMCORE
                 beq     vf_old
+                else
+                bne     vf_e4           ; (2026-12-27: it only waits while an
+                ldb     da_h            ;   accessory runs: read again when that
+                incb                    ;   ends, as the Kernal's mdl_dt)
+                lbeq    vf_old
+                inc     da_evdt
+vf_e4
+                endc
                 jsr     dt_evict
                 bcs     vf_old
                 ldb     pv_fs,pcr
@@ -1284,9 +1300,9 @@ bk_c            fcb     0
 bk_e            fdb     0
 bk_tab          fcb     $FF
                 zmb     BK_ENT-1
-                ifndef  VMCORE
                 fcb     $FF
                 zmb     BK_ENT-1
+                ifndef  VMCORE
                 fcb     $FF
                 zmb     BK_ENT-1
                 fcb     $FF
@@ -1524,6 +1540,10 @@ cdf_n           tfr     u,x
                 suba    cd_un,pcr
                 sta     cd_n,pcr
                 bhi     cdf_u
+                ldx     vm_pp           ; its flags say so while it is in
+                lda     ,x
+                ora     #VP_COD
+                sta     ,x
                 puls    u
 cdf_x           rts
 
@@ -1587,7 +1607,7 @@ vbk_x           puls    u,pc
 vm_reset        ldd     #0              ; no frame kept for code
                 std     fc_cnt
                 std     fc_cnt+2
-                sta     cd_h
+                std     cd_h            ; (and cd_d)
                 leax    bk_tab,pcr      ; nothing backed
                 ldb     #BK_N
                 lda     #$FF
@@ -2332,6 +2352,9 @@ hyp_l           lda     1,x
                 lda     2,s             ; (code in its own file: none)
                 inca
                 cmpa    cd_h
+                beq     hyp_n
+                eora    cd_d            ; (an accessory's; bit 7 apart)
+                lsla
                 beq     hyp_n
                 lda     1,x
                 ldb     ,x

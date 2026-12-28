@@ -53,7 +53,63 @@ bk_set          pshs    d,x,y,u
 vnc_go          ldx     #vm_desc
                 jmp     md_go
 
-vb_own          pshs    u
+; A bit 7: the desk accessory over the application has ended (farcall.asm
+; fc_out): its pieces no longer wait, its pages are freed. If no handle is
+; left the VM Manager goes (it may be VM Core: the application would get no
+; memory from that), and with no code of the application's the far calls too
+vb_end          pshs    u
+                ldb     cd_d
+                lslb
+                beq     vbe_x
+                ldx     #VM_OBJ-2
+                abx
+                ldd     ,x              ; first page, pages
+                ldx     #FC_WT
+                pshs    d
+vbe_l           lda     ,x
+                beq     vbe_n
+                anda    #$7F
+                suba    ,s
+                cmpa    1,s
+                bhs     vbe_n
+                clr     ,x
+                ldb     1,x
+                ldu     #fc_cnt
+                dec     b,u
+vbe_n           leax    2,x
+                cmpx    #FC_WT+32
+                blo     vbe_l
+                leas    2,s
+                lda     cd_d
+                deca
+                anda    #~CD_PCS
+                clr     cd_d
+                jsr     k_VMFree
+                ldx     #VM_OBJ
+                ldb     #VM_OBJS
+vbe_o           tst     1,x
+                bne     vbe_x
+                leax    2,x
+                decb
+                bne     vbe_o
+                jsr     k_vmrst
+                ldd     #s_vmmod
+                std     vm_desc+2       ; (MD_NAME)
+                ldx     #vm_desc
+                jsr     md_free
+                lda     vmCode
+                inca
+                bne     vbe_x
+                ldx     #fc_swi3
+                stx     SV_SWI3+1
+                ldx     #fc_desc
+                jsr     md_free
+vbe_x           andcc   #~CC_C
+                puls    u,pc
+
+vb_own          tsta
+                bmi     vb_end
+                pshs    u
                 leas    -BK_ENT,s
                 anda    #1              ; (bit 1 is the Kernal's: VM Core)
                 sta     vo_k,pcr
@@ -99,12 +155,15 @@ vo_pd           cmpx    #64
                 stb     vm_n
                 orb     vo_k,pcr
                 tfr     b,a
+                ldb     cd_h            ; (an application's, under an accessory)
+                stb     vo_ch,pcr
                 ldb     #$FF
                 stb     cd_h
                 jsr     k_VMAlloc
-                pshs    cc
-                clr     cd_h
-                puls    cc
+                pshs    cc,a
+                lda     vo_ch,pcr
+                sta     cd_h
+                puls    cc,a
                 lbcs    bkb_err
                 sta     vo_h,pcr
                 lbsr    vo_fd           ; (again: that may have read)
@@ -136,7 +195,7 @@ vo_nr           leay    4,y
                 cmpa    #BK_RUNS
                 bls     vo_x1
                 ldx     #INSUFF_SPACE   ; (in too many places)
-                bra     vo_err
+                lbra    vo_err
 vo_x1           ldd     2,y
                 addd    #1
                 std     2,y
@@ -153,8 +212,6 @@ vo_x1           ldd     2,y
                 std     BK_BS,s
                 lda     vo_h,pcr
                 sta     vm_h
-                inca
-                sta     cd_h
                 ldb     vm_h
                 ldx     #VM_OBJ
                 abx
@@ -175,8 +232,20 @@ vo_nb           lda     vo_h,pcr
                 ldb     vo_k,pcr
                 bne     vo_sm
                 ora     #CD_PCS
-vo_sm           sta     vmCode
-                lda     vm_h
+vo_sm           ldb     da_h            ; a desk accessory's: the far calls find
+                incb                    ;   it by where they are made (farcall.asm
+                beq     vo_ap           ;   which)
+                ldx     da_base
+                cmpx    appBase
+                bne     vo_ap
+                inca
+                sta     cd_d
+                bra     vo_ok
+vo_ap           sta     vmCode
+                anda    #~CD_PCS
+                inca
+                sta     cd_h
+vo_ok           lda     vo_h,pcr
                 ldb     vo_n,pcr
                 andcc   #~CC_C
                 lbra    bkb_x
@@ -194,6 +263,7 @@ vo_fd           lda     la_r1+1
 FD_SZ256        equ     9+1             ; its size / 256 (RBF's FD.SIZ)
 vo_k            fcb     0
 vo_h            fcb     0
+vo_ch           fcb     0
 vo_1            fdb     0
 vo_n            fdb     0
 vo_u            fdb     0

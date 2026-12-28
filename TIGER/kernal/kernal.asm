@@ -623,6 +623,11 @@ thg_c           lda     ,x+
                 bne     thg_c
 thg_x           rts
 th_blk          zmb     THB_KEEP
+; (2026-12-28: here again, the 360K driver's room in the high part)
+s_vmmod         fcn     "VM Manager"
+s_vcmod         fcn     "VM Core"
+s_vxmod         fcn     "VM Streams"
+s_fcmod         fcn     "Far Calls"
 kernal_lo_end   equ     *               ; must stay below BUS_HOLE (kcheck.py)
 
 ;----------------------------------------------------------------------
@@ -645,10 +650,6 @@ kernal_hi       equ     *               ; = $C000
                 include "fontx.asm"         ; fonts in extended RAM (0.598)
 
 ; (2026-12-20: moved up from the low part, room there for the DvDirty hook)
-s_vmmod         fcn     "VM Manager"
-s_vcmod         fcn     "VM Core"
-s_vxmod         fcn     "VM Streams"
-s_fcmod         fcn     "Far Calls"
 s_vtmod         fcn     "VM Text"    ; (0.704, from modstub.asm: room in
 s_vidmod        fcn     "Video"         ;   the high part for UpperMap)
 s_fsmod         fcn     "File Selector"

@@ -90,6 +90,12 @@ class Prog:
         vm = re.compile(r"\b(VM(?!Info\b)[A-Z]\w*|V(Get|Put)Byte|V(Read|Write|Flush)|SW(Open|Read|Insert|Delete|Pack|Load)|Tk[A-Z]\w*)\b")
         self.vmuse = sorted({m.group(1) for ln in text if " equ " not in ln for m in vm.finditer(ln.split(";")[0])})
         self.codeonly = not self.vmuse and not a.full_vm
+        # a desk accessory ends with RstrAppl. Its "TW" mark (what is under its
+        # window kept in the pool) becomes "Tw": only if the program under it
+        # cannot redraw (recoverVector), for its code needs those pages
+        self.acc = any(re.search(r"\s(jmp|jsr|lbra|bra)\s+RstrAppl\b", ln) for ln in text)
+        if self.acc:
+            text = [re.sub(r"\sfcc\s+(\"TW\"|'TW'|/TW/)", ' fcc "Tw"', ln) for ln in text]
         self.cut(text)
         probe = [ln.text for ln in self.shared]
         for i, p in enumerate(self.pieces):
@@ -528,7 +534,7 @@ class Prog:
             sys.exit("mkprog: the header's start (fdb %s) was not found" % self.entry)
         ent = self.entry + ("__stub" if self.entry in banked else "")
         glue = ["__start ldx #0", " stx <r0", " lda #%d" % ((mult == 1) + 2 * self.codeonly), " jsr VMLoadVLIR", " lbcc " + ent,
-                " leax __dlg,pcr", " stx <r0", " jsr DoDlgBox", " jmp EnterDeskTop",
+                " leax __dlg,pcr", " stx <r0", " jsr DoDlgBox", " jmp " + ("RstrAppl" if self.acc else "EnterDeskTop"),
                 "__dlg fcb DEF_DB_POS|1", " fcb DBTXTSTR,16,24", " fdb __txt", " fcb OK,16,70,0",
                 '__txt fcn "Not enough memory for it."']
         for s in sorted(stubs):
@@ -639,7 +645,7 @@ def main():
     print("mkprog: %s: %d bytes; resident now %d (%d of code, %d stubs), %d %s, %d addresses corrected"
           % (os.path.basename(a.out), was, res, kept, g.stubs, len(units),
              "pieces of 2K" if mult == 1 else "banks of 8K", g.fixes))
-    print("mkprog: on a stock 64K: %s" % ("VM Core" if g.codeonly else
+    print("mkprog: %s; on a stock 64K: %s" % ("a desk accessory" if g.acc else "an application", "VM Core" if g.codeonly else
           "the whole VM Manager (%s)" % (", ".join(g.vmuse) or "--full-vm")))
 
 
