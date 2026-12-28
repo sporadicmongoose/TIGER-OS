@@ -163,6 +163,9 @@ ds_l            sta     ,x+
 ; main loop (a column, a figure): a press as short as a tenth of a second
 ; must not fall between two passes
 ;----------------------------------------------------------------------
+                ifdef   DIVIDED         ; (2026-12-28; tools/mkprog.py) asked every
+                resident tick           ;   pass of the main loop: no far call
+                endc
 tick            lda     seconds
                 cmpa    lastsec,pcr
                 beq     tk_st
@@ -1128,7 +1131,9 @@ pdv_n           inc     <gi
                 lda     <gi
                 cmpa    #DEV_MAX
                 lblo    pdv_l
-pdv_x           rts
+pdv_x           ldx     #io_desc        ; (2026-12-28: in the pool on a stock
+                jmp     md_free         ;   64K: no room for the UI Library after
+                                        ;   it, and the next click closed this)
 pdv_no          clra
                 lbsr    item
                 leax    s_notab,pcr
