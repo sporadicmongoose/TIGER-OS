@@ -436,7 +436,7 @@ kp_l            pshs    d,x
 kp_x            rts
 kp_nm           fcn     "Wallpaper n"
 kc_swap         fcn     "Swap Files"
-kc_pats         fcb     7,2,5,3,15,17,19,0  ; (the deskTop's dt_bg_bw)
+kc_pats         fcb     2,7,5,3,15,17,19,0  ; (the deskTop's dt_bg_bw)
 kc_name         fcn     "Clock"
 kc_setup        fcn     "Set Up"
 ku_name         fcn     "User Manager"

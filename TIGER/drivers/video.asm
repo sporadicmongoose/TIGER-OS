@@ -277,7 +277,7 @@ v_tab           fdb     vidCfg
                 fcb     ST_TILES,2
                 fcn     "Background:"
                 fcb     8
-                fcb     7,2,5,3,15,17,19,0
+                fcb     2,7,5,3,15,17,19,0
                 fcb     ST_PICTURE,5
                 fcn     "Wallpaper:"
                 fcn     "Wallpaper "

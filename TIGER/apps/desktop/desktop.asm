@@ -2762,8 +2762,9 @@ dt_setpat       cmpa    #DT_PAT_DESK    ; the desk: the background chosen in
 dsp_i           lda     b,x
                 puls    x
                 jmp     SetPattern
-dt_bg_bw        fcb     7,2,5,3,15,17,19,0  ; (as the video driver's list; 0.527:
-                                        ;   the light dots first, TIGER's UI)
+dt_bg_bw        fcb     2,7,5,3,15,17,19,0  ; (as the video driver's list; 2026-12-28:
+                                        ;   GEOS's 50% grey first, then the light
+                                        ;   dots)
 dsp_n           cmpa    #DT_PAT_OWN     ; (a branch to SetPattern would be
                 beq     dsp_own         ;   PC-relative from org 0: JMP)
                 jmp     SetPattern
