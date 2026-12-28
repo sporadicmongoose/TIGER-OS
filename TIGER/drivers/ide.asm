@@ -73,7 +73,11 @@ mod_start       fdb     M_SYNC
                 fcb     0
                 fdb     dv_exp-mod_start
                 fdb     0
+        ifdef   WHOLE
+mod_name        fcs     "IDE 512"
+        else
 mod_name        fcs     "IDE"
+        endc
 dv_exp          fdb     dv_head-mod_start
 dv_head         DRV_HEAD
                 fcb     0               ; DV_LIVE (the Kernal's dk_live)
@@ -223,9 +227,7 @@ ir_again        lda     #IDE_LBA        ; the master, by LBA
                 stb     IDE_LBA0        ;   IDE_HEAD's low bits)
                 sta     IDE_LBA1
                 lda     dv_alsn
-                sta     IDE_LBA2
-                lda     #IDE_LBA
-                sta     IDE_HEAD
+                sta     IDE_LBA2        ; (IDE_HEAD: written above)
                 ldx     <r4
                 tst     dk_wr
                 bne     ir_w
@@ -233,24 +235,44 @@ ir_again        lda     #IDE_LBA        ; the master, by LBA
                 sta     IDE_ST
                 lbsr    ide_drq
                 bcs     ir_fail
-                ldb     #128            ; the sector: the first 128 words
-ir_rl           lda     IDE_DATA
-                sta     ,x+
-                lda     IDE_LATCH
-                sta     ,x+
-                decb
+        ifdef   WHOLE                   ; (2026-12-28) all 512 bytes
+                ldy     #64
+        else
+                ldy     #32             ; the sector: the first 128 words, four
+        endc                            ;   a turn (2026-12-28: a quarter less
+ir_rl                                   ;   time a sector, with what follows)
+                lda     IDE_DATA
+                ldb     IDE_LATCH
+                std     ,x++
+                lda     IDE_DATA
+                ldb     IDE_LATCH
+                std     ,x++
+                lda     IDE_DATA
+                ldb     IDE_LATCH
+                std     ,x++
+                lda     IDE_DATA
+                ldb     IDE_LATCH
+                std     ,x++
+                leay    -1,y
                 bne     ir_rl
-                ldb     #128            ; the rest: not ours
+        ifndef  WHOLE
+                ldb     #64             ; the rest: not ours
 ir_rz           lda     IDE_DATA
+                lda     IDE_DATA
                 decb
                 bne     ir_rz
+        endc
                 bra     ir_end
 
 ir_w            lda     #IDE_CMD_WR     ; a write
                 sta     IDE_ST
                 lbsr    ide_drq
                 bcs     ir_fail
+        ifdef   WHOLE
+                clrb                    ; (256 words)
+        else
                 ldb     #128
+        endc
 ir_wl           lda     1,x
                 sta     IDE_LATCH
                 lda     ,x
@@ -258,12 +280,14 @@ ir_wl           lda     1,x
                 leax    2,x
                 decb
                 bne     ir_wl
+        ifndef  WHOLE
                 clra                    ; the rest: zeros
                 sta     IDE_LATCH
                 ldb     #128
 ir_wz           sta     IDE_DATA
                 decb
                 bne     ir_wz
+        endc
 
 ir_end          lbsr    ide_ready       ; done, and well?
                 bcs     ir_nd

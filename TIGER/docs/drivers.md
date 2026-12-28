@@ -187,6 +187,11 @@ starts on it; nothing offers it yet. Needs 512K for now: without room, the 320 x
 
 A Kernal routine calls `Rectangle`, never `k_Rectangle`: the same three bytes. `make tests` checks it (tools/drawcheck.py).
 
+**Whole sectors of a hard drive (2026-12-28).** TIGER keeps 256 bytes in each 512-byte sector of an IDE drive or SD
+card, the first half. What needs all 512 (a GPT, docs/gpt-standard.md) loads the module "IDE 512" or "MOOH SD 512": the
+same driver with the same table, whose DV_RW moves 512 bytes at r4. Call its DV_INIT first, set `dv_alsn` to the
+drive's own sector, and let it go after. Never use it on a TIGER volume: its write fills the second half too.
+
 ### The row calls: how the Display Manager draws on any screen (2026-12-28)
 The Display Manager's calls for programs (DM_BLIT, DM_READ, DM_SCROLL, DM_FILL; `apps/iodisp.asm`) know no screen. They take its size from `scrWidth` and `scrHeight`, or from a full-screen mode's record, and give the screen's driver one piece of a row at a time:
 

@@ -66,7 +66,11 @@ mod_start       fdb     M_SYNC
                 fcb     0
                 fdb     dv_exp-mod_start
                 fdb     0
+        ifdef   WHOLE
+mod_name        fcs     "MOOH SD 512"
+        else
 mod_name        fcs     "MOOH SD"
+        endc
 dv_exp          fdb     dv_head-mod_start
 dv_head         DRV_HEAD
                 fcb     0               ; DV_LIVE
@@ -244,7 +248,7 @@ mr_crc          lda     #$01            ; (no CRC in SPI mode)
                 sta     SPI_SS
                 lbsr    ms_cmdx
                 tsta
-                bne     mr_fail
+                lbne    mr_fail
                 ldx     <r4
                 tst     dk_wr
                 bne     mr_w
@@ -255,7 +259,15 @@ mr_tk           lbsr    ms_ff
                 leay    -1,y
                 bne     mr_tk
                 bra     mr_fail
-mr_rd           ldb     #0              ; the sector: the block's first 256
+mr_rd
+        ifdef   WHOLE                   ; (2026-12-28) all 512 bytes
+                bsr     mr_256
+        endc
+                bsr     mr_256          ; the sector: the block's first 256
+                lda     #$FF            ; its second half and the CRC: past
+                bsr     ms_skip
+                bra     mr_done
+mr_256          ldb     #0
 mr_rl           lda     #$FF
                 sta     SPI_DATA
 mr_rw           lda     SPI_CTRL
@@ -264,25 +276,38 @@ mr_rw           lda     SPI_CTRL
                 sta     ,x+
                 decb
                 bne     mr_rl
-                ldy     #258            ; its second half and the CRC: past
-mr_rs           lbsr    ms_ff
+                rts
+; A sent over and over, what comes back not kept: a block's second half and
+; its CRC, 258 bytes (2026-12-28: more than half of a sector's time went here,
+; through ms_put)
+ms_skip
+        ifdef   WHOLE
+                ldy     #1              ; (the CRC alone)
+        else
+                ldy     #129
+        endc
+mss_l
+                sta     SPI_DATA
+mss_1           ldb     SPI_CTRL
+                bpl     mss_1
+                ldb     SPI_DATA
+                sta     SPI_DATA
+mss_2           ldb     SPI_CTRL
+                bpl     mss_2
+                ldb     SPI_DATA
                 leay    -1,y
-                bne     mr_rs
-                bra     mr_done
+                bne     mss_l
+                rts
 
 mr_w            lbsr    ms_ff           ; a write: a gap, the data token
                 lda     #$FE
                 lbsr    ms_put
-                ldb     #0              ; the sector
-mr_wl           lda     ,x+
-                lbsr    ms_put
-                decb
-                bne     mr_wl
-                ldy     #256+2          ; the block's other half (0) and a
-mr_wz           clra                    ;   CRC (not checked)
-                lbsr    ms_put
-                leay    -1,y
-                bne     mr_wz
+        ifdef   WHOLE
+                bsr     mr_w256
+        endc
+                bsr     mr_w256         ; the sector
+                clra                    ; the block's other half (0) and a
+                bsr     ms_skip         ;   CRC (not checked)
                 lbsr    ms_ff           ; the data response: xxx0 0101 taken
                 anda    #$1F
                 cmpa    #$05
@@ -294,7 +319,7 @@ mr_wb           lbsr    ms_ff
                 leay    -1,y
                 bne     mr_wb
                 bra     mr_fail
-mr_done         lbsr    ms_end
+mr_done         lbsr    ms_end          ; (the bus free)
                 puls    cc,y,u
                 ldx     #0
                 andcc   #~CC_C
@@ -319,6 +344,16 @@ msp_w           tst     SPI_CTRL
 ; ms_ff: a byte clocked in ($FF sent)
 ms_ff           lda     #$FF
                 bra     ms_put
+; mr_w256: 256 bytes from X sent
+mr_w256         ldb     #0
+mrw_l           lda     ,x+
+                sta     SPI_DATA
+mrw_w           lda     SPI_CTRL
+                bpl     mrw_w
+                lda     SPI_DATA
+                decb
+                bne     mrw_l
+                rts
 ; ms_cmdx: X = a 6-byte command frame, sent; A = the R1 answer (the
 ; first byte not $FF, within 16; $FF none)
 ms_cmdx         pshs    b,x

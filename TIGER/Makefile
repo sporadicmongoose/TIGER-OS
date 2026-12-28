@@ -572,6 +572,18 @@ $(BUILD)/vhddrv.mod: drivers/vhd.asm include/*.inc $(BUILD)/dvsyms.inc tools/mkm
 	$(LWASM) $(ASFLAGS) -DDVORG=256 -I drivers --format=raw -o $(BUILD)/vhddrv.r2 $<
 	$(PYTHON) tools/piccheck.py $(BUILD)/vhddrv.raw $(BUILD)/vhddrv.r2 VHD
 	$(PYTHON) tools/mkmod.py $(BUILD)/vhddrv.raw $@
+# (2026-12-28) the same two reading and writing all 512 bytes of a sector (r4:
+# 512 bytes; the driver files' halves are 256): loaded for partition tables only
+$(BUILD)/ide512.mod: drivers/ide.asm include/*.inc $(BUILD)/dvsyms.inc tools/mkmod.py tools/piccheck.py
+	$(LWASM) $(ASFLAGS) -DWHOLE -I drivers --format=raw -o $(BUILD)/ide512.raw $<
+	$(LWASM) $(ASFLAGS) -DWHOLE -DDVORG=256 -I drivers --format=raw -o $(BUILD)/ide512.r2 $<
+	$(PYTHON) tools/piccheck.py $(BUILD)/ide512.raw $(BUILD)/ide512.r2 "IDE 512"
+	$(PYTHON) tools/mkmod.py $(BUILD)/ide512.raw $@
+$(BUILD)/moohsd512.mod: drivers/moohsd.asm include/*.inc $(BUILD)/dvsyms.inc tools/mkmod.py tools/piccheck.py
+	$(LWASM) $(ASFLAGS) -DWHOLE -I drivers --format=raw -o $(BUILD)/moohsd512.raw $<
+	$(LWASM) $(ASFLAGS) -DWHOLE -DDVORG=256 -I drivers --format=raw -o $(BUILD)/moohsd512.r2 $<
+	$(PYTHON) tools/piccheck.py $(BUILD)/moohsd512.raw $(BUILD)/moohsd512.r2 "MOOH SD 512"
+	$(PYTHON) tools/mkmod.py $(BUILD)/moohsd512.raw $@
 $(BUILD)/idedrv.mod: drivers/ide.asm include/*.inc $(BUILD)/dvsyms.inc tools/mkmod.py tools/piccheck.py
 	$(LWASM) $(ASFLAGS) -I drivers --format=raw --list=$(BUILD)/ide.lst -o $(BUILD)/idedrv.raw $<
 	$(LWASM) $(ASFLAGS) -DDVORG=256 -I drivers --format=raw -o $(BUILD)/idedrv.r2 $<
@@ -975,10 +987,10 @@ $(BUILD)/math6309.mod: apps/mathlib.asm apps/tbfloat.asm apps/tbf6309.asm apps/t
 # (0.741) a test that fails, or stops on an error, fails the target (it
 # exited 0 whatever happened); test_registry reads the hard drive image,
 # test_tbmath needs Python's mpmath
-tests: $(BUILD)/tiger156.dsk $(BUILD)/tiger.dsk $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin $(BUILD)/sched.mod $(BUILD)/sched3.mod $(BUILD)/sound3.mod $(BUILD)/video.mod $(BUILD)/vidvdg.mod $(BUILD)/vidgime.mod $(BUILD)/video3.mod $(BUILD)/desk3.mod $(BUILD)/save3.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/tigerhd.vhd
+tests: $(BUILD)/tiger156.dsk $(BUILD)/tiger.dsk $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin $(BUILD)/sched.mod $(BUILD)/sched3.mod $(BUILD)/moohsd512.mod $(BUILD)/ide512.mod $(BUILD)/moohsd.mod $(BUILD)/idedrv.mod $(BUILD)/sound3.mod $(BUILD)/video.mod $(BUILD)/vidvdg.mod $(BUILD)/vidgime.mod $(BUILD)/video3.mod $(BUILD)/desk3.mod $(BUILD)/save3.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/tigerhd.vhd
 	@$(PYTHON) tools/drawcheck.py || exit 1   # (2026-12-28: the Kernal draws through the jump table)
 	@$(PYTHON) tools/hwcheck.py --strict || exit 1   # (2026-12-22: no new direct hardware use outside hw.asm and drivers/)
-	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_plat test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_video3 test_vhd test_psg test_part test_mkpart test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr test_linmem test_chess test_hyfs test_hyfsview test_tdraw test_sdk test_sleep test_tbrun test_mathlib test_mkfar test_dispcalls; do \
+	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_plat test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_video3 test_vhd test_hddrv test_psg test_part test_mkpart test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr test_linmem test_chess test_hyfs test_hyfsview test_tdraw test_sdk test_sleep test_tbrun test_mathlib test_mkfar test_dispcalls; do \
 		printf "%s: " $$t; $(PYTHON) tools/$$t.py > $(BUILD)/$$t.log 2>&1 || fail=1; tail -1 $(BUILD)/$$t.log; done; \
 		if [ $$fail = 1 ]; then echo "tests: FAILED (build/coco2/<test>.log)"; exit 1; fi
 
