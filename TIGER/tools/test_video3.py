@@ -168,7 +168,7 @@ class Bus:
         self.sloads = self.sfrees = 0
         self.loads = self.frees = 0
         self.dloads = self.dfrees = 0
-        self.gfail = False
+        self.gfail = self.kfail = False
         self.vm = {}                    # VM handles: bytes
         self.vmcalls = 0
         self.m[G_DIRTY] = 0x39          # (the Kernal's hook: an RTS)
@@ -254,7 +254,7 @@ class Bus:
         if c.pc == MD_LOAD:
             d = self.w16(MDL_D)
             name = bytes(self.m[self.w16(d + 2):self.w16(d + 2) + 10])
-            if not self.gfail and name == b"GIME Desk\0" and self.m[d + 1] == 1:
+            if not (self.gfail or self.kfail) and name == b"GIME Desk\0" and self.m[d + 1] == 1:
                 self.m[d] = 0x21
                 self.put16(d + 4, self.kvec[0])
                 c.x, c.cc = 0, c.cc & 0xFE
@@ -1017,6 +1017,18 @@ def desk_tests():
         bus = Bus(kind)
         bus.call(1, a=0)
         check("no GIME (kind %d): its registers left alone" % kind, bus.gime == {})
+    # (2026-12-28) a desk on, GIME Desk not to be loaded: the desk stays, and the
+    # setting says which it is, whatever was asked for
+    for want in (0, 3, 4):
+        bus = Bus(2, 512)
+        bus.m[VIDCFG] = 4
+        bus.call(1, a=0)
+        on = bus.m[0xFF99]
+        bus.kfail = True
+        bus.m[VIDCFG] = want
+        bus.call(1, a=0)
+        check("320 x 225 on, %d asked for, GIME Desk not loaded: 320 x 225 stays, vidCfg 4" % want,
+              bus.m[VIDCFG] == 4 and bus.m[0xFF99] == on and bus.m[0xFF90] == 0x4C, bus.m[VIDCFG])
     bus = Bus(2, 512)
     bus.nopool = True
     bus.m[VIDCFG] = 2

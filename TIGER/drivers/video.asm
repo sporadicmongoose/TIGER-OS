@@ -312,8 +312,7 @@ va_1            cmpa    #2
                 ldb     vidCfg+2
                 cmpb    #8
                 bhs     va_x
-                clr     vidCfg+5
-                bra     va_x
+                clr     vidCfg+5        ; (on: A is neither 5 nor 6)
 va_2            cmpa    #5
                 bne     va_6
                 tst     vidCfg+5
@@ -695,9 +694,12 @@ vdk_go          pshs    a
                 bcc     vdk_x
 vdk_f           bsr     v_dfind         ; no room, or no file. (2026-12-28) On
                 bcs     vdk_f1          ;   already: it stays, its colours put
-                jsr     DK_SHOW,x       ;   back (128K, HyFS and Set Up)
-                bra     vdk_x
-vdk_f1          clr     vidCfg
+                jsr     DK_SHOW,x       ;   back (128K, HyFS and Set Up), and
+                lda     DK_KIND,x       ;   the setting says which it is, not
+                inca                    ;   the one asked for
+                fcb     $21             ; (BRN: over the next byte)
+vdk_f1          clra                    ; (none: black and white)
+                sta     vidCfg
 vdk_x           puls    d,x,y,u
                 andcc   #$FE
                 rts
