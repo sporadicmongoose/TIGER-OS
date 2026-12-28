@@ -21,6 +21,9 @@
 ; pages of the program pool if they are free (0.535: Notepad and the
 ; panels beside the deskTop on a stock CoCo 2); else the area is lost, and putting it back calls the program's recoverVector
 ; (GEOS's: r2L/r2H rows, r3/r4 columns) to redraw it, if it has set one.
+; (2026-12-28) First, where the system runs from a HyFS drive and there is no
+; MMU: the rows that do not fit here go to the drive's temporary RAM (drivers/
+; hyborrow.asm, "picture"), one entry at a time: kind 3 with bit 2 set, no pages.
 ; The back-screen bit of dispBufferOn is ignored: everything is drawn on
 ; the screen.
 ;----------------------------------------------------------------------
@@ -75,7 +78,8 @@ sv_size         ldd     <r3
                 rts
 
 ; sv_push: r2L/r2H rows, r3/r4 columns; A = kind's bit 7 (Imprint's $80),
-; bit 6: what does not fit may go into pages of the program pool (0.535)
+; bit 6: what does not fit may go to the temporary RAM (2026-12-28) or into
+; pages of the program pool (0.535)
 sv_push         pshs    a
                 tsta                    ; ImprintRectangle: it takes the place
                 bpl     sp_1            ;   of an Imprint on top
@@ -96,7 +100,7 @@ svp_1           cmpd    #SV_END         ; (0.680: $2000 on a MOOH, mw_init)
 sp_big          ldd     sv_sp
                 addd    #8
 svp_2           cmpd    #SV_END
-                bhi     sp_drop
+                lbhi    sp_drop
                 ldx     sv_sp
                 lda     sv_blk          ; extended RAM, if it is free
                 inca
@@ -107,10 +111,23 @@ svp_2           cmpd    #SV_END
 sp_pool         lda     ,s              ; (0.535) here and in the pool, if
                 bita    #$40            ;   the caller allows it (an
                 beq     sp_lst          ;   accessory's own window)
+                lda     #206            ; (2026-12-28) on the drive?
+                bsr     sv_tmp
+                bcc     sp_tmp
+                ldx     sv_sp
                 lbsr    sv_pool
                 bcc     sp_tr
 sp_lst          ldb     #2              ; lost: the program redraws it
                 bra     sp_tr
+sp_tmp          ldx     sv_fd           ; (where the piece left it)
+                ldb     #7
+                bra     sp_tr
+; sv_tmp: A = 206 save, 207 put back: the picture's rows in the temporary RAM.
+; Carry set: there is none, it is taken, or an error
+sv_tmp          ldx     bw_lsn
+                lbne    bw_go
+                orcc    #CC_C
+                rts
 sp_snap
                 pshs    x
                 jsr     TempHideMouse   ; (the pointer is not in the picture)
@@ -308,6 +325,9 @@ svl_x           rts
 
 ; sv_rest: put r2-r4 back from the entry in sv_f*
 sv_rest         lda     sv_fk
+                anda    #7
+                cmpa    #7
+                beq     svr_t
                 anda    #3
                 cmpa    #2
                 beq     sv_lost
@@ -318,6 +338,11 @@ sv_rest         lda     sv_fk
                 leax    rl_row,pcr
                 stx     g_fs
                 lbra    g_rowdrv2
+
+svr_t           lda     #207
+                lbsr    sv_tmp
+                bcs     sv_lost
+                rts
 
 ; RecoverRectangle (GEOS): r2L/r2H rows, r3/r4 columns, from the newest
 ; entry that holds all of it; none: recoverVector

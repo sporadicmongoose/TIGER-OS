@@ -242,12 +242,12 @@ dr_lend         ldd     #0
                 std     ,x++
                 std     ,x
                 ldu     bv_fs
-                beq     dbw_x
+                lbeq    dbw_x
                 tst     23,u
-                bne     dbw_x
+                lbne    dbw_x
                 lda     sysDrv
                 jsr     20,u
-                bcs     dbw_x
+                lbcs    dbw_x
                 stx     bw_lsn
                 leax    254,x
                 stx     dbw_l,pcr
@@ -262,6 +262,16 @@ dr_lend         ldd     #0
                 leax    2,x
                 stx     dbw_l,pcr
                 leay    dbw_c+512,pcr
+                bsr     dbw_1
+                ldx     dbw_l,pcr       ; (2026-12-28: 206, 207: a window's
+                leax    -49,x           ;   picture)
+                stx     dbw_l,pcr
+                leay    dbw_c+768,pcr
+                bsr     dbw_1
+                ldx     dbw_l,pcr
+                leax    1,x
+                stx     dbw_l,pcr
+                leay    dbw_c+1024,pcr
 dbw_1           pshs    y               ; Y = one piece, dbw_l its sector
                 ldy     #diskBlkBuf
                 ldb     #11             ; (rv_rawr)

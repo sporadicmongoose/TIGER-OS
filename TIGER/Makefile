@@ -731,10 +731,10 @@ $(BUILD)/vtsyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
 $(BUILD)/vmsw.mod: $(BUILD)/ksyms.inc $(BUILD)/vtsyms.inc
 $(BUILD)/drivers.mod: $(BUILD)/ksyms.inc
 # (2026-12-27) pages lent to File Tools and HyFS Write (drivers/hyborrow.asm): in the Drivers module
-BWSYMS := bw_nxt sn_desc rrl_1 rwl_1 mm_ent mm_pg_test mm_pg_use mm_pg_free md_free ft_desc hw_desc mdl_pg app_h sc_h ft_busy
+BWSYMS := bw_nxt sn_desc rrl_1 rwl_1 mm_ent mm_pg_test mm_pg_use mm_pg_free md_free ft_desc hw_desc mdl_pg app_h sc_h ft_busy sv_rd sv_rows sv_rest
 $(BUILD)/bwsyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(BWSYMS) > $@
-$(BUILD)/hyborrow.bin: drivers/hyborrow.asm include/*.inc $(BUILD)/bwsyms.inc
+$(BUILD)/hyborrow.bin: drivers/hyborrow.asm include/*.inc $(BUILD)/bwsyms.inc $(BUILD)/geosapi.inc
 	$(LWASM) $(ASFLAGS) -I drivers --format=raw --list=$(BUILD)/hyborrow.lst -o $@ $<
 $(BUILD)/drivers.mod: $(BUILD)/hyborrow.bin
 $(BUILD)/toolkit.mod $(BUILD)/textin.mod: $(BUILD)/tksyms.inc
