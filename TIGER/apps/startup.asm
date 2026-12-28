@@ -38,6 +38,15 @@ mod_start       fdb     M_SYNC
 mod_name        fcs     "Start-up"
 su_exports      fdb     su_main
 
+; (2026-12-28) the drivers first, then the system. The Kernal has opened the
+; system drive and read TIGER Prefs, and has drawn nothing that is seen (a
+; Color Computer 3's screen is dark: kernal/hw_blank.asm). In order:
+;   0. the device table and the disk cache: nothing on the screen, and the
+;      cache takes the top blocks of extended RAM without looking, so
+;      before the screen's driver has any (after it, both had the same)
+;   1. the screen's driver: the mode and its colours, before anything is drawn
+;   2. the mouse, joystick and keyboard: the Input settings, a hi-res reader
+;   3. the rest: the theme, Autostart, the registry, the first boxes
 su_main         clr     gimeNat         ; (2026-12-27) the Kernal's mode: the VDG's
                 lbsr    sd_build        ; (0.722) the I/O manager's device table
                 jsr     xc_start        ; (a MOOH, a CoCo 3: the disk cache)
@@ -68,18 +77,20 @@ su_g            clrb                    ; (2026-12-19) the machine, for the
                 sta     vidCfg          ;   to black and white
 su_c3           ldb     #3
 su_m            stb     vidCfg+7
-                jsr     k_InpApply      ; the Input settings into effect
+                lda     mmuKind         ; a Color Computer 3's screen, always
+                cmpa    #2              ;   the GIME's own (2026-12-27; Video's
+                bne     su_i            ;   VidApply 0): 256 x 192 black and white
+                                        ;   or green, Colour, 640 or 320 x 225
+                clra
+                jsr     VidApply
+                bcc     su_i            ; (no driver on the disk: the plain
+                jsr     scr_lit         ;   screen)
+su_i            jsr     k_InpApply      ; the Input settings into effect
+                lbsr    hr_load         ; (0.717) a hi-res interface's reader
                 lda     #$FF            ; the artifact phase: not known after
                 sta     art_phase       ;   a power-up or reset (the deskTop
                                         ;   asks in color mode)
                 lbsr    th_load         ; (0.713) the theme
-                lbsr    hr_load         ; (0.717) a hi-res interface's reader
-                lda     mmuKind         ; a Color Computer 3's screen, always
-                cmpa    #2              ;   the GIME's own (2026-12-27; Video's
-                bne     su_d            ;   VidApply 0): 256 x 192 black and white
-                                        ;   or green, Colour, 640 or 320 x 225
-                clra
-                jsr     VidApply
 su_d            bsr     as_boot         ; Autostart (a runtime disk: no deskTop)
                 lbsr    rg_sync         ; (0.703) the registry, a hard drive's
                 lbra    ks_clock        ; a cold start: the Clock panel first

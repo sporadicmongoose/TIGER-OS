@@ -2155,6 +2155,7 @@ tku_w           lbsr    wl_release      ; (0.600: the window's pages back)
                 lbra    md_unload_all
 
                 include "hw_beep.asm"
+                include "hw_blank.asm"
 
 ; (0.656) the modules' descriptors side by side: tk_init sets them all
 ; not loaded in one loop (the Toolkit's is in toolstub.asm); gs_desc: the

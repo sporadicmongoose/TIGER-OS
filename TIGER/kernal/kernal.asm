@@ -134,6 +134,7 @@ ks_clk          lbsr    tick_detect     ; NTSC or PAL: 60 or 50 frames a second
                 std     appBase
                 lda     #$FF
                 sta     app_h
+                lbsr    scr_dark        ; (2026-12-28: no screen before its driver)
                 lbsr    hw_init
                 lbsr    mw_init         ; (0.680) a MOOH or CoCo 3: the paging window
                 lbsr    sv_init         ; the save-under area (and its block)
@@ -175,10 +176,12 @@ cfv_0           clr     ,x+
                 ldx     #su_desc        ; (0.675, 2026-11-21) the
                 stx     mdl_d
                 lbsr    md_load         ;   rest of start-up from the system
-                bcs     ks_ed           ;   drive's System: "Start-up" (apps/
+                bcs     ks_lit          ;   drive's System: "Start-up" (apps/
                 jsr     [su_desc+MD_VEC] ;  startup.asm: the disk cache, the
                 ldx     #su_desc        ;   Input settings, Autostart, the
                 lbsr    md_free         ;   Clock panel); none: the deskTop
+                bra     ks_ed
+ks_lit          lbsr    scr_lit
 ks_ed
                 lbra    k_EnterDeskTop  ; load the deskTop, a module on disk
 su_desc         fcb     $FF,1           ; (0.675) Start-up's descriptor (modstub)

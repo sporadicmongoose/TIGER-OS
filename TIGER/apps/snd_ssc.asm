@@ -67,20 +67,7 @@ z_ssc_sy        bsr     ssc_slow
 z_ssc_reg       bsr     ssc_slow
                 lbsr    ssc_reg
                 bra     ssc_fast
-ssc_slow        pshs    cc,a
-                lda     mmuKind
-                cmpa    #2
-                bne     ssl_x
-                sta     $FFD8
-ssl_x           puls    cc,a,pc
-ssc_fast        pshs    cc,a
-                lda     mmuKind
-                cmpa    #2
-                bne     ssf_x
-                tst     sm_vm,pcr       ; (a note is held: still slow)
-                bne     ssf_x
-                sta     $FFD9
-ssf_x           puls    cc,a,pc
+                include "../drivers/sndslow.inc"
 
 ; ssc_wait: until the cartridge takes a byte (status bit 7 set), then a
 ; moment more (its User Guide's programs wait so). Carry set: it never did

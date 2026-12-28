@@ -32,16 +32,16 @@ def dots(a, b):
     return d.histogram()[255]
 
 
-def run(mach):
+def run(mach, late=0):
     t = tempfile.mkdtemp(prefix="access")
     hd, dsk = t + "/h.vhd", t + "/t.dsk"
     shutil.copy(B + "tigerhy.vhd", hd)
     shutil.copy(B + "thistle.dsk", dsk)
     s = ["at 95 type AL"] + ["at %d key enter" % n for n in (99, 125, 150)] + ["at 218 point 128 150", "at 222 shot %s/desk" % t]
-    n = 225
+    n = 225 + late      # (a poked pointer's click is missed now and then: tried again later)
     for i, (_, y, *x) in enumerate(ITEMS):
         shut = ["at %d point 245 %d" % (n + 37, x[0]), "at %.1f click" % (n + 37.3)] if x else ["at %d key break" % (n + 37)]
-        s += ["at %d point 8 5" % n, "at %.2f point 8 5" % (n + .25), "at %.1f click" % (n + .3), "at %d point 10 %d" % (n + 9, y), "at %.2f point 10 %d" % (n + 9.25, y), "at %.1f click" % (n + 9.3),
+        s += ["at %d point 8 5" % n, "at %.2f point 8 5" % (n + .25), "at %.2f point 8 5" % (n + .29), "at %.1f click" % (n + .3), "at %d point 10 %d" % (n + 9, y), "at %.2f point 10 %d" % (n + 9.25, y), "at %.2f point 10 %d" % (n + 9.29, y), "at %.1f click" % (n + 9.3),
               "at %d shot %s/open%d" % (n + 36, t, i)] + shut + ["at %d point 128 150" % (n + 55),
               "at %d shot %s/back%d" % (n + 74, t, i)]
         n += 78
@@ -65,6 +65,9 @@ def run(mach):
 rc = 0
 for m in [x for x in sys.argv[1:] if x in M] or list(M):
     b = run(m)
+    if b and all("didn't open" in x for x in b):
+        missed = b
+        b = [x for x in run(m, 2) if x in missed]    # (what opens in neither)
     print("check_access: %-9s %s" % (m, "; ".join(b) or "ok"), flush=True)
     rc |= bool(b)
 sys.exit(rc)

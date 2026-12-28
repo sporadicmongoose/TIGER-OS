@@ -944,3 +944,16 @@ its swap file alone is used (floppy swap files ignored, any size); floppy-only m
 as now; extended RAM present, no swap. Next: drivers for the other drives from System/Drivers at start-up,
 position-independent, in memory of their own, a driver per drive; then IDE.
 
+## The drivers first (2026-12-28)
+What starts TIGER, in order. Nothing is seen on the screen before its driver is in.
+
+1. **The boot track:** the disk's driver, and HyFS or RBF. Without them nothing else can be read.
+2. **The Kernal** finds the machine and its memory, opens the system drive and reads TIGER Prefs. On a Color Computer 3
+   it turns every palette register black first (kernal/hw_blank.asm), so the VDG screen it works in is never seen.
+3. **Start-up** makes the device table and the disk cache (it takes the top of extended RAM without looking, so it comes
+   before any driver that needs blocks), then loads **the screen's driver** (VidApply): the mode and its colours. If it can't be loaded, the plain 256 x 192 screen is lit.
+4. **The mouse, joystick and keyboard:** the Input settings, a hi-res interface's reader.
+5. **The system:** the theme, Autostart, the registry, the first boxes, the deskTop.
+
+The Kernal still draws in 256 x 192 and one bit a dot; a GIME desk shows that. Drawing straight into the GIME's screen
+is the next step: the screen's size as variables, then a table of drawing entries the driver takes over.

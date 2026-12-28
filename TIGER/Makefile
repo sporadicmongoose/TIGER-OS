@@ -160,12 +160,12 @@ DSKFILES := --app "DESK TOP=$(BUILD)/desktop.mod" --app TigerSHELL=$(BUILD)/shst
 	--panel "Rename Disk=$(BUILD)/rename.mod" --panel "Verify Disk=$(BUILD)/verify.mod" --util Format=$(BUILD)/format.mod --util "File Copy=$(BUILD)/filecopy.mod" --da "System Info=$(BUILD)/sysinfo.mod" --da "Task Manager=$(BUILD)/taskmgr.mod" --da Fonts=$(BUILD)/fonts.mod --da Tora=$(BUILD)/tora.da --panel "Swap Files=$(BUILD)/swapset.mod" --panel "File Info=$(BUILD)/finfo.mod" --util "VM Manager=$(BUILD)/vmmgr.mod" --util "VM Core=$(BUILD)/vmcore.mod" --util "VM Text=$(BUILD)/vmsw.mod" --util "VM Streams=$(BUILD)/vmstream.mod" --util "VM Load=$(BUILD)/vmload.mod" --util "VM Bank=$(BUILD)/vmbank.mod" --util "Far Calls=$(BUILD)/farcall.mod" --util "Maps=$(BUILD)/maps.mod" --panel "Clock=$(BUILD)/clock.mod" --panel "Set Up=$(BUILD)/setup.mod" --util "Video=$(BUILD)/video.mod" --util "GIME Video=$(BUILD)/video3.mod" --util "GIME Desk=$(BUILD)/desk3.mod" --util "GIME Save=$(BUILD)/save3.mod" --panel "Display=$(BUILD)/display.mod" --panel "Keyboard Mouse=$(BUILD)/input.mod" --util "File Selector=$(BUILD)/fsel.mod" \
 	--panel "Clock Info=$(BUILD)/clockinfo.mod" --panel "Settings=$(BUILD)/settings.mod" --panel "Disk Utilities=$(BUILD)/diskutil.mod" --panel "TIGER Info=$(BUILD)/tigerinfo.mod" --panel "Trash=$(BUILD)/trash.mod" --panel "Thistle=$(BUILD)/thset.mod" --panel "Joystick=$(BUILD)/joystick.mod" --panel "Multi-Pak=$(BUILD)/mpiset.mod" --panel "File Name=$(BUILD)/fname.mod" --util "Error Messages=$(BUILD)/errors.mod" --util "Partitions=$(BUILD)/parted.mod" --util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "Display Manager=$(BUILD)/tdraw.mod" --util "Display Calls=$(BUILD)/dispcalls.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Print Library=$(BUILD)/printer.mod" --util "Math Library=$(BUILD)/mathlib.mod" --util "Font Library=$(BUILD)/fontlib.mod" --util "Sound Library=$(BUILD)/soundlib.mod" --util "Sound SSC=$(BUILD)/sndssc.mod" --util "Sound O90=$(BUILD)/sndo90.mod" --util "Sound GMC=$(BUILD)/sndgmc.mod" --util "Speech=$(BUILD)/speech.mod" --panel "Sound=$(BUILD)/sndset.mod" --panel "Printer=$(BUILD)/prnset.mod" --panel "Print Test=$(BUILD)/prntest.mod" --util "Panels=$(BUILD)/panels.mod" --util "Sprites=$(BUILD)/sprites.mod" --util "Drivers=$(BUILD)/drivers.mod" --util "DriveWire=$(BUILD)/dwdrv.mod" --util "Becker=$(BUILD)/bkdrv.mod" --util "IDE=$(BUILD)/idedrv.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" --util "PSG RAM=$(BUILD)/psgdrv.mod" --util "SDC=$(BUILD)/sdcdrv.mod" --util "MOOH SD=$(BUILD)/moohsd.mod" --util "Disk Cache=$(BUILD)/xcache.mod" --util "Swap Windows=$(BUILD)/swapwin.mod" --util "Start-up=$(BUILD)/startup.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Gate=$(BUILD)/hyfsgate.mod" --util "HyFS Write=$(BUILD)/hyfswr.mod" --util "HyFS Memory=$(BUILD)/hyfsmem.mod" --util "Scheduler=$(BUILD)/sched.mod" --util "Scheduler 3=$(BUILD)/sched3.mod" --util "Floppy Format=$(BUILD)/fmtflp.mod" --panel "RS-DOS Disk=$(BUILD)/rsdos.mod" --panel "Programs=$(BUILD)/programs.mod" --panel "User Manager=$(BUILD)/users.mod"
 
-# (2026-12-28) these go on the disks divided (tools/mkprog.py): their code runs
-# from 24-bit memory, with 0.4K to 2.9K of each in the 64K. Divided, a file
-# takes 8K more on a disk, so programs that would free less than 1K stay whole.
-# Not yet: Swap Files (its Details box opens by itself), the User Manager (an
-# empty window from HyFS on a stock 64K), Fonts (not tried).
-BANKED := calc mines notepad sysinfo taskmgr clock drives thset setup settings
+# (2026-12-28) programs that go on the disks divided (tools/mkprog.py): their
+# code runs from far memory. None yet: with calc mines notepad sysinfo taskmgr
+# clock drives thset setup settings divided, System Info stopped a stock 64K
+# from HyFS (tools/check_access.py stock) and a Color Computer 3 stopped after a
+# full-screen GIME mode (tools/check_gime24.py)
+BANKED :=
 DSKWHOLE := $(DSKFILES)
 $(foreach m,$(BANKED),$(eval DSKFILES := $$(subst $$(BUILD)/$(m).mod,$$(BUILD)/banks/$(m).mod,$$(DSKFILES))))
 MODS += $(BANKED:%=$(BUILD)/banks/%.mod)
@@ -482,7 +482,7 @@ $(BUILD)/pswsu.inc: $(BUILD)/kernal720.bin tools/mkswsu.py
 $(BUILD)/swapwin.mod: $(BUILD)/pswsu.inc
 $(BUILD)/format.mod: $(BUILD)/aksyms.inc
 $(BUILD)/parted.mod: $(BUILD)/aksyms.inc
-SUSYMS := th_blk wl_release md_free io_desc dv_tab sw_tab SW_ENT SW_DRV SW_SLOTS m_moved mm_newtop mm_start xc_start k_InpApply art_phase as_go as_rt as_name s_desktop_nm rbf_read_lsn k_GetCurDir k_SetCurDir k_FindFile k_SetPattern k_Rectangle k_StartMouseMode k_LdDeskAcc k_howstart RBF_FD_SEG
+SUSYMS := th_blk wl_release md_free io_desc dv_tab sw_tab SW_ENT SW_DRV SW_SLOTS m_moved mm_newtop mm_start xc_start k_InpApply art_phase as_go as_rt as_name s_desktop_nm rbf_read_lsn k_GetCurDir k_SetCurDir k_FindFile k_SetPattern k_Rectangle k_StartMouseMode k_LdDeskAcc scr_lit k_howstart RBF_FD_SEG
 $(BUILD)/susyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(SUSYMS) > $@
 # (2026-12-27: Set Up reads th_blk, what Thistle said of the machine)
@@ -854,7 +854,7 @@ $(BUILD)/iolib.mod: apps/iolreg.asm apps/ioldev.asm apps/iodisp.asm include/devt
 $(BUILD)/printer.mod: apps/iolprn.asm include/devtab.inc
 $(BUILD)/maps.mod: apps/vmupper.asm apps/vmatask.asm $(BUILD)/ksyms.inc
 $(BUILD)/soundlib.mod: $(BUILD)/aksyms.inc drivers/sndmux.inc drivers/dactone.inc $(BUILD)/snd_tab.inc
-$(BUILD)/sndssc.mod $(BUILD)/sndo90.mod $(BUILD)/sndgmc.mod: drivers/snddrv.inc drivers/sndmux.inc apps/snd_ssc.asm apps/snd_soft.asm apps/snd_gmc.asm $(BUILD)/snd_tab.inc
+$(BUILD)/sndssc.mod $(BUILD)/sndo90.mod $(BUILD)/sndgmc.mod: drivers/snddrv.inc drivers/sndmux.inc drivers/sndslow.inc apps/snd_ssc.asm apps/snd_soft.asm apps/snd_gmc.asm $(BUILD)/snd_tab.inc
 $(BUILD)/speech.mod: $(BUILD)/speech_tab.inc $(BUILD)/aksyms.inc
 $(BUILD)/speech_tab.inc: tools/mkspeech.py speech/rules.txt
 	$(PYTHON) tools/mkspeech.py $@

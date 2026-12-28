@@ -13,7 +13,17 @@
 ; hw_run: DV_RUN (X = the library's tick) for a device that keeps sounding by itself: sm_tick at
 ; each VSYNC (counted by the Kernal: interrupts stay on, the pointer
 ; moves) until it answers carry set
-hw_run          stx     sm_tk,pcr
+hw_run          stx     sm_tk,pcr       ; (2026-12-28; the owner heard it: the
+                inc     sm_hold,pcr     ;   sound on for the whole song. It went
+                lbsr    snd_on          ;   off at every rest of all the voices,
+                bsr     hwr_go          ;   between two notes too: a pop)
+                pshs    cc
+                clr     sm_hold,pcr
+                tst     sm_vm,pcr
+                bne     hwr_y
+                lbsr    snd_off
+hwr_y           puls    cc,pc
+hwr_go
                 tst     joyPort         ; (0.660: the left port's reads are
                 bne     hwr_s           ;   not heard: the pointer stays live)
                 jsr     MouseOff        ; (0.642: no joystick reads meanwhile:
@@ -51,10 +61,13 @@ snv_of          coma
                 anda    sm_vm,pcr
                 sta     sm_vm,pcr
                 bne     snv_k
+                tst     sm_hold,pcr     ; (a song playing: it stays on)
+                bne     snv_k
                 lbsr    snd_off
 snv_k           puls    d,x
 snv_x           rts
 snv_bit         fcb     1,2,4
+sm_hold         fcb     0               ; hw_run runs
 sm_vm           fcb     0               ; the voices sounding
 
 soft_none       ldx     #DEV_NOT_FOUND
