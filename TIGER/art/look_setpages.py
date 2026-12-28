@@ -218,14 +218,14 @@ def clock():
 
 
 
-ITEMS = ("Date and time", "Cartridges", "IDE and mass storage", "Printer and serial port", "Sound",
+ITEMS = ("Date and time", "Cartridges", "Printer and serial port", "Sound",
          "Joystick or mouse", "Monitor")
 
 
 def thistle(off=(), held=(), here=True):
     """what TIGER takes from Thistle at every start. off: switched off; held:
-    Thistle keeps it back (block byte 45: bit 0 the first, bit 1 the next two,
-    bit 2 the last four, always together)"""
+    Thistle keeps it back (block byte 45: bit 0 the first, bit 1 the second,
+    bit 2 the last four, always together). All storage follows Thistle: no switch"""
     from look_setup import checkbox
     c = frame("Thistle")
     if not here:
@@ -241,7 +241,7 @@ def thistle(off=(), held=(), here=True):
     y = Y1 - 24
     c.h(X0, X1, y - 5)
     if here:
-        c.text(X0, y + 4, "Floppy drives always follow Thistle.")
+        c.text(X0, y + 4, "All drives always follow Thistle.")
     pill(c, X0, y + 12, 108, "Make a Thistle disk...")
     if here:
         t = "3F7A01C2"; c.text(X1 - c.tw(t), y + 20, t); c.text(X1 - c.tw(t) - 14, y + 20, "ID")
@@ -295,6 +295,6 @@ VIEWS = (("PDRIVES", "Drives: a floppy drive", lambda: drives(0)), ("PDRIVEH", "
          ("PMEMS", "Memory: HyFS beside another kind", lambda: memory(0, "some")), ("PUSERS", "Users", users), ("PUSERSM", "Users: more than fit", lambda: users(True)),
          ("PDRIVEM", "Drives: more than fit", lambda: drives(4, MANY, 1)),
          ("PMEMM", "Memory: more drives than fit", lambda: memory(0, None, True)), ("PCLOCK", "Clock", clock),
-         ("PTHIS", "Thistle", thistle), ("PTHISH", "Thistle: one off, four not shared", lambda: thistle((1,), (3, 4, 5, 6))),
+         ("PTHIS", "Thistle", thistle), ("PTHISH", "Thistle: one off, four not shared", lambda: thistle((1,), (2, 3, 4, 5))),
          ("PTHISN", "Not started by Thistle", lambda: thistle(here=False)), ("PTHISM", "Making a disk", make),
          ("PTHISW", "An administrator's warning", warn), ("PTHISU", "Anyone else", lambda: warn(False)))
