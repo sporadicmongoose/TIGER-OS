@@ -57,6 +57,8 @@ mod_name        fcs     "Music"
                 fdb     0,7
 da_start        clr     loaded,pcr
                 clr     sopen,pcr
+                lbsr    snd_on          ; (2026-12-28: no sound device: said
+                lbcs    da_none         ;   before a song is picked)
 da_pick         tst     sopen,pcr       ; (the Sound Library quiet while the
                 beq     da_pk           ;   file box is up: see above)
                 SOUND   SN_CLOSE
@@ -80,15 +82,19 @@ da_q            jmp     RstrAppl
 da_none         leax    dlg_none,pcr    ; no sound device
                 stx     <r0
                 jsr     DoDlgBox
-                bra     da_q
+                bra     da_x
 ; snd_on: the Sound Library opened (if it is not); carry set: no device
 snd_on          tst     sopen,pcr
                 bne     sno_x
                 SOUND   SN_OPEN
                 bcs     sno_e
                 inc     sopen,pcr
+                bitb    #SNF_MUSIC      ; (2026-12-28: a sound device; the
+                beq     sno_n           ;   computer's own sound makes tones only)
 sno_x           andcc   #$FE
 sno_e           rts
+sno_n           orcc    #1
+                rts
 
 ; a song picked and read: carry clear; carry set if the box was cancelled
 pick            leax    fname,pcr
@@ -355,8 +361,8 @@ s_title         fcn     "Music"
 s_tempo         fcn     "Tempo: "
 s_bpm           fcn     " beats a minute"
 s_playing       fcn     "Playing (click to stop)"
-s_no1           fcn     "No sound device"
-s_no2           fcn     "was found."
+s_no1           fcn     "Music needs a sound"
+s_no2           fcn     "device (Settings, Sound)."
 s_bad1          fcn     "That is not a DeskMate"
 s_bad2          fcn     "song TIGER can play."
 

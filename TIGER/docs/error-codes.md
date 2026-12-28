@@ -43,7 +43,7 @@ it cannot; the number can then be looked up here.
 | $FF | not available in this TIGER (a call not there yet) |
 
 New TIGER codes are added in $40-$7F, grouped by subject ($40 memory and
-modules, $50 users, $60 tasks, $6C maths). A code is never renumbered or reused.
+modules, $50 users, $60 tasks, $6C maths, $70 sound). A code is never renumbered or reused.
 
 ## The codes
 
@@ -90,6 +90,7 @@ modules, $50 users, $60 tasks, $6C maths). A code is never renumbered or reused.
 | 108 | $6C | MATH_OVF | The answer is too big. |
 | 109 | $6D | MATH_DIV0 | A number was divided by zero. |
 | 110 | $6E | MATH_TEXT | That is not a number. |
+| 112 | $70 | NO_SOUND_DEV | This needs a sound device. Choose yours in Settings > Sound. |
 | 115 | $73 | DOS_MISMATCH | The drive's disk format is not one TIGER knows. |
 | 255 | $FF | NOT_AVAILABLE | This is not available in this version of TIGER. |
 

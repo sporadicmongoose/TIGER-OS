@@ -52,7 +52,11 @@ mod_name        fcs     "Say & Play"
                 fcb     191,191         ;   dialog boxes' own: tigerinfo.asm)
                 fdb     0,7
 da_start        SOUND   SN_OPEN
-                bcc     da_go
+                bcs     da_nd
+                bitb    #SNF_MUSIC      ; (2026-12-28: a sound device; the
+                bne     da_go           ;   computer's own sound makes tones only)
+                SOUND   SN_CLOSE
+da_nd
                 leax    dlg_none,pcr
                 stx     <r0
                 jsr     DoDlgBox
@@ -371,8 +375,8 @@ ic_tune         fdb     sp_tune
                 fcb     0,0,sp_tune_w,16
                 fdb     b_tune
 s_title         fcn     "Say & Play"
-s_no1           fcn     "No sound device"
-s_no2           fcn     "was found."
+s_no1           fcn     "Say & Play needs a sound"
+s_no2           fcn     "device (Settings, Sound)."
                 include "sayplay_btn.inc"
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py

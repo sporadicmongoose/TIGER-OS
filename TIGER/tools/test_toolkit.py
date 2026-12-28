@@ -187,8 +187,25 @@ print("Bell")
 bus = Bus()
 bus.m[0xFF22] = 0xF8
 cpu = call(bus, "Bell")
+check("six 60ths of it asked for, nobody waits", (bus.m[SYM["bp_n"]], cpu.cycles < 2000), (6, True))
+w0, turns = bus.write, []
+def spy(a, v):
+    if a == 0xFF22: turns.append((cpu.cycles, v))
+    w0(a, v)
+bus.write = spy
+used = []
+for _ in range(7):
+    cpu = CPU(bus)
+    cpu.dp, cpu.s, cpu.pc = 0, STACK_TOP - 2, SYM["bp_tick"]
+    bus.w(cpu.s, DONE)
+    n = len(turns)
+    while cpu.pc != DONE: cpu.step()
+    used.append(cpu.cycles)
+check("six frames, four half waves each, then none", len(turns), 24)
+check("about 1000 Hz", all(430 < turns[i + 1][0] - turns[i][0] < 480 for i in range(24) if i % 4 != 3), True)
+check("2 ms of each frame at the most", max(used) < 1900, True)
+check("nearly nothing without a beep", used[-1] < 20, True)
 check("the sound bit ends low, the VDG bits as they were", bus.m[0xFF22], 0xF8)
-check("about a tenth of a second", 85000 < cpu.cycles < 95000 if hasattr(cpu, "cycles") else True, True)
 
 print("PutScreenLine / GetScreenLine")
 bus = Bus()

@@ -345,6 +345,10 @@ er_tab          fcb     NO_BLOCKS
                 fcn     "MATH_TEXT"
                 fcn     "That is not a number."
                 fcn     ""
+                fcb     NO_SOUND_DEV
+                fcn     "NO_SOUND_DEV"
+                fcn     "This needs a sound device."
+                fcn     "Choose it in Settings > Sound."
                 fcb     NOT_AVAILABLE
                 fcn     "NOT_AVAILABLE"
                 fcn     "This is not available"

@@ -1,11 +1,12 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
-; snd_soft.asm - the Sound Library's software synthesis (0.606;
-; 2026-11-12): two drivers, one engine.
-;   dac_drv  the CoCo's own 6-bit DAC ($FF20, the sound mux on the DAC)
-;   o90_drv  the Orchestra-90/CC: two 8-bit DACs, left $FF7A, right $FF7B
-;            (the mux on the cartridge); voice 0 left, 1 right, 2 both
+; snd_soft.asm - the Orchestra-90/CC's driver (0.606; 2026-11-12; a module
+; of its own since 2026-12-28): two 8-bit DACs, left $FF7A, right $FF7B (the
+; mux on the cartridge); voice 0 left, 1 right, 2 both. The processor makes
+; its sound (SNF_SOFT): the machine waits while it plays. The computer's own
+; 6-bit DAC had a driver here too until 2026-12-28: it only makes tones now
+; (SN_TONE, apps/soundlib.asm).
 ;
 ; Two loops, picked as DV_RUN starts (0.679; 2026-11-21, made the default):
 ;
@@ -17,8 +18,7 @@
 ; The synth loop (sv_rich set): three voices, each a pulse (its width 1-255
 ; of 256, swept or not), a sawtooth or a triangle, and a fourth, pitched
 ; noise; each with a volume and an envelope (attack, decay, sustain,
-; release). 187 cycles a sample on the DAC (4785 a second), 196 on the
-; Orchestra-90 (4566). A voice's phase's top byte, less its offset (the
+; release). 196 cycles a sample (4566 a second). A voice's phase's top byte, less its offset (the
 ; pulse's width; 0 for the others), makes the wave: the pulse is the
 ; borrow of that subtraction (0 or the voice's level, no branch); the
 ; sawtooth and the triangle are its top 5 bits looked up in a table of 32
@@ -99,21 +99,8 @@ SV_SZ           equ     48
 K_DAC           equ     218             ; 187 / 101 = 1 + 218/256
 K_O90           equ     241             ; 196 / 101
 
-dac_drv         fcb     3
-                fcb     SNF_SOFT|SNF_SPEECH|SNF_NOISE|SNF_SYNTH
-                lbra    soft_ok         ; (always there)
-                lbra    dac_open
-                lbra    soft_close
-                lbra    soft_note
-                lbra    soft_quiet
-                lbra    dac_run
-                lbra    dac_say
-                lbra    soft_stat
-                lbra    soft_none
-                lbra    soft_voice
-
 o90_drv         fcb     3
-                fcb     SNF_SOFT|SNF_SPEECH|SNF_NOISE|SNF_SYNTH
+                fcb     SNF_MUSIC|SNF_TONE|SNF_SOFT|SNF_SPEECH|SNF_NOISE|SNF_SYNTH
                 lbra    soft_ok         ; (it cannot be found: chosen in
                 lbra    o90_open        ;   Settings > Sound)
                 lbra    soft_close
@@ -128,8 +115,6 @@ o90_drv         fcb     3
 ; DV_SAY (0.612): r0 = the text, spoken by the Speech Library (apps/
 ; speech.asm, TIGER's own voice: UICall $E0) on the DAC or the Orchestra-90,
 ; in the voice Settings > Sound sets (sndCfg+2, +3)
-dac_say         clra
-                bra     sft_say
 o90_say         lda     #1
 sft_say         ldb     sndCfg+3        ; (0.636: the sound switched on by the
                                         ;   Speech Library, once it speaks)        ; B: bit 0 female, bits 1-2 the speed
@@ -142,63 +127,9 @@ sft_say         ldb     sndCfg+3        ; (0.636: the sound switched on by the
                 jsr     UICall
                 fcb     $E0
                 pshs    cc              ; (carry set: it could not be loaded)
-                bsr     snd_off
+                lbsr    snd_off
                 puls    cc,pc
 
-; (0.617; 2026-11-14: a buzz while Music or Say & Play is open,
-; not while it plays) the CoCo's sound is switched on (PIA1 CB2, $FF23
-; bit 3) only while a note, a song or speech plays: open, the mux is set
-; but the sound is off, so the joystick reads the mouse makes on the DAC
-; each 60th are not heard
-snd_on          pshs    a
-                lda     PIA1_CB
-                ora     #$08
-                sta     PIA1_CB
-                puls    a,pc
-snd_off         pshs    a
-                lda     PIA1_CB
-                anda    #$F7
-                sta     PIA1_CB
-                puls    a,pc
-
-; (0.660; 2026-11-17: a buzz after Say & Play's Tune) a
-; cartridge's note: A = voice, B = key (0: off). The CoCo's sound on while
-; any voice sounds and off when the last stops (its "note off" left it on,
-; and the mouse's joystick reads were heard after the tune). A, B kept.
-snd_nv          cmpa    #3
-                bhs     snv_x
-                pshs    d,x
-                leax    snv_bit,pcr
-                lda     a,x             ; this voice's bit
-                tstb
-                beq     snv_of
-                ora     sm_vm,pcr
-                sta     sm_vm,pcr
-                bsr     snd_on
-                puls    d,x,pc
-snv_of          coma
-                anda    sm_vm,pcr
-                sta     sm_vm,pcr
-                bne     snv_k
-                bsr     snd_off
-snv_k           puls    d,x
-snv_x           rts
-snv_bit         fcb     1,2,4
-sm_vm           fcb     0               ; the voices sounding
-
-soft_none       ldx     #DEV_NOT_FOUND
-                orcc    #1
-                rts
-soft_stat       clra
-soft_ok         andcc   #$FE
-                rts
-
-dac_open        clr     $FF20           ; (the DAC low before it is heard)
-                clra                    ; the mux on the DAC
-                lbsr    sm_mux
-                lbsr    snd_off         ; (heard only while it plays)
-                lda     #K_DAC
-                bra     sfo_s
 o90_open        clr     $FF7A
                 clr     $FF7B
                 lda     #$08            ; the mux on the cartridge
@@ -228,7 +159,7 @@ soft_close      bsr     soft_quiet
 ; the synth's: the step at its rate, kept after the note is let go (its
 ; release still sounds), the envelope started again or released
 soft_note       cmpa    #4
-                bhs     soft_ok
+                lbhs    soft_ok
                 pshs    a
                 tstb
                 beq     sfn_of
@@ -239,9 +170,6 @@ soft_note       cmpa    #4
                 leay    d,y
                 ldd     ,y
                 pshs    d
-                lda     sm_dx,pcr       ; (a CoCo 3's own driver: its FIRQ
-                cmpa    #5              ;   keeps the rate: the step as is)
-                beq     sfn_p
                 lda     mmuKind         ; a CoCo 3: double speed, half the
                 cmpa    #2              ;   step
                 bne     sfn_p
@@ -751,7 +679,7 @@ sft_2           stb     sf_d,pcr
 sft_t           pshs    dp
                 clra
                 tfr     a,dp
-                lbsr    sm_tick
+                jsr     [sm_tk,pcr]
                 puls    dp              ; (the carry kept)
                 bcs     sft_x
                 tst     sv_rich,pcr
@@ -763,99 +691,9 @@ sft_d           ldx     #0
                 andcc   #$FE
 sft_x           rts
 
-; DV_RUN (the CoCo's DAC)
-dac_run         pshs    cc,dp
-                lbsr    sf_pg
-                tfr     a,dp
-                orcc    #CC_I|CC_F
-                clra
-                lbsr    sf_begin
-                lbsr    snd_on
-                tst     sv_rich,pcr
-                bne     rl_go
-dl              ldd     <S_P0           ; the square loop: 101 cycles a
-                addd    <S_I0           ;   sample, always
-                std     <S_P0
-                anda    #$80
-                lsra
-                sta     <S_AC
-                ldd     <S_P1
-                addd    <S_I1
-                std     <S_P1
-                anda    #$80
-                lsra
-                adda    <S_AC
-                sta     <S_AC
-                ldd     <S_P2
-                addd    <S_I2
-                std     <S_P2
-                anda    #$80
-                lsra
-                adda    <S_AC
-                sta     $FF20           ; (bit 1, the RS-232 line: 0)
-                leax    1,x             ; (a sample counted)
-                nop
-                nop
-                brn     dl
-                lda     PIA0_CB         ; a VSYNC?
-                bpl     dl
-                lbsr    sf_tick
-                bcc     dl
-rl_end          clr     $FF20
-                lbra    sf_end
-rl_go           leax    rs0,pcr         ; the synth: each voice's wave in
-                clrb
-                lbsr    rf_pat
-                leax    rs1,pcr
-                ldb     #1
-                lbsr    rf_pat
-                leax    rs2,pcr
-                ldb     #2
-                lbsr    rf_pat
-rl_y            lda     sf_pgv,pcr      ; Y: the noise's page
-                adda    #TB_NSE
-                clrb
-                tfr     d,y
-                ldx     #0
-rl              ldd     <S_P0           ; the synth loop: 187 cycles a
-                addd    <S_I0           ;   sample, always
-                std     <S_P0
-rs0             fcb     $90,S_O0,$12,$44,$44,$44,$DE,S_W0,$A6,$C6
-                sta     <S_AC
-                ldd     <S_P1
-                addd    <S_I1
-                std     <S_P1
-rs1             fcb     $90,S_O1,$12,$44,$44,$44,$DE,S_W1,$A6,$C6
-                adda    <S_AC
-                sta     <S_AC
-                ldd     <S_P2
-                addd    <S_I2
-                std     <S_P2
-rs2             fcb     $90,S_O2,$12,$44,$44,$44,$DE,S_W2,$A6,$C6
-                adda    <S_AC
-                sta     <S_AC
-                ldd     <S_P3           ; the noise
-                addd    <S_I3
-                std     <S_P3
-                adda    <S_NO
-                lda     a,y
-                anda    <S_NV
-                adda    <S_AC
-                anda    #$FC
-                sta     $FF20
-                leax    1,x             ; (a sample counted)
-                lda     PIA0_CB         ; a VSYNC?
-                bpl     rl
-                lbsr    sf_tick
-                lbcs    rl_end
-                lda     sf_pgv,pcr      ; (Y again: sm_tick may use it)
-                adda    #TB_NSE
-                clrb
-                tfr     d,y
-                bra     rl
-
 ; DV_RUN (the Orchestra-90)
-o90_run         pshs    cc,dp
+o90_run         stx     sm_tk,pcr
+                pshs    cc,dp
                 lbsr    sf_pg
                 tfr     a,dp
                 orcc    #CC_I|CC_F

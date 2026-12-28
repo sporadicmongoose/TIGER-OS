@@ -16,6 +16,7 @@ PIA0_CB         equ     $FF03           ; B control: bit0 = VSYNC (FS) IRQ enabl
 ;----------------------------------------------------------------------
 ; PIA 1  ($FF20-$FF23): DAC, serial, VDG mode, sound, cartridge FIRQ
 ;----------------------------------------------------------------------
+BP_LEN          equ     6               ; (2026-12-28) a beep's 60ths (the Kernal's bp_n)
 PIA1_DA         equ     $FF20           ; A data: bits 7-2 = 6-bit DAC, bit1 = RS-232 out, bit0 = cassette in
 PIA1_CA         equ     $FF21           ; A control: bit0 = carrier detect FIRQ enable, bit3 = cassette motor
 PIA1_DB         equ     $FF22           ; B data: bits 7-3 = VDG mode, bit1 = single-bit sound, bit0 = RS-232 in

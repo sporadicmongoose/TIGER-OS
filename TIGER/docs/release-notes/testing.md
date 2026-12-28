@@ -30,8 +30,8 @@ Starting takes one to two minutes on a Color Computer 2.
 7. Wait until the drive has been quiet for ten seconds, switch off, start again. Is everything where you left it?
 
 ## 2. If you have more time
-- Music, and Say & Play: how does it sound? Which sound hardware? Nobody has listened to 0.8.43's new sound on a
-  Color Computer 3 yet.
+- The beep when TIGER warns you: does it sound like one? Nobody has listened to it on a real machine yet.
+- With a Speech/Sound Cartridge, an Orchestra-90 or a Games Master Cartridge: Music, and Say & Play. How do they sound?
 - Solitaire or Chess, then back to the deskTop.
 - Settings > Display: each screen offered. On which monitor or TV?
 - The reset button while the deskTop shows.

@@ -119,22 +119,28 @@ VidMap (7); it held 6, and those two calls jumped through the next descriptor's 
 (VidMap with A = $FF, B = the block win3 had): "Display Calls" does
 after every call. VidGUI doesn't touch the window. tools/check_gime24.py tries it with DM Test, whole and divided.
 
-**The Color Computer 3's sound in the background (2026-12-20; 2026-12-27):** "GIME Sound" (drivers/sound3.asm),
-loaded by the Sound Library's Color Computer 3 driver (apps/snd_c3.asm) when the device opens, makes three square
-voices, 4986 samples a second. They are mixed a 60th at a time into a ring of 256, and the GIME timer's FIRQ only
-puts the next on the DAC: some 30% of the processor at 1.79 MHz for a song (it was half), 27% to 41% by the notes'
-height, nothing while silent. A note or a change is heard one to two 60ths later, at once when nothing sounded.
-- **Ad-hoc: only when the user chooses it (2026-12-28),** in Settings > Sound ("Ad-hoc: DAC, three voices", sndCfg 5,
-  shown on a Color Computer 3 only). A sound chip in a cartridge plays by itself and costs the processor nothing, so
-  hardware is preferred: "found by TIGER" takes the Speech/Sound Cartridge if it answers, else the computer's own
-  sound (4), the DAC in the program's own time, on every machine. Nothing else sets 5.
-- **Only with a hard drive:** a disk in the device table that is not a floppy's or a RAM disk's, and over 2 MB
-  where its size is known. TIGER on floppies alone is for recovery, and a floppy's transfers hold the FIRQ. There
-  the library plays as on a Color Computer 2, in the program's own time: no SNF_BACKGND or SNF_BGSONG, and
-  SN_BGPLAY returns carry set. Programs look at the flags SN_OPEN gives.
-- The timer is GIME Sound's alone; the Scheduler (drivers/sched3.asm) uses the frame's IRQ.
-- GIME Sound and Scheduler 3 are on every disk but the 156K test disk, which has Video alone. A Color Computer 2
-  or MOOH never loads GIME Video, GIME Desk or GIME Save (all three are on the same disks).
+**Sound (2026-12-28).** The computer's own sound is not a music device, on any machine. It makes a tone and a beep, as
+OS-9 has it. Voices, songs and speech go through a sound device chosen in Settings > Sound.
+
+| sndCfg | Device | Module | Voices | What it can do |
+|---|---|---|---|---|
+| 1 | Speech/Sound Cartridge | Sound SSC | 3 | music, noise, speech; it plays by itself |
+| 2 | Orchestra-90 | Sound O90 | 3 | music, noise, synth voices, TIGER's voice; the processor makes the sound, so the machine waits |
+| 3 | Games Master Cartridge | Sound GMC | 3 | music, noise; it plays by itself |
+| 4 | the computer's own | in the Sound Library | 0 | SN_TONE, SN_BEEP |
+
+0 is "found by TIGER": the Speech/Sound Cartridge if it answers, else 4.
+
+- **What a program asks:** SN_OPEN gives the voices and the SNF_ flags, SN_CAPS fills 24 bytes (device, kind, voices,
+  flags, lowest and highest key, name). A call the device can't do returns carry set and NO_SOUND_DEV ($70) or
+  DEV_NOT_FOUND. include/soundlib.inc has the calls.
+- **SN_TONE** (a pitch, a volume, a length) returns when the tone has ended, with interrupts on. **SN_BEEP** and the
+  Toolkit's Bell return at once: the frame's interrupt gives 2 ms of each of six frames to the single-bit sound.
+- **A driver's module** (apps/sndssc.asm, sndo90.asm, sndgmc.asm) is its table (DV_, apps/soundlib.asm) and
+  drivers/snddrv.inc. The library loads the one in use at SN_OPEN and lets it go at SN_CLOSE. It stays in near memory.
+- **DV_RUN** gets the library's tick in X and calls it each 60th until it answers carry set.
+- **No device plays a song in the background yet** (SNF_BGSONG): the sound chips' is next, stepped by the frame's
+  interrupt. GIME Sound (drivers/sound3.asm), a Color Computer 3's DAC in the background, is off the disks.
 
 **The DvDirty hook (2026-12-20, Kernal 0.2.21).** For a driver that shows the GUI's 1-bit screen another way (the
 GIME's 256 x 192 x 4, stage B), the Kernal names every row of the 1-bit screen it writes. `g_dirty` (in ksyms.inc,

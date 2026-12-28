@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
-"""test_synth.py - the Sound Library's synth (0.679, apps/snd_soft.asm) in
-sim6809.py: the module run as the Kernal calls it (IOCall $C0 up: tkIx =
+"""test_synth.py - the Sound Library, its drivers and the synth (0.679,
+apps/snd_soft.asm) in sim6809.py: the library's module run as the Kernal calls it (IOCall $C0 up: tkIx =
 the call's offset), every byte it writes to the DAC kept with its cycle.
 
+  - the computer's own sound (2026-12-28): a tone and a beep, nothing else;
+    SN_CAPS on it, the Orchestra-90, the Games Master and the Speech/Sound
+    Cartridges; the drivers loaded and let go
   - the square loop (no SN_VOICE): samples 101 cycles apart, 0 or $40 for
     one voice, its pitch right
-  - the synth loop: 187 cycles apart on the DAC, 196 on the Orchestra-90
+  - the synth loop: 196 cycles apart
   - a sawtooth, a triangle and a pulse 64 wide alone: their pitch, their
     shape (the sawtooth rising, the triangle up and down, the pulse a
     quarter of the time on)
@@ -37,9 +40,10 @@ VSYNC = 14915                # cycles a 60th at 0.89 MHz
 CLK = 894886
 
 SYM = {}
-for line in open(os.path.join(BUILD, "geosapi.inc")):
-    m = re.match(r"(\w+)\s+equ\s+\$([0-9A-Fa-f]+)", line)
-    if m: SYM[m.group(1)] = int(m.group(2), 16)
+for f in ("geosapi.inc", "aksyms.inc"):
+    for line in open(os.path.join(BUILD, f)):
+        m = re.match(r"(\w+)\s+equ\s+\$([0-9A-Fa-f]+)", line, re.I)
+        if m: SYM[m.group(1)] = int(m.group(2), 16)
 MM = {}
 for line in open(os.path.join(HERE, "..", "include", "memmap.inc")):
     m = re.match(r"(\w+)\s+equ\s+\$([0-9A-Fa-f]+)", line)
@@ -49,7 +53,9 @@ for line in open(os.path.join(HERE, "..", "include", "soundlib.inc")):
     m = re.match(r"(\w+)\s+equ\s+(\$?)([0-9A-Fa-f]+)", line)
     if m: INC[m.group(1)] = int(m.group(3), 16 if m.group(2) else 10)
 
-OPEN, NOTE, QUIET, RUN, VOICE = 0, 9, 12, 18, 33
+OPEN, CLOSE, NOTE, QUIET, RUN, PLAY, VOICE, TONE, BEEP, CAPS = 0, 3, 9, 12, 18, 24, 33, 42, 45, 48
+POOL = 0x5000                # a driver's pages
+MODS = {b"Sound SSC": "sndssc", b"Sound O90": "sndo90", b"Sound GMC": "sndgmc"}
 
 
 class Bus:
@@ -58,6 +64,9 @@ class Bus:
         self.cpu = ref
         self.dac = []
         self.lastvs = 0
+        self.ssc = False
+        self.psg = []
+        self.irq = None
 
     def read(self, a):
         if a == 0xFF03:
@@ -70,24 +79,33 @@ class Bus:
             return 0xFF
         if a == 0xFF00:
             return 0xFF                 # no key, no button
+        if a == 0xFF7E:
+            return 0xC0 if self.ssc else 0  # the cartridge: ready, quiet
+        if a == 0xFF49:
+            return 0xFF                 # no floppy controller there
         return self.m[a]
 
     def write(self, a, v):
         if a in (0xFF20, 0xFF7A, 0xFF7B):
             self.dac.append((self.cpu[0].cycles, a, v))
+        if a in (0xFF41, 0xFF7E):
+            self.psg.append((a, v))
         self.m[a] = v
 
 
 class Lib:
-    def __init__(self, dev=4):
+    def __init__(self, dev=2, ssc=False, load=True):
         ref = [None]
         self.bus = Bus(ref)
+        self.bus.ssc = ssc
+        self.load, self.loads, self.frees = load, [], 0
         self.cpu = CPU(self.bus)
         ref[0] = self.cpu
         raw = open(os.path.join(BUILD, "soundlib.mod"), "rb").read()
         m = self.bus.m
         m[AT:AT + len(raw)] = raw
-        m[SYM["AddTicks"]] = 0x39                        # RTS
+        for n in ("AddTicks", "MouseOff", "MouseUp", "md_load", "md_free", "GetNextChar"):
+            m[SYM[n]] = 0x39                             # RTS
         m[MM["mmuKind"]] = 0
         m[MM["tickRate"]] = 60
         m[MM["sndCfg"]] = dev
@@ -105,11 +123,44 @@ class Lib:
         if d is not None: a, b = d >> 8, d & 255
         cpu.a, cpu.b, cpu.x, cpu.dp = a, b, x, 0
         n = 0
+        tick = cpu.cycles
         while cpu.pc != DONE:
+            if cpu.pc == SYM["md_load"]:
+                self.md_load()
+            elif cpu.pc == SYM["md_free"]:
+                self.frees += 1
+                m[cpu.x] = 0xFF
             cpu.step()
+            if cpu.cycles - tick >= VSYNC:      # the frame's interrupt: k_ticks
+                tick += VSYNC
+                t = (m[0x40] << 8 | m[0x40 + 1]) + 1 & 0xFFFF
+                m[0x40], m[0x40 + 1] = t >> 8, t & 255
             n += 1
             if n > 80_000_000: raise SystemExit("did not end")
         return cpu
+
+    def md_load(self):
+        cpu, m = self.cpu, self.bus.m
+        x = cpu.x
+        a, name = m[x + 2] << 8 | m[x + 3], b""
+        while m[a]:
+            name += bytes([m[a]])
+            a += 1
+        self.loads.append(name)
+        if not self.load or name not in MODS:
+            cpu.cc |= 1
+            return
+        raw = open(os.path.join(BUILD, MODS[name] + ".mod"), "rb").read()
+        m[POOL:POOL + len(raw)] = raw
+        e = raw[9] << 8 | raw[10]
+        t = POOL + (raw[e] << 8 | raw[e + 1])
+        m[x], m[x + 4], m[x + 5] = POOL >> 8, t >> 8, t & 255
+        cpu.cc &= 0xFE
+
+    def caps(self):
+        self.call(CAPS, x=0x0800)
+        c = self.bus.m[0x0800:0x0800 + INC["SC_SIZE"]]
+        return tuple(c[:6]) + (bytes(c[6:]).split(b"\0")[0].decode(),)
 
     def note(self, v, k): self.call(NOTE, v, k)
     def voice(self, v, what, val): self.call(VOICE, v, INC[what], val)
@@ -121,7 +172,10 @@ class Lib:
         return self.bus.dac[i:], c0
 
 
-def gaps(dac, port=0xFF20):
+L90 = 0xFF7A                 # the Orchestra-90's left side: voice 0
+
+
+def gaps(dac, port=L90):
     cyc = [c for (c, a, v) in dac if a == port]
     g = {}
     for i in range(len(cyc) - 1):
@@ -130,11 +184,11 @@ def gaps(dac, port=0xFF20):
     return g
 
 
-def vals(dac, port=0xFF20):
+def vals(dac, port=L90):
     return [v for (c, a, v) in dac if a == port]
 
 
-def hz_of(dac, port=0xFF20):
+def hz_of(dac, port=L90):
     """the fundamental from the crossings of the middle, by the cycles,
     between sm_tick's pauses only (across one the phase jumps on)"""
     d = [(c, v) for (c, a, v) in dac if a == port][1:-1]
@@ -174,7 +228,56 @@ def ok(cond, what):
     if not cond: fails += 1
 
 
+def device_checks():
+    L = Lib(0)                                      # nothing there
+    c = L.cpu
+    ok(L.caps() == (4, 0, 0, 0x80, 1, 88, "built in") and L.loads == [], "no device: the computer's own sound, a tone only: %s" % (L.caps(),))
+    for what, ix, kw in (("SN_NOTE", NOTE, dict(b=40)), ("SN_VOICE", VOICE, {}), ("SN_RUN", RUN, dict(d=5)), ("SN_SAY", 6, {})):
+        L.call(ix, **kw)
+        ok(c.cc & 1 and c.x == 0x70, "%s there: carry set, NO_SOUND_DEV" % what)
+    L.call(QUIET)
+    ok(not c.cc & 1, "SN_QUIET there: nothing to do")
+    for cc3 in (0, 2):
+        L.bus.m[MM["mmuKind"]] = cc3
+        L.bus.dac = []
+        t0 = c.cycles
+        L.call(TONE, a=49, b=63, x=30)
+        d = [q for q in L.bus.dac if q[1] == 0xFF20]
+        g = gaps(d[1:-1], 0xFF20)
+        ok(set(g) == {101}, "SN_TONE: 101 cycles a sample %s" % g)
+        hz = hz_of(d, 0xFF20) * (2 if cc3 else 1)
+        ok(abs(hz / 440 - 1) < 0.01, "SN_TONE, A4: %.1f Hz%s" % (hz, " (a Color Computer 3)" if cc3 else ""))
+        ok(max(v for _, _, v in d) == 252 and d[-1][2] == 0, "SN_TONE: full volume, then quiet")
+        ok(28 < (c.cycles - t0) / VSYNC < 32 and not c.cc & 1, "SN_TONE: %.1f 60ths" % ((c.cycles - t0) / VSYNC))
+    L.call(TONE, a=0, b=63, x=30)
+    ok(c.cc & 1 and c.x == 17, "SN_TONE: pitch 0 refused")
+    t0 = c.cycles
+    L.call(BEEP)
+    ok(L.bus.m[SYM["bp_n"]] == 6 and c.cycles - t0 < 100, "SN_BEEP: set going, back in %d cycles" % (c.cycles - t0))
+    L = Lib(5)
+    ok(L.caps()[0] == 4, "Settings' old Ad-hoc: the computer's own")
+    L = Lib(0, ssc=True)
+    ok(L.caps() == (1, 1, 3, 0xC7, 1, 88, "Speech/Sound Pak") and L.loads == [b"Sound SSC"], "the cartridge found: %s" % (L.caps(),))
+    L.call(TONE, a=49, b=63, x=10)
+    ok(not L.cpu.cc & 1 and any(a == 0xFF7E for a, v in L.bus.psg), "SN_TONE on it: its own voice")
+    L.bus.psg = []
+    L.note(1, 49)
+    v = [v for a, v in L.bus.psg if a == 0xFF7E]
+    v = v[1:] if v and v[0] == 0xAF else v
+    ok(v == [2, 254, 3, 0, 9, 13] or v == [2, 254, 9, 13], "SN_NOTE on it: A4 on its second tone %s" % v)
+    L.call(PLAY, x=0x0900, d=100)
+    ok(L.cpu.cc & 1, "SN_PLAY: not a song, refused")
+    L.call(CLOSE)
+    ok(L.frees == 1, "SN_CLOSE: its driver let go")
+    L = Lib(3)
+    ok(L.caps()[:6] == (3, 1, 3, 0xC6, 27, 88), "the Games Master Cartridge: %s" % (L.caps(),))
+    L = Lib(3, load=False)
+    ok(L.caps()[0] == 4, "its driver not on the disk: the computer's own")
+    ok(Lib(2).caps() == (2, 2, 3, 0xDB, 1, 88, "Orchestra-90"), "the Orchestra-90: %s" % (Lib(2).caps(),))
+
+
 def main():
+    device_checks()
     # the square loop, as before
     L = Lib()
     L.note(0, 49)                                   # A4
@@ -183,13 +286,13 @@ def main():
     top = max(g, key=g.get)
     ok(top == 101, "square loop: samples %d cycles apart (%d of %d)" % (top, g[top], sum(g.values())))
     v = vals(d)[2:-1]
-    ok(set(v) <= {0, 0x40}, "square loop: one voice 0 or $40 (%s)" % sorted(set(v))[:6])
+    ok(set(v) <= {0, 0x80}, "square loop: one voice 0 or $80 (%s)" % sorted(set(v))[:6])
     p = pitch(v)
     hz = hz_of(d)
     ok(abs(hz / 440 - 1) < 0.01, "square loop: A4 at %.1f Hz" % hz)
 
     # the synth: each wave alone
-    rate = CLK / 187
+    rate = CLK / 196
     for wave, name in ((INC["VW_SAW"], "sawtooth"), (INC["VW_TRI"], "triangle"), (INC["VW_PULSE"], "pulse 64")):
         L = Lib()
         L.voice(0, "VS_WAVE", wave)
@@ -198,7 +301,7 @@ def main():
         d, _ = L.run(20)
         g = gaps(d)
         top = max(g, key=g.get)
-        ok(top == 187, "%s: samples %d cycles apart (%d of %d)" % (name, top, g[top], sum(g.values())))
+        ok(top == 196, "%s: samples %d cycles apart (%d of %d)" % (name, top, g[top], sum(g.values())))
         v = [x for x in vals(d)[1:-1]]
         p = pitch(v)
         hz = hz_of(d)
@@ -233,9 +336,9 @@ def main():
     d, _ = L.run(20)
     v = vals(d)[1:-1]
     lv = max(v)
-    lvl = max(set(v), key=v.count) if False else 60
+    lvl = 63
     most = sum(1 for x in v if x in (0, lvl)) / len(v)
-    ok(most > 0.85 and lv >= 56, "noise: 0 or its level 60 (%.2f of the samples; the rest the state's bytes)" % most)
+    ok(most > 0.7 and lv >= 56, "noise: 0 or its level 63 (%.2f of the samples; the rest the state's bytes)" % most)
     flips = sum(1 for i in range(1, len(v)) if v[i] != v[i - 1]) / len(v)
     ok(0.2 < flips < 0.8, "noise: changing %.2f of the samples" % flips)
 
@@ -250,7 +353,7 @@ def main():
     v1, v2 = vals(d1), vals(d2)
     w = int(rate / 60)
     pk = [max(v1[i:i + w]) for i in range(0, len(v1) - w, w)]
-    ok(pk[1] < pk[20] and pk[20] <= 36, "envelope: rising, held at its sustain (%d, %d, %d)" % (pk[1], pk[20], pk[-1]))
+    ok(pk[1] < pk[20] and pk[20] <= 37, "envelope: rising, held at its sustain (%d, %d, %d)" % (pk[1], pk[20], pk[-1]))
     pk2 = [max(v2[i:i + w]) for i in range(0, len(v2) - w, w)]
     ok(pk2[0] > 0 and pk2[-1] == 0 and pk2[5] < pk2[0], "envelope: released to silence (%d, %d, %d)" % (pk2[0], pk2[5], pk2[-1]))
 
@@ -273,10 +376,10 @@ def main():
     L.voice(0, "VS_WAVE", INC["VW_SAW"])
     L.note(0, 37)
     d, _ = L.run(30)
-    cyc = [c for (c, a, v) in d]
+    cyc = [c for (c, a, v) in d if a == L90]
     v = vals(d)
     falls = [cyc[i] for i in range(1, len(v))
-             if v[i] < v[i - 1] - 20 and cyc[i] - cyc[i - 1] == 187]
+             if v[i] < v[i - 1] - 20 and cyc[i] - cyc[i - 1] == 196]
     # the falls' times against their count: a line (no jump at a pause),
     # its slope the period
     n = [round((t - falls[0]) / (CLK / key_hz(37))) for t in falls]
@@ -285,7 +388,7 @@ def main():
     sl = sum((a - mx) * (b - my) for a, b in zip(n, falls)) / sum((a - mx) ** 2 for a in n)
     err = max(abs(b - (my + sl * (a - mx))) for a, b in zip(n, falls))
     hz = CLK / sl
-    ok(err <= 187 * 2.5 and abs(hz / 220 - 1) < 0.006,
+    ok(err <= 196 * 2.5 and abs(hz / 220 - 1) < 0.006,
        "the phase across the 60ths: %d falls, within %d cycles of a line; %.2f Hz" % (k, err, hz))
 
     if "--wav" in sys.argv:

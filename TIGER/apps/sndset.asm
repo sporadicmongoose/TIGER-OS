@@ -52,41 +52,26 @@ m_note          ldu     #0
                 andcc   #$FE
                 rts
 m_old           fcb     0
-; -> X = the table: on a Color Computer 3 with Ad-hoc, its DAC in the
-; background (2026-12-28: only when chosen here), else without: what stands
-; before that name moved up over it
-m_opt           leax    m_tab,pcr
-                lda     mmuKind
-                cmpa    #2
-                beq     mo_x
-                leax    m_n6-m_adh,x
-                lda     m_num,pcr
-                cmpa    #5              ; (moved already)
-                beq     mo_x
-                lda     #5
-                sta     m_num,pcr
-                leax    m_adh,pcr
-                leay    m_n6,pcr
-                ldb     #m_adh-m_tab
-mo_l            lda     ,-x
-                sta     ,-y
-                decb
-                bne     mo_l
-                leax    ,y
-mo_x            rts
+; -> X = the table (2026-12-28: a system that had "Ad-hoc", 5, chosen: the
+; computer's own)
+m_opt           lda     sndCfg
+                cmpa    #5
+                blo     mo_1
+                lda     #4
+                sta     sndCfg
+mo_1            leax    m_tab,pcr
+                rts
 
 m_tab           fdb     sndCfg
                 fcb     42,4
                 fcb     ST_CHOICE,0
                 fcn     "Play sound on:"
-m_num           fcb     6
+                fcb     5
                 fcn     "found by TIGER"
                 fcn     "Speech/Sound Cartridge"
                 fcn     "Orchestra-90"
                 fcn     "Games Master Cartridge"
-                fcn     "the Color Computer's sound"
-m_adh           fcn     "Ad-hoc: DAC, three voices"
-m_n6
+                fcn     "built in: beeps, no music"
                 fcb     ST_IF|ST_CHOICE,1,0,3 ; (0.612: only for it)
                 fcn     "Games Master Cartridge in:"
                 fcb     5
@@ -95,49 +80,14 @@ m_n6
                 fcn     "Slot 2"
                 fcn     "Slot 3"
                 fcn     "Slot 4"
-; (0.612) TIGER's own voice, on the devices that use it (
-; 2026-11-14: not for the Speech/Sound Cartridge, whose voice is fixed);
-; "found by TIGER" may be the cartridge, but the choice is kept for when
-; it is not
-                fcb     ST_IF|ST_CHOICE,2,0,0
-                fcn     "TIGER's voice:"
-                fcb     2
-                fcn     "Male"
-                fcn     "Female"
-                fcb     ST_IF|ST_CHOICE,3,0,0
-                fcn     "Its speed:"
-                fcb     3
-                fcn     "Normal"
-                fcn     "Slower"
-                fcn     "Faster"
+; (0.612) TIGER's own voice: the Orchestra-90's (2026-12-28: the computer's own
+; sound doesn't speak; the Speech/Sound Cartridge has its own voice)
                 fcb     ST_IF|ST_CHOICE,2,0,2
                 fcn     "TIGER's voice:"
                 fcb     2
                 fcn     "Male"
                 fcn     "Female"
                 fcb     ST_IF|ST_CHOICE,3,0,2
-                fcn     "Its speed:"
-                fcb     3
-                fcn     "Normal"
-                fcn     "Slower"
-                fcn     "Faster"
-                fcb     ST_IF|ST_CHOICE,2,0,4
-                fcn     "TIGER's voice:"
-                fcb     2
-                fcn     "Male"
-                fcn     "Female"
-                fcb     ST_IF|ST_CHOICE,3,0,4
-                fcn     "Its speed:"
-                fcb     3
-                fcn     "Normal"
-                fcn     "Slower"
-                fcn     "Faster"
-                fcb     ST_IF|ST_CHOICE,2,0,5
-                fcn     "TIGER's voice:"
-                fcb     2
-                fcn     "Male"
-                fcn     "Female"
-                fcb     ST_IF|ST_CHOICE,3,0,5
                 fcn     "Its speed:"
                 fcb     3
                 fcn     "Normal"

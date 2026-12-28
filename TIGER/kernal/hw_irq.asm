@@ -20,6 +20,7 @@ k_irq           lda     PIA0_CB         ; VSYNC flag?
                 lbsr    ic_tick
                 lbsr    sl_tick
                 lbsr    am_tick         ; (0.701) ambient sound
+                lbsr    bp_tick         ; (2026-12-28) the beep
                 tst     vidQuit         ; CLEAR+BREAK in full-screen mode:
                 beq     k_rti           ;   return to vid_exit (the GUI and
                 ldx     #vid_exit       ;   the deskTop), not the program

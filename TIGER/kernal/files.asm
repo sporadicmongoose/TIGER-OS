@@ -2154,6 +2154,8 @@ tku_w           lbsr    wl_release      ; (0.600: the window's pages back)
                 lbsr    md_free
                 lbra    md_unload_all
 
+                include "hw_beep.asm"
+
 ; (0.656) the modules' descriptors side by side: tk_init sets them all
 ; not loaded in one loop (the Toolkit's is in toolstub.asm); gs_desc: the
 ; Text Box module, GetString (out of the Toolkit: on a MOOH beside

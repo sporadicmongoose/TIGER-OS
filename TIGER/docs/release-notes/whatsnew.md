@@ -2,7 +2,7 @@
 
 As of 28 December 2026
 
-TIGER went from 0.720 to 0.8.46 between 12 and 28 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.8.47 between 12 and 28 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -32,6 +32,18 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.8.47 [Kernal 0.2.53] (28 December)
+
+#### Added
+- **Programs can ask what the sound device can do:** its name, its voices, its range, and whether it plays music, noise or speech.
+- A tone of any pitch, volume and length for programs, on every machine.
+
+#### Changed
+- **Music and speech need a sound device:** a Speech/Sound Cartridge, a Games Master Cartridge or an Orchestra-90, chosen in Settings > Sound. The computer's own sound makes tones and beeps only, on a Color Computer 3 too. Music and Say & Play say so when there is no device.
+- "Ad-hoc", the Color Computer 3's own music in the background, is gone from Settings.
+- **The beep no longer stops the computer** for a tenth of a second.
+- **The Sound Library takes half the memory it did.** Each sound device's driver is a file of its own, and only the one in use is loaded.
 
 ### 0.8.46 [Kernal 0.2.52] (28 December)
 

@@ -26,7 +26,7 @@ SSC_STOP        equ     $00             ; all sound and speech stopped
 SAY_CUT         equ     60              ; text sent at most this much at once
 
 ssc_drv         fcb     3
-                fcb     SNF_SPEECH|SNF_NOISE|SNF_BACKGND
+                fcb     SNF_MUSIC|SNF_TONE|SNF_SPEECH|SNF_NOISE|SNF_BACKGND
                 lbra    ssc_find
                 lbra    ssc_opn         ; (0.642: the sound on only while a
                 lbra    ssc_close       ;   note is set or it speaks; no buzz

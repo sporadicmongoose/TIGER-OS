@@ -1,13 +1,10 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
-; sndtest.asm - Sound Test (the test disk only, 2026-12-20): a song in the
-; background on a Color Computer 3 (SN_BGPLAY, GIME Sound) while the
-; program goes on drawing: a bar grows a dot every 60th across the screen,
-; so a screenshot shows the program running and the sound plays meanwhile.
-; After the bar, SN_QUIET, SN_CLOSE and back to the deskTop. A key ends it
-; sooner. Without a device that plays songs in the background, a box says
-; so.
+; sndtest.asm - Sound Test (the test disk only, 2026-12-20; 2026-12-28): what
+; SN_CAPS says of the device in use, a tone (SN_TONE), a beep (SN_BEEP), then
+; a song on a sound device (SN_PLAY; a key stops it) or what SN_NOTE says
+; without one. A key goes back to the deskTop.
 ;----------------------------------------------------------------------
                 include "geosregs.inc"
                 include "geosconst.inc"
@@ -27,56 +24,86 @@ mod_start       fdb     M_SYNC
                 fdb     256
 mod_name        fcs     "Sound Test"
 
-app_start       SOUND   SN_OPEN
-                bcs     st_no
-                bitb    #SNF_BGSONG
-                beq     st_cl
+app_start       leax    caps,pcr
+                SOUND   SN_CAPS
+                lbcs    st_e
+                clra                    ; the screen cleared
+                jsr     SetPattern
+                ldd     #191*256
+                std     <r2
+                ldd     #0
+                std     <r3
+                ldd     #255
+                std     <r4
+                jsr     Rectangle
+                lda     #20
+                leax    caps+SC_NAME,pcr
+                lbsr    line
+                lda     #34             ; its numbers: device, kind, voices,
+                sta     st_y,pcr        ;   flags, lowest and highest key
+                leau    caps,pcr
+                ldb     #6
+st_n            pshs    b,u
+                lda     st_y,pcr
+                sta     <r1H
+                ldd     #8
+                std     <r11
+                ldb     ,u
+                clra
+                std     <r0
+                lda     #%11000000
+                jsr     PutDecimal
+                lda     st_y,pcr
+                adda    #12
+                sta     st_y,pcr
+                puls    b,u
+                leau    1,u
+                decb
+                bne     st_n
+                ldd     #49*256+50      ; A4, half a second
+                ldx     #30
+                SOUND   SN_TONE
+                bcs     st_e
+                SOUND   SN_BEEP
+                inc     step,pcr
+                lda     #112
+                leax    s_tone,pcr
+                lbsr    line
                 leax    t_song,pcr
                 ldd     #t_end-t_song
-                ldy     #64
-                SOUND   SN_BGPLAY
-                bcs     st_cl
-                lda     #8              ; the bar: from x 8, a dot each 60th
-                sta     t_x,pcr
-                ldd     <$40
-                std     t_t,pcr
-st_l            jsr     GetNextChar
+                ldy     #SN_TEMPO1
+                SOUND   SN_PLAY
+                bcc     st_ok
+                cmpx    #NO_SOUND_DEV
+                bne     st_ok           ; (a key stopped it)
+                lda     #3
+                sta     step,pcr
+                ldy     #0
+                jsr     ErrorBox
+                bra     st_cl
+st_ok           inc     step,pcr
+                lda     #126
+                leax    s_song,pcr
+                lbsr    line
+st_k            jsr     GetNextChar
                 tsta
-                bne     st_q
-                ldd     <$40
-                cmpd    t_t,pcr
-                beq     st_l
-                std     t_t,pcr
-                lda     #90             ; a column of the bar, rows 90-110
-                sta     <r2L
-                lda     #110
-                sta     <r2H
-                clra
-                ldb     t_x,pcr
-                std     <r3
-                std     <r4
-                jsr     InvertRectangle
-                inc     t_x,pcr
-                lda     t_x,pcr
-                cmpa    #248
-                blo     st_l
-st_q            SOUND   SN_QUIET
+                beq     st_k
 st_cl           SOUND   SN_CLOSE
                 jmp     EnterDeskTop
-st_no           leax    dlg,pcr
+st_e            ldy     #0
+                jsr     ErrorBox
+                bra     st_cl
+line            sta     <r1H
                 stx     <r0
-                jsr     DoDlgBox
-                jmp     EnterDeskTop
-
-dlg             fcb     DEF_DB_POS|1
-                fcb     DBTXTSTR,8,24
-                fdb     s_no
-                fcb     OK,2,72
-                fcb     0
-s_no            fcn     "No sound device here."
-
-t_x             fcb     0
-t_t             fdb     0
+                ldd     #8
+                std     <r11
+                jmp     PutString
+s_tone          fcn     "Tone and beep: done"
+s_song          fcn     "Song: done"
+st_y            fcb     0
+                fcc     "SNDT"          ; (tools/check_sound.py finds these)
+step            fcb     0               ; 1 toned, 2 the song played, 3 no device
+caps            zmb     SC_SIZE
 t_song          includebin "../songs/BACH.SNG"
 t_end           equ     *
                 fcb     0,0,0           ; (the CRC: tools/mkmod.py)

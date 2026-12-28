@@ -514,7 +514,7 @@ od_1            lbsr    cat
                 lbsr    hw_add
                 lda     sndCfg          ; (Settings > Sound's)
                 leay    s_snds,pcr
-                ldb     #6
+                ldb     #5
                 bsr     od_nth
                 lda     devTab          ; the printer: its descriptor's model
                 beq     od_x
@@ -1214,7 +1214,6 @@ s_snds          fcn     "found by TIGER"
                 fcn     "Orchestra-90"
                 fcn     "Games Master"
                 fcn     "built in"
-                fcn     "Ad-hoc"
 s_dprn          fcn     "Printer: "
 s_prns          fcn     "none"
                 fcn     "text only"

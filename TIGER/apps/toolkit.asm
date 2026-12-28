@@ -223,27 +223,9 @@ tkc8            lda     ,x+
 ; sound multiplexer is off, so nothing else is heard), 100 cycles of 1000
 ; Hz with interrupts held. A CoCo 3 runs at twice the speed.
 ;----------------------------------------------------------------------
-BELL_N          equ     53              ; 8 cycles a turn: 500 us at 0.894 MHz
-tk_bell         pshs    cc
-                orcc    #CC_I|CC_F
-                ldy     #BELL_N
-                lda     mmuKind
-                cmpa    #2
-                bne     tkb_1
-                ldy     #BELL_N*2+2
-tkb_1           ldb     #200
-tkb_h           lda     PIA1_DB
-                eora    #2
-                sta     PIA1_DB
-                tfr     y,x
-tkb_w           leax    -1,x
-                bne     tkb_w
-                decb
-                bne     tkb_h
-                lda     PIA1_DB
-                anda    #~2
-                sta     PIA1_DB
-                puls    cc,pc
+tk_bell         lda     #BP_LEN         ; (2026-12-28: the frame's interrupt
+                sta     bp_n            ;   makes it, kernal/hw_beep.asm; nobody
+                rts                     ;   waits)
 
 ;----------------------------------------------------------------------
 ; Screen copies. Rows are 32 bytes (SCR_BPR) from SCREEN (front) and

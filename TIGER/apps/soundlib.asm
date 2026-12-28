@@ -7,12 +7,17 @@
 ; include/soundlib.inc: the calls.
 ;
 ; A program plays notes by voice and piano key, or a whole song; a driver
-; makes them on its device. Each driver is a table (DV_ offsets below):
-; how many voices, what it can do, then its routines. The drivers are in
-; this module for now (snd_ssc.asm: the Speech/Sound Cartridge); others
-; (the CoCo's DAC and the Orchestra-90 in software, a CoCo 3's own, the
-; Games Master Cartridge) follow the same table, so every program and
-; every song plays on whichever is there.
+; makes them on its device. Each driver is a module of its own (2026-12-28:
+; "Sound SSC", "Sound O90", "Sound GMC"; apps/snddrv.inc), loaded when its
+; device is the one in use, with a table (DV_ offsets below): how many
+; voices, what it can do, then its routines. So every program and every
+; song plays on whichever is there.
+;
+; The computer's own sound (2026-12-28, the owner: as OS-9 has it) is no
+; music device: it makes a tone (SN_TONE: a pitch, a length, a volume; the
+; program waits, interrupts stay on) and the beep nobody waits for
+; (SN_BEEP), on every machine. Voices, songs and speech need a sound device.
+; SN_OPEN's flags and SN_CAPS tell a program which it has.
 ;
 ; A driver's DV_RUN calls sm_tick every 60th of a second (counted in its
 ; own way: the VSYNC count, or samples made) until sm_tick answers carry
@@ -52,6 +57,8 @@ DV_STAT         equ     23              ; A: bit 0 speaking
 DV_REG          equ     26              ; A = register, B = value
 DV_VOICE        equ     29              ; (0.679) A = voice, B = VS_, X = value
                                         ;   (SNF_SYNTH drivers only)
+MD_NAME         equ     2               ; (a module's descriptor: its name,
+MD_VEC          equ     4               ;   its export: the table's address)
 DV_BG           equ     32              ; (2026-12-20) the song set up: played
                                         ;   in the background from now
                                         ;   (SNF_BGSONG drivers only)
@@ -81,6 +88,9 @@ V_SNT           equ     14              ;   each segment's start
 V_BEG           equ     16              ; its first word
 VSZ             equ     18
 
+SND_INC         equ     1               ; (snd_tab.inc: the tone's steps)
+BUILTIN         equ     4               ; the computer's own sound
+
                 org     0
 mod_start       fdb     M_SYNC
                 fdb     mod_end
@@ -89,29 +99,13 @@ mod_start       fdb     M_SYNC
                 fcb     $81
                 fcb     0
                 fdb     sn_exports      ; (the "entry": the export table)
-                fdb     SL_MEM          ; (0.679) the synth's page and tables
+                fdb     0
 mod_name        fcs     "Sound Library"
 sn_exports      fdb     sn_main
 
-; sn_main: to the call's LBRA in sn_tab, every register as it came.
-; (2026-12-20) With GIME Sound loaded (a Color Computer 3, apps/snd_c3.asm)
-; the library is marked busy meanwhile (its FIRQ leaves the library alone
-; then), and the caller gets the FIRQ on (the background sound's samples).
-sn_main         pshs    x
-                ldx     c3_bp,pcr
-                beq     snm_0
-                inc     ,x
-snm_0           puls    x
-                bsr     snm_go
-                pshs    cc,a,x
-                ldx     c3_bp,pcr
-                beq     snm_1
-                clr     ,x
-                lda     ,s
-                anda    #~CC_F
-                sta     ,s
-snm_1           puls    cc,a,x,pc
-snm_go          leas    -2,s
+; sn_main: to the call's LBRA in sn_tab, every register as it came
+sn_main
+                leas    -2,s
                 pshs    d,x
                 leax    sn_tab,pcr
                 ldb     tkIx
@@ -133,18 +127,28 @@ sn_tab          lbra    sm_open         ; 0  SN_OPEN
                 lbra    sm_voice        ; 33 SN_VOICE (0.679)
                 lbra    sm_amb          ; 36 SN_AMBIENT (0.701)
                 lbra    sm_bgplay       ; 39 SN_BGPLAY (2026-12-20)
+                lbra    sm_tone         ; 42 SN_TONE (2026-12-28)
+                lbra    sm_beep         ; 45 SN_BEEP
+                lbra    sm_caps         ; 48 SN_CAPS
 
-; the drivers, numbered as Settings > Sound names them (sndCfg)
-drvtab          fdb     ssc_drv-drvtab  ; 1 the Speech/Sound Cartridge
-                fdb     o90_drv-drvtab  ; 2 the Orchestra-90
-                fdb     gmc_drv-drvtab  ; 3 the Games Master Cartridge
-                fdb     dac_drv-drvtab  ; 4 the CoCo's own sound
-                fdb     c3_drv-drvtab   ; 5 Ad-hoc: a CoCo 3's DAC, three voices
-NDRV            equ     (*-drvtab)/2    ;   in the background (2026-12-28: only
-                                        ;   when chosen: it costs a third of the
-                                        ;   processor; a sound chip's costs none)
-; found by TIGER (sndCfg 0, or the one chosen not there): looked for in turn
-drvauto         fcb     1,4,0
+; the drivers, numbered as Settings > Sound names them (sndCfg): 1 the
+; Speech/Sound Cartridge, 2 the Orchestra-90, 3 the Games Master Cartridge;
+; 4 the computer's own sound, here. Each: its module's name, what it is for
+; SN_CAPS (SC_CHIP, SC_BOARD), its lowest key, its name
+drvinf          fdb     di_1-drvinf,di_2-drvinf,di_3-drvinf,di_4-drvinf
+di_1            fcb     SC_CHIP,1
+                fcn     "Speech/Sound Pak"
+                fcn     "Sound SSC"
+di_2            fcb     SC_BOARD,1
+                fcn     "Orchestra-90"
+                fcn     "Sound O90"
+di_3            fcb     SC_CHIP,27
+                fcn     "Games Master"
+                fcn     "Sound GMC"
+di_4            fcb     SC_BUILTIN,1
+                fcn     "built in"
+bi_drv          fcb     0               ; (its table: no voices, a tone)
+                fcb     SNF_TONE
 
 ;----------------------------------------------------------------------
 ; the calls
@@ -152,13 +156,31 @@ drvauto         fcb     1,4,0
 ; U = the open driver's table (Z set: none)
 sm_drv          ldb     sm_dx,pcr
                 beq     smd_x
+                leau    bi_drv,pcr
+                cmpb    #BUILTIN
+                beq     smd_o
+                ldu     d_ed+MD_VEC,pcr
+smd_o           andcc   #~5             ; (Z, carry clear)
+smd_x           rts
+; Y = device B's drvinf entry (B 1-4)
+sm_inf          pshs    d
+                leay    drvinf,pcr
                 decb
                 lslb
-                leau    drvtab,pcr
-                ldd     b,u
-                leau    d,u
-                andcc   #~4             ; (Z clear)
-smd_x           rts
+                ldd     b,y
+                leay    d,y
+                puls    d,pc
+
+; sm_mus: as sm_need, and the device makes music (its voices are asked
+; for). Carry set, X = NO_SOUND_DEV: the computer's own sound
+sm_mus          lbsr    sm_need
+                bcs     smm_x
+                lda     DV_FLAGS,u
+                bita    #SNF_MUSIC
+                bne     smm_x           ; (carry clear)
+sm_cant         ldx     #NO_SOUND_DEV
+                orcc    #1
+smm_x           rts
 
 ; a device open, if none is (the library may have been read again since)
 sm_need         bsr     sm_drv
@@ -172,54 +194,163 @@ sm_open         lbsr    sm_drv
                 bne     smo_i
                 lda     sndCfg          ; the one chosen in Settings > Sound
                 beq     smo_a
-                cmpa    #NDRV
-                bhi     smo_a
+                cmpa    #BUILTIN
+                bhs     smo_b
                 bsr     smo_try
                 bcc     smo_i
-smo_a           leax    drvauto,pcr     ; else the ones that can be found
-smo_l           lda     ,x+
-                beq     smo_no
-                pshs    x
-                bsr     smo_try
-                puls    x
-                bcs     smo_l
+smo_a           lda     #1              ; found by TIGER, or the one chosen is
+                bsr     smo_try         ;   not there: the one that answers
+                bcc     smo_i
+smo_b           lda     #BUILTIN        ; else the computer's own
+                sta     sm_dx,pcr
 smo_i           lbsr    sm_drv
                 ldd     ,u              ; A = voices, B = flags
                 andcc   #$FE
                 rts
-smo_no          clr     sm_dx,pcr
 sm_none         ldx     #DEV_NOT_FOUND
                 orcc    #1
                 rts
-; smo_try: driver A tried: there, opened (carry clear), or not (set)
+; smo_try: device A (1-3) tried: its driver loaded, there, opened (carry
+; clear), or not (set). The Speech/Sound Cartridge is asked before its
+; driver is read from the disk: most machines have none
 smo_try         sta     sm_dx,pcr
-                lbsr    sm_drv
-                jsr     DV_FIND,u
+                cmpa    #1
+                bne     smt_l
+                lbsr    smt_ssc
+                bcs     smt_no
+smt_l           bsr     smt_load
                 bcs     smt_no
                 lbsr    sm_drv
-                jmp     DV_OPEN,u
+                jsr     DV_FIND,u
+                bcs     smt_nf
+                lbsr    sm_drv
+                jsr     DV_OPEN,u
+                andcc   #$FE
+                rts
+smt_nf          bsr     smt_free
 smt_no          clr     sm_dx,pcr       ; (CLR clears the carry: set again)
                 orcc    #1
                 rts
+; device sm_dx's module read into the pool (r0-r15 the caller's: kept)
+smt_load        ldb     sm_dx,pcr
+                lbsr    sm_inf
+                leay    2,y
+smt_n           tst     ,y+             ; (its name, then the module's)
+                bne     smt_n
+                leax    d_ed,pcr
+                sty     MD_NAME,x
+                ldy     #r0
+                ldb     #16
+smt_s           ldu     ,y++
+                pshs    u
+                decb
+                bne     smt_s
+                stx     mdl_d
+                jsr     md_load
+                ldy     #r0+32
+                ldb     #16
+smt_r           puls    u
+                stu     ,--y
+                decb
+                bne     smt_r
+                rts                     ; (the carry: md_load's)
+smt_free        leax    d_ed,pcr
+                jmp     md_free
 
 sm_close        lbsr    sm_drv
                 beq     smc_x
+                ldb     sm_dx,pcr
+                cmpb    #BUILTIN
+                beq     smc_b
                 jsr     DV_CLOSE,u
-                clr     sm_dx,pcr
+                bsr     smt_free
+smc_b           clr     sm_dx,pcr
 smc_x           andcc   #$FE
                 rts
 
-sm_say          bsr     sm_need
-                bcs     sm_none
+; SN_TONE (2026-12-28), as OS-9's SS.Tone: A = the pitch, a piano key (1-88),
+; B = the volume (0-63), X = 60ths (up to 255): the tone played, then back.
+; On the computer's own sound the processor makes it, interrupts on (the
+; clock runs, tasks get their time; the pointer rests); on a sound device its
+; first voice does, at the device's volume
+sm_tone         tsta
+                beq     tn_iv
+                cmpa    #88
+                bls     tn_k
+tn_iv          ldx     #INV_PARAM
+                orcc    #1
+                rts
+tn_k           cmpx    #255
+                bls     tn_c
+                ldx     #255
+tn_c           pshs    d,x
+                lbsr    sm_need
+                lda     DV_FLAGS,u
+                bita    #SNF_MUSIC
+                beq     tn_dac
+                ldb     ,s              ; the device's voice 0
+                clra
+                jsr     DV_NOTE,u
+                ldd     2,s
+                beq     tn_h
+                std     sm_cnt,pcr
+                clr     sm_mode,pcr
+                lbsr    sm_drv
+                lbsr    sm_go
+tn_h            lbsr    sm_drv
+                ldd     #0
+                jsr     DV_NOTE,u
+tn_x            andcc   #$FE
+                puls    d,x,pc
+                include "../drivers/dactone.inc"
+
+; SN_BEEP (2026-12-28): the beep nobody waits for: the frame's interrupt
+; makes it (kernal/hw_beep.asm), 2 of each 16 milliseconds, a tenth of a
+; second long. Any device, any machine
+sm_beep         lda     #BP_LEN
+                sta     bp_n
+                andcc   #$FE
+                rts
+
+; SN_CAPS (2026-12-28): X = SC_SIZE bytes: what the device in use is and can
+; do (SC_, include/soundlib.inc)
+sm_caps         pshs    x
+                lbsr    sm_need
+                ldx     ,s
+                lda     sm_dx,pcr
+                sta     SC_DEV,x
+                tfr     a,b
+                lbsr    sm_inf
+                ldd     ,y++            ; its kind, its lowest key
+                sta     SC_KIND,x
+                stb     SC_LOW,x
+                lda     #88
+                sta     SC_HIGH,x
+                ldd     ,u
+                std     SC_VOICES,x     ; (and SC_FLAGS)
+                leax    SC_NAME,x
+                ldb     #SC_SIZE-SC_NAME
+smk_l           lda     ,y+
+                sta     ,x+
+                beq     smk_z
+                decb
+                bne     smk_l
+                clr     ,-x
+smk_z           andcc   #$FE
+                puls    x,pc
+
+sm_say          lbsr    sm_mus
+                bcs     smy_x
                 lda     DV_FLAGS,u
                 bita    #SNF_SPEECH
-                beq     sm_none
+                lbeq    sm_cant
                 jmp     DV_SAY,u
+smy_x           rts
 
 ; SN_PREP (0.619; 2026-11-14): a device whose speech is TIGER's own
 ; voice has the Speech Library read and ready now, not at the first SN_SAY
-sm_prep         lbsr    sm_need
-                bcs     sm_none
+sm_prep         lbsr    sm_mus
+                bcs     smy_x
                 lda     DV_FLAGS,u
                 anda    #SNF_SPEECH|SNF_SOFT
                 cmpa    #SNF_SPEECH|SNF_SOFT
@@ -231,9 +362,9 @@ smpr_x          andcc   #$FE
                 rts
 
 sm_note         pshs    d
-                lbsr    sm_need
+                lbsr    sm_mus
                 puls    d
-                bcs     sm_none
+                bcs     smy_x
                 cmpa    DV_VOICES,u     ; (a voice it has not: nothing)
                 blo     smn_ok
                 cmpa    #3              ; (0.679) voice 3: the synth's noise
@@ -245,20 +376,23 @@ sm_note         pshs    d
                 beq     smq_x
 smn_ok          jmp     DV_NOTE,u
 
-sm_quiet        lbsr    sm_need
-                bcs     sm_none
+sm_quiet        lbsr    sm_mus
+                bcs     smq_x           ; (the computer's own: always quiet)
                 clr     sm_bg,pcr       ; (a background song stops too)
                 jmp     DV_QUIET,u
 smq_x           andcc   #$FE
                 rts
 
-sm_stat         lbsr    sm_need
-                bcs     sm_none
+sm_stat         clra
+                lbsr    sm_mus
+                bcs     smst_0
                 jsr     DV_STAT,u
                 tst     sm_bg,pcr       ; (bit 1: a background song plays)
                 beq     sms_x
                 ora     #2
 sms_x           andcc   #$FE
+                rts
+smst_0          clra
                 rts
 
 ; SN_VOICE (0.679): A = voice, B = the setting, X = its value (a device
@@ -268,30 +402,33 @@ sm_amb          jsr     am_set
                 andcc   #$FE
                 rts
 sm_voice        pshs    d,x
-                lbsr    sm_need
-                puls    d,x
-                lbcs    sm_none
+                lbsr    sm_mus
+                bcc     smv_1
+                leas    4,s
+                rts
+smv_1           puls    d,x
                 pshs    a
                 lda     DV_FLAGS,u
                 bita    #SNF_SYNTH
                 puls    a
-                lbeq    sm_none
+                lbeq    sm_cant
                 jmp     DV_VOICE,u
 
 sm_reg          pshs    d
-                lbsr    sm_need
+                lbsr    sm_mus
                 puls    d
-                lbcs    sm_none
+                lbcs    smy_x
                 jmp     DV_REG,u
 
 ; SN_RUN: D = 60ths
 sm_run          std     sm_cnt,pcr
                 beq     smq_x
-                lbsr    sm_need
-                lbcs    sm_none
+                lbsr    sm_mus
+                lbcs    smy_x
                 clr     sm_mode,pcr
 sm_go           clr     sm_arm,pcr
                 clr     sm_why,pcr
+                leax    sm_tick,pcr
                 jsr     DV_RUN,u
                 lda     sm_why,pcr      ; carry: a press ended it
                 lsra
@@ -314,11 +451,11 @@ sm_song         lbsr    sg_parse
 sm_bgplay       sty     sm_fac,pcr
                 lbsr    sg_parse
                 lbcs    sm_none
-                lbsr    sm_need
-                lbcs    sm_none
+                lbsr    sm_mus
+                lbcs    smy_x
                 lda     DV_FLAGS,u
                 bita    #SNF_BGSONG
-                lbeq    sm_none
+                lbeq    sm_cant
                 clr     sm_bg,pcr
                 jsr     DV_QUIET,u
                 lbsr    sm_drv
@@ -335,8 +472,8 @@ sm_bgplay       sty     sm_fac,pcr
 sm_play         sty     sm_fac,pcr
                 lbsr    sg_parse
                 lbcs    sm_none
-                lbsr    sm_need
-                lbcs    sm_none
+                lbsr    sm_mus
+                lbcs    smy_x
                 clr     sm_bg,pcr       ; (a background song gives way)
                 lda     DV_VOICES,u
                 sta     sm_nv,pcr
@@ -1128,94 +1265,15 @@ durw            fdb     288,288,192,168,144,128,96,84
 ;----------------------------------------------------------------------
 ; for the drivers
 ;----------------------------------------------------------------------
-; sm_mux: the CoCo's sound from the DAC (A = 0) or the cartridge (A = 8):
-; PIA0's mux bits (CA2, CB2) and PIA1's sound enable (CB2); the bits as
-; they were kept the first time, for sm_unmux
-sm_mux          pshs    a
-                tst     mx_on,pcr
-                bne     smx_1
-                lda     PIA0_CA
-                sta     mx_ca,pcr
-                lda     PIA0_CB
-                sta     mx_cb,pcr
-                lda     PIA1_CB
-                sta     mx_sb,pcr
-                inc     mx_on,pcr
-smx_1           lda     PIA0_CA
-                anda    #$F7
-                sta     PIA0_CA
-                lda     PIA0_CB
-                anda    #$F7
-                ora     ,s+
-                sta     PIA0_CB
-                lda     PIA1_CB
-                ora     #$08
-                sta     PIA1_CB
-                rts
-; sm_unmux: the mux and enable bits as they were (the others are the
-; interrupts')
-sm_unmux        tst     mx_on,pcr
-                beq     smu_x
-                lda     PIA0_CA
-                anda    #$F7
-                ldb     mx_ca,pcr
-                andb    #$08
-                pshs    b
-                ora     ,s+
-                sta     PIA0_CA
-                lda     PIA0_CB
-                anda    #$F7
-                ldb     mx_cb,pcr
-                andb    #$08
-                pshs    b
-                ora     ,s+
-                sta     PIA0_CB
-                lda     PIA1_CB
-                anda    #$F7
-                ldb     mx_sb,pcr
-                andb    #$08
-                pshs    b
-                ora     ,s+
-                sta     PIA1_CB
-                clr     mx_on,pcr
-smu_x           andcc   #$FE
-                rts
-
-; hw_run: DV_RUN for a device that keeps sounding by itself: sm_tick at
-; each VSYNC (counted by the Kernal: interrupts stay on, the pointer
-; moves) until it answers carry set
-hw_run          tst     joyPort         ; (0.660: the left port's reads are
-                bne     hwr_s           ;   not heard: the pointer stays live)
-                jsr     MouseOff        ; (0.642: no joystick reads meanwhile:
-hwr_s           ldd     k_ticks         ;   they are heard on the cartridge's
-                std     hw_t,pcr        ;   sound; sm_tick reads the buttons)
-hwr_l           ldd     k_ticks
-                cmpd    hw_t,pcr
-                beq     hwr_l
-                ldd     hw_t,pcr
-                addd    #1
-                std     hw_t,pcr
-                lbsr    sm_tick
-                bcc     hwr_l
-                tst     joyPort         ; (TST keeps the carry)
-                bne     hwr_r
-                jmp     MouseUp         ; (the carry kept)
-hwr_r           rts
-
-                include "snd_ssc.asm"
-                include "snd_soft.asm"
-                include "snd_gmc.asm"
-                include "snd_c3.asm"
+                include "../drivers/sndmux.inc"
 snd_tab         equ     *
                 include "snd_tab.inc"
 
 ;----------------------------------------------------------------------
 sm_dx           fcb     0               ; the open driver (1 up; 0: none)
-mx_on           fcb     0               ; the mux bits kept:
-mx_ca           fcb     0
-mx_cb           fcb     0
-mx_sb           fcb     0
-hw_t            fdb     0
+d_ed            fcb     $FF,1           ; the driver's module (kernal/modstub.asm)
+                fdb     0
+                fdb     0
 sm_nv           fcb     0               ; its voices
 sm_mode         fcb     0               ; 0 SN_RUN, 1 SN_PLAY
 sm_arm          fcb     0               ; all keys were up (a press counts)

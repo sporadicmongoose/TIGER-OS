@@ -19,7 +19,7 @@ B = "build/coco2/"
 SH = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else None
 M = {"stock": [], "mooh": ["--mooh"], "coco3": ["--machine", "coco3"],
      "coco3-128": ["--machine", "coco3", "--", "-ram", "128"]}
-ITEMS = [("Settings", 39), ("System Info", 50), ("Task Manager", 61, 5), ("Calculator", 72), ("Notepad", 94)]
+ITEMS = [("Settings", 39), ("System Info", 50), ("Task Manager", 61, 5), ("Calculator", 72), ("Notepad", 90)]
 subprocess.run(["make", "-s", B + "tigerhy.vhd", B + "thistle.dsk"], check=True, stdout=subprocess.DEVNULL)
 
 
@@ -41,10 +41,10 @@ def run(mach):
     n = 225
     for i, (_, y, *x) in enumerate(ITEMS):
         shut = ["at %d point 245 %d" % (n + 37, x[0]), "at %.1f click" % (n + 37.3)] if x else ["at %d key break" % (n + 37)]
-        s += ["at %d point 8 5" % n, "at %.2f point 8 5" % (n + .25), "at %.1f click" % (n + .3), "at %d point 16 %d" % (n + 9, y), "at %.2f point 16 %d" % (n + 9.25, y), "at %.1f click" % (n + 9.3),
+        s += ["at %d point 8 5" % n, "at %.2f point 8 5" % (n + .25), "at %.1f click" % (n + .3), "at %d point 10 %d" % (n + 9, y), "at %.2f point 10 %d" % (n + 9.25, y), "at %.1f click" % (n + 9.3),
               "at %d shot %s/open%d" % (n + 36, t, i)] + shut + ["at %d point 128 150" % (n + 55),
-              "at %d shot %s/back%d" % (n + 62, t, i)]
-        n += 66
+              "at %d shot %s/back%d" % (n + 74, t, i)]
+        n += 78
     open(t + "/s", "w").write("\n".join(s + ["end %d" % n, ""]))
     subprocess.run([sys.executable, "tools/xrdev.py", dsk, t + "/s", "--keep"] + M[mach], check=True,
                    env=dict(os.environ, IDEHD=hd), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)

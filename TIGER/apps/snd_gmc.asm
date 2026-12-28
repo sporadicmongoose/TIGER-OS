@@ -18,7 +18,7 @@ GMC_PSG         equ     $FF41
 MPI_SEL         equ     $FF7F           ; the Multi-Pak: CTS bits 4-5, SCS 0-1
 
 gmc_drv         fcb     3
-                fcb     SNF_NOISE|SNF_BACKGND
+                fcb     SNF_MUSIC|SNF_TONE|SNF_NOISE|SNF_BACKGND
                 lbra    gmc_find        ; (chosen in Settings > Sound)
                 lbra    gmc_opn         ; (0.642: the sound on only while a
                 lbra    gmc_close       ;   note is set: snd_ssc.asm)

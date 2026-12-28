@@ -2,6 +2,7 @@
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mksndtab.py - the Sound Library's note tables (0.606), as an include file:
+(each assembled only where SND_INC or SND_GMC is defined)
   snd_inc   piano keys 1-88 (A0-C8): the software synthesis' phase step, a
             16-bit phase each voice, its top bit the square wave, one step a
             sample; a sample every 101 cycles of a 0.894886 MHz CoCo 2
@@ -31,9 +32,10 @@ def main():
             n /= 2
         gmc.append(round(n))
     for name, t in (("snd_inc", inc), ("snd_gmc", gmc)):
-        out.append(name)
+        out += ["                ifdef   " + name.upper(), name]
         for i in range(0, 88, 8):
             out.append("                fdb     " + ",".join(str(v) for v in t[i:i + 8]))
+        out.append("                endc")
     open(sys.argv[1], "w").write("\n".join(out) + "\n")
 
 
