@@ -133,9 +133,9 @@ CN_WR           equ     38              ;   (2) and right dots (CN_MODE
 CN_PX           equ     40              ; the row's text still to draw: from
 CN_PLEN         equ     41              ;   this column, so many characters,
 CN_TBUF         equ     42              ;   (CN_MAXC + 2) these
-CN_VIEW         equ     CN_TBUF+CN_MAXC+2 ; (SC_SIZE) the window as a view
+CN_VIEW       equ     CN_TBUF+CN_MAXC+2 ; (SCRL_SIZE) the window as a view
                                         ;   (scroll.inc, to include first)
-CN_SIZE         equ     CN_VIEW+SC_SIZE
+CN_SIZE       equ     CN_VIEW+SCRL_SIZE
 CN_MAXC         equ     80              ; the most columns (80: a 640-dot
                                         ;   screen's 8-dot cells)
 

@@ -33,7 +33,7 @@ with open(src, "w") as f:
             "Rectangle equ $%X\nSetPattern equ $%X\nTempHideMouse equ $%X\nIOCall equ $%X\n org $%X\n"
             % (RECT, SETP, HIDE, IOC, ORG))
     for c in CALLS:                             # 5 bytes each
-        f.write(" SC SC_%s\n rts\n" % c)
+        f.write(" SCRL SCRL_%s\n rts\n" % c)
     f.write(' include "scrlib.asm"\n')
 raw = os.path.join(tmp, "t.raw")
 subprocess.run(["lwasm", "--6809", "--pragma=forwardrefmax", "-I", "include", "-I", "apps", "-I", "build/coco2",
@@ -123,7 +123,7 @@ class View:
                 elif pc == DRAWN:
                     s.asked += 1
                     if cpu.y != 0xBEEF or cpu.u != REC or (cpu.b << 16 | cpu.x) != s.org() + cpu.a:
-                        FAIL.append("%s: SC_DRAW's registers" % name)
+                        FAIL.append("%s: SCRL_DRAW's registers" % name)
                     for r in range(cpu.a, bus.m[REC + 19] + 1):
                         if s.scr[r] != "W":
                             FAIL.append("%s: row %d not white" % (name, r))

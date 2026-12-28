@@ -40,7 +40,7 @@ cn_tab          lbra    cn_open
 ;----------------------------------------------------------------------
 cn_open         pshs    d,x
                 clr     CN_FLAGS,u
-                clr     CN_VIEW+SC_FLAGS,u
+                clr     CN_VIEW+SCRL_FLAGS,u
                 clr     CN_PLEN,u
                 ldd     #$FFFF
                 std     CN_HPOS,u
@@ -347,7 +347,7 @@ cnl_s2          pshs    b
                 lda     ,s
                 pshs    u
                 leau    CN_VIEW,u
-                SC      SC_ROLL
+                SCRL    SCRL_ROLL
                 puls    u
 cnl_up          lda     CN_ROWS,u       ; the cursor that many rows up
                 suba    ,s
@@ -429,35 +429,35 @@ csu_c           clra
                 cmpb    CN_ROWS,u
                 blo     csu_c
 csu_x           puls    d,x,y,pc
-; the window as a view (SC_T ... in the record's CN_VIEW), from where it is
+; the window as a view (SCRL_T ... in the record's CN_VIEW), from where it is
 cn_view         lbsr    cn_area
                 leax    CN_VIEW,u
                 lda     CN_TOP,u
                 ldb     CN_LH,u
-                std     SC_T,x          ; (SC_T, SC_LH)
+                std     SCRL_T,x    ; (SCRL_T, SCRL_LH)
                 lda     CN_ROWS,u
-                sta     SC_ROWS,x
+                sta     SCRL_ROWS,x
                 ldd     <r3
-                std     SC_L,x
+                std     SCRL_L,x
                 ldd     <r4
-                std     SC_R,x
-                clr     SC_ORG,x
-                clr     SC_ORG+1,x
-                clr     SC_ORG+2,x
-                stu     SC_USER,x
+                std     SCRL_R,x
+                clr     SCRL_ORG,x
+                clr     SCRL_ORG+1,x
+                clr     SCRL_ORG+2,x
+                stu     SCRL_USER,x
                 leay    cs_draw,pcr
-                sty     SC_DRAW,x
-                lda     SC_FLAGS,x      ; its text kept and no extended
-                anda    #~SCF_DRAW      ;   memory: always drawn, the Display
+                sty     SCRL_DRAW,x
+                lda     SCRL_FLAGS,x    ; its text kept and no extended
+                anda    #~SCRLF_DRAW    ;   memory: always drawn, the Display
                 ldy     CN_SBUF,u       ;   Manager stays out
                 beq     cv_x
                 tst     mmuKind
                 bne     cv_x
-                ora     #SCF_DRAW
-cv_x            sta     SC_FLAGS,x
+                ora     #SCRLF_DRAW
+cv_x            sta     SCRL_FLAGS,x
                 rts
-; SC_DRAW: the rows A.. SC_E from the text kept (Y = the console)
-cs_draw         ldb     SC_E,u
+; SCRL_DRAW: the rows A.. SCRL_E from the text kept (Y = the console)
+cs_draw         ldb     SCRL_E,u
                 tfr     y,u
                 ldx     CN_SBUF,u
                 beq     csr_x           ; (none: they stay white)
