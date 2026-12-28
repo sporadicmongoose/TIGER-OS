@@ -45,6 +45,9 @@ tkg_b           puls    u
                 decb
                 bne     tkg_b
                 bcs     tkg_e
+                ldx     mdl_d           ; (2026-12-28: again: loading may let the
+                stx     tk_cur          ;   deskTop in banks go, whose vm_reset
+                                        ;   comes through the gate too)
 tkg_r           lbra    wl_go           ; (0.600: kernal/fontx.asm, the window)
 tkg_e           leas    10,s
                 rts
