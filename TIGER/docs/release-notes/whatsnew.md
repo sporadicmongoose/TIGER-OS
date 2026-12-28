@@ -2,7 +2,7 @@
 
 As of 28 December 2026
 
-TIGER went from 0.720 to 0.8.52 between 12 and 28 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.8.53 between 12 and 28 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -33,10 +33,20 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.53 [Kernal 0.2.57] (28 December)
+
+#### Changed
+- **The Display Manager draws on any screen,** through the screen's driver. It no longer knows a screen's address, size or colours. For programs nothing changes.
+- Settings > Memory and the User Manager run from far memory.
+
+#### Fixed
+- Programs divided for far memory could be cut in the middle of a routine, after a call to a library.
+- The User Manager's window stayed empty on a 64K machine started from HyFS.
+
 ### 0.8.52 [Kernal 0.2.57] (28 December)
 
 #### Added
-- **The deskTop on the Color Computer 3's own 320 x 225 screen,** drawn straight on it in 16 colours' worth of screen, black and white so far. Only in a test build (`make FULL320=1`) and with 512K; ordinary disks start as before. A full-screen mode and back works. The Display Manager's windows don't yet.
+- **The deskTop on the Color Computer 3's own 320 x 225 screen,** drawn straight on it in 16 colours' worth of screen, black and white so far. Only in a test build (`make FULL320=1`) and with 512K; ordinary disks start as before. A full-screen mode and back works. The Display Manager's windows came in 0.8.53.
 
 #### Changed
 - HyFS: 32 sectors of temporary space instead of 16, so the whole picture under a window goes to the drive.

@@ -1,0 +1,270 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+"""test_dispcalls.py - (2026-12-28) the Display Manager's calls for programs
+("Display Calls": DM_BLIT, DM_READ, DM_SCROLL, DM_FILL) against a model, in
+sim6809 with the real Kernal image: the 256 x 192 screen, a full-screen VDG
+mode's 1 and 2 bits a dot, and a larger screen whose driver's row calls
+(DR_PUT, DR_GET, DR_COPY) are watched: nothing may write at the old screen."""
+import os, random, re, subprocess, sys, tempfile, types
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+_src = open(os.path.join(HERE, "test_snap.py")).read()
+_src = _src[:_src.index("rnd = random.Random(682)")]          # its helpers only
+T = types.ModuleType("snaphelp")
+T.__file__ = os.path.join(HERE, "test_snap.py")
+exec(compile(_src, T.__file__, "exec"), T.__dict__)
+SYM, MM, check = T.SYM, T.MM, T.check
+T.FAIL.clear()
+ROOT = os.path.join(HERE, "..")
+raw = os.path.join(tempfile.mkdtemp(), "dc.raw")
+lst = raw[:-3] + "lst"
+subprocess.run(["lwasm", "--6809", "--pragma=forwardrefmax", "-I", "include", "-I", "build/coco2",
+                "-I", "apps", "-DTARGET=2", "--format=raw", "--list=" + lst, "-o", raw,
+                sys.argv[1] if len(sys.argv) > 1 else "apps/dispcalls.asm"], cwd=ROOT, check=True)
+L = {}
+for line in open(lst, errors="replace"):
+    m = re.match(r"^([0-9A-F]{4}) [0-9A-F]*\s+\([^)]*\):\d+\s+(\w+)\s", line)
+    if m and m.group(2) not in L:
+        L[m.group(2)] = int(m.group(1), 16)
+CALLS, SRC, MSK, CLIP, PAT, TKIX = 0x6000, 0x7000, 0x7400, 0x77F0, 0x77E0, 0x91FE
+SCR = T.SCREEN
+DRP = 0x0400 + 33
+RECT = SYM["Rectangle"] if "Rectangle" in SYM else 0xC124
+bus = T.Bus()
+code = open(raw, "rb").read()
+bus.m[CALLS:CALLS + len(code)] = code
+CLEAN = bytes(code)
+# (g_dirty of the Kernal it was assembled for, an RTS)
+bus.m[int(re.search(r"g_dirty\s+equ\s+\$(\w+)", open(os.path.join(ROOT, "build/coco2/aksyms.inc")).read()).group(1), 16)] = 0x39
+rnd = random.Random(1228)
+
+
+class S:                                    # the model: a screen of dots
+    def __init__(s, w, h, bpp, gui):
+        s.w, s.h, s.bpp, s.gui = w, h, bpp, gui
+        s.bpr = w * bpp // 8
+        s.b = bytearray(rnd.randrange(256) for _ in range(s.bpr * h))     # as a program sees it
+
+    def bit(s, x, y):
+        return s.b[y * s.bpr + (x >> 3)] >> (7 - (x & 7)) & 1
+
+    def put(s, x, y, v):
+        i, m = y * s.bpr + (x >> 3), 0x80 >> (x & 7)
+        s.b[i] = s.b[i] & ~m | (m if v else 0)
+
+
+big = None                                  # the larger screen: its driver, here
+calls = []
+
+
+def rect_off(cpu):
+    """Rectangle on the larger screen: its driver's own, not looked at here"""
+    cpu.pc = bus.m[cpu.s] << 8 | bus.m[cpu.s + 1]
+    cpu.s += 2
+
+
+def driver(cpu):
+    """DR_PUT, DR_GET, DR_COPY called: done on the model `big`"""
+    n = (cpu.pc - DRP) // 3
+    row, col, cnt = cpu.a, cpu.b, cpu.x
+    calls.append((n, row, col, cnt))
+    if not (row < big.h and 1 <= cnt and col + cnt <= big.bpr):
+        T.FAIL.append("a row call off the screen: %d row %d col %d n %d" % (n, row, col, cnt))
+        cnt = 0
+    for i in range(cnt):
+        p = row * big.bpr + col + i
+        if n == 0:
+            d, m = bus.m[cpu.y + i], bus.m[cpu.u + i]
+            big.b[p] = big.b[p] & ~m | d & m
+        elif n == 1:
+            bus.m[cpu.y + i] = big.b[p]
+        else:
+            big.b[p] = big.b[(cpu.y & 255) * big.bpr + col + i]
+    cpu.pc = bus.m[cpu.s] << 8 | bus.m[cpu.s + 1]
+    cpu.s += 2
+
+
+def enter(tkix, a=0, b=0, x=0, u=0):
+    cpu = T.CPU(bus)
+    cpu.dp, cpu.a, cpu.b, cpu.x, cpu.u, cpu.y, cpu.s = 0, a, b, x, u, 0x1234, 0x03FE
+    bus.m[0x3FE], bus.m[0x3FF] = 0xDE, 0xAD
+    bus.m[TKIX] = tkix
+    cpu.pc = CALLS + L["dc_entry"]
+    for _ in range(9000000):
+        if cpu.pc == 0xDEAD:
+            if (cpu.a, cpu.b, cpu.x, cpu.u, cpu.y) != (a, b, x, u, 0x1234) or cpu.cc & 1:
+                T.FAIL.append("registers or carry after call %d" % tkix)
+            return
+        if big and DRP <= cpu.pc < DRP + 9:
+            driver(cpu)
+            continue
+        if big and cpu.pc == RECT:
+            rect_off(cpu)
+            continue
+        cpu.step()
+    raise SystemExit("Display Calls did not return")
+
+
+def w16(p, v):
+    bus.m[p], bus.m[p + 1] = v >> 8 & 255, v & 255
+
+
+def show(s):
+    global big
+    bus.m[CALLS:CALLS + len(code)] = CLEAN
+    big = None
+    w16(MM["scrWidth"], s.w if s.gui else 256)
+    bus.m[MM["scrHeight"]] = s.h if s.gui else 192
+    bus.m[MM["vidFull"]] = 0 if s.gui else 1
+    if s.gui and s.w != 256:
+        big = s
+        bus.m[SCR:SCR + 6144] = b"\xA7" * 6144
+        return
+    x = 255 if s.gui else 0
+    bus.m[SCR:SCR + len(s.b)] = bytes(v ^ x for v in s.b)
+    if not s.gui:
+        o = CALLS
+        w16(o + L["dm_bpr"], s.bpr)
+        for k, v in (("dm_rows", s.h), ("dm_bpp", s.bpp), ("dm_inv", 0), ("dm_gime", 0), ("dm_fs", 1)):
+            if k in L:
+                bus.m[o + L[k]] = v
+
+
+def same(s, what):
+    if big:
+        ok = bytes(big.b) == bytes(MODEL.b) and bus.m[SCR:SCR + 6144] == b"\xA7" * 6144
+    else:
+        x = 255 if s.gui else 0
+        ok = bytes(v ^ x for v in bus.m[SCR:SCR + len(s.b)]) == bytes(s.b)
+    if not ok:
+        T.FAIL.append(what)
+    return ok
+
+
+def clip(s):
+    if rnd.random() < .4:
+        w16(MM["r5H"] if MM["r5H"] < MM["r5L"] else MM["r5L"], 0)
+        return 0, s.h - 1, 0, s.bpr - 1
+    t, l = rnd.randrange(s.h), rnd.randrange(s.bpr)
+    b, r = min(255, t + rnd.randrange(80)), min(255, l + rnd.randrange(20))
+    bus.m[CLIP:CLIP + 4] = bytes((t, b, l, r))
+    w16(min(MM["r5H"], MM["r5L"]), CLIP)
+    return t, min(b, s.h - 1), l, min(r, s.bpr - 1)
+
+
+def blit(s, m, big_w):
+    w, h = rnd.choice((1, 2, 3, 4, 7, rnd.randrange(1, big_w))), rnd.randrange(1, 14)
+    x = rnd.randrange(-70, s.w + 20) if rnd.random() < .8 else rnd.choice((-300, -8 * w // s.bpp, s.w - 1, s.w, 0, -1, 700))
+    y = rnd.randrange(0, min(256, s.h + 10))
+    f = rnd.random() < .3
+    if f:
+        y = rnd.randrange(-20, 100)
+    mode = rnd.randrange(3)
+    buf = bytes(rnd.randrange(256) for _ in range(w * h))
+    msk = bytes(rnd.randrange(256) for _ in range(w * h))
+    bus.m[SRC:SRC + w * h], bus.m[MSK:MSK + w * h] = buf, msk
+    t, b, l, r = clip(s)
+    bus.m[MM["r1L"]], bus.m[MM["r1H"]], bus.m[MM["r2L"]] = w, h, y & 255
+    w16(min(MM["r3L"], MM["r3H"]), x & 65535)
+    enter(96, 0, mode | (128 if f else 0), SRC, MSK)
+    for j in range(h):
+        if not t <= y + j <= b:
+            continue
+        for i in range(w * 8):
+            xb = x * s.bpp + i
+            if not l * 8 <= xb < r * 8 + 8:
+                continue
+            d, k = buf[j * w + (i >> 3)] >> (7 - (i & 7)) & 1, msk[j * w + (i >> 3)] >> (7 - (i & 7)) & 1
+            if mode == 0 or mode == 1 and d or mode == 2 and k:
+                m.put(xb, y + j, d)
+    return "DM_BLIT w %d h %d x %d y %d mode %d box %s" % (w, h, x, y, mode, (t, b, l, r))
+
+
+def read(s, m, big_w):
+    w, h = rnd.randrange(1, big_w), rnd.randrange(1, 14)
+    x, y = rnd.randrange(-70, s.w + 20), rnd.randrange(0, min(256 - h, s.h + 10))
+    f = rnd.random() < .3
+    if f:
+        y = rnd.randrange(-20, 100)
+    bus.m[SRC:SRC + w * h + 1] = b"\x5A" * (w * h + 1)
+    bus.m[MM["r1L"]], bus.m[MM["r1H"]], bus.m[MM["r2L"]] = w, h, y & 255
+    w16(min(MM["r3L"], MM["r3H"]), x & 65535)
+    enter(99, 0, 128 if f else 0, SRC)
+    what = "DM_READ w %d h %d x %d y %d" % (w, h, x, y)
+    want = bytearray(w * h + 1)
+    want[-1] = 0x5A
+    if x < s.w:
+        for j in range(h):
+            for i in range(w * 8):
+                xb = x * s.bpp + i
+                if 0 <= y + j < s.h and 0 <= xb < s.w * s.bpp and m.bit(xb, y + j):
+                    want[j * w + (i >> 3)] |= 0x80 >> (i & 7)
+        if bytes(bus.m[SRC:SRC + w * h + 1]) != bytes(want):
+            T.FAIL.append(what)
+    return what
+
+
+def scroll(s, m, big_w):
+    t = rnd.randrange(s.h - 1)
+    b = rnd.randrange(t, s.h)
+    l = rnd.randrange(s.bpr)
+    r = rnd.randrange(l, s.bpr)
+    n = rnd.randrange(-20, 21)
+    bus.m[MM["r2L"]], bus.m[MM["r2H"]] = t, b
+    w16(min(MM["r3L"], MM["r3H"]), l * 8 // s.bpp)
+    w16(min(MM["r4L"], MM["r4H"]), (r * 8 + 7) // s.bpp)
+    enter(102, n & 255)
+    old = bytes(m.b)
+    for y in range(t, b + 1):
+        for c in range(l, r + 1):
+            f = y + n
+            if t <= f <= b:
+                m.b[y * s.bpr + c] = old[f * s.bpr + c]
+            elif not big:                   # (a larger screen's: Rectangle, not here)
+                m.b[y * s.bpr + c] = 255 if s.gui else 0
+    return "DM_SCROLL %d-%d, bytes %d-%d, by %d" % (t, b, l, r, n)
+
+
+def fill(s, m, big_w):
+    t = rnd.randrange(s.h)
+    b = rnd.randrange(t, min(s.h, t + 30))
+    l = rnd.randrange(s.bpr)
+    r = rnd.randrange(l, s.bpr)
+    p = bytes(rnd.randrange(256) for _ in range(8))
+    bus.m[PAT:PAT + 8] = p
+    bus.m[MM["r2L"]], bus.m[MM["r2H"]] = t, b
+    w16(min(MM["r3L"], MM["r3H"]), l * 8 // s.bpp)
+    w16(min(MM["r4L"], MM["r4H"]), (r * 8 + 7) // s.bpp)
+    enter(105, x=PAT)
+    for y in range(t, b + 1):
+        for c in range(l, r + 1):
+            m.b[y * s.bpr + c] = p[y & 7]
+    return "DM_FILL %d-%d, bytes %d-%d" % (t, b, l, r)
+
+
+T.call(bus, "k_SetPattern", 1)              # solid black: what a scroll leaves
+for name, w, h, bpp, gui in (("the GUI's 256 x 192", 256, 192, 1, 1), ("RG3, 1 bit a dot", 128, 192, 1, 0),
+                             ("CG6, 2 bits a dot", 128, 192, 2, 0), ("a larger screen, 320 x 225", 320, 225, 1, 1),
+                             ("a larger screen, 640 x 225", 640, 225, 1, 1)):
+    print(name)
+    s = S(w, h, bpp, gui)
+    show(s)
+    for op, n in ((blit, 150), (read, 80), (scroll, 25), (fill, 15)):
+        if gui and w != 256 and op is fill:
+            continue                        # (Rectangle: the driver's own)
+        bad = len(T.FAIL)
+        for _ in range(n):
+            if big:
+                MODEL = S(w, h, bpp, gui)
+                MODEL.b[:] = big.b
+            m = MODEL if big else s
+            what = op(s, m, 44 if w < 640 else 70)
+            same(s, what)
+            if len(T.FAIL) > bad:
+                break
+        check("%s, %d at random" % (op.__name__, n), len(T.FAIL) == bad)
+if T.FAIL:
+    print("\n".join(T.FAIL[:12]))
+    print("test_dispcalls: %d failed" % len(T.FAIL)); sys.exit(1)
+print("test_dispcalls: all passed.")

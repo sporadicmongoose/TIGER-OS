@@ -50,7 +50,8 @@ f_card          DRIVER_CARD MC_DISPLAY,5,DRM_CC3,0,DRB_BUILTIN
 
 mod_name        fcs     "GIME Screen"
 ; the low part's calls (docs/driver-standard.md, 5; DRL_)
-f_exports       fdb     f_there,f_start,f_stop,f_hide,f_show,f_show,f_info
+f_exports       fdb     f_there,f_start,f_stop,f_hide,f_show,f_show
+                fdb     f_put,f_get,f_copy,f_info
 f_nexp          equ     (*-f_exports)/2
 
 ; FIND: carry set: not a Color Computer 3
@@ -77,6 +78,20 @@ f_show          pshs    x
                 jsr     DK_SHOW,x
 fhs_x           andcc   #$FE
                 puls    x,pc
+; PUT, GET, COPY: the drawing part's own (include/draw3.inc), if it is on
+f_put           bsr     f_row
+                jmp     DR_PUT
+f_get           bsr     f_row
+                jmp     DR_GET
+f_copy          bsr     f_row
+                jmp     DR_COPY
+f_row           pshs    d,x
+                lbsr    f_find
+                puls    d,x
+                bcc     frw_x
+                leas    2,s             ; (not on: an error to the caller)
+                ldx     #INV_PARAM
+frw_x           rts
 ; SCREEN: X = what it shows, as it is now (DSC_*, include/driver.inc)
 f_info          pshs    d,y
                 lbsr    f_find
@@ -175,6 +190,7 @@ fd_k            lda     ,y+
                 lda     #$7E
                 sta     g_dirty
                 puls    cc
+                bsr     f_grey
                 jsr     DK_SHOW,x
                 lbra    fd_ok
 fd_nb           lda     f_b0,pcr
@@ -184,6 +200,41 @@ fd_nr           ldx     #INSUFF_SPACE
                 puls    d,x,y,u
                 orcc    #$01
                 rts
+
+; f_grey (2026-12-28): the picture the desk's grey, before it is first shown
+; (coming back from a full-screen mode, it is as it was). X kept
+f_grey          pshs    x
+                clr     f_gb,pcr
+                ldy     #225
+                ldx     #DB_SEG
+fgr_r           ldu     #$F0F0          ; (rows of 160 bytes, 5 x 32: a block
+                tfr     y,d             ;   ends between two of them)
+                bitb    #1
+                bne     fgr_1
+                ldu     #$0F0F
+fgr_1           lda     #5
+fgr_c           ldb     #16
+                pshs    cc,d
+                orcc    #CC_I
+                lda     f_gb,pcr
+                adda    f_b0,pcr
+                sta     >DB_TR
+fgr_w           stu     ,x++
+                decb
+                bne     fgr_w
+                lda     #DB_OWN
+                sta     >DB_TR
+                cmpx    #DB_SEG+$2000
+                blo     fgr_2
+                ldx     #DB_SEG
+                inc     f_gb,pcr
+fgr_2           puls    cc,d
+                deca
+                bne     fgr_c
+                leay    -1,y
+                bne     fgr_r
+                puls    x,pc
+f_gb            fcb     0
 
 ; f_find: X = the part that stays, carry clear if it is on
 f_find          lda     g_dirty

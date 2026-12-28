@@ -43,7 +43,13 @@ DRL_CLASS       equ     3
 DRL_HIDE        equ     3               ; a full-screen program comes,
 DRL_SHOW        equ     4               ;   and goes
 DRL_COLOURS     equ     5               ; the monitor or the palette changed
-DRL_SCREEN      equ     6               ; X = what it shows, as it is now:
+DRL_PUT         equ     6               ; a piece of one row, in groups of 8 dots, 1
+DRL_GET         equ     7               ;   bit a dot, 1 = black: A the row, B the
+DRL_COPY        equ     8               ;   first group, X how many, Y the dots
+                                        ;   (COPY: from this row), U for PUT which
+                                        ;   of them. Inside the screen always;
+                                        ;   every register kept
+DRL_SCREEN      equ     9               ; X = what it shows, as it is now:
 DSC_WIDTH       equ     0               ; (2) dots across
 DSC_ROWS        equ     2               ; (2)
 DSC_COLS        equ     4               ; (2) colours

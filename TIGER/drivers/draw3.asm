@@ -56,6 +56,9 @@ d_stab          fdb     0               ; DR_STAB: -> 8 words in the part that
 d_pal           fcb     $00,$3E,$38,$26,$24,$12,$09,$36 ; DR_PAL
                 fcb     $1B,$2D,$07,$22,$02,$01,$0B,$3F
                 jmp     d_grey          ; DR_GREY: for TigerDraw
+                jmp     d_cput          ; DR_PUT, DR_GET, DR_COPY: for the
+                jmp     d_cget          ;   Display Manager (include/draw3.inc)
+                jmp     d_copy
 
 ;----------------------------------------------------------------------
 ; d_on: IRQs held, the pointer off: takes the drawing over
@@ -83,28 +86,7 @@ dho_l           ldx     ,y++
                 std     1,x
                 bra     dho_l
 dho_x           lbsr     d_regs
-                ldd     #0              ; the desk's grey all over
-                std     d_l
-                sta     d_y
-                ldd     #D_W-1
-                std     d_r
-                lda     #D_H-1
-                sta     d_y1
-                clr     d_ovon
-                ldd     #op_fill
-                std     d_op
-dho_g           lda     #$AA
-                ldb     d_y
-                lsrb
-                bcc     dho_g1
-                coma
-dho_g1          lbsr    d_pat
-                lbsr    d_row
-                inc     d_y
-                lda     d_y
-                cmpa    #D_H
-                blo     dho_g
-                rts
+                rts                     ; (the picture as it was left: 2026-12-28)
 
 ; d_off: everything as it was
 d_off           ldy     #d_hooks
@@ -166,19 +148,20 @@ drg_6           ldb     #$7E            ; 225 lines, 160 bytes, 16 colours
                 clrb
                 std     $FF9D
                 ldx     #d_pal
-                ldy     #$FFB0
-                ldb     #16
-drg_l           lda     ,x+
                 tst     vidCfg+6        ; (a composite monitor: its codes)
                 beq     drg_r
-                ldu     #v_cmp
-                lda     a,u
-drg_r           sta     ,y+
+                ldx     #d_palc
+drg_r           ldy     #$FFB0
+                ldb     #16
+drg_l           lda     ,x+
+                sta     ,y+
                 decb
                 bne     drg_l
 d_rts           rts
 
-                include "video3cmp.inc"
+; d_pal in a composite monitor's codes (video3cmp.inc's table)
+d_palc          fcb     $00,$36,$20,$15,$06,$1F,$0B,$24
+                fcb     $1D,$08,$10,$04,$02,$00,$0C,$30
 d_hooks         fdb     PutChar,d_putc  ; (first: d_putc goes on to it, d_old)
                 fdb     Rectangle,d_rect
                 fdb     InvertRectangle,d_irect
@@ -547,7 +530,7 @@ op_or           ldb     sg_l+1
                 andb    #3
                 ldy     #d_pt
                 leay    b,y
-                lbsr    op_n
+                bsr     op_n
                 bcc     opr_1
                 lda     ,y+
                 anda    #$0F
@@ -821,15 +804,9 @@ d_pat           pshs    a
                 rts
 
 ; d_box: r2-r4 -> d_y, d_y1, d_l, d_r, cut to the screen; carry set: nothing
-d_box           lda     <r2L
-                sta     d_y
-                lda     <r2H
-                cmpa    #D_H-1
-                bls     dbx_1
-                lda     #D_H-1
-dbx_1           sta     d_y1
-                cmpa    d_y
-                blo     dbx_no
+d_box           ldd     <r2H
+                bsr     d_rows
+                bcs     dbx_no
 d_cols          ldd     <r3             ; (r3, r4 only)
                 bpl     dbx_2
                 ldd     #0
@@ -845,6 +822,14 @@ dbx_3           std     d_r
                 andcc   #$FE
                 rts
 dbx_no          orcc    #$01
+                rts
+; A = the last row, B = the first; carry set: none on the screen
+d_rows          stb     d_y
+                cmpa    #D_H-1
+                bls     dbx_1
+                lda     #D_H-1
+dbx_1           sta     d_y1
+                cmpa    d_y
                 rts
 
 ; Rectangle
@@ -932,15 +917,9 @@ d_line1         lda     <r11L
 
 ; VerticalLine: A = the pattern, r3L-r3H the rows, r4 the column
 d_vline         sta     <g_pat
-                lda     <r3L
-                sta     d_y
-                lda     <r3H
-                cmpa    #D_H-1
-                bls     dvl_1
-                lda     #D_H-1
-dvl_1           sta     d_y1
-                cmpa    d_y
-                lblo    dre_x
+                ldd     <r3H
+                lbsr    d_rows
+                lbcs    dre_x
                 ldd     <r4
                 lbmi    dre_x
                 cmpd    #D_W
@@ -1334,7 +1313,7 @@ x_push          pshs    a,u
 xpu_1           jsr     sv_size
                 ldd     sv_sp
                 addd    #5
-                cmpd    #s_save         ; (its area's end here)
+                cmpd    #d_old          ; (its area's end here)
                 bls     xpu_2
                 inc     sv_drop
                 puls    a,u,pc
@@ -1477,6 +1456,174 @@ xrs_l           ldd     d_l
                 blo     xrs_l
                 lbra    dre_o
 xrs_x           rts
+
+;----------------------------------------------------------------------
+; DR_PUT, DR_GET, DR_COPY (2026-12-28; include/draw3.inc): what the Display
+; Manager draws with. A piece of a row in whole groups of 8 dots, a bit a dot
+; (1 = black): no program and no library knows this screen's own bytes
+d_cget          pshs    d,x,y,u
+                ldx     #op_get
+                bra     dcg_1
+d_cput          pshs    d,x,y,u
+                ldx     #op_mput
+dcg_1           stx     d_op
+                bsr     d_span
+                ldb     1,s             ; (the buffers less the first group)
+                negb
+                sex
+                leay    d,y
+                sty     d_src
+                leau    d,u
+                stu     d_mk
+                lbsr    d_in
+                lbsr    d_row
+dcg_o           lbsr    d_out
+                puls    d,x,y,u,pc
+d_copy          pshs    d,x,y,u
+                bsr     d_span
+                lda     5,s             ; (the pointer off both rows)
+                cmpa    d_y
+                bhs     dcy_1
+                sta     d_y
+                bra     dcy_2
+dcy_1           sta     d_y1
+dcy_2           lbsr    d_in
+                lda     5,s
+                ldx     #op_out
+                bsr     dcy_3
+                lda     ,s
+                ldx     #op_in
+                bsr     dcy_3
+                bra     dcg_o
+dcy_3           sta     d_y
+                stx     d_op
+                lbra    d_row
+; A = the row, B = the first group, the saved X = how many
+d_span          sta     d_y
+                sta     d_y1
+                lda     #8
+                mul
+                std     d_l
+                ldb     5,s
+                lda     #8
+                mul
+                addd    d_l
+                subd    #1
+                std     d_r
+                rts
+; op_grp: X = the first group's bytes, d_g its number, d_gn how many less one
+op_grp          ldb     sg_l+1
+                andb    #7
+                ldu     #d_edge
+                lda     b,u
+                sta     d_m
+                lsrb
+                negb
+                leax    b,x
+                ldd     sg_l
+                bsr     ogr_8
+                stb     d_g
+                ldd     sg_r
+                bsr     ogr_8
+                subb    d_g
+                stb     d_gn
+                rts
+ogr_8           lsra
+                rorb
+                lsrb
+                lsrb
+                rts
+d_edge          fcb     $FF,$7F,$3F,$1F,$0F,$07,$03,$01
+; op_msk: A = which of this group's dots are in the piece
+op_msk          lda     d_m
+                ldb     #$FF
+                stb     d_m
+                tst     d_gn
+                bne     oms_x
+                ldb     sg_r+1
+                andb    #7
+                ldu     #d_edge
+                ldb     b,u
+                lsrb
+                comb
+                pshs    b
+                anda    ,s+
+oms_x           ldb     d_g
+                rts
+; op_mput: the dots d_mk has set, from d_src
+op_mput         bsr     op_grp
+omp_l           bsr     op_msk
+                ldu     d_mk
+                anda    b,u
+                ldu     d_src
+                ldb     b,u
+                comb
+                pshs    d
+                bsr     omp_n
+                puls    d
+                lsla
+                lsla
+                lsla
+                lsla
+                lslb
+                lslb
+                lslb
+                lslb
+                bsr     omp_n
+                inc     d_g
+                dec     d_gn
+                bpl     omp_l
+                rts
+omp_n           ldu     #d_tab          ; 4 dots: A's high half which, B's what
+                lsrb
+                lsrb
+                lsrb
+                andb    #$1E
+                pshs    b
+                tfr     a,b
+                lsrb
+                lsrb
+                lsrb
+                andb    #$1E
+                ldd     b,u
+                std     d_v
+                puls    b
+                ldd     b,u
+                eora    ,x
+                eorb    1,x
+                anda    d_v
+                andb    d_v+1
+                eora    ,x
+                eorb    1,x
+                std     ,x++
+                rts
+; op_get: the piece's dots to d_src, a bit each (colour 0 = 1)
+op_get          lbsr    op_grp
+ogt_l           ldb     #4
+ogt_b           lda     ,x
+                anda    #$F0
+                suba    #1              ; (carry: it was 0)
+                rol     d_v
+                lda     ,x+
+                anda    #$0F
+                suba    #1
+                rol     d_v
+                decb
+                bne     ogt_b
+                lbsr    op_msk
+                ldu     d_src
+                leau    b,u
+                coma                    ; (the others kept)
+                pshs    a
+                lda     ,u
+                eora    d_v
+                anda    ,s+
+                eora    d_v
+                sta     ,u
+                inc     d_g
+                dec     d_gn
+                bpl     ogt_l
+                rts
 
 ;----------------------------------------------------------------------
 ; The pointer (from the IRQ too: nothing here is used by the rest). m_draw:
@@ -1755,7 +1902,7 @@ s_line          ldd     s_x
 
 ;----------------------------------------------------------------------
 dr_end          equ     *               ; (what is copied ends here)
-d_old           equ     dr_end          ; what the hooks lie over, 3 bytes each
+d_old           equ     $1D00           ; what the hooks lie over, 3 bytes each
 d_v0            equ     d_old+18*3
 d_op            equ     d_v0            ; (2) the row's routine
 d_y             equ     d_v0+2          ; rows
@@ -1812,6 +1959,10 @@ s_y             equ     d_gm+6
 s_rows          equ     d_gm+7
 s_n             equ     d_gm+8
 s_m             equ     d_gm+9          ; (4)
-                ifgt    s_m+4-(SCREEN+S_ROW*SCR_BPR)
+d_mk            equ     d_gm+13
+                ifgt    d_mk+2-s_save
+                error   "draw3: past what it keeps"
+                endc
+                ifgt    dr_end-(SCREEN+S_ROW*SCR_BPR)
                 error   "draw3: past the characters' strip"
                 endc

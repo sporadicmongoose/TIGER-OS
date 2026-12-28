@@ -15,6 +15,7 @@
                 include "geosapi.inc"
                 include "geosvars.inc"
                 include "aksyms.inc"
+                include "draw3.inc"
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -37,8 +38,11 @@ dc_entry        pshs    d,x
                 stx     dm_tgt,pcr
                 lda     win3            ; (2026-12-28: a GIME screen is mapped in
                 sta     dm_win,pcr      ;   the window (VidMap) and stayed there:
-                puls    d,x             ;   a program whose code runs in it came
-                jsr     [dm_tgt,pcr]    ;   back to the screen's bytes)
+                tst     vidFull         ;   a program whose code runs in it came
+                bne     dce_1           ;   back to the screen's bytes)
+                lbsr    dm_gui_set      ; the GUI's screen: its size as it is now
+dce_1           puls    d,x
+                jsr     [dm_tgt,pcr]
                 pshs    cc,d,x,y
                 ldb     dm_win,pcr
                 cmpb    win3

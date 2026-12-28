@@ -4,7 +4,7 @@
 ; displib.inc - the Display manager's calls for programs (2026-12-19).
 ; Programs never read or write screen memory (the design document, "No
 ; direct screen access"): they draw with the Kernal's graphics routines
-; and these. For now in the I/O Library module (apps/iodisp.asm), reached
+; and these, on a screen of any size (scrWidth, scrHeight) and colours. For now in the I/O Library module (apps/iodisp.asm), reached
 ; through IOCall:   DM  DM_BLIT    (the macro: JSR IOCall / FCB n)
 ; Buffers: 1 bit a dot, rows in order, each r1L bytes; bit 7 the left dot,
 ; a set bit black. Every register is kept; carry clear.

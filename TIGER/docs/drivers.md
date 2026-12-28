@@ -187,6 +187,22 @@ starts on it; nothing offers it yet. Needs 512K for now: without room, the 320 x
 
 A Kernal routine calls `Rectangle`, never `k_Rectangle`: the same three bytes. `make tests` checks it (tools/drawcheck.py).
 
+### The row calls: how the Display Manager draws on any screen (2026-12-28)
+The Display Manager's calls for programs (DM_BLIT, DM_READ, DM_SCROLL, DM_FILL; `apps/iodisp.asm`) know no screen. They take its size from `scrWidth` and `scrHeight`, or from a full-screen mode's record, and give the screen's driver one piece of a row at a time:
+
+| Call | A | B | X | Y | U |
+|---|---|---|---|---|---|
+| PUT | row | first group | groups | the dots | which of them to draw |
+| GET | row | first group | groups | where they go | |
+| COPY | to this row | first group | groups | from this row | |
+
+- A group is 8 dots, a bit a dot, 1 = black: the driver turns it into its own colours. COPY keeps the colours, so scrolling doesn't lose them. In a full-screen mode of a program's a group is a byte as that screen holds it.
+- The piece is always inside the screen, 1 group at least. Every register is kept.
+- **A driver for a screen that isn't 256 wide** has them at `DR_PUT`, `DR_GET`, `DR_COPY` (`include/draw3.inc`), in the old screen's place. It keeps the pointer off the rows, and what a menu or a box covers stays covered.
+- **The 256 x 192 screen, the VDG's modes and the GIME's** have theirs in `drivers/rows.inc`, assembled into the module "Display Calls", so they take no near memory while no program uses them.
+- A program's DM_ calls don't change.
+- Test: `tools/test_dispcalls.py`, against a model, at 256, 320 and 640 dots across.
+
 ## 4. The input driver
 
 Panels (2026-11-02): **Keyboard Mouse** (the Kernal's: its keys, its own speed, the key repeat) stands

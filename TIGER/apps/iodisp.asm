@@ -11,73 +11,102 @@
 ; the model: surfaces in the program's memory, blits, exclusive full
 ; screen, palettes, the vertical blank; GEOS had none of these).
 ;
-; The screen drawn on: the GUI's (256 x 192, 1 bit, at SCREEN; buffers in
-; GEOS polarity, a set bit black, inverted on the way as the VDG shows 1
-; as white), or the full-screen mode on (its own packing, 1, 2 or 4 bits a
-; dot, bytes as the screen holds them). A GIME mode's screen is in 8K
-; blocks: reached through the video driver's own VidMap (export 7; the
-; Display manager is the system, the only one that may), a byte at a time
-; for now. Every register is kept unless a call returns one; carry clear
-; (set: the call cannot be done here).
+; The screen drawn on: the GUI's, whatever its size and colours (buffers a
+; bit a dot, a set bit black), or the full-screen mode on (its own packing,
+; 1, 2 or 4 bits a dot, bytes as the screen holds them).
+; (2026-12-28) Nothing here knows where a screen is or how it holds its dots:
+; the size is scrWidth and scrHeight or the mode's record, and a piece of a
+; row is written, read or copied by the driver's row calls (DR_PUT, DR_GET,
+; DR_COPY of a larger screen; else drivers/rows.inc). Every register is kept
+; unless a call returns one; carry clear (set: the call cannot be done here).
 ;----------------------------------------------------------------------
 
-; the screen's shape: the GUI's, or DM_FULL's mode
-dm_gui_set      ldd     #SCR_BPR
+; Its variables while it draws: the direct page's bytes of DrawLine and
+; BitmapUp, which it doesn't call (kernal/kvars.inc)
+db_src          equ     $8C
+db_msk          equ     $8E
+db_mode         equ     $90
+db_sh           equ     $91
+db_hi           equ     $92
+db_c0           equ     $93
+db_mul          equ     $94
+db_ml2          equ     $95
+db_f            equ     $96
+db_w            equ     $97
+db_c            equ     $98
+db_l            equ     $99
+db_y            equ     $9A
+db_n            equ     $9B
+db_i            equ     $9C
+db_cd           equ     $9D
+db_cm           equ     $9E
+rw_c            equ     $9F
+rw_k            equ     $A0
+rw_n            equ     $A1
+db_up           equ     $A2
+db_i0           equ     $A3
+dc_top          equ     $A4
+dc_bot          equ     $A5
+dc_lc           equ     $A6
+dc_rc           equ     $A7
+ds_n            equ     $A8
+ds_a            equ     $A9
+ds_w            equ     $AA
+ds_h            equ     $AB
+ds_c0           equ     $AC
+db_hc           equ     db_hi           ; x's byte column, 16 bits (db_hi $FF: left of 0)
+db_t            equ     ds_n
+
+; the screen's shape: the GUI's (before each call, dispcalls.asm: the screen
+; may be another by then), or DM_FULL's mode
+dm_gui_set      pshs    d
+                ldd     scrWidth
+                lsra
+                rorb
+                lsra
+                rorb
+                lsrb
+                clra
                 std     dm_bpr,pcr
-                lda     #SCR_HEIGHT
+                lda     scrHeight
                 sta     dm_rows,pcr
                 lda     #1
                 sta     dm_bpp,pcr
                 lda     #$FF            ; (GEOS polarity)
                 sta     dm_inv,pcr
                 clr     dm_gime,pcr
-                rts
+                clr     dm_fs,pcr
+                puls    d,pc
 
 ; the clip box from r5 (top, bottom, left byte column, right byte column;
 ; r5 = 0: the whole screen), kept within the screen
-dm_clip         clr     dc_top,pcr
+dm_clip         clr     <dc_top
                 lda     dm_rows,pcr
                 deca
-                sta     dc_bot,pcr
-                clr     dc_lc,pcr
+                sta     <dc_bot
+                clr     <dc_lc
                 lda     dm_bpr+1,pcr
                 deca
-                sta     dc_rc,pcr
+                sta     <dc_rc
                 ldx     <r5
                 beq     dcl_x
                 lda     ,x              ; (only narrower than the screen)
-                cmpa    dc_top,pcr
+                cmpa    <dc_top
                 bls     dcl_1
-                sta     dc_top,pcr
+                sta     <dc_top
 dcl_1           lda     1,x
-                cmpa    dc_bot,pcr
+                cmpa    <dc_bot
                 bhs     dcl_2
-                sta     dc_bot,pcr
+                sta     <dc_bot
 dcl_2           lda     2,x
-                cmpa    dc_lc,pcr
+                cmpa    <dc_lc
                 bls     dcl_3
-                sta     dc_lc,pcr
+                sta     <dc_lc
 dcl_3           lda     3,x
-                cmpa    dc_rc,pcr
+                cmpa    <dc_rc
                 bhs     dcl_x
-                sta     dc_rc,pcr
+                sta     <dc_rc
 dcl_x           rts
-
-; B = row, A = byte column -> X = its address now (a GIME screen's block
-; mapped in by VidMap); Y kept. (Bytes a row are 160 at most: one byte.)
-dm_addr         pshs    a,y
-                lda     dm_bpr+1,pcr    ; row x bytes a row
-                mul
-                addb    ,s              ; + the column
-                adca    #0
-                tst     dm_gime,pcr
-                bne     dad_g
-                addd    #SCREEN
-                tfr     d,x
-                puls    a,y,pc
-dad_g           lbsr    dm_vmap         ; Y = where it is
-                tfr     y,x
-                puls    a,y,pc
 
 ; x (r3, dots of the mode) -> db_c0 its byte column, db_sh the bits before
 ; it in that byte; carry set: past 255 byte columns, or left of 0 (db_hi $FF)
@@ -89,7 +118,7 @@ dm_xcol         ldd     <r3
                 bhi     dx_4
                 ldb     1,s             ; 1 bit: x & 7, x / 8
                 andb    #7
-                stb     db_sh,pcr
+                stb     <db_sh
                 puls    d
                 asra
                 rorb
@@ -101,7 +130,7 @@ dm_xcol         ldd     <r3
 dx_2            ldb     1,s             ; 2 bits: (x & 3) x 2, x / 4
                 andb    #3
                 lslb
-                stb     db_sh,pcr
+                stb     <db_sh
                 puls    d
                 asra
                 rorb
@@ -112,23 +141,26 @@ dx_4            ldb     1,s             ; 4 bits: (x & 1) x 4, x / 2
                 andb    #1
                 lslb
                 lslb
-                stb     db_sh,pcr
+                stb     <db_sh
                 puls    d
                 asra
                 rorb
-dx_c            stb     db_c0,pcr
-                sta     db_hi,pcr       ; (0, or $FF: left of the screen)
-                ldb     db_sh,pcr       ; the shift as a multiplier: 2^(8-sh)
-                lda     #1              ;   (db_shr: one MUL gives both halves)
-                tstb
-                beq     dx_m
-                lda     #$80
+dx_c            stb     <db_c0
+                sta     <db_hi       ; (0, or $FF: left of the screen)
+                ldb     <db_sh       ; the shift as multipliers, 2^sh and
+                lda     #1              ;   2^(8-sh): one MUL gives both halves
+                sta     <db_mul
+                sta     <db_ml2
 dx_ml           decb
-                beq     dx_m
-                lsra
+                bmi     dx_m
+                lsl     <db_ml2
+                lsr     <db_mul
+                bcc     dx_ml
+                lda     #$80
+                sta     <db_mul
                 bra     dx_ml
-dx_m            sta     db_mul,pcr
-                tst     db_hi,pcr
+dx_m            equ     *
+                tst     <db_hi
                 beq     dx_ok
                 orcc    #1
                 rts
@@ -139,7 +171,7 @@ dx_ok           andcc   #$FE
 ; left that none of it shows
 dm_sxcol        lbsr    dm_xcol
                 bcc     dsx_x
-                lda     db_hi,pcr
+                lda     <db_hi
                 inca
                 beq     dsx_l
                 orcc    #1
@@ -155,169 +187,181 @@ dsx_x           rts
 ; (0: the whole screen)
 ;----------------------------------------------------------------------
 dm_blit         pshs    cc,d,x,y,u
-                stx     db_src,pcr
-                stu     db_msk,pcr
-                stb     db_mode,pcr
+                stx     <db_src
+                stu     <db_msk
+                stb     <db_mode
                 andb    #$7F
-                stb     db_mode,pcr
+                stb     <db_mode
                 lbsr    dm_clip
                 lbsr    dm_sxcol
                 lbcs    dm_ret
                 lda     <r2L
-                sta     db_y,pcr
+                sta     <db_y
                 lda     <r1H
-                sta     db_n,pcr
+                sta     <db_n
                 lbeq    dm_ret
                 tst     2,s             ; (the saved B: the signed-y flag)
                 bpl     dbl_row
                 tst     <r2L
                 bpl     dbl_row
-                clr     db_y,pcr        ; y < 0: skip -y rows of the buffer
+                clr     <db_y        ; y < 0: skip -y rows of the buffer
                 lda     <r2L
                 nega
                 cmpa    <r1H
                 lbhs    dm_ret          ; (none of it is on the screen)
-                sta     db_t,pcr
-                suba    db_n,pcr        ; the rows left: height - skipped
+                sta     <db_t
+                suba    <db_n        ; the rows left: height - skipped
                 nega
-                sta     db_n,pcr
-dbl_sk          ldd     db_src,pcr
-                addb    <r1L
-                adca    #0
-                std     db_src,pcr
-                ldd     db_msk,pcr
-                addb    <r1L
-                adca    #0
-                std     db_msk,pcr
-                dec     db_t,pcr
+                sta     <db_n
+dbl_sk          bsr     db_next
+                dec     <db_t
                 bne     dbl_sk
-dbl_row         lda     db_y,pcr        ; this row inside the box?
-                cmpa    dc_top,pcr
+dbl_row         lbsr    db_cols         ; (the same columns on every row)
+                bcs     dm_ret
+dbl_l           lda     <db_y        ; this row inside the box?
+                cmpa    <dc_top
                 blo     dbl_nr
-                cmpa    dc_bot,pcr
-                bhi     dbl_nr
-                lbsr    db_row
-dbl_nr          ldd     db_src,pcr      ; the next row
-                addb    <r1L
-                adca    #0
-                std     db_src,pcr
-                ldd     db_msk,pcr
-                addb    <r1L
-                adca    #0
-                std     db_msk,pcr
-                inc     db_y,pcr
+                cmpa    <dc_bot
+                bhi     dm_ret
+                bsr     db_row
+dbl_nr          bsr     db_next         ; the next row
+                inc     <db_y
                 beq     dm_ret          ; (past line 255)
-                dec     db_n,pcr
-                bne     dbl_row
+                dec     <db_n
+                bne     dbl_l
 dm_ret          puls    cc,d,x,y,u
                 andcc   #$FE
                 rts
 dm_no           puls    cc,d,x,y,u      ; (not here: carry set)
                 orcc    #1
                 rts
+; db_src and db_msk to the next row of the buffer
+db_next         ldb     <r1L
+                clra
+                addd    <db_msk
+                std     <db_msk
+db_nexs         ldb     <r1L
+                clra
+                addd    <db_src
+                std     <db_src
+                rts
 
-; one row: each byte of the buffer, shifted into the two screen bytes it
-; covers; M = the bits written, D = their values
-db_row          clr     db_i,pcr
-dbr_l           lda     db_i,pcr
-                cmpa    <r1L
-                lbhs    dbr_x
-                ldx     db_src,pcr
-                ldb     a,x             ; D
-                stb     db_d,pcr
-                lda     db_mode,pcr
-                beq     dbr_m0
-                deca
-                beq     dbr_m1
-                ldx     db_msk,pcr      ; 2: the mask's byte
-                lda     db_i,pcr
-                lda     a,x
-                bra     dbr_m
-dbr_m1          lda     db_d,pcr        ; 1: set bits only
-                bra     dbr_m
-dbr_m0          lda     #$FF            ; 0: all of it
-dbr_m           sta     db_m,pcr
-                lda     db_c0,pcr       ; its first screen byte
-                adda    db_i,pcr
-                bcc     dbr_nc
-                tst     db_hi,pcr
-                lbeq    dbr_x           ; (right of x's 255th byte)
-                clr     db_neg,pcr      ; (left of 0 before: on the screen now)
-                bra     dbr_cs
-dbr_nc          clr     db_neg,pcr
-                tst     db_hi,pcr
-                beq     dbr_cs
-                inc     db_neg,pcr      ; still left of the screen: only the
-                cmpa    #$FF            ;   byte before column 0 reaches it
-                lbne    dbr_n
-dbr_cs          sta     db_c,pcr
-                lda     db_m,pcr        ; M and D shifted right by db_sh:
-                clrb                    ;   the first byte's part in A, the
-                bsr     db_shr          ;   second's in B
-                std     db_mm,pcr
-                lda     db_d,pcr
-                clrb
-                bsr     db_shr
-                std     db_dd,pcr
-                lda     db_c,pcr        ; the first byte
-                ldb     db_mm,pcr
-                stb     db_wm,pcr
-                ldb     db_dd,pcr
-                tst     db_neg,pcr      ; (not left of the screen)
-                bne     dbr_f
-                bsr     db_put
-dbr_f           tst     db_sh,pcr       ; the second, if shifted
-                beq     dbr_n
-                lda     db_c,pcr
-                tst     db_neg,pcr
-                beq     dbr_s1
-                clra                    ; (the byte before 0: column 0)
-                bra     dbr_s2
-dbr_s1          inca
-                beq     dbr_n
-dbr_s2          ldb     db_mm+1,pcr
-                stb     db_wm,pcr
-                ldb     db_dd+1,pcr
-                bsr     db_put
-dbr_n           inc     db_i,pcr
-                lbra    dbr_l
-dbr_x           rts
-; A:0 shifted right by db_sh -> D (the first byte's part in A, the
-; second's in B): one MUL by 2^(8-sh) (db_mul), none when db_sh = 0
-db_shr          tst     db_sh,pcr
-                beq     dsh_x
-                ldb     db_mul,pcr
-                mul
-dsh_x           rts
-; A = byte column, B = the values, db_wm = the bits: written if inside the
-; box (the GUI's screen inverted: a black bit is 0 there)
-db_put          cmpa    dc_lc,pcr
-                blo     dmp_x
-                cmpa    dc_rc,pcr
-                bhi     dmp_x
+; the columns to draw: db_f the first, db_w how many, db_i0 the buffer's byte
+; the first one is; carry set: none in the box
+db_cols         ldb     <r1L            ; the last: x's + width - 1 (+ 1 if
+                clra                    ;   shifted)
+                tst     <db_sh
+                bne     dbc_1
+                subd    #1
+dbc_1           addd    <db_hc
+                bmi     dbc_no
+                tsta
+                bne     dbc_2
+                cmpb    <dc_rc
+                bls     dbc_3
+dbc_2           ldb     <dc_rc
+dbc_3           stb     <db_w
+                ldb     <dc_lc       ; the first
+                clra
+                subd    <db_hc
+                bpl     dbc_4
+                clrb                    ; (x is right of the box's left)
+dbc_4           stb     <db_i0
+                addb    <db_c0
+                stb     <db_f
+                ldb     <db_w
+                incb
+                subb    <db_f
+                bls     dbc_no
+                stb     <db_w
+                andcc   #$FE
+                rts
+dbc_no          orcc    #1
+                rts
+
+; one row: the buffer's bytes shifted into the screen's, RB_N at a time, and
+; to the driver
+db_row          lda     <db_f
+                sta     <db_c
+                lda     <db_w
+                sta     <db_l
+                lda     <db_i0       ; what the byte before the first puts
+                sta     <db_i        ;   in it
+                beq     dbr_c
+                dec     <db_i
+                bsr     db_one
+                bra     dbr_p
+dbr_c           clr     <db_cd
+                clr     <db_cm
+dbr_p           leax    rb_d,pcr
+dbr_l           bsr     db_one
+                stb     RB_N,x
+                sta     ,x+
+                dec     <db_l
+                beq     dbr_o
+                leau    rb_m,pcr
+                pshs    u
+                cmpx    ,s++
+                blo     dbr_l
+                bsr     dbr_o
+                bra     dbr_p
+dbr_o           leay    rb_d,pcr
+                pshs    y
+                tfr     x,d
+                subd    ,s++
+                tfr     d,x             ; how many
+                leau    rb_m,pcr
                 pshs    b
-                ldb     db_y,pcr
-                lbsr    dm_addr
-                puls    b
-                eorb    dm_inv,pcr      ; the values as the screen holds them
-                andb    db_wm,pcr
-                stb     db_t,pcr
-                lda     db_wm,pcr
-                coma
-                anda    ,x
-                ora     db_t,pcr
-                sta     ,x
-                lbra    dm_dty
-dmp_x           rts
-
-; dm_dty: row db_y of the GUI's 1-bit screen written: to DvDirty, after
-; the write (2026-12-20)
-dm_dty          tst     dm_gime,pcr
-                bne     ddt_x
-                lda     db_y,pcr
+                ldb     <db_c
+                lda     <db_y
+                lbsr    row_put
+                addb    ,s+
+                stb     <db_c
+                rts
+; the buffer's byte db_i, shifted, with what was left of the one before: A =
+; the dots, B = which to draw; db_i moved on. X kept
+db_one          pshs    x
+                lda     <db_i
+                inc     <db_i
+                cmpa    <r1L
+                bne     dbo_1
+                clra                    ; (past the buffer: only what is left)
+                clrb
+                bra     dbo_4
+dbo_1           tfr     a,b
+                clra
+                tfr     d,y
+                ldx     <db_src
+                lda     d,x
+                ldb     <db_mode
+                beq     dbo_0
+                decb
+                beq     dbo_s
+                ldx     <db_msk      ; 2: the mask's byte
+                pshs    a
+                tfr     y,d
+                ldb     d,x
+                puls    a
+                bra     dbo_4
+dbo_s           tfr     a,b             ; 1: set bits only
+                bra     dbo_4
+dbo_0           ldb     #$FF            ; 0: all of it
+dbo_4           tst     <db_sh
+                beq     dbo_x
+                pshs    b
+                ldb     <db_mul
+                mul
+                ora     <db_cd
+                stb     <db_cd
+                ldb     ,s
+                sta     ,s
+                lda     <db_mul
+                mul
+                ora     <db_cm
+                stb     <db_cm
                 tfr     a,b
-                jsr     g_dirty
-ddt_x           rts
+                puls    a
+dbo_x           puls    x,pc
 
 ;----------------------------------------------------------------------
 ; DM_READ: X = the buffer, r1L = its width in bytes, r1H = its height,
@@ -326,100 +370,117 @@ ddt_x           rts
 ; on the GUI's)
 ;----------------------------------------------------------------------
 dm_read         pshs    cc,d,x,y,u
-                stx     db_src,pcr
-                clr     db_up,pcr
+                stx     <db_src
+                clr     <db_up
                 lbsr    dm_sxcol
                 lbcs    dm_ret
                 lda     <r2L
-                sta     db_y,pcr
+                sta     <db_y
                 lda     <r1H
-                sta     db_n,pcr
+                sta     <db_n
                 lbeq    dm_ret
                 tst     2,s             ; (the saved B: the signed-y flag)
                 bpl     drd_row
                 tst     <r2L
                 bpl     drd_row
-                clr     db_y,pcr        ; y < 0: that many rows read as 0
+                clr     <db_y        ; y < 0: that many rows read as 0
                 lda     <r2L
                 nega
-                cmpa    db_n,pcr
+                cmpa    <db_n
                 blo     drd_u
-                lda     db_n,pcr
-drd_u           sta     db_up,pcr
-drd_row         tst     db_up,pcr
+                lda     <db_n
+drd_u           sta     <db_up
+drd_row         tst     <db_up
                 beq     drd_go
-                dec     db_up,pcr       ; (above the screen: a row of 0)
-                clr     db_i,pcr
-                ldx     db_src,pcr
-drd_z           lda     db_i,pcr
+                dec     <db_up       ; (above the screen: a row of 0)
+                clr     <db_i
+                ldx     <db_src
+drd_z           lda     <db_i
                 cmpa    <r1L
                 bhs     drd_nz
-                clr     a,x
-                inc     db_i,pcr
+                clr     ,x+
+                inc     <db_i
                 bra     drd_z
-drd_nz          ldd     db_src,pcr
-                addb    <r1L
-                adca    #0
-                std     db_src,pcr
-                dec     db_n,pcr
+drd_nz          lbsr    db_nexs
+                dec     <db_n
                 bne     drd_row
                 lbra    dm_ret
-drd_go          clr     db_i,pcr
-drd_l           lda     db_i,pcr
-                cmpa    <r1L
-                bhs     drd_nr
-                bsr     dr_col          ; the two screen bytes
-                bsr     dr_get
+drd_go          clr     <db_i
+drd_l           ldb     <r1L            ; so many now: one more is read, for the
+                subb    <db_i        ;   shift
+                beq     drd_nr
+                cmpb    #RB_N-1
+                bls     drd_1
+                ldb     #RB_N-1
+drd_1           stb     <db_l
+                leau    rb_d,pcr        ; (outside the screen: 0)
+                incb
+drd_c           decb
+                clr     b,u
+                tstb
+                bne     drd_c
+                bsr     dr_piece
+                ldb     <db_i
+                clra
+                addd    <db_src
+                tfr     d,x
+                leau    rb_d,pcr
+drd_s           lda     1,u             ; two bytes shifted left by db_sh
+                ldb     <db_ml2
+                mul
                 pshs    a
-                bsr     dr_col
-                addd    #1
-                bsr     dr_get
-                tfr     a,b
-                puls    a
-                pshs    a               ; shifted left by db_sh
-                lda     db_sh,pcr
-                beq     drd_s
-drd_sl          aslb
-                rol     ,s
-                deca
-                bne     drd_sl
-drd_s           puls    a
-                ldx     db_src,pcr
-                ldb     db_i,pcr
-                sta     b,x
-                inc     db_i,pcr
+                lda     ,u+
+                ldb     <db_ml2
+                mul
+                orb     ,s+
+                stb     ,x+
+                inc     <db_i
+                dec     <db_l
+                bne     drd_s
                 bra     drd_l
-drd_nr          ldd     db_src,pcr
-                addb    <r1L
-                adca    #0
-                std     db_src,pcr
-                inc     db_y,pcr
-                dec     db_n,pcr
+drd_nr          lbsr    db_nexs
+                inc     <db_y
+                dec     <db_n
                 lbne    drd_row
                 lbra    dm_ret
-; D = the screen column of buffer byte db_i (16 bits: negative left of 0)
-dr_col          ldb     db_c0,pcr
-                addb    db_i,pcr
-                lda     db_hi,pcr
-                adca    #0
-                rts
-; D = a byte column on row db_y -> A = its byte, the buffer's polarity
-; (outside the screen: 0)
-dr_get          tsta
-                bne     drg_0
-                cmpb    dm_bpr+1,pcr
-                bhs     drg_0
-                tfr     b,a
-                ldb     db_y,pcr
-                cmpb    dm_rows,pcr
-                bhs     drg_0
-                pshs    x
-                lbsr    dm_addr
-                lda     ,x
-                eora    dm_inv,pcr
-                puls    x,pc
-drg_0           clra
-                rts
+; the screen's bytes for buffer bytes db_i on, db_l + 1 of them, to rb_d
+dr_piece        lda     <db_y
+                cmpa    dm_rows,pcr
+                bhs     dpi_x
+                ldb     <db_i
+                clra
+                addd    <db_hc       ; D = the first's column
+                leay    rb_d,pcr
+                ldx     #1
+                pshs    a
+                lda     <db_l
+                leax    a,x
+                puls    a
+dpi_l           tsta                    ; (left of the screen: over them)
+                bpl     dpi_1
+                leay    1,y
+                addd    #1
+                leax    -1,x
+                bne     dpi_l
+dpi_x           rts
+dpi_1           bne     dpi_x
+                lda     dm_bpr+1,pcr    ; how many are on it
+                pshs    b
+                suba    ,s
+                bls     dpi_o
+                pshs    a
+                tfr     x,d
+                cmpb    ,s+
+                bls     dpi_2
+                lda     dm_bpr+1,pcr
+                suba    ,s
+                tfr     a,b
+                clra
+                tfr     d,x
+dpi_2           puls    b
+                lda     <db_y
+                lbra    row_get
+dpi_o           puls    b,pc
 
 ;----------------------------------------------------------------------
 ; DM_SCROLL: r2L/r2H = the top and bottom lines, r3/r4 = the left and right
@@ -428,59 +489,59 @@ drg_0           clra
 ; 0) in a full-screen mode
 ;----------------------------------------------------------------------
 dm_scroll       pshs    cc,d,x,y,u
-                sta     ds_n,pcr
+                sta     <ds_n
                 lbsr    dm_cols         ; the byte columns
                 lbcs    dm_ret
                 lda     <r2H            ; the height
                 suba    <r2L
                 inca
-                sta     ds_h,pcr
-                lda     ds_n,pcr        ; |n| at least the height: all filled
+                sta     <ds_h
+                lda     <ds_n        ; |n| at least the height: all filled
                 bpl     dss_p
                 nega
-dss_p           sta     ds_a,pcr
+dss_p           sta     <ds_a
                 lbeq    dm_ret
-                cmpa    ds_h,pcr
+                cmpa    <ds_h
                 lbhs    dss_f
-                tst     ds_n,pcr
+                tst     <ds_n
                 bmi     dss_dn
                 lda     <r2L            ; up: row y + n to row y
-                sta     db_y,pcr
-                ldb     ds_h,pcr
-                subb    ds_a,pcr
-                stb     db_n,pcr
-dsu_l           ldb     db_y,pcr
-                addb    ds_a,pcr
+                sta     <db_y
+                ldb     <ds_h
+                subb    <ds_a
+                stb     <db_n
+dsu_l           ldb     <db_y
+                addb    <ds_a
                 lbsr    ds_row
-                inc     db_y,pcr
-                dec     db_n,pcr
+                inc     <db_y
+                dec     <db_n
                 bne     dsu_l
                 lda     <r2H            ; the rows left: the bottom n
-                suba    ds_a,pcr
+                suba    <ds_a
                 inca
                 ldb     <r2H
                 bra     dss_fill
 dss_dn          lda     <r2H            ; down: from the bottom up
-                sta     db_y,pcr
-                ldb     ds_h,pcr
-                subb    ds_a,pcr
-                stb     db_n,pcr
-dsd_l           ldb     db_y,pcr
-                subb    ds_a,pcr
+                sta     <db_y
+                ldb     <ds_h
+                subb    <ds_a
+                stb     <db_n
+dsd_l           ldb     <db_y
+                subb    <ds_a
                 lbsr    ds_row
-                dec     db_y,pcr
-                dec     db_n,pcr
+                dec     <db_y
+                dec     <db_n
                 bne     dsd_l
                 lda     <r2L            ; the rows left: the top n
                 ldb     <r2L
-                addb    ds_a,pcr
+                addb    <ds_a
                 decb
                 bra     dss_fill
 dss_f           lda     <r2L            ; all of it
                 ldb     <r2H
 ; A..B = the lines to fill
-dss_fill        tst     dm_inv,pcr      ; a full-screen mode: 0 bytes
-                beq     dss_z
+dss_fill        tst     dm_fs,pcr       ; a full-screen mode: 0 bytes
+                bne     dss_z
                 pshs    d               ; the GUI's: the pattern (r2 kept
                 ldd     <r2             ;   for the caller)
                 std     ds_r2,pcr
@@ -491,16 +552,18 @@ dss_fill        tst     dm_inv,pcr      ; a full-screen mode: 0 bytes
                 ldd     ds_r2,pcr
                 std     <r2
                 lbra    dm_ret
-dss_z           sta     db_y,pcr
-                stb     db_n,pcr
-                clr     db_t,pcr
+dss_z           sta     <db_y
+                stb     <db_n
+                clr     <db_t
+                clr     <db_src
+                clr     <db_src+1
                 lbsr    dm_rows_fill
                 lbra    dm_ret
 ; r3/r4 -> ds_c0, ds_w: the byte columns from r3's to r4's; carry set: off
 dm_cols         lbsr    dm_xcol
                 bcs     dco_x
-                lda     db_c0,pcr
-                sta     ds_c0,pcr
+                lda     <db_c0
+                sta     <ds_c0
                 ldd     <r3
                 pshs    d
                 ldd     <r4
@@ -508,17 +571,17 @@ dm_cols         lbsr    dm_xcol
                 lbsr    dm_xcol         ; (past the right: the last column)
                 puls    d
                 std     <r3
-                lda     db_c0,pcr
+                lda     <db_c0
                 bcs     dco_r
                 cmpa    dm_bpr+1,pcr
                 blo     dco_w
 dco_r           lda     dm_bpr+1,pcr
                 deca
-dco_w           suba    ds_c0,pcr
+dco_w           suba    <ds_c0
                 bcs     dco_x           ; (right of left: none)
                 inca
-                sta     ds_w,pcr
-                lda     ds_c0,pcr       ; (the left past the screen: none)
+                sta     <ds_w
+                lda     <ds_c0       ; (the left past the screen: none)
                 cmpa    dm_bpr+1,pcr
                 bhs     dco_n
                 andcc   #$FE
@@ -527,50 +590,59 @@ dco_n           orcc    #1
                 rts
 ; rows db_y .. db_n, columns ds_c0 + ds_w: each byte db_t (db_src: an 8-
 ; byte pattern, row & 7, when db_src is not 0)
-dm_rows_fill    lda     db_y,pcr
-                ldx     db_src,pcr
+dm_rows_fill    lda     <db_y
+                ldx     <db_src
                 beq     drf_c
                 anda    #7
                 lda     a,x
-                sta     db_t,pcr
-drf_c           clr     db_i,pcr
-drf_b           lda     ds_c0,pcr
-                adda    db_i,pcr
-                ldb     db_y,pcr
-                lbsr    dm_addr
-                lda     db_t,pcr
-                sta     ,x
-                inc     db_i,pcr
-                lda     db_i,pcr
-                cmpa    ds_w,pcr
-                blo     drf_b
-                lbsr    dm_dty          ; (2026-12-20: DvDirty)
-                lda     db_y,pcr
-                inc     db_y,pcr
-                cmpa    db_n,pcr
+                sta     <db_t
+drf_c           lda     <db_t        ; (RB_N bytes of it, all drawn)
+                leay    rb_d,pcr
+                leau    rb_m,pcr
+                ldb     #RB_N
+drf_f           decb
+                sta     b,y
+                pshs    a
+                lda     #$FF
+                sta     b,u
+                puls    a
+                tstb
+                bne     drf_f
+                lda     <ds_w
+                ldb     <ds_c0
+drf_l           pshs    d               ; A = how many are left, B = the column
+                clra
+                ldb     ,s
+                cmpb    #RB_N
+                bls     drf_k
+                ldb     #RB_N
+drf_k           tfr     d,x
+                lda     <db_y
+                ldb     1,s
+                lbsr    row_put
+                tfr     x,d
+                pshs    b
+                addb    2,s
+                stb     2,s
+                ldb     1,s
+                subb    ,s+
+                stb     ,s
+                puls    d
+                tsta
+                bne     drf_l
+                lda     <db_y
+                inc     <db_y
+                cmpa    <db_n
                 blo     dm_rows_fill
                 rts
-; B = the row copied from, to row db_y: ds_w bytes from column ds_c0 (a
-; byte at a time: on a GIME screen the two rows may be in other blocks)
-ds_row          stb     ds_from,pcr
-                clr     db_i,pcr
-dsr_l           lda     ds_c0,pcr
-                adda    db_i,pcr
-                ldb     ds_from,pcr
-                lbsr    dm_addr
-                lda     ,x
-                sta     db_t,pcr
-                lda     ds_c0,pcr
-                adda    db_i,pcr
-                ldb     db_y,pcr
-                lbsr    dm_addr
-                lda     db_t,pcr
-                sta     ,x
-                inc     db_i,pcr
-                lda     db_i,pcr
-                cmpa    ds_w,pcr
-                blo     dsr_l
-                lbra    dm_dty          ; (2026-12-20: DvDirty)
+; B = the row copied from, to row db_y: ds_w bytes from column ds_c0
+ds_row          clra
+                tfr     d,y
+                ldb     <ds_w
+                tfr     d,x
+                lda     <db_y
+                ldb     <ds_c0
+                lbra    row_copy
 
 ;----------------------------------------------------------------------
 ; DM_FILL: r2L/r2H, r3/r4 = the rectangle (as Rectangle), X = 8 bytes: the
@@ -578,8 +650,8 @@ dsr_l           lda     ds_c0,pcr
 ; mode: whole bytes, the pattern's byte for each row as the screen holds it
 ;----------------------------------------------------------------------
 dm_fill         pshs    cc,d,x,y,u
-                tst     dm_inv,pcr
-                beq     dmf_f
+                tst     dm_fs,pcr
+                bne     dmf_f
                 ldd     <curPattern     ; the GUI's: Rectangle, the pattern
                 pshs    d               ;   in use for the moment
                 stx     <curPattern
@@ -587,13 +659,13 @@ dm_fill         pshs    cc,d,x,y,u
                 puls    d
                 std     <curPattern
                 lbra    dm_ret
-dmf_f           stx     db_src,pcr      ; a full-screen mode: byte by byte
+dmf_f           stx     <db_src      ; a full-screen mode: byte by byte
                 lbsr    dm_cols
                 lbcs    dm_ret
                 lda     <r2L
-                sta     db_y,pcr
+                sta     <db_y
                 lda     <r2H
-                sta     db_n,pcr
+                sta     <db_n
                 lbsr    dm_rows_fill
                 lbra    dm_ret
 
@@ -621,11 +693,13 @@ dm_full         pshs    cc,d,x,y,u
                 bne     dmu_v           ;   whole screen: VidGUI puts it back
                 pshs    a,b             ;   with RecoverRectangle; where it
                 clr     <r2L            ;   goes is the save-under's choice)
-                lda     #SCR_HEIGHT-1
+                lda     scrHeight
+                deca
                 sta     <r2H
                 ldd     #0
                 std     <r3
-                ldd     #SCR_WIDTH-1
+                ldd     scrWidth
+                subd    #1
                 std     <r4
                 jsr     ImprintRectangle
                 puls    a,b
@@ -673,6 +747,8 @@ dmu_s           ldd     dm_rec+DMR_BPR,pcr
                 ldb     #4
 dmu_b           stb     dm_bpp,pcr
                 clr     dm_inv,pcr      ; (the mode's own bytes)
+                lda     #1
+                sta     dm_fs,pcr
                 leax    dm_rec,pcr
                 stx     3,s             ; X = the record
                 lbra    dm_ret
@@ -743,39 +819,15 @@ dmv_l           cmpa    <k_ticks+1
                 beq     dmv_l
                 lbra    dm_ret
 
-dm_bpr          fdb     SCR_BPR         ; the screen's shape (dm_gui_set)
-dm_rows         fcb     SCR_HEIGHT
+                include "../drivers/rows.inc"
+dm_bpr          fdb     0               ; the screen's shape (dm_gui_set)
+dm_rows         fcb     0
 dm_bpp          fcb     1
 dm_inv          fcb     $FF
-dm_gime         fcb     0
-dm_rec          zmb     DMR_BYTES+2
-dc_top          fcb     0               ; the clip box
-dc_bot          fcb     0
-dc_lc           fcb     0
-dc_rc           fcb     0
-db_src          fdb     0               ; the buffer's row
-db_msk          fdb     0               ; the mask's row
-db_mode         fcb     0
-db_sh           fcb     0               ; the bits before x in its byte
-db_hi           fcb     0               ; $FF: x is left of the screen
-db_mul          fcb     0               ; 2^(8-db_sh)
-db_neg          fcb     0               ; this byte column is left of 0
-db_up           fcb     0               ; DM_READ: rows above line 0 left
-db_c0           fcb     0               ; x's byte column
-db_c            fcb     0
-db_y            fcb     0
-db_n            fcb     0
-db_i            fcb     0
-db_d            fcb     0
-db_m            fcb     0
-db_mm           fdb     0
-db_dd           fdb     0
-db_wm           fcb     0
-db_t            fcb     0
-ds_n            fcb     0
-ds_a            fcb     0
-ds_w            fcb     0
-ds_h            fcb     0
-ds_c0           fcb     0
-ds_from         fcb     0
+dm_gime         fcb     0               ; a GIME mode, in 8K blocks
+dm_fs           fcb     0               ; a full-screen mode of a program's
+dm_rec          zmb     10
 ds_r2           fdb     0
+RB_N            equ     32
+rb_d            zmb     RB_N            ; a piece of a row: its dots
+rb_m            zmb     RB_N            ;   and which are drawn
