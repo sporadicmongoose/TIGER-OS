@@ -19,7 +19,7 @@ What a driver is, how TIGER talks to it and how the control panel shows it, for 
 - A full part never gives out a pointer into itself: it copies into the caller's buffer.
 
 ## 2. They find each other by name
-Each driver has a **pipe name**, `Class.Name`, 28 characters at most: `Display.GIME`, `Sound.SpeechPak`. It stands in the card of both parts, and the full part's file has that name. The full part compares the two cards (standard, class, name) and refuses another driver's. So any number of drivers can be loaded, each with its own partner.
+Each driver has a **pipe name**, `Class.Name`, 28 characters at most: `Display.GIME`, `Sound.SpeechPak`. What follows the dot is also the driver's **short name**, 13 characters at most, which the control panel puts on its tab. The pipe name stands in the card of both parts, and the full part's file has that name. The full part compares the two cards (standard, class, name) and refuses another driver's. So any number of drivers can be loaded, each with its own partner.
 
 Today the call goes straight through. When TIGER has a pipe manager it goes in underneath, in `include/drvlow.inc` alone; no driver changes.
 
@@ -102,7 +102,7 @@ A call it doesn't have answers carry set, X = INV_PARAM. "U card" is the caller'
 
 1. **It finds the drivers by looking:** the files in System with type `MT_DRIVR`, DRF_FULL in the card and this machine's bit. No list is kept anywhere else.
 2. **One entry in the list for each class,** in the order of section 3. (A pak is shown under Multi-Pak as well: section 8.) A class without a driver isn't shown.
-3. **One tab for each driver of that class,** with its name from INFO. The one in use is marked. With one driver there is no row of tabs. More than fit: arrows at the ends. So two drivers never share a page, and none can touch another's.
+3. **One tab for each driver of that class,** with its short name (section 2). The one in use is marked. With one driver there is no row of tabs. More than fit: arrows at the ends. So two drivers never share a page, and none can touch another's.
 4. **On the tab, the system draws:** icon or logo, name, maker and text; STATUS; then the settings and buttons from FEATURES, on the driver's own pages if it names some.
 5. **Or the driver draws its own page** (PANEL), like a plug-in. If it can't be opened or doesn't fit the screen, the system's page is shown.
 6. **The user may change** a device's name and icon. Kept with the user's settings, never in the driver.
