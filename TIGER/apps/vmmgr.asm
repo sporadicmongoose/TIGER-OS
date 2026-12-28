@@ -38,6 +38,7 @@
                 include "devtab.inc"    ; (0.740) sname.inc
 
                 include "vmcommon.inc"
+                include "gimedesk.inc"
 
 ; VMCORE (2026-12-27): "VM Core", the same source built small for a machine
 ; without an MMU: only a program's own code from its own file (VMLoadVLIR,
@@ -432,7 +433,8 @@ vmm_z           lda     FR_PG,u         ; never written: zeroed
                 lda     FR_SZ,u
                 clrb
                 leay    d,x
-                ldd     #0
+                clra
+                clrb
 vmm_zl          std     ,x++
                 pshs    y
                 cmpx    ,s++
@@ -587,7 +589,7 @@ vf_e            bsr     vm_fent
                 tst     FR_PG,u
                 beq     vf_n
                 lda     FR_VP,u
-                cmpa    #$FF
+                inca
                 bne     vf_n
                 lda     FR_SZ,u         ; of its size? else it goes back
                 cmpa    pv_fs,pcr       ;   to the pool
@@ -960,7 +962,7 @@ vsb_x           rts
 ;----------------------------------------------------------------------
 vm_sallocf      lda     FR_SZ,u
                 cmpa    #VM_FPG
-                lbeq    vm_salloc
+                beq     vm_salloc
 vm_salloc_s     pshs    u
                 leau    pv_su,pcr
                 clrb
@@ -975,7 +977,7 @@ vss_n           incb
                 bcs     vss_x
                 cmpy    #128
                 blo     vss_new
-                lbsr    vm_sfree        ; (past the table: not that one)
+                bsr     vm_sfree        ; (past the table: not that one)
                 orcc    #CC_C
                 bra     vss_x
 vss_new         tfr     y,d             ; B = the carrier
@@ -1166,7 +1168,7 @@ bks_z           lda     vm_n
                 leau    bk_tab,pcr      ; a free one
                 ldb     #BK_N
 bks_f           lda     BK_H,u
-                cmpa    #$FF
+                inca
                 beq     bks_c
                 leau    BK_ENT,u
                 decb
@@ -1211,7 +1213,7 @@ vfl_n1          puls    a
                 sta     vm_vp
                 stb     vm_n
 vfl_l           ldb     vm_vp
-                lbsr    bk_find
+                bsr     bk_find
                 bcs     vfl_n
                 tst     BK_DRV,u        ; (a program's code: never)
                 bmi     vfl_n
@@ -1313,7 +1315,7 @@ bkl_in          addd    ,u
 bk_io           pshs    y,u
                 tfr     y,d
                 subd    #BK_SLOT
-                lbsr    bk_find
+                bsr     bk_find
                 bcs     bki_no
                 stu     bk_e,pcr
                 ldb     pv_sz,pcr       ; a page's sectors: 32, 8 if small
@@ -1655,7 +1657,8 @@ vbk_no          ldx     #INSUFF_SPACE
 vbk_x           puls    u,pc
 
                 endc
-vm_reset        ldd     #0              ; no frame kept for code
+vm_reset        clra                    ; no frame kept for code
+                clrb
                 std     fc_cnt
                 std     fc_cnt+2
                 std     cd_h            ; (and cd_d)
@@ -1696,6 +1699,29 @@ vmi_s           clr     ,x+
 vmi_c           clr     ,x+
                 cmpx    #VM_END
                 blo     vmi_c
+                ifndef  VMCORE
+; (2026-12-28) a Color Computer 3's desk that stays on (drivers/desk3.asm) has
+; its blocks from the top down, and they are still its: a full-screen mode took
+; them after a program's end, and the desk's interrupt ran into the picture
+                ldx     g_dirty+1       ; ("DS" of "DSK3" before the JMP's
+                ldd     DK_MAG-DK_MARK,x ;  address: as Video finds it)
+                cmpd    #$4453
+                bne     vmi_nd
+                ldb     DK_B0-DK_MARK,x
+                subb    moohB0
+vmi_d           cmpb    moohN
+                bhs     vmi_nd
+                pshs    b
+                clra
+                tfr     d,y
+                lbsr    vm_sbit
+                ora     ,x
+                sta     ,x
+                puls    b
+                incb
+                bra     vmi_d
+vmi_nd          equ     *
+                endc
                 ldx     #VM_FR          ; frames: no page in them
                 ldb     #VM_FRAMES
 vmi_f           lda     #$FF
@@ -1705,11 +1731,9 @@ vmi_f           lda     #$FF
                 bne     vmi_f
                 sta     VM_SS+SS_P      ; the streams: nothing mapped
                 sta     VM_SS+SS_ENT+SS_P
-                ldx     #VM_WC          ; the windows: nothing
-                ldb     #4
-vmi_w           sta     ,x+
-                decb
-                bne     vmi_w
+                tfr     a,b
+                std     VM_WC           ; the windows: nothing
+                std     VM_WC+2
                 rts
 
                 ifndef  VMCORE
@@ -2043,9 +2067,9 @@ FR_BIG          equ     $FD
 ; X = pages -> A = handle
 k_VMAllocW      pshs    u
                 cmpx    #0
-                lbeq    vmaw_bad
+                beq     vmaw_bad
                 cmpx    #BG_MAXP
-                lbhi    vmaw_bad
+                bhi     vmaw_bad
                 cmpx    #256            ; (pages of 512)
                 bhi     vmaw_big
                 pshs    x               ; small enough: the pool's, if it can
@@ -2101,7 +2125,7 @@ vmaw_bg         stb     bg_i,pcr
                 rola
                 addd    bg_bmn,pcr
                 std     bg_need,pcr
-                lbsr    bg_ext          ; its place: its record's runs
+                bsr     bg_ext          ; its place: its record's runs
                 bcs     vmaw_x
                 ldx     bg_e,pcr
                 ldd     bg_bmn,pcr
@@ -2151,7 +2175,7 @@ bg_ext          tst     bg_fok,pcr
                 bne     bge_t
                 lbsr    bg_open
                 bcs     bge_f
-bge_t           lbsr    bg_runs
+bge_t           bsr     bg_runs
                 bcc     bge_h
                 clr     bg_have,pcr             ; (no such record yet)
                 clr     bg_have+1,pcr
@@ -2168,7 +2192,7 @@ bge_h           ldd     bg_have,pcr
                 ldx     bg_file+1,pcr
                 lbsr    bg_hy
                 bcs     bge_f
-                lbsr    bg_runs
+                bsr     bg_runs
                 bcs     bge_f
                 ldd     bg_have,pcr
                 cmpd    bg_need,pcr
@@ -2197,7 +2221,8 @@ bg_runs         lda     #6
                 stb     BG_NR,x
                 leax    BG_RUN,x
                 ldy     #diskBlkBuf
-                ldd     #0
+                clra
+                clrb
                 std     bg_have,pcr
 bgr_s           cmpu    #0
                 beq     bgr_d
@@ -2239,7 +2264,7 @@ bgp_l           ldb     bg_drv,pcr
                 beq     bgp_n
                 lda     #4
                 sta     bg_cn,pcr
-                lbsr    bg_hy
+                bsr     bg_hy
                 bcc     bgp_ok
                 stx     bg_er,pcr
 bgp_n           inc     bg_drv,pcr
@@ -2268,7 +2293,7 @@ bgh_i           pshs    b               ;   the pool first: the module needs
                 tst     FR_PG,u
                 beq     bgh_j
                 lda     FR_VP,u
-                cmpa    #$FF
+                inca
                 bne     bgh_j
                 ldb     ,s
                 lbsr    vm_frel
@@ -2281,8 +2306,7 @@ bgh_j           puls    b
                 ldx     rbf_dir
                 pshs    x
                 leas    -18,s           ; descriptor 0, name 6, folder 18,
-                lda     #$FF            ;   the registers 20
-                ldb     #1
+                ldd     #$FF01          ;   the registers 20
                 std     ,s
                 leay    6,s
                 sty     2,s
@@ -2667,7 +2691,7 @@ bgf_l           ldb     bg_f,pcr
                 lda     FR_VP,u
                 cmpa    #FR_BIG
                 bne     bgf_n
-                lbsr    bg_bfe
+                bsr     bg_bfe
                 lda     bg_i,pcr
                 inca
                 cmpa    BF_H,y
@@ -2697,7 +2721,7 @@ bgo_l           ldb     bg_f,pcr
                 lda     FR_VP,u
                 cmpa    #FR_BIG
                 bne     bgo_n
-                lbsr    bg_bfe
+                bsr     bg_bfe
                 lda     bg_i,pcr
                 inca
                 cmpa    BF_H,y
@@ -2730,7 +2754,7 @@ vq_e            lbsr    vm_fent
                 tst     FR_PG,u
                 beq     vq_n
                 lda     FR_VP,u
-                cmpa    #$FF
+                inca
                 bne     vq_n
                 lda     FR_SZ,u
                 cmpa    pv_fs,pcr
@@ -2876,7 +2900,7 @@ bg_wr           lda     BF_H,y
                 bne     bgw_k
                 ora     ,x
                 sta     ,x
-                lbsr    bg_bmw
+                bsr     bg_bmw
                 bcs     bgw_e
 bgw_k           andcc   #~CC_C
 bgw_e           puls    u,y
@@ -2889,7 +2913,7 @@ bgt_l           lbsr    bg_bfe
                 lbsr    bg_bit
                 bita    BF_CM,y
                 beq     bgt_n
-                lbsr    bg_wr
+                bsr     bg_wr
                 bcs     bgt_x
 bgt_n           inc     bg_k,pcr
                 lbsr    bg_bfe
@@ -2932,7 +2956,8 @@ bgj_l           ldd     bg_s,pcr
 bgi_z           lbsr    bg_da
                 tfr     d,x
                 leay    $0200,x
-                ldd     #0
+                clra
+                clrb
 bgi_zl          std     ,x++
                 pshs    y
                 cmpx    ,s++
