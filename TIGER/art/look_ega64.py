@@ -2,9 +2,9 @@
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """look_ega64.py - (2026-12-28, the owner's idea) 64 color slots on any screen: each of
-the GIME's 64 colors as a solid or a mix of what the screen has. 16 colors: a
-checkerboard of two; 4 colors: 2 x 2 dots of four; 2 colors: 17 levels of 4 x 4.
-Tables: one byte a color. Needs numpy (a tool; nothing of it runs in TIGER)."""
+the GIME's 64 colors as a solid or a mix of what the screen has: 2 x 2 dots with 16
+colors (3876 mixes; two bytes a color) and 4 (35; one byte), 17 levels of 4 x 4 with 2.
+With 16 no two of the 64 are alike. Needs numpy (a tool; nothing of it runs in TIGER)."""
 import itertools
 import numpy as np
 import look_ega as E
@@ -32,7 +32,17 @@ def nearest(inks, n, grain):
     return [x[2] for x in r], [x[1] for x in r]
 
 
-M16, D16 = nearest(E.pal(), 2, .10)
+def apart(inks, n, grain):
+    """as nearest, but no mix used twice: the best share-out of all"""
+    from scipy.optimize import linear_sum_assignment
+    L = np.array([lin(c) for c in inks]); ms = np.array(list(itertools.combinations_with_replacement(range(len(inks)), n)))
+    lm = np.array([lab(x) for x in L[ms].mean(1)]); g = np.array([lab(x)[0] for x in L])[ms].std(1)
+    d = np.array([np.linalg.norm(lm - t, axis=1) for t in WANT])
+    k = linear_sum_assignment(d + grain * g)[1]
+    return [tuple(int(v) for v in ms[i]) for i in k], [d[c][i] for c, i in enumerate(k)]
+
+
+M16, D16 = apart(E.pal(), 4, .10)
 M4, D4 = nearest(E.INKS["TEAL"], 4, .10)
 M4G, D4G = nearest(E.INKS["GREY"], 4, .10)
 M2 = [round(16 * float(w[0]) ** 1.6) for w in WANT]
@@ -50,7 +60,7 @@ def chart(w, h, xs, how):
                 if how is None:
                     v = c
                 elif how == 16:
-                    v = E.pal()[M16[c][(x + y) & 1]]
+                    v = E.pal()[M16[c][int("0231"[(x & 1) | (y & 1) << 1])]]
                 elif how == 2:
                     v = 0x3F if BAYER[y & 3][x & 3] < M2[c] else 0
                 else:

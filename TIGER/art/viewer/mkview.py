@@ -193,6 +193,29 @@ def all64(w, how):
     return build3(im, names, 4 if how == 16 else 2, 0x7E if how == 16 else 0x7D)
 
 
+def picture(w, inks, how):
+    """art/look_atkinson.py: a photograph in the interface's colors"""
+    import look_atkinson as K
+    from PIL import Image
+    h = 192 if w == 256 else 225
+    q = getattr(K, how)(K.photo(w, h), inks)
+    if len(inks) == 2:
+        return build2([[int(c > 0) for c in r] for r in q], 8)
+    names = [chr(0x100 + i) for i in range(len(inks))]
+    CODES.update(zip(names, inks))
+    im = Image.new("RGB", (w, h)); im.putdata([rgb(c) for r in q for c in r])
+    return build3(im, names, 4 if len(inks) == 16 else 2, {(320, 16): 0x7E, (640, 4): 0x7D, (320, 4): 0x75}[w, len(inks)])
+
+
+def inks(n):
+    import look_ega as E
+    return E.pal() if n == 16 else E.INKS["TEAL"] if n == 4 else (0, 0x3F)
+
+
+for _h in ("solid", "mixed", "atkinson"):
+    for _w, _n in ((320, 16), (640, 4), (320, 4)):
+        VIEWS["PIC%d_%d_%s" % (_w, _n, _h)] = (CC3, "rgb", None, lambda w=_w, n=_n, h=_h: picture(w, inks(n), h))
+    VIEWS["PIC256_2_%s" % _h] = (CC2, "cmp", None, lambda h=_h: picture(256, inks(2), h))
 VIEWS["ALL16"] = (CC3, "rgb", None, lambda: all64(320, 16))
 VIEWS["ALL4TEAL"] = (CC3, "rgb", None, lambda: all64(640, "TEAL"))
 VIEWS["ALL4GREY"] = (CC3, "rgb", None, lambda: all64(640, "GREY"))
