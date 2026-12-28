@@ -140,11 +140,11 @@ uw_title        stx     uw_ttl,pcr
                 jsr     TitleBar
 ; (2026-12-28) the Look Book's stripes: five, white, slanting down to the
 ; right, between the title and the close box; none if the title needs the room
-                lda     <r2L            ; their left at the top row: r - 64 to
-                anda    #7              ;   r - 50, where the pattern's stripe
+                lda     <r2L            ; their left at the top row: r - 66 to
+                anda    #7              ;   r - 52, where the pattern's stripe
                 pshs    a               ;   starts on that row
                 ldd     uw_r,pcr
-                subd    #64
+                subd    #66
                 andb    #$F8
                 orb     ,s+
                 std     <r3
@@ -183,7 +183,7 @@ uwx_l           ldd     ,x++
                 sta     <r2L
                 sta     <r2H
                 ldd     uw_r,pcr
-                subd    #11
+                subd    #13
                 addb    ,s+
                 adca    #0
                 std     <r3
@@ -199,14 +199,15 @@ uw_xm           fcb     3,2,4,3,5,4,6,5,7,6
 
 uw_sp           fcb     $1F,$8F,$C7,$E3,$F1,$F8,$7C,$3E ; a stripe 3 wide in 8
 
-; the close box's rectangle into r2-r4
+; the close box's rectangle into r2-r4 (5 dots in from the window's right:
+; clear of its round corner)
 uw_cbox         lda     uw_t,pcr
                 inca
                 sta     <r2L
                 adda    #8
                 sta     <r2H
                 ldd     uw_r,pcr
-                subd    #11
+                subd    #13
                 std     <r3
                 addd    #8
                 std     <r4
