@@ -69,6 +69,13 @@ MC_PRINTER      equ     4
 MC_SERIAL       equ     5
 MC_SOUND        equ     6
 MC_CLOCK        equ     7
+; (2026-12-28; docs/driver-standard.md, 3) by what the hardware does
+MC_DISPLAY      equ     MC_VIDEO
+MC_STORAGE      equ     MC_DISK
+MC_MEMORY       equ     8
+MC_NETWORK      equ     9
+MC_EXPANSION    equ     10              ; a Multi-Pak
+MC_OTHER        equ     127
 
 ; CRC constants, from os9.d (CRCCon1, CRCCon23): the 24-bit polynomial
 ; OS-9 uses, $800FE3.

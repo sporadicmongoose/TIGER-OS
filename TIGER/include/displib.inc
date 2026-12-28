@@ -45,7 +45,8 @@
 ;   DM_PALETTE A = 0-15, B = an RGB code (R1 G1 B1 R0 G0 B0); A = $FF, X =
 ;              16 codes: a GIME mode's colours. Carry set: no palette.
 ;   DM_FLIP    (two screens: not yet; carry set)
-;   DM_MODES   X = the mode list (the video driver's).
+;   DM_MODES   X = a buffer, D = its size (169 is enough): the video
+;              driver's mode list in it. Carry set, X = the error.
 ;   DM_VSYNC   waits for the next frame: draw then, for movement without
 ;              tearing.
 DMR_MODE        equ     0               ; DM_FULL's record

@@ -32,6 +32,10 @@ ST_PICTURE      equ     8               ; (0.653) a picture and its name, < > to
                                         ;   step: the file prefix (value n: the
                                         ;   prefix and the digit n; 0 none),
                                         ;   count, names. One a panel.
+ST_BUTTON       equ     9               ; (2026-12-28; the control panel's, not
+                                        ;   the engine's yet) a button: the
+                                        ;   index is DRX_ACTION's number
+ST_NEXT         equ     $40             ; + kind: used from the next start
 ST_IF           equ     $80             ; + kind: shown only if setting
                                         ;   (fcb index) = (fcb value)
 

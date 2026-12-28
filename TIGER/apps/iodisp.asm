@@ -728,7 +728,7 @@ dm_flip         orcc    #1
                 rts
 
 ;----------------------------------------------------------------------
-; DM_MODES: X = the mode list (the video driver's VidModes)
+; DM_MODES: X = a buffer, D = its size -> the mode list in it (VidModes)
 ;----------------------------------------------------------------------
 dm_modes        jmp     VidModes
 

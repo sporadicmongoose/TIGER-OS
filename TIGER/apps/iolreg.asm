@@ -212,6 +212,28 @@ rgl_no          ldx     #FILE_NOT_FOUND
                 orcc    #1
                 lbra    rg_fin
 
+; rg_grow: a free entry made in the folder rg_dfd, the caller's current
+; folder and registers r1, r5 kept. Carry set, X = the error
+rg_grow         jsr     GetCurDir
+                bcs     rgw_x
+                ldx     <r1
+                ldy     <r5
+                pshs    d,x,y
+                ldd     rg_dfd,pcr
+                jsr     SetCurDir
+                bcs     rgw_b
+                jsr     GetFreeDirBlk
+rgw_b           pshs    cc,x            ; (the answer kept)
+                ldd     3,s
+                jsr     SetCurDir
+                puls    cc,x
+                puls    d
+                puls    y
+                sty     <r1
+                puls    y
+                sty     <r5
+rgw_x           rts
+
 ;----------------------------------------------------------------------
 ; IO_RMAKE: the registry made on the system drive if it has none (an
 ; empty one, RG_N sectors in one run). Carry set, X = the error
@@ -225,7 +247,23 @@ io_rmake        lda     #1              ; (rg_beg: none is not an error)
                 lbcs    rg_fin
                 tst     rg_fnd,pcr       ; there already
                 lbne    rg_ok
-                lbsr    m_init          ; LSN 0 (in RG_A), the map
+; (2026-12-28) no free entry in its folder: the folder a sector longer
+; first (File Tools' GetFreeDirBlk). The registry's sectors were taken, its
+; name found no place and they stayed taken, in no file
+                ldd     rg_dfo,pcr
+                cmpd    #$FFFF
+                bne     rgm_rm
+                bsr     rg_grow
+                lbcs    rg_fin
+                ldd     rg_dfd,pcr      ; (its new entry noted)
+                leax    s_regnm,pcr
+                lbsr    rg_srch
+                ldd     rg_dfo,pcr      ; (a disk error, or no room)
+                cmpd    #$FFFF
+                bne     rgm_rm
+                orcc    #1
+                lbra    rg_fin
+rgm_rm          lbsr    m_init          ; LSN 0 (in RG_A), the map
                 lbcs    rg_fin
                 ldd     #1              ; a run of 1 + RG_N: its descriptor,
                 std     rg_r,pcr        ;   then its sectors
@@ -787,12 +825,12 @@ rg_dirput       ldd     rg_dfo,pcr
                 ldx     #FULL_DIRECTORY
                 orcc    #1
                 rts
-rgd_1           tst     rg_dgr,pcr
-                beq     rgd_2
-                ldd     rg_dfd,pcr      ; the folder's size: 32 more
-                leax    mod_end+RG_A,pcr
-                jsr     ReadLSN
+rgd_1           ldd     rg_dfd,pcr      ; (the folder read first, always: HyFS
+                leax    mod_end+RG_A,pcr ;   knows its blocks by it, and LSN 0,
+                jsr     ReadLSN         ;   read since, made it forget them)
                 bcs     rgd_x
+                tst     rg_dgr,pcr
+                beq     rgd_2           ; the folder's size: 32 more
                 ldd     mod_end+RG_A+$0B,pcr
                 addd    #32
                 std     mod_end+RG_A+$0B,pcr

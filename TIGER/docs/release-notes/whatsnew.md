@@ -2,7 +2,7 @@
 
 As of 28 December 2026
 
-TIGER went from 0.720 to 0.8.50 between 12 and 28 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.8.51 between 12 and 28 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -32,6 +32,20 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.8.51 [Kernal 0.2.56] (28 December)
+
+#### Added
+- **The driver framework** (docs/driver-standard.md): a driver is two parts, a small one that talks to the hardware and a full one in far memory with its settings, its features, its name and its picture. They find each other by name.
+- Drivers are classed by what their hardware does (Display, Input, Storage, Printer, Serial, Sound, Clock, Memory, Network, Expansion, Other) and by how it is connected.
+
+#### Changed
+- The video driver is the first made this way. Settings > Display shows what the driver of this machine's screen passes to it, and nothing else.
+- For programs: VidSettings, VidModes and DM_MODES copy their list into a buffer of the caller's (X, its size in D).
+
+#### Fixed
+- When the System folder had no free place, TIGER's registry file couldn't be made, and the 2K it had taken was lost at that start. The folder now grows first.
+- HyFS: a block added to a folder is sealed at once.
 
 ### 0.8.50 [Kernal 0.2.56] (28 December)
 

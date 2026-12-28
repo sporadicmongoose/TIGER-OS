@@ -16,6 +16,9 @@
                 include "geosvars.inc"
                 include "memmap.inc"
 
+D_TABSZ         equ     360             ; (2 pages with the module: a page more
+                                        ;   and GIME Desk has no room beside)
+
                 org     0
 mod_start       fdb     M_SYNC
                 fdb     mod_end
@@ -24,7 +27,7 @@ mod_start       fdb     M_SYNC
                 fcb     $81
                 fcb     0
                 fdb     da_start
-                fdb     0
+                fdb     D_TABSZ         ; the driver's table
 mod_name        fcs     "Display"
 
 ; its window, so TIGER keeps only that area while it is open (0.535): "TW",
@@ -32,14 +35,17 @@ mod_name        fcs     "Display"
                 fcc     "TW"            ; (Settings' window: apps/setframe.inc)
                 fcb     191,13
                 fdb     0,255
-da_start        jsr     VidSettings     ; X = the video driver's table
-                bcc     ds_t
-                ldx     #0              ; (none: said why)
-ds_t            lda     vidCfg+7        ; a Color Computer 3 has a page more
-                cmpa    #3
-                bne     ds_2
-                ldd     #s_pg3-pn_par
+da_start        leax    d_tab,pcr       ; (2026-12-28) the video driver's table and
+                ldd     #D_TABSZ        ;   its pages' names, into our own memory:
+                jsr     VidSettings     ;   only what this machine's screen has
+                bcs     ds_no
+                tfr     y,d             ; (the names, from pn_par)
+                leay    pn_par,pcr
+                pshs    y
+                subd    ,s++
                 std     pn_nm,pcr
+                bra     ds_2
+ds_no           ldx     #0              ; (none: said why)
 ds_2            leau    pn_par,pcr      ; (0.541: the Panels module draws and
                 jsr     UICall          ;   runs it)
                 fcb     PE_RUN
@@ -55,15 +61,8 @@ s_err2          fcn     "could not be loaded."
 pn_par          fdb     d_apply-pn_par,s_title-pn_par
                 fdb     s_err1-pn_par,s_err2-pn_par
                 fdb     0               ; (0.623) no note
-pn_nm           fdb     s_pg-pn_par
-s_pg            fcn     "Screen"
-                fcn     "Desk"
-                fcn     "More"
-s_pg3           fcn     "Screen"
-                fcn     "Monitor"
-                fcn     "Desk"
-                fcn     "More"
-
+pn_nm           fdb     0               ; the pages' names: the driver's
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *
+d_tab           equ     mod_end         ; (D_TABSZ bytes)

@@ -182,7 +182,32 @@ wdf_k           lda     rw2+3,pcr       ; a folder: its blocks remembered
                 ldd     wv_lsn,pcr      ; (the view keeps them)
                 ldx     wv_buf,pcr
                 jsr     [w_rngw,pcr]
-                bra    wv_ok
+; (2026-12-28) its last block, if it is empty (one just added to the
+; folder: RBF's side cleared it as data): sealed as a folder's block, so
+; the volume is sound whatever comes next
+                ldx     wv_buf,pcr
+                lbsr    nsegs           ; Y: past its last segment
+                tstb
+                lbeq    wv_ok
+                ldd     -4,y
+                addd    -2,y
+                subd    #1
+                pshs    d
+                leax    rw3,pcr
+                lbsr    raw_at
+                bcs     wdf_e
+                tst     rw3,pcr
+                bne     wdf_n
+                leax    rw3,pcr
+                lbsr    zero
+                leax    rw3,pcr
+                ldd     ,s
+                lbsr    wseal
+                bcs     wdf_e
+wdf_n           leas    2,s
+                lbra    wv_ok
+wdf_e           leas    2,s
+                rts
 
 ; nsegs: X = an RBF FD -> B = its segments (to the first empty one)
 nsegs           leay    FD_SEG,x

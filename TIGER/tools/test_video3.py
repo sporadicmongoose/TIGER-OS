@@ -63,7 +63,8 @@ V1, INV_RECORD = 0x78, 8
 LST = open(os.path.join(BUILD, "video3.lst")).read()
 KSYMS = os.path.join(BUILD, "ksyms.inc")
 V3K = os.path.join(BUILD, "v3k.inc")
-MD_LOAD, MD_FREE, MDL_D = (sym(KSYMS, n) for n in ("md_load", "md_free", "mdl_d"))
+MD_LOAD, MD_FREE, MDL_D, MD_GO = (sym(KSYMS, n) for n in ("md_load", "md_free", "mdl_d", "md_go"))
+MOD5_BASE = 0x7000                                          # (2026-12-28) the full part
 MM_NEWTOP, MM_LOCK, MM_DISPOSE, G_DIRTY, DK_LIVE = (sym(V3K, n) for n in ("mm_newtop", "mm_lock", "mm_dispose", "g_dirty", "dk_live"))
 DK_HANDLE = 7                                       # (the handle the trap hands out)
 SV_IRQ, IRQ_RTS, POOL = 0x010C, 0x0131, 0x7A00   # (the desk: its old handler, its pages)
@@ -165,7 +166,9 @@ class Bus:
         self.m[MOD4_BASE:MOD4_BASE + len(sv)] = sv
         sexp = (sv[9] << 8) | sv[10]
         self.svec = [MOD4_BASE + ((sv[sexp + 2 * i] << 8) | sv[sexp + 2 * i + 1]) for i in range(3)]
-        self.sloads = self.sfrees = 0
+        self.sloads = self.sfrees = self.ffrees = 0
+        self.swap = self.opened = None
+        self.info_on = 0
         self.loads = self.frees = 0
         self.dloads = self.dfrees = 0
         self.gfail = self.kfail = False
@@ -224,6 +227,9 @@ class Bus:
             if c.pc == DONE:
                 assert self.m[0xFFA6] == 0x3E, "segment 6 not put back"
                 return c
+            if c.pc == MD_GO:
+                self.full_part(c)
+                continue
             if c.pc in (MD_LOAD, MD_FREE):
                 self.kernal(c)
                 continue
@@ -248,6 +254,24 @@ class Bus:
             if i % 3000 == 2999:
                 self.put16(TICKS, (self.w16(TICKS) + 1) & 0xFFFF)
         raise RuntimeError("export %d did not return" % n)
+
+    def full_part(self, c):
+        """md_go (X a descriptor, B a routine; D X Y U on the stack): the
+        driver's full part, opened by its pipe name (2026-12-28)"""
+        x, n = c.x, self.info_on or c.b // 2
+        name = bytearray()
+        p = self.w16(x + 2)
+        while self.m[p]:
+            name.append(self.m[p])
+            p += 1
+        self.opened = name.decode()
+        mod = open(os.path.join(BUILD, {"Display.VDG": "vidvdg.mod", "Display.GIME": "vidgime.mod"}[self.swap or self.opened]), "rb").read()
+        self.m[MOD5_BASE:MOD5_BASE + len(mod)] = mod
+        self.m[x] = 0x23
+        exp = (mod[9] << 8) | mod[10]
+        c.a, c.b, c.x, c.y, c.u = self.m[c.s], self.m[c.s + 1], self.w16(c.s + 2), self.w16(c.s + 4), self.w16(c.s + 6)
+        c.s += 8
+        c.pc = MOD5_BASE + ((mod[exp + 2 * n] << 8) | mod[exp + 2 * n + 1])
 
     def kernal(self, c):
         """md_load (mdl_d's module: GIME Video) and md_free (X)"""
@@ -278,6 +302,8 @@ class Bus:
                 self.m[c.x] = 0xFF
                 if c.x == lsym_v("v_kd"):
                     self.dfrees += 1
+                elif c.x == lsym_v("dl_desc"):
+                    self.ffrees += 1
                 elif c.x == lsym_v("v_sd"):
                     self.sfrees += 1
                 else:
@@ -334,7 +360,7 @@ class Bus:
 
 
 def modes_list(bus):
-    x = bus.call(2).x
+    x = bus.call(2, b=200, x=SRC).x     # (2026-12-28) a buffer, its size
     n = bus.m[x]
     out = []
     for i in range(n):
@@ -432,6 +458,33 @@ def every_mode(ram, monitor):
     check("VidModes: the GIME modes", [(w, c) for (_, w, _, c, _) in lst[6:27]] == MODES
           and [n for (n, _, _, _, _) in lst[6:27]] == list(range(0x10, 0x25))
           and all(ln == 225 and f == 0x10 for (_, _, ln, _, f) in lst[6:27]), lst[6:8])
+    check("the full part: Display.GIME, opened by name, let go after", bus.opened == "Display.GIME" and bus.ffrees == 1)
+    c = bus.call(0, a=1, b=0x68, x=SRC)
+    tab = bytes(bus.m[c.x:c.x + 400])
+    check("VidSettings: the GIME's features, the pages' names after them", not (c.cc & 1) and c.x == SRC
+          and b"Composite" in tab and b"640 x 225" in tab and bytes(bus.m[c.y:c.y + 7]) == b"Screen\0")
+    check("VidSettings: too small a buffer", bus.call(0, b=20, x=SRC).cc & 1)
+    bus.info_on = 2
+    c = bus.call(0, a=1, b=0x68, x=SRC)
+    bus.info_on = 0
+    r = bytes(bus.m[c.x:c.x + 300])
+    pl = lambda i: (r[i] << 8) | r[i + 1]
+    check("the full part's INFO: name, maker, a line, a 24 x 18 icon, no page of its own", not (c.cc & 1)
+          and r[pl(0):].startswith(b"GIME video\0") and r[pl(2):].startswith(b"Tandy\0") and r[pl(6)] == 3
+          and r[pl(6) + 1] == 18 and pl(8) == 0 and r[12] == 0 and pl(6) + 2 + 54 == c.a * 256 + c.b, r[:16])
+    for cfg, size in ((0, b"256 x 192"), (3, b"640 x 225"), (4, b"320 x 225")):
+        old, bus.m[VIDCFG] = bus.m[VIDCFG], cfg
+        bus.info_on = 4
+        c = bus.call(0, a=1, b=0x68, x=SRC)
+        bus.info_on, bus.m[VIDCFG] = 0, old
+        check("the full part's STATUS: the screen now, %s" % size.decode(), not (c.cc & 1)
+              and bytes(bus.m[c.x:c.x + 22]) == b"Screen now\0" + size + b"\0\0")
+    bus.info_on = 5
+    check("no buttons: ACTION refused", bus.call(0, a=1, b=0x68, x=SRC).cc & 1)
+    bus.info_on = 0
+    bus.swap = "Display.VDG"
+    check("another driver's full part under the name: refused", bus.call(0, a=1, b=0x68, x=SRC).cc & 1)
+    bus.swap = None
     cmp = [bus.m[V["v_cmp"] + i] for i in range(64)]
     bus.m[VM_SB] = 0x80                 # (the VM Manager's lowest slot in use)
     done = 0
@@ -628,6 +681,10 @@ def specials():
         bus = Bus(kind)
         lst = modes_list(bus)
         check(name + ": VidModes lists the GUI and the VDG modes 0-4", len(lst) == 6 and lst[5][4] == 0, lst)
+        c = bus.call(0, a=1, b=0x68, x=SRC)
+        tab = bytes(bus.m[c.x:c.x + 400])
+        check(name + ": Display.VDG's settings, none of the GIME's", not (c.cc & 1) and bus.opened == "Display.VDG"
+              and b"Green" in tab and b"Composite" not in tab and b"640" not in tab)
         check(name + ": a GIME mode refused", bus.call(3, a=0x12).cc & 1 and bus.m[VIDFULL] == 0)
         c = bus.call(3, a=4, b=1)
         check(name + ": RG6 through the VDG", not (c.cc & 1) and bus.m[VIDFULL] == 5

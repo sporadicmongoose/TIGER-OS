@@ -88,6 +88,9 @@ works unchanged:
   form (its first entry, its CRC) is asked about: the first entry's
   descriptor names its folder, and the folder's own extents say whether
   the sector is still its (2026-12-27; a freed block keeps its form).
+- **A folder that is full grows** by a block, wherever the drive has room
+  (GetFreeDirBlk). The new block is sealed, empty, as soon as the folder's
+  descriptor holds it, so the volume is sound even if nothing follows.
 - **A folder sector** written (a remembered folder block) is turned into
   HyFS entries. An entry whose sector holds an RBF FD is first made a
   HyFS descriptor from it (its folder at $20 the folder written); an

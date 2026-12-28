@@ -76,6 +76,7 @@
                 include "memmap.inc"
                 include "ksyms.inc"
                 include "gimedesk.inc"
+                include "driver.inc"
 
 GIME_PAL        equ     $FFB0
 GIME_INIT0R     equ     $FF90
@@ -86,7 +87,6 @@ GIME_HOFF       equ     $FF9F
 GIME_VOFF       equ     $FF9D           ; (2) the start: physical address / 8
 GUI_VOFF        equ     $E000           ; $70000 / 8: the 64K's first block
 SCR_BASE        equ     $0400           ; the GUI's screen
-V3_COUNT        equ     21              ; the GIME's modes in v_mlist
 ; a mode's record (VidFull's X, DvInfo's X)
 V3_MODE         equ     0               ; its number
 V3_WIDTH        equ     1               ; (2) dots
@@ -104,11 +104,12 @@ G_N             equ     10              ; GIME Video's routines (2026-12-26:
 mod_start       fdb     M_SYNC
                 fdb     mod_end
                 fdb     mod_name
-                fcb     MT_PRGRM|ML_6809
+                fcb     MT_DRIVR|ML_6809
                 fcb     $81
                 fcb     0
                 fdb     v_exports       ; (the "entry": the export table)
                 fdb     0
+                fcb     MC_VIDEO,0
 mod_name        fcs     "Video"
 v_exports       fdb     v_settings,v_apply,v_modes,v_full,v_gui,v_phase
                 fdb     v_palette,d_map
@@ -233,65 +234,31 @@ v_sj            fdb     0
 s_gsave         fcn     "GIME Save"
 
 ;----------------------------------------------------------------------
-; VidSettings, VidApply: as the Color Computer 2's (the GUI is the same)
-v_settings      leax    v_tab,pcr
-                andcc   #$FE
-                rts
-
-ST_CHOICE       equ     2
-ST_TILES        equ     6
-ST_PICTURE      equ     8
-ST_IF           equ     $80             ; (2026-12-19) + kind: shown only if
-v_tab           fdb     vidCfg
-                fcb     24,8
-                fcb     ST_CHOICE|ST_IF,0,7,0
-                fcn     "Look:"         ; (2026-12-27) one 2-colour screen, two
-                fcb     2               ;   looks: only the VDG's CSS differs
-                fcn     "White"
-                fcn     "Green (clearer on a TV)"
-; (2026-12-22) on a Color Computer 3, a third: Colour, the four-colour desk
-; (GIME Video's g_desk: artifact colour on any monitor)
-; (2026-12-22, stage C1) and the GIME's own 640 x 225 and 320 x 225 (2
-; colours): the 1-bit screen dot for dot (2 or 1 wide), sharp, in the middle
-                fcb     ST_CHOICE|ST_IF,0,7,3
-                fcn     "Screen:"
-                fcb     5
-                fcn     "Black and white"
-                fcn     "Green"
-                fcn     "Colour"
-                fcn     "640 x 225"
-                fcn     "320 x 225"
-; (2026-12-19) the Color Computer 3's monitor, vidCfg+6: asked once after
-; the start-up clock (apps/clock.asm mon_ask), changed here; shown only on
-; a Color Computer 3 (vidCfg+7 = 3, set by Start-up)
-                fcb     ST_CHOICE|ST_IF,6,7,3
-                fcn     "Monitor:"
-                fcb     2
-                fcn     "RGB"
-                fcn     "Composite"
-                fcb     ST_CHOICE,3     ; (2026-12-27) the names under icons: the
-                fcn     "Icon names:"   ;   system font, or TIGER 5 (the deskTop)
-                fcb     2
-                fcn     "Normal"
-                fcn     "Small"
-                fcb     ST_TILES,2
-                fcn     "Background:"
-                fcb     8
-                fcb     2,7,5,3,15,17,19,0
-                fcb     ST_PICTURE,5
-                fcn     "Wallpaper:"
-                fcn     "Wallpaper "
-                fcb     9
-                fcn     "None"
-                fcn     "Ripples"
-                fcn     "Horizon"
-                fcn     "Dusk"
-                fcn     "Stripes"
-                fcn     "Tora"
-                fcn     "Lake"
-                fcn     "Parrot"
-                fcn     "Parrot B&W"
-                fcb     0
+; VidSettings (2026-12-28; docs/driver-standard.md): X = a buffer, D = its
+; size -> the settings this machine's screen has, in it (docs/drivers.md, 2),
+; Y = their pages' names. They are the full part's, "Display.GIME" on a Color
+; Computer 3, "Display.VDG" on the others: opened by that name, in far memory
+; if there is any (the UI Library's block), else in the pool for the call.
+; Carry set, X = the error: not there, or no room.
+v_settings      clr     dl_fx,pcr       ; (DRX_FEATURES)
+                bra     vst_0
+; VidModes (2026-12-28: the full part's too): X = a buffer, D = its size ->
+; the screen modes in it (drivers/vidfull.asm). Carry set, X = the error
+v_modes         pshs    a
+                lda     #DRX_MODES
+                sta     dl_fx,pcr
+                puls    a
+vst_0           leau    v_vcard,pcr
+                lbsr    v_c3
+                bne     drv_call
+                leau    v_gcard,pcr
+DL_N            equ     DRX_MODES+1
+                include "drvlow.inc"    ; (falls into drv_call)
+; the cards, one a screen: the full part has the same name
+v_vcard         DRIVER_CARD MC_DISPLAY,0,DRM_CC2+DRM_DRAGON,0,DRB_BUILTIN
+                fcn     "Display.VDG"
+v_gcard         DRIVER_CARD MC_DISPLAY,1,DRM_CC3,DRF_IRQ,DRB_BUILTIN
+                fcn     "Display.GIME"
 
 ; v_css: A = PIA1 B: the GUI's CSS in it (white, or green), to the VDG
 v_css           ora     #VDG_CSS
@@ -328,113 +295,11 @@ va_x            andcc   #$FE
                 rts
 
 ;----------------------------------------------------------------------
-; VidModes: X = the modes: a count, then 6 bytes each: its number
-; (VidFull's A), width (2), lines, colours, flags (bit 7 a GUI mode,
-; 5 artifact pairs turned into colours, 4 the lines a choice: VidFull's B,
-; listed at 225). Without the GIME, the GUI and the VDG modes 0-4 only.
-v_modes         leax    v_mlist,pcr
-                lda     #6
-                clrb
-                bsr     v_c3
-                bne     vm_n
-                lda     #6+V3_COUNT+1   ; (+1: the four-colour desk, last)
-                ldb     #$20
-vm_n            sta     ,x
-                stb     1+5*6+5,x       ; (RG6's flags)
-                andcc   #$FE
-                rts
-
 ; v_c3: equal (Z) on a Color Computer 3 (mmuKind 2); every register kept
 v_c3            pshs    a
                 lda     mmuKind
                 cmpa    #2
                 puls    a,pc
-
-v_mlist         fcb     6
-                fcb     $80
-                fdb     256
-                fcb     192,2,$80           ; the GUI
-                fcb     0
-                fdb     128
-                fcb     96,2,0             ; 0 RG2
-                fcb     1
-                fdb     128
-                fcb     96,4,0             ; 1 CG3
-                fcb     2
-                fdb     128
-                fcb     192,2,0             ; 2 RG3
-                fcb     3
-                fdb     128
-                fcb     192,4,0             ; 3 CG6
-                fcb     4
-                fdb     256
-                fcb     192,2,0             ; 4 RG6 (flags: v_modes)
-                fcb     $10
-                fdb     128
-                fcb     225,2,$10
-                fcb     $11
-                fdb     160
-                fcb     225,2,$10
-                fcb     $12
-                fdb     256
-                fcb     225,2,$10
-                fcb     $13
-                fdb     320
-                fcb     225,2,$10
-                fcb     $14
-                fdb     512
-                fcb     225,2,$10
-                fcb     $15
-                fdb     640
-                fcb     225,2,$10
-                fcb     $16
-                fdb     64
-                fcb     225,4,$10
-                fcb     $17
-                fdb     80
-                fcb     225,4,$10
-                fcb     $18
-                fdb     128
-                fcb     225,4,$10
-                fcb     $19
-                fdb     160
-                fcb     225,4,$10
-                fcb     $1A
-                fdb     256
-                fcb     225,4,$10
-                fcb     $1B
-                fdb     320
-                fcb     225,4,$10
-                fcb     $1C
-                fdb     512
-                fcb     225,4,$10
-                fcb     $1D
-                fdb     640
-                fcb     225,4,$10
-                fcb     $1E
-                fdb     40
-                fcb     225,16,$10
-                fcb     $1F
-                fdb     64
-                fcb     225,16,$10
-                fcb     $20
-                fdb     80
-                fcb     225,16,$10
-                fcb     $21
-                fdb     128
-                fcb     225,16,$10
-                fcb     $22
-                fdb     160
-                fcb     225,16,$10
-                fcb     $23
-                fdb     256
-                fcb     225,16,$10
-                fcb     $24
-                fdb     320
-                fcb     225,16,$10
-                fcb     $81             ; (2026-12-22) the GUI in four colours:
-                fdb     256             ;   the desk (Display's Screen: Colour),
-                fcb     192,4,$A0       ;   artifact pairs as colours
 
 ; the VDG modes' records' tail: width, lines, colours, bytes a row, size
 v_ptab          fdb     128,96
