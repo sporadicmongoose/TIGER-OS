@@ -10,7 +10,7 @@
 ;----------------------------------------------------------------------
 THB_AT           equ     $01DA
 THB_SIZE         equ     64
-THB_KEEP         equ     49
+THB_KEEP         equ     55
 THB_VER          equ     4               ; 1 or more
 THB_MACH         equ     6               ; 0 Color Computer 1/2, 1 a 3, 2 other
 THB_CPU          equ     7               ; 0 6809, 1 6309
@@ -54,3 +54,7 @@ THB_HWID         equ     46              ; (version 4, 2) another number: other
                                         ;   hardware
 THB_HW2          equ     48              ; (version 4) bit 0 a DS1315 clock, 1 an
                                         ;   emulator's hard drive
+THB_LIST         equ     49              ; (version 5, 2) the address of the list of
+                                        ;   drives and video; 0 none (yet)
+THB_ID           equ     51              ; (version 5, 4) this Thistle's own number,
+                                        ;   as on its disk; 0 none yet

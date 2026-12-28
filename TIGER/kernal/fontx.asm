@@ -33,7 +33,7 @@ wl_n            fcb     0               ; (0.600) the window libraries' blocks:
 wl_b0           fcb     0               ;   how many, the first,
 wl_res          fcb     0               ;   the pool's pages under the window
                                         ;   taken for it,
-wl_used         fdb     0,0,0,0,0       ;   each block's bytes used
+wl_used         fdb     0,0,0,0,0,0     ;   each block's bytes used
 wl_own          fcb     0               ; the window's own RAM (MOOH or GIME)
 
 ; start-up (cf_boot): the blocks. 2 if there are 8 or more, 1 if 3 or more.
@@ -75,8 +75,13 @@ fxi_t           stb     fx_n
                 cmpa    #10
                 blo     fxi_2
                 incb
-fxi_2           cmpa    #11             ; (2026-12-23) a MOOH with room: block
-                blo     fxi_3           ;   E for the Display Manager alone
+fxi_2           cmpa    #11             ; (2026-12-27) with room: block E, the I/O
+                blo     fxi_3           ;   Library's. Beside File Tools in A it did
+                incb                    ;   not fit and took 25 pages of the pool:
+                                        ;   Set Up had no room on a Color Computer
+                                        ;   3 with a hard drive
+                cmpa    #12             ; (2026-12-23) a MOOH with room: block
+                blo     fxi_3           ;   F for the Display Manager alone
                 pshs    a
                 lda     td_desc+MD_N
                 cmpa    #WL_B
@@ -269,9 +274,15 @@ wl_load         ldx     mdl_d
 wll_c           bita    #$20            ; (bit 5: C, with bit 6: D)
                 beq     wll_b
                 addb    #2
-wll_b           cmpx    #td_desc        ; (2026-12-23: the Display Manager: E,
-                bne     wll_bk          ;   never let go - it is not in wlx_d)
-                ldb     #4
+wll_b           cmpx    #td_desc        ; (2026-12-23: the Display Manager: F,
+                bne     wll_bi          ;   never let go - it is not in wlx_d)
+                ldb     #5
+wll_bi          cmpx    #io_desc        ; (the I/O Library: E, or A without it)
+                bne     wll_bk
+                lda     #4
+                cmpa    wl_n
+                bhs     wll_bk
+                tfr     a,b
 wll_bk          cmpb    wl_n            ; (not there: the pool)
                 lbhs    wll_no
                 stb     wl_g
@@ -357,11 +368,11 @@ wl_reserve      lda     #1
 wl_release      tst     wl_res
                 beq     wlx_w
                 clr     wl_res
-                ldd     #0
-                std     wl_used
-                std     wl_used+2
-                std     wl_used+4
-                std     wl_used+6
+                ldx     #wl_used        ; (A to E; F is kept)
+                ldb     #10
+wlx_c           clr     ,x+
+                decb
+                bne     wlx_c
                 ldx     #wlx_d          ; the window libraries: not loaded
 wlx_l           ldu     ,x++
                 beq     wlx_w

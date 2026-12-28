@@ -334,10 +334,16 @@ kc_p            leax    kc_pats,pcr
                 lda     #2              ;   kind allows (Swap Files, without
                 leax    kc_swap,pcr     ;   showing itself;
                 bsr     kc_run          ;   2026-11-08)
-kc_c            clr     dataFileName    ; (0.950: no document named at start-
+                bra     kc_d
+kc_c            jsr     wl_release      ; (2026-12-27) a MOOH, a Color Computer
+                ldx     #io_desc        ;   3: the libraries let go, so that the
+                jsr     md_free         ;   I/O Library comes first into its
+kc_d                                    ;   block again, not to the pool: Set Up
+                                        ;   had no room (128K)
+                clr     dataFileName    ; (0.950: no document named at start-
                                         ;   up: a program started by Autostart
                                         ;   took what was in memory for one)
-                bsr     ku_users        ; (2026-12-22) the accounts: sign in
+                lbsr    ku_users        ; (2026-12-22) the accounts: sign in
                 ldx     #th_blk         ; (2026-12-27) Thistle was told the
                 lda     ,x              ;   date and the time: no panel
                 beq     kc_ask

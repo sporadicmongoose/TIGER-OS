@@ -18,7 +18,7 @@ ENTS, ESIZE, E_KIND, E_HD = 32, 44, 12, 6
 def main():
     d = bytearray(open(sys.argv[1], "rb").read())
     c = d[CFG:CFG + 256]
-    if len(d) != 35 * 18 * 256 or c[:5] != b"THST\1" or sum(c) & 255:
+    if len(d) != 35 * 18 * 256 or c[:4] != b"THST" or not c[4] or sum(c) & 255:
         sys.exit("mkthistle: %s is not a Thistle disk this knows" % sys.argv[1])
     n = [i for i in range(5) if c[ENTS + i * ESIZE + E_KIND] == E_HD]
     if not n:
