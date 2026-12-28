@@ -355,7 +355,13 @@ mdl_ev          lbsr    dt_evict        ;   LdDeskAcc lets it go)
                 ldb     mdl_pg
                 lbsr    mdl_nw
                 bcc     mdl_got
-mdl_nm          lbsr    bw_get          ; (2026-12-27) File Tools, HyFS Write: some
+mdl_nm          tst     da_evdt         ; (2026-12-28) the deskTop is gone, and is
+                beq     mdl_nb          ;   drawn whole when it is back: what its
+                lbsr    sv_reset        ;   accessory's window covers need not be
+                ldb     mdl_pg          ;   kept (3K of the pool: a panel's UI
+                lbsr    mdl_nw          ;   Library found no room)
+                bcc     mdl_got
+mdl_nb          lbsr    bw_get          ; (2026-12-27) File Tools, HyFS Write: some
                 bcs     mdl_nm2         ;   of the program's pages, for the call
                 ldb     mdl_pg          ;   (toolstub.asm)
                 lbsr    mdl_nw

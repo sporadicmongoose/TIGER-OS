@@ -203,6 +203,11 @@ wh_da           ldx     sv_ret,pcr      ; its first call: RstrAppl will go
                 std     sv_ret,pcr
                 lda     fc_cur
                 sta     sv_seg,pcr
+                lda     #NONE           ; (2026-12-28) that one waits until then:
+                sta     19,s            ;   this call goes back to none (fc_call's
+                                        ;   14,s). It was brought in again after
+                                        ;   every call of the accessory's: the
+                                        ;   disk ran all the time on a stock 64K
                 leau    fc_out,pcr
                 stu     ,x
 wh_h            puls    b,x

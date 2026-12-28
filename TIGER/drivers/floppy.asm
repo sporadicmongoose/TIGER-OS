@@ -610,7 +610,11 @@ dki_l           lda     FDC_CMD         ; 5
 ; real controller waits for index pulses that never come: stopped then.
                 lda     #FDC_READADDR
                 sta     FDC_CMD
-                ldx     #20000          ; ~0.5 s
+                bsr     dki_w           ; (2026-12-28: the chip takes a few
+                lda     FDC_DAT         ;   cycles, and the index bit that stood
+                ldx     #20000          ;   there passed for DRQ: an empty drive
+                                        ;   B had a disk, and its read never
+                                        ;   ended; ~0.5 s)
 dki_a           lda     FDC_CMD
                 bita    #FDS_DRQ
                 bne     dki_ay
@@ -622,7 +626,7 @@ dki_ay          bsr     dki_stop
                 bra     dki_ok
 dki_stop        lda     #FDC_FORCEINT   ; the command stopped, its INTRQ
                 sta     FDC_CMD         ;   cleared
-                ldx     #8
+dki_w           ldx     #8
 dki_s           leax    -1,x
                 bne     dki_s
                 lda     FDC_CMD

@@ -511,9 +511,11 @@ vm_gone         lda     vm_desc+MD_H
                 beq     vmg_x
                 ldx     mdl_d           ; (md_load may be at work: it lets the
                 ldb     mdl_ix          ;   deskTop go for the module it reads)
-                pshs    b,x
-                lbsr    k_vmrst
-                puls    b,x
+                ldu     tk_cur          ; (2026-12-28: and the call that waits for
+                pshs    b,x,u           ;   it: the VM Manager's window call sets
+                lbsr    k_vmrst         ;   tk_cur, so on a MOOH or Color Computer
+                puls    b,x,u           ;   3 Settings' panels ran away)
+                stu     tk_cur
                 stx     mdl_d
                 stb     mdl_ix
                 lda     #$FF
