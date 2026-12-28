@@ -423,8 +423,8 @@ ordinary module's; `tools/mkprog.py` divides it. No swap file is used, and the s
 a Color Computer 3.
 
 - **Applications and desk accessories (Settings' panels too).** One of each can have its code in banks at a time. Not
-  yet: libraries, and modules a program loads itself (as File Manager); the deskTop and File Manager can be one source
-  in banks instead.
+  yet: libraries, and modules a program loads itself. The deskTop, with what was the module File Manager, is one
+  program in banks since 2026-12-28 (below).
 - **Making one:** `make build/coco2/banks/NAME.mod` for `apps/NAME.asm` (or `tools/mkprog.py -Iinclude -Ibuild/coco2
   -Iapps -DTARGET=2 apps/NAME.asm OUT.mod`), then the .mod goes on a disk as any program's. `--report` lists what stayed
   in the 64K and why.
@@ -460,7 +460,7 @@ a Color Computer 3.
 - **"VM Bank"** (apps/vmbank.asm, 1.0K) does the call, read in for it as "VM Load" is.
 - **"VM Core"** (apps/vmmgr.asm with `VMCORE`, 1.9K) is loaded in place of the VM Manager (7.1K) on a machine with no MMU
   when bit 1 is set: code only, no data (VMAlloc answers INSUFF_SPACE), no swap. It takes a second frame only when the
-  Display Manager is loaded or still fits. mkprog.py sets the bit when the source makes no VM call; `--full-vm` prevents it.
+  Display Manager is loaded or still fits; for the deskTop always a second, and a third only then. mkprog.py sets the bit when the source makes no VM call; `--full-vm` prevents it.
 - **Pieces that wait** are in a list of 16 (`FC_WT`), application and accessory together: a chain of far calls through
   more than 16 different pieces is refused (carry set, X = INSUFF_SPACE).
 - **Fixed on the way:** on a MOOH or Color Computer 3 the VM Manager's tables were not cleared when a program ended, so
@@ -468,3 +468,35 @@ a Color Computer 3.
   were ever used and a wrong one could go back to the pool; the windows' registers started as page 0, not as none; and a
   far call that finds no room for its module has an idle 8K frame put away first.
 - **Tests:** `tools/check_banks.py` (two programs, divided and whole, must look the same).
+
+### The deskTop in banks (2026-12-28)
+- **What it is:** apps/desktop.asm includes the routines of apps/fm, which were the module "File Manager" (its loader and
+  run-time relocations are gone). 15.8K, of which 5.5K stays in memory: 23 pages, where the deskTop had 51 and File
+  Manager 17 more whenever it was wanted. Two frames and the UI Library fit beside it on a stock 64K started from HyFS.
+- **Another program starts from it:** `vm_gone` (kernal.asm) gives back its pieces, VM Core and the far calls. The
+  resident part stays while there is room; EnterDeskTop starts it again from the same file (`dt_r1`).
+- **An accessory over it asks for memory** (VMAlloc, VMAllocW, or VMLoadVLIR without bit 1): VM Core has none, so the
+  deskTop goes, VM Core with it, and the whole VM Manager comes (`vm_up`). The deskTop is read again after the accessory.
+- **A drive's icon:** one click opens it, so the second press of a double click there is passed over (dt_obj_arm).
+- **TIGER's own disk cannot be ejected** with no MMU: the code is read from it as it is wanted.
+- **The 156K disk** carries the VM modules for it, without Calculator, File Info, Rename
+  Disk, Verify Disk and the panels Display, Keyboard Mouse, Joystick and Thistle.
+
+### Which routines share a piece (2026-12-28)
+A program whose routines are badly spread reads its file all the time: the deskTop's first division took 10 seconds an
+icon. mkprog.py now
+- counts a call in a loop as many, and puts a copy of a small routine that calls no others in each piece that uses it;
+- takes a measured run: `--profile FILE`, "from to count" a line. Make one with `--map` (where each routine is) and
+  `tools/traceprof.c`, which reads XRoar's trace of the program on a machine with no MMU:
+  `xrdev.py DISK SCRIPT -- -trap seconds=N -trap-trace | traceprof MAP > PROFILE`. The deskTop's is
+  apps/desktop/desktop.prof (595 steps from piece to piece without it, 112 with it, in the same session). A program in
+  banks/ takes `apps/NAME.prof` if there is one: Chess's (259 steps, then 24). Without one the tool guesses from loops
+  and calls: **measure a program that thinks or draws much.** A profile may be old: names no longer there are passed over;
+- tries several layouts, moves routines about while that is a gain, and keeps the best;
+- keeps in memory what a routine calls that reads bytes after its caller's call: their address is in the caller's piece.
+
+### The mouse button and slow code (2026-12-28)
+- `mouseData` stands still while a piece is read (m_bhold, apps/farcall.asm): a handler that begins with `tst mouseData`
+  was read from a floppy for longer than the click lasted, and took the press for a release.
+- A click made while a program is busy is not lost: the main loop hands over the press, if it is not older than 1.5
+  seconds, and then the release (the second press of a double click came while the first was being drawn).

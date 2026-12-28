@@ -82,7 +82,7 @@ vm_exports      fdb     k_VMAlloc,k_VMFree,k_VMMap,k_VMUnmap,vm_reset
                 fdb     vm_none,vm_none
                 fdb     vm_lvlir,vm_none
                 fdb     vm_none,vm_ok
-                fdb     vm_none,vm_none,vm_none
+                fdb     vma_upw,vm_none,vm_none
                 fdb     vm_none
                 fdb     vm_pte,vm_none,vm_none,vm_none
                 fdb     vm_none,bk_set
@@ -137,7 +137,7 @@ k_VMAlloc       pshs    u
                 ifdef   VMCORE
                 ldb     cd_h            ; (only for the code's own pages)
                 incb
-                lbne    vma_bad
+                lbne    vma_up
                 endc
                 tsta
                 lbeq    vma_bad         ; (2026-12-26: 0 pages is an error)
@@ -209,6 +209,32 @@ vma_rn          incb                    ; past the used one
 vma_bad         ldx     #INSUFF_SPACE
                 orcc    #CC_C
                 puls    u,pc
+                ifdef   VMCORE
+; asked for memory: by an accessory over the deskTop, whose code this one
+; brings in? The deskTop goes (it is read again after the accessory, as when
+; there is no room for one), this with it, and the whole VM Manager comes
+vma_up          bsr     vm_up
+                bcs     vma_bad
+                puls    u
+                jmp     VMAlloc
+vma_upw         bsr     vm_up
+                lbcs    vm_none
+                jmp     VMAllocW
+vm_up           pshs    d,x,y,u
+                ldb     da_h
+                incb
+                beq     vmu_no
+                ldb     dt_h
+                cmpb    app_h
+                bne     vmu_no
+                tst     cd_d
+                bne     vmu_no
+                inc     da_evdt
+                jsr     dt_evict        ; (carry set: there was none)
+                puls    d,x,y,u,pc
+vmu_no          orcc    #CC_C
+                puls    d,x,y,u,pc
+                endc
 
 ;----------------------------------------------------------------------
 k_VMFree        pshs    u
@@ -591,19 +617,29 @@ vf_new          ldb     pv_fs,pcr
 vf_new          ldx     #VM_FR
                 clra
                 ldb     #VM_FRAMES
-vfw_c           ora     ,x              ; (FR_PG)
-                leax    FR_ENT,x
+vfw_c           tst     ,x              ; (FR_PG)
+                beq     vfw_z
+                inca
+vfw_z           leax    FR_ENT,x
                 decb
                 bne     vfw_c
-                sta     vm_best         ; 0: none yet
+                sta     vm_best         ; how many
                 ldb     pv_fs,pcr
                 jsr     mm_alloc
                 bcs     vfw_no
-                tst     vm_best
-                lbeq    vf_got
-                lda     td_desc
+                lda     vm_best
+                beq     vf_got
+                deca                    ; (2026-12-28) the deskTop has a second:
+                bne     vfw_d           ;   the UI Library just fits beside two,
+                lda     app_h           ;   and it does without the other
+                cmpa    dt_h
+                bne     vfw_d
+                lda     da_h
                 inca
-                lbne    vf_got
+                beq     vf_got
+vfw_d           lda     td_desc
+                inca
+                bne     vf_got
                 pshs    x
                 ldb     #TD_PGS
                 jsr     mm_alloc
@@ -611,13 +647,13 @@ vfw_c           ora     ,x              ; (FR_PG)
                 ldb     #TD_PGS
                 jsr     mm_rel
                 puls    x
-                lbra    vf_got
+                bra     vf_got
 vfw_r           puls    x
                 ldb     pv_fs,pcr
                 jsr     mm_rel
-                lbra    vf_old
+                bra     vf_old
 vfw_no          tst     vm_best
-                lbne    vf_old
+                bne     vf_old
                 endc
                 tst     ft_busy         ; (2026-12-26) no room: File Tools, then
                 bne     vf_e2           ;   TigerDraw, idle in the pool, go
@@ -640,7 +676,7 @@ vf_e3
                 bne     vf_e4           ; (2026-12-27: it only waits while an
                 ldb     da_h            ;   accessory runs: read again when that
                 incb                    ;   ends, as the Kernal's mdl_dt)
-                lbeq    vf_old
+                beq     vf_old
                 inc     da_evdt
 vf_e4
                 endc
@@ -1043,7 +1079,16 @@ vpi_g           lda     #VM_SPG
 ; (apps/vmload.asm), read in for the call and let go after it. Its descriptor
 ; and name are on the stack: the Kernal has no room for them, and this
 ; module's own bytes may not be seen while it is read.
-vm_lvlir        pshs    d,x,y,u
+vm_lvlir
+                ifdef   VMCORE
+                bita    #$82            ; (2026-12-28: one that needs memory too)
+                bne     vlv_1
+                lbsr    vm_up
+                bcs     vlv_1
+                jmp     VMLoadVLIR
+vlv_1
+                endc
+                pshs    d,x,y,u
                 clrb                    ; (routine 0)
                 bra     vn_go
                 ifndef  VMCORE

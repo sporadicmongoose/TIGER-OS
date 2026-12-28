@@ -78,11 +78,7 @@ DT_PATHN        equ     $84A7           ; $84A7        (0.638) the deskTop's fol
 DT_PATHD        equ     $84A8           ; $84A8          their drive ($FF none),
 DT_PATHC        equ     $84A9           ; $84A9-$84AA    the folder they lead to (GetCurDir); kept
                                         ;   out of its module, valid with DTK_V
-FM_H            equ     $84AB           ; $84AB        (0.640) the deskTop's File Manager module: its
-                                        ;   pool handle ($80 up: none), freed with the deskTop
-                                        ;   (dt_evict); set $FF by the deskTop at a fresh start
-FM_SB           equ     $84AC           ; $84AC-$84AD  (0.643) the deskTop's address, for the File
-                                        ;   Manager's relocations (set by fm_call)
+                                        ; $84AB-$84AD  free (2026-12-28; the File Manager's)
 DT_WOPEN        equ     $84AE           ; $84AE        (0.652) the File Manager window open (not 0),
                                         ;   kept while programs run; a fresh start: closed
                                         ;   (2026-11-15: a bare desk at start-up)

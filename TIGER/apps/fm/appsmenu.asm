@@ -1,17 +1,17 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 dt_sysapps      lda     sysDrv
-                sta     dt_ld_drive    
-                clr     dt_cm          
+                sta     dt_ld_drive,pcr
+                clr     dt_cm,pcr
                 tst     dtApA
                 beq     dsa_rd
-                inc     dt_cm                 ; kept: no disk read
+                inc     dt_cm,pcr             ; kept: no disk read
                 lbra    dt_mk_appls
 dsa_rd          jsr     SetDevice       ; (A = sysDrv)
                 jsr     OpenDisk
                 bcs     dsa_x
                 lbsr    dt_mk_appls
-dsa_x           lda     dt_cur_drive   
+dsa_x           lda     dt_cur_drive,pcr
                 jmp     SetDevice
 
 ; the applications on the disk (GEOS type APPLICATION, not the deskTop
@@ -21,17 +21,17 @@ dsa_x           lda     dt_cur_drive
 ; TigerWRITE): drive A's names are kept in DT_APNM, with dtApA of them,
 ; and another drive's go in dt_apnm2 and follow them. A name already
 ; listed is not listed again.
-dt_mk_appls     tst     dt_cm
+dt_mk_appls     tst     dt_cm,pcr
                 bne     dma_kp
                 lbsr    dt_scan
 dma_kp          lbsr    dt_mk_das       ; (and the desk accessories)
-                clr     dt_napp        
-                tst     dt_cm                 ; (0.558: kept: drive A's as they were)
+                clr     dt_napp,pcr
+                tst     dt_cm,pcr             ; (0.558: kept: drive A's as they were)
                 bne     dma_a
-                lda     dt_ld_drive    
+                lda     dt_ld_drive,pcr
                 cmpa    sysDrv
                 bne     dma_a
-                lda     dt_nfnd        
+                lda     dt_nfnd,pcr
                 sta     dtApA
 dma_a           lda     dtApA           ; drive A's first
                 cmpa    #DT_APPL_MAX+1
@@ -40,90 +40,90 @@ dma_a           lda     dtApA           ; drive A's first
 dma_a1          ldx     #DT_APNM
                 ldb     sysDrv
                 bsr     dml
-                ldb     dt_ld_drive     ; then this drive's
+                ldb     dt_ld_drive,pcr ; then this drive's
                 cmpb    sysDrv
                 beq     dma_end
-                lda     dt_nfnd        
-                ldx     #dt_apnm2      
+                lda     dt_nfnd,pcr
+                leax    dt_apnm2,pcr
                 bsr     dml
-dma_end         lda     dt_napp             ; (0.685) then "All programs...": the
+dma_end         lda     dt_napp,pcr         ; (0.685) then "All programs...": the
                 ldb     #5              ;   launcher (Programs), every one
                 mul
-                ldx     #m_appls+7
+                leax    m_appls+7,pcr
                 leax    d,x
-                ldd     #mi_allp-SHB    ; (an offset in the deskTop, as the
+                ldd     #mi_allp        ; (an offset in the deskTop, as the
                 std     ,x              ;   menus keep them: not relocated)
-                lda     dt_napp        
+                lda     dt_napp,pcr
                 inca
 dma_n           pshs    a
                 ora     #VERTICAL
-                sta     m_appls+6      
+                sta     m_appls+6,pcr
                 puls    a
                 ldb     #11
                 mul
                 addb    #12
-                stb     m_appls+1      
+                stb     m_appls+1,pcr
                 rts
 
 ; dml: X = names (17 bytes each), A = how many, B = their drive (0 = A):
 ; added as items, but not the deskTop or a name already there
-dml             sta     dml_n          
-                stb     dml_dv         
-                stx     dml_p          
-dml_lp          tst     dml_n          
+dml             sta     dml_n,pcr
+                stb     dml_dv,pcr
+                stx     dml_p,pcr
+dml_lp          tst     dml_n,pcr
                 lbeq    dml_x
-                dec     dml_n          
-                ldy     dml_p          
+                dec     dml_n,pcr
+                ldy     dml_p,pcr
                 leax    17,y
-                stx     dml_p          
+                stx     dml_p,pcr
                 ldd     ,y              ; "DESK TOP": not listed
                 cmpd    #$4445          ; "DE"
                 bne     dml_dup
                 ldd     5,y
                 cmpd    #$544F          ; "TO"
                 beq     dml_lp
-dml_dup         lda     dml_dv               ; (0.659: another drive's are all
+dml_dup         lda     dml_dv,pcr           ; (0.659: another drive's are all
                 cmpa    sysDrv          ;   listed, with its letter, even a
                 bne     dml_add         ;   name the system drive has)
                 clrb                    ; already listed?
-dml_dl          cmpb    dt_napp        
+dml_dl          cmpb    dt_napp,pcr
                 bhs     dml_add
                 pshs    b,y
-                ldx     #dt_appl_p     
+                leax    dt_appl_p,pcr
                 lslb
                 ldx     b,x
-                jsr     dt_samename    
+                lbsr    dt_samename
                 puls    b,y
                 beq     dml_lp
                 incb
                 bra     dml_dl
-dml_add         ldb     dt_napp        
+dml_add         ldb     dt_napp,pcr
                 cmpb    #DT_APPL_MAX-1  ; (0.685: the last item the launcher)
                 bhs     dml_x
-                ldx     #dt_appl_dv    
-                lda     dml_dv         
+                leax    dt_appl_dv,pcr
+                lda     dml_dv,pcr
                 sta     b,x
-                ldx     #dt_appl_p     
+                leax    dt_appl_p,pcr
                 lslb
                 sty     b,x
-                ldb     dt_napp        
+                ldb     dt_napp,pcr
                 lda     #5              ; its item: text = the name (as an
                 mul                     ;   offset from this module)
-                ldx     #m_appls+7
+                leax    m_appls+7,pcr
                 leax    d,x
                 tfr     y,d
-                lda     dml_dv               ; (0.659) not the system drive's: the
+                lda     dml_dv,pcr           ; (0.659) not the system drive's: the
                 cmpa    sysDrv          ;   item reads "FD1: name" (
                 beq     dml_t           ;   2026-11-17)
                 pshs    x,y
-                ldb     dt_napp        
+                ldb     dt_napp,pcr
                 lda     #20
                 mul
-                ldx     #dt_aptx       
+                leax    dt_aptx,pcr
                 leax    d,x
                 pshs    x
-                lda     dml_dv               ; (0.740: "FD1: name", the name cut
-                jsr     dt_sname               ;   to 14 to fit the item's 20)
+                lda     dml_dv,pcr           ; (0.740: "FD1: name", the name cut
+                lbsr    dt_sname               ;   to 14 to fit the item's 20)
                 lda     #32
                 sta     ,x+
                 ldb     #14
@@ -139,9 +139,9 @@ dml_ce          clr     ,x
                 puls    x,y
                 bra     dml_s
 dml_t           tfr     y,d
-dml_s           jsr     dt_rel         
+dml_s           lbsr    dt_rel
                 std     ,x
-                inc     dt_napp        
+                inc     dt_napp,pcr
                 lbra    dml_lp
 dml_x           rts
 
@@ -153,39 +153,44 @@ dml_x           rts
 ; 64K machine File Tools had no room beside the File Manager, so the TIGER
 ; menu got a blank item for its error. The accessories in Applications
 ; then follow the applications in the apps menu (2026-11-08)
-dt_scan         clr     DTK_NDA
+dt_scan         leax    dt_icv,pcr
+                ldb     #DT_MAXF
+dsc_i           clr     ,x+
+                decb
+                bne     dsc_i
+                clr     DTK_NDA
                 clr     dsc_n0,pcr
-                clr     dt_nfnd
+                clr     dt_nfnd,pcr
                 ldx     #DT_APNM        ; the system drive (0.546: A, or a
-                lda     dt_ld_drive     ;   hard drive): DT_APNM, kept
+                lda     dt_ld_drive,pcr ;   hard drive): DT_APNM, kept
                 cmpa    sysDrv
                 beq     dsc_b
-                ldx     #dt_apnm2       ; another: its own list
-dsc_b           stx     dt_apbuf
+                leax    dt_apnm2,pcr    ; another: its own list
+dsc_b           stx     dt_apbuf,pcr
                 leax    s_dsinfo,pcr
                 bsr     dsc_sys
                 leax    s_dstask,pcr
                 bsr     dsc_sys
                 jsr     GetCurDir
                 bcs     dsc_m
-                std     dt_apcd
+                std     dt_apcd,pcr
                 ldd     #0              ; the top folder
                 std     dsc_ap,pcr
                 jsr     SetCurDir
                 lbsr    dpa_in2
-                ldx     #s_dt_apps      ; its Applications
+                leax    s_dt_apps,pcr   ; its Applications
                 lbsr    dpa_fold
                 ldd     #0              ; USER's
                 jsr     SetCurDir
-                ldx     #s_dt_user
+                leax    s_dt_user,pcr
                 stx     <r6
                 jsr     FindFile
                 bcs     dpa_x
                 bsr     dpa_in
                 bcs     dpa_x
-                ldx     #s_dt_apps
+                leax    s_dt_apps,pcr
                 lbsr    dpa_fold
-dpa_x           ldd     dt_apcd
+dpa_x           ldd     dt_apcd,pcr
                 jsr     SetCurDir
 dsc_m           clrb                    ; the accessories: into the TIGER menu,
 dsc_ml          cmpb    dsc_n0,pcr      ;   and after the applications
@@ -193,7 +198,7 @@ dsc_ml          cmpb    dsc_n0,pcr      ;   and after the applications
                 pshs    b
                 lda     #17
                 mul
-                leax    dsc_buf,pcr
+                ldx     #dsc_buf
                 leax    d,x
                 pshs    x
                 bsr     dsc_tm
@@ -213,10 +218,10 @@ dsc_tm          ldy     #DTK_NDA
                 ldb     #DT_DA_MAX
                 bra     dsc_add
 dsc_da          leay    dsc_n0,pcr
-                leau    dsc_buf,pcr
+                ldu     #dsc_buf
                 bra     dsc_n
-dsc_app         ldy     #dt_nfnd
-                ldu     dt_apbuf
+dsc_app         leay    dt_nfnd,pcr
+                ldu     dt_apbuf,pcr
 dsc_n           ldb     #DT_APPL_MAX+1
 ; X = a name (to a 0 or $A0), U = names, Y = their count, B = the most
 dsc_add         pshs    b
@@ -281,4 +286,5 @@ s_dsinfo        fcn     "System Info"
 s_dstask        fcn     "Task Manager"
 dsc_n0          fcb     0
 dsc_ap          fdb     0
-dsc_buf         zmb     (DT_APPL_MAX+1)*17
+dsc_buf         equ     DT_ICACHE       ; the accessories' names, in the icon cache's
+                                        ;   room (its icons read again after)

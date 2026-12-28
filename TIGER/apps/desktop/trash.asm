@@ -112,35 +112,15 @@ dmo_1           stx     <r0
                 clra
                 jmp     DoMenu
 
-; dt_trash_need: D = the disk's /.Trash, made if it has none; carry set,
-; X = the error, if it cannot be (a disk TIGER only reads)
-; (0.737) moved to the File Manager: apps/fm/trash.asm (tools/fmcut.py)
-act_eject       ldb     #FM_ACT_EJECT
-                lbra    fm_call
-act_empty       ldb     #FM_ACT_EMPTY
-                bra     dt_trash_call
-act_putback     ldb     #FM_ACT_PUTBACK
-dt_trash_call   clr     dt_trgo,pcr     ; (the accessory is run from here:
-                lbsr    fm_call         ;   running it frees the module)
-                tst     dt_trgo,pcr
-                beq     dtc_x
-                leax    s_dt_trashacc,pcr
+                include "../fm/trash.asm"
+; the Trash accessory run (empty, put back), the window read again after it
+dt_trash_go     leax    s_dt_trashacc,pcr
                 clrb
                 lbsr    dt_run_sys
                 lda     #$FF
                 sta     dt_selected,pcr
                 inc     dt_ap_dirty,pcr ; (the Trash looked at again)
                 lbra    ado_go
-dtc_x           rts
-dt_trgo         fcb     0
-dt_open_trash   ldb     #FM_DT_OPEN_TRASH ; (0.737) the Trash set up by the
-                lbsr    fm_call         ;   File Manager; its window opened here,
-                bcs     dot_x           ;   once the module is let go (on a 64K
-                lbsr    dt_fmfree       ;   machine the window needs its pages)
-                lbra    ado_go
-dot_x           rts
-dt_trash_need   ldb     #FM_DT_TRASH_NEED
-                lbra    fm_call
 dlg_eject       fcb     DEF_DB_POS|1
                 fcb     DBVARSTR,16,24
                 fcb     a2
@@ -151,5 +131,5 @@ dlg_eject       fcb     DEF_DB_POS|1
 s_ej1           fcn     "The disk can come out:"
 s_ej2           fcn     "take it out of "
 s_ej2b          fcn     " when it stops."
-s_ejn1          fcn     "Memory is kept on this disk (its"
-s_ejn2          fcn     "swap file): it cannot come out now."
+s_ejn1          fcn     "TIGER is using this disk:"
+s_ejn2          fcn     "it cannot come out now."

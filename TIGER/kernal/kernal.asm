@@ -490,6 +490,25 @@ landing_pad     equ     *                   ; must = BASIC_RESET (kcheck.py)
                 jmp     k_land
                 include "hw_vsync.asm"
 
+; vm_gone (2026-12-28): the running program's code in banks is given up, with
+; the VM Manager (or VM Core) and the far calls: another program starts, or the
+; deskTop goes to make room
+vm_gone         lda     vm_desc+MD_H
+                inca
+                beq     vmg_x
+                ldx     mdl_d           ; (md_load may be at work: it lets the
+                ldb     mdl_ix          ;   deskTop go for the module it reads)
+                pshs    b,x
+                lbsr    k_vmrst
+                puls    b,x
+                stx     mdl_d
+                stb     mdl_ix
+                lda     #$FF
+                sta     fc_cur
+                lbsr    wlx_w           ; (the window's own memory)
+                lbra    mua_m
+vmg_x           rts
+
 ; lda_new (0.608, for LdDeskAcc): B = pages for a desk accessory -> A = a
 ; handle, carry clear. No room: File Tools and the UI Library let go first
 ; (read again when next called), and only then, if still short, the

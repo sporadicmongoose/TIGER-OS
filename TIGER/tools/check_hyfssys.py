@@ -29,11 +29,11 @@ for n in ("TigerSHELL", "Calculator", "Minesweeper", "Notepad", "Say & Play", "M
     subprocess.run([sys.executable, "sdk/tools/tigerdisk.py", "delete", SYS, "Applications/" + n], check=True, stdout=subprocess.DEVNULL)
 subprocess.run([sys.executable, "tools/mkhdd.py", "--hyfs", "--system", SYS,
                 "--apps", B + "applications.dsk", "--drives", "1,0,0,0", HD], check=True, stdout=subprocess.DEVNULL)
-steps = """at 130 type AL
-at 134 key enter
-at 160 shot %s/clock.png
-at 165 key enter
-at 190 key enter
+steps = """at 100 type AL
+at 104 key enter
+at 130 shot %s/clock.png
+at 135 key enter
+at 160 key enter
 at 225 key enter
 at 255 ckey u
 at 275 type STUFF
@@ -63,12 +63,13 @@ def say(what, ok):
 
 def runs(ram, mod):                     # the module at the pool's bottom
     m, r = open(B + mod + ".mod", "rb").read(), open(os.path.join(T, ram), "rb").read()
-    r = r[OFF + POOL:]
-    return r[:16] == m[:16] and sum(a == b for a, b in zip(r[:4096], m[:4096])) > min(3000, len(m) * 2 // 3)
+    n = m[2] << 8 | m[3]                #   or above the deskTop, which stays when it can
+    return any(r[p:p + 16] == m[:16] and sum(a == b for a, b in zip(r[p:p + n], m[:n])) > n * 3 // 4
+               for p in range(OFF + POOL, OFF + 0x7D00, 256))
 
 
 v = hyfs.Volume(bytearray(open(HD, "rb").read()))
-say("the deskTop, whole", runs("a.ram", "desktop"))
+say("the deskTop", runs("a.ram", "desktop"))
 try:
     v.walk("/STUFF")
     ok = True

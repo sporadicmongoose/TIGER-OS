@@ -104,7 +104,6 @@ dt_entry        lda     DTK_V           ; (0.638) a fresh start: no folder
                 beq     de_k
                 lda     #$FF
                 sta     DT_PATHD
-                sta     FM_H            ; (0.640) no File Manager yet
                 clr     DT_WOPEN        ; (0.652) and no window: a bare desk
                 sta     DT_CURDRV       ; (0.720) and the system drive
 de_k            lda     DT_WOPEN        ;   (2026-11-15); after a
@@ -140,14 +139,11 @@ de_d3           lda     dt_cur_drive,pcr ; its drive again (an application may
                 std     dt_dkind,pcr
                 ldd     driveType+2
                 std     dt_dkind+2,pcr
-                ldb     #FM_NOP         ; (0.659) the File Manager first, its
-                lbsr    fm_call         ;   pages after the deskTop's
                 lda     DTK_V           ; (2026-12-28) a fresh start: where
                 cmpa    #$5A            ;   the desk's icons were put
                 beq     de_pl
                 clra
-                ldb     #FM_PLACES
-                lbsr    fm_call
+                lbsr    fm_places
                 clra
                 clrb
                 std     dt_wpy           ; (and the window at its first place)
@@ -851,12 +847,7 @@ dt_name_acc     sta     utilCmd
                 lbra    ado_go
 s_dt_fnacc      fcn     "File Name"
 
-; X = a name: "<name> could not be made / moved: <why>" (X: the error)
-; (0.650) moved to the File Manager: apps/fm/move.asm (tools/fmcut.py)
-dt_drop_fold    ldb     #FM_DT_DROP_FOLD
-                lbra    fm_call
-dt_fold_err     ldb     #FM_DT_FOLD_ERR
-                lbra    fm_call
+                include "../fm/move.asm"
 dlg_ferr        fcb     DEF_DB_POS|1
                 fcb     DBVARSTR,8,24
                 fcb     a2
@@ -1043,7 +1034,7 @@ dsw_x           puls    d,pc
 ; (DT_POS: a byte column and a top row; row 0, or off this screen: its own
 ; place - the drives down the right side, the waste basket and the Printer in
 ; the bottom corners). An icon's room is 36 x 34: x column*8-4..+31, y
-; top-1..top+32. Kept in TIGER Prefs 64-75 (FM_PLACES, apps/fm/places.asm).
+; top-1..top+32. Kept in TIGER Prefs 64-75 (fm_places, apps/fm/places.asm).
 DO_TRASH        equ     4               ; (0-3 the drives)
 DO_PRN          equ     5
 DO_LAST         equ     5
@@ -1404,8 +1395,7 @@ dod_p           ldx     #DT_POS
 dod_d           ldb     dt_on,pcr
                 lbsr    dt_obj_draw
 dt_pl_save      lda     #1              ; kept in TIGER Prefs
-                ldb     #FM_PLACES
-                lbra    fm_call
+                lbra    fm_places
 
 ; Select drive A (A=0), B (A=1), C (A=2), D (A=3)
 dt_select_drive
@@ -2064,7 +2054,11 @@ dt_dg_at        sta     dt_dg_slot,pcr
                 sta     dt_drag,pcr
                 rts
 ; B = a desk object pressed: a drag may start; let go without one, a click
-dt_obj_arm      tfr     b,a
+dt_obj_arm      tst     dblClickCount   ; (2026-12-28) the second press of a
+                beq     doa_1           ;   double click on what one click opened
+                clr     dblClickCount
+                rts
+doa_1           tfr     b,a
                 ora     #$80
                 pshs    b
                 bsr     dt_dg_at
@@ -2199,13 +2193,16 @@ ddt_up          clr     dt_drag,pcr     ; released
                 lbra    dt_drop
 ddt_ck          lda     dt_dg_slot,pcr  ; a desk object clicked: a drive
                 bpl     ddt_x           ; (a file, the title bar: nothing)
-                anda    #$7F
+                bsr     ddt_op
+                lda     dblClkTime      ; (dt_obj_arm)
+                sta     dblClickCount
+ddt_x           rts
+ddt_op          anda    #$7F
                 cmpa    #DO_TRASH
                 lblo    dt_select_drive
                 lbeq    dt_open_trash   ;   the waste basket: the Trash
                 leax    s_dt_prnp,pcr   ;   the Printer: its panel
                 lbra    dt_run_acc
-ddt_x           rts
 
 ; sprite 1 at the pointer, less where the icon was grabbed
 dt_dg_pos       ldd     <mouseXPos
@@ -2268,7 +2265,6 @@ ddr_dsk         lbsr    dt_inw2         ; the window behind: into its folder
                 cmpb    dt_cur_drive,pcr
                 bne     ddr_cpy         ;   (another drive: copied)
                 lbsr    dt_get_selected_name
-                lbsr    dt_fmfree       ;   (File Tools need its room)
                 leax    dt_name_buf,pcr
                 stx     <r6
                 ldd     w2_dir,pcr
@@ -2737,8 +2733,7 @@ dt_drect        lda     vidCfg+5        ; (0.657; 2026-11-17: the
                 ldy     <r3             ;   error), the area kept for it
                 ldu     <r4
                 pshs    x,y,u
-                ldb     #FM_PAPER       ; (the painting: the File Manager's,
-                lbsr    fm_call         ;   apps/fm/paper.asm)
+                lbsr    fm_paper        ; (the painting: apps/fm/paper.asm)
                 puls    x,y,u
                 bcc     dtdr_x
                 stx     <r2
@@ -2746,6 +2741,8 @@ dt_drect        lda     vidCfg+5        ; (0.657; 2026-11-17: the
                 stu     <r4
 dtdr_r           jmp     Rectangle
 dtdr_x           rts
+                include "../fm/paper.asm"
+                include "../fm/places.asm"
 
 ; A = pattern: a GEOS pattern number, or DT_PAT_DESK for the deskTop's own
 ; grey. GEOS's 50% grey (pattern 2) alternates single pixels, which a
@@ -2893,11 +2890,7 @@ s_dt_printer    fcn     "Printer"
 ; (0.659; 2026-11-17) with no window
 ; open the appls and geos menus are made from the system drive: read from
 ; it the first time (dtApA 0), from the names kept after that
-; (0.741) moved to the File Manager: apps/fm/appsmenu.asm (tools/fmcut.py)
-dt_mk_appls     ldb     #FM_DT_MK_APPLS
-                lbra    fm_call
-dt_sysapps      ldb     #FM_DT_SYSAPPS
-                lbra    fm_call
+                include "../fm/appsmenu.asm"
 dml_n           fcb     0
 dml_dv          fcb     0
 dml_p           fdb     0
@@ -2921,7 +2914,7 @@ dt_rel          pshs    x
 
 ; the desk accessories (GEOS type DESK_ACC) as items of the geos menu
 ; after its fixed ones, as GEOS lists them
-; (0.741) moved to the File Manager: apps/fm/appsdas.asm (tools/fmcut.py)
+                include "../fm/appsdas.asm"
 act_da          suba    #DT_GEOS_N
                 pshs    a
                 jsr     GotoFirstMenu
@@ -2942,7 +2935,6 @@ ada_cp          lda     ,x+
                 decb
                 bne     ada_cp
 ada_e           clr     ,u
-                lbsr    dt_fmfree       ; (0.661)
                 leax    dt_name_buf,pcr
                 stx     <r6
                 jsr     GetFile         ; (comes back when it closes)
@@ -3026,29 +3018,10 @@ s_dt_settings   fcn     "Settings"
 act_dutil       leax    s_dt_du,pcr
                 lbra    dt_run_acc
 s_dt_du         fcn     "Disk Utilities"
-; (0.661) the File Manager let go before an accessory runs (read again on
-; next use): left in the pool's middle, it put the accessory above it, and
-; when the deskTop went for the Speech Library (52 pages in a run) the
-; accessory split the room: no software voice since 0.645
-dt_fmfree       lda     FM_H            ; (0.741: let go by the Kernal
-                cmpa    #$FF            ;   already, or never read: only the
-                bne     dfm_f           ;   descriptor)
-                sta     fm_desc,pcr
-                rts
-dfm_f           bmi     dfm_x           ; (2026-12-23: in the window - a MOOH,
-                                        ;   a CoCo 3: it takes no pool and stays;
-                                        ;   forgotten here, each next call read
-                                        ;   one more copy until none fit, error 3)
-                leax    fm_desc,pcr
-                jsr     md_free
-                lda     #$FF
-                sta     FM_H
-dfm_x           rts
 ; X = a SYSTEM file's name, B = 0: run it as a desk accessory, 1: as an
 ; application (the utilities and control panels: not in the menus' lists)
 dt_run_sys      pshs    b,x
                 jsr     GotoFirstMenu
-                bsr     dt_fmfree
                 lda     dt_cur_drive,pcr ; the utilities come from the system
                 sta     utilDrive       ;   drive (A, or a hard drive: 0.546);
                 lda     sysDrv          ;   they work on the deskTop's drive
@@ -3135,81 +3108,36 @@ act_dclose      jsr     GotoFirstMenu
 adc_x           rts
 
 ; geos > deskTop info
-act_dtinfo      jsr     GotoFirstMenu   ; (0.640: the File Manager's)
-                ldb     #FM_DTINFO
-                bra     fm_call
+act_dtinfo      jsr     GotoFirstMenu
+                leax    dlg_dtinfo,pcr
+                stx     <r0
+                jmp     DoDlgBox
+dlg_dtinfo      fcb     DEF_DB_POS|1
+                fcb     DBTXTSTR,0,8    ; (the title bar: 0.530)
+                fdb     s_dti1
+                fcb     DBTXTSTR,16,32
+                fdb     s_dti2
+                fcb     DBTXTSTR,16,46
+                fdb     s_dti3
+                fcb     OK,16,70
+                fcb     0
+s_dti1          fcn     "TIGER deskTop"
+s_dti2          fcc     "TIGER "        ; (fits the box: the computer is
+                VER_TIGER               ;   System Info's)
+                fcc     ", Kernal "
+                VER_KERNAL
+                fcb     0
+s_dti3          fcn     "GEOS-inspired"
 
-;----------------------------------------------------------------------
-; The File Manager (0.640; docs/desktop-split.md): a module of its own,
-; apps/filemgr.asm, read from System on first use (the Kernal's md_load,
-; this descriptor), its pages let go with the deskTop's (the Kernal's
-; dt_evict, FM_H). fm_call: B = its routine; A, X, Y, U as that takes them.
-; Carry set, X the error: it could not be read.
-;----------------------------------------------------------------------
-FM_DTINFO       equ     0               ; geos > deskTop info
-FM_AVSET        equ     1               ; (0.645) view > a view (A = it)
-FM_SORT         equ     2               ;   the files in the view's order
-FM_PAPER        equ     3               ; (0.646) the wallpaper over r2-r4 (A)
-FM_DT_DROP_FOLD equ     4               ; (0.650) move
-FM_DT_FOLD_ERR  equ     5               ; (0.650) move
-FM_ACT_DELETE   equ     6               ; (0.651) delete
-FM_DT_NO_SEL    equ     7               ; (0.651) delete
-FM_DT_RDONLY    equ     8               ; (0.651) delete
-FM_ACT_OPEN     equ     9               ; (0.652) open
-FM_AO_LAUNCH    equ     10               ; (0.652) open
-FM_NOP          equ     11              ; (0.659) nothing: the module loaded
-; (0.667) a desk accessory the File Manager opens (the apps menu, a
-; double-click in a window) is run here, after the File Manager has
-; returned and been let go (dt_fmfree, as 0.661's geos menu): left in the
-; pool's middle, it split the room the Speech Library needs (Say & Play
-; from the apps menu was silent)
-FM_ACT_EJECT    equ     12               ; (0.737) trash
-FM_ACT_EMPTY    equ     13               ; (0.737) trash
-FM_ACT_PUTBACK  equ     14               ; (0.737) trash
-FM_DT_OPEN_TRASH equ     15               ; (0.737) trash
-FM_DT_TRASH_NEED equ     16               ; (0.737) trash
-FM_DT_MK_DAS    equ     17               ; (0.741) appsdas
-FM_DT_MK_APPLS  equ     18               ; (0.741) appsmenu
-FM_DT_SYSAPPS   equ     19               ; (0.741) appsmenu
-FM_PLACES       equ     20              ; (2026-12-28) the desk's icons' places
-fm_call         bsr     fm_call0
-                pshs    cc,a
-                lda     FM_H            ; (0.741) it runs no more (bit 6: the
-                bmi     fmc_r           ;   Kernal may let it go when it needs
-                anda    #$BF            ;   the room)
-                sta     FM_H
-fmc_r           lda     dt_dapend,pcr
-                bne     fmc_da
-                puls    cc,a,pc
-fmc_da          clr     dt_dapend,pcr
-                leas    2,s
-                lbsr    dt_fmfree
-                leax    dt_name_buf,pcr
+; the desk accessory of dt_name_buf is run, or its error said
+dt_run_nm       leax    dt_name_buf,pcr
                 stx     <r6
                 jsr     GetFile         ; (it comes back when it closes)
-                bcc     fmc_x
+                bcc     dnm_x
                 tfr     x,y             ; (0.745: the error)
                 leax    dt_name_buf,pcr
                 lbra    dt_load_err
-fmc_x           rts
-dt_dapend       fcb     0
-fm_call0        leas    -2,s            ; (0.645) through the Kernal's gate, as
-                pshs    d,x,y,u         ;   its libraries (toolstub.asm tkg_d):
-                lda     FM_H            ; (0.741) let go by the Kernal for the
-                cmpa    #$FF            ;   room (FM_H none, $FF; the
-                bne     fmc_k           ;   descriptor may still hold the old
-                sta     fm_desc,pcr     ;   handle): read again
-fmc_k
-                leax    s_fmmod,pcr     ;   read on first use, into the window's
-                stx     fm_desc+2,pcr   ;   block B on a MOOH or CoCo 3 (beside
-                leax    mod_start,pcr   ;   the UI Library), the pool otherwise;
-                stx     FM_SB           ;   B the routine (tkIx)
-                leax    fm_desc,pcr
-                jmp     tkg_d
-fm_desc         fcb     $FF,$C1         ; handle, WL_B: a window library, one
-                fdb     0               ;   routine (fm_main); its name
-                fdb     0               ;   fm_main's address
-s_fmmod         fcn     "File Manager"
+dnm_x           rts
 
 ; file > info: the selected file's name, type and class (its header)
 ; file > info: the File Info panel (a desk accessory kept as a SYSTEM file;
@@ -3328,24 +3256,7 @@ act_vname       lda     #DV_NAME
 act_vappl       lda     #DV_APPL
                 bra     av_set
 act_vdacc       lda     #DV_DACC
-av_set          ldb     #FM_AVSET       ; (0.645: the view and its sort are the
-                lbra    fm_call         ;   File Manager's, apps/fm/sort.asm)
-dt_sort         ldb     #FM_SORT
-                lbsr    fm_call
-                bcc     dts_x           ; (0.749) the File Manager not read
-                lda     FM_H            ;   (no room): said, as ErrorBox
-                cmpa    #$FF            ;   says it, not an empty window
-                bne     dts_x
-                tfr     x,d             ; (the call's error, as the Kernal
-                tsta                    ;   gave it: NO_MEMORY if none)
-                bne     dts_m
-                tstb
-                bne     dts_e
-dts_m           ldx     #NO_MEMORY
-dts_e           leay    s_fmmod,pcr
-                jsr     ErrorBox
-                orcc    #1
-dts_x           rts
+                include "../fm/sort.asm"
 
 ; A = the last first row (0.551: rows of four scroll; 0 for 8 files or
 ; fewer): the rows, less the two showing
@@ -3438,18 +3349,11 @@ dgsn_end        clr     ,x
 dgsn_none       rts
 
 ; File > open: Open selected file or show file picker
-; (0.652) moved to the File Manager: apps/fm/open.asm (tools/fmcut.py)
-; (0.740) The file picker is the deskTop's again: the File Manager let go
-; first, so the File Selector and the UI Library have the pool (64K) and
-; the window's block (a MOOH, a Color Computer 3) to themselves; only the
-; opening of what was picked goes to the File Manager
 act_open        lda     dt_selected,pcr
                 cmpa    #$FF
                 beq     aop_pick
-                ldb     #FM_ACT_OPEN    ; a file selected: open it
-                lbra    fm_call
+                lbra    ao_have_sel     ; a file selected: open it
 aop_pick        jsr     GotoFirstMenu
-                lbsr    dt_fmfree
                 leax    open_buf,pcr
                 stx     <r5
                 ldd     #15*256+$FF     ; every file ($FF), up to 15
@@ -3474,7 +3378,7 @@ aop_c           lda     ,x+
                 decb
                 bne     aop_c
                 clr     ,y
-                bsr     ao_launch       ; (an application does not come back)
+                lbsr    ao_launch       ; (an application does not come back)
                 lda     ao_drv,pcr
                 cmpa    curDrive
                 beq     aop_d
@@ -3483,8 +3387,7 @@ aop_c           lda     ,x+
 aop_d           ldd     ao_dir,pcr
                 jmp     SetCurDir
 aop_x           rts
-ao_launch       ldb     #FM_AO_LAUNCH
-                lbra    fm_call
+                include "../fm/open.asm"
 ao_drv          fcb     0
 ao_dir          fdb     0
 ao_n            fcb     0
@@ -3499,12 +3402,7 @@ dlg_noopen      fcb     DEF_DB_POS|1
                 fcb     OK,16,70
                 fcb     0
 s_noopen        fcn     "is not a program or document."
-act_delete      ldb     #FM_ACT_DELETE
-                lbra    fm_call
-dt_no_sel       ldb     #FM_DT_NO_SEL
-                lbra    fm_call
-dt_rdonly       ldb     #FM_DT_RDONLY
-                lbra    fm_call
+                include "../fm/delete.asm"
 dlg_rdonly      fcb     DEF_DB_POS|1
                 fcb     DBTXTSTR,8,24
                 fdb     s_ro1

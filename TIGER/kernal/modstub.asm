@@ -334,14 +334,7 @@ mdl_u           lbsr    md_free         ;   deskTop can stay (2026-
                 lbsr    mdl_nw          ; (0.969) The UI Library itself: File
                 bcc     mdl_got         ;   Tools goes (it calls no UI; it split
                                         ;   the pool on 64K: 2026-11-15)
-                lda     FM_H            ; (0.741) the deskTop's File Manager,
-                bmi     mdl_ft          ;   idle in the pool (64K: it split
-                bita    #$40            ;   the room after an accessory and
-                bne     mdl_ft          ;   the UI Library could not come
-                lbsr    mm_dispose      ;   back) goes, read again by its next
-                lda     #$FF            ;   call; never while it runs (bit 6)
-                sta     FM_H
-mdl_ft          lbsr    mm_noft         ; and File Tools (memory.asm)
+                lbsr    mm_noft         ; and File Tools (memory.asm)
                 bcc     mdl_got
                 lbsr    td_evict        ; (2026-12-21) and TigerDraw, idle in
                 bcs     mdl_dt          ;   the pool: with the deskTop running

@@ -45,6 +45,11 @@ mlc_i           lda     #1              ;   the main loop is idle again after
                 sta     ml_idle         ;   it: the CPU samples)
 mlc_x           rts
 
+m_prs           fcb     0               ; the button was pressed,
+m_prt           fcb     0               ;   the tick it was
+m_bhold         fcb     0               ; ticks mouseData stands still
+m_raw           fcb     $80             ; the button itself
+
 k_MainLoop
 ml_loop         lda     #1              ; (0.729) waiting: the CPU samples
                 sta     ml_idle         ;   count this as idle (kernal.asm)
@@ -54,7 +59,19 @@ ml_loop         lda     #1              ; (0.729) waiting: the CPU samples
                 beq     ml_key
                 anda    #~MOUSE_BIT
                 sta     <pressFlag
-                tst     mn_kbd          ; the mouse takes the menus back
+                lda     m_prs           ; (2026-12-28) a click made while a
+                beq     ml_m0           ;   program was busy, the button up
+                clr     m_prs           ;   again: the press first, if it is
+                tst     <mouseData      ;   not older than 1.5 s, the release
+                bpl     ml_m0           ;   after it from the interrupt (the
+                lda     <k_ticks+1      ;   second of a double click was lost)
+                suba    m_prt
+                cmpa    #90
+                bhs     ml_m0
+                clr     <mouseData
+                lda     #15
+                sta     m_bhold
+ml_m0           tst     mn_kbd          ; the mouse takes the menus back
                 beq     ml_m1
                 lda     #$80+KEY_STOP
                 lbsr    mn_key
@@ -77,7 +94,7 @@ ml_proc         lbsr    k_ExecuteProcesses
                 clr     tmReq           ;   is free (kbd.asm)
                 lbsr    tm_open
 ml_am           ldx     appMain
-                bsr     ml_call
+                lbsr    ml_call
                 bra     ml_loop
 
 ; default mouseVector (GEOS CheckClickPos): a press goes to the menus

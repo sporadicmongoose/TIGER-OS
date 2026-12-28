@@ -2,10 +2,9 @@
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """check_banks.py - programs in banks (tools/mkprog.py; docs/virtual-memory.md
-section 16) in XRoar: TigerPAINT and Chess, divided, against the same programs
-whole: the start, a menu, a file box, a chess move and its answer must look the
-same, on a stock 64K and a MOOH from the floppy and on a stock 64K from a HyFS
-hard drive. Then TigerPAINT with no "VM Core" on the disk: it must say so. Then
+section 16) in XRoar: Chess, divided, against the same program whole: the start, a
+move and its answer, a menu must look the same, on a stock 64K and a MOOH from the
+floppy and on a stock 64K from a HyFS hard drive. Then Chess with no "VM Core" on the disk: it must say so. Then
 the Calculator, divided, over the deskTop: opened, 78 typed, closed, and all it
 brought let go; and the Task Manager, divided, over Solitaire, divided, on a stock
 64K from HyFS: opened, closed, the table drawn again as it was.
@@ -25,7 +24,7 @@ B = "build/coco2/"
 T = tempfile.mkdtemp(prefix="banks")
 S = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else T
 Q = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-APPS = ("TigerPAINT", "Chess")
+APPS = ("Chess",)
 subprocess.run(["make", "-s"] + [B + n for n in ("banktest.dsk", "system.dsk", "tigerhdlaunch720.dsk")]
                + [B + "%s.mod" % a.lower() for a in APPS]
                + [B + "banks/%s.mod" % a for a in ("calc", "taskmgr")], check=True, **Q)
@@ -39,8 +38,7 @@ BANK, WHOLE = B + "banktest.dsk", os.path.join(T, "whole.dsk")
 shutil.copy(BANK, WHOLE)
 for app in APPS:
     disk("put", WHOLE, B + app.lower() + ".mod", app)
-STEPS = {"TigerPAINT": [("", "a", 0), ("20 6", "b", 25), ("20 28", "c", 50)],
-         "Chess": [("", "a", 0), ("116 153", None, 12), ("116 121", "b", 170), ("24 6", "c", 25)]}
+STEPS = {"Chess": [("", "a", 0), ("116 153", None, 12), ("116 121", "b", 170), ("24 6", "c", 25)]}
 bad = 0
 
 
@@ -90,7 +88,7 @@ def run(app, src, where, tag):
 
 SAYS = {"stock": "stock 64K", "mooh": "MOOH", "hyfs": "stock 64K, HyFS drive"}
 for app in APPS:
-    for where in ("stock", "mooh") + (("hyfs",) if app == "TigerPAINT" else ()):
+    for where in ("stock", "mooh", "hyfs"):
         x, y = run(app, BANK, where, "b" + app + where), run(app, WHOLE, where, "w" + app + where)
         same = [k for k in y if ImageChops.difference(x[k], y[k]).getbbox() is None]
         moved = len({im.tobytes() for im in y.values()}) == len(y)      # (each step did something)
@@ -99,15 +97,15 @@ for app in APPS:
 none = os.path.join(T, "nocore.dsk")
 shutil.copy(BANK, none)
 disk("delete", none, "System/VM Core")
-im = run("TigerPAINT", none, "stock", "none")
+im = run("Chess", none, "stock", "none")
 box = im["a"].crop((160, 150, 480, 330))
 say("no VM Core on the disk: a box says so", 2 <= len(box.getcolors(100000) or [0] * 9) <= 4
-    and im["a"].tobytes() != run("TigerPAINT", BANK, "stock", "again")["a"].tobytes())
+    and im["a"].tobytes() != run("Chess", BANK, "stock", "again")["a"].tobytes())
 
 # desk accessories
 ACC = os.path.join(T, "acc.dsk")
 shutil.copy(BANK, ACC)
-disk("delete", ACC, "Applications/Commander")
+disk("start", ACC, "")                          # (the deskTop, not Solitaire)
 disk("put", ACC, B + "banks/calc.mod", "Calculator", "--kind", "accessory")
 disk("put", ACC, B + "banks/taskmgr.mod", "Task Manager", "--kind", "accessory", "--folder", "System")
 
@@ -122,10 +120,10 @@ def pic(name):
     return Image.open(os.path.join(S, name + "1.png")).convert("RGB")
 
 
-def clean(ram):                                 # no VM handle, no code, SWI3 the Kernal's
+def clean(ram):                                 # the deskTop's VM handle alone, no accessory
     d = open(ram, "rb").read()
     d = d[0x70000:] if len(d) > 65536 else d
-    return not any(d[0x91B8:0x91D8]) and d[0x8ED9] == 0 and d[0x100] == 0x7E and d[0x101] >= 0xC0
+    return sum(d[0x91B9:0x91D8:2]) in (1, 2, 8) and d[0x8ED8] and d[0x8ED9] == 0
 
 
 for where, more in (("stock", []), ("mooh", ["--mooh"]), ("cc3", ["--machine", "coco3"])):

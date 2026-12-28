@@ -35,7 +35,7 @@ mod_start       fdb     M_SYNC          ; module header
                 fcb     $81             ;   reentrant, revision 1
                 fcb     0               ;   parity: tools/mkmod.py
                 fdb     dt_entry        ;   entry (offset)
-                fdb     256+DT_XDATA    ;   stack/data it needs (0.551: the
+                fdb     DT_XDATA        ;   data it needs (0.551: the
                                         ;   view's tables after it)
 mod_name        fcs     "DESK TOP"
 

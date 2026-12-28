@@ -140,7 +140,7 @@ $(BUILD)/kernal720.bin: kernal/*.asm kernal/*.inc include/*.inc $(BUILD)/font8.i
 
 # TigerSHELL's commands (their rule: below, at shell.mod)
 SHCMDS := $(patsubst apps/cmds/%.asm,$(BUILD)/cmds/%,$(wildcard apps/cmds/*.asm))
-MODS := $(BUILD)/desktop.mod $(BUILD)/shstart.mod $(BUILD)/cmds/shell.64k $(BUILD)/cmds/shell.banks $(SHCMDS) $(BUILD)/filemgr.mod $(BUILD)/hello.mod $(BUILD)/calc.mod $(BUILD)/mines.mod $(BUILD)/notepad.mod $(BUILD)/drives.mod $(BUILD)/diskcopy.mod \
+MODS := $(BUILD)/desktop.mod $(BUILD)/shstart.mod $(BUILD)/cmds/shell.64k $(BUILD)/cmds/shell.banks $(SHCMDS) $(BUILD)/hello.mod $(BUILD)/calc.mod $(BUILD)/mines.mod $(BUILD)/notepad.mod $(BUILD)/drives.mod $(BUILD)/diskcopy.mod \
 	$(BUILD)/rename.mod $(BUILD)/verify.mod $(BUILD)/format.mod $(BUILD)/filecopy.mod $(BUILD)/sysinfo.mod $(BUILD)/taskmgr.mod $(BUILD)/swapset.mod $(BUILD)/vmtest.mod $(BUILD)/finfo.mod $(BUILD)/vmmgr.mod $(BUILD)/vmcore.mod $(BUILD)/vmsw.mod $(BUILD)/vmstream.mod $(BUILD)/vmload.mod $(BUILD)/vmbank.mod $(BUILD)/farcall.mod $(BUILD)/maps.mod $(BUILD)/clock.mod $(BUILD)/setup.mod $(BUILD)/video.mod $(BUILD)/video3.mod $(BUILD)/desk3.mod $(BUILD)/save3.mod $(BUILD)/display.mod $(BUILD)/fstest.mod $(BUILD)/input.mod $(BUILD)/fsel.mod $(BUILD)/fonts.mod \
 	$(BUILD)/clockinfo.mod $(BUILD)/settings.mod $(BUILD)/diskutil.mod $(BUILD)/tigerinfo.mod $(BUILD)/trash.mod $(BUILD)/thset.mod $(BUILD)/joystick.mod $(BUILD)/mpiset.mod $(BUILD)/fname.mod $(BUILD)/errors.mod $(BUILD)/parted.mod $(BUILD)/tora.da $(BUILD)/toolkit.mod $(BUILD)/textin.mod $(BUILD)/filetools.mod $(BUILD)/uilib.mod $(BUILD)/tdraw.mod $(BUILD)/iolib.mod $(BUILD)/printer.mod $(BUILD)/fontlib.mod $(BUILD)/soundlib.mod $(BUILD)/sound3.mod $(BUILD)/speech.mod $(BUILD)/sndset.mod $(BUILD)/prnset.mod $(BUILD)/prntest.mod $(BUILD)/sayplay.mod $(BUILD)/music.mod $(BUILD)/panels.mod $(BUILD)/sprites.mod $(BUILD)/drivers.mod $(BUILD)/dwdrv.mod $(BUILD)/bkdrv.mod $(BUILD)/idedrv.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/sdcdrv.mod $(BUILD)/moohsd.mod $(BUILD)/xcache.mod $(BUILD)/swapwin.mod $(BUILD)/startup.mod $(BUILD)/theme.bin $(BUILD)/rsdos.mod $(BUILD)/programs.mod $(BUILD)/users.mod $(BUILD)/mathlib.mod $(BUILD)/fmtflp.mod $(BUILD)/iomgr.mod $(BUILD)/hyfs.mod $(BUILD)/hyfsgate.mod $(BUILD)/hyfswr.mod $(BUILD)/hyfsmem.mod $(BUILD)/sched.mod $(BUILD)/sched3.mod
 # (2026-12-23) svcheck's modules: its rule (line 29) is read before MODS
@@ -150,7 +150,7 @@ svcheck: $(MODS)
 TESTAPPS ?=
 # (2026-12-23) no test program in this list: they are on the test disk only
 # (TESTAPPS, tools/relcheck.py)
-DSKFILES := --app "DESK TOP=$(BUILD)/desktop.mod" --app TigerSHELL=$(BUILD)/shstart.mod --cmds $(BUILD)/cmds --util "File Manager=$(BUILD)/filemgr.mod" --da Calculator=$(BUILD)/calc.mod --da Minesweeper=$(BUILD)/mines.mod --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr" --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr" \
+DSKFILES := --app "DESK TOP=$(BUILD)/desktop.mod" --app TigerSHELL=$(BUILD)/shstart.mod --cmds $(BUILD)/cmds --da Calculator=$(BUILD)/calc.mod --da Minesweeper=$(BUILD)/mines.mod --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr" --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr" \
 	--da Notepad=$(BUILD)/notepad.mod --da "Say & Play=$(BUILD)/sayplay.mod" --da Music=$(BUILD)/music.mod --file USER:BACH.SNG=songs/BACH.SNG --panel Drives=$(BUILD)/drives.mod --util "Disk Copy=$(BUILD)/diskcopy.mod" \
 	--panel "Rename Disk=$(BUILD)/rename.mod" --panel "Verify Disk=$(BUILD)/verify.mod" --util Format=$(BUILD)/format.mod --util "File Copy=$(BUILD)/filecopy.mod" --da "System Info=$(BUILD)/sysinfo.mod" --da "Task Manager=$(BUILD)/taskmgr.mod" --da Fonts=$(BUILD)/fonts.mod --da Tora=$(BUILD)/tora.da --panel "Swap Files=$(BUILD)/swapset.mod" --panel "File Info=$(BUILD)/finfo.mod" --util "VM Manager=$(BUILD)/vmmgr.mod" --util "VM Core=$(BUILD)/vmcore.mod" --util "VM Text=$(BUILD)/vmsw.mod" --util "VM Streams=$(BUILD)/vmstream.mod" --util "VM Load=$(BUILD)/vmload.mod" --util "VM Bank=$(BUILD)/vmbank.mod" --util "Far Calls=$(BUILD)/farcall.mod" --util "Maps=$(BUILD)/maps.mod" --panel "Clock=$(BUILD)/clock.mod" --panel "Set Up=$(BUILD)/setup.mod" --util "Video=$(BUILD)/video.mod" --util "GIME Video=$(BUILD)/video3.mod" --util "GIME Desk=$(BUILD)/desk3.mod" --util "GIME Save=$(BUILD)/save3.mod" --panel "Display=$(BUILD)/display.mod" --panel "Keyboard Mouse=$(BUILD)/input.mod" --util "File Selector=$(BUILD)/fsel.mod" \
 	--panel "Clock Info=$(BUILD)/clockinfo.mod" --panel "Settings=$(BUILD)/settings.mod" --panel "Disk Utilities=$(BUILD)/diskutil.mod" --panel "TIGER Info=$(BUILD)/tigerinfo.mod" --panel "Trash=$(BUILD)/trash.mod" --panel "Thistle=$(BUILD)/thset.mod" --panel "Joystick=$(BUILD)/joystick.mod" --panel "Multi-Pak=$(BUILD)/mpiset.mod" --panel "File Name=$(BUILD)/fname.mod" --util "Error Messages=$(BUILD)/errors.mod" --util "Partitions=$(BUILD)/parted.mod" --util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "Display Manager=$(BUILD)/tdraw.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Print Library=$(BUILD)/printer.mod" --util "Math Library=$(BUILD)/mathlib.mod" --util "Font Library=$(BUILD)/fontlib.mod" --util "Sound Library=$(BUILD)/soundlib.mod" --util "GIME Sound=$(BUILD)/sound3.mod" --util "Speech=$(BUILD)/speech.mod" --panel "Sound=$(BUILD)/sndset.mod" --panel "Printer=$(BUILD)/prnset.mod" --panel "Print Test=$(BUILD)/prntest.mod" --util "Panels=$(BUILD)/panels.mod" --util "Sprites=$(BUILD)/sprites.mod" --util "Drivers=$(BUILD)/drivers.mod" --util "DriveWire=$(BUILD)/dwdrv.mod" --util "Becker=$(BUILD)/bkdrv.mod" --util "IDE=$(BUILD)/idedrv.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" --util "PSG RAM=$(BUILD)/psgdrv.mod" --util "SDC=$(BUILD)/sdcdrv.mod" --util "MOOH SD=$(BUILD)/moohsd.mod" --util "Disk Cache=$(BUILD)/xcache.mod" --util "Swap Windows=$(BUILD)/swapwin.mod" --util "Start-up=$(BUILD)/startup.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Gate=$(BUILD)/hyfsgate.mod" --util "HyFS Write=$(BUILD)/hyfswr.mod" --util "HyFS Memory=$(BUILD)/hyfsmem.mod" --util "Scheduler=$(BUILD)/sched.mod" --util "Scheduler 3=$(BUILD)/sched3.mod" --util "Floppy Format=$(BUILD)/fmtflp.mod" --panel "RS-DOS Disk=$(BUILD)/rsdos.mod" --panel "Programs=$(BUILD)/programs.mod" --panel "User Manager=$(BUILD)/users.mod"
@@ -158,7 +158,7 @@ DSKFILES := --app "DESK TOP=$(BUILD)/desktop.mod" --app TigerSHELL=$(BUILD)/shst
 # The 156K set (a 35-track disk, a FujiNet slot; 2026-11-09): no
 # Tora, VM Test, Swap Files, VM Manager or Disk Cache (no room to swap, no
 # extended RAM to cache in), and no Format on DriveWire (no tracks to write)
-DSKSLIM := --app "DESK TOP=$(BUILD)/desktop.mod" --util "File Manager=$(BUILD)/filemgr.mod" --da Calculator=$(BUILD)/calc.mod \
+DSKSLIM := --app "DESK TOP=$(BUILD)/desktop.mod" --da Calculator=$(BUILD)/calc.mod \
 	--da Notepad=$(BUILD)/notepad.mod --panel Drives=$(BUILD)/drives.mod --util "Disk Copy=$(BUILD)/diskcopy.mod" \
 	--panel "Rename Disk=$(BUILD)/rename.mod" --panel "Verify Disk=$(BUILD)/verify.mod" --util "File Copy=$(BUILD)/filecopy.mod" --da "System Info=$(BUILD)/sysinfo.mod" --da "Task Manager=$(BUILD)/taskmgr.mod" --da Fonts=$(BUILD)/fonts.mod --panel "File Info=$(BUILD)/finfo.mod" --panel "Clock=$(BUILD)/clock.mod" --panel "Set Up=$(BUILD)/setup.mod" --util "Video=$(BUILD)/video.mod" --util "GIME Video=$(BUILD)/video3.mod" --util "GIME Desk=$(BUILD)/desk3.mod" --util "GIME Save=$(BUILD)/save3.mod" --panel "Display=$(BUILD)/display.mod" --panel "Keyboard Mouse=$(BUILD)/input.mod" --util "File Selector=$(BUILD)/fsel.mod" \
 	--panel "Clock Info=$(BUILD)/clockinfo.mod" --panel "Settings=$(BUILD)/settings.mod" --panel "Disk Utilities=$(BUILD)/diskutil.mod" --panel "TIGER Info=$(BUILD)/tigerinfo.mod" --panel "Trash=$(BUILD)/trash.mod" --panel "Thistle=$(BUILD)/thset.mod" --panel "Joystick=$(BUILD)/joystick.mod" --panel "File Name=$(BUILD)/fname.mod" --util "Error Messages=$(BUILD)/errors.mod" --util "Partitions=$(BUILD)/parted.mod" --util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "Display Manager=$(BUILD)/tdraw.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Print Library=$(BUILD)/printer.mod" --util "Panels=$(BUILD)/panels.mod" --da Tora=$(BUILD)/tora.da --util "Sprites=$(BUILD)/sprites.mod"
@@ -240,13 +240,13 @@ $(BUILD)/bigcode.dsk: $(BUILD)/system.dsk $(BUILD)/bigcode.mod $(BUILD)/bigcode.
 				--file "USER:Big Code Data=$(BUILD)/bigcode.bin" $@
 # (2026-12-27) programs in banks: ordinary sources divided by tools/mkprog.py,
 # run from their own files, no swap (docs/virtual-memory.md section 16). Bank
-# Test's disk has four; it starts BANKAPP. Not in make tests
+# Test's disk has two; it starts BANKAPP. Not in make tests
 $(BUILD)/banks/%.mod: apps/%.asm tools/mkprog.py tools/farsplit.py $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
 	@mkdir -p $(BUILD)/banks
-	LWASM=$(LWASM) $(PYTHON) tools/mkprog.py -Iinclude -I$(BUILD) -Iapps -DTARGET=$(TARGET) $< $@
-BANKAPP ?= Commander
-BANKAPPS := --app "Commander=$(BUILD)/banks/commander.mod" --app "TigerPAINT=$(BUILD)/banks/tigerpaint.mod" --app "Solitaire=$(BUILD)/banks/solitaire.mod" --app "Chess=$(BUILD)/banks/chess.mod"
-$(BUILD)/banktest.dsk: $(BUILD)/system.dsk $(BUILD)/vmcore.mod $(BUILD)/vmbank.mod $(BUILD)/banks/commander.mod $(BUILD)/banks/tigerpaint.mod $(BUILD)/banks/solitaire.mod $(BUILD)/banks/chess.mod
+	LWASM=$(LWASM) $(PYTHON) tools/mkprog.py $(if $(wildcard apps/$*.prof),--profile apps/$*.prof) -Iinclude -I$(BUILD) -Iapps -DTARGET=$(TARGET) $< $@
+BANKAPP ?= Solitaire
+BANKAPPS := --app "Solitaire=$(BUILD)/banks/solitaire.mod" --app "Chess=$(BUILD)/banks/chess.mod"
+$(BUILD)/banktest.dsk: $(BUILD)/system.dsk $(BUILD)/vmcore.mod $(BUILD)/vmbank.mod $(BUILD)/banks/solitaire.mod $(BUILD)/banks/chess.mod
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x0F,0,0 \
 		--notes 4 --fonts California $(BIGSLIM) $(BANKAPPS) --autostart "$(BANKAPP)" --util "VM Manager=$(BUILD)/vmmgr.mod" --util "VM Core=$(BUILD)/vmcore.mod" \
@@ -355,6 +355,12 @@ DSK156 := $(subst --util "Scheduler 3=$(BUILD)/sched3.mod",,$(DSK156))
 DSK156 := $(subst --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Gate=$(BUILD)/hyfsgate.mod" --util "HyFS Write=$(BUILD)/hyfswr.mod" --util "HyFS Memory=$(BUILD)/hyfsmem.mod",,$(DSK156))
 # (2026-12-22) TigerSHELL: not on the 156K disk (no room)
 DSK156 := $(subst --app TigerSHELL=$(BUILD)/shstart.mod --cmds $(BUILD)/cmds,,$(DSK156))
+# (2026-12-28) the deskTop runs from banks and wants these; Calculator,
+# File Info, Rename Disk, Verify Disk and four panels go for them
+VMMODS := --util "VM Manager=$(BUILD)/vmmgr.mod" --util "VM Core=$(BUILD)/vmcore.mod" --util "VM Bank=$(BUILD)/vmbank.mod" --util "Far Calls=$(BUILD)/farcall.mod"
+DSK156 := $(subst --util "Far Calls=$(BUILD)/farcall.mod",,$(subst --util "VM Core=$(BUILD)/vmcore.mod",,$(subst --util "VM Bank=$(BUILD)/vmbank.mod",,$(subst --util "VM Manager=$(BUILD)/vmmgr.mod",,$(DSK156)))))
+DSK156 := $(subst --panel "Thistle=$(BUILD)/thset.mod",,$(DSK156))
+DSK156 := $(subst --panel "Display=$(BUILD)/display.mod",,$(subst --panel "Keyboard Mouse=$(BUILD)/input.mod",,$(subst --da Calculator=$(BUILD)/calc.mod,,$(subst --panel "Verify Disk=$(BUILD)/verify.mod",,$(subst --panel "Rename Disk=$(BUILD)/rename.mod",,$(subst --panel "Joystick=$(BUILD)/joystick.mod",,$(subst --panel "File Info=$(BUILD)/finfo.mod",,$(DSK156)))))))) $(VMMODS)
 PRODFILES := --da Tora=$(BUILD)/tora.da --da Music=$(BUILD)/music.mod \
 	--da "Say & Play=$(BUILD)/sayplay.mod" --util "Sprites=$(BUILD)/sprites.mod" \
 	--util "Sound Library=$(BUILD)/soundlib.mod" --util "GIME Sound=$(BUILD)/sound3.mod" --util "Speech=$(BUILD)/speech.mod" --file USER:BACH.SNG=songs/BACH.SNG
@@ -653,17 +659,13 @@ apps/tigerwrite/twmenus.inc: tools/twmenus.py fonts/tiger8n.txt
 
 # TIGER applications: position-independent OS-9 program modules, assembled
 # at org 0 against the app API (geosapi.inc), finished by mkmod.py
-$(BUILD)/desktop.mod: apps/desktop/*.asm apps/desktop/*.inc $(BUILD)/geosvars.inc apps/desktop/dtmenus.inc apps/desktop/dticons.inc apps/desktop/dtbutton.inc
-	$(LWASM) $(APPFLAGS) --format=raw -o $(BUILD)/desktop.raw apps/desktop.asm
-	$(PYTHON) tools/mkmod.py $(BUILD)/desktop.raw $@
-	@# (0.608) a size limit, as the Kernal's: on a MOOH the program area is
-	@# $$2800-$$5FFF, 56 pages (the library window above it); a page over
-	@# and the deskTop no longer fits beside the window; (0.638) 55 in fact:
-	@# at 56 the UI Library had no room on a MOOH (no title bar, no clock);
-	@# (0.646) 53: a 3-page module loads below it at start-up, and the deskTop
-	@# must end below $$6000, the window libraries' pages
-	@# (2026-12-28) 51: on a stock 64K started from HyFS, 53 left no room for the File Manager
-	@$(PYTHON) -c "import sys; d=open('$@','rb').read(); p=((d[2]<<8|d[3])+(d[11]<<8|d[12])+255)//256; print('deskTop: %d of 51 pages' % p); sys.exit(p > 51)"
+# (2026-12-28) one program with the File Manager's routines (apps/fm), in
+# banks: 15.9K, of which the part here stays in memory (tools/mkprog.py)
+$(BUILD)/desktop.mod: apps/desktop.asm apps/desktop/desktop.prof apps/desktop/*.asm apps/desktop/*.inc apps/fm/*.asm $(BUILD)/geosvars.inc $(BUILD)/aksyms.inc apps/desktop/dtmenus.inc apps/desktop/dticons.inc apps/desktop/dtbutton.inc tools/mkprog.py tools/farsplit.py
+	LWASM=$(LWASM) $(PYTHON) tools/mkprog.py --profile apps/desktop/desktop.prof -Iinclude -I$(BUILD) -Iapps -DTARGET=$(TARGET) apps/desktop.asm $@
+	@# a size limit, as the Kernal's: what stays in memory (before 2026-12-28 the
+	@# whole deskTop, 51 pages, and the File Manager's 17 as it was wanted)
+	@$(PYTHON) -c "import sys; d=open('$@','rb').read(); p=((d[2]<<8|d[3])+(d[11]<<8|d[12])+255)//256; print('deskTop: %d of 28 pages' % p); sys.exit(p > 28)"
 
 # the Kernal's own labels for the manager modules outside it
 KSYMS := g_dirty td_desc da_h da_evdt f_cur_fd xc_wdk dk_live dv_part dv_alsn dk_wr bv_rd bv_dci mm_dispose mm_newtop mm_start xc_start sp_drv dv_tab md_load md_free vm_desc vx_desc md_go rbf_dir mdl_d cf_load k_InpApply mm_alloc mm_rel mm_free_pages dt_evict td_evict ft_desc ft_busy dt_h app_h k_VMInfo k_SetDevice rbf_mount rbf_read_lsn rbf_write_lsn mooh_xfer vr_ent ftg_ix bv_fs vr_map vr_rel vr_len f_vlir_open svp_1 svp_2 sv_pool sv_nbk \
@@ -683,7 +685,7 @@ $(BUILD)/ksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 AKSYMS := th_blk td_evict gs_desc sp_drv td_busy bv_fs k_lastkey g_dirty gs_table g_setbuf g_hsetup m_hide k_artph xc_inval vid_desc md_go dv_part am_set fs_click rs_fs appBase tkg_d f_cur_fd fx_n fx_b0 fx_load fx_put fn_buf fn_pg f_vlir_open tk_unload ftg_ix mm_alloc mm_rel mm_dispose mm_free_pages md_free ui_desc ft_desc mm_pg_test mm_pg_use wl_reserve fn_desc sw_tab SW_ENT SW_DRV SW_SLOTS dt_h app_h da_h da_evdt dt_evict md_load mdl_d tk_desc dv_tab
 $(BUILD)/aksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(AKSYMS) > $@
-$(BUILD)/tigerbasic.mod $(BUILD)/zmachine.mod $(BUILD)/fonts.mod $(BUILD)/tdraw.mod $(BUILD)/diskcopy.mod $(BUILD)/filecopy.mod $(BUILD)/iolib.mod $(BUILD)/printer.mod $(BUILD)/fontlib.mod $(BUILD)/tigerwrite.mod $(BUILD)/tigerpaint.mod $(BUILD)/desktop.mod $(BUILD)/filemgr.mod $(BUILD)/fsel.mod: $(BUILD)/aksyms.inc
+$(BUILD)/tigerbasic.mod $(BUILD)/zmachine.mod $(BUILD)/fonts.mod $(BUILD)/tdraw.mod $(BUILD)/diskcopy.mod $(BUILD)/filecopy.mod $(BUILD)/iolib.mod $(BUILD)/printer.mod $(BUILD)/fontlib.mod $(BUILD)/tigerwrite.mod $(BUILD)/tigerpaint.mod $(BUILD)/desktop.mod $(BUILD)/fsel.mod: $(BUILD)/aksyms.inc
 $(BUILD)/vmmgr.mod: $(BUILD)/ksyms.inc apps/vmcommon.inc
 # (2026-12-27) the same source, small: for a stock 64K and programs in banks
 $(BUILD)/vmcore.mod: apps/vmmgr.asm $(BUILD)/ksyms.inc apps/vmcommon.inc include/*.inc tools/mkmod.py $(BUILD)/geosapi.inc
@@ -699,7 +701,7 @@ $(BUILD)/vnsyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
 $(BUILD)/vmload.mod $(BUILD)/vmbank.mod: $(BUILD)/ksyms.inc $(BUILD)/vnsyms.inc apps/vmcommon.inc
 # (2026-12-27) the far calls' module
 $(BUILD)/fcsyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
-	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst k_VMMap k_VMBlock k_VMLoadVLIR k_Panic md_go vm_desc wl_own mm_rel da_base da_sp da_sv_base > $@
+	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst k_VMMap k_VMBlock k_VMLoadVLIR k_Panic md_go vm_desc wl_own mm_rel da_base da_sp da_sv_base m_bhold > $@
 $(BUILD)/farcall.mod: $(BUILD)/fcsyms.inc apps/vmcommon.inc
 # (2026-12-26) the sliding text's module: the VM stubs it calls
 $(BUILD)/vtsyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
@@ -855,15 +857,6 @@ apps/seticons.inc apps/duicons.inc: art/icons.py
 $(WALLP): art/wallpapers.py art/photowall.py art/photos/parrot.jpg art/oneko/bitmaps-tora/mati2_tora.xbm
 	$(PYTHON) art/wallpapers.py $(BUILD)/paper
 	PYTHONPATH=art $(PYTHON) art/photowall.py art/photos/parrot.jpg $(BUILD)/paper parrot 40
-# (0.643) the File Manager: the deskTop's symbols, then linked to them at
-# run time (tools/fmsyms.py, tools/fmlink.py; docs/desktop-split.md)
-$(BUILD)/fmsyms.inc: $(BUILD)/desktop.mod tools/fmsyms.py apps/filemgr.asm apps/fm/*.asm
-	$(LWASM) $(APPFLAGS) -I apps/desktop --format=raw --symbol-dump=$(BUILD)/desktop.sym -o $(BUILD)/desktop.sym.raw apps/desktop.asm
-	$(PYTHON) tools/fmsyms.py $(BUILD)/desktop.sym apps/desktop.asm apps/desktop/*.asm apps/desktop/*.inc $(foreach f,apps/filemgr.asm $(wildcard apps/fm/*.asm),-x $(f)) > $@
-$(BUILD)/filemgr.mod: apps/filemgr.asm apps/fm/*.asm $(BUILD)/fmsyms.inc $(BUILD)/aksyms.inc $(BUILD)/geosjt.inc tools/fmlink.py tools/mkmod.py
-	$(PYTHON) tools/fmlink.py $(APPFLAGS) -- $(BUILD)/filemgr.raw $(BUILD)/fmrel.inc
-	$(PYTHON) tools/mkmod.py $(BUILD)/filemgr.raw $@
-
 # Solitaire's deck: the card art, generated (2026-12-19)
 $(BUILD)/solitaire.mod: $(BUILD)/solcards.inc
 $(BUILD)/solcards.inc: tools/solcards.py | $(BUILD)

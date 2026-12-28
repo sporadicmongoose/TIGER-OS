@@ -22,6 +22,7 @@ A piece holds 2K. When code that must stay together is longer the program is
 made of whole 8K banks instead (or --banks): a stock machine then needs 8K in
 one run for each. --report lists what is resident and why."""
 import argparse
+import math
 import os
 import re
 import subprocess
@@ -329,9 +330,16 @@ class Prog:
             c = ln.call_to()
             if c in self.where and self.where[c] != p and self.reach.get(c, -99) >= 0:
                 self.keep(self.where[c], "%s uses its caller's stack" % c)
+        near = {q for q, why in self.why.items() if why.endswith("its caller's stack")}
         moved = True
         while moved:                                # a branch with a stack of its own
             moved = False
+            for p, ln in self.flat:                 # what such a one calls: it may have
+                c = ln.call_to()                    #   an address in its caller's piece
+                if p in near and c in self.where and self.where[c] not in near:
+                    near.add(self.where[c])
+                    self.keep(self.where[c], "%s calls it (it may look in its caller's piece)" % self.first(p))
+                    moved = True
             for p, ln in self.flat:
                 to = self.branch(ln)
                 if to and p in self.why and self.where[to] not in self.why and self.hard(p, ln):
@@ -374,6 +382,176 @@ class Prog:
                     n += 1
         return n
 
+    def often(self):
+        """how often each line runs, about: a loop's body 8 times, a routine as
+        often as its callers together -> each line's weight (a logarithm: a guess,
+        --profile is far better)"""
+        n = len(self.flat)
+        deep = [0] * n
+        for i, (p, ln) in enumerate(self.flat):
+            to = self.branch(ln)
+            if to is None and ln.op in COND | {"bra", "lbra"}:      # (a local label)
+                m = re.match(r"^[A-Za-z_@?$][\w@?$]*$", ln.arg)
+                to = m.group(0) if m else None
+            k = self.at.get(to)
+            if k is not None and k <= i and i - k < 200:
+                for x in range(k, i + 1):
+                    deep[x] += 1
+        start, rout = {}, [None] * n                    # each line's routine
+        heads = {self.at[self.entry]}
+        heads |= {self.at[ln.call_to()] for p, ln in self.flat if ln.call_to() in self.at}
+        for p, ln in self.flat:
+            if not self.branch(ln):
+                heads |= {self.at[r] for r in ln.refs() if r in self.at and self.code[self.where[r]]}
+        cur = None
+        for i, (p, ln) in enumerate(self.flat):
+            if i in heads:
+                cur = i
+            rout[i] = cur
+        freq = {h: 1.0 for h in heads}
+        for _ in range(12):
+            new = {h: 1.0 for h in heads}
+            for i, (p, ln) in enumerate(self.flat):
+                t = ln.call_to() or self.branch(ln)
+                if t in self.at and rout[i] is not None:
+                    h = rout[self.at[t]]
+                    if h is not None and h != rout[i]:
+                        new[h] = min(1e6, new[h] + freq[rout[i]] * 8 ** min(deep[i], 3) / (1 if ln.call_to() else 2))
+            freq = new
+        return [1 + math.log(freq.get(rout[i], 1.0) * 8 ** min(deep[i], 3), 8) for i in range(n)]
+
+    def spread(self, size, w, out, limit, spare, small):
+        """the groups (size) spread over bins of limit, spare kept for the copies
+        of routines up to small -> ((cost, bins), bins)"""
+        # small routines that call no others: a copy in each unit that wants one
+        into = {}
+        for i, js in out.items():
+            for j in js:
+                into.setdefault(j, set()).add(i)
+        leaf = {j for j in into if len(into[j]) > 1 and size[j] <= small and j not in out}
+        leaf |= {j for j in into if len(into[j]) > 1 and size[j] <= small * 2 // 3 and j in out
+                 and all(k in leaf and size[k] <= small for k in out[j])}
+        unit, inu = {i: [i] for i in size if i not in leaf}, {i: i for i in size}
+        grown = dict(size)
+        room = limit - spare
+        for (i, j), _ in sorted(w.items(), key=lambda kv: (-kv[1], kv[0])):
+            if i in leaf or j in leaf:
+                continue
+            x, y = inu[i], inu[j]
+            if x != y and grown[x] + grown[y] <= room:
+                unit[x] += unit.pop(y)
+                grown[x] += grown.pop(y)
+                for g in unit[x]:
+                    inu[g] = x
+        bins = []
+        def pull(b, x):                                 # calls between a bin and a unit
+            return sum(w.get((min(i, j), max(i, j)), 0) for i in b[1] for j in unit[x])
+        for x in sorted(unit, key=lambda x: (-grown[x], x)):
+            fits = [b for b in bins if b[0] + grown[x] <= room]
+            if fits:
+                b = max(fits, key=lambda b: pull(b, x))
+                b[0] += grown[x]
+                b[1] += unit[x]
+            else:
+                bins.append([grown[x], list(unit[x])])
+        self.better(bins, size, w, room, leaf)
+        want = []
+        for n, b in enumerate(bins):
+            for i in b[1]:
+                for j, v in out.get(i, {}).items():
+                    if j in leaf:
+                        want.append((-v, j, n))
+        done, more = set(), sorted(want)
+        while more:
+            v, j, n = more.pop(0)
+            b = bins[n]
+            if j in b[1] or b[0] + size[j] > limit:
+                continue
+            b[0] += size[j]
+            b[1].append(j)
+            done.add(j)
+            more = sorted(more + [(v, k, n) for k in out.get(j, {})])
+        for j in sorted(leaf - done):
+            b = min(bins, key=lambda b: b[0])
+            if b[0] + size[j] > limit:
+                bins.append(b := [0, []])
+            b[0] += size[j]
+            b[1].append(j)
+        has = {}
+        for n, b in enumerate(bins):
+            for i in b[1]:
+                has.setdefault(i, set()).add(n)
+        cost = sum(v for (i, j), v in w.items() if not has[i] & has[j])
+        return (round(cost, 3), len(bins)), bins
+
+    def better(self, bins, size, w, room, leaf):
+        """a group moved to another bin, or two exchanged, while that is a gain"""
+        at = {i: n for n, b in enumerate(bins) for i in b[1]}
+        near = {}
+        for (i, j), v in w.items():
+            if i in at and j in at:
+                near.setdefault(i, []).append((j, v))
+                near.setdefault(j, []).append((i, v))
+
+        def to(i, n, but=None):
+            return sum(v for j, v in near.get(i, ()) if at[j] == n and j != but)
+
+        def move(i, n):
+            b = bins[at[i]]
+            b[0] -= size[i]
+            b[1].remove(i)
+            bins[n][0] += size[i]
+            bins[n][1].append(i)
+            at[i] = n
+        for _ in range(20):
+            gain = False
+            for i in sorted(near):
+                a, stay = at[i], to(i, at[i])
+                top, what = 1e-6, None
+                for n, b in enumerate(bins):
+                    if n == a:
+                        continue
+                    pull = to(i, n) - stay
+                    if b[0] + size[i] <= room:
+                        if pull > top:
+                            top, what = pull, (n, None)
+                        continue
+                    if pull <= 0:
+                        continue
+                    for j in b[1]:                      # in its place
+                        if b[0] + size[i] - size[j] <= room and bins[a][0] - size[i] + size[j] <= room:
+                            v = to(i, n, j) - stay + to(j, a, i) - to(j, n)
+                            if v > top:
+                                top, what = v, (n, j)
+                if what:
+                    n, j = what
+                    if j is not None:
+                        move(j, a)
+                    move(i, n)
+                    gain = True
+            if not gain:
+                break
+        bins[:] = [b for b in bins if b[1]]
+
+    def profile(self):
+        """--profile FILE: "from to count" a line (tools/traceprof.c), how often
+        control went from one routine to another in a real run. A call not seen
+        there counts a little -> {(piece, piece): count}, None without a file"""
+        if not self.a.profile:
+            return None
+        n = {}
+        for p, ln in self.flat:
+            t = ln.call_to() or self.branch(ln)
+            if t in self.where and self.where[t] != p:
+                n[p, self.where[t]] = n.get((p, self.where[t]), 0) + 0.01
+        with open(self.a.profile) as f:
+            for line in f:
+                v = line.split("#")[0].split()
+                if len(v) == 3 and v[0] in self.where and v[1] in self.where:
+                    k = (self.where[v[0]], self.where[v[1]])
+                    n[k] = n.get(k, 0) + float(v[2])
+        return n
+
     def pack(self, limit):
         gs = sorted(self.groups())
         size = {i: self.cost(g) for i, g in enumerate(gs)}
@@ -381,30 +559,39 @@ class Prog:
             if size[i] > limit:
                 raise Again((size[i], g))
         owner = {p: i for i, g in enumerate(gs) for p in g}
-        w = {}
-        for p, ln in self.flat:
+        w, run, out = {}, self.often(), {}
+        counts = self.profile()
+        for x, (p, ln) in enumerate(self.flat if counts is None else ()):
             t = ln.call_to() or self.branch(ln)
             if t in self.where and p in owner and self.where[t] in owner:
                 i, j = owner[p], owner[self.where[t]]
                 if i != j:
                     k = (min(i, j), max(i, j))
-                    w[k] = w.get(k, 0) + 1
-        unit, inu = {i: [i] for i in size}, {i: i for i in size}
-        for (i, j), _ in sorted(w.items(), key=lambda kv: (-kv[1], kv[0])):
-            x, y = inu[i], inu[j]
-            if x != y and size[x] + size[y] <= limit:
-                unit[x] += unit.pop(y)
-                size[x] += size.pop(y)
-                for g in unit[x]:
-                    inu[g] = x
-        bins = []
-        for x in sorted(unit, key=lambda x: (-size[x], x)):
-            fits = [b for b in bins if b[0] + size[x] <= limit]
-            if fits:
-                fits[0][0] += size[x]
-                fits[0][1] += unit[x]
-            else:
-                bins.append([size[x], list(unit[x])])
+                    w[k] = w.get(k, 0) + run[x]
+                    out.setdefault(i, {})
+                    out[i][j] = out[i].get(j, 0) + run[x]
+        for (p, q), v in (counts or {}).items():
+            if p in owner and q in owner and owner[p] != owner[q]:
+                i, j = owner[p], owner[q]
+                k = (min(i, j), max(i, j))
+                w[k] = w.get(k, 0) + v
+                if any((ln.call_to() or self.branch(ln)) in self.at and
+                       owner.get(self.where[ln.call_to() or self.branch(ln)]) == j
+                       for g in gs[i] for ln in self.pieces[g]):
+                    out.setdefault(i, {})
+                    out[i][j] = out[i].get(j, 0) + v
+        # several ways, each made better by moving routines about: the one where
+        # control goes least from piece to piece (then the one with fewer)
+        best = None
+        for small in (0, 48, 96):
+            for spare in (0, 16, 8):
+                if spare and not small:
+                    continue
+                got = self.spread(size, w, out, limit, limit // spare if spare else 0, small)
+                if best is None or got[0] < best[0]:
+                    best = got
+        bins = best[1]
+        self.copies = sum(len(b[1]) for b in bins) - len(gs)
         left, order = [set(b[1]) for b in bins], []
         while left:                                 # units that call each other: one bank
             bank = set().union(*order[len(order) // 4 * 4:]) if len(order) % 4 else set()
@@ -547,7 +734,7 @@ class Prog:
         code, rs = run(a, head + places({}) + restext, tmp, "resident")
         off, outs = {}, None
         for _ in range(2):
-            outs = []
+            outs, self.map = [], []
             for u, text in enumerate(texts):
                 used, _far = needs[u]
                 def one(base, org):
@@ -557,6 +744,8 @@ class Prog:
                 outs.append((low, one(BASE, 0)[0], one(0, 0x2000)[0]))
                 off_new = {n: syms[n] for n in banked if banked[n] == u}
                 off.update(off_new)
+                self.map += [(u, syms[n], self.first(where[n])) for ps in [units[u]] for n in
+                             {self.first(p) for p in ps} if n in syms]
         full = mult == 1 and 2048 or 8192
         out = []
         for u, (low, high, moved) in enumerate(outs):
@@ -603,6 +792,8 @@ def main():
     p.add_argument("--banks", action="store_true", help="whole 8K banks, not 2K pieces")
     p.add_argument("--full-vm", action="store_true", help="the whole VM Manager on a stock 64K too")
     p.add_argument("--report", action="store_true")
+    p.add_argument("--profile", help="how often routines hand over to each other (tools/traceprof.c)")
+    p.add_argument("--map", help="write where each routine is: unit offset label")
     p.add_argument("--keep", help="(a source that did not assemble goes here)")
     p.add_argument("source")
     p.add_argument("out")
@@ -640,11 +831,17 @@ def main():
                 print("  %5d  %-16s %s" % (g.size[q], g.first(q), why))
     with open(a.out, "wb") as f:
         f.write(data)
+    if a.map:
+        with open(a.map, "w") as f:
+            for u, o, n in sorted(g.map):
+                f.write("%d %d %s\n" % (u, o, n))
     was = len(g.orig)
     kept = sum(g.size[q] for q in g.why if g.code[q])
     print("mkprog: %s: %d bytes; resident now %d (%d of code, %d stubs), %d %s, %d addresses corrected"
           % (os.path.basename(a.out), was, res, kept, g.stubs, len(units),
              "pieces of 2K" if mult == 1 else "banks of 8K", g.fixes))
+    if g.copies:
+        print("mkprog: %d copies of small routines" % g.copies)
     print("mkprog: %s; on a stock 64K: %s" % ("a desk accessory" if g.acc else "an application", "VM Core" if g.codeonly else
           "the whole VM Manager (%s)" % (", ".join(g.vmuse) or "--full-vm")))
 

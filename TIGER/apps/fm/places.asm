@@ -1,7 +1,7 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
-; FM_PLACES (2026-12-28): where the desk's icons were put (DT_POS, 6 x a byte
+; fm_places (2026-12-28): where the desk's icons were put (DT_POS, 6 x a byte
 ; column and a top row, 0 its own place), in the system drive's TIGER Prefs,
 ; bytes 64-75. A = 0: read (none if there is no such file), else kept.
 ; The deskTop's drive and folder are as they were after it.
@@ -55,7 +55,7 @@ fp_l            lda     ,x+
                 ldx     #fileHeader
                 stx     <r7
                 jsr     WriteFile
-fp_x            lda     dt_cur_drive
+fp_x            lda     dt_cur_drive,pcr
                 cmpa    sysDrv
                 beq     fp_d
                 adda    #8

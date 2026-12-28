@@ -296,8 +296,11 @@ pl_ram          lbsr    win_off
                 bita    #VP_RAM
                 bne     pl_in           ; in a frame: no need to ask
                 ldb     ,s
-                lbsr    hdl
+                com     m_bhold         ; (the button as it was for the program
+                lbsr    hdl             ;   that waits for its code)
                 jsr     k_VMMap
+                lda     #3
+                sta     m_bhold
                 bcc     pl_new
                 pshs    x               ; no room: a home then
                 lbsr    oldest          ; A = that frame

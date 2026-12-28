@@ -1,5 +1,9 @@
 # The deskTop split: a shell and a File Manager (design, 2026-11-15)
 
+**Since 2026-12-28 the two are one program again, its code in banks** (docs/virtual-memory.md section 16): the room this
+split made is there without it. apps/fm keeps the File Manager's routines; the module, `fm_call`, `FM_H`, `FM_SB` and the
+tools fmsyms, fmlink, fmmove and fmcut are gone. What follows is the history.
+
 2026-11-15 Also: "can backgrounds be added now?"
 
 ## Why

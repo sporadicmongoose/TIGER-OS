@@ -167,7 +167,11 @@ gm_fr           ldx     #ui_desc        ; the UI Library in first, if it is
                 jsr     md_load         ;   is no room for it
 gm_ui           jsr     mm_free_pages   ; base memory: what is free, less
                 subd    #MARGIN         ;   the margin, the most asked at
-                bls     gm_nob          ;   most
+                bhi     gm_ub           ;   most
+                jsr     td_evict        ; (2026-12-28) none: the Display Manager,
+                bcs     gm_nob          ;   idle, goes, as for the loaders (from a
+                bra     gm_ui           ;   HyFS drive, which has no swap file, a
+gm_ub                                   ;   stock 64K could not copy to a floppy)
                 tsta
                 bne     gm_mx
                 cmpb    i_nbmax,pcr

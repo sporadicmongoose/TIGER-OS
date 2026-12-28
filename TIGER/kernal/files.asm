@@ -1315,11 +1315,14 @@ la_none         lda     la_new
                 beq     la_nd           ;   pages are kept from now on
                 sta     dt_h
                 clr     edt_ld
+                ldd     la_r1           ; (2026-12-28: its file, for its code
+                std     dt_r1           ;   when it is started in memory)
 la_nd
                 ldd     la_base
                 std     appBase
                 sty     <r7
-                lbra    k_StartAppl
+                lbsr    vm_gone         ; (2026-12-28: the program before it
+                lbra    k_StartAppl     ;   ran from banks: the deskTop)
 la_bad          ldx     #STRUCT_MISMAT  ; not a sound module after all
                 bra     la_fail
 la_mem          ldx     #INSUFF_SPACE
@@ -1330,6 +1333,9 @@ la_fail         pshs    x
                 lda     la_new
                 lbsr    mm_dispose
                 puls    x
+                lda     app_h           ; (2026-12-28: the deskTop went for it:
+                inca                    ;   nothing to return to)
+                beq     la_nomem
                 orcc    #CC_C
 la_err          rts
 la_geos         lda     app_h           ; a GEOS-style file: its own address,
@@ -1359,13 +1365,6 @@ la_nomem        lbra    k_EnterDeskTop
 dt_evict        lda     dt_h
                 cmpa    #$FF
                 beq     dte_no
-                lda     FM_H            ; (0.640) the deskTop's File Manager
-                bmi     dte_f           ;   goes with it (docs/desktop-split.md;
-                anda    #$3F            ;   (0.741: bit 6, running)
-                lbsr    mm_dispose      ;   FM_H $80 up: none; set by the
-                lda     #$FF            ;   deskTop's entry, so only looked at
-                sta     FM_H            ;   while a deskTop is loaded)
-dte_f           lda     dt_h
                 lbsr    mm_dispose
                 cmpa    app_h
                 bne     dte_1
@@ -1373,6 +1372,9 @@ dte_f           lda     dt_h
                 stb     app_h
                 ldd     #0              ; (0.568) its recoverVector goes
                 std     recoverVector   ;   with it (a desk accessory's box
+                tst     VM_SHARE+9      ; (2026-12-28; cd_d) its code's pieces and
+                bne     dte_1           ;   what brings them in too, unless an
+                lbsr    vm_gone         ;   accessory runs from banks as well
 dte_1           lda     #$FF            ;   would call into freed pages)
                 sta     dt_h
                 andcc   #~CC_C
@@ -1399,6 +1401,7 @@ dt_h            fcb     $FF             ; the resident deskTop's pages
 edt_ld          fcb     0               ; EnterDeskTop is loading it
 la_pages        fcb     0
 la_r1           fdb     0
+dt_r1           fdb     0
 la_base         fdb     0
 la_new          fcb     $FF             ; the module being loaded
 la_hdr          zmb     M_PRGSIZE
@@ -1709,6 +1712,10 @@ edt_nb          lbsr    tk_unload       ; its virtual memory, the video driver
                 sta     app_h
                 stx     appBase
                 sty     <r7
+                ldd     dt_r1           ; (2026-12-28) its code is in its file
+                std     la_r1
+                lda     sysDrv
+                lbsr    k_SetDevice
                 lbra    k_StartAppl
 edt_gone        lbsr    dt_evict        ; damaged: read it again
                 ldd     #0

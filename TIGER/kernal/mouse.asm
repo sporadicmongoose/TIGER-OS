@@ -471,11 +471,22 @@ mi_x            rts
                 beq     mr_b
                 pshs    a
                 lda     kmsKeys+4
-                bsr     m_kh
+                lbsr    m_kh
                 puls    a
                 beq     mr_b
                 clra
-mr_b            cmpa    <mouseData
+mr_b            cmpa    m_raw           ; (2026-12-28) a press, and when: the
+                beq     mr_b0           ;   main loop may be busy past it
+                sta     m_raw
+                bne     mr_b0
+                inc     m_prs
+                ldb     <k_ticks+1
+                stb     m_prt
+mr_b0           tst     m_bhold         ; what programs see stands still while
+                beq     mr_b1           ;   a press is handed over late, or a
+                dec     m_bhold         ;   handler's code is read (farcall.asm)
+                bra     mr_axes
+mr_b1           cmpa    <mouseData
                 beq     mr_axes
                 sta     <mouseData
                 lda     <pressFlag

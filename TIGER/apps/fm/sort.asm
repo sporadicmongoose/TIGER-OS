@@ -1,12 +1,12 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
-av_set          sta     dt_view        
+av_set          sta     dt_view,pcr
                 jsr     GotoFirstMenu
                 bsr     dt_sort
-                clr     dt_cur_page    
-                tst     dt_win_open    
+                clr     dt_cur_page,pcr
+                tst     dt_win_open,pcr
                 beq     *+5            
-                jmp     dt_page_redraw 
+                lbra    dt_page_redraw
                 rts
 ; dt_sort: DT_ORD and dt_vn from dt_view: the files it shows (all, or the
 ; applications or desk accessories), sorted. (0.572: up to 255 files, none
@@ -17,19 +17,19 @@ av_set          sta     dt_view
 ; none - then a Shell sort. Size and date: the larger and the newer first,
 ; then by name; type: then by name.)
 dt_sort         lda     #$FF            ; (the rows kept: of another order)
-                ldx     #dt_rtag       
+                leax    dt_rtag,pcr
                 sta     ,x
                 sta     1,x
                 sta     2,x
                 sta     3,x
-                clr     dt_vn          
+                clr     dt_vn,pcr
                 ldd     #0
-                std     dt_kb          
-                lda     dt_view        
+                std     dt_kb,pcr
+                lda     dt_view,pcr
                 beq     dts_id
                 cmpa    #DV_APPL
                 bhs     dts_ps          ; the types only: no keys
-                lda     dt_file_count  
+                lda     dt_file_count,pcr
                 cmpa    #2
                 blo     dts_id
                 ldb     #16
@@ -39,44 +39,44 @@ dt_sort         lda     #$FF            ; (the rows kept: of another order)
                 bsr     dts_al
                 bcc     dts_ps
 dts_id          clrb                    ; the folder's order
-dts_i           cmpb    dt_file_count  
+dts_i           cmpb    dt_file_count,pcr
                 bhs     dts_ix
-                ldx     #DT_ORD        
+                leax    DT_ORD,pcr
                 abx
                 stb     ,x
                 incb
                 bra     dts_i
-dts_ix          stb     dt_vn          
+dts_ix          stb     dt_vn,pcr
                 rts
 ; B = a key's size: pool pages for every file's; carry set: no room
-dts_al          stb     dt_ew          
-                lda     dt_file_count  
+dts_al          stb     dt_ew,pcr
+                lda     dt_file_count,pcr
                 mul
                 cmpd    #FM_KEYS        ; (0.649) few enough: the icon cache's
                 bhi     dal_p           ;   room (fixed RAM; the pool is often
-                clr     dt_kpg          ;   full beside the deskTop), its icons
+                clr     dt_kpg,pcr      ;   full beside the deskTop), its icons
                 ldx     #DT_ICACHE      ;   read again after (dts_r)
-                stx     dt_kb
+                stx     dt_kb,pcr
                 andcc   #$FE
                 rts
 dal_p           addd    #255
                 tfr     a,b
-                stb     dt_kpg         
+                stb     dt_kpg,pcr
                 jsr     mm_alloc
                 bcs     dal_x
-                stx     dt_kb          
+                stx     dt_kb,pcr
 dal_x           rts
-dts_ps          clr     dt_si                 ; the folder's files, one by one
+dts_ps          clr     dt_si,pcr             ; the folder's files, one by one
                 jsr     Get1stDirEntry
 dts_p           bcs     dts_pe
                 cmpy    #0
                 bne     dts_pe
-                lda     dt_si          
-                cmpa    dt_file_count  
+                lda     dt_si,pcr
+                cmpa    dt_file_count,pcr
                 bhs     dts_pe
-                jsr     dt_typ         
-                sta     dt_kt          
-                ldb     dt_view        
+                lbsr    dt_typ
+                sta     dt_kt,pcr
+                ldb     dt_view,pcr
                 cmpb    #DV_APPL
                 blo     dts_in
                 cmpa    #APPLICATION
@@ -86,47 +86,47 @@ dts_p           bcs     dts_pe
                 lda     #DV_DACC
                 bra     dts_cv
 dts_ap          lda     #DV_APPL
-dts_cv          cmpa    dt_view        
+dts_cv          cmpa    dt_view,pcr
                 bne     dts_nx
-dts_in          ldx     dt_kb          
+dts_in          ldx     dt_kb,pcr
                 beq     dts_o
-                lda     dt_vn          
+                lda     dt_vn,pcr
                 lbsr    dt_eadr
                 tfr     x,u
                 lbsr    dt_mkkey
                 bra     dts_c
-dts_o           ldb     dt_vn          
-                ldx     #DT_ORD        
+dts_o           ldb     dt_vn,pcr
+                leax    DT_ORD,pcr
                 abx
-                lda     dt_si          
+                lda     dt_si,pcr
                 sta     ,x
-dts_c           inc     dt_vn          
-dts_nx          inc     dt_si          
+dts_c           inc     dt_vn,pcr
+dts_nx          inc     dt_si,pcr
                 jsr     GetNxtDirEntry
                 bra     dts_p
-dts_pe          ldx     dt_kb          
+dts_pe          ldx     dt_kb,pcr
                 beq     dts_x
                 lbsr    dt_shell
-                clr     dt_si                 ; the order into DT_ORD
-dts_w           lda     dt_si          
-                cmpa    dt_vn          
+                clr     dt_si,pcr             ; the order into DT_ORD
+dts_w           lda     dt_si,pcr
+                cmpa    dt_vn,pcr
                 bhs     dts_r
                 lbsr    dt_eadr
-                ldb     dt_ew          
+                ldb     dt_ew,pcr
                 decb
                 lda     b,x
-                ldb     dt_si          
-                ldx     #DT_ORD        
+                ldb     dt_si,pcr
+                leax    DT_ORD,pcr
                 abx
                 sta     ,x
-                inc     dt_si          
+                inc     dt_si,pcr
                 bra     dts_w
-dts_r           ldx     dt_kb          
-                ldb     dt_kpg         
+dts_r           ldx     dt_kb,pcr
+                ldb     dt_kpg,pcr
                 beq     dts_ic          ; (the icon cache's room: its icons
                 jsr     mm_rel          ;   to be read again)
                 rts
-dts_ic          ldx     #dt_icv
+dts_ic          leax    dt_icv,pcr
                 ldb     #DT_MAXF
 dts_iv          clr     ,x+
                 decb
@@ -134,22 +134,22 @@ dts_iv          clr     ,x+
 dts_x           rts
 
 ; A = a key's number: X = it
-dt_eadr         ldb     dt_ew          
+dt_eadr         ldb     dt_ew,pcr
                 mul
-                addd    dt_kb          
+                addd    dt_kb,pcr
                 tfr     d,x
                 rts
 
 ; U = a key, made of the file in dirEntryBuf (its type dt_kt, its number
 ; dt_si, the key's last byte)
 dt_mkkey        tfr     u,y
-                ldb     dt_ew          
+                ldb     dt_ew,pcr
                 decb
                 leau    b,u
-                lda     dt_view        
+                lda     dt_view,pcr
                 cmpa    #DV_TYPE
                 bne     dmk_1
-                lda     dt_kt          
+                lda     dt_kt,pcr
                 sta     ,y+
                 bra     dmk_n
 dmk_1           ldb     #2
@@ -173,7 +173,7 @@ dmk_l           pshs    u
                 bsr     dtb_up
                 sta     ,y+
                 bra     dmk_l
-dmk_x           lda     dt_si          
+dmk_x           lda     dt_si,pcr
                 sta     ,u
                 rts
 dtb_up          cmpa    #$A0            ; (the name's padding: before any
@@ -187,25 +187,25 @@ dtu_1           cmpa    #'a
 dtu_x           rts
 
 ; The keys (dt_vn of them, dt_ew bytes each, at dt_kb) into order
-dt_shell        lda     dt_vn          
-                sta     dt_gap         
-dsh_g           lsr     dt_gap         
+dt_shell        lda     dt_vn,pcr
+                sta     dt_gap,pcr
+dsh_g           lsr     dt_gap,pcr
                 beq     dsh_x
-                lda     dt_gap         
-                sta     dt_sb          
-dsh_i           lda     dt_sb          
-                cmpa    dt_vn          
+                lda     dt_gap,pcr
+                sta     dt_sb,pcr
+dsh_i           lda     dt_sb,pcr
+                cmpa    dt_vn,pcr
                 bhs     dsh_g
-                sta     dt_sj          
-dsh_j           lda     dt_sj          
-                cmpa    dt_gap         
+                sta     dt_sj,pcr
+dsh_j           lda     dt_sj,pcr
+                cmpa    dt_gap,pcr
                 blo     dsh_n
                 lbsr    dt_eadr
                 tfr     x,u
-                lda     dt_sj          
-                suba    dt_gap         
+                lda     dt_sj,pcr
+                suba    dt_gap,pcr
                 lbsr    dt_eadr
-                ldb     dt_ew          
+                ldb     dt_ew,pcr
                 pshs    x,u
 dsh_c           lda     ,x+
                 cmpa    ,u+
@@ -216,7 +216,7 @@ dsh_c           lda     ,x+
 dsh_ok          puls    x,u
                 bra     dsh_n
 dsh_sw          puls    x,u
-                ldb     dt_ew          
+                ldb     dt_ew,pcr
 dsh_s           lda     ,x
                 pshs    a
                 lda     ,u
@@ -225,11 +225,11 @@ dsh_s           lda     ,x
                 sta     ,u+
                 decb
                 bne     dsh_s
-                lda     dt_sj          
-                suba    dt_gap         
-                sta     dt_sj          
+                lda     dt_sj,pcr
+                suba    dt_gap,pcr
+                sta     dt_sj,pcr
                 bra     dsh_j
-dsh_n           inc     dt_sb          
+dsh_n           inc     dt_sb,pcr
                 bne     dsh_i
 dsh_x           rts
 FM_KEYS         equ     1024            ; (0.649) the sort's keys in the icon
