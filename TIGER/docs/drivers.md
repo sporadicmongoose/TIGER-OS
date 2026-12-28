@@ -162,6 +162,19 @@ conversion to its 60 Hz work.
 - **Not covered:** the start-up screen (before any driver; the driver converts the whole screen when it starts) and
   Swap Windows (64K machines only).
 
+**The drawing entries (2026-12-28).** The jump table is in RAM, and everything the GUI draws goes through it: programs,
+libraries, and the Kernal itself (menus, boxes, titles, text). So a driver with a screen of its own takes the drawing
+over by writing its addresses into these entries, and puts the old ones back when it goes:
+
+- Rectangle, InvertRectangle, HorizontalLine, VerticalLine, InvertLine, DrawPoint, DrawLine, BitmapUp, BitmapClip,
+  BitOtherClip, PutChar, RecoverRectangle, RecoverLine, ImprintRectangle, TestPoint, GetScanLine.
+- FrameRectangle and SmallPutChar call those, and the inline forms (i_) too, so they follow by themselves.
+- Not among them, as they aren't calls: the pointer, sprites, and the save-under area's copies (kernal/mouse.asm,
+  kernal/saveunder.asm).
+- `scrXMax` and `scrYMax` (kernal/kvars.inc), with `scrWidth` and `scrHeight`, are the screen's size.
+
+A Kernal routine calls `Rectangle`, never `k_Rectangle`: the same three bytes. `make tests` checks it (tools/drawcheck.py).
+
 ## 4. The input driver
 
 Panels (2026-11-02): **Keyboard Mouse** (the Kernal's: its keys, its own speed, the key repeat) stands

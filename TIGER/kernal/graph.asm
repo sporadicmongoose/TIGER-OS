@@ -347,11 +347,11 @@ k_FrameRectangle
                 lda     <r2L            ; top edge
                 sta     <r11L
                 lda     <g_fpat
-                lbsr    k_HorizontalLine
+                jsr     HorizontalLine
                 lda     <r2H            ; bottom edge
                 sta     <r11L
                 lda     <g_fpat
-                lbsr    k_HorizontalLine
+                jsr     HorizontalLine
                 ldd     <r3             ; save r3, r4
                 pshs    d
                 ldd     <r4
@@ -363,11 +363,11 @@ k_FrameRectangle
                 ldd     2,s             ; left edge at the old r3
                 std     <r4
                 lda     <g_fpat
-                lbsr    k_VerticalLine
+                jsr     VerticalLine
                 ldd     ,s              ; right edge at the old r4
                 std     <r4
                 lda     <g_fpat
-                lbsr    k_VerticalLine
+                jsr     VerticalLine
                 puls    d
                 std     <r4
                 puls    d

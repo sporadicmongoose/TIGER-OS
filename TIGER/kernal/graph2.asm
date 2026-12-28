@@ -27,26 +27,26 @@ gi_rect         lda     ,x+
 k_i_Rectangle   ldx     ,s
                 bsr     gi_rect
                 stx     ,s              ; return past the data
-                lbra    k_Rectangle
+                jmp     Rectangle
 
 k_i_RecoverRectangle
                 ldx     ,s
                 bsr     gi_rect
                 stx     ,s
-                lbra    k_RecoverRectangle
+                jmp     RecoverRectangle
 
 k_i_ImprintRectangle
                 ldx     ,s
                 bsr     gi_rect
                 stx     ,s
-                lbra    k_ImprintRectangle
+                jmp     ImprintRectangle
 
 k_i_FrameRectangle
                 ldx     ,s
                 bsr     gi_rect
                 lda     ,x+
                 stx     ,s
-                lbra    k_FrameRectangle
+                jmp     FrameRectangle
 
 k_i_BitmapUp    ldx     ,s
                 ldd     ,x++
@@ -60,7 +60,7 @@ k_i_BitmapUp    ldx     ,s
                 lda     ,x+
                 sta     <r2H
                 stx     ,s
-                lbra    k_BitmapUp
+                jmp     BitmapUp
 
 k_i_PutString   puls    x               ; the data; we return after the string
                 ldd     ,x++
@@ -135,7 +135,7 @@ gs_line         ldd     GraphPenX       ; from the pen ...
                 sta     <r11H
                 andcc   #~CC_N
                 orcc    #CC_C           ; draw
-                lbra    k_DrawLine
+                jmp     DrawLine
 
 ; r2/r3/r4 = the box between the pen and the point read (sorted)
 gs_box          bsr     gs_coord
@@ -161,11 +161,11 @@ gb_y2           sta     <r2H
                 rts
 
 gs_rect         bsr     gs_box
-                lbra    k_Rectangle
+                jmp     Rectangle
 
 gs_frame        bsr     gs_box
                 lda     #$FF
-                lbra    k_FrameRectangle
+                jmp     FrameRectangle
 
 gs_pat          ldx     <r0
                 lda     ,x+

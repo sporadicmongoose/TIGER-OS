@@ -123,7 +123,7 @@ grs_zero        ldy     #0
 ;----------------------------------------------------------------------
 ; SmallPutChar: fast PutChar for printable ASCII
 ;----------------------------------------------------------------------
-k_SmallPutChar  lbra    k_PutChar
+k_SmallPutChar  jmp     PutChar
 
 ;----------------------------------------------------------------------
 ; PutString: r0 = zero-terminated string; r11, r1H as PutChar.
@@ -134,7 +134,7 @@ k_PutString     ldx     <r0
                 stx     <r0
                 tsta
                 beq     ps_done
-                lbsr    k_PutChar
+                jsr     PutChar
                 bra     k_PutString
 ps_done         rts
 
@@ -148,7 +148,7 @@ ps_done         rts
 ;----------------------------------------------------------------------
 k_TitleBar      lda     #1              ; the bar
                 jsr     k_SetPattern
-                jsr     k_Rectangle
+                jsr     Rectangle
                 ldd     <r4             ; (kept: the bar's columns)
                 pshs    d
                 ldd     <r3
@@ -219,7 +219,7 @@ tb_d            ldx     <r0
                 beq     tb_x
                 lda     ,x+
                 stx     <r0
-                jsr     k_PutChar
+                jsr     PutChar
                 bra     tb_d
 tb_x            leas    2,s
                 clr     <currentMode
@@ -246,7 +246,7 @@ pw_l            ldx     <r0
                 leax    1,x             ; a space: drawn (one ending a line
                 stx     <r0             ;   just falls past the margin)
                 lda     #' '
-                lbsr    k_PutChar
+                jsr     PutChar
                 bra     pw_l
 pw_w            ldd     #0              ; the word's width
                 pshs    d
@@ -282,7 +282,7 @@ pw_dl           ldx     <r0             ; the word
                 beq     pw_l
                 leax    1,x
                 stx     <r0
-                lbsr    k_PutChar
+                jsr     PutChar
                 bra     pw_dl
 pw_x            leax    1,x
                 stx     <r0

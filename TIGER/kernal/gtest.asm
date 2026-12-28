@@ -377,7 +377,7 @@ db_draw_logo    leax    logo_tiger,pcr
                 sta     <r2L
                 lda     #32
                 sta     <r2H
-                lbra    k_BitmapUp
+                jmp     BitmapUp
 
 logo_tiger
                 fcb     $84,$00,$00,$00,$00

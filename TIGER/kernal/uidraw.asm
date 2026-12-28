@@ -45,9 +45,9 @@ tdk_f           puls    d
                 pshs    x
                 clra
                 lbsr    k_SetPattern
-                lbsr    k_Rectangle
+                jsr     Rectangle
                 lda     #$FF
-                lbsr    k_FrameRectangle
+                jsr     FrameRectangle
                 puls    x
                 stx     <curPattern
 tdk_x           rts

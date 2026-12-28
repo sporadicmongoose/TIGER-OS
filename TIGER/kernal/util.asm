@@ -571,7 +571,7 @@ pd_render       tst     <r3L
                 clrb
 pd_print_loop   lda     b,u
                 pshs    b,u
-                lbsr    k_PutChar
+                jsr     PutChar
                 puls    u,b
                 incb
                 cmpb    <r3L
