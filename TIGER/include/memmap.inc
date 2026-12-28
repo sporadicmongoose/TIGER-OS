@@ -255,7 +255,9 @@ VM_SHARE        equ     $8ED0           ; $8ED0-$8EDF  (2026-12-27) the VM Manag
                                         ;   fc_cnt (far calls: the frames kept for waiting
                                         ;   segments), +8 cd_h (its own code), +9 cd_d (an
                                         ;   accessory's), +10 dc_desc.
-                                        ;   ($8ECD-$8ECF and $8EFD-$8EFF still free)
+                                        ;   ($8ECE-$8ECF and $8EFD-$8EFF still free)
+fc_ctx          equ     $8ECD           ; $8ECD        (2026-12-28) far calls: who runs, a bit: the
+                                        ;   program $80, a background task $40-$08
 dt_wpy          equ     $8EEC           ; $8EEC  (2026-12-28) how far the deskTop's window is
 dt_wpx          equ     $8EED           ; $8EED-$8EEE  moved from its first place: rows, dots,
 dt_wpc          equ     $8EEF           ; $8EEF    the dots in bytes
@@ -282,7 +284,8 @@ VM_PT           equ     $9028           ; $9028-$9127  virtual memory: page tabl
 VM_SB           equ     $9128           ; $9128-$9187  swap slots in use (1 bit each: 768)
 FC_WT           equ     $9188           ; $9188-$91A7  (2026-12-27) far calls: the pieces that wait
                                         ;   (or run): 16 x (page's number + $80, 0 none; its
-                                        ;   frame). Cleared with the tables around it
+                                        ;   frame + the bits, as fc_ctx, of who waits there).
+                                        ;   No gaps. Cleared with the tables around it
 VM_FR           equ     $91A8           ; $91A8-$91B7  RAM frames (4 x 4)
 VM_OBJ          equ     $91B8           ; $91B8-$91D7  VM handles (16 x 2: first page, count)
 VM_AGE          equ     $91D8           ; $91D8        the mapping clock

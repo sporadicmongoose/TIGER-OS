@@ -442,7 +442,7 @@ a Color Computer 3.
   kept in the pool when the program under it can redraw (`recoverVector`): up to 13 pages, which the accessory's code and
   the UI Library need. **An application should set recoverVector to a routine that draws its whole screen;** without one
   the picture is kept as before, or lost where it finds no room.
-- **Speed:** a call from one piece to another takes about 1.5 ms on a stock 64K when both are in memory (1 ms with an
+- **Speed:** a call from one piece to another takes about 1.6 ms on a stock 64K when both are in memory (1 ms with an
   MMU), else a read of 2K from the drive. Menus, boxes and drawing show no difference. Code that calls back and forth all the
   time does: Chess divided answers in 40 to 90 seconds from a HyFS drive on a stock 64K, where whole it takes about 4 (with
   a MOOH: 4 at most). **Keep such a loop in one routine group or name it `resident`; and leave a program whole that fits well.**
@@ -467,7 +467,15 @@ a Color Computer 3.
   each that left without VMFree kept its handles until the next cold start; the manager's search for a frame counted wrongly after the first, so only two of the four frames
   were ever used and a wrong one could go back to the pool; the windows' registers started as page 0, not as none; and a
   far call that finds no room for its module has an idle 8K frame put away first.
-- **Tests:** `tools/check_banks.py` (two programs, divided and whole, must look the same).
+- **Background tasks (2026-12-28):** a task may be in banks as the program is, and Yield, Sleep or end in a piece. Give
+  Spawn the routine as always: it gets its stub. A task lets go what it mapped (VMUnmap) before it yields or sleeps.
+  With no MMU a piece stays at its address until everyone who waits in it, program or task, has returned: `fc_ctx`
+  (memmap.inc) says who runs, one bit each ($80 the program, $40-$08 the tasks), and an entry of `FC_WT` has the bits of
+  those who wait, beside its frame. The list has no gaps, whatever the order they return in. The scheduler keeps the
+  piece each one is in, and has the far calls put it back (`back`, six bytes before their first routine). A task that
+  ends or is killed gives up its places. The 16 places are for the program and its tasks together. **Keep a task's loop
+  in few pieces:** with no MMU each turn may read the drive, for the task's piece and then the program's.
+- **Tests:** `tools/check_tkbank.py` (a program and three tasks in ten pieces), `tools/check_banks.py` (two programs, divided and whole, must look the same).
 
 ### The deskTop in banks (2026-12-28)
 - **What it is:** apps/desktop.asm includes the routines of apps/fm, which were the module "File Manager" (its loader and

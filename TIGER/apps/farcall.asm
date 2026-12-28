@@ -26,6 +26,12 @@
 ;   On a MOOH or Color Computer 3 a page in a block is shown in the paging
 ; window instead: always the same address, no frame and no home.
 ;
+; (2026-12-28) Background tasks wait in segments too, and the program and
+; several tasks may wait in one: fc_ctx says who runs (a bit: the program $80,
+; a task one of $40-$08; the Scheduler sets it, drivers/sched.asm), and a
+; segment's entry in FC_WT keeps, beside its home, the bits of those that wait
+; in it. Its home is given up when the last of them has returned.
+;
 ; Two programs can have code in banks: the application and a desk accessory
 ; over it (`which`). Inside, a segment is its page's number in the VM
 ; Manager's table (fc_cur too), so the two never mix.
@@ -57,10 +63,12 @@ mod_start       fdb     M_SYNC
 mod_name        fcs     "Far Calls"
 fc_exports      fdb     fc_first
 
+                lbra    back            ; (at fc_first-6: the Scheduler, for a task
+                                        ;   or the program going on)
                 lbra    fc_give         ; (at fc_first-3: kernal/modstub.asm fcg_go)
 ; from the Kernal's fc_swi3 (its BSR's return on the SWI3's frame)
 fc_first        leas    2,s
-                leax    fc_call,pcr
+                leax    <fc_call,pcr
                 stx     SV_SWI3+1
                 ldd     #0
                 std     fc_cnt
@@ -104,11 +112,7 @@ fcc_1           cmpa    #VM_OBJS        ; the page's own number, from here on
                 leax    a,x
                 cmpb    1,x
                 bhs     fcc_b
-                addb    ,x
-                bpl     fcc_2
-fcc_b           ldx     #INV_RECORD
-                bra     fcc_e
-fcc_2
+                addb    ,x              ; (128 up: place refuses it)
                 lbsr    place
                 bcs     fcc_e
                 sta     15,s
@@ -117,9 +121,10 @@ fcc_2
                 tfr     y,d
                 addd    10,s
                 std     10,s
-                leax    fc_ret,pcr
+                leax    <fc_ret,pcr
                 stx     12,s
                 rti
+fcc_b           ldx     #INV_RECORD
 fcc_e           stx     4,s             ; skipped: carry set, X the error
                 lda     ,s
                 ora     #CC_C
@@ -143,12 +148,20 @@ fc_ret          pshs    u,y,x,dp,b,a,cc
                 ldb     fc_cur
                 lbsr    hget
                 bne     fcr_1
-                ldb     1,x
-                clr     ,x
+                ldb     1,x             ; not this one's any more
+                eorb    fc_ctx
+                stb     1,x
+                cmpb    #VM_FRAMES
+                bhs     fcr_1           ; (others wait in it)
+fcr_g           ldu     2,x             ; out of the list: no gaps. (The word
+                cmpx    #FC_WT+FC_WN-2  ;   past it is VM_FR's first, not one)
+                beq     fcr_e
+                stu     ,x++
+                bmi     fcr_g           ; (a free one moved: that was the last)
+fcr_e           clr     ,x
                 ldu     #fc_cnt
-                dec     b,u
-                bne     fcr_1           ; (another waits for this frame)
-                ldb     fc_cur
+                dec     b,u             ; (its page may move, also if another
+                ldb     fc_cur          ;   waits for that frame)
                 lbsr    pte
                 bcs     fcr_1           ; (the program freed its code)
                 lda     ,x
@@ -187,7 +200,7 @@ wh_res          lda     1,s
                 cmpa    2,x
                 bls     wh_a
                 lda     fc_cur
-                cmpa    #NONE
+                inca
                 beq     wh_a
 wh_pc           lda     fc_cur
                 bsr     da_obj
@@ -196,7 +209,7 @@ wh_pc           lda     fc_cur
                 blo     wh_da
 wh_a            puls    b,x
                 bra     wh_app
-wh_da           ldx     sv_ret,pcr      ; its first call: RstrAppl will go
+wh_da           ldx     <sv_ret,pcr      ; its first call: RstrAppl will go
                 bne     wh_h            ;   through fc_out
                 ldx     da_sp
                 ldd     ,x
@@ -234,12 +247,10 @@ fc_out          leas    -2,s
                 pshs    cc,x
                 ldd     sv_ret,pcr
                 std     3,s
-                clr     sv_ret,pcr
-                clr     sv_ret+1,pcr
                 ldd     <r0
                 pshs    d
-                clra
-                clrb
+                ldd     #0
+                std     sv_ret,pcr
                 std     <r0
                 lda     #$80
                 jsr     k_VMLoadVLIR
@@ -253,9 +264,8 @@ fc_out          leas    -2,s
 ; B = the segment to go on in, or none: there again
 back            stb     fc_cur
                 cmpb    #NONE
-                bne     bk_s
-                bra     win_off
-bk_s            bsr     place
+                beq     win_off
+                bsr     place
                 bcs     bk_no
                 tsta                    ; (a new place for one that waits:
                 bne     bk_no           ;   cannot be)
@@ -276,24 +286,36 @@ wo_x            rts
 ; kept. Carry set: X the error.
 ;----------------------------------------------------------------------
 place           cmpb    #VM_PAGES
-                blo     pl_ok
-                ldx     #INV_RECORD
-                orcc    #CC_C
-                rts
-pl_ok           pshs    b
-                bsr     hget
+                lbhs    pt_no
+                pshs    b
+                lbsr    hget
                 lbeq    pl_home
-                tst     mmuKind         ; in a block: through the window
-                beq     pl_ram
-                lbsr    block
+                tst     mmuKind         ; in the MOOH's or Color Computer 3's
+                beq     pl_ram          ;   block: through the window. Read from
+                ldb     ,s              ;   the tables (0.688: a far call must
+                lbsr    pte             ;   not need the VM Manager's own room);
+                bcs     pl_ram          ;   else asked
+                lda     ,x
+                anda    #VP_RAM|VP_SWAP|VP_HI
+                cmpa    #VP_SWAP
+                bne     pl_ask
+                lda     1,x
+                adda    moohB0
+                ldb     1,x
+                cmpb    moohN
+                blo     pl_win
+pl_ask          ldb     ,s
+                lbsr    hdl
+                jsr     k_VMBlock
                 bcs     pl_ram
+pl_win          equ     *
                 sta     win3
                 sta     WIN_TR
                 ldy     #WIN_ADDR
                 clra                    ; (carry clear)
                 puls    b,pc
 
-pl_ram          lbsr    win_off
+pl_ram          bsr     win_off
                 ldb     ,s
                 lbsr    pte
                 bcs     pl_err
@@ -307,9 +329,8 @@ pl_ram          lbsr    win_off
                 lda     #3
                 sta     m_bhold
                 bcc     pl_new
-                pshs    x               ; no room: a home then
                 lbsr    oldest          ; A = that frame
-                puls    x
+                                        ;   (no room: a home then; X kept)
                 bcs     pl_err          ; none
                 ldb     ,s
                 lbsr    swap
@@ -324,11 +345,13 @@ pl_in           ldb     1,x             ; its frame is its home now
                 lda     3,s
                 ora     #$80
                 ldb     ,s
+                orb     fc_ctx
                 std     ,x
+                ldb     ,s
                 ldx     #fc_cnt
                 inc     b,x
                 puls    b,x
-                lbsr    touch
+                bsr     touch
                 lda     #1
                 andcc   #~CC_C
                 puls    b,pc
@@ -356,6 +379,7 @@ pl_home         lda     1,x
                 ldb     1,s
                 lbsr    pte             ; there still?
                 puls    a
+                anda    #VM_FRAMES-1
                 ldb     ,x
                 bitb    #VP_RAM
                 bne     plh_in
@@ -364,8 +388,17 @@ pl_home         lda     1,x
                 bcs     pl_err
                 ldb     ,s
                 lbsr    pte
-plh_in          lbsr    touch
-                clra
+plh_in          bsr     touch
+                ldb     ,s
+                bsr     hget
+                lda     1,x             ; does this one wait in it yet?
+                bita    fc_ctx
+                bne     plh_w
+                ora     fc_ctx
+                sta     1,x
+                lda     #1              ; no: now it does
+                fcb     $21             ; (brn: over the clra; the carry is
+plh_w           clra                    ;   clear since hget)
                 puls    b,pc
 
 ; X = the page's table entry: mapped, used now; Y = where
@@ -394,20 +427,24 @@ ol_l            ldx     #fc_cnt
                 lbsr    frame
                 bsr     lent
                 bcs     ol_n
-                lda     VM_AGE
-                suba    FR_AGE,u
-                cmpa    1,s
-                blo     ol_n
-                sta     1,s
-                stb     ,s
+                bsr     older
 ol_n            incb
                 cmpb    #VM_FRAMES
                 blo     ol_l
                 puls    d,x,u
-                cmpa    #NONE
-                beq     fg_no
-                andcc   #~CC_C
+                adda    #1              ; (NONE: carry set)
+                deca
                 rts
+
+; B = a frame, U its entry: the best so far (the caller's first two bytes on
+; the stack: it, its age) if it was used longer ago
+older           lda     VM_AGE
+                suba    FR_AGE,u
+                cmpa    3,s
+                blo     od_x
+                sta     3,s
+                stb     2,s
+od_x            rts
 
 ; U = a frame: carry set if data is mapped there (a big page: taken so): a
 ; page mapped that has no home
@@ -445,12 +482,7 @@ fg_l            ldx     #fc_cnt
                 lda     ,x
                 bita    #VP_MAP|VP_CHG
                 bne     fg_n
-                lda     VM_AGE
-                suba    FR_AGE,u
-                cmpa    1,s
-                blo     fg_n
-                stb     ,s
-                sta     1,s
+                bsr     older
 fg_n            incb
                 cmpb    #VM_FRAMES
                 blo     fg_l
@@ -498,7 +530,7 @@ swap            pshs    d
                 bcc     sw_x
                 pshs    x
                 ldb     2,s
-                lbsr    pte             ; (did it leave?)
+                bsr     pte             ; (did it leave?)
                 bcs     sw_no
                 lda     ,x
                 bita    #VP_RAM
@@ -510,9 +542,7 @@ sw_no           puls    x
 sw_x            leas    3,s
                 rts
 ; the VM Manager's vm_mapat: X = the frame
-mapat           bsr     ma_h
-                bra     ma_go
-ma_h            pshs    a
+mapat           pshs    a
                 bsr     hdl             ; A = the handle, B = the page in it
                 pshs    d
                 ldb     2,s
@@ -520,7 +550,10 @@ ma_h            pshs    a
                 tfr     d,x
                 puls    d
                 leas    1,s
-                rts
+                pshs    d,x,y,u
+                ldb     #26*2
+                ldx     #vm_desc
+                jmp     md_go
 ; B = a page's number -> A = its handle, B = the page in it (X lost)
 hdl             ldx     #VM_OBJ
                 clra
@@ -538,11 +571,6 @@ hd_n            leax    2,x
                 rts                     ; (none: a handle the manager refuses)
 hd_y            leas    1,s
                 rts
-ma_go           pshs    d,x,y,u
-                ldb     #26*2
-                ldx     #vm_desc
-                jmp     md_go
-
 ; A = a frame -> U its entry; A, B kept
 frame           pshs    a
                 ldu     #VM_FR
@@ -564,30 +592,6 @@ pte             cmpb    #VM_PAGES
 pt_no           ldx     #INV_RECORD
                 orcc    #CC_C
                 rts
-
-; block: the segment (under the return, on the stack) -> A = the MOOH's or
-; Color Computer 3's block it is in, carry clear. Read from the tables
-; (0.688: a far call must not need the VM Manager's own room); else asked
-block           ldb     2,s
-                bsr     pte
-                bcs     bl_x
-                lda     ,x              ; a swap copy, not in a frame, in a
-                bita    #VP_RAM         ;   block
-                bne     bl_ask
-                bita    #VP_SWAP
-                beq     bl_ask
-                bita    #VP_HI
-                bne     bl_ask
-                lda     1,x
-                cmpa    moohN
-                bhs     bl_ask
-                adda    moohB0
-                andcc   #~CC_C
-bl_x            rts
-bl_ask          ldb     2,s
-                bsr     hdl
-                jmp     k_VMBlock
-
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

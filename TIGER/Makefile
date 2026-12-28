@@ -815,11 +815,11 @@ $(BUILD)/hyfsmem.mod: drivers/hyfswrite.asm include/*.inc $(BUILD)/geosvars.inc 
 	$(LWASM) $(ASFLAGS) -I drivers -DHYMEM --format=raw -o $(BUILD)/hyfsmem.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/hyfsmem.raw $@
 # (0.733) the Scheduler (the Color Computer 2's: cooperative tasks)
-SCSYMS := sc_vec sc_lpv ml_idle mm_newtop mm_start mm_dispose dk_live
+SCSYMS := sc_vec sc_lpv ml_idle mm_newtop mm_start mm_dispose dk_live fc_desc
 $(BUILD)/scsyms.inc: $(BUILD)/kernal.bin tools/ksyms.py
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal.lst $(SCSYMS) > $@
-$(BUILD)/sched.mod: drivers/sched.asm include/*.inc $(BUILD)/scsyms.inc tools/mkmod.py
-	$(LWASM) $(ASFLAGS) -I drivers --format=raw -o $(BUILD)/sched.raw $<
+$(BUILD)/sched.mod: drivers/sched.asm apps/vmcommon.inc include/*.inc $(BUILD)/scsyms.inc tools/mkmod.py
+	$(LWASM) $(ASFLAGS) -I drivers -I apps --format=raw -o $(BUILD)/sched.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/sched.raw $@
 # the Color Computer 3's Scheduler (the same calls; the frame's IRQ ends a
 # background task's turn: drivers/ctxsw.inc). Built beside sched.mod; tools/test_sched3.py

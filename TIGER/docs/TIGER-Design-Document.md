@@ -1228,10 +1228,11 @@ runs (a launch disk, a rescue disk).
   free, 1 ready, 2 asleep), TR_LEVEL (0 system, 1 manager, 2 program), TR_NAME, TR_CPU (ticks
   run). The rest of an entry is the scheduler's own.
 - **The Color Computer 2's**: 4 tasks, each with a page of the pool's top as its stack while it
-  runs (0.734: the module itself is 2 pages, so the deskTop still fits on a Color Computer 3); a task runs until it gives the processor
+  runs (the module itself is 3 pages, 2 until 2026-12-28); a task runs until it gives the processor
   back; the program's r0-r15 are saved and put back around each pass (a task's own are not kept
   across a Yield); tasks do not run inside a task's own dialog box. Its time counts as busy in
-  the Task Manager's CPU graph. tools/test_sched.py tests it.
+  the Task Manager's CPU graph. tools/test_sched.py tests it. Since 2026-12-28 its tasks can be
+  in a program in banks (docs/virtual-memory.md, 16).
 - **The Color Computer 3's (2026-12-27: on the frame's IRQ)**: 6 tasks. Each frame the program and the
   GUI come first (one pass of the main loop); the tasks have what is left of it, and the one running
   when it ends gives way, whether it wants to or not. The next pass starts with the one after it. A

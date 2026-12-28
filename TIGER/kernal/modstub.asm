@@ -76,17 +76,18 @@ vm_init         lda     #$FF            ; no module loaded (a warm start too)
                 sta     VM_SS+1         ; the streams: no page mapped
                 sta     VM_SS+6
                 sta     fc_cur          ; far calls: none
+                ldb     #$80            ; (the program runs, no task)
+                stb     fc_ctx
                 sta     vmCode
-                ldd     #0              ; no segment waits in a frame
+                clra                    ; no segment waits in a frame
+                clrb
                 std     VM_SHARE+4
                 std     VM_SHARE+6
                 std     VM_SHARE+8      ; no code of its own (cd_h, cd_d)
-                ldx     #VM_WC          ; the windows: empty (2026-12-27: they
-                lda     #$FF            ;   were left at page 0)
-                sta     ,x+
-                sta     ,x+
-                sta     ,x+
-                sta     ,x
+                coma                    ; the windows: empty (2026-12-27: they
+                comb                    ;   were left at page 0)
+                std     VM_WC
+                std     VM_WC+2
                 ldx     #VM_PT          ; everything empty
 vmi_c           clr     ,x+
                 cmpx    #VM_END

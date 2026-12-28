@@ -106,15 +106,15 @@ def main():
     check("Spawn C: task 2", not (c.cc & 1) and c.b == 2, (c.cc, c.b))
     c = bus.call(S, a=4)
     tab, n, size = c.x, c.b, c.a
-    check("List: 4 entries of 11", n == 4 and size == 11, (n, size))
-    check("List: levels and names", [bus.m[tab + 1 + i * 11] for i in range(3)] == [2, 1, 0]
-          and bus.w16(tab + 2 + 11) == 0x3082)
+    check("List: 4 entries of 13", n == 4 and size == 13, (n, size))
+    check("List: levels and names", [bus.m[tab + 1 + i * size] for i in range(3)] == [2, 1, 0]
+          and bus.w16(tab + 2 + size) == 0x3082)
     bus.m[0:32] = bytes(range(32))
     bus.m[TICKS], bus.m[TICKS + 1] = 0, 100
     bus.pass_()
     check("pass 1: A ran once", bus.m[0x3100] == 1, bus.m[0x3100])
-    check("pass 1: C ran and ended", bus.m[0x3102] == 1 and bus.m[tab + 22] == 0, bus.m[tab + 22])
-    check("pass 1: B asleep", bus.m[0x3101] == 0 and bus.m[tab + 11] == 2, bus.m[tab + 11])
+    check("pass 1: C ran and ended", bus.m[0x3102] == 1 and bus.m[tab + 2 * size] == 0, bus.m[tab + 2 * size])
+    check("pass 1: B asleep", bus.m[0x3101] == 0 and bus.m[tab + size] == 2, bus.m[tab + size])
     check("the program's r0-r15 kept", bytes(bus.m[0:32]) == bytes(range(32)), bytes(bus.m[0:4]).hex())
     bus.pass_()
     check("pass 2: A again, B still asleep", bus.m[0x3100] == 2 and bus.m[0x3101] == 0)
@@ -127,6 +127,34 @@ def main():
     check("Kill A: it runs no more", bus.m[0x3100] == 3 and bus.m[tab] == 0, bus.m[0x3100])
     used = [h for h in range(32) if bus.m[0x8522 + h * 4] & 0x80]
     check("a page a task, given back when it ends: 1 left (B)", len(used) == 1, used)
+    # (2026-12-28) tasks of a program in banks: a stand-in for the far calls'
+    # "back" (six bytes before their first routine), which counts and keeps B
+    CTX, CUR, WT, CNT, PT = 0x8ECD, 0x91FB, 0x9188, 0x8ED4, 0x9028
+    asm(bus, 0x3200, [0xF7, CUR >> 8, CUR & 0xFF, 0x7C, 0x31, 0x10, 0x39])
+    bus.m[syms["fc_desc"]] = 1
+    bus.m[syms["fc_desc"] + 4:syms["fc_desc"] + 6] = bytes([0x32, 0x06])
+    # task D: who runs to $3111, the segment to $3112; segment 5; Yield; again
+    asm(bus, 0x3060, [0xB6, CTX >> 8, CTX & 0xFF, 0xB7, 0x31, 0x11, 0xB6, CUR >> 8, CUR & 0xFF, 0xB7, 0x31, 0x12,
+                      0x86, 5, 0xB7, CUR >> 8, CUR & 0xFF, 0x86, 1, 0xBD, hi, lo, 0x20, 0xE8])
+    bus.m[CTX], bus.m[CUR], bus.m[0x3110] = 0x80, 7, 0
+    bus.call(S, a=0, b=2, x=0x3060, y=0x3080)
+    bus.pass_()
+    check("a new task: its own bit, no segment", (bus.m[0x3111], bus.m[0x3112]) == (0x40, 0xFF),
+          (bus.m[0x3111], bus.m[0x3112]))
+    check("the program's bit and segment back", (bus.m[CTX], bus.m[CUR], bus.m[0x3110]) == (0x80, 7, 2),
+          (bus.m[CTX], bus.m[CUR], bus.m[0x3110]))
+    bus.pass_()
+    check("the task's segment there again", bus.m[0x3112] == 5, bus.m[0x3112])
+    bus.m[WT:WT + 32] = bytes([0x85, 0xC1, 0x86, 0x42, 0x87, 0x82]) + bytes(26)
+    bus.m[CNT:CNT + 4] = bytes([0, 1, 2, 0])
+    for i in (5, 6, 7):
+        bus.m[PT + 2 * i] = 0xC8
+    bus.call(S, a=5, b=0)
+    check("Kill: it waits nowhere, no gap in the list", bytes(bus.m[WT:WT + 5]) == bytes([0x85, 0x81, 0x87, 0x82, 0]),
+          bytes(bus.m[WT:WT + 6]).hex())
+    check("Kill: its home given up, its page free to move",
+          bytes(bus.m[CNT:CNT + 4]) == bytes([0, 1, 1, 0]) and [bus.m[PT + 2 * i] for i in (5, 6, 7)] == [0xC8, 0xC0, 0xC8])
+    bus.m[syms["fc_desc"]] = 0xFF
     c = bus.call(S, a=1)
     check("Yield from the program: returns", not (c.cc & 1))
     c = bus.call(S, a=9)

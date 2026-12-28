@@ -28,17 +28,26 @@
 ; Yield, Exit and Sleep from the program (no task running) return at once.
 ; U is not kept by Sched.
 ;
+; (2026-12-28) Programs with code in banks (apps/farcall.asm): a task may call
+; into segments, and wait (Yield, Sleep) or end inside one. The Scheduler keeps
+; the segment each task runs in, and says to the far calls who runs (fc_ctx), so
+; that a segment stays at its place until the last that waits in it, program or
+; task, has returned. A task's entry is resident code; what it mapped (VMMap) it
+; unmaps before it gives the processor back.
+;
 ; A task's entry in the table (the part every Scheduler shares, so the Task
 ; Manager reads any of them; the rest is this one's own):
 ;   TR_STATE 0 free, 1 ready, 2 asleep;  TR_LEVEL its SL_ level;
 ;   TR_NAME  its name;  TR_CPU ticks it has run (counted while it runs)
 ; Each task's stack is a page of the pool's top, taken when it starts and
-; given back when it ends, so the Scheduler itself stays in two pages.
+; given back when it ends, so the Scheduler itself stays in three pages.
 ;----------------------------------------------------------------------
                 include "hw.inc"
                 include "geosregs.inc"
                 include "module.inc"
                 include "scsyms.inc"
+                include "memmap.inc"
+                include "vmcommon.inc"
 
 k_ticks         equ     $40             ; (kernal/kvars.inc) +1 a tick
 
@@ -50,7 +59,10 @@ TR_CPU          equ     4
 TR_WAKE         equ     6               ; (this Scheduler's own from here)
 TR_SP           equ     8
 TR_HND          equ     10              ; its stack's page: a handle
-TR_SIZE         equ     11
+TR_SEG          equ     11              ; the segment it runs in ($FF: none)
+TR_BIT          equ     12              ; its bit in fc_ctx and FC_WT
+TR_SIZE         equ     13
+SC_MAIN         equ     $80             ; the program's
 SC_NFN          equ     6
 
                 org     0
@@ -115,6 +127,16 @@ sps_ok          pshs    a,b,x,y,u       ; its number, the level, entry, name
 sps_z           clr     ,y+
                 decb
                 bne     sps_z
+                lda     ,s              ; its bit: $40 down
+                ldb     #SC_MAIN/2
+                tsta
+                beq     sps_bs
+sps_b           lsrb
+                deca
+                bne     sps_b
+sps_bs          stb     TR_BIT,u
+                lda     #$FF
+                sta     TR_SEG,u
                 ldd     2,s             ; (the entry)
                 std     -4,x
                 leay    sc_exit,pcr
@@ -153,12 +175,29 @@ sc_out          pshs    u,y,x,dp,b,a,cc ; the task's frame (its PC: the call's
                 subd    sc_t0,pcr
                 addd    TR_CPU,u
                 std     TR_CPU,u
+                lda     fc_cur
+                sta     TR_SEG,u
                 lds     sc_msp,pcr      ; the main loop's stack again
                 lda     #1              ; (its time is idle again: the
                 sta     ml_idle         ;   CPU samples)
+                lda     #SC_MAIN        ; the segment the program is in
+                puls    b
+                bsr     sc_seg
                 puls    cc,a,b,dp,x,y,u,pc
 sc_ret          andcc   #~CC_C
                 rts
+
+; sc_seg: A = who runs now (its bit), B = the segment it goes on in ($FF:
+; none): there again, if far calls are in use (three bytes before their
+; fc_give: apps/farcall.asm back). It may read the disk: on the main loop's
+; stack
+sc_seg          sta     fc_ctx
+                stb     fc_cur
+                lda     fc_desc         ; (MD_H: loaded?)
+                inca
+                beq     sc_ret
+                ldx     fc_desc+4       ; (MD_VEC)
+                jmp     -6,x
 
 ; Exit (and a task's entry returning): its stack's page given back (it
 ; runs on it until it is switched out, which takes no page)
@@ -168,12 +207,51 @@ sc_exit         ldu     sc_cur,pcr
                 bra     sc_out
 ; sc_end: U = a task: ended, its page given back
 sc_end          clr     TR_STATE,u
+                pshs    u
+                ldb     TR_BIT,u        ; it waits in no segment any more
+                ldx     #FC_WT
+sce_l           lda     ,x
+                beq     sce_x           ; (no gaps: the last)
+                bitb    1,x
+                beq     sce_n
+                pshs    b
+                eorb    1,x
+                stb     1,x
+                cmpb    #VM_FRAMES
+                puls    b
+                bhs     sce_n           ; (others do)
+                lda     1,x             ; nobody: its home given up, its page
+                ldu     #fc_cnt         ;   free to move
+                dec     a,u
+                pshs    b,x
+                ldb     ,x
+                lslb                    ; (bit 7 goes)
+                ldx     #VM_PT
+                abx
+                lda     ,x
+                anda    #~VP_MAP
+                sta     ,x
+                ldx     1,s
+sce_g           ldu     2,x
+                cmpx    #FC_WT+32-2
+                bhs     sce_h
+                stu     ,x++
+                bra     sce_g
+sce_h           clr     ,x
+                puls    b,x
+                bra     sce_c
+sce_n           leax    2,x
+sce_c           cmpx    #FC_WT+32
+                blo     sce_l
+sce_x           puls    u
                 lda     TR_HND,u
                 jmp     mm_dispose
 
 ; End (2026-12-27; the Kernal's, at EnterDeskTop): every task ended, just
 ; before the Scheduler's own pages go
-sc_all          leau    sc_t,pcr
+sc_all          lda     #SC_MAIN
+                sta     fc_ctx
+                leau    sc_t,pcr
                 ldb     #SC_MAX
 sca_l           tst     TR_STATE,u
                 beq     sca_n
@@ -189,7 +267,7 @@ sca_n           leau    TR_SIZE,u
 sc_list         leax    sc_t,pcr
                 ldb     #SC_MAX
                 lda     #TR_SIZE
-                bra     sc_ret
+                bra     sck_ok
 
 ; Kill: B = a task's number
 sc_kill         cmpb    #SC_MAX
@@ -199,11 +277,12 @@ sc_kill         cmpb    #SC_MAX
                 leau    sc_t,pcr
                 leau    d,u
                 tst     TR_STATE,u
-                beq     sc_ret
+                beq     sck_ok
                 cmpu    sc_cur,pcr      ; itself: as Exit
-                beq     sc_exit
-                bsr     sc_end
-                bra     sc_ret
+                lbeq    sc_exit
+                lbsr    sc_end
+sck_ok          andcc   #~CC_C
+                rts
 
 ; the main loop's pass (sc_lpv): each ready task, and each asleep whose time
 ; has come, runs until it gives the processor back
@@ -271,6 +350,12 @@ sco_x           rts
 ; comes back here, every register as it was)
 sc_in           pshs    u,y,x,dp,b,a,cc
                 stu     sc_cur,pcr
+                lda     fc_cur          ; the segment the program waits in
+                pshs    a
+                lda     TR_BIT,u        ; the one the task is in
+                ldb     TR_SEG,u
+                lbsr    sc_seg
+                ldu     sc_cur,pcr
                 sts     sc_msp,pcr
                 ldd     <k_ticks
                 std     sc_t0,pcr

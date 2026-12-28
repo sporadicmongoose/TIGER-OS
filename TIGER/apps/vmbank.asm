@@ -72,11 +72,21 @@ vbe_l           lda     ,x
                 suba    ,s
                 cmpa    1,s
                 bhs     vbe_n
-                clr     ,x
-                ldb     1,x
+                ldb     1,x             ; (its home; the rest: who waits there)
+                andb    #VM_FRAMES-1
                 ldu     #fc_cnt
                 dec     b,u
+                pshs    x               ; out of the list: no gaps (far calls'
+vbe_g           ldu     2,x             ;   hget stops at the first free one)
+                cmpx    #FC_WT+32-2
+                bhs     vbe_h
+                stu     ,x++
+                bra     vbe_g
+vbe_h           clr     ,x
+                puls    x
+                bra     vbe_c
 vbe_n           leax    2,x
+vbe_c           equ     *
                 cmpx    #FC_WT+32
                 blo     vbe_l
                 leas    2,s
@@ -108,7 +118,7 @@ vbe_x           andcc   #~CC_C
                 puls    u,pc
 
 vb_own          tsta
-                bmi     vb_end
+                lbmi    vb_end
                 pshs    u
                 leas    -BK_ENT,s
                 anda    #1              ; (bit 1 is the Kernal's: VM Core)
