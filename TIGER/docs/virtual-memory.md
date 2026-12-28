@@ -355,7 +355,7 @@ dropped. This is the paging side of memory backed by HyFS files.
 - **Test:** `make build/coco2/bktest.dsk`, then `tools/check_backed.py` (and `--mooh`). Not yet tried: the stream and
   window registers or far calls on backed pages, a hard drive, or a Color Computer 3.
 
-## 15. Big handles (built 2026-12-26; the 24-bit space)
+## 15. Big handles (built 2026-12-26; far memory)
 
 A handle of up to 32752 pages of 512 bytes (16376K), whose place is computed rather than looked up, so no page table has
 to hold it (a table of 8192 pages does not fit in the Kernal's RAM).

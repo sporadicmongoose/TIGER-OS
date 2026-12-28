@@ -58,9 +58,9 @@ They are CC0: copy from them freely.
 
 On a stock 64K machine a program and its data share a pool of about 21K with the libraries it uses.
 
-## Write it ready for 24-bit memory
+## Write it ready for far memory
 
-Write every program, desk accessory and library so that it can be divided into pieces that run from 24-bit memory, with only a small part in the 64K. It still runs on a stock 64K Color Computer 2. The build does the dividing; your part is to write source that allows it.
+Write every program, desk accessory and library so that it can be divided into pieces that run from far memory, with only a small part in the 64K. It still runs on a stock 64K Color Computer 2. The build does the dividing; your part is to write source that allows it.
 
 **The kit does not divide programs yet.** `make` builds them whole. A program that follows these rules is ready for when it does.
 

@@ -114,7 +114,7 @@ GIME Video itself is now about 3.4K (14 pages at most, tools/test_video3.py chec
 back, for the Display manager alone: it draws into a GIME screen through it (apps/iodisp.asm). The Kernal's
 descriptor for Video now holds all 17 routines, so the Display manager's md_go reaches VidPalette (6) and
 VidMap (7); it held 6, and those two calls jumped through the next descriptor's bytes.
-**VidMap leaves the screen's block in the paging window,** where the code of a program in 24-bit memory runs too
+**VidMap leaves the screen's block in the paging window,** where the code of a program in far memory runs too
 (2026-12-28). So whoever calls it puts the window back before the program goes on
 (VidMap with A = $FF, B = the block win3 had): "Display Calls" does
 after every call. VidGUI doesn't touch the window. tools/check_gime24.py tries it with DM Test, whole and divided.

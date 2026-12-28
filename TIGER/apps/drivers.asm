@@ -828,8 +828,8 @@ drf_x           puls    a
 dr_bank         lda     mmuKind
                 beq     dbk_no
                 lda     moohN
-                cmpa    #4
-                blo     dbk_no
+                cmpa    #5              ; (2026-12-28: was 4: a 128K Color
+                blo     dbk_no          ;   Computer 3's are the deskTop's)
                 deca
                 adda    moohB0
                 sta     dr_bb,pcr

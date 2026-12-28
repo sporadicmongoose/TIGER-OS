@@ -69,7 +69,7 @@ x8              lslb
 s_1             fcc     "          Size K  Free K"
                 fcb     13
                 fcn     "64K"
-s_2             fcn     "24-bit"
+s_2             fcn     "Far"
 pf              fdb     0
 pt              fdb     0
 ef              fdb     0

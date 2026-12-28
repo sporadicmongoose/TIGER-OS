@@ -51,8 +51,8 @@ fxi_o           sta     wl_own
                 sta     win3
                 ldb     #2
                 lda     moohN
-                cmpa    #8
-                bhs     fxi_t
+                cmpa    #9              ; (2026-12-28: was 8. A 128K Color
+                bhs     fxi_t           ;   Computer 3's 8: one more for the deskTop)
                 decb
                 cmpa    #3
                 blo     fxi_x

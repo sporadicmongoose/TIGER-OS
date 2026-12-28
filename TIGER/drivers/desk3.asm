@@ -73,8 +73,12 @@ v_tdb           fcb     $00,$03,$0C,$0F,$30,$33,$3C,$3F
 ; (VM_SB); carry set if there are none. Slot s is block moohB0 + s; looked
 ; at from the top down (the VM Manager takes the lowest first).
 v_take          ldb     moohN
+                subb    #2              ; (2026-12-28) two stay for the deskTop's
+                bcs     vt_no           ;   banks: with one it never ran (128K)
+                cmpb    v_need,pcr
+                blo     vt_no
+                ldb     moohN
                 subb    v_need,pcr
-                bcs     vt_no
 vt_l            stb     v_s,pcr
                 lda     v_need,pcr
                 sta     v_k,pcr

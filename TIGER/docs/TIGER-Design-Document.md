@@ -1240,7 +1240,7 @@ runs (a launch disk, a rescue disk).
   - A task is never stopped inside a Kernal or library call, nor in its own routine called back from
     one: it goes when that call returns. Calls with their data after the JSR (i_Rectangle and the
     like) are not caught at their return, so a task made of nothing else should yield.
-  - A task's code may be in 24-bit memory (2026-12-28; docs/virtual-memory.md, section 16): each task has
+  - A task's code may be in far memory (2026-12-28; docs/virtual-memory.md, section 16): each task has
     its own running piece (fc_cur, fc_base), and is stopped in it by the same rules. The Far Calls module
     and the VM Manager count as the Kernal does.
   - Each task keeps its r0-r15, its paging window and, on a 6309, W. The interrupts run on the main

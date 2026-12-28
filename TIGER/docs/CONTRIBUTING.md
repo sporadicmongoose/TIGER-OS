@@ -44,8 +44,8 @@ TIGER assumes a hard drive or SD card (with a swap file), or a MOOH or Color Com
 - Full-screen boxes come from the swap file (Swap Windows) or extended RAM; on a 64K a box may also
   borrow free pool pages (0.719). Still set `recoverVector` for when none of these is there.
 
-## Every program is made 24-bit ready (2026-12-27)
-TIGER's programs run from 24-bit memory, with a small part in the 64K. The build divides a program; its source has to
+## Every program is made far-memory ready (2026-12-27)
+TIGER's programs run from far memory (what is beyond the 64K, which is near memory), with a small part in the 64K. The build divides a program; its source has to
 allow it. For every new or changed program, accessory, panel and library:
 
 1. Position-independent code; no address of its own as a plain number.
@@ -55,11 +55,11 @@ allow it. For every new or changed program, accessory, panel and library:
 5. Every routine address given to the Kernal (menus, icons, dialog boxes, vectors, `appMain`) stands in tables, listed
    at the top of the source.
 6. Data shared by many routines is in one small block; a table one routine uses stands beside it.
-7. Anything large (documents, pictures, lists, undo) is in 24-bit memory (`VMAlloc`), not the program's own.
+7. Anything large (documents, pictures, lists, undo) is in far memory (`VMAlloc`), not the program's own.
 8. What a routine maps, it lets go (`VMUnmap`) before it returns.
 9. Tried on a stock 64K from a HyFS hard drive: start, open, save, a dialog box and a desk accessory over it.
 
-A patch that adds or changes a program says "24-bit ready", or "not yet" and what is missing. Never in pieces: what an
+A patch that adds or changes a program says "far-memory ready", or "not yet" and what is missing. Never in pieces: what an
 interrupt runs, disk drivers, the HyFS reader, the VM core. How it works: docs/virtual-memory.md, sections 10 and 12.
 
 ## Nothing personal in the repository

@@ -37,7 +37,7 @@ many, `$0` its name; `exit N` ends it. Not yet: `if`, `for`, and a script inside
 
 ## Limits
 - **A stock 64K:** a pipe or a file written holds about 1.3K, or some 4K before the first file has been made in the
-  session. With extended memory: 32K, in 24-bit memory. Files that are only read may be any size.
+  session. With extended memory: 32K, in far memory. Files that are only read may be any size.
 - `sort`: about 500 characters.
 - `cp` to another folder: text files. In the same folder: any file.
 - Writing on a HyFS drive has not been tried.

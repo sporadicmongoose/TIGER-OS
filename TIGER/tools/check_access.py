@@ -1,0 +1,70 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+"""check_access.py - the TIGER menu's accessories opened from the deskTop and
+closed again, in XRoar, started from a HyFS hard drive through Thistle
+(2026-12-28; Settings froze a Color Computer 3 from 0.8.42 to 0.8.45, and no
+check opened it). Each must change the screen, and BREAK (or the close box) bring the deskTop
+back. From TIGER/.
+  tools/check_access.py [stock] [mooh] [coco3] [coco3-128] [--shots DIR]"""
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from PIL import Image, ImageChops
+
+B = "build/coco2/"
+SH = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else None
+M = {"stock": [], "mooh": ["--mooh"], "coco3": ["--machine", "coco3"],
+     "coco3-128": ["--machine", "coco3", "--", "-ram", "128"]}
+ITEMS = [("Settings", 39), ("System Info", 50), ("Task Manager", 61, 5), ("Calculator", 72), ("Notepad", 94)]
+subprocess.run(["make", "-s", B + "tigerhy.vhd", B + "thistle.dsk"], check=True, stdout=subprocess.DEVNULL)
+
+
+def dots(a, b):
+    """the dots of the desk that differ (the menu bar with its clock left out)"""
+    a, b = (Image.open(p).convert("L") for p in (a, b))
+    h = a.height
+    box = (a.width // 8, h // 6, a.width * 3 // 4, h * 3 // 4)
+    d = ImageChops.difference(a.crop(box), b.crop(box)).point(lambda v: 255 if v > 60 else 0)
+    return d.histogram()[255]
+
+
+def run(mach):
+    t = tempfile.mkdtemp(prefix="access")
+    hd, dsk = t + "/h.vhd", t + "/t.dsk"
+    shutil.copy(B + "tigerhy.vhd", hd)
+    shutil.copy(B + "thistle.dsk", dsk)
+    s = ["at 95 type AL"] + ["at %d key enter" % n for n in (99, 125, 150)] + ["at 218 point 128 150", "at 222 shot %s/desk" % t]
+    n = 225
+    for i, (_, y, *x) in enumerate(ITEMS):
+        shut = ["at %d point 245 %d" % (n + 37, x[0]), "at %.1f click" % (n + 37.3)] if x else ["at %d key break" % (n + 37)]
+        s += ["at %d point 8 5" % n, "at %.2f point 8 5" % (n + .25), "at %.1f click" % (n + .3), "at %d point 16 %d" % (n + 9, y), "at %.2f point 16 %d" % (n + 9.25, y), "at %.1f click" % (n + 9.3),
+              "at %d shot %s/open%d" % (n + 36, t, i)] + shut + ["at %d point 128 150" % (n + 55),
+              "at %d shot %s/back%d" % (n + 62, t, i)]
+        n += 66
+    open(t + "/s", "w").write("\n".join(s + ["end %d" % n, ""]))
+    subprocess.run([sys.executable, "tools/xrdev.py", dsk, t + "/s", "--keep"] + M[mach], check=True,
+                   env=dict(os.environ, IDEHD=hd), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    p = lambda k: t + "/" + k + "1"
+    if SH:
+        for k in ["desk"] + [a + str(i) for i in range(len(ITEMS)) for a in ("open", "back")]:
+            shutil.copy(p(k), "%s/%s-%s" % (SH, mach, k))
+    bad = []
+    for i, (name, *_) in enumerate(ITEMS):
+        o, b = dots(p("desk"), p("open%d" % i)), dots(p("desk"), p("back%d" % i))
+        if o < 5000:
+            bad.append("%s didn't open" % name)
+        elif b > 1500:
+            bad.append("the deskTop isn't back after %s (%d dots)" % (name, b))
+    return bad
+
+
+rc = 0
+for m in [x for x in sys.argv[1:] if x in M] or list(M):
+    b = run(m)
+    print("check_access: %-9s %s" % (m, "; ".join(b) or "ok"), flush=True)
+    rc |= bool(b)
+sys.exit(rc)

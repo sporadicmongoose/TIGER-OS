@@ -139,7 +139,7 @@ call runs (the VM Manager uses `diskBlkBuf`).
 
 **The bootstrap area (2026-12-26; required since 2026-12-27).** Every HyFS volume has a 64K bootstrap area: one run of 256
 sectors reserved when it is formatted, named by the header ($28, $2C). It is the file system's own, like the map: no
-file, no folder entry, and nobody sets its size. The memory manager sees it as the second 64K of the 24-bit space
+file, no folder entry, and nobody sets its size. The memory manager sees it as the second 64K of far memory
 ($010000-$01FFFF, sector = first LSN + (address - $010000) / 256) and pages to it with raw sectors from the moment the
 HyFS reader is loaded, before anything can be allocated, through one 512-byte buffer until its full buffers are set
 up. The system's loaded-when-needed pieces (HyFS Memory, HyFS Write, the VM Manager's on-demand part) live there, so a

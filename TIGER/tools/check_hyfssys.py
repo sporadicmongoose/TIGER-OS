@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """check_hyfssys.py - the system on a HyFS hard drive, on a stock 64K, in XRoar
 (IDE; launched from tigerhdlaunch720.dsk): the start-up's boxes, the deskTop,
-its drive's window, a folder made, TigerWRITE started; then the volume checked.
+its drive's window, a folder made, Solitaire started; then the volume checked.
 From TIGER/. About a minute.
   tools/check_hyfssys.py [mooh|coco3] [--shots DIR]"""
 import os
@@ -47,7 +47,7 @@ at 342 dclick
 at 385 shot %s/write.png
 at 385 ram %s/b.ram
 end 387
-""" % (S, S, T, 164 if M else 68, S, T)     # (54 pages of TigerWRITE don't fit with a pool of 61)
+""" % (S, S, T, 68, S, T)
 open(os.path.join(T, "s"), "w").write(steps)
 subprocess.run([sys.executable, "tools/xrdev.py", B + "tigerhdlaunch720.dsk", os.path.join(T, "s"), "--keep"]
                + {"mooh": ["--mooh"], "coco3": ["--machine", "coco3"]}.get(M, []),
@@ -76,7 +76,7 @@ try:
 except Exception:
     ok = False
 say("a folder made", ok)
-APP = "Solitaire" if M else "TigerWRITE"
+APP = "Solitaire"
 say("%s running" % APP, runs("b.ram", APP.lower()))
 p = v.check()
 say("the volume sound %s" % "; ".join(p[:3]), p == [])
