@@ -484,7 +484,30 @@ rg_rd           bsr     rg_lsnof
                 jmp     ReadLSN
 rg_wr           bsr     rg_lsnof
                 leax    mod_end+RG_S,pcr
-                jmp     WriteLSN
+                pshs    d,x
+                jsr     WriteLSN
+                bcc     rgp_x
+                cmpx    #WR_PR_ON       ; (2026-12-28) a HyFS drive with its writer
+                bne     rgp_e           ;   not in (18 pages: a stock 64K has no
+                ldd     bv_fs           ;   room for it beside this library). The
+                beq     rgp_e           ;   registry keeps its size and its place,
+                addd    #14             ;   so its sectors need no writer: plainly,
+                pshs    y,u             ;   past the view (rv_raww)
+                pshs    d
+                ldx     6,s             ; the sector
+                ldy     8,s             ; the buffer
+                ldu     #1
+                lda     sysDrv
+                clrb
+                jsr     [,s]
+                leas    2,s
+                puls    y,u
+                bcs     rgp_e
+rgp_x           leas    4,s             ; (the carry kept: clear)
+                rts
+rgp_e           leas    4,s
+                orcc    #1
+                rts
 rg_lsnof        ldb     rg_sn,pcr
                 clra
                 addd    rg_lsn,pcr
@@ -685,7 +708,9 @@ rgf_hit         std     rg_fd,pcr       ; its descriptor: protected, its run
                 ldd     rg_fd,pcr
                 leax    mod_end+RG_A,pcr
                 jsr     WriteLSN
-                bcs     rgf_e
+                bcc     rgf_p
+                cmpx    #WR_PR_ON       ; (2026-12-28: a HyFS drive, its writer not
+                bne     rgf_e           ;   in: used as it is, protected or not)
 rgf_p           ldd     mod_end+RG_A+$13,pcr ; its first segment
                 beq     rgf_no
                 cmpd    #RG_N
