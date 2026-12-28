@@ -120,6 +120,10 @@ loaded by the Sound Library's Color Computer 3 driver (apps/snd_c3.asm) when the
 voices, 4986 samples a second. They are mixed a 60th at a time into a ring of 256, and the GIME timer's FIRQ only
 puts the next on the DAC: some 30% of the processor at 1.79 MHz for a song (it was half), 27% to 41% by the notes'
 height, nothing while silent. A note or a change is heard one to two 60ths later, at once when nothing sounded.
+- **Ad-hoc: only when the user chooses it (2026-12-28),** in Settings > Sound ("Ad-hoc: DAC, three voices", sndCfg 5,
+  shown on a Color Computer 3 only). A sound chip in a cartridge plays by itself and costs the processor nothing, so
+  hardware is preferred: "found by TIGER" takes the Speech/Sound Cartridge if it answers, else the computer's own
+  sound (4), the DAC in the program's own time, on every machine. Nothing else sets 5.
 - **Only with a hard drive:** a disk in the device table that is not a floppy's or a RAM disk's, and over 2 MB
   where its size is known. TIGER on floppies alone is for recovery, and a floppy's transfers hold the FIRQ. There
   the library plays as on a Color Computer 2, in the program's own time: no SNF_BACKGND or SNF_BGSONG, and

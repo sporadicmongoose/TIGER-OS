@@ -139,10 +139,12 @@ drvtab          fdb     ssc_drv-drvtab  ; 1 the Speech/Sound Cartridge
                 fdb     o90_drv-drvtab  ; 2 the Orchestra-90
                 fdb     gmc_drv-drvtab  ; 3 the Games Master Cartridge
                 fdb     dac_drv-drvtab  ; 4 the CoCo's own sound
-                fdb     c3_drv-drvtab   ; 5 a CoCo 3's own sound, in the
-NDRV            equ     (*-drvtab)/2    ;   background (for 4 on a CoCo 3)
+                fdb     c3_drv-drvtab   ; 5 Ad-hoc: a CoCo 3's DAC, three voices
+NDRV            equ     (*-drvtab)/2    ;   in the background (2026-12-28: only
+                                        ;   when chosen: it costs a third of the
+                                        ;   processor; a sound chip's costs none)
 ; found by TIGER (sndCfg 0, or the one chosen not there): looked for in turn
-drvauto         fcb     1,5,4,0
+drvauto         fcb     1,4,0
 
 ;----------------------------------------------------------------------
 ; the calls
@@ -170,14 +172,8 @@ sm_open         lbsr    sm_drv
                 bne     smo_i
                 lda     sndCfg          ; the one chosen in Settings > Sound
                 beq     smo_a
-                cmpa    #4              ; (the CoCo's own on a CoCo 3: its
-                bhi     smo_a           ;   own driver)
-                bne     smo_c
-                ldb     mmuKind
-                cmpb    #2
-                bne     smo_c
-                lda     #5
-smo_c
+                cmpa    #NDRV
+                bhi     smo_a
                 bsr     smo_try
                 bcc     smo_i
 smo_a           leax    drvauto,pcr     ; else the ones that can be found

@@ -70,9 +70,9 @@ j_note          ldu     #0              ; (0.623; 0.631 the question with
                 bne     jn_no
                 lda     joyPort         ;   the left in use until now,
                 beq     jn_no
-                lda     sndCfg          ;   and not the CoCo's own sound
-                cmpa    #4
-                beq     jn_no
+                lda     sndCfg          ;   and not the CoCo's own sound (4, or
+                cmpa    #4              ;   5: Ad-hoc)
+                bhs     jn_no
                 lbsr    pa_ask
                 leau    pa_blk,pcr      ; (the tick saved with the panel)
                 ldy     #0

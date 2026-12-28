@@ -37,7 +37,7 @@ mod_name        fcs     "Sound"
                 fdb     0,255
 da_start        lda     sndCfg          ; (0.623) the device as it was
                 sta     m_old,pcr
-                leax    m_tab,pcr
+                bsr     m_opt
                 leau    pn_par,pcr
                 jsr     UICall
                 fcb     PE_RUN
@@ -52,17 +52,41 @@ m_note          ldu     #0
                 andcc   #$FE
                 rts
 m_old           fcb     0
+; -> X = the table: on a Color Computer 3 with Ad-hoc, its DAC in the
+; background (2026-12-28: only when chosen here), else without: what stands
+; before that name moved up over it
+m_opt           leax    m_tab,pcr
+                lda     mmuKind
+                cmpa    #2
+                beq     mo_x
+                leax    m_n6-m_adh,x
+                lda     m_num,pcr
+                cmpa    #5              ; (moved already)
+                beq     mo_x
+                lda     #5
+                sta     m_num,pcr
+                leax    m_adh,pcr
+                leay    m_n6,pcr
+                ldb     #m_adh-m_tab
+mo_l            lda     ,-x
+                sta     ,-y
+                decb
+                bne     mo_l
+                leax    ,y
+mo_x            rts
 
 m_tab           fdb     sndCfg
                 fcb     42,4
                 fcb     ST_CHOICE,0
                 fcn     "Play sound on:"
-                fcb     5
+m_num           fcb     6
                 fcn     "found by TIGER"
                 fcn     "Speech/Sound Cartridge"
                 fcn     "Orchestra-90"
                 fcn     "Games Master Cartridge"
                 fcn     "the Color Computer's sound"
+m_adh           fcn     "Ad-hoc: DAC, three voices"
+m_n6
                 fcb     ST_IF|ST_CHOICE,1,0,3 ; (0.612: only for it)
                 fcn     "Games Master Cartridge in:"
                 fcb     5
@@ -103,6 +127,17 @@ m_tab           fdb     sndCfg
                 fcn     "Male"
                 fcn     "Female"
                 fcb     ST_IF|ST_CHOICE,3,0,4
+                fcn     "Its speed:"
+                fcb     3
+                fcn     "Normal"
+                fcn     "Slower"
+                fcn     "Faster"
+                fcb     ST_IF|ST_CHOICE,2,0,5
+                fcn     "TIGER's voice:"
+                fcb     2
+                fcn     "Male"
+                fcn     "Female"
+                fcb     ST_IF|ST_CHOICE,3,0,5
                 fcn     "Its speed:"
                 fcb     3
                 fcn     "Normal"

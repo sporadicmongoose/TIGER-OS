@@ -142,7 +142,7 @@ class Rig:
         self.g = open(os.path.join(BUILD, "sound3.mod"), "rb").read()
         m[MM["mmuKind"]] = 2
         m[MM["tickRate"]] = 60
-        m[MM["sndCfg"]] = 4                # (the CoCo's own: on a Color Computer 3, its driver)
+        m[MM["sndCfg"]] = 5                # (Ad-hoc: only when chosen)
         m[0xFFF6], m[0xFFF7] = 0x01, 0x0F       # FIRQ -> $010F: JMP the handler
         m[0x010F], m[0x0110], m[0x0111] = 0x7E, RTI >> 8, RTI & 255
         m[RTI] = 0x3B
@@ -342,6 +342,15 @@ def main():
     check("INIT0: the GIME's own video mode kept, the FIRQs on, then off",
           r.bus.init0s and set(r.bus.init0s) == {0x4C, 0x5C} and r.bus.init0s[-1] == 0x4C
           and r.bus.m[GIMENAT] == 0x80, [hex(v) for v in r.bus.init0s])
+    # (2026-12-28) Ad-hoc is never taken by itself: not by "found by TIGER", nor for the computer's own sound
+    for cfg in (0, 4):
+        r = Rig()
+        m2 = r.bus.m
+        m2[MM["sndCfg"]] = cfg
+        c, n = r.call("SN_OPEN")
+        check("Settings %d on a Color Computer 3: the DAC only while a program waits, no FIRQ" % cfg,
+              not (c.cc & 1) and r.loads == 0 and not c.b & (INC["SNF_BGSONG"] | INC["SNF_BACKGND"])
+              and c.b & INC["SNF_SOFT"] and r.bus.tmr == 0, (c.cc, c.b, r.loads))
     # (2026-12-27) only with a hard drive: floppies and RAM disks don't count
     for name, drives, want in (("two floppies", [(0, 1440), (0, 0)], False), ("no drives", [], False),
                                ("a RAM disk", [(0, 0), (8, 2048)], False),
