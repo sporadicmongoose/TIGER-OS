@@ -479,7 +479,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             system.append(("Font Licences", lic))
         mod_icons = {"DESK TOP": "desk", "Calculator": "calc", "Notepad": "notepad", "Drives": "drives", "Disk Copy": "diskcopy",
                      "Rename Disk": "rename", "Verify Disk": "verify", "Format": "format", "File Copy": "filecopy", "System Info": "sysinfo", "Swap Files": "swapset", "Clock": "clockset", "Display": "display", "Video": "display", "Keyboard Mouse": "kbdmouse",
-                     "Clock Info": "clockset", "TIGER Info": "sysinfo", "Task Manager": "taskmgr", "User Manager": "sysinfo", "Settings": "system", "Joystick": "joystick", "File Name": "rename", "Tora": "tora",
+                     "Clock Info": "clockset", "TIGER Info": "sysinfo", "Task Manager": "taskmgr", "User Manager": "sysinfo", "Settings": "system", "Joystick": "joystick", "Thistle": "system", "File Name": "rename", "Tora": "tora",
                      "Music": "music", "Say & Play": "sayplay", "Fonts": "font",   # (2026-12-27)
                      "TigerWRITE": "write", "TigerPAINT": "paint", "TigerSHELL": "term",
                      "TigerBASIC": "basic", "Solitaire": "solitaire", "Chess": "chess", "Commander": "commander",

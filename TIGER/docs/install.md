@@ -93,6 +93,9 @@ The drives' step rate is remembered, not used. In TIGER Prefs: 53-61 Thistle's v
 4 joystick or mouse, 5 monitor; 63 the same bits, 1 for an item that was put in place. Switching an item on again clears
 its bit in both.
 
+**Settings > Thistle** (`apps/thset.asm`) has a check box for each item, and shows what Thistle keeps back itself ("Not
+shared") and the ID of the Thistle disk. A change counts from the next start. All drives follow Thistle: no box.
+
 ## Tested
 `tools/check_install.py [ide] [part] [new] [again] [--machine coco3]` in XRoar: a blank IDE drive, a partitioned one, one
 partitioned from the installer, and TIGER put on a second time with the files kept; every file compared, the allocation

@@ -47,9 +47,9 @@ SF_BW           equ     44
 SF_PX           equ     75              ; the page: its text's left, its right
 SF_PR           equ     250
 SF_PT           equ     46              ;   under its name's line
-SF_N            equ     11              ; categories
+SF_N            equ     12              ; categories
 SF_MPK          equ     9               ; (Multi-Pak's, System Info's place)
-SF_INFO         equ     10
+SF_INFO         equ     10              ; (Thistle's after it: 11)
 SF_TYPE         equ     0               ; an entry: 0 a box of its own,
 SF_FILE         equ     1               ;   1 a page in this window
 
@@ -587,6 +587,9 @@ sf_cat          fcb     1
                 fcb     1
                 fcn     "System Info"
                 fcn     "System Info"
+                fcb     1
+                fcn     "Thistle"
+                fcn     "Thistle"
                 fcb     1
 sf_ttl          fcn     "Settings"
 sf_cls          fcn     "Close"
