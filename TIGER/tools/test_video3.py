@@ -513,12 +513,20 @@ def specials():
     c = bus.call(7, a=0x7C, b=0x00)                      # near the screen's end (32000)
     check("VidMap: near the end, the bytes to the screen's end", not (c.cc & 1) and c.x == 32000 - 0x7C00
           and c.y == 0x2000 + (0x7C00 & 0x1FFF), (hex(c.y), hex(c.x)))
+    c = bus.call(7, a=0xFF, b=0x23)                      # (2026-12-28) the caller's block back
+    check("VidMap $FF: a block put back in the window", not (c.cc & 1) and bus.m[WIN3] == 0x23 and bus.m[WIN_TR] == 0x23)
     check("VidMap: past the end refused", bus.call(7, a=0x7D, b=0x00).cc & 1)
     c = bus.call(12)
     check("DvFlip: the drawn one shown, drawing to the other", not (c.cc & 1)
           and (bus.gime[0xFF9D] << 11) == (b0 + 4) * 8192 and bus.m[V["v_draw"]] == 0)
     bus.call(4)
     check("two screens: VidGUI gives all 8 back", bus.sb_used() == [])
+    bus.call(3, a=0x24, b=1)                             # (2026-12-28) a program in banks: other code there now
+    keep = bus.m[WIN3]
+    bus.m[WIN3] = bus.m[WIN_TR] = 0x22
+    bus.call(4)
+    check("VidGUI: the window left as the caller has it", bus.m[WIN3] == 0x22 and bus.m[WIN_TR] == 0x22)
+    bus.m[WIN3] = bus.m[WIN_TR] = keep
     c = bus.call(3, a=0x10, b=0x80)
     check("two small screens go into blocks", not (c.cc & 1) and bus.m[V["v_ppg"]] == 1
           and len(bus.sb_used()) == 2)

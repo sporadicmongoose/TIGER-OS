@@ -572,7 +572,8 @@ g_gui           pshs    cc
                 ldd     #GUI_VOFF
                 std     GIME_VOFF
                 puls    cc
-                lbsr    v_unmap
+                                        ; (2026-12-28: the window is left as it
+                                        ;   is: v_win may be another call's)
                 lbsr    v_give          ; the blocks back
                 clr     v_art,pcr
                 andcc   #$FE
@@ -1235,11 +1236,18 @@ vio_x           rts
 ; stray Y): D = a byte's place in the screen drawn on (0 its first): Y =
 ; where it is now, X = how many bytes from there on are in the same 8K (to
 ; the window's end, or the screen's end). A screen in blocks is put in the
-; paging window and stays there (win3) until the next VidMap or VidGUI:
+; paging window and stays there (win3) until the caller puts its own back
+; (2026-12-28: apps/dispcalls.asm does, after every call):
 ; Kernal calls that use the window put it back. A screen in the GUI
 ; screen's memory: Y = $0400 + D. Carry set, X = INV_PARAM: no GIME screen
 ; on, or past its end.
-g_map           pshs    d
+g_map           cmpa    #$FF            ; (2026-12-28) A = $FF: block B back in the
+                bne     gmp_0           ;   window (no screen is that long)
+                stb     win3
+                stb     WIN_TR
+                andcc   #$FE
+                rts
+gmp_0           pshs    d
                 lbsr    v_on
                 bcs     gmp_no
                 ldd     ,s
