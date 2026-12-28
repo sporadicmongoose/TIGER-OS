@@ -300,6 +300,9 @@ ANYBOOT := $(SDCBOOT) --anytrack $(BUILD)/anytrack.bin
 ANYDRV := 2=$(BUILD)/ideboot.drv 6=$(BUILD)/vhdboot.drv 5=$(BUILD)/msdboot.drv 4=$(BUILD)/dwboot.drv 3=$(BUILD)/sdcboot.drv 0=$(BUILD)/ideboot.drv
 $(BUILD)/anytrack.bin: tools/mkboothd.py $(BUILD)/boothd.bin $(BUILD)/kernal.bin $(BUILD)/ideboot.drv $(BUILD)/vhdboot.drv $(BUILD)/msdboot.drv $(BUILD)/dwboot.drv $(BUILD)/sdcboot.drv
 	$(PYTHON) tools/mkboothd.py any $(BUILD)/boothd.bin $(BUILD)/kernal.bin $@ $(ANYDRV)
+# (2026-12-28: here, before its first use: empty there, so boothy.bin was not
+# made again for a new Kernal, and TIGER hung at the start from HyFS)
+HDBDEP := include/*.inc drivers/hdboot.inc $(BUILD)/dvsyms.inc $(BUILD)/geosvars.inc
 # (2026-12-27) TIGER started from a HyFS volume: .KERNAL, from sector 612 (tools/mkhystart.py)
 HSSYMS := mm_alloc mm_rel k_Panic cf_boot dv_start bv_rd bv_fs rrl_1
 $(BUILD)/hssyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
@@ -570,7 +573,6 @@ $(BUILD)/kernalsdc.img: $(BUILD)/kernal.bin $(BUILD)/sdcboot.drv tools/mkkimg.py
 # boot driver, the one loader for all of them, and the file the install disk
 # carries (tools/mkboothd.py; apps/install.asm)
 HDBOOT_ASM = $(LWASM) $(ASFLAGS) -DHDBOOT -I drivers --format=raw --list=$(@:.drv=.lst) -o $@ $<
-HDBDEP := include/*.inc drivers/hdboot.inc $(BUILD)/dvsyms.inc $(BUILD)/geosvars.inc
 $(BUILD)/ideboot.drv: drivers/ide.asm $(HDBDEP)
 	$(HDBOOT_ASM)
 $(BUILD)/vhdboot.drv: drivers/vhd.asm $(HDBDEP)
