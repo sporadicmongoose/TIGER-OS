@@ -703,7 +703,8 @@ $(BUILD)/desktop.mod: apps/desktop/*.asm apps/desktop/*.inc $(BUILD)/geosvars.in
 	@# at 56 the UI Library had no room on a MOOH (no title bar, no clock);
 	@# (0.646) 53: a 3-page module loads below it at start-up, and the deskTop
 	@# must end below $$6000, the window libraries' pages
-	@$(PYTHON) -c "import sys; d=open('$@','rb').read(); p=((d[2]<<8|d[3])+(d[11]<<8|d[12])+255)//256; print('deskTop: %d of 53 pages' % p); sys.exit(p > 53)"
+	@# (2026-12-28) 51: on a stock 64K started from HyFS, 53 left no room for the File Manager
+	@$(PYTHON) -c "import sys; d=open('$@','rb').read(); p=((d[2]<<8|d[3])+(d[11]<<8|d[12])+255)//256; print('deskTop: %d of 51 pages' % p); sys.exit(p > 51)"
 
 # the Kernal's own labels for the manager modules outside it
 KSYMS := g_dirty td_desc da_h da_evdt f_cur_fd xc_wdk dk_live dv_part dv_alsn dk_wr bv_rd bv_dci mm_dispose mm_newtop mm_start xc_start sp_drv dv_tab md_load md_free vm_desc vx_desc md_go rbf_dir mdl_d cf_load k_InpApply mm_alloc mm_rel mm_free_pages dt_evict td_evict ft_desc ft_busy dt_h app_h k_VMInfo k_SetDevice rbf_mount rbf_read_lsn rbf_write_lsn mooh_xfer vr_ent ftg_ix bv_fs vr_map vr_rel vr_len f_vlir_open svp_1 svp_2 sv_pool sv_nbk \

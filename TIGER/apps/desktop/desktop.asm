@@ -8,7 +8,6 @@
 
                 include "dticons.inc"
                 include "dtdrive.inc"
-                include "dtclock.inc"
 
 ; Patterns: black and white first (2026-10-31: 2-colour PMODE 4 is
 ; the default; artifact colour is an option). GEOS pattern numbers.
@@ -53,7 +52,6 @@ dt_ld_drive     fcb     0
 dt_ld_name      zmb     16
 dt_names        zmb     DT_MAXF*17      ; the file names (17 bytes each)
 
-dt_fts2         fdb     0
 dt_ftype        zmb     DT_MAXF         ; per file: its GEOS type (OS-9: DT_OS9_*)
 dt_icv          zmb     DT_MAXF         ; per file: 0 not read, 1 its header
                                         ;   icon cached, 2 none (built-in)
@@ -78,12 +76,9 @@ dt_vn           fcb     0
 dt_si           fcb     0
 dt_sj           fcb     0
 dt_sb           fcb     0
-dt_sab          fdb     0
 WR_SIZE         equ     *-dt_wrec       ; (its size)
 
 ; DeskTop variables
-dt_drv_ix       fcb     0               ; drive being drawn, 0 = A
-dt_drv_y        fcb     0               ; its icon's top row
 dt_ndrives      fcb     2               ; drives shown (numDrives)
 dt_dkind        zmb     4               ; their kinds shown (driveType)
 dt_clk_slot     fcb     0
@@ -91,10 +86,7 @@ dt_name_buf     zmb     18
 dt_files_buf    zmb     12
 ui_rec          zmb     UR_SIZE         ; the UI Library's record (0.536)
 dt_free_sec     fdb     0
-dt_used_px      fdb     0
 dt_bar_l        fdb     0               ; footer: capacity bar left, right
-dt_bar_r        fdb     0
-dt_kx           fdb     0               ; footer: x of "K free"
 dt_lw           fdb     0               ; a label's width
 dt_dmode        fcb     0               ; nonzero: selection update of one slot
 dt_total_sec    fdb     0               ; the disk's size, from CalcBlksFree
@@ -161,7 +153,7 @@ de_d3           lda     dt_cur_drive,pcr ; its drive again (an application may
                 std     dt_wpy           ; (and the window at its first place)
                 std     dt_wpx+1
 de_pl
-                lbsr    dt_layout
+                bsr     dt_layout
                 lda     #$80            ; (one screen since 0.525: drawn in
                 sta     <dispBufferOn   ;   place)
                 lda     #DT_PAT_DESK    ; the desk alone first, as C64 GEOS
@@ -413,7 +405,114 @@ dda_ob          pshs    b
 
                 ; 5. The disk window, when open
                 tst     dt_win_open,pcr
-                lbne    dt_draw_window
+                lbne    dt_draw_wins
+                rts
+
+; Two windows (2026-12-28), on a system that runs from a hard drive or a card:
+; the front one is the window's record above; the one behind keeps only where
+; it is and what it shows, and is read again when it comes to the front. Its
+; picture stays on the screen meanwhile.
+w2_on           fcb     0               ; there is one
+w2_dv           fcb     0               ; its drive,
+w2_dir          fdb     0               ;   folder (0 the top),
+w2_vw           fcb     0               ;   view,
+w2_pn           fcb     0               ;   the folders' names on the way down
+w2_y            fcb     0               ;   its place (as dt_wpy, dt_wpx, dt_wpc)
+w2_x            fdb     0
+w2_c            fcb     0
+w2_path         zmb     8*17
+; all the windows, from the back
+dt_draw_wins    tst     w2_on,pcr
+                lbeq    dt_draw_window
+                bsr     dt_w2front
+; the one behind to the front
+dt_w2front      bsr     dt_w2swap
+                lbra    dt_draw_window
+; the two change places
+dt_w2swap       lda     dt_cur_drive,pcr
+                lbsr    dt_setd
+                jsr     GetCurDir
+                ldx     w2_dir,pcr
+                std     w2_dir,pcr
+                pshs    x
+                leax    dt_cur_drive,pcr
+                leay    w2_dv,pcr
+                bsr     dt_x1
+                leax    dt_view,pcr
+                leay    w2_vw,pcr
+                bsr     dt_x1
+                ldx     #DT_PATHN
+                bsr     dt_x1           ; (w2_pn)
+                ldx     #dt_wpy
+                ldb     #4
+                bsr     dt_xb           ; (w2_y, w2_x, w2_c)
+                ldx     #DT_PATH
+                ldb     #8*17
+                bsr     dt_xb           ; (w2_path)
+                clr     dt_loaded,pcr
+                lda     #$FF
+                sta     dt_selected,pcr
+                lda     dt_cur_drive,pcr
+                sta     DT_CURDRV
+                sta     DT_PATHD
+                bsr     dt_setd
+                jsr     OpenDisk
+                puls    d
+                jmp     SetCurDir
+dt_x1           ldb     #1
+dt_xb           lda     ,x
+                pshs    a
+                lda     ,y
+                sta     ,x+
+                puls    a
+                sta     ,y+
+                decb
+                bne     dt_xb
+                rts
+; A = a drive, the window open: a second one for it, a little down and to the
+; right
+dt_w2new        sta     w2_dv,pcr
+                inc     w2_on,pcr
+                ldd     #0
+                std     w2_dir,pcr
+                sta     w2_pn,pcr
+                lda     dt_view,pcr
+                sta     w2_vw,pcr
+                lda     dt_wpy
+                adda    #24
+                cmpa    #66
+                bls     dwn_y
+                clra
+dwn_y           sta     w2_y,pcr
+                ldd     dt_wpx
+                addd    #16
+                cmpb    #40
+                bls     dwn_x
+                clrb
+dwn_x           std     w2_x,pcr
+                lsrb
+                lsrb
+                lsrb
+                stb     w2_c,pcr
+                lbra    dt_w2front
+; the window's drive, for the disk calls
+dt_setdev       lda     dt_cur_drive,pcr
+dt_setd         adda    #8              ; (A = the drive)
+                jmp     SetDevice
+; carry set: the pointer is in the window behind
+dt_inw2         tst     w2_on,pcr
+                beq     diw_no
+                ldd     <mouseXPos
+                subd    w2_x,pcr
+                subd    #DT_WL
+                cmpd    #DT_WR+2-DT_WL
+                bhs     diw_no
+                lda     <mouseYPos
+                suba    w2_y,pcr
+                suba    #DT_WT
+                cmpa    #DT_WB+2-DT_WT
+                rts
+diw_no          andcc   #~CC_C
                 rts
 
 ; The disk window (TIGER's UI, 0.527; docs/ui-design.md): a rounded box
@@ -429,7 +528,7 @@ DT_WT           equ     15
 DT_WR           equ     214
 DT_WB           equ     124
 dt_draw_window
-                lbsr    dt_wrect
+                bsr     dt_wrect
                 fcb     DT_WT,DT_WB,DT_WL,DT_WR
                 UI      UI_FRAME        ; (0.536: the UI Library)
                 ldd     #(DT_WT+22)*256+2 ; (0.551) the scroll bar: from the
@@ -494,7 +593,13 @@ dt_my           lda     <mouseYPos
 
 ; Close the window (its close box): the desk shows through; a click on a
 ; drive opens it again
-dt_close_win    clr     dt_win_open,pcr
+dt_close_win    tst     w2_on,pcr       ; (2026-12-28) the one behind comes to
+                beq     dcw_one         ;   the front
+                bsr     dt_win_gone
+                lbsr    dt_w2swap
+                clr     w2_on,pcr
+                lbra    dt_draw_window
+dcw_one         clr     dt_win_open,pcr
                 clr     DT_WOPEN        ; (0.652)
                 clr     dt_file_count,pcr
                 clr     dt_loaded,pcr   ; (0.536: read again when it opens;
@@ -503,9 +608,10 @@ dt_close_win    clr     dt_win_open,pcr
                 sta     dt_selected,pcr
 dt_win_gone     lda     #DT_PAT_DESK    ; the desk where the window is
                 lbsr    dt_setpat
-                lbsr    dt_wrect
+                bsr     dt_wrect
                 fcb     DT_WT,DT_WB+1,DT_WL,DT_WR+1
                 lbsr    dt_drect
+                inc     dt_objw,pcr
                 ldb     #DO_LAST        ; (2026-12-28) the icons it covered
 dcl_l           pshs    b
                 lbsr    dt_place
@@ -517,6 +623,7 @@ dcl_l           pshs    b
 dcl_n           puls    b
                 decb
                 bpl     dcl_l
+                clr     dt_objw,pcr
                 rts
 
 
@@ -544,14 +651,10 @@ dt_utb_cp       lda     ,y+
 dt_utb_end      clr     ,x
                 rts
 dt_utb_tiger    leax    s_dt_diskname,pcr
-                lda     #'T
-                sta     ,x+
-                lda     #'I
-                sta     ,x+
-                lda     #'G
-                sta     ,x+
-                lda     #'E
-                sta     ,x+
+                ldd     #'T*256+'I
+                std     ,x++
+                ldd     #'G*256+'E
+                std     ,x++
                 lda     #'R
                 sta     ,x+
                 clr     ,x
@@ -580,7 +683,7 @@ dut_lv          lda     dt_ti,pcr
                 mul
                 ldy     #DT_PATH
                 leay    d,y
-                lbsr    dt_cat
+                bsr     dt_cat
                 inc     dt_ti,pcr
                 bra     dut_lv
 dut_w           ldx     #DT_TITLE
@@ -600,9 +703,9 @@ dut_sl          lda     ,x
 dut_sf          stx     dt_wp,pcr
                 ldx     #DT_TITLE+80
                 leay    s_dt_dots,pcr
-                lbsr    dt_cat
+                bsr     dt_cat
                 ldy     dt_wp,pcr
-                lbsr    dt_cat
+                bsr     dt_cat
                 ldx     #DT_TITLE+80
                 lbsr    dt_strw
                 cmpd    #DT_WR-DT_WL-34
@@ -838,13 +941,13 @@ dt_draw_footer
                 ldd     <r11            ; then "nnnK free" (the Trash's:
                 addd    #8              ;   "nnK in Trash")
                 std     dt_bar_l,pcr
-                lbsr    dt_free_k
+                bsr     dt_free_k
                 leax    s_dt_kfree_s,pcr
                 tst     dt_in_trash,pcr
                 beq     dif_k
-                lbsr    dt_used_k
+                bsr     dt_used_k
                 leax    s_dt_ktrash,pcr
-dif_k           lbsr    dt_kstr
+dif_k           bsr     dt_kstr
                 stx     <r0
                 ldd     dt_bar_l,pcr
                 std     <r11
@@ -874,14 +977,7 @@ duk             lsra
                 rts
 dt_free_k       ldd     dt_free_sec,pcr
                 bra     duk
-; X = the "used" suffix: " K in Trash" instead in the Trash's window
-dt_sfx_tr       tst     dt_in_trash,pcr
-                beq     dst_x
-                leax    s_dt_ktrash,pcr
-dst_x           rts
 s_dt_ktrash     fcn     "K in Trash"
-dt_sfx_u        fdb     0
-dt_sfx_f        fdb     0
 
 ; D = a number, X = a suffix -> dt_info_buf holds the number in decimal
 ; (no leading zeroes) and the suffix; X = dt_info_buf
@@ -969,7 +1065,7 @@ dt_place        pshs    b
                 bhs     dpl_s
                 cmpb    dt_ndrives,pcr
                 bhs     dpl_no
-                lbsr    dt_dhid         ; (a floppy with no driver)
+                bsr     dt_dhid         ; (a floppy with no driver)
                 bcs     dpl_no
 dpl_s           ldx     #DT_POS
                 ldb     ,s
@@ -1042,12 +1138,20 @@ ddh_ok          andcc   #~CC_C
 ; or would, were it open). A, B kept
 dt_winov        tst     dt_win_open,pcr
                 beq     ddh_ok
-dt_winreg       pshs    d
-                suba    dt_wpc
+                bsr     dt_winreg
+                bcs     dwv_x
+                tst     w2_on,pcr
+                beq     dwv_x
+                leax    w2_y,pcr
+                bra     dwr_1
+dwv_x           rts
+dt_winreg       ldx     #dt_wpy
+dwr_1           pshs    d
+                suba    3,x
                 adda    #3
                 cmpa    #(DT_WR+1+4)/8+4
                 bhs     dwr_no
-                subb    dt_wpy
+                subb    ,x
                 addb    #32-DT_WT
                 cmpb    #DT_WB+1-DT_WT+34 ; (carry: under it)
                 puls    d,pc
@@ -1115,11 +1219,7 @@ doi_h           andb    #DRV_KIND       ; a hard drive (0.546): IDE, or
                 cmpb    #DRK_IDE        ;   (0.560) DRK_HD, its image served
                 blo     doi_k           ;   by DriveWire
                 leax    dt_ic_hdd,pcr
-doi_k           puls    b
-                cmpb    dt_cur_drive,pcr ; the current drive's icon is filled
-                bne     doi_x
-                leax    3*21+1,x        ; (its _sel form follows it)
-                rts
+doi_k           puls    b,pc
 
 dt_draw_drives  clrb
 ddr_each        pshs    b
@@ -1312,8 +1412,7 @@ dt_select_drive
                 cmpa    dt_cur_drive,pcr ; another drive: is there a disk in
                 lbeq     dtd_chk         ;   it? (2026-11-02: an
                 pshs    a               ;   empty drive B froze TIGER)
-                adda    #8
-                jsr     SetDevice
+                lbsr    dt_setd
                 jsr     OpenDisk
                 puls    a
                 lbcc     dtd_chk
@@ -1329,10 +1428,8 @@ dt_select_drive
                 tst     rs_fs           ; (0.678) an RS-DOS disk: offered to
                 beq     dtd_m           ;   RS-DOS Disk (the Kernal opens
                 leau    s_dt_rs1b,pcr   ;   TIGER disks only, as OS-9)
-                lbsr    dt_dmsg
-                lda     dt_cur_drive,pcr
-                adda    #8
-                jsr     SetDevice
+                bsr     dt_dmsg
+                lbsr    dt_setdev
                 leax    dlg_rsq,pcr
                 stx     <r0
                 jsr     DoDlgBox
@@ -1348,11 +1445,9 @@ dt_select_drive
 dtd_rx          rts
 dtd_un          leay    s_dt_unr,pcr
                 leau    s_dt_unr2,pcr
-dtd_m           lbsr    dt_dmsg
+dtd_m           bsr     dt_dmsg
                 stx     <a2
-                lda     dt_cur_drive,pcr
-                adda    #8
-                jsr     SetDevice
+                lbsr    dt_setdev
                 leax    dlg_nodisk,pcr
                 stx     <r0
                 jmp     DoDlgBox
@@ -1370,6 +1465,18 @@ dt_mdrv         fcb     0
 dt_msg          zmb     40
 dtd_chk         tst     dt_win_open,pcr
                 beq     dtd_open        ; closed: the drive's window opens
+                tst     w2_on,pcr       ; (2026-12-28) two windows: one of this
+                bne     dtd_two         ;   drive behind comes to the front
+                ldx     #driveType      ; one: a second, if TIGER runs from a
+                ldb     sysDrv          ;   hard drive or a card
+                ldb     b,x
+                bitb    #DRV_KIND
+                lbne    dt_w2new
+dtd_two         cmpa    w2_dv,pcr
+                bne     dtd_1
+                tst     w2_on,pcr
+                lbne    dt_w2front
+dtd_1
                 cmpa    dt_cur_drive,pcr
                 bne     dtd_sw
                 tst     dt_in_trash,pcr ; (2026-12-23: its own drive clicked
@@ -1380,8 +1487,7 @@ dtd_chk         tst     dt_win_open,pcr
                 lbra    ado_go
 dtd_sw          sta     dt_cur_drive,pcr
                 sta     DT_CURDRV       ; (0.720) kept outside the module
-                adda    #8
-                jsr     SetDevice
+                lbsr    dt_setd
                 jsr     OpenDisk
 dtd_nodisk      ldb     #DO_LAST        ; (2026-12-28) a drive partly under the
 dtd_ov          pshs    b               ;   window: all of it drawn again
@@ -1409,8 +1515,7 @@ dtd_open        inc     dt_win_open,pcr
                 beq     dtd_same
                 sta     dt_cur_drive,pcr
                 sta     DT_CURDRV       ; (0.720) kept outside the module
-                adda    #8
-                jsr     SetDevice
+                lbsr    dt_setd
                 jsr     OpenDisk
 dtd_same        lbsr    dt_load_files   ; (0.652) read before the window is
                 inc     dt_objw,pcr     ;   drawn, as at start-up: no empty
@@ -2021,7 +2126,7 @@ dwd_go          lbsr    dt_win_gone     ; the desk where it was, then the window
                 stb     dt_wpc
                 lda     dt_dg_sy,pcr
                 sta     dt_wpy
-                lbra    dt_draw_window
+                lbra    dt_draw_wins
 dwd_x           rts
 
 dt_drag_tick    lda     dt_drag,pcr
@@ -2064,7 +2169,7 @@ ddt_gf          lslb
 ddt_gi          addd    #1
                 std     <r4
                 jsr     DrawSprite
-                lbsr    dt_dg_pos
+                bsr     dt_dg_pos
                 lda     #1
                 sta     <r3L
                 jmp     EnablSprite
@@ -2076,9 +2181,9 @@ ddt_mv          ldd     <mouseXPos      ; dragging: follow the pointer
                 beq     ddt_x
 ddt_mv2         lda     dt_dg_slot,pcr
                 cmpa    #$40
-                lbne    dt_dg_pos
+                bne     dt_dg_pos
                 lbsr    dt_wline
-                lbsr    dt_dg_pos
+                bsr     dt_dg_pos
                 lbra    dt_wline
 ddt_up          clr     dt_drag,pcr     ; released
                 cmpa    #2
@@ -2157,14 +2262,28 @@ dt_drop         jsr     GetCurDir       ; (where it is now: dt_drop_fold)
                 lbsr    dt_inwin        ; in the window: a folder there
                 bcc     ddr_dsk
                 lbra    dt_drop_fold
-ddr_dsk         lbsr    dt_ohit         ; on the desk: which icon
+ddr_dsk         lbsr    dt_inw2         ; the window behind: into its folder
+                bcc     ddr_dk2
+                ldb     w2_dv,pcr
+                cmpb    dt_cur_drive,pcr
+                bne     ddr_cpy         ;   (another drive: copied)
+                lbsr    dt_get_selected_name
+                lbsr    dt_fmfree       ;   (File Tools need its room)
+                leax    dt_name_buf,pcr
+                stx     <r6
+                ldd     w2_dir,pcr
+                jsr     MoveFile
+                lbcc    dt_w2front
+                leax    dt_name_buf,pcr
+                lbra    dt_fold_err
+ddr_dk2         lbsr    dt_ohit         ; on the desk: which icon
                 bcs     ddr_none
                 cmpb    #DO_TRASH       ; the wastebasket
                 lbeq    act_delete
                 bhi     ddr_none
                 cmpb    dt_cur_drive,pcr
                 beq     ddr_none        ; its own drive: nothing to do
-                stb     utilDest        ; another drive: File Copy, told (0.557:
+ddr_cpy         stb     utilDest        ; another drive: File Copy, told (0.557:
                 lbsr    dt_get_selected_name ;   a folder too) ; the file and the drive
                 leax    dt_name_buf,pcr
                 ldy     #utilName
@@ -2199,7 +2318,7 @@ dt_dg_lp        lda     dt_clk_slot,pcr
                 addb    dt_wpc
                 stb     dt_slot_col,pcr
                 puls    a
-                bsr     dt_colx2
+                lbsr    dt_colx
                 addd    #12
                 std     dt_slot_x,pcr
                 lda     dt_clk_slot,pcr
@@ -2209,8 +2328,6 @@ dt_dg_lp        lda     dt_clk_slot,pcr
                 lda     #DT_ROW1_Y
 dt_dg_r1        adda    dt_wpy
                 sta     dt_slot_y,pcr
-                bra     dt_c_set
-dt_colx2        lbra    dt_colx
 dt_c_set
 
                 ; Fetch file name from dt_names (17 bytes per entry)
@@ -2302,9 +2419,8 @@ dic_doc         leax    dt_ic_doc,pcr
 
 ; A name too wide for its slot (DT_LBL_W) is cut and ends in "..." (0.527:
 ; one line, as Apple II GEOS; it was two lines before). In: dt_name_buf.
-; Out: dt_l1 (dt_l2 empty).
+; Out: dt_l1.
 dt_wrap         lbsr    dt_small
-                clr     dt_l2,pcr
                 leax    dt_name_buf,pcr
                 stx     dt_wp,pcr
                 lbsr    dt_strw
@@ -2324,7 +2440,7 @@ dt_wrap         lbsr    dt_small
                 leau    dt_l1,pcr
 dwr_tl          lda     ,x
                 beq     dwr_td
-                lbsr    dt_chw
+                bsr     dt_chw
                 addd    dt_ww,pcr
                 cmpd    dt_wl,pcr
                 bhi     dwr_td
@@ -2351,7 +2467,6 @@ dt_chw          pshs    x,u
 
 s_dt_dots       fcn     "..."
 dt_l1           zmb     20
-dt_l2           zmb     20
 dt_ww           fdb     0
 dt_wl           fdb     0
 dt_wp           fdb     0
@@ -2371,10 +2486,9 @@ dt_ic_ok        stx     <r0
                 sta     <r1L
                 lda     dt_slot_y,pcr
                 sta     <r1H
-                lda     #3              ; 24 x 21, GEOS's icon size
+                ldd     #3*256+21       ; 24 x 21, GEOS's icon size
                 sta     <r2L
-                lda     #21
-                sta     <r2H
+                stb     <r2H
                 jsr     BitmapUp
                 clr     dt_bl_rev,pcr
                 lda     dt_clk_slot,pcr
@@ -2410,14 +2524,6 @@ dt_lbl_go       ldd     dt_slot_x,pcr   ; the name, centred under the icon,
                 ldb     dt_slot_y,pcr
                 addb    #28             ; baseline = top_y + 28
                 lbsr    dt_lbl_at
-                tst     dt_l2,pcr
-                beq     dlg_one
-                leax    dt_l2,pcr
-                lda     dt_bl_rev,pcr
-                ldb     dt_slot_y,pcr
-                addb    #37             ; the second line, 9 below
-                lbsr    dt_lbl_at
-dlg_one
                 ldd     #1
                 std     dt_bl_min,pcr
                 ldd     dt_sr,pcr       ; (2026-12-19: the screen's right
@@ -2490,6 +2596,8 @@ dt_ck_no
 
                 lbsr    dt_inwin        ; the window, else the desk's icons
                 bcs     dcw_w           ;   (2026-12-28: anywhere on it)
+                lbsr    dt_inw2
+                lbcs    dt_w2front
                 lbsr    dt_ohit
                 lbcs    dt_clk_done
                 lbra    dt_obj_arm
@@ -2500,7 +2608,7 @@ dcw_w           tst     dt_win_open,pcr ; a closed window: nothing there
                 cmpa    #DT_WT+10
                 bhi     dcw_fl
                 UI      UI_INCLOSE      ; (0.536: the UI Library)
-                lbcs    dt_close_box
+                bcs     dt_close_box
                 lbra    dt_win_arm      ; else the window may be dragged
 dcw_fl          cmpa    #DT_WT+20       ; the folder line: the up button
                 bhi     dcw_body
@@ -2513,10 +2621,10 @@ dcw_body        cmpa    #DT_WB-11       ; the status line
                 lbsr    dt_mx      ; (0.551) the scroll bar
                 cmpd    #DT_SBX
                 blo     dcw_grid
-                lbra    dt_pgclick
+                bra     dt_pgclick
 dcw_x           rts
 dcw_grid        lbsr    dt_slot_at      ; the icons (none: the choice undone)
-                lbcs    dt_clk_empty
+                bcs     dt_clk_empty
                 lbsr    dt_drag_arm     ; a drag may start from this press
 
                 ; Check double click
@@ -2535,9 +2643,9 @@ dt_clk_new      ldb     dt_selected,pcr ; redraw only the two slots involved
                 sta     dt_selected,pcr ;   (the whole window took ~0.6 s)
                 pshs    a
                 tfr     b,a
-                lbsr    dt_upd_slot     ; the old one, now plain
+                bsr     dt_upd_slot     ; the old one, now plain
                 puls    a
-                lbsr    dt_upd_slot     ; the new one, selected
+                bsr     dt_upd_slot     ; the new one, selected
                 lda     dblClkTime      ; the double-click time starts once
                 sta     dblClickCount   ;   the redraw is done
                 rts
@@ -2567,7 +2675,7 @@ ddg_x           rts
 dt_clk_empty    lda     dt_selected,pcr
                 ldb     #$FF
                 stb     dt_selected,pcr
-                lbsr    dt_upd_slot
+                bsr     dt_upd_slot
 dt_clk_done     rts
 
 ; dt_upd_slot: A = slot ($FF: none) -> redraw its outline and label only
@@ -2583,9 +2691,6 @@ dus_x           rts
 ; String constants
 s_dt_diskname   fcc     "TIGER"
                 zmb     13
-s_dt_files      fcc     "8 files"
-                fcb     0
-s_dt_kused_s    fcn     " K used"
 s_dt_kfree_s    fcn     "K free"
 ; Each drive's disk name as last read (empty: none read, or no disk), for
 ; its label (2026-11-01: drive A showed drive B's disk's name)
@@ -2728,7 +2833,7 @@ dtk_d
                 lda     minutes
                 cmpa    dt_last_min,pcr
                 beq     dtk_x
-                lbra    dt_clock_draw
+                bra     dt_clock_draw
 dtk_x           rts
 
 dt_clock_draw   lda     minutes         ; (0.580; 2026-11-11: the
@@ -2764,7 +2869,6 @@ dra_x           rts
 s_dt_ckinfo     fcn     "Clock Info"
 s_dt_prnp       fcn     "Printer"
 
-dt_time_buf     zmb     16
 dt_last_min     fcb     $FF
 dt_vseen        fdb     $FFFF,$FFFF,$FFFF
                 fcb     $FF     ; the phase, mode, backgrounds drawn with
@@ -2878,14 +2982,12 @@ aap_e           clr     ,u
                 jsr     GetCurDir       ; this drive's folder, for coming back
                 std     aap_dir,pcr
                 lda     aap_dv,pcr
-                adda    #8
-                jsr     SetDevice
+                lbsr    dt_setd
                 jsr     OpenDisk
                 bcs     aap_bk
                 lbsr    ao_launch       ; (an application does not come back)
 aap_bk          lda     dt_cur_drive,pcr
-                adda    #8
-                jsr     SetDevice
+                lbsr    dt_setd
                 jsr     OpenDisk
                 ldd     aap_dir,pcr
                 jmp     SetCurDir
@@ -2954,7 +3056,7 @@ dt_run_sys      pshs    b,x
                 stx     <r6
                 jsr     FindFile
                 puls    b,x
-                lbcs    ast_nod
+                bcs     ast_nod
                 ldy     #dirEntryBuf
                 sty     <r9
                 pshs    x
@@ -3034,7 +3136,7 @@ adc_x           rts
 ; geos > deskTop info
 act_dtinfo      jsr     GotoFirstMenu   ; (0.640: the File Manager's)
                 ldb     #FM_DTINFO
-                lbra    fm_call
+                bra     fm_call
 
 ;----------------------------------------------------------------------
 ; The File Manager (0.640; docs/desktop-split.md): a module of its own,
@@ -3142,9 +3244,6 @@ acl_l           clr     ,x+
                 bne     acl_l
                 lbsr    dt_redraw_all
                 lbra    dt_pl_save
-
-act_redraw      jsr     GotoFirstMenu
-                jmp     ReDoMenu
 
 ; A = slot 0..7 -> A = the file's place in dt_names (0.572: 0-15, file v
 ; of the view in place v & 15; dt_rows has read it). Returns the flags of
@@ -3274,17 +3373,9 @@ dt_page_redraw  lda     #$FF            ; the page's files are different ones
                 lbsr    dt_draw_footer
                 lbra    dt_draw_grid
 
-act_nextpage    jsr     GotoFirstMenu   ; (0.551: a page = two rows)
-                lda     dt_cur_page,pcr
-                adda    #2
-                bra     anp_go
-act_prevpage    jsr     GotoFirstMenu
-                lda     dt_cur_page,pcr
-                suba    #2
-                bpl     anp_go
-                clra
+; A = the first row to show
 anp_go          pshs    a
-                lbsr    dt_last_page
+                bsr     dt_last_page
                 cmpa    ,s
                 bls     anp_l
                 lda     ,s
@@ -3292,21 +3383,8 @@ anp_l           leas    1,s
                 cmpa    dt_cur_page,pcr
                 beq     anp_no
                 sta     dt_cur_page,pcr
-                lbra    dt_page_redraw
+                bra     dt_page_redraw
 anp_no          rts
-
-act_selall      jsr     GotoFirstMenu
-                tst     dt_vn,pcr
-                beq     asa_x
-                clr     dt_selected,pcr
-                lbsr    dt_draw_grid
-asa_x           rts
-
-act_selnone     jsr     GotoFirstMenu
-                lda     #$FF
-                sta     dt_selected,pcr
-                lbsr    dt_draw_grid
-                rts
 
 act_reset       jsr     GotoFirstMenu
                 jmp     JT_WARM         ; the Kernal's fixed warm-start entry ($9803)
@@ -3399,8 +3477,7 @@ aop_c           lda     ,x+
                 lda     ao_drv,pcr
                 cmpa    curDrive
                 beq     aop_d
-                adda    #8
-                jsr     SetDevice
+                lbsr    dt_setd
                 jsr     OpenDisk
 aop_d           ldd     ao_dir,pcr
                 jmp     SetCurDir
