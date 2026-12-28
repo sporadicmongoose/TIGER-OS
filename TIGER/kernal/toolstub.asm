@@ -52,6 +52,16 @@ tkg_r           lbra    wl_go           ; (0.600: kernal/fontx.asm, the window)
 tkg_e           leas    10,s
                 rts
 
+; (2026-12-28) the I/O Library goes, if it is in the pool and nobody uses it
+; (the byte before its entry: apps/iolib.asm, io_use). It never did: 19 pages
+; from its first call to EnterDeskTop, the UI Library's room on a stock 64K
+io_idle         ldx     io_desc+MD_VEC
+                tst     -1,x
+                bne     ioi_x
+                ldx     #io_desc
+                lbra    md_free
+ioi_x           rts
+
 ; DupFile (TIGER's own call): File Tools' routine 12 since 2026-12-28
 k_DupFile       leas    -2,s            ; (as if from a Toolkit entry)
                 pshs    d,x,y,u

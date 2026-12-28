@@ -322,7 +322,7 @@ mdl_go          lda     curDrive
                 bne     mdl_wer
                 ldb     mdl_pg
                 lbsr    mdl_nw
-                bcc     mdl_got
+                bcc     mdl_g1
                 ldx     #ui_desc        ; (0.559) no room: the UI Library goes
                 cmpx    mdl_d           ;   first (read again when next used;
                 beq     mdl_uf          ;   it never calls the program, so it
@@ -334,8 +334,9 @@ mdl_uf          ldx     #ft_desc
 mdl_u           lbsr    md_free         ;   deskTop can stay (2026-
                 ldb     mdl_pg          ;   11-09: Tora beside it on a MOOH).
                 lbsr    mdl_nw          ; (0.969) The UI Library itself: File
-                bcc     mdl_got         ;   Tools goes (it calls no UI; it split
+mdl_g1          bcc     mdl_got         ;   Tools goes (it calls no UI; it split
                                         ;   the pool on 64K: 2026-11-15)
+                lbsr    io_idle         ; the I/O Library, idle (toolstub.asm)
                 lbsr    mm_noft         ; and File Tools (memory.asm)
                 bcc     mdl_got
                 lbsr    td_evict        ; (2026-12-21) and TigerDraw, idle in

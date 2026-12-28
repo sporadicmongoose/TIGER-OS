@@ -39,14 +39,25 @@ mod_start       fdb     M_SYNC
 mod_name        fcs     "I/O Library"
 io_exports      fdb     io_main
 
+; (2026-12-28) not 0: in use. Bits 0-6 count the calls running, bit 7: the
+; memory of IO_GETMEM is held. At 0 there is nothing here worth keeping (the
+; registry is written at once), and the Kernal lets the library go when room
+; is short: io_idle, which finds this byte before the entry
+io_use          fcb     0
 ; io_main: to the call's LBRA in io_tab, every register as it came
-io_main         leas    -2,s
+io_main         inc     io_use,pcr
+                leas    -4,s
                 pshs    d,x
+                leax    io_ret,pcr
+                stx     6,s
                 leax    io_tab,pcr
                 ldb     tkIx
                 abx
                 stx     4,s
                 puls    d,x,pc
+io_ret          pshs    cc
+                dec     io_use,pcr
+                puls    cc,pc
 
 io_tab          lbra    io_getmem       ; 0
                 lbra    io_freemem      ; 3
@@ -88,7 +99,12 @@ io_tab          lbra    io_getmem       ; 0
 ;----------------------------------------------------------------------
 ; IO_GETMEM (from Disk Copy's and File Copy's getmem, 0.567)
 ;----------------------------------------------------------------------
-io_getmem       sta     i_nbmax,pcr
+io_getmem       pshs    a
+                lda     io_use,pcr
+                ora     #$80
+                sta     io_use,pcr
+                puls    a
+                sta     i_nbmax,pcr
                 stb     i_vpmax,pcr
                 stx     i_ex,pcr
                 clr     i_vp,pcr
@@ -217,7 +233,10 @@ fm_1            tst     i_vp,pcr
                 lda     i_h,pcr
                 jsr     VMFree
                 clr     i_vp,pcr
-fm_x            puls    d,x,pc
+fm_x            lda     io_use,pcr
+                anda    #$7F
+                sta     io_use,pcr
+                puls    d,x,pc
 
 ;----------------------------------------------------------------------
 ; IO_RDSEC: D = a slot, Y = a sector
