@@ -8,13 +8,18 @@
 ;   shell.banks   the same source in banks (tools/mkprog.py): 4K of it in
 ;                 the 64K, with extended memory
 ; A program of its own, as one that is starting stays until the next one is
-; in: the shell itself would leave no room.
+; in: the shell itself would leave no room. Nor does this one's page (2026-
+; 12-28): it came in above the deskTop, so with the deskTop gone it split
+; the pool, no 35 pages were left in one run for the shell, and the deskTop
+; came back without a word. So the last step runs from the stack, this
+; program's page given back first.
 ;----------------------------------------------------------------------
                 include "geosregs.inc"
                 include "geosconst.inc"
                 include "module.inc"
                 include "geosapi.inc"
                 include "geosvars.inc"
+                include "aksyms.inc"
                 include "memmap.inc"
                 org     0
 mod_start       fdb     M_SYNC
@@ -39,10 +44,26 @@ found           leax    s_64k,pcr
 go              stx     <r6
                 jsr     FindFile
                 bcs     no
+                leax    ls_end,pcr      ; the last step onto the stack
+                ldb     #ls_end-last
+go_c            lda     ,-x
+                pshs    a
+                decb
+                bne     go_c
+                jmp     ,s
+last            lda     app_h           ; (position independent)
+                jsr     mm_dispose
+                lda     #$FF
+                sta     app_h
                 ldx     #dirEntryBuf
                 stx     <r9
                 clr     <r0L
-                jsr     LdApplic        ; (it does not come back)
+                jsr     LdApplic        ; (it does not come back, or X = the
+                leay    ls_name,pcr     ;   error)
+                jsr     ErrorBox
+                jmp     EnterDeskTop
+ls_name         fcn     "TigerSHELL"
+ls_end          equ     *
 no              leay    s_name,pcr      ; X = the error
                 jsr     ErrorBox
                 jmp     EnterDeskTop

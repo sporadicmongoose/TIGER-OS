@@ -56,9 +56,11 @@ fit) picks the widest cell that fits the screen, centres the window on a whole b
 ## The window's text (`CN_SBUF`, 2026-12-28)
 
 A program may give the console `CN_ROWS * CN_COLS` bytes in `CN_SBUF` (0: none). The console then keeps what the window
-shows. On a machine without extended memory it scrolls by drawing the window again from it, and `DM_SCROLL` is not used:
-the Display Manager and the I/O Library that loads it take 34 pages, which a program of any size does not leave there.
-A windowed console will redraw from the same text. `CN_MODE` does not check the size: the program does.
+shows. It scrolls as a view (`docs/scrolling.md`): moved by the Display Manager, or drawn again from this text where that
+can't be had. Without the text there is nothing to draw again, and such a scroll leaves the window white. On a machine
+without extended memory it is always drawn again: the Display Manager and the I/O Library that loads it take 34 pages,
+which a program of any size does not leave there. A windowed console will redraw from the same text. `CN_MODE` does not
+check the size: the program does.
 
 ## Calls
 

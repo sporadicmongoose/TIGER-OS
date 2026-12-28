@@ -40,6 +40,7 @@ cn_tab          lbra    cn_open
 ;----------------------------------------------------------------------
 cn_open         pshs    d,x
                 clr     CN_FLAGS,u
+                clr     CN_VIEW+SC_FLAGS,u
                 clr     CN_PLEN,u
                 ldd     #$FFFF
                 std     CN_HPOS,u
@@ -329,14 +330,7 @@ cn_newl         clr     CN_X,u
                 bhs     cnl_scr
                 sta     CN_Y,u
                 rts
-cnl_scr         ldx     CN_SBUF,u       ; (2026-12-28) its text kept, no
-                beq     cnl_dm          ;   extended memory: drawn again
-                tst     mmuKind
-                lbeq    cs_scr
-cnl_dm          lbsr    cn_area         ; (DM_SCROLL: whole bytes; r4 & 7 = 7)
-                clra
-                jsr     SetPattern
-                ldb     CN_SCRL,u       ; rows at a time (at least 1)
+cnl_scr         ldb     CN_SCRL,u       ; rows at a time (at least 1)
                 bne     cnl_s1
                 incb
 cnl_s1          cmpb    CN_ROWS,u
@@ -344,12 +338,17 @@ cnl_s1          cmpb    CN_ROWS,u
                 ldb     CN_ROWS,u
                 decb
 cnl_s2          pshs    b
-                lda     CN_LH,u
-                mul
-                tfr     b,a
-                DM      DM_SCROLL
-                ldb     ,s
-                lbsr    cs_up
+                lbsr    cs_up           ; the text kept first, then the
+                lbsr    cn_view         ;   window (include/scroll.inc)
+                clra                    ; X = the rows 0 to the last
+                ldb     CN_ROWS,u
+                decb
+                tfr     d,x
+                lda     ,s
+                pshs    u
+                leau    CN_VIEW,u
+                SC      SC_ROLL
+                puls    u
 cnl_up          lda     CN_ROWS,u       ; the cursor that many rows up
                 suba    ,s
                 sta     CN_Y,u
@@ -430,21 +429,38 @@ csu_c           clra
                 cmpb    CN_ROWS,u
                 blo     csu_c
 csu_x           puls    d,x,y,pc
-; the scroll by drawing: the text up, the window white, its rows drawn
-cs_scr          ldb     CN_SCRL,u
-                bne     csr_1
-                incb
-csr_1           cmpb    CN_ROWS,u
-                blo     csr_2
-                ldb     CN_ROWS,u
-                decb
-csr_2           pshs    b
-                bsr     cs_up
-                lbsr    cn_area
-                clra
-                jsr     SetPattern
-                jsr     Rectangle
-                clrb
+; the window as a view (SC_T ... in the record's CN_VIEW), from where it is
+cn_view         lbsr    cn_area
+                leax    CN_VIEW,u
+                lda     CN_TOP,u
+                ldb     CN_LH,u
+                std     SC_T,x          ; (SC_T, SC_LH)
+                lda     CN_ROWS,u
+                sta     SC_ROWS,x
+                ldd     <r3
+                std     SC_L,x
+                ldd     <r4
+                std     SC_R,x
+                ldd     #0
+                std     SC_ORG,x
+                stu     SC_USER,x
+                leay    cs_draw,pcr
+                sty     SC_DRAW,x
+                lda     SC_FLAGS,x      ; its text kept and no extended
+                anda    #~SCF_DRAW      ;   memory: always drawn, the Display
+                ldy     CN_SBUF,u       ;   Manager stays out
+                beq     cv_x
+                tst     mmuKind
+                bne     cv_x
+                ora     #SCF_DRAW
+cv_x            sta     SC_FLAGS,x
+                rts
+; SC_DRAW: the rows A..B from the text kept (Y = the console)
+cs_draw         tfr     y,u
+                ldx     CN_SBUF,u
+                beq     csr_x           ; (none: they stay white)
+                pshs    b               ; the last
+                tfr     a,b
 csr_r           clra
                 lbsr    cs_at
                 pshs    b
@@ -456,7 +472,7 @@ csr_e           decb
                 beq     csr_e
                 incb
                 leay    CN_TBUF,u       ; (as the waiting text: 0-ended)
-                lda     #0
+                clra
                 sta     b,y
 csr_c           decb
                 bmi     csr_d
@@ -469,9 +485,10 @@ csr_d           tfr     y,x
                 lbsr    cn_draw
 csr_n           puls    b
                 incb
-                cmpb    CN_ROWS,u
-                blo     csr_r
-                lbra    cnl_up
+                cmpb    ,s
+                bls     csr_r
+                leas    1,s
+csr_x           rts
 
 ; X = a 0-ended string of printable characters, A = column, B = row:
 ; drawn there, its cells cleared first
@@ -1073,3 +1090,5 @@ chd_e           ldd     #$FFFF
                 lbsr    cn_set1
                 lbra    ck_taken
 cn_empty        fcb     0
+
+                include "scrlib.asm"

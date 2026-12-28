@@ -10,8 +10,8 @@
 ; the CN_TOP to CN_SBUF fields and calls CN_OPEN. Text is the TIGER 4
 ; font, 4 dots by 8: on the 256-dot screen 64 columns (other text modes,
 ; 32 and 40 columns: CN_MODE). It is drawn with
-; the Kernal's text calls and scrolled with the Display manager's
-; DM_SCROLL: no screen memory is touched.
+; the Kernal's text calls and scrolled as a view (scroll.inc): no screen
+; memory is touched.
 ;
 ; Output goes through CN_OUTV when it is set (a character in A, U the
 ; record; the routine keeps every register): a shell points it at a file
@@ -109,11 +109,10 @@ CN_FONT         equ     17              ; (2) a fixed-width GEOS font of CW
                                         ;   the system font (centred) in 6
                                         ;   and 8
 CN_SBUF         equ     19              ; (2) the window's text (ROWS * COLS
-                                        ;   bytes), 0: none. With it a
-                                        ;   machine with no extended memory
-                                        ;   scrolls by drawing it again: the
-                                        ;   Display Manager (and the I/O
-                                        ;   Library that loads it) stay out
+                                        ;   bytes), 0: none. With it the
+                                        ;   window can be drawn again where
+                                        ;   the Display Manager can't be had;
+                                        ;   with no extended memory always
 ; the console's own
 CN_X            equ     21              ; the cursor's column
 CN_Y            equ     22              ;   and row
@@ -134,7 +133,9 @@ CN_WR           equ     38              ;   (2) and right dots (CN_MODE
 CN_PX           equ     40              ; the row's text still to draw: from
 CN_PLEN         equ     41              ;   this column, so many characters,
 CN_TBUF         equ     42              ;   (CN_MAXC + 2) these
-CN_SIZE         equ     CN_TBUF+CN_MAXC+2
+CN_VIEW         equ     CN_TBUF+CN_MAXC+2 ; (SC_SIZE) the window as a view
+                                        ;   (scroll.inc, to include first)
+CN_SIZE         equ     CN_VIEW+SC_SIZE
 CN_MAXC         equ     80              ; the most columns (80: a 640-dot
                                         ;   screen's 8-dot cells)
 

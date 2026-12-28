@@ -33,6 +33,7 @@
                 include "iolib.inc"
                 include "displib.inc"
                 include "devtab.inc"
+                include "scroll.inc"
                 include "conlib.inc"
                 include "shellcmd.inc"
                 include "aksyms.inc"    ; (mm_alloc, mm_rel)
@@ -109,10 +110,9 @@ shs_c           clr     ,x+
                 std     CN_HSIZE,u
                 ldd     #0
                 std     CN_OUTV,u
-                tst     mmuKind         ; no extended memory: the window's
-                bne     shs_ns          ;   text kept, to scroll without the
-                ldb     #SH_SBUF        ;   Display Manager (docs/console.md);
-                pshs    u               ;   the pages only then
+                ldb     #SH_SBUF        ; the window's text kept, to draw it
+                pshs    u               ;   again where the Display Manager
+                                        ;   has no room (docs/console.md)
                 jsr     mm_alloc
                 puls    u
                 bcs     shs_ns
