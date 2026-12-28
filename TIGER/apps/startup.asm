@@ -17,6 +17,7 @@
                 include "geosconst.inc"
                 include "memmap.inc"
                 include "module.inc"
+                include "drvcard.inc"
                 include "geosvars.inc"
                 include "susyms.inc"
                 include "geosapi.inc"
@@ -54,7 +55,7 @@ su_main         clr     gimeNat         ; (2026-12-27) the Kernal's mode: the VD
                 beq     su_g            ;   colour set (1; older TIGER Prefs
                 cmpa    #2              ;   said 1 colour, 2 green: both now
                 blo     su_1            ;   green; 2026-12-22: on a Color
-                cmpa    #4              ;   Computer 3, 2 is Colour, the
+                cmpa    #5              ;   Computer 3, 2 is Colour, the
                 bhi     su_1            ;   four-colour desk, 3 and 4 the
                 lda     mmuKind         ;   GIME's 640 and 320 x 225; the
                 cmpa    #2              ;   four-colour desk: Video's, at
@@ -73,7 +74,11 @@ su_g            clrb                    ; (2026-12-19) the machine, for the
                 bne     su_c3           ;   GIME's 320 x 225: it reads well on
                 tst     vidCfg          ;   RGB, composite and a TV; 640 x 225
                 bne     su_c3           ;   is the user's to choose (Display).
+                ifdef   FULL320
+                lda     #5              ; (make FULL320=1: a test disk whose GUI
+                else                    ;   is on GIME Screen; 2026-12-28)
                 lda     #4              ;   No room for it: VidApply goes back
+                endc
                 sta     vidCfg          ;   to black and white
 su_c3           ldb     #3
 su_m            stb     vidCfg+7
@@ -81,7 +86,8 @@ su_m            stb     vidCfg+7
                 cmpa    #2              ;   the GIME's own (2026-12-27; Video's
                 bne     su_i            ;   VidApply 0): 256 x 192 black and white
                                         ;   or green, Colour, 640 or 320 x 225
-                clra
+                bsr     fs_on           ; (2026-12-28) the GUI on the GIME's own
+                clra                    ;   320 x 225 (Screen 5), if it is set
                 jsr     VidApply
                 bcc     su_i            ; (no driver on the disk: the plain
                 jsr     scr_lit         ;   screen)
@@ -94,6 +100,34 @@ su_i            jsr     k_InpApply      ; the Input settings into effect
 su_d            bsr     as_boot         ; Autostart (a runtime disk: no deskTop)
                 lbsr    rg_sync         ; (0.703) the registry, a hard drive's
                 lbra    ks_clock        ; a cold start: the Clock panel first
+
+;----------------------------------------------------------------------
+; fs_on: Screen 5: GIME Screen (drivers/full3.asm) loaded, put on, and let
+; go: what draws stays. No room, or not on the disk: 320 x 225 as a desk (4)
+;----------------------------------------------------------------------
+fs_on           lda     vidCfg
+                cmpa    #5
+                bne     fso_x
+                leax    fs_nm,pcr
+                stx     fs_d+2,pcr
+                leax    fs_d,pcr
+                stx     mdl_d
+                jsr     md_load
+                bcs     fso_no
+                ldy     fs_d+4,pcr      ; (its card, then START)
+                ldx     #vidCfg
+                jsr     DRC_START,y
+                pshs    cc
+                leax    fs_d,pcr
+                jsr     md_free
+                puls    cc
+                bcc     fso_x
+fso_no          lda     #4
+                sta     vidCfg
+fso_x           rts
+fs_d            fcb     $FF,2           ; its descriptor (kernal/modstub.asm)
+                fdb     0,0,0
+fs_nm           fcn     "GIME Screen"
 
 ;----------------------------------------------------------------------
 ; as_boot (from kernal/autostart.asm, 0.523): the file "Autostart" in the
@@ -321,13 +355,13 @@ kc_p            leax    kc_pats,pcr
                 lda     b,x
                 jsr     k_SetPattern
                 clr     <r2L
-                lda     #191
+                lda     <scrYMax
                 sta     <r2H
                 ldd     #0
                 std     <r3
-                ldd     #255
+                ldd     <scrXMax
                 std     <r4
-                jsr     k_Rectangle
+                jsr     Rectangle  
                 lbsr    kc_paper        ; (0.687) the wallpaper, if one is set
                 ldd     #128            ; the pointer in the middle
                 std     <r11
@@ -415,7 +449,9 @@ ku_users        lda     sysDrv
 ; raw 6144-byte screen in its first 24 sectors) read straight onto the
 ; screen. The artifact phase is not asked yet: as it is (the deskTop paints
 ; it again after the colour question). Not there, too short: the pattern.
-kc_paper        lda     vidCfg+5
+kc_paper        lda     <scrXMax        ; (2026-12-28: only on a screen that is
+                bne     kp_x            ;   256 wide: another isn't at SCREEN)
+                lda     vidCfg+5
                 beq     kp_x
                 cmpa    #8
                 bhi     kp_x

@@ -25,6 +25,7 @@
                 include "config.inc"
                 include "hw.inc"
                 include "memmap.inc"
+                include "draw3.inc"
                 include "geosregs.inc"
                 include "geosconst.inc"
                 include "module.inc"
@@ -256,7 +257,12 @@ td_grey         lbsr    td_r4
                 stx     <r0
                 puls    cc
                 bcs     tdr_x
-                jsr     g_setbuf        ; (the screen drawn on)
+                ldd     scrWidth        ; (2026-12-28) a screen with its own
+                cmpd    #256            ;   driver: it does it
+                beq     tdg_0
+                ldd     td_gm,pcr
+                jmp     DR_GREY
+tdg_0           jsr     g_setbuf        ; (the screen drawn on)
                 lda     <r2L            ; the pointer off those rows, held
                 sta     <r11L           ;   until the main loop is idle
                 ldb     <r2H
@@ -317,10 +323,11 @@ tdb_byte        lda     ,x+
 tdb_bit         lsla
                 pshs    d
                 bcc     tdb_n
-                tst     <r3             ; (on the screen only)
-                bne     tdb_n
+                ldd     <r3             ; (on the screen only)
+                cmpd    scrWidth
+                bhs     tdb_n
                 lda     <r11L
-                cmpa    #SCR_HEIGHT
+                cmpa    scrHeight
                 bhs     tdb_n
                 andcc   #~CC_N
                 orcc    #CC_C

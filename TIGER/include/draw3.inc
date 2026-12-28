@@ -1,0 +1,15 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+; draw3.inc - drivers/draw3.asm's layout, for "GIME Screen" (drivers/full3.asm)
+DR_BASE         equ     $0400           ; where it runs
+DR_ON           equ     DR_BASE
+DR_OFF          equ     DR_BASE+3
+DR_REGS         equ     DR_BASE+6
+DR_B0           equ     DR_BASE+9
+DR_BS           equ     DR_BASE+10
+DR_SN           equ     DR_BASE+11
+DR_STAB         equ     DR_BASE+12
+DR_PAL          equ     DR_BASE+14
+; its own calls, for a system library that drew in the 1-bit screen itself: only
+; while scrWidth isn't 256 (then a screen's driver is on, and this is it)
+DR_GREY         equ     DR_BASE+30      ; r2-r4, D = the masks of even, odd rows

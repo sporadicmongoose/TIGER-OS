@@ -1604,7 +1604,10 @@ tbr_st          anda    b,y
                 jsr     g_dirty
                 jsr     MouseUp
                 puls    u,pc
-tb_put          clrb                    ; screen = screen outside the mask,
+tb_put          ldd     scrWidth        ; (2026-12-28) a screen that isn't the
+                cmpd    #256            ;   1-bit one: through the Kernal, as
+                lbne    tb_run          ;   lines
+                clrb                    ; screen = screen outside the mask,
 tbp_l           lda     b,x             ;   the icon inside (the screen's
                 coma                    ;   1 is white: GEOS's 1 is black)
                 anda    b,y
@@ -1648,9 +1651,86 @@ tb_sml          pshs    a               ; A: every bit left of its last
                 ora     ,s
                 leas    1,s
                 rts
+; tb_run (2026-12-28): the row (X its 3 bytes, Y its mask) as lines of one
+; colour, black where the icon has a dot, white elsewhere in the mask; every
+; register and r3, r4, r11 kept
+tb_run          ldd     <r3
+                pshs    d,x,y
+                ldd     <r4
+                pshs    d
+                ldd     <r11
+                pshs    d
+                lda     #21             ; its row
+                suba    dt_tb_n,pcr
+                adda    <r1H
+                sta     <r11L
+                ldd     ,x              ; the dots and the mask
+                std     dt_tb_v,pcr
+                lda     2,x
+                sta     dt_tb_v+2,pcr
+                ldd     ,y
+                std     dt_tb_u,pcr
+                lda     2,y
+                sta     dt_tb_u+2,pcr
+                lda     <r1L            ; its first dot
+                ldb     #8
+                mul
+                std     <r3
+                std     <r4
+                lda     #1              ; (1: nothing yet; 0 white, $FF black)
+                sta     dt_tb_p,pcr
+                lda     #24
+                sta     dt_tb_k,pcr
+tbn_l           lsl     dt_tb_v+2,pcr   ; the next dot's colour in A
+                rol     dt_tb_v+1,pcr
+                rol     dt_tb_v,pcr
+                lda     #0
+                sbca    #0
+                lsl     dt_tb_u+2,pcr
+                rol     dt_tb_u+1,pcr
+                rol     dt_tb_u,pcr
+                bcs     tbn_1
+                lda     #1
+tbn_1           cmpa    dt_tb_p,pcr
+                beq     tbn_n
+                bsr     tbn_o           ; another colour: the line so far
+                sta     dt_tb_p,pcr
+                ldd     <r4
+                std     <r3
+tbn_n           ldd     <r4
+                addd    #1
+                std     <r4
+                dec     dt_tb_k,pcr
+                bne     tbn_l
+                bsr     tbn_o
+                puls    d
+                std     <r11
+                puls    d
+                std     <r4
+                puls    d,x,y
+                std     <r3
+                rts
+; the line r3..r4 - 1 in the colour dt_tb_p; A, r4 kept
+tbn_o           pshs    a
+                lda     dt_tb_p,pcr
+                deca
+                beq     tbn_x
+                ldd     <r4
+                subd    #1
+                std     <r4
+                lda     dt_tb_p,pcr
+                jsr     HorizontalLine
+                ldd     <r4
+                addd    #1
+                std     <r4
+tbn_x           puls    a,pc
 dt_tb_m         zmb     3
 dt_tb_s         fcb     0
 dt_tb_n         fcb     0
+dt_tb_v         zmb     3               ; (tb_run: dots, mask, colour, dots to go)
+dt_tb_u         zmb     3
+dt_tb_p         fcb     0
+dt_tb_k         fcb     0
 
 ; Redraw window canvas
 dt_redraw_canvas
@@ -2728,7 +2808,10 @@ dkn_x           rts
 ; sector at a time into diskBlkBuf from the disk (no memory kept: on a 64K
 ; machine the deskTop is all that runs).
 ;----------------------------------------------------------------------
-dt_drect        lda     vidCfg+5        ; (0.657; 2026-11-17: the
+dt_drect        ldd     scrWidth        ; (2026-12-28: the wallpapers are for
+                cmpd    #256            ;   the 1-bit screen; else the pattern)
+                bne     dtdr_r
+                lda     vidCfg+5        ; (0.657; 2026-11-17: the
                 beq     dtdr_r           ;   desk's pattern flashed before the
                 cmpa    #8              ;   wallpaper) a wallpaper: painted
                 bhi     dtdr_r           ;   straight away; the pattern only if

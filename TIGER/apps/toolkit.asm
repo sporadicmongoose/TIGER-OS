@@ -311,7 +311,9 @@ tkcf_d          lda     <r0H
                 bra     tkcf_d
 tkcf_x          puls    y,u,pc
 ; A = source row, B = destination row (rows past the bottom: nothing)
-tkcf_row        cmpa    #SCR_HEIGHT
+tkcf_row        bsr     tk_1bit
+                bne     tkr_x
+                cmpa    #SCR_HEIGHT
                 bhs     tkr_x
                 cmpb    #SCR_HEIGHT
                 bhs     tkr_x
@@ -334,6 +336,14 @@ tkr_l           ldy     ,x++
                 tfr     b,a
                 jmp     g_dirty
 tkr_x           rts
+
+; tk_1bit (2026-12-28): equal on the 1-bit screen, the only one these can
+; copy yet; not on a screen with its own driver (its memory isn't at SCREEN).
+; Every register kept
+tk_1bit         pshs    d
+                ldd     scrWidth
+                cmpd    #256
+                puls    d,pc
 
 ; GetScreenLine / PutScreenLine: Y -> the row's first byte, X = the buffer
 tk_getsl        pshs    y,u
@@ -364,7 +374,9 @@ tkpo_l          lda     ,x+
 tkpo_x          rts
 ; U = a screen: Y -> row r1L byte r1H there, X = r0, B = r2L bytes (cut at
 ; the row's end); carry set if nothing to do
-tk_slrow        lda     <r1L
+tk_slrow        bsr     tk_1bit
+                bne     tks_no
+                lda     <r1L
                 cmpa    #SCR_HEIGHT
                 bhs     tks_no
                 ldb     <r1H
@@ -400,6 +412,8 @@ tks_no          orcc    #CC_C
 ; (q, s from source x - destination x = 8q + s). Carry set: no pixels.
 ;----------------------------------------------------------------------
 cl_setup        jsr     TempHideMouse
+                bsr     tk_1bit
+                bne     cls_no
                 ldd     <r2             ; width - 1
                 subd    <r1
                 bcs     cls_no

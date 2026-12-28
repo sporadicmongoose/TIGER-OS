@@ -507,18 +507,18 @@ vg_pm           clr     vidFull
                 lbsr    v_css
                 lda     #6              ; 256 x 192 x 1 bit
                 bsr     v_samv
-                clr     <r2L            ; the whole screen back
-                lda     #191
+                lbsr    v_gset          ; (a Color Computer 3's: the GIME's own)
+                lbsr    v_dfind         ; (the four-colour desk shown again;
+                bcs     vg_m0           ;   2026-12-28: before what draws on it)
+                jsr     DK_SHOW,x
+vg_m0           clr     <r2L            ; the whole screen back
+                lda     <scrYMax
                 sta     <r2H
                 ldd     #0
                 std     <r3
-                ldd     #255
+                ldd     <scrXMax
                 std     <r4
                 jsr     RecoverRectangle
-                lbsr    v_gset          ; (a Color Computer 3's: the GIME's own)
-                bsr     v_dfind         ; (the four-colour desk shown again)
-                bcs     vg_m
-                jsr     DK_SHOW,x
 vg_m            jsr     MouseUp
 vg_x            andcc   #$FE
                 rts
@@ -547,7 +547,7 @@ v_desk          pshs    d,x,y,u
                 bcs     vdk_x
                 clra
                 bra     vdk_go
-vdk_on          deca                    ; (the kind: Screen 2-4 -> 1-3)
+vdk_on          deca                    ; (the kind: Screen 2-5 -> 1-4)
 vdk_go          pshs    a
                 lbsr    v_kload         ; (2026-12-26: GIME Desk, on its own)
                 puls    a

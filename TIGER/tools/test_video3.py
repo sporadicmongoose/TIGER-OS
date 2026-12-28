@@ -54,6 +54,7 @@ def sym(path, name):
 MEMMAP = os.path.join(HERE, "..", "include", "memmap.inc")
 VIDFULL, VIDCFG, MMUKIND, MOOHN, MOOHB0 = (sym(MEMMAP, n) for n in
                                            ("vidFull", "vidCfg", "mmuKind", "moohN", "moohB0"))
+SCRW = sym(MEMMAP, "scrWidth")
 GIMENAT = sym(MEMMAP, "gimeNat")
 TICKRATE, VM_SB, WIN3 = sym(MEMMAP, "tickRate"), sym(MEMMAP, "VM_SB"), sym(MEMMAP, "win3")
 STUBS = [sym(os.path.join(BUILD, "geosjt.inc"), n) for n in ("MouseOff", "MouseUp", "RecoverRectangle")]
@@ -139,6 +140,8 @@ class Bus:
         if kind == 2:
             self.m[MOOHB0], self.m[MOOHN] = (0x00, 56) if ram == 512 else (0x30, 8)
         self.m[TICKRATE] = 60
+        self.m[SCRW:SCRW + 3] = 1, 0, 192           # (2026-12-28: the GUI's size)
+        self.m[0x69], self.m[0xAE] = 255, 191       # (scrXMax, scrYMax)
         self.m[VIDCFG + 6] = monitor
         for a in STUBS:
             self.m[a] = 0x39

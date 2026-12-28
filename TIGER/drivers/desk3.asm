@@ -168,6 +168,11 @@ vcp_x           puls    d,pc
 g_desk          pshs    d,x,y,u
                 bsr     v_cpu
                 lbsr    dk_find         ; X = the resident part, if it is on
+                bcs     gdk_1           ; (2026-12-28) GIME Screen's (it has no
+                ldy     DK_OIRQ,x       ;   IRQ of its own): it stays, whatever is
+                lbeq    gdk_pal         ;   asked: programs have laid themselves
+                andcc   #$FE            ;   out for its size; its colours again
+gdk_1
                 lda     ,s              ; (A: the kind, 1-3; 0 off)
                 lbeq    gdk_off
                 bcs     gdk_new

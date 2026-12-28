@@ -173,6 +173,18 @@ over by writing its addresses into these entries, and puts the old ones back whe
   kernal/saveunder.asm).
 - `scrXMax` and `scrYMax` (kernal/kvars.inc), with `scrWidth` and `scrHeight`, are the screen's size.
 
+**The first such driver: GIME Screen (2026-12-28; `drivers/full3.asm`, `drivers/draw3.asm`).** A Color Computer 3's own
+320 x 225 x 16, black and white so far. Screen 5 (`vidCfg`); Start-up puts it on before anything is drawn, and it stays
+until the machine starts again, as programs lay themselves out for its size. `make FULL320=1` makes a test disk that
+starts on it; nothing offers it yet. Needs 512K for now: without room, the 320 x 225 desk, then black and white.
+
+- The picture is in five 8K blocks, mapped at $C000 for each piece of a row, IRQs held. The paging window isn't used.
+- What draws is at $0400, where the 1-bit screen was: **nothing may write at SCREEN while `scrWidth` isn't 256.**
+- The Kernal still shapes each character, a bit a dot, in a strip at $1400; the driver puts it on the screen.
+- What a menu or a box covers is kept in the save-under area's blocks; what doesn't fit is redrawn by its program.
+- One page of the pool stays, to bring $0400 back after a full-screen mode.
+- It has the driver standard's class, card and entries (`include/drvcard.inc`): FIND, START, STOP, and INFO as export 1.
+
 A Kernal routine calls `Rectangle`, never `k_Rectangle`: the same three bytes. `make tests` checks it (tools/drawcheck.py).
 
 ## 4. The input driver

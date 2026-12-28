@@ -75,6 +75,7 @@ class Bus:
         self.m[d] = 1
         self.m[d + 4], self.m[d + 5] = entry >> 8, entry & 0xFF
         self.m[VARS["dispBufferOn"]] = 0x80
+        self.m[0x85FB:0x85FE] = 1, 0, 192           # (scrWidth, scrHeight: the 1-bit screen)
         sf = open(B + "/tiger8.bin", "rb").read()   # (0.565) the system font is a file
         self.m[0x7D00:0x7D00 + len(sf)] = sf        #   read to SYSFONT at start-up
 
