@@ -29,6 +29,15 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.43 (28 December)
+
+#### Added
+- Settings says "Set in Thistle" on the Joystick, Sound, Printer and Monitor pages when Thistle gave the value. Change it there and TIGER keeps yours.
+
+#### Changed
+- **Color Computer 3: its own screens redraw two to three times as fast,** and background tasks no longer hold up the pointer and windows.
+- **Color Computer 3: a song in the background takes 30% of the processor;** it was 50%. Without a hard drive there is no background sound.
+
 ### 0.8.42 [Kernal 0.2.50] (28 December)
 
 #### Added
