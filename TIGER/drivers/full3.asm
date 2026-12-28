@@ -352,21 +352,14 @@ ds_show         pshs    cc,d,x,y,u
 dsw_b           clr     ,x+             ;   where a 256 x 192 screen shows)
                 cmpx    #$FFC0
                 blo     dsw_b
-                lda     ds_beg+DK_B0,pcr
-                adda    #F_NB-1
-                sta     >DB_TR
-                ldx     #DB_SEG+F_COPY
                 ldu     #DR_BASE
-dsw_c           ldd     ,x++
-                std     ,u++
-                cmpu    #DR_BASE+dr_len
-                blo     dsw_c
-                lda     #DB_OWN
-                sta     >DB_TR
+                bsr     ds_copy
                 inc     ds_beg+DK_ON,pcr
                 jsr     DR_ON
                 bra     dsw_p
-dsw_on          jsr     DR_REGS
+dsw_on          orcc    #CC_I
+                bsr     ds_tail
+                jsr     DR_REGS
 dsw_p           leax    ds_pal,pcr      ; the colours
                 tst     vidCfg+6        ; (a composite monitor: its codes)
                 beq     dsw_r
@@ -393,8 +386,22 @@ ds_hide         pshs    cc,d,x,y,u
                 jsr     TempHideMouse
                 orcc    #CC_I
                 clr     ds_beg+DK_ON,pcr
+                bsr     ds_tail
                 jsr     DR_OFF
 dsh_x           puls    cc,d,x,y,u,pc
+; its code from the copy, to U on; ds_tail: only what DR_ON to DR_REGS need
+ds_tail         ldu     #DR_TAIL
+ds_copy         lda     ds_beg+DK_B0,pcr
+                adda    #F_NB-1
+                sta     >DB_TR
+                leax    DB_SEG+F_COPY-DR_BASE,u
+dsc_l           ldd     ,x++
+                std     ,u++
+                cmpu    #DR_BASE+dr_len
+                blo     dsc_l
+                lda     #DB_OWN
+                sta     >DB_TR
+                rts
 ds_end          equ     *
                 ifne    ds_mark-ds_beg-DK_MARK
                 error   "full3: ds_mark"

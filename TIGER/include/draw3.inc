@@ -2,6 +2,7 @@
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ; draw3.inc - drivers/draw3.asm's layout, for "GIME Screen" (drivers/full3.asm)
 DR_BASE         equ     $0400           ; where it runs
+DR_TAIL         equ     $1400           ; what only DR_ON, DR_OFF, DR_REGS need
 DR_ON           equ     DR_BASE
 DR_OFF          equ     DR_BASE+3
 DR_REGS         equ     DR_BASE+6
