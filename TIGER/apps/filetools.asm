@@ -35,7 +35,18 @@ ft_exports      fdb     ft_main
 ; round it, so the Kernal never lets File Tools go while it runs
 ft_main         inc     ft_busy
                 pshs    d,x
-                ldb     tkIx            ; (2026-12-21) the call's number kept:
+                ldb     ft_busy         ; (which of the caller's registers
+                                        ;   name memory: for
+                decb                    ;   drivers/hyborrow.asm)
+                bne     ftm_0
+                ldb     tkIx
+                leax    ftm_m-1,pcr
+ftm_d           leax    1,x
+                subb    #3
+                bpl     ftm_d
+                ldb     ,x
+                stb     bw_ix
+ftm_0           ldb     tkIx            ; (2026-12-21) the call's number kept:
                 pshs    b               ;   HyFS's writer, loaded first, may
                 lbsr    ft_hy0          ;   call File Tools on the way (the
                 puls    b               ;   search path), which sets tkIx
@@ -50,8 +61,20 @@ ft_main         inc     ft_busy
                 bne     ftm_2
                 lbsr    ft_hy1
 ftm_2           dec     ft_busy
-                puls    cc,a,pc
+                bne     ftm_3
+                tst     bw_n            ; (2026-12-27) pages of the program lent
+                beq     ftm_3           ;   for this call: back, by the Kernal
+                puls    cc,a            ;   (this module may be in them)
+                jmp     bw_put
+ftm_3           puls    cc,a,pc
 ft_tgt          fdb     0
+; the registers each call reads the caller's memory by: r0 $80, r6 $40, r9
+; $20, r7 for r2 bytes $10 (drivers/hyborrow.asm leaves those pages alone)
+ftm_m           fcb     $80,$40,$C0,0   ; MakeDir, MoveFile, RenameFile, the path
+                fcb     $F0,$F0,$F0,$F0,$F0 ; the records
+                fcb     $80,$20,0,0,0   ; DeleteFile, FreeFile, FindFTypes
+                fcb     $A0,0,0         ; BldGDirEntry, GetFreeDirBlk, SwapScan
+                fcb     0,0,0,0
 
 ;----------------------------------------------------------------------
 ; (2026-12-21) a call on a HyFS drive of 256-byte clusters (the HyFS

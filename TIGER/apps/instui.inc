@@ -534,7 +534,10 @@ pg_cpy          leax    s_h4,pcr
                 lda     #BL+58
                 lbra    para
 
-pg_fin          leax    s_dn1,pcr       ; "TIGER is on HD0:"
+pg_fin          jsr     GetNextChar     ; keys pressed while it copied don't
+                tsta                    ;   answer this page (2026-12-27)
+                bne     pg_fin
+                leax    s_dn1,pcr       ; "TIGER is on HD0:"
                 leay    in_t1,pcr
                 lbsr    in_msg
                 leax    in_t1,pcr

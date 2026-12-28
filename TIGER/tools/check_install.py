@@ -104,7 +104,7 @@ def check(kind, mach):
     install(go, 2000, "")
     if kind == "again":                 # a file of the user's: kept
         start = start[:3]
-        install(go, 2400, "again-")
+        install(go, 3000, "again-")
     now, bad = open(hd, "rb").read(), []
     if kind == "new":
         if now[:4] != b"TPT1" or now[0x20] != 0x54 or int.from_bytes(now[0x22:0x25], "big") != 64:

@@ -112,8 +112,11 @@ drm_k4          addb    #DRK_DW
                 cmpb    #DRK_PSG        ; (0.666: to the MOOH's SD card;
                 bls     drm_k           ;   0.738: the virtual hard disk;
                                         ;   0.746: the CoCoPSG's RAM disk)
+                ldx     bv_fs           ; (2026-12-27: started from a HyFS volume,
+                bne     drm_ky          ;   drive A itself: always)
                 lda     dr_t,pcr        ; (2026-12-26) a drive of another kind
                 beq     drm_kh          ;   than a floppy: the HyFS module's
+drm_ky          lda     dr_t,pcr
                 adda    #DR_HYFS        ;   pages too, as it is loaded now
                 sta     dr_t,pcr        ;   before the system drive is looked
 drm_kh                                  ;   for (dr_hyfs)
@@ -214,13 +217,75 @@ drm_z           lbsr    dr_sxr          ; (0.693) Swap Windows' unused: back
                 beq     drm_zz
                 ldx     dr_fx,pcr
                 jsr     mm_rel
-drm_zz          lbsr    dr_low          ; (0.691) a MOOH: a driver out of the pool
+drm_zz          lbsr    dr_lend         ; (2026-12-27) the lending code
+                lbsr    dr_low          ; (0.691) a MOOH: a driver out of the pool
                 lbsr    dr_up           ; (2026-12-27) a stock 64K: up beside HyFS
                 lda     #$FF            ; (0.554) the search path found again
                 sta     sp_drv          ;   (File Tools, with the pool free and
                 lbra    dr_wd           ;   from the system drive now); (0.707)
                                         ;   the watchdog, last (after every
                                         ;   patch: 6309, Swap Windows)
+
+;----------------------------------------------------------------------
+; dr_lend (2026-12-27): the pages lent to File Tools and HyFS Write on a stock
+; 64K (drivers/hyborrow.asm): none yet; its two pieces into sectors 254 and
+; 255 of the system volume's bootstrap area, written only if others are there
+;----------------------------------------------------------------------
+dr_lend         ldd     #0
+                std     bw_lsn
+                clr     bw_n
+                lda     #208
+                sta     bw_cnt
+                ldx     #bw_tab
+                ldd     #$FF00
+                std     ,x++
+                std     ,x++
+                std     ,x
+                ldu     bv_fs
+                beq     dbw_x
+                tst     23,u
+                bne     dbw_x
+                lda     sysDrv
+                jsr     20,u
+                bcs     dbw_x
+                stx     bw_lsn
+                leax    254,x
+                stx     dbw_l,pcr
+                leay    dbw_c,pcr
+                bsr     dbw_1
+                ldx     dbw_l,pcr
+                leax    1,x
+                stx     dbw_l,pcr
+                leay    dbw_c+256,pcr
+dbw_1           pshs    y               ; Y = one piece, dbw_l its sector
+                ldy     #diskBlkBuf
+                ldb     #11             ; (rv_rawr)
+                bsr     dbw_io
+                puls    y
+                bcs     dbw_x
+                ldx     #diskBlkBuf
+                pshs    y
+                clrb
+dbw_v           lda     ,y+
+                cmpa    ,x+
+                bne     dbw_w
+                decb
+                bne     dbw_v
+                puls    y,pc
+dbw_w           puls    y
+                ldb     #14             ; (rv_raww)
+dbw_io          ldu     bv_fs
+                leau    b,u
+                stu     dbw_v2,pcr
+                ldx     dbw_l,pcr
+                ldu     #1
+                lda     sysDrv
+                clrb
+                jmp     [dbw_v2,pcr]
+dbw_x           rts
+dbw_l           fdb     0
+dbw_v2          fdb     0
+dbw_c           includebin "hyborrow.bin"
 
 ;----------------------------------------------------------------------
 ; dr_low (0.691; the Kernal list, item 2): on a MOOH or CoCo 3 with
@@ -710,6 +775,12 @@ dra_put         pshs    d
 dr_hyfs         lda     curDrive
                 pshs    a
                 clr     dr_d,pcr
+                ldx     bv_fs           ; (2026-12-27) started from a HyFS volume:
+                beq     drf_l           ;   its starter's reader is at work, and
+                lda     swOnly          ;   the modules are on that drive, whose
+                bmi     drf_y           ;   letter may be another by now
+                lbsr    dr_open
+                bra     drf_y
 drf_l           ldb     dr_d,pcr
                 cmpb    numDrives
                 bhs     drf_x
@@ -731,7 +802,7 @@ drf_l           ldb     dr_d,pcr
                 ldd     diskBlkBuf+2
                 cmpd    #$4653          ; "FS"
                 bne     drf_n
-                lbsr    dr_bank         ; (2026-12-27) a MOOH, a Color Computer
+drf_y           lbsr    dr_bank         ; (2026-12-27) a MOOH, a Color Computer
                 bcc     drf_x           ;   3: in a block of its own
                 ldx     #rb_desc        ; one is enough: loaded
                 jsr     ld_res

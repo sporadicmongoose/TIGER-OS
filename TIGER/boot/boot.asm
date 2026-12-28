@@ -183,6 +183,35 @@ dcount          deca
                 lsra
                 sta     v_col,pcr
 
+        ifdef   HYBOOT
+;----------------------------------------------------------------------
+; (2026-12-27) -DHDBOOT -DHYBOOT: a HyFS volume's (docs/hyfs.md, "Starting
+; from a HyFS volume"). No folder is read: this track, the Kernal and the
+; starter (drivers/hystart.asm: d_dload its sectors) are one file, in one
+; piece from sector HY_LSN.
+;----------------------------------------------------------------------
+HY_LSN          equ     612
+HY_STAGE        equ     $6000
+                ldd     #HY_LSN+18
+                std     v_lsn,pcr
+                ldd     #$FFFF
+                std     v_fend,pcr
+                ldx     #FDBUF          ; (no segment after)
+                stx     v_seg,pcr
+                clr     SEG_SZ-2,x
+                clr     SEG_SZ-1,x
+                ldd     d_load,pcr
+                std     v_dest,pcr
+                ldd     d_count,pcr
+                std     v_left,pcr
+                lbsr    sg_sec
+                ldd     #HY_STAGE
+                std     v_dest,pcr
+                ldd     d_dload,pcr
+                std     v_left,pcr
+                lbsr    sg_sec
+                lbra    loaded
+        endc
                 ldx     #SECBUF         ; LSN 0: the identification sector
                 stx     v_buf,pcr
                 ldd     #0

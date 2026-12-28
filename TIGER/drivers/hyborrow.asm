@@ -1,0 +1,210 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+;----------------------------------------------------------------------
+; hyborrow.asm (2026-12-27) - room for File Tools and HyFS Write beside a big
+; program on a stock 64K (docs/hyfs.md, "Borrowed pages"). A file made,
+; moved, renamed or deleted on a HyFS drive needs both, 33 pages; beside the
+; deskTop there are 17, or none. The running program waits meanwhile: the
+; pages wanted are written to the volume's 64K bootstrap area, the module is
+; loaded there, and when the outermost call is over they are read back.
+;
+; Two pieces of 256 bytes, each run at DC_DATA (the disk cache's one sector)
+; by the Kernal's bw_go, which reads it from the bootstrap area: the Drivers
+; module has put them there at start-up.
+;   sector 254  lend: md_load found no room for mdl_pg pages: carry clear,
+;               there is now
+;   sector 255  give back
+; bw_lsn = the area's first LSN, the system drive current. The pages go to the
+; sectors from BW_FIRST on.
+;
+; Not with the Scheduler in (a task's code could be in those pages), not for
+; FindFTypes (it writes to the program).
+;----------------------------------------------------------------------
+                include "hw.inc"
+                include "geosregs.inc"
+                include "memmap.inc"
+                include "bwsyms.inc"
+
+BW_FIRST        equ     208             ; (bw_cnt counts from it)
+MM_H_PAGE       equ     0
+MM_H_COUNT      equ     1
+
+                org     DC_DATA
+;----------------------------------------------------------------------
+; lend
+;----------------------------------------------------------------------
+lend            lda     sc_h
+                inca
+                bne     l_no
+                lda     bw_ix           ; which registers count: File Tools says
+                tst     ft_busy         ;   so, or it is not in yet: all of them
+                bne     l_1
+                ldb     tkIx
+                cmpb    #11*3
+                beq     l_no
+                lda     #$40            ; (MoveFile: r6 alone, or no room is
+                subb    #1*3            ;   left for HyFS Write)
+                beq     l_1
+                lda     #$E0
+                subb    #3*3            ; (4-8, the records: r7's r2 bytes)
+                cmpb    #4*3
+                bhi     l_1
+                lda     #$F0
+l_1             sta     l_m
+; the pages they name, from the caller's registers (md_load's callers push
+; r0 to r15): first and last
+                ldu     bw_sp
+                ldx     #l_av
+                ldy     #l_tb
+l_2             lda     ,y+             ; r0, r6: names; r9: a header or an entry
+                lsl     l_m
+                bcc     l_2n
+                ldd     a,u
+                sta     ,x
+                inca
+                sta     1,x
+l_2n            leax    2,x
+                cmpy    #l_tb+3
+                bne     l_2
+                lsl     l_m
+                bcc     l_3
+                ldd     30-14,u
+                sta     ,x
+                addd    30-4,u
+                sta     1,x
+l_3             ldy     #bw_tab         ; and the pieces lent already
+                ldb     #BW_SEG
+l_4             leax    2,x
+                ldu     ,y++
+                stu     ,x
+                decb
+                bne     l_4
+                lda     app_h
+                jsr     mm_ent          ; U -> its pages
+                bcc     l_8
+l_no            orcc    #1
+                rts
+l_8
+                ldd     MM_H_PAGE,u     ; A = the first, B = how many
+                subb    mdl_pg
+                bcs     l_no
+                incb                    ; places to try
+; do pages A.. (mdl_pg of them) touch none of those?
+l_try           pshs    d
+                tfr     a,b
+                addb    mdl_pg          ; (past the last)
+                ldx     #l_av
+l_5             cmpa    1,x
+                bhi     l_6
+                cmpb    ,x
+                bhi     l_7             ; (they do)
+l_6             leax    2,x
+                cmpx    #l_av+2*(4+BW_SEG)
+                blo     l_5
+                puls    d
+                bra     l_got
+l_7             puls    d
+                inca
+                decb
+                bne     l_try
+                bra     l_no
+; A = the first page: written, then free for the module
+l_got           ldb     bw_n
+                aslb
+                ldx     #bw_tab
+                abx
+                sta     ,x
+                adda    mdl_pg
+                deca
+                sta     1,x
+                ldb     bw_cnt
+                addb    mdl_pg
+                cmpb    #254            ; (so never a third piece)
+                bhi     l_no2
+                ldb     ,x
+l_w             pshs    b,x
+                tfr     b,a
+                clrb
+                tfr     d,x
+                ldb     bw_cnt
+                clra
+                addd    bw_lsn
+                jsr     rwl_1
+                bcs     l_we
+                puls    b,x
+                inc     bw_cnt
+                incb
+                cmpb    1,x
+                bls     l_w
+l_f             decb                    ; (B: past the last)
+                jsr     mm_pg_free
+                cmpb    ,x
+                bhi     l_f
+                inc     bw_n            ; (carry clear, by CMPB)
+                rts
+l_we            puls    b,x
+l_no2           ldd     #$FF00          ; (no piece)
+                std     ,x
+                bra     l_no
+l_m             fcb     0
+l_tb            fcb     30,30-12,30-18
+l_av            fdb     $FF00,$FF00,$FF00,$FF00 ; (none)
+                zmb     2*BW_SEG
+l_end           equ     *
+                if      l_end>DC_DATA+256
+                error   "hyborrow: lend is over 256 bytes"
+                endc
+                zmb     DC_DATA+256-l_end
+
+;----------------------------------------------------------------------
+; give back
+;----------------------------------------------------------------------
+                org     DC_DATA
+back            ldx     bw_lsn
+                leax    BW_FIRST,x
+                stx     b_lsn
+                ldx     #hw_desc        ; what is in them goes
+                jsr     md_free
+                ldx     #ft_desc
+                jsr     md_free
+                ldy     #bw_tab
+b_1             ldb     ,y              ; all of the piece must be free
+b_2             jsr     mm_pg_test
+                bne     b_bad
+                jsr     mm_pg_use
+                incb
+                cmpb    1,y
+                bls     b_2
+                ldb     ,y
+b_3             lda     #3
+                sta     b_try
+b_4             pshs    b,y
+                tfr     b,a
+                clrb
+                tfr     d,x
+                ldd     b_lsn
+                jsr     rrl_1
+                puls    b,y
+                bcc     b_5
+                dec     b_try
+                bne     b_4
+b_bad           orcc    #1              ; (the program is not whole any more)
+                rts
+b_5             ldx     b_lsn
+                leax    1,x
+                stx     b_lsn
+                incb
+                cmpb    1,y
+                bls     b_3
+                ldd     #$FF00
+                std     ,y++
+                dec     bw_n
+                bne     b_1
+                lda     #BW_FIRST
+                sta     bw_cnt
+                andcc   #$FE
+                rts
+b_lsn           fdb     0
+b_try           fcb     0
+b_end           equ     *
+                zmb     DC_DATA+256-b_end

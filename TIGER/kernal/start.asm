@@ -99,8 +99,8 @@ cb_c            clr     ,x+             ;   3's RAM does not start at 0: the
                 decb                    ;   deskTop took diskChanged for a
                 bne     cb_c            ;   utility's and opened drive
                 clr     DTK_V           ; (0.558: the deskTop's menus not kept)
-                clr     vidFull         ;   utilDrive, garbage: 0 files)
-                clr     vidQuit
+                clr     bw_lsn          ;   utilDrive, garbage: 0 files)
+                clr     bw_lsn+1        ; (vidFull, vidQuit: vm_init)
                 clr     curDrive
                 lda     #DRV_T80|DRV_DS|DRV_35IN
                 sta     driveType

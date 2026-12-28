@@ -251,13 +251,13 @@ k_PurgeTurbo    bsr     dk_stx
 ;----------------------------------------------------------------------
 lsn_to_phys     std     dv_lsn          ; (0.543: for the drivers that take it)
                 pshs    x
-                ldx     #0
-l2p_lp          cmpd    #DK_SPT
-                blo     l2p_done
+                ldx     #-1
+                cmpd    #160*DK_SPT     ; (2026-12-27: past any floppy, a hard
+                bhs     l2p_done        ;   drive's: it takes dv_lsn, and this took
+l2p_lp          leax    1,x             ;   60 ms a sector, 3,300 turns, at 15MB)
                 subd    #DK_SPT
-                leax    1,x
-                bra     l2p_lp
-l2p_done        incb                    ; B = sector (1..18)
+                bhs     l2p_lp
+l2p_done        addb    #DK_SPT+1       ; B = sector (1..18)
                 pshs    b               ; A = track (0..79): X's low byte
                 tfr     x,d             ;   (not TFR X,A: a 6309 gives A the
                 tfr     b,a             ;   high byte, a 6809 the low: on a

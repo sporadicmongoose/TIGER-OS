@@ -29,6 +29,19 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.41 [Kernal 0.2.49] (27 December)
+
+#### Added
+- TIGER starts by itself from a HyFS hard drive, through Thistle. Until now a HyFS drive needed a launch disk.
+
+#### Changed
+- Hard drives are faster: finding a sector near the end of a large drive took up to 60 ms longer than it needed. Moving a file on a 64K Color Computer 2 takes about 5 seconds instead of 14.
+- HyFS checks its records four times as fast.
+
+#### Fixed
+- Moving, renaming and deleting files, and the Trash, work on a HyFS drive with a 64K Color Computer 2. There was not enough memory for it.
+- Install TIGER: a key pressed while the files are copied no longer closes the last page.
+
 ### 0.8.40 [Kernal 0.2.48] (27 December)
 
 #### Changed

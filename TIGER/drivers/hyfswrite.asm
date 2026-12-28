@@ -2124,28 +2124,35 @@ seal            bsr     crc_c
                 std     254,x
                 rts
 ; crc_c: X = a sector -> cr_v = the CRC-16 of bytes 0-253 (X kept)
-crc_c           pshs    x
-                ldd     #$FFFF
-                std     cr_v,pcr
-                ldb     #254
-                stb     cr_n,pcr
-cr_byte         lda     ,x+
-                eora    cr_v,pcr
-                sta     cr_v,pcr
-                ldb     #8
-cr_bit          lsl     cr_v+1,pcr
-                rol     cr_v,pcr
-                bcc     cr_nx
-                lda     cr_v,pcr
-                eora    #$10
-                sta     cr_v,pcr
-                lda     cr_v+1,pcr
-                eora    #$21
-                sta     cr_v+1,pcr
-cr_nx           decb
-                bne     cr_bit
-                dec     cr_n,pcr
+crc_c           pshs    x               ; (2026-12-27: a byte at a time, by MUL; a
+                leas    -3,s            ;   bit at a time it took 0.1 s a sector)
+                ldd     #254*256+$FF
+                sta     2,s             ; the bytes left
+                lda     #$FF            ; D = the CRC
+cr_byte         stb     1,s
+                eora    ,x+             ; t = its high byte EOR this one,
+                sta     ,s              ;   EOR a 16th of that
+                lsra
+                lsra
+                lsra
+                lsra
+                eora    ,s
+                sta     ,s
+                ldb     #32             ; the CRC = its low byte * 256
+                mul                     ;   EOR t EOR t * 32 EOR t * 4096
+                eorb    ,s
+                eora    1,s
+                sta     1,s
+                lda     ,s
+                lsla
+                lsla
+                lsla
+                lsla
+                eora    1,s
+                dec     2,s
                 bne     cr_byte
+                std     cr_v,pcr
+                leas    3,s
                 puls    x,pc
 
 ;----------------------------------------------------------------------
@@ -2187,7 +2194,6 @@ w_b4            fdb     0               ; (2026-12-22) the HyFS module's rw1:
                                         ;   a buffer it doesn't use while
                                         ;   writing (a page less here)
 cr_v            fdb     0
-cr_n            fcb     0
 wf_fd           fdb     0
 wf_d            fdb     0
 wf_k            fcb     0

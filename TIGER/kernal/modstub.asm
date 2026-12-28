@@ -225,6 +225,7 @@ md_sv           ldu     ,y++
                 pshs    u
                 decb
                 bne     md_sv
+                sts     bw_sp
                 bsr     md_load
                 ldy     #r0+32          ; (the carry survives these)
                 ldb     #16
@@ -270,7 +271,7 @@ fsc_0           andcc   #~CC_C
                 rts
 fsc_1           pshs    d,x,y,u
                 ldx     #fs_desc
-                bra     md_go
+                lbra    md_go
 fs_on           fcb     0
 ; fs_click (0.740): otherPressVec while a box has a file selector: its
 ; click routine (4), through the window's gate on a MOOH or CoCo 3
@@ -314,7 +315,7 @@ mdl_go          lda     curDrive
                 tfr     a,b
                 stb     mdl_pg
                 lbsr    wl_load         ; (0.600) a window library: into its
-                bcc     mdl_wok         ;   block of extended RAM, if it can
+                lbcc    mdl_wok        ;   block of extended RAM, if it can
                 tsta                    ;   (A = 0: no; else an error, X)
                 bne     mdl_wer
                 ldb     mdl_pg
@@ -360,7 +361,12 @@ mdl_ev          lbsr    dt_evict        ;   LdDeskAcc lets it go)
                 ldb     mdl_pg
                 lbsr    mdl_nw
                 bcc     mdl_got
-mdl_nm          ldx     #INSUFF_SPACE
+mdl_nm          lbsr    bw_get          ; (2026-12-27) File Tools, HyFS Write: some
+                bcs     mdl_nm2         ;   of the program's pages, for the call
+                ldb     mdl_pg          ;   (toolstub.asm)
+                lbsr    mdl_nw
+                bcc     mdl_got
+mdl_nm2         ldx     #INSUFF_SPACE
 mdl_wer         orcc    #CC_C
                 bra     mdl_end
 mdl_wok         ldx     #0
@@ -410,7 +416,11 @@ mdl_end         pshs    cc,x            ; drive A's folder and the drive back
                 adda    #8
                 lbsr    k_SetDevice
                 lbsr    rbf_mount
-                puls    cc,x,pc
+                puls    cc,x
+                bcc     mdl_x
+                tst     ft_busy         ; (File Tools itself not loaded after all:
+                lbeq    bw_put          ;   what was lent goes back)
+mdl_x           rts
 
 ; md_unload_all (EnterDeskTop): a full-screen program's screen back to the
 ; GUI; the modules' pages back to the pool (the VM Manager's tables were

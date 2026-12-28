@@ -164,6 +164,44 @@ interrupts see no difference. The gate may not grow past three pages: a Color
 Computer 3's deskTop (51 pages) would not fit any more. "HyFS Memory" stays a
 module of the pool. `tools/check_hyfssys.py mooh` (or `coco3`) tries it.
 
+## Borrowed pages (a stock 64K; 2026-12-27)
+
+File Tools (15 pages) and HyFS Write (18) are needed together to move, delete
+or rename a file, and beside a running program a stock 64K has no room for
+both. So when `md_load` finds no room for one of them, pages of the running
+program are lent: written to the bootstrap area, and read back when the
+outermost File Tools call ends. Never lent: the stack's page, the code that
+called, or what the call's own registers point at (File Tools' table `ftm_m`).
+If pages can't be written out, the call fails before the volume is changed.
+
+- Sectors 208 to 253 of the area hold the pages. 254 and 255 hold the code that
+  lends and gives back (`drivers/hyborrow.asm`, 256 bytes each), written there
+  at each start by the Drivers module (`dr_lend`) and run in the disk cache's
+  sector. The Kernal keeps only the calls (`bw_get`, `bw_put`).
+- Not used where HyFS has a block of its own, nor while the Scheduler is in.
+- `tools/check_files.py` tries it.
+
+## Starting from a HyFS volume (2026-12-27)
+
+What starts TIGER is one protected file in the root, `.KERNAL`, in one piece
+from sector 612, where Thistle, SDC-DOS and HDB-DOS look for a start-up track.
+The bootstrap area isn't needed for it. The file holds:
+
+| Sectors | What |
+|---|---|
+| 18 | the start-up track: `boot/boot.asm -DHDBOOT -DHYBOOT`, with the boot drivers. It reads the rest of the file without looking at any folder |
+| 106 | the Kernal, its call of `cf_boot` changed to call the starter |
+| 12 | the starter, `drivers/hystart.asm`, with the HyFS module in it |
+
+The Kernal reads its first modules from the drive before the HyFS module can be
+loaded, so the starter brings that module's reader with it, in the pool's first
+pages. When the Drivers module has loaded the real one, the starter's pages are
+free again. The reset button starts such a system from the beginning.
+
+`tools/mkhystart.py` puts the file's parts together; `tools/mkhdd.py --hyfs
+--hystart` puts it on a volume; `make build/coco2/tigerhy.vhd` makes a drive with
+all of TIGER. `tools/check_hystart.py` starts it.
+
 ## The volume header (LSN 0, and a copy in the last sector)
 
 | Offset | Size | |

@@ -299,6 +299,21 @@ ANYBOOT := $(SDCBOOT) --anytrack $(BUILD)/anytrack.bin
 ANYDRV := 2=$(BUILD)/ideboot.drv 6=$(BUILD)/vhdboot.drv 5=$(BUILD)/msdboot.drv 4=$(BUILD)/dwboot.drv 3=$(BUILD)/sdcboot.drv 0=$(BUILD)/ideboot.drv
 $(BUILD)/anytrack.bin: tools/mkboothd.py $(BUILD)/boothd.bin $(BUILD)/kernal.bin $(BUILD)/ideboot.drv $(BUILD)/vhdboot.drv $(BUILD)/msdboot.drv $(BUILD)/dwboot.drv $(BUILD)/sdcboot.drv
 	$(PYTHON) tools/mkboothd.py any $(BUILD)/boothd.bin $(BUILD)/kernal.bin $@ $(ANYDRV)
+# (2026-12-27) TIGER started from a HyFS volume: .KERNAL, from sector 612 (tools/mkhystart.py)
+HSSYMS := mm_alloc mm_rel k_Panic cf_boot dv_start bv_rd bv_fs rrl_1
+$(BUILD)/hssyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
+	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(HSSYMS) > $@
+$(BUILD)/hystart.bin: drivers/hystart.asm include/*.inc $(BUILD)/hssyms.inc $(BUILD)/hyfs.mod
+	$(LWASM) $(ASFLAGS) -I drivers --format=raw --list=$(BUILD)/hystart.lst -o $@ $<
+$(BUILD)/hybody.bin: $(BUILD)/kernal720.bin $(BUILD)/hystart.bin tools/mkhystart.py
+	$(PYTHON) tools/mkhystart.py body $(BUILD)/kernal720.bin $(BUILD)/kernal720.lst $(BUILD)/hystart.bin $@
+$(BUILD)/boothy.bin: boot/boot.asm $(HDBDEP) $(BUILD)/font8.inc
+	$(LWASM) $(ASFLAGS) -DHDBOOT -DHYBOOT --format=raw --list=$(BUILD)/boothy.lst -o $@ $<
+HYDRV := 2=$(BUILD)/ideboot.drv 6=$(BUILD)/vhdboot.drv 5=$(BUILD)/msdboot.drv 4=$(BUILD)/dwboot.drv 3=$(BUILD)/sdcboot.drv 0=$(BUILD)/sdcboot.drv
+$(BUILD)/hytrack.bin: $(BUILD)/boothy.bin $(BUILD)/hybody.bin tools/mkhystart.py tools/mkboothd.py $(BUILD)/ideboot.drv $(BUILD)/vhdboot.drv $(BUILD)/msdboot.drv $(BUILD)/dwboot.drv $(BUILD)/sdcboot.drv
+	$(PYTHON) tools/mkhystart.py track $(BUILD)/boothy.bin $(BUILD)/hybody.bin $@ $(HYDRV)
+$(BUILD)/tigerhy.vhd: $(BUILD)/tiger.dsk $(BUILD)/applications.dsk $(BUILD)/hytrack.bin tools/mkhdd.py tools/hyfs.py
+	$(PYTHON) tools/mkhdd.py --hyfs --system $(BUILD)/tiger.dsk --apps $(BUILD)/applications.dsk --drives 1,0,0,0 --hystart $(BUILD)/hytrack.bin $(BUILD)/hybody.bin -- $@
 $(BUILD)/tigerhd.vhd: $(BUILD)/tiger.dsk $(BUILD)/applications.dsk $(BUILD)/anytrack.bin $(BUILD)/bootsdc.bin $(BUILD)/kernalsdc.img tools/mkhdd.py tools/mkdsk.py tools/mkrbf.py tools/rbf.py
 	$(PYTHON) tools/mkhdd.py --system $(BUILD)/tiger.dsk --apps $(BUILD)/applications.dsk --drives 1,0,0,0 $(ANYBOOT) $@
 
@@ -654,7 +669,7 @@ $(BUILD)/desktop.mod: apps/desktop/*.asm apps/desktop/*.inc $(BUILD)/geosvars.in
 KSYMS := g_dirty td_desc da_h da_evdt f_cur_fd xc_wdk dk_live dv_part dv_alsn dk_wr bv_rd bv_dci mm_dispose mm_newtop mm_start xc_start sp_drv dv_tab md_load md_free vm_desc vx_desc md_go rbf_dir mdl_d cf_load k_InpApply mm_alloc mm_rel mm_free_pages dt_evict td_evict ft_desc ft_busy dt_h app_h k_VMInfo k_SetDevice rbf_mount rbf_read_lsn rbf_write_lsn mooh_xfer vr_ent ftg_ix bv_fs vr_map vr_rel vr_len f_vlir_open svp_1 svp_2 sv_pool sv_nbk \
 	sw_tab curDrive ld_res ld_h mdl_base hw_desc rb_desc RBF_DD_DSK SW_ENT SW_DRV SW_DSK SW_LSN SW_SLOTS SW_FD RBF_FD_SEG
 # and the Toolkit's (it has the GEOS variables too, so not curDrive)
-TKSYMS := t_fblk g_dirty db_fi db_cmds t_rel mn_kbd mk_type mc_hit mn_invert mn_i menuOptionTab menuOptNumber rbf_mount sp_get GEO_MAGIC_0 GEO_MAGIC_1 GEO_MAGIC_2 vr_ent vr_map vr_ep vr_tl vr_rel vr_len vr_lsn vr_l0 vr_n vr_ob vr_nb vr_rn vr_rk vr_rs rbf_scratch rbf_mapb rbf_mapw rbf_msec rbf_total rbf_write_lsn f_vlir_fd f_lsn_to_geos GEO_HDR_OFF rbf_mount rbf_read_lsn rbf_dir rbf_root_fd rs_fs ff_dir RBF_FD_SEG RBF_DIR_FD RBF_DIR_ENT \
+TKSYMS := bw_put t_fblk g_dirty db_fi db_cmds t_rel mn_kbd mk_type mc_hit mn_invert mn_i menuOptionTab menuOptNumber rbf_mount sp_get GEO_MAGIC_0 GEO_MAGIC_1 GEO_MAGIC_2 vr_ent vr_map vr_ep vr_tl vr_rel vr_len vr_lsn vr_l0 vr_n vr_ob vr_nb vr_rn vr_rk vr_rs rbf_scratch rbf_mapb rbf_mapw rbf_msec rbf_total rbf_write_lsn f_vlir_fd f_lsn_to_geos GEO_HDR_OFF rbf_mount rbf_read_lsn rbf_dir rbf_root_fd rs_fs ff_dir RBF_FD_SEG RBF_DIR_FD RBF_DIR_ENT \
 	f_cur_fd f_is_geos rbf_scratch RBF_FD_SIZ ov_on db_on gs_x gs_y \
 	RBF_DD_DSK RBF_FD_ATT RBF_FD_DAT RBF_FD_LNK cd_ent f_cur_dir_lsn f_cur_dir_off f_put_ent \
 	k_FindFile k_SetNextFree md_clr md_date md_fd md_l md_name mv_cd mv_from mv_off mv_org mv_sec \
@@ -691,6 +706,13 @@ $(BUILD)/vtsyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst k_VMNfIO k_VMAlloc k_VFlush k_VRead k_VWrite > $@
 $(BUILD)/vmsw.mod: $(BUILD)/ksyms.inc $(BUILD)/vtsyms.inc
 $(BUILD)/drivers.mod: $(BUILD)/ksyms.inc
+# (2026-12-27) pages lent to File Tools and HyFS Write (drivers/hyborrow.asm): in the Drivers module
+BWSYMS := rrl_1 rwl_1 mm_ent mm_pg_test mm_pg_use mm_pg_free md_free ft_desc hw_desc mdl_pg app_h sc_h ft_busy
+$(BUILD)/bwsyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
+	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(BWSYMS) > $@
+$(BUILD)/hyborrow.bin: drivers/hyborrow.asm include/*.inc $(BUILD)/bwsyms.inc
+	$(LWASM) $(ASFLAGS) -I drivers --format=raw --list=$(BUILD)/hyborrow.lst -o $@ $<
+$(BUILD)/drivers.mod: $(BUILD)/hyborrow.bin
 $(BUILD)/toolkit.mod $(BUILD)/textin.mod: $(BUILD)/tksyms.inc
 $(BUILD)/filetools.mod: $(BUILD)/tksyms.inc
 

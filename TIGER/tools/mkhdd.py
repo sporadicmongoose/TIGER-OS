@@ -108,6 +108,20 @@ class HyImage:
             return                      #   is backed by temporary files
         self._file(self.v.root, name, bytes(data))
 
+    def start_file(self, track, body):
+        """(2026-12-27) .KERNAL (tools/mkhystart.py), in one piece from sector
+        612 (track 34 of 18: Thistle, SDC-DOS's and HDB-DOS's DOS look there)"""
+        v, data = self.v, track + body
+        c, n = BOOT_TRACKS[0] * SPT - v.z_start, len(data) // 256
+        if any(v.used(c + i) for i in range(n)):
+            sys.exit("mkhdd --hystart: sectors 612 on are not free")
+        v._mark(c, n, True)
+        for i in range(n):
+            v.wr(v.c_lsn(c + i), data[i * 256:i * 256 + 256])
+        da = v.new_desc(self.hyfs.K_FILE, v.root, self.when, 0, perms=0o640)
+        v._set_extents(da, 0, [(c, n)], len(data), b"\0\0\0\0")
+        v._add(v.root, mkdsk.KERNAL_NAME.encode(), da, self.hyfs.K_FILE, 0, len(data))
+
     def finish(self):
         p = self.v.check()
         if p:
@@ -117,13 +131,15 @@ class HyImage:
 
 def build(mb=15, swap_k=1024, name="HARD DISK", system=None, drives=None,
           boot=None, kernal=None, bootdrv=None, mouse=False, apps=None, hy=False,
-          anytrack=None):
+          anytrack=None, hystart=None):
     total = min(mb * 4096, 65536)                       # 256-byte sectors
     tracks = total // SPT                               # (RBF's tracks: the
     if hy:                              # (2026-12-26) HyFS: launched from a
         if boot:                        #   floppy for now (no boot track yet)
             sys.exit("mkhdd: --hyfs does not take --boot yet")
         img = HyImage(min(tracks * SPT, 65535), name)
+        if hystart:
+            img.start_file(*(open(f, "rb").read() for f in hystart))
     else:
         img = mkrbf.RBFImage(tracks, SPT, name, 0x4844,     #   Kernal reads LSNs)
                              when=datetime.datetime(2026, 1, 1), dir_sectors=8,
@@ -220,6 +236,8 @@ def main():
                     "launched from a floppy")
     ap.add_argument("--anytrack", help="(2026-12-27) with --boot: a second start-up track, "
                     "for every other kind of drive (tools/mkboothd.py any), named in DD.BT")
+    ap.add_argument("--hystart", nargs=2, metavar=("TRACK", "BODY"), help="(2026-12-27) with --hyfs: "
+                    "the volume starts TIGER by itself (tools/mkhystart.py)")
     ap.add_argument("out")
     a = ap.parse_args()
     drv = [int(v, 0) for v in a.drives.split(",")] if a.drives else None
@@ -230,7 +248,7 @@ def main():
                     open(a.kernal, "rb").read() if a.kernal else None,
                     (a.bootdrv.split("=", 1)[0], open(a.bootdrv.split("=", 1)[1], "rb").read())
                     if a.bootdrv else None, a.mouse, a.apps, a.hyfs,
-                    open(a.anytrack, "rb").read() if a.anytrack else None)
+                    open(a.anytrack, "rb").read() if a.anytrack else None, a.hystart)
     open(a.out, "wb").write(data)
     print("%s: %d sectors (%dK), %s" % (a.out, n, n // 4,
                                        "HyFS, no swap" if a.hyfs else "swap %dK" % a.swap))

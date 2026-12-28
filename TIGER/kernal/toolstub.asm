@@ -34,6 +34,7 @@ tkg_s           ldu     ,y++
                 pshs    u
                 decb
                 bne     tkg_s
+                sts     bw_sp           ; (where they are: hyborrow.asm)
                 ldx     tk_cur
                 stx     mdl_d
                 lbsr    md_load
@@ -74,4 +75,48 @@ k_DoBOp         leas    -2,s
                 pshs    d,x,y,u
                 ldb     #21*3
                 bra     tkg_ix
+
+; (2026-12-27) pages of the running program lent to File Tools and HyFS
+; Write on a stock 64K, and given back (drivers/hyborrow.asm: two pieces of
+; 256 bytes in the bootstrap area of the system's HyFS volume, run in the disk
+; cache's sector). bw_get: md_load has no room for mdl_pg pages (carry clear:
+; there is now). bw_put: the outermost call is over; every register kept
+bw_get          ldx     mdl_d
+                cmpx    #ft_desc
+                beq     bwg_1
+                cmpx    #hw_desc
+                bne     bwg_no
+bwg_1           lda     #254
+                ldx     bw_lsn          ; (0: none. Set by the Drivers module)
+                beq     bwg_no
+bw_go           ldb     curDrive
+                pshs    d
+                lda     sysDrv
+                lbsr    k_SetDevice
+                jsr     [bv_dci]        ; (the cache emptied: its sector is used)
+                ldx     bw_lsn          ; the area's first sector
+                ldb     ,s
+                abx
+                tfr     x,d
+                ldx     #DC_DATA
+                lbsr    rrl_1
+                bcs     bwg_e
+                jsr     DC_DATA
+bwg_e           pshs    cc
+                lda     2,s
+                lbsr    k_SetDevice
+                puls    cc
+                leas    2,s
+                rts
+bwg_no          orcc    #CC_C
+                rts
+bw_put          pshs    cc,d,x,y,u
+                ldx     bw_lsn
+                beq     bwp_x
+                lda     bw_n
+                beq     bwp_x
+                lda     #255
+                bsr     bw_go
+                lbcs    k_Panic         ; (the program is not whole)
+bwp_x           puls    cc,d,x,y,u,pc
 
