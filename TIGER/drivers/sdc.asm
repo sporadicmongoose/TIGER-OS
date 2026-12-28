@@ -127,19 +127,20 @@ dki_try         stb     sdc_sel,pcr     ; (the slot tried: kept if it answers)
                 pshs    b
                 ora     ,s+
                 sta     MPI_SLOT
-                lda     #SDC_CMDM
-                sta     SDC_LATCH
-                lda     #$5A
-                sta     SDC_P2
-                ldb     SDC_P2          ; (B: the first read back)
-                lda     #$A5
-                sta     SDC_P2
-                lda     SDC_P2          ; (A: the second)
-                exg     a,b
-                pshs    d
-                lbsr    sdc_off0
-                puls    d
-                cmpd    #$5AA5          ; (written back as written: not one)
+                lda     $FF41           ; (2026-12-27) SDC-DOS's own test: two bits
+                bita    #$FD            ;   of $FF43 follow the flash's data
+                beq     dkt_n           ;   register, $FF42. Before, an empty slot
+                clr     $FF42           ;   passed for an SDC (it doesn't read back
+                lda     $FF43           ;   what was written either). $FF41 0 or 2:
+                ldb     #$64            ;   a Becker port, whose data $FF42 is
+                stb     $FF42
+                eora    $FF43
+                clr     $FF42
+                cmpa    #$60            ; bits 5 and 6, only they
+                beq     dkt_y
+dkt_n           clra                    ; (Z set: not one)
+                rts
+dkt_y           lda     #1              ; (Z clear: an SDC)
                 rts
 sdc_mpi         fcb     0
 sdc_sel         fcb     0

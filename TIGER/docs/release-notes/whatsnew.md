@@ -29,6 +29,25 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.39 [Kernal 0.2.47] (27 December)
+
+#### Added
+- **Drag the desk's icons.** The drives, Trash and Printer can be put anywhere and stay there; view > clean up puts them back. The window moves by its title bar.
+- **Two folder windows** on a system that runs from a hard drive. Files can be dragged from one to the other.
+- **TigerSHELL 0.2,** a shell on Unix's model: pipes, redirection, wildcards, variables, scripts and 19 commands.
+- **Settings > Thistle:** choose what TIGER takes from Thistle at each start.
+- **Thistle 0.6** as the boot disk. It also starts the MOOH's SD card, the CoCo SDC and DriveWire, finds and lists the drives, and has a Disk page to set them by hand.
+- New icons for TigerBASIC, Solitaire, Chess, Commander, Minesweeper, TigerPAINT, TigerSHELL, Disk Utilities and Install TIGER.
+- **For programmers:** desk accessories can run in banks too, beside a program in banks.
+
+#### Changed
+- The desk's standard background is a 50% grey.
+- The University font and Wallpaper 2 are on the Extras disk, no longer on the 360K system disk, which had no room left to save anything.
+
+#### Fixed
+- **The CoCo SDC in a Multi-Pak.** TIGER took an empty slot for it and could not start.
+- On a MOOH or Color Computer 3, memory a program did not give back when it ended stayed taken until the next cold start.
+
 ### 0.8.38 (27 December)
 
 #### Added

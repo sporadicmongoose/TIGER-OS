@@ -57,7 +57,7 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/thistle.dsk $(BUILD)/tigerhd.vhd $(
 		$(THSRC) THISTLE.TGZ "Thistle's source (a .tar.gz file)" \
 		$(BUILD)/tigerhd.vhd TIGERHD.VHD "15MB hard drive image (IDE, DriveWire, CoCo SDC, VCC/MAME virtual hard disk; boots on its own on the SDC)" \
 		$(BUILD)/tigersdc2.dsk TIGER2MB.DSK "2MB hard drive image, boots on its own on the CoCo SDC (and XRoar's)" \
-		$(BUILD)/tigerhdlaunch.dsk LNCHHD.DSK "156K launch disk for the drives Thistle can't start yet (MOOH SD card, CoCo SDC's drive 1, FujiNet and DriveWire); works with IDE and VCC too" \
+		$(BUILD)/tigerhdlaunch.dsk LNCHHD.DSK "156K launch disk for TIGER in the CoCo SDC's drive 1, which Thistle can't start yet; works with the other drives too" \
 		$(BUILD)/tigermoohsd.img MOOHSD.IMG "30MB MOOH SD card image" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	# (0.720; 2026-12-12: the images go on GitHub, not Drive) a copy
@@ -323,11 +323,11 @@ DSK360 := $(subst --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr",,$(su
 DSK360I = $(subst --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr",,$(subst --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr",,$(DSK360)))
 $(BUILD)/extras360.dsk: $(BUILD)/boot.bin $(WALLP) tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
-		--name Extras --runtime --swap -1 --fonts Roma,Manx,Dwinelle,Cory,Tolman,Bubble $(WP360) $@
+		--name Extras --runtime --swap -1 --fonts University,Roma,Manx,Dwinelle,Cory,Tolman,Bubble $(WP360) $@
 $(BUILD)/tiger360.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal360.img $(MODS) $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal360.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x06,0x06,0 \
-		--swap 24 --notes 16 --fonts California,University $(DSK360) $@
+		--swap 24 --notes 16 --fonts California $(DSK360) $@
 # (2026-12-23) the 360K set split: the OS disk keeps what the system needs;
 # TigerSHELL and the desk accessories are on the Applications disk (the
 # TIGER menu lists a disk's accessories while its window is in front)
@@ -387,6 +387,8 @@ DSK360 := $(subst --da "Say & Play=$(BUILD)/sayplay.mod",,$(subst --da Music=$(B
 DSK360 := $(subst --file USER:BACH.SNG=songs/BACH.SNG,,$(DSK360))
 # (2026-12-27) "VM Core" and "VM Bank" (programs in banks) in its place: the disk was full
 DSK360 := $(subst --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr",,$(DSK360))
+# (2026-12-27) not one sector was free: Wallpaper 2 and University on the Extras disk only
+DSK360 := $(subst --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr",,$(DSK360))
 # (2026-12-22) TigerSHELL: not on the 156K disk (no room)
 DSK156 := $(subst --app TigerSHELL=$(BUILD)/shstart.mod --cmds $(BUILD)/cmds,,$(DSK156))
 PRODFILES := --da Tora=$(BUILD)/tora.da --da Music=$(BUILD)/music.mod \
@@ -1088,7 +1090,7 @@ $(BUILD)/install360.dsk: $(BUILD)/tiger360.dsk $(BUILD)/install.mod $(BUILD)/boo
 # (2026-12-27) Thistle, with TIGER on the hard drive its first choice, built
 # from the copy of its source, one tar.gz (thistle/README.md), which goes in
 # the releases beside the disk
-THSRC := thistle/thistle-0.1-source.tar.gz
+THSRC := thistle/thistle-0.6-source.tar.gz
 $(BUILD)/thistle.dsk: $(THSRC) tools/mkthistle.py
 	mkdir -p $(BUILD)/thistle
 	tar -xzf $(THSRC) -C $(BUILD)/thistle --strip-components=1

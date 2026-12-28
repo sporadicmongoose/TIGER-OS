@@ -2,7 +2,7 @@
 SPDX-FileCopyrightText: 2026 The TIGER contributors
 SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 -->
-# Installing TIGER, and starting it from its own drive (0.8.37)
+# Installing TIGER, and starting it from its own drive (0.8.39)
 
 ## The install disks
 Three 360K disks (40 tracks, two sides), INSTALL1.DSK to INSTALL3.DSK. The first starts with `DOS` and runs **Install
@@ -59,7 +59,7 @@ track: the installer always writes both.
 **With no floppy driver in memory, floppies cannot be used after such a start** (the same as an image started on a CoCo
 SDC). To do: the floppy driver as a file, loaded beside the hard drive's.
 
-## The hard drive image (0.8.37)
+## The hard drive image (0.8.39)
 TIGERHD.VHD and TIGER2MB.DSK have two loaders. Track 34 (LSN 612 and 1224) is the CoCo SDC's, for SDC-DOS's `DOS`. LSN
 1260, where `DD.BT` points, is `boothd.bin` with five drivers behind it (`tools/mkboothd.py any`): a driver's length of 0
 at offset 41 means a table follows the loader, 5 bytes an entry (the kind as Thistle numbers it in its block's byte 39,

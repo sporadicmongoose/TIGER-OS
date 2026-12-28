@@ -989,25 +989,17 @@ da_ide          lda     #$12            ; two of its registers as written
 dai_n           orcc    #1
                 rts
 
-da_sdc          lda     #$43            ; its command mode: $FF4A reads its
-                sta     $FF40           ;   response, not what was written (a
-                lda     #$5A            ;   floppy controller's sector
-                sta     $FF4A           ;   register reads back as written)
-                ldb     $FF4A
-                lda     #$A5
-                sta     $FF4A
-                lda     $FF4A
-                pshs    d
-                lda     dskReg          ; the latch back
-                anda    #$7F
-                sta     $FF40
-                puls    d
-                cmpd    #$A55A          ; (2026-12-26: A the second, B the first;
-                                        ;   the other way round every floppy
-                                        ;   controller was taken for an SDC)
-                beq     dai_n
-                cmpd    #$FFFF          ; (nothing there at all: the bus)
-                beq     dai_n
+da_sdc          lda     $FF41           ; (2026-12-27) as drivers/sdc.asm's: two
+                bita    #$FD            ;   bits of $FF43 follow the flash's data
+                beq     dai_n           ;   register (0 or 2 here: a Becker port)
+                clr     $FF42
+                lda     $FF43
+                ldb     #$64
+                stb     $FF42
+                eora    $FF43
+                clr     $FF42
+                cmpa    #$60
+                bne     dai_n
                 andcc   #$FE
                 rts
 da_mpi          fcb     0
