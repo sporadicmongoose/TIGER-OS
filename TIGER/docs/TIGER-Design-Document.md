@@ -1215,8 +1215,8 @@ top, the first time a program starts a task (Spawn; kernal/disk.asm sc_load, ld_
 until then it takes no memory, as the system's own parts come first). The Kernal
 keeps only two vectors and one call, so each machine can have a scheduler of its own without a
 change to the Kernal: the Color Computer 2's and the Dragon's is cooperative
-(drivers/sched.asm); the Color Computer 3's may give each task a memory map of its own, or switch
-tasks on the timer, with the same calls. Without the module, Sched returns carry set and no task
+(drivers/sched.asm); the Color Computer 3's stops a task when the frame ends (drivers/sched3.asm),
+with the same calls. Without the module, Sched returns carry set and no task
 runs (a launch disk, a rescue disk).
 
 - **sc_vec**: Sched's functions. **sc_lpv**: the main loop's pass over the tasks, once a pass.
@@ -1232,6 +1232,20 @@ runs (a launch disk, a rescue disk).
   back; the program's r0-r15 are saved and put back around each pass (a task's own are not kept
   across a Yield); tasks do not run inside a task's own dialog box. Its time counts as busy in
   the Task Manager's CPU graph. tools/test_sched.py tests it.
+- **The Color Computer 3's (2026-12-27: on the frame's IRQ)**: 6 tasks. Each frame the program and the
+  GUI come first (one pass of the main loop); the tasks have what is left of it, and the one running
+  when it ends gives way, whether it wants to or not. The next pass starts with the one after it. A
+  task that yields or sleeps hands the rest of the frame on. After a frame that stopped a task, a
+  program whose own pass takes two frames or more gets up to three passes before the tasks run again.
+  - A task is never stopped inside a Kernal or library call, nor in its own routine called back from
+    one: it goes when that call returns. Calls with their data after the JSR (i_Rectangle and the
+    like) are not caught at their return, so a task made of nothing else should yield.
+  - Each task keeps its r0-r15, its paging window and, on a 6309, W. The interrupts run on the main
+    loop's stack, so a task's own 160 bytes are its own but for an interrupt's 12 (and GIME Sound's).
+  - Spawn with bit 7 of B set: never stopped. Function 6 (Caps): A bit 0 set if tasks are stopped, B
+    the slice in frames (1).
+  - drivers/ctxsw.inc has the rules; tools/test_sched3.py tests them; Task Test (the test disk) shows
+    them: on 320 x 225, two tasks that never yield and no frame late.
 
 ## Memory: the system first (2026-12-13)
 
