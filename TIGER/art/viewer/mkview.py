@@ -157,6 +157,26 @@ if any(n[:3] in ("SET", "LAT", "DIS", "PDR", "PME", "PWI", "PUS", "PCL", "PTH", 
         two(n, f, n.endswith("G"), n.endswith("F"))
 
 
+def ega(w, colors):
+    """art/look_ega.py: one scene in color numbers, by three drivers"""
+    import look_ega as E
+    from PIL import Image
+    h = 192 if w == 256 else 225
+    q = E.drive(E.scene(320 if w == 640 else w, h, 2 if w == 640 else 1, E.FONTS[w]), colors)
+    if colors == 2:
+        return build2([[int(c > 0) for c in r] for r in q], 8)
+    codes = E.pal() if colors == 16 else E.FOUR
+    names = [chr(0x100 + i) for i in range(len(codes))]
+    CODES.update(zip(names, codes))
+    im = Image.new("RGB", (w, h)); im.putdata([rgb(c) for r in q for c in r])
+    return build3(im, names, 4 if colors == 16 else 2, 0x7E if colors == 16 else 0x7D)
+
+
+VIEWS["EGA16"] = (CC3, "rgb", None, lambda: ega(320, 16))
+VIEWS["EGA4"] = (CC3, "rgb", None, lambda: ega(640, 4))
+VIEWS["EGA2"] = (CC2, "cmp", None, lambda: ega(256, 2))
+
+
 def main():
     os.makedirs(OUT, exist_ok=True)
     for n in ONLY or VIEWS:
