@@ -56,7 +56,8 @@ ps_c            lda     ,y+
                 decb
                 bne     ps_c
                 lbsr    w_draw
-                lbsr    p_draw
+                lbsr    th_find         ; (does this page show a value of
+                lbsr    p_draw          ;   Thistle's?)
 ps_v            leax    p_click,pcr
                 stx     otherPressVec
                 leax    p_key,pcr
@@ -87,6 +88,7 @@ p_draw          clra                    ; the area cleared
                 ldy     #SF_R-1
                 lbsr    rect
                 clr     pn_nh,pcr
+                clr     th_on,pcr
                 clr     pn_cp,pcr       ; laid out from page 0
                 lda     pn_y0,pcr
                 sta     pn_y,pcr
@@ -117,7 +119,8 @@ pd_on           lda     pn_cp,pcr       ; not on the page shown: passed by
                 sta     pn_y,pcr
                 lbsr    e_body
                 lbra    pd_s
-pd_sh0          lda     pn_k,pcr        ; a caption: its words over the
+pd_sh0          lbsr    th_see
+                lda     pn_k,pcr        ; a caption: its words over the
                 cmpa    #ST_CAPTION     ;   scales
                 lbeq    pd_cap
                 pshs    x               ; its label
@@ -253,7 +256,7 @@ pd_de           tst     pn_tb,pcr       ; (0.625: the pages are tabs)
                 ldb     pn_np,pcr
                 ldx     pn_tn,pcr
                 lbsr    sf_tabs
-pd_dx           rts
+pd_dx           lbra    th_show
 s_tabs          fcn     "Page 1"
                 fcn     "Page 2"
                 fcn     "Page 3"
@@ -1246,19 +1249,7 @@ ok_no           lbsr    ok_back         ; kept until power-off: said so
                 inc     done,pcr        ; the next OK leaves
                 rts
 ; pk_save: TIGER Prefs on drive A (0-3) given the block; carry set if not
-pk_save         adda    #8
-                jsr     SetDevice
-                jsr     OpenDisk
-                bcs     pk_x
-                leax    s_file,pcr
-                stx     <r6
-                jsr     FindFile
-                bcs     pk_x
-                ldd     #256
-                std     <r2
-                leax    mod_end,pcr
-                stx     <r7
-                jsr     ReadFile
+pk_save         bsr     pk_read
                 bcs     pk_x
                 leay    d_wt,pcr        ; its sector, for WriteFile
                 lda     fileTrScTab
@@ -1289,7 +1280,7 @@ ok_c2           lda     ,y+
                 sta     ,u+
                 decb
                 bne     ok_c2
-ok_c3
+ok_c3           lbsr    th_off          ; (Thistle's value changed: its switch)
                 leax    d_wt,pcr
                 stx     <r6
                 leax    mod_end,pcr
@@ -1297,6 +1288,20 @@ ok_c3
                 jsr     WriteFile
                 bcs     pk_x
 pk_x            rts
+; pk_read: drive A's TIGER Prefs at mod_end; carry set if not
+pk_read         adda    #8
+                jsr     SetDevice
+                jsr     OpenDisk
+                bcs     pk_x
+                leax    s_file,pcr
+                stx     <r6
+                jsr     FindFile
+                bcs     pk_x
+                ldd     #256
+                std     <r2
+                leax    mod_end,pcr
+                stx     <r7
+                jmp     ReadFile
 pk_no           orcc    #1
                 rts
 ok_back         lda     p_drv,pcr       ; the deskTop's drive again

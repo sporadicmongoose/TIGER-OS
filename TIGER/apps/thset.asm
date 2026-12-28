@@ -25,8 +25,6 @@
                 include "thistle.inc"
                 include "aksyms.inc"    ; (appBase, th_blk)
 
-P_THSW          equ     62              ; TIGER Prefs
-P_THAP          equ     63
 NBOX            equ     6
 BY              equ     SF_PT+19        ; the first box's baseline
 BH              equ     12

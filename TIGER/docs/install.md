@@ -94,6 +94,8 @@ its bit in both.
 
 **Settings > Thistle** (`apps/thset.asm`) has a check box for each item, and shows what Thistle keeps back itself ("Not
 shared") and the ID of the Thistle disk. A change counts from the next start. All drives follow Thistle: no box.
+A page of Settings that shows a value taken from Thistle says "Set in Thistle" at the right of its name (`apps/thmark.inc`);
+one changed there and kept with OK switches that item off at once.
 
 ## Tested
 `tools/check_install.py [ide] [part] [new] [again] [--machine coco3]` in XRoar: a blank IDE drive, a partitioned one, one

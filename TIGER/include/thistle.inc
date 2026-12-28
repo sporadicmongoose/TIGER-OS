@@ -58,3 +58,12 @@ THB_LIST         equ     49              ; (version 5, 2) the address of the lis
                                         ;   drives and video; 0 none (yet)
 THB_ID           equ     51              ; (version 5, 4) this Thistle's own number,
                                         ;   as on its disk; 0 none yet
+; TIGER Prefs: the switches for what is taken at each start, a bit each
+P_THSW           equ     62              ; 1: off, TIGER's own
+P_THAP           equ     63              ; 1: put in place from Thistle
+TS_CLK           equ     $01             ; the date and time
+TS_CART          equ     $02             ; the cartridges
+TS_PRN           equ     $04             ; the printer and the serial port
+TS_SND           equ     $08
+TS_PTR           equ     $10             ; the joystick or mouse
+TS_MON           equ     $20

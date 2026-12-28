@@ -58,14 +58,6 @@ UF_ADMIN        equ     $01             ; (apps/users.asm)
 P_TIME          equ     32              ; TIGER Prefs: the time last set
 P_THS           equ     52              ;   (1), then Thistle's settings as TIGER
 TH_N            equ     9               ;   saw them last, TH_N bytes
-P_THSW          equ     62              ;   what is not taken from Thistle: TS_
-P_THAP          equ     63              ;   what was put in place from it: TS_
-TS_CLK          equ     $01             ; the date and time
-TS_CART         equ     $02             ; the cartridges
-TS_PRN          equ     $04             ; the printer and the serial port
-TS_SND          equ     $08
-TS_PTR          equ     $10             ; the joystick or mouse
-TS_MON          equ     $20
 NA_MON          equ     $02             ; uiNoAsk
 NA_FILL         equ     $04
 PG_ACC          equ     0               ; the pages

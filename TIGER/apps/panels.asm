@@ -20,7 +20,8 @@
                 include "geosvars.inc"
                 include "memmap.inc"
                 include "iolib.inc"
-                include "aksyms.inc"    ; (0.653) f_cur_fd: a picture
+                include "aksyms.inc"    ; (0.653) f_cur_fd: a picture; th_blk
+                include "thistle.inc"
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -70,6 +71,7 @@ pm_ts           sty     pn_tn,pcr
                 clr     pn_pg,pcr
                 clr     pn_kw,pcr
                 clr     pn_nh,pcr
+                clr     th_bit,pcr
                 lda     #1
                 sta     pn_np,pcr
                 cmpx    #0
@@ -82,6 +84,7 @@ pe_s            lbsr    p_start
                 rts
 
                 include "panel.inc"
+                include "thmark.inc"
                 include "setframe.inc"
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
