@@ -29,6 +29,15 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.45 (28 December)
+
+#### Changed
+- **Thistle 0.7** is the boot disk. It starts drives from a DriveWire server at 38,400 bps too, recognises a FujiNet, silences the Games Master Cartridge's sound chip, and its `RUN"THISTLE"` works on a Color Computer 2.
+
+#### Fixed
+- **Color Computer 3:** a program in banks with background tasks could freeze the computer.
+- Color Computer 3: when a screen chosen in Settings can't be shown for lack of memory, Settings keeps the one that is on.
+
 ### 0.8.44 [Kernal 0.2.51] (28 December)
 
 #### Changed

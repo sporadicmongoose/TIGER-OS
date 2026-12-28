@@ -16,11 +16,11 @@ starts it at once, BREAK opens Setup.
 the source). It comes with no warranty. Thistle is a project of its own, by the
 TIGER contributors.
 
-**Source:** `thistle-0.6-source.tar.gz`, in TIGER's repository (TIGER/thistle)
+**Source:** `thistle-0.7-source.tar.gz`, in TIGER's repository (TIGER/thistle)
 and in each release; in the zips it is THISTLE.TGZ. With Python 3 and lwtools:
 
-    tar -xzf thistle-0.6-source.tar.gz
-    cd thistle-0.6
+    tar -xzf thistle-0.7-source.tar.gz
+    cd thistle-0.7
     python3 tools/build.py [path to lwasm]
 
 makes build/thistle.dsk. TIGER's copy has the hard drive as the first choice in

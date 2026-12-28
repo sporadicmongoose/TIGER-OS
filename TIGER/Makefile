@@ -1050,7 +1050,7 @@ $(BUILD)/install.dsk: $(BUILD)/tigeros.dsk $(BUILD)/install.mod $(BUILD)/boottra
 # (2026-12-27) Thistle, with TIGER on the hard drive its first choice, built
 # from the copy of its source, one tar.gz (thistle/README.md), which goes in
 # the releases beside the disk
-THSRC := thistle/thistle-0.6-source.tar.gz
+THSRC := thistle/thistle-0.7-source.tar.gz
 $(BUILD)/thistle.dsk: $(THSRC) tools/mkthistle.py
 	mkdir -p $(BUILD)/thistle
 	tar -xzf $(THSRC) -C $(BUILD)/thistle --strip-components=1
