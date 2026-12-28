@@ -29,6 +29,21 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.44 [Kernal 0.2.51] (28 December)
+
+#### Changed
+- Duplicating a file and making a folder are much faster: 12 seconds for a 17K file on a MOOH with a HyFS drive, where it took over a minute.
+- Every failed file command says why.
+- Windows open faster on a 64K Color Computer 2.
+
+#### Fixed
+- **Duplicating a file that lies in several pieces** made a copy that shared sectors with the original. Deleting one damaged the other. All earlier versions have this fault.
+- **HyFS: moving a folder's first file,** or putting it in the Trash, could damage the folder.
+- **A folder can no longer be moved into itself,** which lost everything in it.
+- Renaming a file to a name already in use made two files of that name.
+- Duplicating a file works on a 64K Color Computer 2 with a HyFS drive.
+- HyFS remembers more folders at a time.
+
 ### 0.8.43 (28 December)
 
 #### Added

@@ -850,23 +850,29 @@ rng_fd          ldx     rv_buf,pcr      ; the FD just made: its segments
 rf_l            tstb
                 beq     rf_x
                 pshs    b
+                ldd     rv_lsn,pcr      ; (its folder's descriptor)
+                pshs    d
+                ldd     1,x
+                std     rv_lsn,pcr
+                bsr     ir_s            ; (2026-12-28) here already: the same
+                bcc     rf_h            ;   place (one folder read again and
+                pshs    a               ;   again pushed all others out)
                 lda     rg_nx,pcr       ; the next place, round
                 inca
                 anda    #NRANGE-1
                 sta     rg_nx,pcr
                 ldb     #RG_SZ
                 mul
-                leau    rg_tab,pcr
+                leau    -NRANGE*RG_SZ,u ; (ir_s: past the table's end)
                 leau    d,u
-                lda     curDrive
-                anda    #3
-                inca
+                puls    a               ; (and the drive + 1)
                 sta     ,u
-                ldd     1,x
+rf_h            ldd     1,x
                 std     1,u
                 ldd     3,x
                 std     3,u
-                ldd     rv_lsn,pcr      ; (2026-12-21) its folder's descriptor
+                puls    d
+                std     rv_lsn,pcr
                 std     5,u
                 puls    b
                 leax    5,x
