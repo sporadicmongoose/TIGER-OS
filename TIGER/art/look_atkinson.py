@@ -70,3 +70,36 @@ def mixed(a, inks):
 def solid(a, inks):
     T = near([lin(c) for c in inks])
     return [[inks[int(T[step(v[0]), step(v[1]), step(v[2])])] for v in r] for r in a]
+
+
+def srgb(a):
+    a = np.clip(a, 0, 1)
+    return np.where(a <= .0031308, a * 12.92, 1.055 * a ** (1 / 2.4) - .055)
+
+
+def swatches(a, inks, share=False):
+    """the 256 swatches (look_ega256.py): each dot's byte RRRGGGBB, looked up; share: its
+    error by Atkinson's rule first, so that 4 blues and 8 reds don't show as steps"""
+    import look_ega256 as Q
+    T = Q.table()[0]
+    h, w, _ = a.shape
+    if share:
+        p = [[list(v) for v in r] for r in srgb(a).tolist()]
+    else:
+        p = srgb(a).tolist()
+    out = [[0] * w for _ in range(h)]
+    for y in range(h):
+        for x in range(w):
+            v = p[y][x]
+            q = [min(m, max(0, int(v[i] * m + .5))) for i, m in enumerate((7, 7, 3))]
+            out[y][x] = inks[T[q[0] << 5 | q[1] << 2 | q[2]][int("0231"[(x & 1) | (y & 1) << 1])]]
+            if share:
+                e = [(v[i] - q[i] / m) / 8 for i, m in enumerate((7, 7, 3))]
+                for dx, dy in ((1, 0), (2, 0), (-1, 1), (0, 1), (1, 1), (0, 2)):
+                    if 0 <= x + dx < w and y + dy < h:
+                        t = p[y + dy][x + dx]; t[0] += e[0]; t[1] += e[1]; t[2] += e[2]
+    return out
+
+
+def shared(a, inks):
+    return swatches(a, inks, True)

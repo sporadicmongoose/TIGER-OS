@@ -63,6 +63,8 @@ DRL_FILL        equ     10              ; A = a color, 0-15 (docs/driver-standar
 DRL_TEXT        equ     11              ; text from now on: A = the letters'
                                         ;   color, B = what is behind them (bit
                                         ;   7: nothing, what is there stays)
+DRL_FILL256     equ     12              ; as FILL, A = the color itself, RRRGGGBB:
+                                        ;   only where DSC_COLS says 256
 
 ; the full part's exports, the same for every class; the class's follow
 DRX_FEATURES    equ     0               ; X = a buffer, D its size, U = the low

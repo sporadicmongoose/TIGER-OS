@@ -216,6 +216,21 @@ for _h in ("solid", "mixed", "atkinson"):
     for _w, _n in ((320, 16), (640, 4), (320, 4)):
         VIEWS["PIC%d_%d_%s" % (_w, _n, _h)] = (CC3, "rgb", None, lambda w=_w, n=_n, h=_h: picture(w, inks(n), h))
     VIEWS["PIC256_2_%s" % _h] = (CC2, "cmp", None, lambda h=_h: picture(256, inks(2), h))
+for _h in ("swatches", "shared"):
+    VIEWS["PIC320_16_" + _h] = (CC3, "rgb", None, lambda h=_h: picture(320, inks(16), h))
+
+
+def all256():
+    """art/look_ega256.py: 256 colors on the 16-color screen"""
+    import look_ega256 as Q
+    from PIL import Image
+    names = [chr(0x100 + i) for i in range(16)]
+    CODES.update(zip(names, Q.E.pal()))
+    im = Image.new("RGB", (320, 225)); im.putdata([rgb(c) for r in Q.chart(Q.table()[0]) for c in r])
+    return build3(im, names, 4, 0x7E)
+
+
+VIEWS["ALL256"] = (CC3, "rgb", None, all256)
 VIEWS["ALL16"] = (CC3, "rgb", None, lambda: all64(320, 16))
 VIEWS["ALL4TEAL"] = (CC3, "rgb", None, lambda: all64(640, "TEAL"))
 VIEWS["ALL4GREY"] = (CC3, "rgb", None, lambda: all64(640, "GREY"))

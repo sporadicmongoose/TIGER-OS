@@ -69,13 +69,15 @@ The module's type is `MT_DRIVR`, with the class at +13 and the lowest Kernal ver
 | 0 | FIND | is the device there? Carry set if not. Leaves the hardware as it was |
 | 1 | START | take the device, with the settings block in X. Carry set, X = the error: nothing has changed |
 | 2 | STOP | give everything back. May be called twice. Carry set, X = DEVICE_BUSY: something is using it (a program laid out for this screen), nothing has changed |
-| 3 up | the class's | display: 3 HIDE and 4 SHOW (a full-screen program comes and goes; no memory is given back), 5 COLOURS (the monitor or the palette changed), 6 PUT, 7 GET and 8 COPY (a piece of one row, a bit a dot: below), 9 SCREEN (X = its size, colours, bytes a row, bits a dot and blocks now: DSC_ in driver.inc), 10 FILL and 11 TEXT (below) |
+| 3 up | the class's | display: 3 HIDE and 4 SHOW (a full-screen program comes and goes; no memory is given back), 5 COLOURS (the monitor or the palette changed), 6 PUT, 7 GET and 8 COPY (a piece of one row, a bit a dot: below), 9 SCREEN (X = its size, colours, bytes a row, bits a dot and blocks now: DSC_ in driver.inc), 10 FILL, 11 TEXT and 12 FILL256 (below) |
 
 **PUT, GET, COPY:** A = the row, B = the first group of 8 dots, X = how many groups, Y = the dots (1 = black; COPY: the row to copy from, in its own colours), U = which of the dots to draw (PUT). Always inside the screen; every register kept. The Display Manager draws with these alone and knows no screen of its own. A fill is Rectangle, a scroll is COPY row by row.
 
 **TEXT:** A = the letters' color from now on, B = what is behind them, a color, or bit 7: nothing.
 
 **FILL:** A = one of the 16 colors by its number, the rectangle as for Rectangle; every register kept. Only a screen with 16 colors needs it. The numbers are EGA's: 0 black, 15 white, the opposite of n is 15 - n. A screen with fewer colors gets dots, and the Display Manager makes them (DM_COLOR), once for all drivers.
+
+**FILL256, and the 256 color slots:** as FILL, but A = the color itself, one byte `RRRGGGBB` (8 reds, 8 greens, 4 blues). It means a color, never a place in a palette, so a program that uses it runs unchanged on better video hardware. **Only a driver whose SCREEN says 256 colors has this call,** and shows the byte as it is. For screens with fewer the Display Manager turns the byte into a mix of the colors there are, by its own tables, once for all drivers; a driver may bring a better table. (The program's call and the tables: not built yet, section 10.)
 
 What only START and STOP need may be let go in between: the module is loaded again for them, and only what works stays in near memory. 1K is the aim; a screen's drawing takes more (the first is 3.8K, in the old screen's place).
 
@@ -156,6 +158,7 @@ Each driver has its own space in TIGER's settings, under its pipe name: 64 bytes
 | Settings kept under a driver's name; the loader refusing a wrong class or a newer version | the system |
 | The Multi-Pak's driver, and the cartridge drivers asking it | the system |
 | The low part's FIND, START and STOP for the drivers there are (TIGER/3's 320 x 225 screen has them) | the system |
+| The 256 color slots for programs: the call in the Display Manager and its tables for 16, 4 and 2 colors, in far memory | TIGER/3; the tables: UI |
 | The template, `drvtest.py` and the guide | SDK |
 | The other drivers moved over: sound, input, printer, then storage last, as its interface is published | the system, with their owners |
 
