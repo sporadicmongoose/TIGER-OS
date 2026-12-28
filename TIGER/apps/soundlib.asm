@@ -35,6 +35,7 @@
                 include "geosvars.inc"
                 include "memmap.inc"
                 include "soundlib.inc"
+                include "devtab.inc"
                 include "aksyms.inc"            ; (0.701) am_set
 
 ; a driver's table

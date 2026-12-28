@@ -66,6 +66,7 @@ def check(name, ok, detail=""):
     return bool(ok)
 
 
+DEVT = 0x7E00                           # the device table's page
 GIMENAT = 0x8ECC                        # include/memmap.inc
 
 
@@ -146,12 +147,23 @@ class Rig:
         m[0x010F], m[0x0110], m[0x0111] = 0x7E, RTI >> 8, RTI & 255
         m[RTI] = 0x3B
         m[LOOP:LOOP + 5] = bytes([0x7C, COUNT >> 8, COUNT & 255, 0x20, 0xFB])  # inc COUNT / bra
+        self.devices([(3, 0)])                  # (an IDE drive, its size not read)
         self.window(PRGBLK)
         self.loads = self.frees = 0
 
     def window(self, blk):
         self.bus.m[0xFFA1] = blk
         self.bus.m[MM["win3"]] = blk
+
+    def devices(self, drives):
+        """the I/O manager's device table: (driver's kind, sectors) each"""
+        m = self.bus.m
+        m[MM["devTab"]] = DEVT >> 8
+        m[DEVT:DEVT + 256] = bytes(256)
+        for i, (k, tot) in enumerate(drives):
+            d = DEVT + 32 + 32 * i
+            m[d], m[d + 3] = 1, k
+            m[d + 19:d + 22] = tot.to_bytes(3, "big")
 
     def kernal(self):
         c, m = self.cpu, self.bus.m
@@ -215,9 +227,11 @@ class Rig:
         c.s = STACK - 2
         c0 = c.cycles
         wins = set()
-        while c.cycles - c0 < cycles:
+        self.loops = 0
+        while c.cycles - c0 < cycles or c.pc != LOOP:
             self.step()
             if c.pc == LOOP:
+                self.loops += 1
                 wins.add((self.bus.m[0xFFA1], self.bus.m[MM["win3"]]))
         return wins
 
@@ -226,7 +240,7 @@ class Rig:
 
 def pitch(dac, rate_cyc):
     """the fundamental of one square voice from its rising edges"""
-    edges = [c for (c, v), (c0, v0) in zip(dac[1:], dac[:-1]) if v > v0]
+    edges = [c for (c, v), (c0, v0) in zip(dac[1:], dac[:-1]) if v & 0xFC > v0 & 0xFC]
     if len(edges) < 3:
         return 0
     per = (edges[-1] - edges[0]) / (len(edges) - 1)
@@ -243,7 +257,7 @@ def main():
     check("SN_OPEN: SNF_BACKGND and SNF_BGSONG", c.b & INC["SNF_BACKGND"] and c.b & INC["SNF_BGSONG"],
           bin(c.b))
     c, n = r.call("SN_NOTE", a=0, b=40)
-    check("SN_NOTE: back at once (%d cycles)" % n, n < 3000)
+    check("SN_NOTE: back at once (%d cycles)" % n, n < 6000)
     check("SN_NOTE: the caller's FIRQ on", not (c.cc & 0x40), hex(c.cc))
     check("the GIME's timer at 4986 a second", r.bus.tmr == 717 and r.bus.tins and r.bus.fen, r.bus.tmr)
     m = r.bus.m
@@ -256,7 +270,36 @@ def main():
     check("samples about 359 cycles apart (%.1f)" % avg, 350 < avg < 368)
     hz = pitch(dac, 359)
     check("middle C (%.1f Hz)" % hz, abs(hz - 261.6) < 4)
-    check("the program ran on meanwhile", m[COUNT] > 50, m[COUNT])
+    check("the program ran on meanwhile", r.loops > 1000, r.loops)
+    # what it costs: the program's own cycles in 30 60ths, with and without
+    def cost():
+        r.run(TICK * 4)
+        r.run(TICK * 30)
+        return r.loops
+    chord = {}
+    chord["middle C"] = cost()
+    r.call("SN_NOTE", a=1, b=44)
+    r.call("SN_NOTE", a=2, b=47)
+    chord["C E G"] = cost()
+    for v, n in ((0, 64), (1, 68), (2, 71)):
+        r.call("SN_NOTE", a=v, b=n)
+    chord["C E G, two octaves up"] = cost()
+    for v in (1, 2):
+        r.call("SN_NOTE", a=v, b=0)
+    r.call("SN_NOTE", a=0, b=40)
+    r.run(TICK * 4)
+    r.bus.dac.clear()
+    r.run(TICK * 20)
+    hz = pitch(r.bus.dac, 359)
+    check("two voices let go: the first goes on (%.1f Hz), two levels" % hz,
+          abs(hz - 261.6) < 4 and len(set(v & 0xFC for _, v in r.bus.dac)) == 2)
+    c, n = r.call("SN_NOTE", a=0, b=0)
+    free = cost()
+    for k, v in chord.items():
+        print("    %-24s %.0f%% of the processor" % (k, 100 - 100 * v / free))
+    check("the sound's cost: a third of the processor, high chords 45%", chord["C E G"] > free * 0.66
+          and chord["C E G, two octaves up"] > free * 0.55,
+          (chord, free))
     c, n = r.call("SN_NOTE", a=0, b=0)
     check("the note let go: the timer stopped", r.bus.tmr == 0)
     check("  the FIRQ's vector as it was", (m[0x0110] << 8 | m[0x0111]) == RTI)
@@ -277,7 +320,8 @@ def main():
         if hz:
             pitches.add(round(hz / 10))
     check("the song moves on by itself (%d pitches in 3 s)" % len(pitches), len(pitches) >= 4, pitches)
-    check("the program ran on meanwhile", m[COUNT] > 100, m[COUNT])
+    print("    %-24s %.0f%% of the processor" % ("the song", 100 - 100 * (r.loops / 6) / free))
+    check("the program ran on meanwhile", r.loops / 6 > free * 0.6, (r.loops, free))
     check("the program's window as it had it, each time", wins == {(PRGBLK, PRGBLK)}, wins)
     c, n = r.call("SN_QUIET")
     c, n = r.call("SN_STAT")
@@ -298,6 +342,17 @@ def main():
     check("INIT0: the GIME's own video mode kept, the FIRQs on, then off",
           r.bus.init0s and set(r.bus.init0s) == {0x4C, 0x5C} and r.bus.init0s[-1] == 0x4C
           and r.bus.m[GIMENAT] == 0x80, [hex(v) for v in r.bus.init0s])
+    # (2026-12-27) only with a hard drive: floppies and RAM disks don't count
+    for name, drives, want in (("two floppies", [(0, 1440), (0, 0)], False), ("no drives", [], False),
+                               ("a RAM disk", [(0, 0), (8, 2048)], False),
+                               ("a 2 MB image", [(5, 8192)], False), ("a 2.1 MB image", [(5, 8400)], True),
+                               ("a floppy and a 128 MB drive", [(0, 1440), (3, 524288)], True)):
+        r = Rig()
+        r.devices(drives)
+        c, n = r.call("SN_OPEN")
+        check("%s: %s" % (name, "GIME Sound" if want else "the program's own sound, no FIRQ"),
+              not (c.cc & 1) and (r.loads == 1) == want and bool(c.b & INC["SNF_BGSONG"]) == want
+              and (want or r.bus.tmr == 0), (c.cc, c.b, r.loads))
     print("test_sound3: %d failed" % len(fails))
     sys.exit(1 if fails else 0)
 

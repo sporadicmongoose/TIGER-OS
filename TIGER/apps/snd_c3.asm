@@ -45,8 +45,13 @@ c3_find         lda     mmuKind
 
 ; DV_OPEN: the DAC as the CoCo's own driver opens it; GIME Sound loaded
 ; and told where the library's step is (its block: the window's now, if
-; the library runs in it). Carry set: GIME Sound could not be loaded.
-c3_open         lbsr    dac_open
+; the library runs in it). Carry set: GIME Sound could not be loaded, or
+; (2026-12-27) there is no hard drive: a system on floppies is for
+; recovery, and their transfers hold the FIRQ, so sound is the program's
+; own there, as on a Color Computer 2
+c3_open         bsr     c3_hd
+                bcs     c3o_x
+                lbsr    dac_open
                 leax    c3_ed,pcr
                 lda     C3_H,x
                 cmpa    #$FF
@@ -81,6 +86,38 @@ c3o_b           jsr     [c3_ed+C3_VEC,pcr]
                 stx     c3_bp,pcr
                 andcc   #$FE
 c3o_x           rts
+
+; c3_hd: carry clear if a disk in the I/O manager's device table is a hard
+; drive: not a floppy's or a RAM disk's driver, and over 2 MB where its
+; size is known (8192 sectors)
+c3_hd           lda     devTab
+                beq     c3h_no
+                ldb     #DTH_SIZE
+                tfr     d,x
+                ldb     #DEV_MAX
+c3h_l           pshs    b
+                lda     DE_KIND,x
+                cmpa    #DK_DISK
+                bne     c3h_n
+                lda     DE_DRV,x
+                beq     c3h_n           ; (DVK_FLOPPY)
+                cmpa    #DVK_PSG
+                bhs     c3h_n
+                lda     DE_TOT,x
+                bne     c3h_y
+                ldd     DE_TOT+1,x
+                beq     c3h_y           ; (not read yet: by its kind)
+                cmpd    #8192
+                bhi     c3h_y
+c3h_n           puls    b
+                leax    DEV_SIZE,x
+                decb
+                bne     c3h_l
+c3h_no          orcc    #1
+                rts
+c3h_y           puls    b
+                andcc   #$FE
+                rts
 
 ; DV_CLOSE: quiet, GIME Sound let go, the CoCo's sound as it was
 c3_close        clr     sm_bg,pcr

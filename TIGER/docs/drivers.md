@@ -55,7 +55,7 @@ pointer speed), so the panel code is one routine for every driver.
   modes still use the Color Computer 2 mode.
 - **INIT0 ($FF90) can't be read,** so `gimeNat` ($8ECC, include/memmap.inc) holds it as last written, EOR
   GIME_INIT0. Anything that writes INIT0 changes its own bit there with IRQs held, then writes GIME_INIT0 EOR
-  gimeNat: the video drivers bit 7, GIME Sound and Scheduler 3 bit 4.
+  gimeNat: the video drivers bit 7, GIME Sound bit 4.
 - **GUI modes (256 x 192, the VDG's RG6; Display calls them "Look": White, Green):** "Black and white", "Green" (the VDG's other colour set, CSS 0: black and
   green, as DeskMate's green screen) or "Color mode" (artifact colour: black, white, orange,
   blue). The phase is not a setting with a "normal" value (2026-11-02: it changes at every power-up and
@@ -115,15 +115,18 @@ back, for the Display manager alone: it draws into a GIME screen through it (app
 descriptor for Video now holds all 17 routines, so the Display manager's md_go reaches VidPalette (6) and
 VidMap (7); it held 6, and those two calls jumped through the next descriptor's bytes.
 
-**The Color Computer 3's sound in the background (2026-12-20):** "GIME Sound" (drivers/sound3.asm), loaded by
-the Sound Library's Color Computer 3 driver (apps/snd_c3.asm) when the device opens, makes the three voices from
-the GIME timer's FIRQ (4986 samples a second; 8860 while SN_RUN or SN_PLAY waits). Notes sound as soon as they
-are given, and SN_BGPLAY plays a song while the program runs; a 60th's step of the song runs from the FIRQ, the
-Sound Library's block put in the window as win3 and put back. With nothing sounding the timer stops. The Color
-Computer 3's Scheduler (drivers/sched3.asm) shares the timer: while GIME Sound has it, the slices are counted in
-its samples, and a task switch keeps the samples going. Both files are on every disk but the 156K test disk,
-which has Video alone. A Color Computer 2 or MOOH never loads GIME Video, GIME Desk or GIME Save (all three are on
-the same disks).
+**The Color Computer 3's sound in the background (2026-12-20; 2026-12-27):** "GIME Sound" (drivers/sound3.asm),
+loaded by the Sound Library's Color Computer 3 driver (apps/snd_c3.asm) when the device opens, makes three square
+voices, 4986 samples a second. They are mixed a 60th at a time into a ring of 256, and the GIME timer's FIRQ only
+puts the next on the DAC: some 30% of the processor at 1.79 MHz for a song (it was half), 27% to 41% by the notes'
+height, nothing while silent. A note or a change is heard one to two 60ths later, at once when nothing sounded.
+- **Only with a hard drive:** a disk in the device table that is not a floppy's or a RAM disk's, and over 2 MB
+  where its size is known. TIGER on floppies alone is for recovery, and a floppy's transfers hold the FIRQ. There
+  the library plays as on a Color Computer 2, in the program's own time: no SNF_BACKGND or SNF_BGSONG, and
+  SN_BGPLAY returns carry set. Programs look at the flags SN_OPEN gives.
+- The timer is GIME Sound's alone; the Scheduler (drivers/sched3.asm) uses the frame's IRQ.
+- GIME Sound and Scheduler 3 are on every disk but the 156K test disk, which has Video alone. A Color Computer 2
+  or MOOH never loads GIME Video, GIME Desk or GIME Save (all three are on the same disks).
 
 **The DvDirty hook (2026-12-20, Kernal 0.2.21).** For a driver that shows the GUI's 1-bit screen another way (the
 GIME's 256 x 192 x 4, stage B), the Kernal names every row of the 1-bit screen it writes. `g_dirty` (in ksyms.inc,
