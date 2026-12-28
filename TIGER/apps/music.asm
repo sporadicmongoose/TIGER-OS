@@ -126,10 +126,8 @@ pk_box          clr     ,x              ; (empty until a name is picked)
                 rts
 pk_go           tst     fname,pcr       ; (no name: the list was not shown)
                 beq     pk_no
-                bsr     snd_on          ; (the song is checked by the Sound
-                bcs     pk_nd           ;   Library: it is read now)
-                clr     loaded,pcr
-                leax    fname,pcr
+                clr     loaded,pcr      ; (2026-12-28: read before sound is
+                leax    fname,pcr       ;   opened: include/soundlib.inc)
                 stx     <r6
                 jsr     FindFile
                 bcs     pk_bad
@@ -139,6 +137,8 @@ pk_go           tst     fname,pcr       ; (no name: the list was not shown)
                 stx     <r7
                 jsr     ReadFile
                 bcs     pk_bad
+                lbsr    snd_on          ; (the Sound Library checks it)
+                bcs     pk_nd
                 lbsr    parse
                 bcs     pk_bad
                 inc     loaded,pcr

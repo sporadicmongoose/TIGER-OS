@@ -158,7 +158,7 @@ def main():
         print("dwserve log:", dwlog)
     else:
         cmd += ["-load", disk]
-    ssc = ["-mpi-load-cart", "1=speech"] if "--ssc" in a else []   # (0.599) Tandy's
+    ssc = ["-mpi-load-cart", "1=ssc"] if "--ssc" in a else []   # (0.599) Tandy's
     if "--o90" in a:                    # (0.606) or an Orchestra-90, or a Games
         ssc = ["-mpi-load-cart", "1=orch90"]    # Master Cartridge, in slot 1
     if "--gmc" in a:
@@ -174,7 +174,7 @@ def main():
         cmd += ["-cart", "mpi"] + ssc + ["-mpi-load-cart", "3=rsdos", "-mpi-slot", "3"]
     elif os.environ.get("IDEHD") and "--ide1" in a:     # (0.738) IDE in slot 1,
         cmd += ["-cart", "mpi", "-mpi-load-cart", "1=ide",  # speech in 2, Disk
-                "-mpi-load-cart", "2=speech",               # BASIC in 3: a usual
+                "-mpi-load-cart", "2=ssc",               # BASIC in 3: a usual
                 "-mpi-load-cart", "3=rsdos", "-mpi-slot", "3"]  # layout
     elif os.environ.get("IDEHD") and "--dw" not in a:   # (0.545) a hard drive:
         cmd += ["-cart", "mpi", "-mpi-load-cart", "2=ide",  # the IDE cartridge in

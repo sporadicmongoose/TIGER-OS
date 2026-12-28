@@ -85,6 +85,12 @@ st_ok           inc     step,pcr
                 lda     #126
                 leax    s_song,pcr
                 lbsr    line
+                lda     caps+SC_FLAGS,pcr
+                bita    #SNF_SPEECH
+                beq     st_k
+                leax    s_say,pcr
+                stx     <r0
+                SOUND   SN_SAY
 st_k            jsr     GetNextChar
                 tsta
                 beq     st_k
@@ -99,6 +105,7 @@ line            sta     <r1H
                 std     <r11
                 jmp     PutString
 s_tone          fcn     "Tone and beep: done"
+s_say           fcn     "Hello, this is Tiger, on a color computer."
 s_song          fcn     "Song: done"
 st_y            fcb     0
                 fcc     "SNDT"          ; (tools/check_sound.py finds these)

@@ -4,8 +4,8 @@
 """check_sound.py - the Sound Library in XRoar (apps/sndtest.asm, Sound Test,
 started by itself): what SN_CAPS says, SN_TONE and SN_BEEP come back, a song
 plays on a sound device until a key stops it, and the computer's own sound
-refuses it with NO_SOUND_DEV. (XRoar has no Speech/Sound Cartridge: its
-driver is tried in tools/test_synth.py only.) Nobody listens: that is a person's to do.
+refuses it with NO_SOUND_DEV. (The ssc runs
+need an XRoar with that cartridge, and its two ROMs.) Nobody listens: that is a person's to do.
 From TIGER/. A minute each.
   tools/check_sound.py [NAME ...] [--shots DIR]"""
 import os
@@ -26,6 +26,9 @@ RUNS = {
     "stock": ([], None, (4, 0, 0, 0x80), 3),
     "coco3": (["--machine", "coco3"], None, (4, 0, 0, 0x80), 3),
     "mooh": (["--mooh"], None, (4, 0, 0, 0x80), 3),
+    "ssc": (["--ssc"], None, (1, 1, 3, 0xC7), 2),
+    "ssc-coco3": (["--ssc", "--machine", "coco3"], None, (1, 1, 3, 0xC7), 2),
+    "ssc-mooh": (["--ssc", "--mooh"], None, (1, 1, 3, 0xC7), 2),
     "o90": (["--o90"], "2 0", (2, 2, 3, 0xDB), 2),
     "o90-coco3": (["--o90", "--machine", "coco3"], "2 0", (2, 2, 3, 0xDB), 2),
     "gmc": (["--gmc"], "3 2", (3, 1, 3, 0xC6), 2),

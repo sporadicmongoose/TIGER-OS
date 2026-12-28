@@ -15,7 +15,7 @@
 ;
 ; The computer's own sound (2026-12-28, the owner: as OS-9 has it) is no
 ; music device: it makes a tone (SN_TONE: a pitch, a length, a volume; the
-; program waits, interrupts stay on) and the beep nobody waits for
+; program waits) and the beep nobody waits for
 ; (SN_BEEP), on every machine. Voices, songs and speech need a sound device.
 ; SN_OPEN's flags and SN_CAPS tell a program which it has.
 ;
@@ -270,8 +270,8 @@ smc_x           andcc   #$FE
 
 ; SN_TONE (2026-12-28), as OS-9's SS.Tone: A = the pitch, a piano key (1-88),
 ; B = the volume (0-63), X = 60ths (up to 255): the tone played, then back.
-; On the computer's own sound the processor makes it, interrupts on (the
-; clock runs, tasks get their time; the pointer rests); on a sound device its
+; On the computer's own sound the processor makes it, interrupts off (the
+; clock is put right after it; the pointer and the tasks rest); on a sound device its
 ; first voice does, at the device's volume
 sm_tone         tsta
                 beq     tn_iv
@@ -324,6 +324,12 @@ sm_caps         pshs    x
                 ldd     ,y++            ; its kind, its lowest key
                 sta     SC_KIND,x
                 stb     SC_LOW,x
+                lda     mmuKind
+                cmpa    #2
+                bne     smk_1
+                lda     #13
+                sta     SC_LOW,x
+smk_1
                 lda     #88
                 sta     SC_HIGH,x
                 ldd     ,u

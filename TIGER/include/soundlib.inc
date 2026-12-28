@@ -19,6 +19,10 @@
 ;       bitb  #SNF_MUSIC
 ;       beq   nomusic           ; "This needs a sound device."
 ;
+; Read files before SN_OPEN, or after SN_CLOSE: a Color Computer 3 runs at
+; 0.89 MHz while the Speech/Sound Cartridge plays or speaks (it was made for
+; that clock), and serial DriveWire is timed for 1.79.
+;
 ; A call the device can't do returns carry set, X = NO_SOUND_DEV (the
 ; computer's own sound) or DEV_NOT_FOUND (a sound device without it);
 ; ErrorBox has the words for both. A song with more voices than the device
@@ -35,8 +39,9 @@
 ;             it isn't.
 ;   SN_TONE   (2026-12-28) on every device, the computer's own too: A = the
 ;             pitch (a piano key, 1-88), B = the volume (0-63), X = 60ths (up
-;             to 255). It returns when the tone has ended. Interrupts stay
-;             on; the pointer rests. A sound device plays it on voice 0, at
+;             to 255). It returns when the tone has ended. On the
+;             computer's own sound the pointer and the tasks rest
+;             meanwhile; the clock keeps time. A sound device plays it on voice 0, at
 ;             its own volume.
 ;   SN_BEEP   (2026-12-28) a short beep, on every machine: it returns at
 ;             once and the program goes on (the frame's interrupt makes it).

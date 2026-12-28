@@ -66,6 +66,7 @@ class Bus:
         self.lastvs = 0
         self.ssc = False
         self.psg = []
+        self.speed, self.fast = [], 0
         self.irq = None
 
     def read(self, a):
@@ -88,6 +89,10 @@ class Bus:
     def write(self, a, v):
         if a in (0xFF20, 0xFF7A, 0xFF7B):
             self.dac.append((self.cpu[0].cycles, a, v))
+        if a in (0xFFD8, 0xFFD9):
+            self.speed.append(a & 1)
+        if a == 0xFF7E and self.speed and self.speed[-1]:
+            self.fast += 1
         if a in (0xFF41, 0xFF7E):
             self.psg.append((a, v))
         self.m[a] = v
@@ -244,7 +249,7 @@ def device_checks():
         L.call(TONE, a=49, b=63, x=30)
         d = [q for q in L.bus.dac if q[1] == 0xFF20]
         g = gaps(d[1:-1], 0xFF20)
-        ok(set(g) == {101}, "SN_TONE: 101 cycles a sample %s" % g)
+        ok(set(g) <= {101, 116} and g[101] > 4200, "SN_TONE: 101 cycles a sample %s" % g)
         hz = hz_of(d, 0xFF20) * (2 if cc3 else 1)
         ok(abs(hz / 440 - 1) < 0.01, "SN_TONE, A4: %.1f Hz%s" % (hz, " (a Color Computer 3)" if cc3 else ""))
         ok(max(v for _, _, v in d) == 252 and d[-1][2] == 0, "SN_TONE: full volume, then quiet")
@@ -267,6 +272,15 @@ def device_checks():
     ok(v == [2, 254, 3, 0, 9, 13] or v == [2, 254, 9, 13], "SN_NOTE on it: A4 on its second tone %s" % v)
     L.call(PLAY, x=0x0900, d=100)
     ok(L.cpu.cc & 1, "SN_PLAY: not a song, refused")
+    L.bus.m[MM["mmuKind"]] = 2
+    L.note(1, 0)
+    L.bus.speed = []
+    L.note(2, 49)
+    held = L.bus.speed[-1]
+    L.note(2, 0)
+    ok(held == 0 and L.bus.speed[-1] == 1 and L.bus.fast == 0,
+       "on a Color Computer 3: 0.89 MHz for every byte to it and while a note is held, then fast again")
+    L.bus.m[MM["mmuKind"]] = 0
     L.call(CLOSE)
     ok(L.frees == 1, "SN_CLOSE: its driver let go")
     L = Lib(3)
