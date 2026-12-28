@@ -24,7 +24,7 @@
 ; first one starts at the Screen page (Back: the date). Without
 ; this file (a disk with no room for it) Start-up runs the Clock panel.
 ;
-; TIGER's first settings are Thistle's, if it started TIGER (th_in): the
+; TIGER takes Thistle's settings, if it started TIGER (th_in): the
 ; printer's, the drives', the pointer's, the sound's, the monitor's.
 ;
 ; Kept: the clock and clkFmt; vidCfg 0 (the look), 1 (the phase), 6 (the
@@ -56,9 +56,16 @@ FX              equ     PX+30           ; the date's and time's fields
 NLEN            equ     15              ; an account's name
 UF_ADMIN        equ     $01             ; (apps/users.asm)
 P_TIME          equ     32              ; TIGER Prefs: the time last set
-P_THS           equ     52              ;   1: Thistle's settings, as TIGER saw
-                                        ;   them last, are in the TH_N after it
-TH_N            equ     9
+P_THS           equ     52              ;   (1), then Thistle's settings as TIGER
+TH_N            equ     9               ;   saw them last, TH_N bytes
+P_THSW          equ     62              ;   what is not taken from Thistle: TS_
+P_THAP          equ     63              ;   what was put in place from it: TS_
+TS_CLK          equ     $01             ; the date and time
+TS_CART         equ     $02             ; the cartridges
+TS_PRN          equ     $04             ; the printer and the serial port
+TS_SND          equ     $08
+TS_PTR          equ     $10             ; the joystick or mouse
+TS_MON          equ     $20
 NA_MON          equ     $02             ; uiNoAsk
 NA_FILL         equ     $04
 PG_ACC          equ     0               ; the pages
@@ -1202,12 +1209,12 @@ rp_z            clr     ,x+
 rp_x            rts
 
 ;----------------------------------------------------------------------
-; Thistle's settings (include/thistle.inc). What its Setup says is taken at
-; TIGER's first start; after that TIGER's own Settings win, unless a value
-; has changed in Thistle since TIGER last saw it (TIGER Prefs P_THS on): then
-; that one is taken. Settings nobody saved in Thistle (THB_SAVED 0) are only
-; remembered; the monitor's is where the question starts.
-; What Thistle found by itself (Hz, the slots) TIGER finds too.
+; Thistle's settings (include/thistle.inc), taken at every start. Each item
+; has a switch in TIGER (Prefs P_THSW, a bit each, 0 on); one changed in
+; TIGER since it was put in place (P_THAP) is switched off: the user's last
+; word. Held back in Thistle (THB_SKIP) or never saved there (THB_SAVED 0):
+; not given; the monitor's is then where the question starts. The floppy
+; drives have no switch.
 ;----------------------------------------------------------------------
 ; th_in: TIGER Prefs are at mod_end. Sets the Kernal's copies; thc: something
 ; to keep (th_put, by save), thd the drives, thp the printer among it
@@ -1216,132 +1223,222 @@ th_in           ldx     #th_blk
                 cmpd    #$5448          ; "TH"
                 beq     ti_0
                 rts
-ti_0            ldb     uiNoAsk         ; the monitor's page starts at this
+ti_0            lda     mod_end+P_THSW,pcr
+                sta     sw,pcr
+                bita    #TS_CLK         ; the clock's switch: ask
+                beq     ti_c
+                lda     #1
+                sta     st,pcr
+ti_c            lda     mod_end+P_THAP,pcr
+                sta     ap,pcr
+                clr     tg,pcr
+                ldb     uiNoAsk         ; the monitor's page starts at this
                 bitb    #NA_MON
                 bne     ti_1
                 lda     THB_MON,x
                 anda    #1
                 sta     mon,pcr
-ti_1            leau    th_src,pcr      ; which are new: th_f, a byte each
-                leay    mod_end+P_THS,pcr
-                clrb
-ti_l            clr     w,pcr
-                lda     b,u
-                lda     a,x
-                pshs    b
-                incb
-                cmpa    b,y
-                puls    b
-                beq     ti_s
-                inc     w,pcr
-                inc     thc,pcr
-ti_s            tst     ,y              ; never seen Thistle: all of them at
-                bne     ti_v            ;   TIGER's first start, else none
-                inc     thc,pcr
-                clr     w,pcr
-                tst     mod_end+P_TIME,pcr
-                bne     ti_v
-                inc     w,pcr
-ti_v            lda     THB_SAVED,x
-                beq     ti_z
-                lda     w,pcr
-ti_z            pshs    y
-                leay    th_f,pcr
-                sta     b,y
-                puls    y
-                incb
-                cmpb    #TH_N
-                blo     ti_l
+ti_1            lda     THB_SAVED,x
+                bne     ti_2
+                rts
+ti_2            lbsr    t_drv
+                lda     THB_SKIP,x
+                bita    #4              ; (its settings)
+                beq     ti_3
+                rts
+ti_3            inc     tg,pcr
+                leay    mod_end+P_THS+1,pcr ; Y: the values as last seen
 
-                lda     th_f,pcr        ; the printer's speed: 600 up
-                beq     ti_pp
-                lda     THB_BAUD,x
-                beq     ti_pp           ; (300: TIGER's have none)
-                cmpa    #5
-                bhi     ti_pp
+                lda     #TS_PRN         ; the printer
+                lbsr    it_on
+                bcs     ti_pt
                 lbsr    t_prn
-                bcs     ti_pp
+                bcs     ti_pt
+                tstb
+                beq     ti_p3
+                lda     ,y              ; changed in TIGER?
+                beq     ti_p1
+                cmpa    #5
+                bhi     ti_p1
+                deca
+                cmpa    DE_PBAUD,u
+                bne     ti_p2
+ti_p1           lda     1,y
+                beq     ti_p3
+                tst     DE_PMODEL,u
+                beq     ti_p3
+ti_p2           lbsr    it_off
+                bra     ti_pt
+ti_p3           lbsr    it_ap
+                lda     THB_BAUD,x      ; its speed: 600 up (300: TIGER's
+                beq     ti_p4           ;   have none)
+                cmpa    #5
+                bhi     ti_p4
                 deca
                 sta     DE_PBAUD,u
-ti_pp           lda     th_f+1,pcr      ; the serial port: something else on
-                beq     ti_dr           ;   it, or nothing: no printer
-                lda     THB_PORT,x
-                beq     ti_dr
+ti_p4           lda     THB_PORT,x      ; the serial port: something else on
+                beq     ti_pt           ;   it, or nothing: no printer
                 cmpa    #3
-                bhi     ti_dr
-                lbsr    t_prn
-                bcs     ti_dr
+                bhi     ti_pt
                 clr     DE_PMODEL,u     ; (PM_NULL)
-ti_dr           lda     th_f+3,pcr      ; the drives
-                ora     th_f+4,pcr
-                ora     th_f+5,pcr
-                beq     ti_pt
-                lbsr    t_drv
-ti_pt           lda     th_f+6,pcr      ; the pointer
-                beq     ti_sn
-                lda     THB_PTR,x
-                cmpa    #3
-                bhi     ti_sn
-                leau    th_ptr,pcr
-                ldb     a,u
-                cmpa    #3              ; (the CoCo Max: a cartridge, on a
-                bne     ti_p1           ;   Color Computer 3 the Max 3's
-                tst     cc3,pcr         ;   adapter)
-                beq     ti_p2
-                ldb     #6
-ti_p1           lda     inpCfg+13       ; the port, left or right, stays
+
+ti_pt           lda     #TS_PTR         ; the pointer
+                lbsr    it_on
+                bcs     ti_sn
+                tstb
+                beq     ti_t2
+                lda     THB_PTR-THB_BAUD,y
+                lbsr    pt_map
+                bcs     ti_t2
+                lda     inpCfg+13
                 cmpa    #8
-                bhs     ti_p2
+                bhs     ti_t1
+                anda    #$FE            ; (left or right: TIGER's)
+ti_t1           pshs    b
+                cmpa    ,s+
+                beq     ti_t2
+                cmpb    #6              ; (the CoCo Max: 6 or 8, the machine
+                blo     ti_t0           ;   may have changed)
+                cmpa    #6
+                bhs     ti_t2
+ti_t0           lbsr    it_off
+                bra     ti_sn
+ti_t2           lbsr    it_ap
+                lda     THB_PTR,x
+                lbsr    pt_map
+                bcs     ti_sn
+                cmpb    #8
+                bhs     ti_t3
+                lda     inpCfg+13       ; the port, left or right, stays
+                cmpa    #8
+                bhs     ti_t3
                 anda    #1
                 pshs    a
                 orb     ,s+
-ti_p2           stb     inpCfg+13
-                pshs    x
+ti_t3           cmpb    inpCfg+13
+                beq     ti_sn
+                stb     inpCfg+13
+                pshs    x,y
                 jsr     InpApply
-                puls    x
-ti_sn           lda     th_f+7,pcr      ; the sound
-                beq     ti_mo
+                puls    x,y
+
+ti_sn           lda     #TS_SND         ; the sound
+                lbsr    it_on
+                bcs     ti_mo
+                tstb
+                beq     ti_s2
+                lda     THB_SND-THB_BAUD,y
+                lbsr    sn_map
+                bcs     ti_s2
+                cmpa    sndCfg
+                beq     ti_s2
+                lbsr    it_off
+                bra     ti_mo
+ti_s2           lbsr    it_ap
                 lda     THB_SND,x
-                cmpa    #3
-                bhi     ti_mo
-                tsta
-                bne     ti_s1
-                lda     #4              ; (the computer's own)
-ti_s1           sta     sndCfg
+                lbsr    sn_map
+                bcs     ti_mo
+                sta     sndCfg
                 cmpa    #3              ; the Games Master's slot
                 bne     ti_mo
-                clr     sndCfg+1
                 leau    THB_SLOTS,x
                 clrb
-ti_s2           lda     b,u
+ti_s3           lda     b,u
                 incb
                 cmpa    #8
-                beq     ti_s3
+                beq     ti_s4
                 cmpb    #4
-                blo     ti_s2
-                bra     ti_mo
-ti_s3           stb     sndCfg+1
-ti_mo           tst     cc3,pcr         ; the monitor: also if TIGER was never
-                beq     ti_x            ;   told
-                lda     THB_SAVED,x
-                beq     ti_x
-                lda     uiNoAsk
-                bita    #NA_MON
+                blo     ti_s3
+                bra     ti_mo           ; (not known: as it was)
+ti_s4           stb     sndCfg+1
+
+ti_mo           tst     cc3,pcr         ; the monitor
+                beq     ti_e
+                lda     #TS_MON
+                lbsr    it_on
+                bcs     ti_e
+                tstb
                 beq     ti_m1
-                lda     th_f+8,pcr
-                beq     ti_x
-ti_m1           lda     THB_MON,x
+                lda     THB_MON-THB_BAUD-2,y ; (24 and 25 are not kept)
                 cmpa    #1
-                bhi     ti_x
-                sta     vidCfg+6
+                bhi     ti_m1
+                cmpa    vidCfg+6
+                beq     ti_m1
+                lbsr    it_off
+                bra     ti_e
+ti_m1           lbsr    it_ap
+                lda     THB_MON,x
+                cmpa    #1
+                bhi     ti_e
+                ldb     uiNoAsk
+                bitb    #NA_MON
+                beq     ti_m2
+                cmpa    vidCfg+6
+                beq     ti_e
+ti_m2           sta     vidCfg+6
                 sta     mon,pcr
-                lda     uiNoAsk
-                ora     #NA_MON
-                sta     uiNoAsk
+                orb     #NA_MON
+                stb     uiNoAsk
                 inc     thc,pcr
+                pshs    x,y
                 lda     #6
-                jmp     VidApply
-ti_x            rts
+                jsr     VidApply
+                puls    x,y
+
+ti_e            leau    th_src,pcr      ; another value than last time: kept
+                ldb     #TH_N
+ti_l            lda     ,u+
+                lda     a,x
+                cmpa    ,y+
+                beq     ti_s
+                inc     thc,pcr
+ti_s            decb
+                bne     ti_l
+                rts
+
+; it_on: A = an item's bit: carry set if it is off; B: not 0 if it was put
+; in place at an earlier start
+it_on           sta     bt,pcr
+                ldb     ap,pcr
+                andb    bt,pcr
+                bita    sw,pcr
+                bne     io_n
+                andcc   #~1
+                rts
+io_n            orcc    #1
+                rts
+it_off          lda     sw,pcr          ; changed in TIGER: off from now on
+                ora     bt,pcr
+                sta     sw,pcr
+                inc     thc,pcr
+                rts
+it_ap           lda     ap,pcr          ; put in place
+                bita    bt,pcr
+                bne     ip_x
+                ora     bt,pcr
+                sta     ap,pcr
+                inc     thc,pcr
+ip_x            rts
+; pt_map: A = Thistle's pointer: B = Settings > Joystick's number (right);
+; carry set: not known
+pt_map          cmpa    #3
+                bhi     io_n
+                leau    th_ptr,pcr
+                ldb     a,u
+                cmpb    #8              ; (the CoCo Max: a cartridge, on a
+                bne     pm_x            ;   Color Computer 3 the Max 3's
+                tst     cc3,pcr         ;   adapter)
+                beq     pm_x
+                ldb     #6
+pm_x            andcc   #~1
+                rts
+; sn_map: A = Thistle's sound: Settings > Sound's number; the same
+sn_map          cmpa    #3
+                bhi     io_n
+                tsta
+                bne     pm_x
+                lda     #4              ; (the computer's own)
+                bra     pm_x
 
 ; t_prn: U = the printer's descriptor (A, X kept); carry set: none
 t_prn           pshs    a,b
@@ -1404,7 +1501,13 @@ td_2            sta     w,pcr           ; their kind
                 lbcs    td_x
                 lda     DE_DRV,u
                 lbne    td_x
-                inc     thd,pcr
+                ldx     #numDrives      ; (as they were)
+                leau    od,pcr
+                ldb     #5
+td_o            lda     ,x+
+                sta     ,u+
+                decb
+                bne     td_o
                 ldx     #driveType
                 ldb     #1
 td_l            cmpb    numDrives
@@ -1434,7 +1537,18 @@ td_e            ldb     numDrives       ; too many: the last ones go
                 clr     b,x
                 stb     numDrives
                 bra     td_e
-td_v            ldb     #1              ; the device table (Start-up made it
+td_v            ldx     #numDrives      ; as before: nothing to do
+                leau    od,pcr
+                ldb     #5
+td_w            lda     ,x+
+                cmpa    ,u+
+                bne     td_y
+                decb
+                bne     td_w
+                puls    x,pc
+td_y            inc     thd,pcr
+                inc     thc,pcr
+                ldb     #1              ; the device table (Start-up made it
 tv_l            stb     w+1,pcr         ;   before): each drive's place
                 lbsr    t_dev
                 bcs     tv_no
@@ -1571,12 +1685,12 @@ th_put          tst     thd,pcr
                 ldx     #numDrives      ; (driveType after it)
                 ldd     #2*256+5
                 bsr     tu_c
-tu_i            tst     th_f+6,pcr
+tu_i            tst     tg,pcr
                 beq     tu_s
                 ldx     #inpCfg
                 ldd     #8*256+16
                 bsr     tu_c
-tu_s            tst     th_f+7,pcr
+tu_s            tst     tg,pcr
                 beq     tu_p
                 ldx     #sndCfg
                 ldd     #42*256+4
@@ -1587,7 +1701,13 @@ tu_p            tst     thp,pcr
                 leax    DE_PMODEL,x
                 ldd     #48*256+4
                 bsr     tu_c
-tu_t            leau    th_src,pcr
+tu_t            lda     sw,pcr
+                sta     mod_end+P_THSW,pcr
+                lda     ap,pcr
+                sta     mod_end+P_THAP,pcr
+                tst     tg,pcr          ; (not given: the last ones stay)
+                beq     tu_x
+                leau    th_src,pcr
                 leay    mod_end+P_THS,pcr
                 ldx     #th_blk
                 lda     #1
@@ -1598,7 +1718,7 @@ tu_l            lda     ,u+
                 sta     ,y+
                 decb
                 bne     tu_l
-                rts
+tu_x            rts
 ; X = bytes, A = their place in TIGER Prefs, B = how many
 tu_c            leay    mod_end,pcr
                 leay    a,y
@@ -2024,7 +2144,11 @@ thc             fcb     0               ; Thistle's settings: some to keep
 thd             fcb     0               ;   the drives among them
 thp             fcb     0               ;   the printer's
 thu             fdb     0               ;   its descriptor
-th_f            zmb     TH_N            ;   which are taken
+tg              fcb     0               ;   given by Thistle
+sw              fcb     0               ;   the switches (P_THSW)
+ap              fcb     0               ;   P_THAP
+bt              fcb     0
+od              zmb     5               ; the drives before
 rp_cc           fcb     0               ; TIGER Prefs read?
 t_name          zmb     NLEN+1
 t_date          zmb     10

@@ -73,11 +73,11 @@ them on whatever the disk ROM reaches as a drive (HDB-DOS, SDC-DOS).
 Thistle leaves a block about the machine at $01DA (`include/thistle.inc`). The Kernal keeps it at a cold start (`th_blk`,
 0 if TIGER was started some other way). Used so far:
 - the date and time, if both are right in Thistle: start-up sets the clock and doesn't ask for them;
-- its settings, as TIGER's first ones (2026-12-27; `apps/setup.asm`, th_in; below);
+- its settings (2026-12-27; below);
 
-**First settings.** What the user saved in Thistle's Setup is taken at TIGER's first start. After that TIGER's own Settings
-win, unless a value has changed in Thistle since TIGER last saw it: then that one is taken. Settings never saved in Thistle
-(block byte 44 is 0) are only remembered.
+**Thistle's settings** are taken at every start (`apps/setup.asm`, th_in). Each item has a switch in TIGER, on at first;
+one changed in TIGER's own Settings is switched off, so the user's last word counts. What is held back in Thistle (byte 45)
+or was never saved there (byte 44 is 0) counts as not given. The floppy drives have no switch.
 
 | Thistle | TIGER |
 |---|---|
@@ -88,8 +88,10 @@ win, unless a value has changed in Thistle since TIGER last saw it: then that on
 | sound | Settings > Sound; the Games Master's slot from the slots Thistle found |
 | monitor (Color Computer 3) | Settings > Display, and "Which monitor?" isn't asked |
 
-The drives' step rate is remembered, not used. TIGER Prefs 52 is 1 when 53-61 hold Thistle's values as last seen (block
-bytes 16-23 and 26).
+The drives' step rate is remembered, not used. In TIGER Prefs: 53-61 Thistle's values as last seen (block bytes 16-23 and
+26); 62 the switches, a bit each, 1 off: 0 date and time, 1 cartridges (not used yet), 2 printer and serial port, 3 sound,
+4 joystick or mouse, 5 monitor; 63 the same bits, 1 for an item that was put in place. Switching an item on again clears
+its bit in both.
 
 ## Tested
 `tools/check_install.py [ide] [part] [new] [again] [--machine coco3]` in XRoar: a blank IDE drive, a partitioned one, one
