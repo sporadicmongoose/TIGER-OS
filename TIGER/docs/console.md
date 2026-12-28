@@ -53,6 +53,13 @@ fit) picks the widest cell that fits the screen, centres the window on a whole b
 - **A mode change keeps the history.** It clears the old window where it was drawn (the console remembers that,
   whatever the program has changed in the record for the new one), and an open input line is closed.
 
+## The window's text (`CN_SBUF`, 2026-12-28)
+
+A program may give the console `CN_ROWS * CN_COLS` bytes in `CN_SBUF` (0: none). The console then keeps what the window
+shows. On a machine without extended memory it scrolls by drawing the window again from it, and `DM_SCROLL` is not used:
+the Display Manager and the I/O Library that loads it take 34 pages, which a program of any size does not leave there.
+A windowed console will redraw from the same text. `CN_MODE` does not check the size: the program does.
+
 ## Calls
 
 Every register not returned is kept; carry is clear unless said.

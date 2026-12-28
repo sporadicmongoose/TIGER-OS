@@ -155,7 +155,9 @@ $(BUILD)/kernal360.bin: kernal/*.asm kernal/*.inc include/*.inc $(BUILD)/font8.i
 	$(LWASM) $(ASFLAGS) -DDRVA=6 -I kernal --format=raw --list=$(BUILD)/kernal360.lst -o $@ kernal/kernal.asm
 	@$(PYTHON) tools/kcheck.py $(BUILD)/kernal360.lst $(BUILD)/kernal360.bin || (rm -f $@; exit 1)
 
-MODS := $(BUILD)/desktop.mod $(BUILD)/shell.mod $(BUILD)/filemgr.mod $(BUILD)/hello.mod $(BUILD)/calc.mod $(BUILD)/mines.mod $(BUILD)/notepad.mod $(BUILD)/drives.mod $(BUILD)/diskcopy.mod \
+# TigerSHELL's commands (their rule: below, at shell.mod)
+SHCMDS := $(patsubst apps/cmds/%.asm,$(BUILD)/cmds/%,$(wildcard apps/cmds/*.asm))
+MODS := $(BUILD)/desktop.mod $(BUILD)/shstart.mod $(BUILD)/cmds/shell.64k $(BUILD)/cmds/shell.banks $(SHCMDS) $(BUILD)/filemgr.mod $(BUILD)/hello.mod $(BUILD)/calc.mod $(BUILD)/mines.mod $(BUILD)/notepad.mod $(BUILD)/drives.mod $(BUILD)/diskcopy.mod \
 	$(BUILD)/rename.mod $(BUILD)/verify.mod $(BUILD)/format.mod $(BUILD)/filecopy.mod $(BUILD)/sysinfo.mod $(BUILD)/taskmgr.mod $(BUILD)/swapset.mod $(BUILD)/vmtest.mod $(BUILD)/finfo.mod $(BUILD)/vmmgr.mod $(BUILD)/vmcore.mod $(BUILD)/vmsw.mod $(BUILD)/vmstream.mod $(BUILD)/vmload.mod $(BUILD)/vmbank.mod $(BUILD)/farcall.mod $(BUILD)/maps.mod $(BUILD)/clock.mod $(BUILD)/setup.mod $(BUILD)/video.mod $(BUILD)/video3.mod $(BUILD)/desk3.mod $(BUILD)/save3.mod $(BUILD)/display.mod $(BUILD)/fstest.mod $(BUILD)/input.mod $(BUILD)/fsel.mod $(BUILD)/fonts.mod \
 	$(BUILD)/clockinfo.mod $(BUILD)/settings.mod $(BUILD)/diskutil.mod $(BUILD)/tigerinfo.mod $(BUILD)/trash.mod $(BUILD)/thset.mod $(BUILD)/joystick.mod $(BUILD)/mpiset.mod $(BUILD)/fname.mod $(BUILD)/errors.mod $(BUILD)/parted.mod $(BUILD)/tora.da $(BUILD)/toolkit.mod $(BUILD)/textin.mod $(BUILD)/filetools.mod $(BUILD)/uilib.mod $(BUILD)/tdraw.mod $(BUILD)/iolib.mod $(BUILD)/printer.mod $(BUILD)/fontlib.mod $(BUILD)/soundlib.mod $(BUILD)/sound3.mod $(BUILD)/speech.mod $(BUILD)/sndset.mod $(BUILD)/prnset.mod $(BUILD)/prntest.mod $(BUILD)/sayplay.mod $(BUILD)/music.mod $(BUILD)/panels.mod $(BUILD)/sprites.mod $(BUILD)/drivers.mod $(BUILD)/dwdrv.mod $(BUILD)/bkdrv.mod $(BUILD)/idedrv.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/sdcdrv.mod $(BUILD)/moohsd.mod $(BUILD)/xcache.mod $(BUILD)/swapwin.mod $(BUILD)/startup.mod $(BUILD)/theme.bin $(BUILD)/rsdos.mod $(BUILD)/programs.mod $(BUILD)/users.mod $(BUILD)/mathlib.mod $(BUILD)/fmtflp.mod $(BUILD)/iomgr.mod $(BUILD)/hyfs.mod $(BUILD)/hyfsgate.mod $(BUILD)/hyfswr.mod $(BUILD)/hyfsmem.mod $(BUILD)/sched.mod $(BUILD)/sched3.mod
 # (2026-12-23) svcheck's modules: its rule (line 29) is read before MODS
@@ -165,7 +167,7 @@ svcheck: $(MODS)
 TESTAPPS ?=
 # (2026-12-23) no test program in this list: they are on the test disk only
 # (TESTAPPS, tools/relcheck.py)
-DSKFILES := --app "DESK TOP=$(BUILD)/desktop.mod" --app TigerSHELL=$(BUILD)/shell.mod --util "File Manager=$(BUILD)/filemgr.mod" --da Calculator=$(BUILD)/calc.mod --da Minesweeper=$(BUILD)/mines.mod --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr" --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr" \
+DSKFILES := --app "DESK TOP=$(BUILD)/desktop.mod" --app TigerSHELL=$(BUILD)/shstart.mod --cmds $(BUILD)/cmds --util "File Manager=$(BUILD)/filemgr.mod" --da Calculator=$(BUILD)/calc.mod --da Minesweeper=$(BUILD)/mines.mod --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr" --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr" \
 	--da Notepad=$(BUILD)/notepad.mod --da "Say & Play=$(BUILD)/sayplay.mod" --da Music=$(BUILD)/music.mod --file USER:BACH.SNG=songs/BACH.SNG --panel Drives=$(BUILD)/drives.mod --util "Disk Copy=$(BUILD)/diskcopy.mod" \
 	--panel "Rename Disk=$(BUILD)/rename.mod" --panel "Verify Disk=$(BUILD)/verify.mod" --util Format=$(BUILD)/format.mod --util "File Copy=$(BUILD)/filecopy.mod" --da "System Info=$(BUILD)/sysinfo.mod" --da "Task Manager=$(BUILD)/taskmgr.mod" --da Fonts=$(BUILD)/fonts.mod --da Tora=$(BUILD)/tora.da --panel "Swap Files=$(BUILD)/swapset.mod" --panel "File Info=$(BUILD)/finfo.mod" --util "VM Manager=$(BUILD)/vmmgr.mod" --util "VM Core=$(BUILD)/vmcore.mod" --util "VM Text=$(BUILD)/vmsw.mod" --util "VM Streams=$(BUILD)/vmstream.mod" --util "VM Load=$(BUILD)/vmload.mod" --util "VM Bank=$(BUILD)/vmbank.mod" --util "Far Calls=$(BUILD)/farcall.mod" --util "Maps=$(BUILD)/maps.mod" --panel "Clock=$(BUILD)/clock.mod" --panel "Set Up=$(BUILD)/setup.mod" --util "Video=$(BUILD)/video.mod" --util "GIME Video=$(BUILD)/video3.mod" --util "GIME Desk=$(BUILD)/desk3.mod" --util "GIME Save=$(BUILD)/save3.mod" --panel "Display=$(BUILD)/display.mod" --panel "Keyboard Mouse=$(BUILD)/input.mod" --util "File Selector=$(BUILD)/fsel.mod" \
 	--panel "Clock Info=$(BUILD)/clockinfo.mod" --panel "Settings=$(BUILD)/settings.mod" --panel "Disk Utilities=$(BUILD)/diskutil.mod" --panel "TIGER Info=$(BUILD)/tigerinfo.mod" --panel "Trash=$(BUILD)/trash.mod" --panel "Thistle=$(BUILD)/thset.mod" --panel "Joystick=$(BUILD)/joystick.mod" --panel "Multi-Pak=$(BUILD)/mpiset.mod" --panel "File Name=$(BUILD)/fname.mod" --util "Error Messages=$(BUILD)/errors.mod" --util "Partitions=$(BUILD)/parted.mod" --util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "Display Manager=$(BUILD)/tdraw.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Print Library=$(BUILD)/printer.mod" --util "Math Library=$(BUILD)/mathlib.mod" --util "Font Library=$(BUILD)/fontlib.mod" --util "Sound Library=$(BUILD)/soundlib.mod" --util "GIME Sound=$(BUILD)/sound3.mod" --util "Speech=$(BUILD)/speech.mod" --panel "Sound=$(BUILD)/sndset.mod" --panel "Printer=$(BUILD)/prnset.mod" --panel "Print Test=$(BUILD)/prntest.mod" --util "Panels=$(BUILD)/panels.mod" --util "Sprites=$(BUILD)/sprites.mod" --util "Drivers=$(BUILD)/drivers.mod" --util "DriveWire=$(BUILD)/dwdrv.mod" --util "Becker=$(BUILD)/bkdrv.mod" --util "IDE=$(BUILD)/idedrv.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" --util "PSG RAM=$(BUILD)/psgdrv.mod" --util "SDC=$(BUILD)/sdcdrv.mod" --util "MOOH SD=$(BUILD)/moohsd.mod" --util "Disk Cache=$(BUILD)/xcache.mod" --util "Swap Windows=$(BUILD)/swapwin.mod" --util "Start-up=$(BUILD)/startup.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Gate=$(BUILD)/hyfsgate.mod" --util "HyFS Write=$(BUILD)/hyfswr.mod" --util "HyFS Memory=$(BUILD)/hyfsmem.mod" --util "Scheduler=$(BUILD)/sched.mod" --util "Scheduler 3=$(BUILD)/sched3.mod" --util "Floppy Format=$(BUILD)/fmtflp.mod" --panel "RS-DOS Disk=$(BUILD)/rsdos.mod" --panel "Programs=$(BUILD)/programs.mod" --panel "User Manager=$(BUILD)/users.mod"
@@ -329,11 +331,11 @@ $(BUILD)/tiger360.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal360.img $(MODS)
 # (2026-12-23) the 360K set split: the OS disk keeps what the system needs;
 # TigerSHELL and the desk accessories are on the Applications disk (the
 # TIGER menu lists a disk's accessories while its window is in front)
-APPS360X := --app TigerSHELL=$(BUILD)/shell.mod --da Calculator=$(BUILD)/calc.mod --da Notepad=$(BUILD)/notepad.mod \
+APPS360X := --app TigerSHELL=$(BUILD)/shstart.mod --cmds $(BUILD)/cmds --da Calculator=$(BUILD)/calc.mod --da Notepad=$(BUILD)/notepad.mod \
 	--da Minesweeper=$(BUILD)/mines.mod --da "Say & Play=$(BUILD)/sayplay.mod" --da Music=$(BUILD)/music.mod \
 	--da Fonts=$(BUILD)/fonts.mod --da Tora=$(BUILD)/tora.da --file USER:BACH.SNG=songs/BACH.SNG
 $(BUILD)/apps360.dsk: $(BUILD)/boot.bin $(BUILD)/tigerwrite.mod $(BUILD)/twcode.bin $(TWOV) tools/gwdoc.py \
-		$(BUILD)/tigerbasic.mod $(BUILD)/solitaire.mod $(BUILD)/chess.mod $(BUILD)/commander.mod $(BUILD)/tigerpaint.mod $(BUILD)/shell.mod tools/mkdsk.py tools/mkrbf.py
+		$(BUILD)/tigerbasic.mod $(BUILD)/solitaire.mod $(BUILD)/chess.mod $(BUILD)/commander.mod $(BUILD)/tigerpaint.mod $(BUILD)/shstart.mod $(BUILD)/cmds/shell.64k $(BUILD)/cmds/shell.banks $(SHCMDS) tools/mkdsk.py tools/mkrbf.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 40 --sides 2 --boot $(BUILD)/boot.bin \
 		--name Applications --runtime --swap -1 $(APPSET) $(APPS360X) $@
 
@@ -379,14 +381,14 @@ DSK156 := $(subst --util "Scheduler 3=$(BUILD)/sched3.mod",,$(DSK156))
 DSK156 := $(subst --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Gate=$(BUILD)/hyfsgate.mod" --util "HyFS Write=$(BUILD)/hyfswr.mod" --util "HyFS Memory=$(BUILD)/hyfsmem.mod",,$(DSK156))
 # (2026-12-23) TigerSHELL: on the 360K set's Applications disk, so the
 # system disk keeps room for its swap file beside the Math Library
-DSK360 := $(subst --app TigerSHELL=$(BUILD)/shell.mod,,$(DSK360))
+DSK360 := $(subst --app TigerSHELL=$(BUILD)/shstart.mod --cmds $(BUILD)/cmds,,$(DSK360))
 DSK360 := $(subst --da Calculator=$(BUILD)/calc.mod,,$(subst --da Notepad=$(BUILD)/notepad.mod,,$(subst --da Minesweeper=$(BUILD)/mines.mod,,$(DSK360))))
 DSK360 := $(subst --da "Say & Play=$(BUILD)/sayplay.mod",,$(subst --da Music=$(BUILD)/music.mod,,$(subst --da Fonts=$(BUILD)/fonts.mod,,$(subst --da Tora=$(BUILD)/tora.da,,$(DSK360)))))
 DSK360 := $(subst --file USER:BACH.SNG=songs/BACH.SNG,,$(DSK360))
 # (2026-12-27) "VM Core" and "VM Bank" (programs in banks) in its place: the disk was full
 DSK360 := $(subst --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr",,$(DSK360))
 # (2026-12-22) TigerSHELL: not on the 156K disk (no room)
-DSK156 := $(subst --app TigerSHELL=$(BUILD)/shell.mod,,$(DSK156))
+DSK156 := $(subst --app TigerSHELL=$(BUILD)/shstart.mod --cmds $(BUILD)/cmds,,$(DSK156))
 PRODFILES := --da Tora=$(BUILD)/tora.da --da Music=$(BUILD)/music.mod \
 	--da "Say & Play=$(BUILD)/sayplay.mod" --util "Sprites=$(BUILD)/sprites.mod" \
 	--util "Sound Library=$(BUILD)/soundlib.mod" --util "GIME Sound=$(BUILD)/sound3.mod" --util "Speech=$(BUILD)/speech.mod" --file USER:BACH.SNG=songs/BACH.SNG
@@ -903,7 +905,24 @@ $(BUILD)/solitaire.mod: $(BUILD)/solcards.inc
 $(BUILD)/solcards.inc: tools/solcards.py | $(BUILD)
 	$(PYTHON) tools/solcards.py $@
 # TigerSHELL (2026-12-22): the console shell; the Console (apps/conlib.asm)
-$(BUILD)/shell.mod: apps/conlib.asm $(BUILD)/tiger4.inc
+# TigerSHELL (apps/shstart.asm) starts one of two, both in Commands: whole,
+# or in banks for machines with extended memory
+$(BUILD)/cmds/shell.64k: $(BUILD)/shell.mod
+	@mkdir -p $(BUILD)/cmds
+	cp $< $@
+$(BUILD)/cmds/shell.banks: $(BUILD)/banks/shell.mod
+	@mkdir -p $(BUILD)/cmds
+	cp $< $@
+$(BUILD)/banks/shell.mod: apps/shell.asm apps/conlib.asm apps/shio.inc include/shellcmd.inc $(BUILD)/tiger4.inc $(BUILD)/aksyms.inc tools/mkprog.py
+	@mkdir -p $(BUILD)/banks
+	LWASM=$(LWASM) $(PYTHON) tools/mkprog.py -Iinclude -I$(BUILD) -Iapps -DTARGET=2 apps/shell.asm $@
+$(BUILD)/shell.mod: $(BUILD)/aksyms.inc apps/conlib.asm apps/shio.inc include/shellcmd.inc $(BUILD)/tiger4.inc
+# its commands (2026-12-28; docs/tigershell.md): a small file each, in the
+# folder Commands beside TigerSHELL (mkdsk --cmds)
+$(BUILD)/cmds/%: apps/cmds/%.asm include/*.inc $(BUILD)/geosapi.inc $(BUILD)/geosvars.inc
+	@mkdir -p $(BUILD)/cmds
+	$(LWASM) $(APPFLAGS) --format=raw -o $@ $<
+	@test $$(wc -c < $@) -le 768 || { echo "$@: over 768 bytes (SH_MAX)"; rm -f $@; exit 1; }
 # Chess (2026-12-22): its engine, its pieces and 3D board (generated)
 $(BUILD)/chess.mod: apps/chesseng.asm $(BUILD)/chesspcs.inc
 $(BUILD)/chesspcs.inc: tools/chesspcs.py | $(BUILD)

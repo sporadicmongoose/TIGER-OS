@@ -60,6 +60,7 @@ co_cw           lda     #CNF_OPEN
 cn_cls          pshs    d,x,y
                 lbsr    cn_begin
                 clr     CN_PLEN,u
+                lbsr    cs_cls
                 clra
                 jsr     SetPattern
                 lbsr    cn_area         ; the whole window white
@@ -240,7 +241,7 @@ cp1_ap          leax    CN_TBUF,u
                 lda     CN_X,u
                 cmpa    CN_COLS,u
                 blo     cp1_x
-                bsr     cn_flush0
+                lbsr    cn_flush0
                 lbsr    cn_newl        ; the row is full: the next one,
                 lda     CN_FLAGS,u      ;   and a CR straight after it adds
                 ora     #CNF_WRAP       ;   no empty row
@@ -282,11 +283,18 @@ cp1_bs          lda     CN_X,u          ; back one, that cell cleared
                 deca
                 sta     CN_X,u
                 ldb     CN_Y,u
-                lbsr    cn_cell
+                lbsr    cs_at
+                beq     cp1_b1
+                pshs    a
+                lda     #' '
+                sta     ,x
+                puls    a
+cp1_b1          lbsr    cn_cell
                 clra
                 jsr     SetPattern
                 jmp     Rectangle
-cp1_cls         lbsr    cn_area
+cp1_cls         lbsr    cs_cls
+                lbsr    cn_area
                 clra
                 jsr     SetPattern
                 jsr     Rectangle
@@ -321,7 +329,11 @@ cn_newl         clr     CN_X,u
                 bhs     cnl_scr
                 sta     CN_Y,u
                 rts
-cnl_scr         lbsr    cn_area         ; (DM_SCROLL: whole bytes; r4 & 7 = 7)
+cnl_scr         ldx     CN_SBUF,u       ; (2026-12-28) its text kept, no
+                beq     cnl_dm          ;   extended memory: drawn again
+                tst     mmuKind
+                lbeq    cs_scr
+cnl_dm          lbsr    cn_area         ; (DM_SCROLL: whole bytes; r4 & 7 = 7)
                 clra
                 jsr     SetPattern
                 ldb     CN_SCRL,u       ; rows at a time (at least 1)
@@ -336,7 +348,9 @@ cnl_s2          pshs    b
                 mul
                 tfr     b,a
                 DM      DM_SCROLL
-                lda     CN_ROWS,u       ; the cursor that many rows up
+                ldb     ,s
+                lbsr    cs_up
+cnl_up          lda     CN_ROWS,u       ; the cursor that many rows up
                 suba    ,s
                 sta     CN_Y,u
                 lda     CN_FLAGS,u      ; an input line moves up with it
@@ -348,6 +362,117 @@ cnl_s2          pshs    b
 cnl_x           leas    1,s
                 rts
 
+;----------------------------------------------------------------------
+; The window's text (CN_SBUF)
+;----------------------------------------------------------------------
+; A = a column, B = a row -> X its place, the Z flag set if none is kept
+; (D kept)
+cs_at           pshs    d
+                ldx     CN_SBUF,u
+                beq     csa_x
+                lda     CN_COLS,u
+                mul
+                leax    d,x
+                ldb     ,s
+                abx
+                leax    ,x              ; (Z clear)
+csa_x           puls    d,pc
+; X = a place, B = how many: spaces
+cs_sp           pshs    d,x
+                lda     #' '
+css_l           sta     ,x+
+                decb
+                bne     css_l
+                puls    d,x,pc
+; all of it spaces
+cs_cls          pshs    d,x
+                clra
+                clrb
+csc_l           bsr     cs_at
+                beq     csc_x
+                pshs    b
+                ldb     CN_COLS,u
+                bsr     cs_sp
+                puls    b
+                incb
+                cmpb    CN_ROWS,u
+                blo     csc_l
+csc_x           puls    d,x,pc
+; B rows up, spaces at its foot
+cs_up           pshs    d,x,y
+                clra
+                bsr     cs_at
+                beq     csu_x
+                tfr     x,y             ; from the B-th row
+                clrb
+                bsr     cs_at           ; to the first
+                lda     CN_ROWS,u
+                suba    1,s
+                ldb     CN_COLS,u
+                mul
+                pshs    d
+csu_l           ldd     ,y++            ; (the columns are even)
+                std     ,x++
+                ldd     ,s
+                subd    #2
+                std     ,s
+                bne     csu_l
+                leas    2,s
+                ldb     CN_ROWS,u
+                subb    1,s
+csu_c           clra
+                bsr     cs_at
+                pshs    b
+                ldb     CN_COLS,u
+                bsr     cs_sp
+                puls    b
+                incb
+                cmpb    CN_ROWS,u
+                blo     csu_c
+csu_x           puls    d,x,y,pc
+; the scroll by drawing: the text up, the window white, its rows drawn
+cs_scr          ldb     CN_SCRL,u
+                bne     csr_1
+                incb
+csr_1           cmpb    CN_ROWS,u
+                blo     csr_2
+                ldb     CN_ROWS,u
+                decb
+csr_2           pshs    b
+                bsr     cs_up
+                lbsr    cn_area
+                clra
+                jsr     SetPattern
+                jsr     Rectangle
+                clrb
+csr_r           clra
+                lbsr    cs_at
+                pshs    b
+                ldb     CN_COLS,u       ; without the spaces at its end
+csr_e           decb
+                bmi     csr_n
+                lda     b,x
+                cmpa    #' '
+                beq     csr_e
+                incb
+                leay    CN_TBUF,u       ; (as the waiting text: 0-ended)
+                lda     #0
+                sta     b,y
+csr_c           decb
+                bmi     csr_d
+                lda     b,x
+                sta     b,y
+                bra     csr_c
+csr_d           tfr     y,x
+                clra
+                ldb     ,s
+                lbsr    cn_draw
+csr_n           puls    b
+                incb
+                cmpb    CN_ROWS,u
+                blo     csr_r
+                lbra    cnl_up
+
 ; X = a 0-ended string of printable characters, A = column, B = row:
 ; drawn there, its cells cleared first
 cn_draw         pshs    d,x
@@ -358,7 +483,17 @@ cd_len          tst     ,y+
                 incb
                 bra     cd_len
 cd_l2           tstb
-                beq     cd_x
+                lbeq    cd_x
+                pshs    b               ; kept in the window's text
+                ldd     1,s
+                lbsr    cs_at
+                beq     cd_ns
+                ldy     3,s
+cd_sv           lda     ,y+
+                beq     cd_ns
+                sta     ,x+
+                bra     cd_sv
+cd_ns           puls    b
                 pshs    b
                 lda     1,s
                 ldb     2,s
@@ -384,8 +519,9 @@ cd_str          stx     <r0
                 stx     <r0
                 ldd     <r3
                 std     <r11
-                lda     <r2L
-                adda    #7
+                lda     <r2L            ; (TIGER 4: 5 rows over the baseline,
+                adda    CN_LH,u         ;   2 under it: all in the cell)
+                suba    #3
                 sta     <r1H
                 jsr     PutString
                 jsr     UseSystemFont
@@ -641,7 +777,15 @@ cn_redraw       pshs    d,x
                 clra
                 jsr     SetPattern
                 jsr     Rectangle
-                ldx     CN_LBUF,u
+                lda     ,s              ; (its text too)
+                ldb     CN_PROW,u
+                lbsr    cs_at
+                beq     crd_1
+                pshs    a
+                ldb     CN_COLS,u
+                subb    ,s+
+                lbsr    cs_sp
+crd_1           ldx     CN_LBUF,u
                 ldb     2,s             ; (,s the column, 1,s A, 2,s B)
                 abx
                 tst     ,x

@@ -7,7 +7,7 @@
 ;
 ; A console is a record (CN_SIZE bytes) in the caller's memory: U points
 ; at it for every call, so a program may have several. The caller fills
-; the CN_TOP to CN_FONT fields and calls CN_OPEN. Text is the TIGER 4
+; the CN_TOP to CN_SBUF fields and calls CN_OPEN. Text is the TIGER 4
 ; font, 4 dots by 8: on the 256-dot screen 64 columns (other text modes,
 ; 32 and 40 columns: CN_MODE). It is drawn with
 ; the Kernal's text calls and scrolled with the Display manager's
@@ -87,7 +87,7 @@ CNK_TAB         equ     2
 CNK_CANCEL      equ     3
 CNK_OTHER       equ     4
 
-; the record: the caller fills CN_TOP .. CN_FONT, then CN_OPEN (or
+; the record: the caller fills CN_TOP .. CN_SBUF, then CN_OPEN (or
 ; CN_MODE, which works out the window's place and size)
 CN_TOP          equ     0               ; the window's top line (dots)
 CN_ROWS         equ     1               ; rows of text
@@ -108,26 +108,32 @@ CN_FONT         equ     17              ; (2) a fixed-width GEOS font of CW
                                         ;   dots; 0: TIGER 4 in 4-dot cells,
                                         ;   the system font (centred) in 6
                                         ;   and 8
+CN_SBUF         equ     19              ; (2) the window's text (ROWS * COLS
+                                        ;   bytes), 0: none. With it a
+                                        ;   machine with no extended memory
+                                        ;   scrolls by drawing it again: the
+                                        ;   Display Manager (and the I/O
+                                        ;   Library that loads it) stay out
 ; the console's own
-CN_X            equ     19              ; the cursor's column
-CN_Y            equ     20              ;   and row
-CN_FLAGS        equ     21              ; CNF_ below
-CN_LLEN         equ     22              ; the input line: its length,
-CN_LPOS         equ     23              ;   the cursor in it,
-CN_PCOL         equ     24              ;   where it starts (column, row)
-CN_PROW         equ     25
-CN_HUSED        equ     26              ; (2) the history's bytes in use
-CN_HPOS         equ     28              ; (2) the line shown from it; $FFFF none
-CN_TMP          equ     30              ; (2)
-CN_WT           equ     32              ; the window as last opened: its top
-CN_WB           equ     33              ;   and bottom lines,
-CN_WL           equ     34              ;   (2) its left
-CN_WR           equ     36              ;   (2) and right dots (CN_MODE
+CN_X            equ     21              ; the cursor's column
+CN_Y            equ     22              ;   and row
+CN_FLAGS        equ     23              ; CNF_ below
+CN_LLEN         equ     24              ; the input line: its length,
+CN_LPOS         equ     25              ;   the cursor in it,
+CN_PCOL         equ     26              ;   where it starts (column, row)
+CN_PROW         equ     27
+CN_HUSED        equ     28              ; (2) the history's bytes in use
+CN_HPOS         equ     30              ; (2) the line shown from it; $FFFF none
+CN_TMP          equ     32              ; (2)
+CN_WT           equ     34              ; the window as last opened: its top
+CN_WB           equ     35              ;   and bottom lines,
+CN_WL           equ     36              ;   (2) its left
+CN_WR           equ     38              ;   (2) and right dots (CN_MODE
                                         ;   clears it, whatever the caller
                                         ;   changed in the record)
-CN_PX           equ     38              ; the row's text still to draw: from
-CN_PLEN         equ     39              ;   this column, so many characters,
-CN_TBUF         equ     40              ;   (CN_MAXC + 2) these
+CN_PX           equ     40              ; the row's text still to draw: from
+CN_PLEN         equ     41              ;   this column, so many characters,
+CN_TBUF         equ     42              ;   (CN_MAXC + 2) these
 CN_SIZE         equ     CN_TBUF+CN_MAXC+2
 CN_MAXC         equ     80              ; the most columns (80: a 640-dot
                                         ;   screen's 8-dot cells)

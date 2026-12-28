@@ -1,0 +1,39 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+; help: the commands
+; a TigerSHELL command (include/shellcmd.inc, docs/tigershell.md)
+                include "geosregs.inc"
+                include "geosconst.inc"
+                include "geosapi.inc"
+                include "geosvars.inc"
+                include "memmap.inc"
+                include "shellcmd.inc"
+                org     0
+                SHCMD
+                leax    s,pcr
+                SH      SH_PUTS
+                rts
+s               fcc     "ls [-l]        list      cat FILE       show"
+                fcb     13
+                fcc     "cd DIR  pwd    folders   more FILE      by the page"
+                fcb     13
+                fcc     "cp FROM TO     copy      head tail [-n N] FILE"
+                fcb     13
+                fcc     "mv FROM TO     move      grep [-ivnc] TEXT FILE"
+                fcb     13
+                fcc     "rm FILE        delete    sort [-r]  wc  FILE"
+                fcb     13
+                fcc     "mkdir rmdir    folders   touch FILE     make"
+                fcb     13
+                fcc     "df  free  date  uname  echo  clear  mode 32|40|64"
+                fcb     13
+                fcc     "sh FILE  set NAME=VALUE  unset  exit  true  false"
+                fcb     13,13
+                fcc     "A | B  a pipe    > >> <  files    ; && ||  in turn"
+                fcb     13
+                fcc     "* ?  names    $NAME $1 $?    ~ home    # a remark"
+                fcb     13
+                fcc     "A program's name starts it. TAB completes, UP recalls,"
+                fcb     13
+                fcc     "BREAK stops. Type | as CLEAR+/ or !, ~ as CLEAR+."
+                fcb     13,0

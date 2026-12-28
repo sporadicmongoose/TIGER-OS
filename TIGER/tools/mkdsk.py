@@ -544,6 +544,17 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             moved = [x for x in applications if x[0] in names]   # those in
             applications = [x for x in applications if x[0] not in names]  # a folder
             applications.append((fnm, moved))   #   of Applications)
+        if CMDS and not any(n == "Commands" for n, _ in applications):
+            # (2026-12-28) TigerSHELL's commands, a plain file each
+            # (the shell itself, whole and in banks, too: modules)
+            cmds = []
+            for n in sorted(os.listdir(CMDS)):
+                with open(os.path.join(CMDS, n), "rb") as cf:
+                    c = cf.read()
+                if c[:2] == b"\x87\xcd":
+                    c = make_geos_file(n, gtype=4, module=c, class_name=(n + " V1.0").encode(), icon="term")
+                cmds.append((n, c))
+            applications.append(("Commands", cmds))
         if applications or not runtime:
             img.add_dir("Applications", applications)
         nf = int(os.environ.get("TIGER_TEST_NFILES", "0"))  # (0.569, a test:
@@ -561,6 +572,9 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
     else:
         print("no swap file")
     return img.finish()
+
+
+CMDS = None                             # --cmds
 
 
 def main():
@@ -591,6 +605,7 @@ def main():
     ap.add_argument("--notes", type=int, default=16,
                     help="Notepad's pages in its notes file (0.563; 64 at most)")
     ap.add_argument("--fonts", help="only these fonts, by name, commas between (default: all)")
+    ap.add_argument("--cmds", help="a folder of TigerSHELL's commands: Commands in Applications")
     ap.add_argument("--file", action="append", default=[],
                     help="USER:NAME=PATH (or SYSTEM:NAME=PATH): a plain file put there as it is")
     ap.add_argument("--gwdoc", action="store_true",
@@ -609,6 +624,8 @@ def main():
                     "TTGO VGA32 board)")
     ap.add_argument("out")
     a = ap.parse_args()
+    global CMDS
+    CMDS = a.cmds
     def nf(spec):
         if not spec:
             return None
