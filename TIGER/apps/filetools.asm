@@ -75,7 +75,11 @@ ft_hy0          pshs    d,x,y,u
                 beq     fh0_x
                 cmpb    #16*3
                 beq     fh0_x
-                ldx     #hw_desc        ; (2026-12-22: the Kernal's, so a
+                cmpb    #17*3           ; (2026-12-27) the writer is in the
+                bhs     fh0_h           ;   block HyFS has of its own (MOOH,
+                tst     23,u            ;   Color Computer 3): nothing to load
+                bne     fh0_x
+fh0_h           ldx     #hw_desc        ; (2026-12-22: the Kernal's, so a
                 cmpb    #17*3           ;   File Tools loaded again finds it)
                 blo     fh0_d
                 leax    s_hmmod,pcr     ; (2026-12-26) 17-20: "HyFS Memory",

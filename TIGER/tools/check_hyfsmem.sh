@@ -22,7 +22,8 @@ cp "$T/c.vhd" "$T/c0.vhd"
 cp build/coco2/hymem.dsk "$T/a.dsk"
 cat > "$T/run.txt" <<S
 at 100 key enter
-at 120 key r
+at 120 key enter
+at 150 key r
 at 400 shot $T/shot
 end 401
 S

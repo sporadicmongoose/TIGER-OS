@@ -4,7 +4,8 @@
 """check_hyfssys.py - the system on a HyFS hard drive, on a stock 64K, in XRoar
 (IDE; launched from tigerhdlaunch360.dsk): the start-up's boxes, the deskTop,
 its drive's window, a folder made, TigerWRITE started; then the volume checked.
-From TIGER/. About a minute.   tools/check_hyfssys.py [--shots DIR]"""
+From TIGER/. About a minute.
+  tools/check_hyfssys.py [mooh|coco3] [--shots DIR]"""
 import os
 import subprocess
 import sys
@@ -14,6 +15,8 @@ sys.path.insert(0, "tools")
 import hyfs                                             # noqa: E402
 
 B = "build/coco2/"
+M = next((a for a in sys.argv[1:] if a in ("mooh", "coco3")), "")
+POOL, OFF = (0x4000 if M else 0x2800), (0x70000 if M == "coco3" else 0)
 T = tempfile.mkdtemp(prefix="hyfssys")
 S = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else T
 subprocess.run(["make", "-s"] + [B + n for n in ("tiger360.dsk", "apps360.dsk", "tigerhdlaunch360.dsk")],
@@ -34,14 +37,15 @@ at 310 shot %s/folder.png
 at 310 ram %s/a.ram
 at 314 point 76 52
 at 316 dclick
-at 340 point 20 52
+at 340 point %d 52
 at 342 dclick
 at 385 shot %s/write.png
 at 385 ram %s/b.ram
 end 387
-""" % (S, S, T, S, T)
+""" % (S, S, T, 116 if M else 20, S, T)     # (54 pages of TigerWRITE don't fit with a pool of 61)
 open(os.path.join(T, "s"), "w").write(steps)
-subprocess.run([sys.executable, "tools/xrdev.py", B + "tigerhdlaunch360.dsk", os.path.join(T, "s"), "--keep"],
+subprocess.run([sys.executable, "tools/xrdev.py", B + "tigerhdlaunch360.dsk", os.path.join(T, "s"), "--keep"]
+               + {"mooh": ["--mooh"], "coco3": ["--machine", "coco3"]}.get(M, []),
                env=dict(os.environ, IDEHD=HD), check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 bad = 0
 
@@ -49,12 +53,13 @@ bad = 0
 def say(what, ok):
     global bad
     bad += not ok
-    print("check_hyfssys: %-44s %s" % (what, "ok" if ok else "FAILED"))
+    print("check_hyfssys: %-6s %-44s %s" % (M, what, "ok" if ok else "FAILED"))
 
 
 def runs(ram, mod):                     # the module at the pool's bottom
     m, r = open(B + mod + ".mod", "rb").read(), open(os.path.join(T, ram), "rb").read()
-    return r[0x2800:0x2810] == m[:16] and sum(a == b for a, b in zip(r[0x2800:0x3800], m[:4096])) > 3000
+    r = r[OFF + POOL:]
+    return r[:16] == m[:16] and sum(a == b for a, b in zip(r[:4096], m[:4096])) > min(3000, len(m) * 2 // 3)
 
 
 v = hyfs.Volume(bytearray(open(HD, "rb").read()))
@@ -65,7 +70,8 @@ try:
 except Exception:
     ok = False
 say("a folder made", ok)
-say("TigerWRITE running", runs("b.ram", "tigerwrite"))
+APP = "Solitaire" if M else "TigerWRITE"
+say("%s running" % APP, runs("b.ram", APP.lower()))
 p = v.check()
 say("the volume sound %s" % "; ".join(p[:3]), p == [])
 sys.exit(bad != 0)

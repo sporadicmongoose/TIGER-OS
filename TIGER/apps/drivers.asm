@@ -731,6 +731,8 @@ drf_l           ldb     dr_d,pcr
                 ldd     diskBlkBuf+2
                 cmpd    #$4653          ; "FS"
                 bne     drf_n
+                lbsr    dr_bank         ; (2026-12-27) a MOOH, a Color Computer
+                bcc     drf_x           ;   3: in a block of its own
                 ldx     #rb_desc        ; one is enough: loaded
                 jsr     ld_res
                 bcs     drf_x
@@ -742,6 +744,92 @@ drf_n           inc     dr_d,pcr
 drf_x           puls    a
                 adda    #8
                 jmp     k_SetDevice
+
+; dr_bank (2026-12-27): "HyFS" and "HyFS Write" read into the pool one after
+; the other and copied into the last block of extended RAM; "HyFS Gate"
+; (drivers/hyfsgate.asm) kept in the pool. Carry set: not done (a stock
+; machine, few blocks, no room, not on the disk), nothing changed.
+dr_bank         lda     mmuKind
+                beq     dbk_no
+                lda     moohN
+                cmpa    #4
+                blo     dbk_no
+                deca
+                adda    moohB0
+                sta     dr_bb,pcr
+                ldd     #WIN_ADDR
+                std     dr_bt,pcr
+                ldx     #rb_desc        ; the gate, by the reader's descriptor
+                ldd     MD_NAME,x
+                pshs    d
+                leay    s_gate,pcr
+                sty     MD_NAME,x
+                jsr     ld_res
+                puls    d
+                std     rb_desc+MD_NAME ; (the carry survives these)
+                bcs     dbk_no
+                stx     dr_bg,pcr       ; (its start; its copying too)
+                lda     ld_h
+                sta     dr_bh,pcr
+                ldx     #rb_desc
+                bsr     dbk_ld
+                bcs     dbk_ng
+                std     dr_bs,pcr       ; the reader's start
+                ldx     #hw_desc
+                bsr     dbk_ld
+                bcs     dbk_ng
+                std     dr_bw,pcr       ; the writer's routine
+                dec     moohN           ; the block is ours
+                lda     dr_bb,pcr
+                ldx     dr_bw,pcr
+                ldy     dr_bs,pcr
+                ldu     #0
+                jsr     [dr_bg,pcr]
+                andcc   #$FE
+                rts
+dbk_ng          lda     dr_bh,pcr       ; the gate goes again
+                jsr     mm_dispose
+dbk_no          orcc    #1
+                rts
+; X = a module's descriptor: into the block at dr_bt (moved past it) -> D =
+; its routine there. Carry set: not.
+dbk_ld          stx     mdl_d
+                pshs    x
+                jsr     md_load
+                bcs     dbk_x
+                ldx     mdl_base
+                ldd     M_SIZE,x
+                addd    dr_bt,pcr
+                cmpd    #WIN_ADDR+$2000
+                bhi     dbk_f
+                std     dr_be,pcr
+                lda     dr_bb,pcr
+                ldy     dr_bt,pcr
+                ldu     dr_be,pcr
+                jsr     [dr_bg,pcr]
+                ldx     ,s
+                ldd     MD_VEC,x
+                subd    mdl_base
+                addd    dr_bt,pcr
+                pshs    d
+                ldd     dr_be,pcr
+                std     dr_bt,pcr
+                jsr     md_free
+                puls    d
+                andcc   #$FE
+dbk_x           puls    x,pc
+dbk_f           ldx     ,s
+                jsr     md_free
+                orcc    #1
+                puls    x,pc
+dr_bt           fdb     0
+dr_be           fdb     0
+dr_bs           fdb     0
+dr_bw           fdb     0
+dr_bg           fdb     0
+dr_bb           fcb     0
+dr_bh           fcb     0
+s_gate          fcn     "HyFS Gate"
 
 dr_abi          fdb     DA_MAGIC,DA_MAGIC2
                 fcb     4

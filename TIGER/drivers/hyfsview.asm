@@ -89,6 +89,8 @@ hw_ptr          fdb     0               ; +9: the writer's descriptor, File
                 lbra    rv_raww         ; +14   memory manager, past the view
                 lbra    rv_hy           ; +17 HyFS's own calls (File Tools')
                 lbra    rv_boot         ; +20 (2026-12-26) the bootstrap area
+                fcb     0               ; +23 (2026-12-27) 1: the writer is always
+                                        ;   there (drivers/hyfsgate.asm's table)
 
 ;----------------------------------------------------------------------
 ; rv_boot (2026-12-26): A = a drive -> B:X = its HyFS volume's bootstrap

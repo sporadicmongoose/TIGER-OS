@@ -29,6 +29,11 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 
 Newest first. The Kernal's number is in brackets where it changed.
 
+### 0.8.38 (27 December)
+
+#### Added
+- **HyFS as the system drive on a MOOH and a 512K Color Computer 3.** HyFS's code now has 8K of extended memory of its own, so TIGER starts from a HyFS hard drive on these machines and saving needs no room in the 64K. TigerWRITE is too big to run from such a drive there, and a Color Computer 3 with 128K still lacks the memory.
+
 ### 0.8.37 [Kernal 0.2.46] (27 December)
 
 #### Added

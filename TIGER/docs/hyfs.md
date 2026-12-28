@@ -152,6 +152,18 @@ without one.
 whatever the system can address: 16MB on TIGER today (16-bit sector numbers), 4GB with 256-byte sectors and 24-bit
 numbers.
 
+## In a block of its own (MOOH, Color Computer 3; 2026-12-27)
+With extended RAM to spare (four blocks or more left at start-up), the
+Drivers module puts "HyFS" and "HyFS Write" together into the last 8K block,
+and `bv_fs` points at "HyFS Gate" (`drivers/hyfsgate.asm`, three pages in the
+pool): the block in the window, the call, the window put back. Its table is the
+HyFS module's; byte +23 is 1: the writer is always there, and File Tools loads
+nothing. A caller's buffer may lie in the window. Plain sectors are read and
+written with the caller's window in, so the cache, the drivers and the
+interrupts see no difference. The gate may not grow past three pages: a Color
+Computer 3's deskTop (51 pages) would not fit any more. "HyFS Memory" stays a
+module of the pool. `tools/check_hyfssys.py mooh` (or `coco3`) tries it.
+
 ## The volume header (LSN 0, and a copy in the last sector)
 
 | Offset | Size | |
