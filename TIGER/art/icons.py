@@ -686,6 +686,12 @@ for _n in ("paint", "term", "app", "diskcopy", "rename", "verify", "format", "fi
            "sysinfo", "swapset", "system", "multipak", "os9prog", "rsbin"):
     ICONS[_n] = unframed(ICONS[_n])
 ICONS["system"] = _lb.desk("settings")
+# (2026-12-28) programs that had a stand-in or an older drawing: art/icons_more.py
+import icons_more as _im                                  # noqa: E402
+for _n, _d in (("basic", "TigerBASIC"), ("solitaire", "Solitaire"), ("chess", "Chess"), ("commander", "Commander"),
+               ("mines", "Minesweeper"), ("paint", "TigerPAINT"), ("term", "TigerSHELL"),
+               ("diskutil", "Disk Utilities"), ("install", "Install TIGER")):
+    ICONS[_n] = ["".join("#" if c == "K" else "." for c in r) for r in _im.icon(_d, 2)]
 
 # the icons the deskTop module itself carries (dticons.inc)
 ICONS["song"] = _lb.rows_of("Song")     # (2026-12-26) files named .SNG

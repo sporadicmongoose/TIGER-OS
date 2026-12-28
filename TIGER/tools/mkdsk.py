@@ -482,6 +482,8 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
                      "Clock Info": "clockset", "TIGER Info": "sysinfo", "Task Manager": "taskmgr", "User Manager": "sysinfo", "Settings": "system", "Joystick": "joystick", "File Name": "rename", "Tora": "tora",
                      "Music": "music", "Say & Play": "sayplay", "Fonts": "font",   # (2026-12-27)
                      "TigerWRITE": "write", "TigerPAINT": "paint", "TigerSHELL": "term",
+                     "TigerBASIC": "basic", "Solitaire": "solitaire", "Chess": "chess", "Commander": "commander",
+                     "Minesweeper": "mines", "Disk Utilities": "diskutil", "Install TIGER": "install",   # (2026-12-28)
                      "Partitions": "drives",          # (2026-12-23) its own icon in Applications
                      # TIGER's own system modules (0.534; TIGER has its own
                      # system icons; "OS9" is for genuine OS-9 files)
