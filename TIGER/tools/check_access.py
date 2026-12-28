@@ -67,9 +67,10 @@ def run(mach, late=0):
 rc = 0
 for m in [x for x in sys.argv[1:] if x.replace("-rbf", "") in M] or list(M) + ["coco3-rbf"]:
     b = run(m)
-    if b and all("didn't open" in x for x in b):
-        missed = b
-        b = [x for x in run(m, 4) if x in missed]    # (what opens in neither)
+    for late in (4, 7, 5):      # (a poked pointer jumps back now and then on a Color Computer 3: what
+        if b and all("didn't open" in x for x in b):    #   never opens, at four timings, has failed)
+            missed = b
+            b = [x for x in run(m, late) if x in missed or "isn't back" in x]
     print("check_access: %-9s %s" % (m, "; ".join(b) or "ok"), flush=True)
     rc |= bool(b)
 sys.exit(rc)

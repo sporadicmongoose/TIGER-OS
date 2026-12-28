@@ -38,7 +38,7 @@ for line in open(os.path.join(HERE, "geos_jumptable.txt")):
         JT[n] = GEOS_JT + (a - 0xC100)
 
 IMAGE = open(os.path.join(BUILD, "kernal.img"), "rb").read()
-PRISTINE = open(os.path.join(BUILD, "tiger156.dsk"), "rb").read()
+PRISTINE = open(os.path.join(BUILD, "test35.dsk"), "rb").read()
 
 fails = []
 

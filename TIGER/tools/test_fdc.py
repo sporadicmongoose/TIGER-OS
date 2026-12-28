@@ -281,7 +281,7 @@ class Bus:
 
 
 def test_program():
-    disk = bytearray(open(os.path.join(BUILD, "tiger156.dsk"), "rb").read())
+    disk = bytearray(open(os.path.join(BUILD, "test35.dsk"), "rb").read())
     pristine = bytes(disk)
     prog = open(os.path.join(BUILD, "test_fdc.bin"), "rb").read()
     bus = Bus(disk, prog)

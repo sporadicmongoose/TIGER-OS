@@ -17,7 +17,7 @@ ASFLAGS := --6809 --pragma=undefextern,forwardrefmax -I include -I $(BUILD) -DTA
 APPFLAGS := $(if $(FULL320),-DFULL320=1) --6809 --pragma=forwardrefmax -I include -I $(BUILD) -I apps -DTARGET=$(TARGET)
 
 # tiger.dsk is the 720K (80 tracks, double sided) development disk, the only
-# one built by default. tiger156.dsk (35 tracks) is built for the Kernal
+# one built by default. test35.dsk (35 tracks, no deskTop) is built for the Kernal
 # tests (make tests)
 all: $(BUILD)/tiger.dsk svcheck
 
@@ -44,7 +44,7 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/thistle.dsk $(BUILD)/tigerhd.vhd $(
 		$(BUILD)/ttgohd.vhd $(BUILD)/ttgovhdlaunch.dsk svcheck
 	# (2026-11-17: no floppy-only disks any more; the release is the
 	# 156K launch disks and the hard drive images. The floppies are still made
-	# by name for tests: tiger.dsk, tiger156.dsk, tigertest.dsk ...)
+	# by name for tests: tiger.dsk, tigertest.dsk ...)
 	rm -rf $(BUILD)/release
 	mkdir -p $(BUILD)/release
 	# (0.717; 2026-12-07: the CoCo SDC takes 8.3 names only) the
@@ -336,67 +336,12 @@ $(BUILD)/tigerhy.vhd: $(BUILD)/tiger.dsk $(BUILD)/applications.dsk $(BUILD)/hytr
 $(BUILD)/tigerhd.vhd: $(BUILD)/tiger.dsk $(BUILD)/applications.dsk $(BUILD)/anytrack.bin $(BUILD)/bootsdc.bin $(BUILD)/kernalsdc.img tools/mkhdd.py tools/mkdsk.py tools/mkrbf.py tools/rbf.py
 	$(PYTHON) tools/mkhdd.py --system $(BUILD)/tiger.dsk --apps $(BUILD)/applications.dsk --drives 1,0,0,0 $(ANYBOOT) $@
 
-# (0.563) the full set less VM Test: a 156K disk has no swap file for it to
-# use, and the disk was full (the VM Manager grew in 0.561)
-# (0.567) and less the Fonts accessory: the 156K disk has no fonts for it to show
-# (0.607, 2026-11-12)
-# Tora, Music, Say & Play and their libraries (Sprites, the Sound
-# Library) are on the Productivity disk, not here (0.609: the Calculator is
-# back here, 2026-11-12); the Sound panel stays (Settings
-# looks on the system drive), and the Kernal finds a library on a program's own
-# drive when the system drive has none (kernal.asm mdl_find)
-# (0.723) the 156K disk is only the Kernal tests' now (make tests; not
-# released): when it is full, modules leave it.
-DSK156 := $(subst --panel "Set Up=$(BUILD)/setup.mod",,$(subst --da "System Info=$(BUILD)/sysinfo.mod",,$(subst --panel "Printer=$(BUILD)/prnset.mod" --panel "Print Test=$(BUILD)/prntest.mod",,$(subst --util "Partitions=$(BUILD)/parted.mod",,$(subst --util "Error Messages=$(BUILD)/errors.mod",,$(subst --util "Disk Copy=$(BUILD)/diskcopy.mod",,$(subst --util "Virtual HD=$(BUILD)/vhddrv.mod",,$(subst --util "PSG RAM=$(BUILD)/psgdrv.mod",,$(subst --util "Scheduler=$(BUILD)/sched.mod" --util "Scheduler 3=$(BUILD)/sched3.mod",,$(subst --util "Disk Cache=$(BUILD)/xcache.mod",,$(subst --da "Task Manager=$(BUILD)/taskmgr.mod",,$(subst --util "Becker=$(BUILD)/bkdrv.mod",,$(subst --util "VM Manager=$(BUILD)/vmmgr.mod" --util "VM Core=$(BUILD)/vmcore.mod" --util "VM Text=$(BUILD)/vmsw.mod" --util "VM Streams=$(BUILD)/vmstream.mod" --util "VM Load=$(BUILD)/vmload.mod" --util "VM Bank=$(BUILD)/vmbank.mod" --util "Far Calls=$(BUILD)/farcall.mod" --util "Maps=$(BUILD)/maps.mod",,$(subst --panel "Programs=$(BUILD)/programs.mod" --panel "User Manager=$(BUILD)/users.mod",,$(subst --panel "RS-DOS Disk=$(BUILD)/rsdos.mod",,$(subst --util "Swap Windows=$(BUILD)/swapwin.mod",,$(subst --panel "Swap Files=$(BUILD)/swapset.mod",,$(subst --da Minesweeper=$(BUILD)/mines.mod,,$(subst --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr",,$(subst --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr",,$(subst --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr",,$(subst --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr",,$(subst --util "Speech=$(BUILD)/speech.mod",,$(subst --da Tora=$(BUILD)/tora.da,,$(subst --util "Sprites=$(BUILD)/sprites.mod",,$(subst --file USER:BACH.SNG=songs/BACH.SNG,,$(subst --da Music=$(BUILD)/music.mod,,$(subst --da "Say & Play=$(BUILD)/sayplay.mod",,$(subst --util "Sound Library=$(BUILD)/soundlib.mod",,$(subst --util "Font Library=$(BUILD)/fontlib.mod",,$(subst --da Fonts=$(BUILD)/fonts.mod,,$(subst --app "VM Test=$(BUILD)/vmtest.mod",,$(DSKWHOLE)))))))))))))))))))))))))))))))))
-# (2026-12-19) the deskTop grew (its layout from the screen's size): the
-# Multi-Pak panel off the 156K test disk too
-DSK156 := $(subst --panel "Trash=$(BUILD)/trash.mod",,$(subst --panel "Multi-Pak=$(BUILD)/mpiset.mod",,$(DSK156)))
-# (2026-12-19) the Video driver is the Color Computer 3's superset now
-# (drivers/video3.asm, a K larger): Clock Info and TIGER Info off the 156K
-# test disk too
-DSK156 := $(subst --panel "Clock Info=$(BUILD)/clockinfo.mod",,$(subst --panel "TIGER Info=$(BUILD)/tigerinfo.mod",,$(DSK156)))
-# (2026-12-20) the Color Computer 3's GIME Video not on it: Video alone
-DSK156 := $(subst --util "GIME Video=$(BUILD)/video3.mod" --util "GIME Desk=$(BUILD)/desk3.mod" --util "GIME Save=$(BUILD)/save3.mod" --util "GIME Screen=$(BUILD)/full3.mod",,$(DSK156))
-# (2026-12-28) nor the sound drivers (no Sound Library there)
-DSK156 := $(subst --util "Sound SSC=$(BUILD)/sndssc.mod" --util "Sound O90=$(BUILD)/sndo90.mod" --util "Sound GMC=$(BUILD)/sndgmc.mod",,$(DSK156))
-# (2026-12-20) TigerDraw out of the Kernal into its own module: Notepad off
-# the 156K test disk to make room
-DSK156 := $(subst --da Notepad=$(BUILD)/notepad.mod,,$(DSK156))
-# (2026-12-28) no Display Calls: no program on it makes one
-DSK156 := $(subst --util "Display Calls=$(BUILD)/dispcalls.mod",,$(DSK156))
-# (2026-12-20) TigerDraw's vector commands: the Sound panel off again
-DSK156 := $(subst --panel "Sound=$(BUILD)/sndset.mod",,$(DSK156))
-# (2026-12-22) the Print Library: its panels are off it already
-DSK156 := $(subst --util "Print Library=$(BUILD)/printer.mod",,$(DSK156))
-# (2026-12-23) the Math Library: not on the 156K disk (no room)
-DSK156 := $(subst --util "Math Library=$(BUILD)/mathlib.mod",,$(DSK156))
-# (2026-12-22) the Color Computer 3's Scheduler: no room, nor any need
-DSK156 := $(subst --util "Scheduler 3=$(BUILD)/sched3.mod",,$(DSK156))
-# (2026-12-21) HyFS: writing too (no hard drive with the 156K tests)
-DSK156 := $(subst --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Gate=$(BUILD)/hyfsgate.mod" --util "HyFS Write=$(BUILD)/hyfswr.mod" --util "HyFS Memory=$(BUILD)/hyfsmem.mod",,$(DSK156))
-# (2026-12-22) TigerSHELL: not on the 156K disk (no room)
-DSK156 := $(subst --app TigerSHELL=$(BUILD)/shstart.mod --cmds $(BUILD)/cmds,,$(DSK156))
-# (2026-12-28) the deskTop runs from banks and wants these; Calculator,
-# File Info, Rename Disk, Verify Disk and four panels go for them
-VMMODS := --util "VM Manager=$(BUILD)/vmmgr.mod" --util "VM Core=$(BUILD)/vmcore.mod" --util "VM Bank=$(BUILD)/vmbank.mod" --util "Far Calls=$(BUILD)/farcall.mod"
-DSK156 := $(subst --util "Far Calls=$(BUILD)/farcall.mod",,$(subst --util "VM Core=$(BUILD)/vmcore.mod",,$(subst --util "VM Bank=$(BUILD)/vmbank.mod",,$(subst --util "VM Manager=$(BUILD)/vmmgr.mod",,$(DSK156)))))
-DSK156 := $(subst --panel "Thistle=$(BUILD)/thset.mod",,$(DSK156))
-DSK156 := $(subst --panel "Display=$(BUILD)/display.mod",,$(subst --panel "Keyboard Mouse=$(BUILD)/input.mod",,$(subst --da Calculator=$(BUILD)/calc.mod,,$(subst --panel "Verify Disk=$(BUILD)/verify.mod",,$(subst --panel "Rename Disk=$(BUILD)/rename.mod",,$(subst --panel "Joystick=$(BUILD)/joystick.mod",,$(subst --panel "File Info=$(BUILD)/finfo.mod",,$(DSK156)))))))) $(VMMODS)
-# (2026-12-28) Settings' "Set in Thistle": Multi-Pak and Trash off too
-DSK156 := $(subst --panel "Trash=$(BUILD)/trash.mod",,$(subst --panel "Multi-Pak=$(BUILD)/mpiset.mod",,$(DSK156)))
 PRODFILES := --da Tora=$(BUILD)/tora.da --da Music=$(BUILD)/music.mod \
 	--da "Say & Play=$(BUILD)/sayplay.mod" --util "Sprites=$(BUILD)/sprites.mod" \
 	--util "Sound Library=$(BUILD)/soundlib.mod" --util "Sound SSC=$(BUILD)/sndssc.mod" --util "Sound O90=$(BUILD)/sndo90.mod" --util "Sound GMC=$(BUILD)/sndgmc.mod" --util "Speech=$(BUILD)/speech.mod" --file USER:BACH.SNG=songs/BACH.SNG
 $(BUILD)/tigerprod.dsk: $(BUILD)/boot.bin $(BUILD)/tora.da $(BUILD)/music.mod $(BUILD)/sayplay.mod $(BUILD)/sprites.mod $(BUILD)/soundlib.mod $(BUILD)/sndssc.mod $(BUILD)/sndo90.mod $(BUILD)/sndgmc.mod $(BUILD)/speech.mod tools/mkdsk.py tools/mkrbf.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin \
 		--name Productivity --runtime --swap -1 $(PRODFILES) $@
-# (2026-12-28) nor the display drivers' full parts: it has no Display panel
-DSK156 := $(subst --util "GIME Screen=$(BUILD)/full3.mod",,$(DSK156))
-DSK156 := $(subst --util "Display.VDG=$(BUILD)/vidvdg.mod",,$(subst --util "Display.GIME=$(BUILD)/vidgime.mod",,$(DSK156)))
-$(BUILD)/tiger156.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(MODS) $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py
-	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" \
-		--swap -1 --notes 1 $(DSK156) $@
-
 # (0.546) a launch disk for a hard drive (2026-11-09: TIGER runs
 # from the hard drive, the floppy only starts it): the boot track, the
 # Kernal, TIGER Prefs (drive C the hard drive), Drivers and IDE; everything
@@ -657,25 +602,19 @@ GWMODS := $(BUILD)/startup.mod $(BUILD)/theme.bin $(BUILD)/tigerwrite.mod $(BUIL
 $(BUILD)/tigerwrite720.dsk: $(BUILD)/boot.bin $(BUILD)/kernal720.img $(GWMODS) tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py tools/gwdoc.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name TIGERWRITE --runtime --gwdoc --autostart TigerWRITE $(GWFILES) $@
-# (2026-11-11) TigerWRITE's standard disk: 156K, 35 tracks, one side.
-# (0.592, : what TigerWRITE
-# and the start-up need - the clock's box (Clock, Panels), the boxes' text
-# field (Toolkit), saving (File Tools), the File Selector, the UI and I/O
-# libraries, Video; no VM Manager, Swap Files or Disk Cache, no swap file:
-# nothing on it swaps)
-GW156FILES := --util "Start-up=$(BUILD)/startup.mod" --app TigerWRITE=$(BUILD)/tigerwrite.mod --file "SYSTEM:TW Code=$(BUILD)/twcode.bin" $(TWOVF) --panel "Clock=$(BUILD)/clock.mod" --panel "Set Up=$(BUILD)/setup.mod" \
-	--util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" \
-	--util "File Selector=$(BUILD)/fsel.mod" --util "Video=$(BUILD)/video.mod" --util "Display.VDG=$(BUILD)/vidvdg.mod" --util "Display.GIME=$(BUILD)/vidgime.mod" --util "GIME Video=$(BUILD)/video3.mod" --util "GIME Desk=$(BUILD)/desk3.mod" --util "GIME Save=$(BUILD)/save3.mod" --util "GIME Screen=$(BUILD)/full3.mod" \
-	--util "UI Library=$(BUILD)/uilib.mod" --util "Display Manager=$(BUILD)/tdraw.mod" --util "Display Calls=$(BUILD)/dispcalls.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Print Library=$(BUILD)/printer.mod" --util "Math Library=$(BUILD)/mathlib.mod" --util "Font Library=$(BUILD)/fontlib.mod" --util "Panels=$(BUILD)/panels.mod"
-$(BUILD)/tigerwrite156.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(GWMODS) tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py tools/gwdoc.py
-	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin \
-		--kernal $(BUILD)/kernal.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name TigerWRITE --runtime --gwdoc --fonts California,Roma,University --autostart TigerWRITE --swap -1 $(GW156FILES) $@
 # (2026-11-11) no swap file on TigerWRITE's disks: one on another
 # drive's disk is used. For the tests: a documents disk for drive B, the
 # sample and a 32K swap file (TIGER files, no system)
 $(BUILD)/tigerdocs.dsk: $(BUILD)/boot.bin tools/mkdsk.py tools/gwdoc.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin \
 		--name DOCS --runtime --gwdoc --swap 32 $@
+# (2026-12-28) for test_disk and test_fdc only: TIGER still reads a 35-track
+# disk. The Kernal (FindFile looks in USER on such a disk), notes, wallpapers as
+# sectors that aren't alike; not a disk to start from
+$(BUILD)/test35.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/floppy.drv $(BUILD)/geosjt.inc $(MODS) tools/mkdsk.py tools/mkrbf.py
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name TEST35 --swap -1 --notes 1 \
+		$(foreach n,1-ripples 2-horizon 3-dusk 4-stripes 5-tora 6-lake,--file "SYSTEM:$(n)=$(BUILD)/paper/wallpaper$(n).scr") \
+		--util "File Tools=$(BUILD)/filetools.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "VM Manager=$(BUILD)/vmmgr.mod" --util "Panels=$(BUILD)/panels.mod" --util "DeskTop Code=$(BUILD)/desktop.mod" --util "I/O Library=$(BUILD)/iolib.mod" --file "SYSTEM:Parrot=$(BUILD)/paper/parrot-bw.scr" --file "SYSTEM:Parrot 2=$(BUILD)/paper/parrot-color.scr" --file USER:BACH.SNG=songs/BACH.SNG $@
 $(BUILD)/tiger4.inc: tools/mkbsw.py fonts/tiger4.txt | $(BUILD)
 	$(PYTHON) tools/mkbsw.py fonts/tiger4.txt $(BUILD)/tiger4.bin $@ tiger4_rec
 fonts/tiger8n.txt: tools/tiger8n.py fonts/tiger8.txt
@@ -990,7 +929,7 @@ $(BUILD)/math6309.mod: apps/mathlib.asm apps/tbfloat.asm apps/tbf6309.asm apps/t
 # (0.741) a test that fails, or stops on an error, fails the target (it
 # exited 0 whatever happened); test_registry reads the hard drive image,
 # test_tbmath needs Python's mpmath
-tests: $(BUILD)/tiger156.dsk $(BUILD)/tiger.dsk $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin $(BUILD)/sched.mod $(BUILD)/sched3.mod $(BUILD)/moohsd512.mod $(BUILD)/ide512.mod $(BUILD)/moohsd.mod $(BUILD)/idedrv.mod $(BUILD)/sound3.mod $(BUILD)/video.mod $(BUILD)/vidvdg.mod $(BUILD)/vidgime.mod $(BUILD)/video3.mod $(BUILD)/desk3.mod $(BUILD)/save3.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/tigerhd.vhd
+tests: $(BUILD)/test35.dsk $(BUILD)/tiger.dsk $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin $(BUILD)/sched.mod $(BUILD)/sched3.mod $(BUILD)/moohsd512.mod $(BUILD)/ide512.mod $(BUILD)/moohsd.mod $(BUILD)/idedrv.mod $(BUILD)/sound3.mod $(BUILD)/video.mod $(BUILD)/vidvdg.mod $(BUILD)/vidgime.mod $(BUILD)/video3.mod $(BUILD)/desk3.mod $(BUILD)/save3.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/tigerhd.vhd
 	@$(PYTHON) tools/drawcheck.py || exit 1   # (2026-12-28: the Kernal draws through the jump table)
 	@$(PYTHON) tools/hwcheck.py --strict || exit 1   # (2026-12-22: no new direct hardware use outside hw.asm and drivers/)
 	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_plat test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_video3 test_vhd test_hddrv test_psg test_part test_mkpart test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr test_linmem test_chess test_hyfs test_hyfsview test_tdraw test_sdk test_sleep test_tbrun test_mathlib test_mkfar test_dispcalls test_scroll; do \
@@ -1016,7 +955,7 @@ SIM := $(PYTHON) tools/simboot.py $(BUILD)/tiger.dsk
 # boottest is not built here: it encodes the Phase 0 hypothesis of RAM
 # vectors at $BFF2, which Phase 0 disproved (see include/hw.inc), so it no
 # longer assembles. Build it explicitly if you want it for the record.
-test: $(BUILD)/tiger.dsk $(BUILD)/test_fdc.bin $(BUILD)/tiger156.dsk
+test: $(BUILD)/tiger.dsk $(BUILD)/test_fdc.bin $(BUILD)/test35.dsk
 	$(PYTHON) tools/test_sim6809.py
 	$(PYTHON) tools/test_util.py
 	$(PYTHON) tools/test_memory.py
