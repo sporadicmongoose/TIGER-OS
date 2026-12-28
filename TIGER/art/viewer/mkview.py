@@ -147,7 +147,7 @@ def two(n, f, green, tv):
                 lambda: build2([[1 - int(bool(f().get(x, y))) for x in range(256)] for y in range(192)], 0 if green else 8))
 
 
-if any(n[:3] in ("SET", "LAT", "DIS", "PDR", "PME", "PWI", "PUS", "PCL") for n in ONLY):     # (it draws files of its own when imported)
+if any(n[:3] in ("SET", "LAT", "DIS", "PDR", "PME", "PWI", "PUS", "PCL", "PTH") for n in ONLY):     # (it draws files of its own when imported)
     sys.argv = [sys.argv[0], tempfile.mkdtemp()]
     import look_setup as ST                               # noqa: E402
     import look_setpages as SP                            # noqa: E402

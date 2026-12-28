@@ -14,9 +14,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from look_setup import C, F8, S4                          # noqa: E402
 
-CATS = ["Display", "Keyboard", "Joystick", "Sound", "Printer", "Clock", "Drives", "Memory", "Users", "System Info"]
+CATS = ["Display", "Keyboard", "Joystick", "Sound", "Printer", "Clock", "Drives", "Memory", "Users", "System Info", "Thistle"]
 X0, X1, Y0, Y1 = 75, 250, 46, 171
 USERS = ["....###.....", "...#####....", "...#####....", "....###.....", "..#######...", ".#########..", ".#########.."]
+
+THISTLE = ["..#.#.#.#..", "...#####...", "....###....", "...##.##...", "...#####...", "....###....", "..#..#..#..",
+           "...#.#.#...", "....###...."]
 
 
 def frame(name, foot=("Cancel", "OK")):
@@ -25,6 +28,8 @@ def frame(name, foot=("Cancel", "OK")):
         for x, v in enumerate(r):
             c.px(x, y, v == "#")
     k = CATS.index(name)
+    if name == "Thistle":                                 # its row, below the captured ones
+        c.art(3, 147, THISTLE); c.text(17, 154, "Thistle")
     for row in (0, k):                                    # the old choice let go, the new one lit
         for y in range(25 + row * 12, 37 + row * 12):
             for x in range(1, 70):
@@ -212,10 +217,84 @@ def clock():
     return c
 
 
+
+ITEMS = ("Date and time", "Cartridges", "IDE and mass storage", "Printer and serial port", "Sound",
+         "Joystick or mouse", "Monitor")
+
+
+def thistle(off=(), held=(), here=True):
+    """what TIGER takes from Thistle at every start. off: switched off; held:
+    Thistle keeps it back (block byte 45: bit 0 the first, bit 1 the next two,
+    bit 2 the last four, always together)"""
+    from look_setup import checkbox
+    c = frame("Thistle")
+    if not here:
+        c.text(X0, Y0 + 9, "TIGER was not started by Thistle."); c.text(X0, Y0 + 23, "It uses its own settings.")
+    else:
+        c.text(X0, Y0 + 6, "At each start, take from Thistle:")
+        for k, t in enumerate(ITEMS):
+            y = Y0 + 19 + k * 12
+            checkbox(c, X0, y, t, k not in off and k not in held)
+            if k in held:
+                dim(c, X0, y - 8, X0 + 9, y + 2)
+                c.text(X1 - c.tw("Not shared"), y, "Not shared")
+    y = Y1 - 24
+    c.h(X0, X1, y - 5)
+    if here:
+        c.text(X0, y + 4, "Floppy drives always follow Thistle.")
+    pill(c, X0, y + 12, 108, "Make a Thistle disk...")
+    if here:
+        t = "3F7A01C2"; c.text(X1 - c.tw(t), y + 20, t); c.text(X1 - c.tw(t) - 14, y + 20, "ID")
+    return c
+
+
+def box(c, w, h, title):
+    """a box over the page: a title bar, a rule above its buttons"""
+    x0, y0 = (256 - w) // 2, (192 - h) // 2 + 4
+    x1, y1 = x0 + w, y0 + h
+    c.fill(x0 + 2, y0 + 2, x1 + 2, y1 + 2, 1)
+    c.rr(x0, y0, x1, y1, 3, fill=0, line=1)
+    c.fill(x0 + 1, y0 + 1, x1 - 1, y0 + 11, 1); c.text(x0 + 9, y0 + 8, title, v=0)
+    c.h(x0, x1, y1 - 18)
+    return x0, y0, x1, y1
+
+
+def make():
+    c = thistle()
+    x0, y0, x1, y1 = box(c, 196, 112, "Make a Thistle disk")
+    x, y = x0 + 9, y0 + 18
+    c.text(x, y + 8, "Drive:")
+    pill(c, x + 32, y, 34, "FD0:"); pill(c, x + 69, y, 34, "FD1:", True)
+    c.text(x, y + 25, "Everything on the disk in FD1:"); c.text(x, y + 35, "will be erased.")
+    c.text(x, y + 51, "The settings come from TIGER. The"); c.text(x, y + 61, "boot list and colors start fresh.")
+    pill(c, x1 - 128, y1 - 15, 66, "Make disk"); pill(c, x1 - 58, y1 - 15, 50, "Cancel", True)
+    return c
+
+
+def warn(admin=True):
+    c = thistle()
+    if admin:
+        x0, y0, x1, y1 = box(c, 196, 102, "This is a Thistle disk")
+        x, y = x0 + 9, y0 + 16
+        c.text(x, y + 6, "FD1: holds a Thistle disk.")
+        c.text(x, y + 21, "This disk:"); c.text(x + 86, y + 21, "5B20C41E")
+        c.text(x, y + 31, "TIGER started with:"); c.text(x + 86, y + 31, "3F7A01C2")
+        c.text(x, y + 47, "Replace it? All of its settings"); c.text(x, y + 57, "will be lost.")
+        pill(c, x1 - 118, y1 - 15, 56, "Replace"); pill(c, x1 - 58, y1 - 15, 50, "Cancel", True)
+    else:
+        x0, y0, x1, y1 = box(c, 196, 62, "This is a Thistle disk")
+        c.text(x0 + 9, y0 + 25, "Only an administrator can do this.")
+        pill(c, x1 - 58, y1 - 15, 50, "OK", True)
+    return c
+
+
 VIEWS = (("PDRIVES", "Drives: a floppy drive", lambda: drives(0)), ("PDRIVEH", "Drives: another kind", lambda: drives(2)),
          ("PDRIVEA", "Drives: adding one", lambda: drives(4)), ("PMEM", "Memory: swap files", lambda: memory(0)),
          ("PWIN", "Memory: windows", lambda: memory(1)),
          ("PMEMH", "Memory: every drive is HyFS", lambda: memory(1, "all")),
          ("PMEMS", "Memory: HyFS beside another kind", lambda: memory(0, "some")), ("PUSERS", "Users", users), ("PUSERSM", "Users: more than fit", lambda: users(True)),
          ("PDRIVEM", "Drives: more than fit", lambda: drives(4, MANY, 1)),
-         ("PMEMM", "Memory: more drives than fit", lambda: memory(0, None, True)), ("PCLOCK", "Clock", clock))
+         ("PMEMM", "Memory: more drives than fit", lambda: memory(0, None, True)), ("PCLOCK", "Clock", clock),
+         ("PTHIS", "Thistle", thistle), ("PTHISH", "Thistle: one off, four not shared", lambda: thistle((1,), (3, 4, 5, 6))),
+         ("PTHISN", "Not started by Thistle", lambda: thistle(here=False)), ("PTHISM", "Making a disk", make),
+         ("PTHISW", "An administrator's warning", warn), ("PTHISU", "Anyone else", lambda: warn(False)))
