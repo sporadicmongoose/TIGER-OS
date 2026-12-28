@@ -57,11 +57,13 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/thistle.dsk $(BUILD)/tigerhd.vhd $(
 		$(BUILD)/tigersdc2.dsk TIGER2MB.DSK "2MB hard drive image, boots on its own on the CoCo SDC (and XRoar's)" \
 		$(BUILD)/tigerhdlaunch.dsk LNCHHD.DSK "156K launch disk for TIGER in the CoCo SDC's drive 1, which Thistle can't start yet; works with the other drives too" \
 		$(BUILD)/tigermoohsd.img MOOHSD.IMG "30MB MOOH SD card image" \
+		docs/release-notes/testing.md TESTING.TXT "Trying TIGER on a real Color Computer: what to do, and what to send us" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	# (0.720; 2026-12-12: the images go on GitHub, not Drive) a copy
 	# for the repository's releases/ folder, committed with the release
 	$(PYTHON) tools/mkrelzip.py $(REL)-720k.zip $(VER) \
-		$(BUILD)/tigeros.dsk TIGEROS.DSK "720K TIGER disk: the system and the programs (drive A; DOS starts it)" \
+		$(BUILD)/tigeros.dsk TIGEROS.DSK "720K recovery disk (drive A; DOS starts it). TIGER needs a hard drive or an SD card to operate" \
+		docs/release-notes/testing.md TESTING.TXT "Trying TIGER on a real Color Computer: what to do, and what to send us" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	# (2026-12-15) the TTGO VGA32 board's set: the pointer a mouse;
 	# (2026-12-19) a hard drive install: the 156K launch disk and the
@@ -69,6 +71,7 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/thistle.dsk $(BUILD)/tigerhd.vhd $(
 	$(PYTHON) tools/mkrelzip.py $(REL)-ttgo.zip $(VER) \
 		$(BUILD)/ttgovhdlaunch.dsk LNCHVHD.DSK "156K launch disk: the board's virtual hard disk, TIGERHD.VHD" \
 		$(BUILD)/ttgohd.vhd TIGERHD.VHD "15MB hard drive image for the board's virtual hard disk" \
+		docs/release-notes/testing.md TESTING.TXT "Trying TIGER on a real Color Computer: what to do, and what to send us" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	# (2026-12-23) no test program on any image that ships
 	# (2026-12-27) installing: one 720K disk, and Thistle to start it after
@@ -77,6 +80,7 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/thistle.dsk $(BUILD)/tigerhd.vhd $(
 		$(BUILD)/thistle.dsk THISTLE.DSK "156K boot disk: starts the installed hard drive (IDE, VCC's)" \
 		thistle/README.md THISTLE.TXT "About Thistle, and its licence" \
 		$(THSRC) THISTLE.TGZ "Thistle's source (a .tar.gz file)" \
+		docs/release-notes/testing.md TESTING.TXT "Trying TIGER on a real Color Computer: what to do, and what to send us" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
 	$(PYTHON) tools/relcheck.py Makefile $(REL)-install.zip $(REL)-hdd.zip $(REL)-720k.zip $(REL)-ttgo.zip
 	# (2026-12-22) the SDK, from the same tree: headers, tools, examples
@@ -390,10 +394,11 @@ $(BUILD)/tigerlaunch.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/drivers
 # (2026-12-19) one launch disk for every hard drive: HD0: is the first that
 # answers at start-up (DRK_AUTO, apps/drivers.asm dr_auto): an emulator's
 # virtual hard disk, IDE, the MOOH's SD card, the CoCo SDC, the Becker port,
-# else DriveWire on the serial port (a FujiNet, a PC)
+# else DriveWire on the serial port (a FujiNet, a PC). (2026-12-28: without the
+# schedulers, which are read from the hard drive when a program asks)
 $(BUILD)/tigerhdlaunch.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/drivers.mod $(BUILD)/iomgr.mod $(BUILD)/hyfs.mod $(BUILD)/hyfsgate.mod $(BUILD)/hyfswr.mod $(BUILD)/hyfsmem.mod $(BUILD)/sched.mod $(BUILD)/sched3.mod $(BUILD)/idedrv.mod $(BUILD)/vhddrv.mod $(BUILD)/sdcdrv.mod $(BUILD)/moohsd.mod $(BUILD)/dwdrv.mod $(BUILD)/bkdrv.mod tools/mkdsk.py tools/mkrbf.py $(BUILD)/bootl.bin $(BUILD)/bootdgn.bin $(BUILD)/kernaldg.img
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py $(THREEWAY) --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" \
-		--runtime --drives 3,0x01,0x93,0 --util "Drivers=$(BUILD)/drivers.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Gate=$(BUILD)/hyfsgate.mod" --util "HyFS Write=$(BUILD)/hyfswr.mod" --util "Scheduler=$(BUILD)/sched.mod" --util "Scheduler 3=$(BUILD)/sched3.mod" \
+		--runtime --drives 3,0x01,0x93,0 --util "Drivers=$(BUILD)/drivers.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Gate=$(BUILD)/hyfsgate.mod" --util "HyFS Write=$(BUILD)/hyfswr.mod" \
 		--util "IDE=$(BUILD)/idedrv.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" --util "SDC=$(BUILD)/sdcdrv.mod" --util "MOOH SD=$(BUILD)/moohsd.mod" \
 		--util "DriveWire=$(BUILD)/dwdrv.mod" --util "Becker=$(BUILD)/bkdrv.mod" $@
 
