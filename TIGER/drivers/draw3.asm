@@ -59,6 +59,7 @@ d_stab          fdb     0               ; DR_STAB: -> 8 words in the part that
                 jmp     d_copy
                 jmp     d_cfil          ; DR_FILL: a colour
                 jmp     d_text          ; DR_TEXT: the text's
+                jmp     d_or4           ; DR_OR: a tint
 
 ;----------------------------------------------------------------------
 ; d_bw: bitmaps, the dragged icon: black and white. d_text (DR_TEXT): A = the
@@ -563,21 +564,22 @@ opi_4           tst     d_t3
                 sta     ,x
                 rts
 
-; op_or: black made light grey, white left (0 OR 7, 15 OR 7)
+; op_or: black made the colour in d_pt, white left (0 OR 7, 15 OR 7)
 op_or           lbsr    op_n
                 bcc     opr_1
-                lda     #$07
+                lda     #$0F
                 bsr     opr_3
 opr_1           tstb
                 beq     opr_4
-opr_2           lda     #$77
+opr_2           lda     #$FF
                 bsr     opr_3
                 decb
                 bne     opr_2
 opr_4           tst     d_t3
                 beq     opr_x
-                lda     #$70
-opr_3           ora     ,x
+                lda     #$F0
+opr_3           anda    d_pt
+                ora     ,x
                 sta     ,x+
 opr_x           rts
 
@@ -887,7 +889,7 @@ dir_l           lbsr    d_row
 ; DR_GREY: r2-r4: what is black there made light grey, white left (an
 ; unavailable item: TigerDraw's TD_GREY, in dots on a screen without greys)
 d_grey          lda     #7
-                ldx     #op_or          ; (0 OR 7, 15 OR 7)
+d_or4           ldx     #op_or          ; (0 OR 7, 15 OR 7)
                 bra     dcf_1
 ; DR_FILL: r2-r4 in colour A (0-15)
 d_cfil          ldx     #op_fill

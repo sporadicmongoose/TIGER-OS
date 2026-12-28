@@ -21,3 +21,6 @@ DR_GET          equ     DR_BASE+20      ; Y = where they go
 DR_COPY         equ     DR_BASE+23      ; Y = the row it comes from, in its colours
 DR_FILL         equ     DR_BASE+26      ; r2-r4 (as Rectangle) in colour A, 0-15
 DR_TEXT         equ     DR_BASE+29      ; the text's colour A, what is behind it B (bit 7: nothing)
+DR_OR           equ     DR_BASE+32      ; r2-r4 OR colour A: black there made A, white left. A
+                                        ;   tint (white made C, black left): InvertRectangle,
+                                        ;   DR_OR with A = 15 - C, InvertRectangle

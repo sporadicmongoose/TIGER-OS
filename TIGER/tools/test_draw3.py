@@ -125,7 +125,7 @@ def main():
     old = Machine(other) if other else None
     mod = Model()
     ms = [new] + ([old] if old else [])
-    kinds = ["rect", "rect", "inv", "hline", "vline", "fill", "frame"]
+    kinds = ["rect", "rect", "inv", "or", "hline", "vline", "fill", "frame"]
     if old: kinds += ["text", "text", "bmp", "clip", "put", "get", "copy", "keep", "prot", "ptr", "test", "scan", "grey", "colour", "iline", "point"]
     held = v0 = t0 = b0 = 0
     for n in range(calls):
@@ -142,6 +142,8 @@ def main():
                 pat = bytes(m.bus.read(ptr + i) for i in range(8))
                 m.box(*bx); m.call("Rectangle")
             elif k == "fill": m.box(*bx); m.call(0x0400 + 26, a=v & 15)
+            elif k == "or":                                  # (DR_OR: not in an OTHER without it)
+                m.box(*bx); m.call(0x0400 + (32 if not old else 14), a=v & 15)
             elif k == "inv": m.box(*bx); m.call("InvertRectangle")
             elif k == "frame": m.box(*bx); m.call("FrameRectangle", a=v)
             elif k in ("hline", "iline"):
@@ -215,6 +217,9 @@ def main():
                     for x in range(l, r + 1): dot(x, y, pat[y & 7] >> (7 - x & 7) & 1)
             elif k == "fill":
                 for y in range(t, b + 1): p[y * W + l:y * W + r + 1] = bytes([v & 15]) * (r - l + 1)
+            elif k == "or":
+                for y in range(t, b + 1):
+                    for x in range(l, r + 1): p[y * W + x] |= v & 15
             elif k == "inv":
                 for y in range(t, b + 1):
                     for x in range(l, r + 1): p[y * W + x] ^= 15
