@@ -262,43 +262,32 @@ b_end           equ     *
 ;----------------------------------------------------------------------
 ; picture (2026-12-28): the temporary RAM's first user in a running system
 ; (docs/hyfs.md): what lies under a window too big for the save-under area
-; (kernal/saveunder.asm), so it takes no pages of the program's. The rows that
-; fit stay in the area; from there down the screen's own sectors, 8 rows each,
-; go to the bootstrap area's sectors from PT_FIRST, straight from the screen.
-; One picture at a time.
-;   sector 206  save: the area r2L-r2H, sv_nw wide; sv_fd = where its entry's
-;               trailer goes. Carry set: not done, the screen is as it was
+; (kernal/saveunder.asm), so it takes no pages of the program's and none of the
+; area. The screen's own sectors that hold its rows, 8 rows each, go to the
+; bootstrap area's sectors from PT_FIRST, straight from the screen. One picture
+; at a time; its entry in the area is 9 bytes (k = 0: no rows there).
+;   sector 206  save: the area r2L-r2H; sv_fd = where its entry's trailer goes.
+;               Carry set: not done, the screen is as it was
 ;   sector 207  put back r2L-r2H, r3/r4 of the entry in sv_f*
 ;----------------------------------------------------------------------
-PT_FIRST        equ     192
-PT_N            equ     14              ; (192 to 205)
+PT_FIRST        equ     176             ; (to 199: the whole screen)
 PT_BUF          equ     SV_END-256      ; a sector, while it is put back
 
                 org     DC_DATA
 psave           ldx     sv_sp           ; is one there already?
+                cmpx    #PT_BUF-9       ; (and room to put it back)
+                bhi     ps_no
 ps_1            cmpx    #SV_BUF
                 beq     ps_2
                 jsr     sv_rd
                 lda     sv_fk
                 anda    #7
                 cmpa    #7
-                lbeq    ps_no
+                beq     ps_no
                 ldx     sv_fd
                 bra     ps_1
-ps_2            ldd     #PT_BUF-9       ; the rows that fit, a sector left free
-                subd    sv_sp
-                bcs     ps_no
-                clr     p_k
-ps_3            subb    sv_nw
-                sbca    #0
-                bcs     ps_4
-                inc     p_k
-                bra     ps_3
-ps_4            lda     p_k
-                beq     ps_no
-                adda    <r2L            ; the first row on the drive
-                cmpa    <r2H
-                bhi     ps_no
+ps_2            jsr     TempHideMouse
+                lda     <r2L            ; the screen's sector, and its own
                 lsra
                 lsra
                 lsra
@@ -306,18 +295,18 @@ ps_4            lda     p_k
                 adda    #SCREEN/256
                 clrb
                 std     p_x
+                puls    b
                 lda     <r2H
                 lsra
                 lsra
                 lsra
+                pshs    b
                 suba    ,s+
                 inca
-                sta     p_n             ; the sectors
-                cmpa    #PT_N
-                bhi     ps_no
-                jsr     TempHideMouse
-                ldd     bw_lsn
-                addd    #PT_FIRST
+                sta     p_n             ; how many
+                addb    #PT_FIRST       ; (row 0's is always PT_FIRST)
+                clra
+                addd    bw_lsn
 ps_5            std     p_l
                 ldx     p_x
                 jsr     rwl_1
@@ -327,26 +316,15 @@ ps_5            std     p_l
                 addd    #1
                 dec     p_n
                 bne     ps_5
-                lda     <r2H            ; and the rows that stay
-                pshs    a
-                lda     <r2L
-                adda    p_k
-                deca
-                sta     <r2H
                 ldx     sv_sp
                 clr     2,x             ; (no pages: sv_drop1)
-                leax    3,x
-                jsr     sv_rows
-                puls    a
-                sta     <r2H
-                lda     p_k
-                sta     ,x+
+                clr     3,x             ; (k)
+                leax    4,x
                 stx     sv_fd
                 andcc   #$FE
                 rts
 ps_no           orcc    #1
                 rts
-p_k             fcb     0
 p_n             fcb     0
 p_x             fdb     0
 p_l             fdb     0
@@ -356,37 +334,18 @@ ps_end          equ     *
                 org     DC_DATA
 prest           ldx     sv_sp           ; room for a sector above the entries?
                 cmpx    #PT_BUF
-                lbhi    pr_no
-                ldd     <r2
+                bhi     pr_no
+                ldd     <r2             ; (the last row, the first)
                 std     q_r2
-                lda     sv_fk           ; (as one in pages, from here on)
-                anda    #$FB
-                sta     sv_fk
-                lda     sv_ft
-                adda    sv_k
-                sta     q_f             ; the first row on the drive
-                lda     q_r2+1
-                cmpa    q_f
-                bhs     pr_1
-                lda     q_f             ; those in the area
-                deca
-                cmpa    q_r2
-                bls     pr_2
-                lda     q_r2
-pr_2            sta     <r2H
-                jsr     sv_rest
-                lda     q_f
-pr_1            sta     q_r             ; the row it has come to
-                clr     sv_ft           ; the buffer: as rows of the whole
-                clr     sv_fc           ;   screen's width, from row 0 on
+                stb     q_r             ; the row it has come to
+                lda     sv_fk           ; as one in pages, from here on; the
+                anda    #$FB            ;   buffer: as rows of the whole
+                sta     sv_fk           ;   screen's width, from row 0 on
+                clr     sv_ft
+                clr     sv_fc
                 clr     sv_k
                 lda     #SCR_BPR
                 sta     sv_fw
-                lda     q_f
-                lsra
-                lsra
-                lsra
-                sta     q_f             ; (its sector)
 pr_3            lda     q_r
                 cmpa    q_r2
                 bhi     pr_x
@@ -396,19 +355,15 @@ pr_3            lda     q_r
                 bls     pr_4
                 lda     q_r2
 pr_4            sta     <r2H
-                lda     q_r
-                lsra
-                lsra
-                lsra
-                nega                    ; the buffer holds rows 8 x this on:
-                adda    #PT_BUF/256     ;   row 0 would be so much before it
-                clrb
-                std     sv_fp
                 ldb     q_r
                 lsrb
                 lsrb
                 lsrb
-                subb    q_f
+                pshs    b
+                lda     #PT_BUF/256     ; (row 0 would be so much before the
+                suba    ,s+             ;   buffer)
+                clr     sv_fp+1
+                sta     sv_fp
                 addb    #PT_FIRST
                 clra
                 addd    bw_lsn
@@ -427,8 +382,7 @@ pr_e            ldd     q_r2            ; (the carry kept)
                 rts
 pr_no           orcc    #1
                 rts
-q_r2            fdb     0               ; (r2: the last row, then the first)
-q_f             fcb     0
+q_r2            fdb     0
 q_r             fcb     0
 pr_end          equ     *
                 zmb     DC_DATA+256-pr_end

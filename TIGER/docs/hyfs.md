@@ -151,15 +151,16 @@ up. The system's loaded-when-needed pieces (HyFS Memory, HyFS Write, the VM Mana
 `add_boot`; `hyfs.py boot IMAGE` adds one to an older volume), and `hyfs.py check` counts it and reports a volume
 without one.
 
-**Its temporary part in a running system (2026-12-28).** Sectors 192 to 207 of the area are temporary RAM. What uses it: the
-picture under a window too big for the 3K save-under area, on a machine with no MMU (`kernal/saveunder.asm`,
-`drivers/hyborrow.asm`). It took up to 13 pages of the program's memory, or was lost.
-- The rows that fit stay in the 3K; from there down the screen's own sectors go to 192 to 205, 14 at most. One picture at a
-  time; a second one goes into pages as before. An error or a drive that cannot be written: pages as before.
+**Its temporary part in a running system (2026-12-28).** Sectors 176 to 207 of the area are temporary RAM (32; it was 16 for a
+few hours). What uses it: the picture under a window too big for the 3K save-under area, on a machine with no MMU
+(`kernal/saveunder.asm`, `drivers/hyborrow.asm`). It took up to 13 pages of the program's memory, or was lost.
+- The screen's own sectors go to 176 to 199 (8 rows each; row 0 is always 176). The 3K stays free but for 9 bytes and, while the
+  picture is put back, one sector. One picture at a time; a second one goes into pages as before, and so does the first after
+  an error or on a drive that cannot be written.
 - The code is two pieces, in 206 (save) and 207 (put back), run in the disk cache's sector: it takes no memory. The Drivers
-  module writes them at start-up, with 253 to 255.
-- A desk accessory in banks over a program that can redraw itself (`recoverVector`) keeps no picture, as before: the 3K is
-  worth more for its boxes.
+  module writes them at start-up, with 253 to 255. 200 to 205 are free.
+- A desk accessory in banks over a program that can redraw itself (`recoverVector`) has its picture kept too. If it could not
+  be, the program redraws, as before.
 - Programs have no address or call for the area. `tools/check_picture.py` tests it.
 
 **Sizes (2026-12-27).** The smallest volume is 512K (2048 sectors), the bootstrap area included. The largest is

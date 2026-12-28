@@ -22,7 +22,7 @@
 ; panels beside the deskTop on a stock CoCo 2); else the area is lost, and putting it back calls the program's recoverVector
 ; (GEOS's: r2L/r2H rows, r3/r4 columns) to redraw it, if it has set one.
 ; (2026-12-28) First, where the system runs from a HyFS drive and there is no
-; MMU: the rows that do not fit here go to the drive's temporary RAM (drivers/
+; MMU: what does not fit here goes to the drive's temporary RAM (drivers/
 ; hyborrow.asm, "picture"), one entry at a time: kind 3 with bit 2 set, no pages.
 ; The back-screen bit of dispBufferOn is ignored: everything is drawn on
 ; the screen.
@@ -79,7 +79,7 @@ sv_size         ldd     <r3
 
 ; sv_push: r2L/r2H rows, r3/r4 columns; A = kind's bit 7 (Imprint's $80),
 ; bit 6: what does not fit may go to the temporary RAM (2026-12-28) or into
-; pages of the program pool (0.535)
+; pages of the program pool (0.535); bit 5: to the temporary RAM only
 sv_push         pshs    a
                 tsta                    ; ImprintRectangle: it takes the place
                 bpl     sp_1            ;   of an Imprint on top
@@ -109,12 +109,15 @@ svp_2           cmpd    #SV_END
                 cmpa    sv_nbk
                 blo     sp_snap
 sp_pool         lda     ,s              ; (0.535) here and in the pool, if
-                bita    #$40            ;   the caller allows it (an
+                bita    #$60            ;   the caller allows it (an
                 beq     sp_lst          ;   accessory's own window)
                 lda     #206            ; (2026-12-28) on the drive?
                 bsr     sv_tmp
                 bcc     sp_tmp
                 ldx     sv_sp
+                lda     ,s
+                bita    #$40
+                beq     sp_lst
                 lbsr    sv_pool
                 bcc     sp_tr
 sp_lst          ldb     #2              ; lost: the program redraws it

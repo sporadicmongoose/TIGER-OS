@@ -1498,6 +1498,8 @@ lda_tw          ldd     -6,x            ;   MOOH or CoCo 3 only (lda_mo)
                 beq     lda_p           ;   redraw; its code needs the pool)
                 ldx     recoverVector
                 beq     lda_p
+                lda     #$20            ; (2026-12-28: on the drive it may)
+                fcb     $21             ; (brn: over the clra)
 lda_sv          clra
 lda_p           lbsr    sv_push
                 lbsr    k_UseSystemFont
