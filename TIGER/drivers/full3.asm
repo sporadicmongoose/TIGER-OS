@@ -363,9 +363,26 @@ dsw_c           ldd     ,x++
                 sta     >DB_TR
                 inc     ds_beg+DK_ON,pcr
                 jsr     DR_ON
-                puls    cc,d,x,y,u,pc
+                bra     dsw_p
 dsw_on          jsr     DR_REGS
+dsw_p           leax    ds_pal,pcr      ; the colours
+                tst     vidCfg+6        ; (a composite monitor: its codes)
+                beq     dsw_r
+                leax    16,x
+dsw_r           ldy     #$FFB0
+dsw_l           lda     ,x+
+                sta     ,y+
+                cmpy    #$FFC0
+                blo     dsw_l
                 puls    cc,d,x,y,u,pc
+; (2026-12-28: EGA's 16, but orange at 6; n and 15 - n are opposites)
+ds_pal          fcb     $00,$08,$10,$18,$20,$28,$26,$38 ; black, blue, green, cyan,
+                                        ;   red, magenta, orange, light grey
+                fcb     $07,$0F,$17,$1F,$27,$2F,$37,$3F ; dark grey, light blue, light green,
+                                        ;   light cyan, light red, light magenta, yellow, white
+; the same in a composite monitor's codes (near video3cmp.inc's; green and yellow by eye)
+                fcb     $00,$0B,$1F,$1D,$06,$08,$15,$20
+                fcb     $10,$1B,$2F,$2C,$16,$28,$33,$30
 ; DK_HIDE: the drawing back to the Kernal, the GIME to its Color Computer 2
 ; mode
 ds_hide         pshs    cc,d,x,y,u

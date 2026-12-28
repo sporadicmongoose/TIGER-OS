@@ -29,7 +29,7 @@ for line in open(lst, errors="replace"):
         L[m.group(2)] = int(m.group(1), 16)
 CALLS, SRC, MSK, CLIP, PAT, TKIX = 0x6000, 0x7000, 0x7400, 0x77F0, 0x77E0, 0x91FE
 SCR = T.SCREEN
-DRP = 0x0400 + 33
+DRP = 0x0400 + 17
 RECT = SYM["Rectangle"] if "Rectangle" in SYM else 0xC124
 bus = T.Bus()
 code = open(raw, "rb").read()
@@ -67,8 +67,8 @@ def rect_off(cpu):
 def driver(cpu):
     """DR_PUT, DR_GET, DR_COPY called: done on the model `big`"""
     n = (cpu.pc - DRP) // 3
-    if n == 3:                              # DR_FILL
-        calls.append(("fill", cpu.a))
+    if n > 2:                               # DR_FILL, DR_TEXT
+        calls.append(("fill", cpu.a) if n == 3 else ("text", cpu.a, cpu.b))
         cpu.pc = bus.m[cpu.s] << 8 | bus.m[cpu.s + 1]
         cpu.s += 2
         return
@@ -101,7 +101,7 @@ def enter(tkix, a=0, b=0, x=0, u=0):
             if (cpu.a, cpu.b, cpu.x, cpu.u, cpu.y) != (a, b, x, u, 0x1234) or cpu.cc & 1:
                 T.FAIL.append("registers or carry after call %d" % tkix)
             return
-        if big and DRP <= cpu.pc < DRP + 12:
+        if big and DRP <= cpu.pc < DRP + 15:
             driver(cpu)
             continue
         if big and cpu.pc == RECT:
@@ -271,8 +271,8 @@ for name, w, h, bpp, gui in (("the GUI's 256 x 192", 256, 192, 1, 1), ("RG3, 1 b
         check("%s, %d at random" % (op.__name__, n), len(T.FAIL) == bad)
 print("DM_COLOR")
 DOTS = """0000000000000000 8800220088002200 55AA11AA55AA44AA AA55AA55AA55AA55 8844221188442211 FF000000FF000000
-33CC33CC33CC33CC 77DD77DD77DD77DD AA005500AA005500 9999999999999999 77BBDDEE77BBDDEE FFDDFF77FFDDFF77
-CC663399CC663399 FF00FF00FF00FF00 FFFFFFFFFF7FFFF7 FFFFFFFFFFFFFFFF""".split()      # (context/color-numbers.md)
+33CC33CC33CC33CC 77DD77DD77DD77DD FF808080FF080808 9999999999999999 77BBDDEE77BBDDEE FFDDFF77FFDDFF77
+3366CC993366CC99 FF00FF00FF00FF00 FFFFFFFFFF7FFFF7 FFFFFFFFFFFFFFFF""".split()      # (context/color-numbers.md)
 s = S(256, 192, 1, 1)
 show(s)
 for n in list(range(16)) + [0x80, 0x81, 0x82, 0x83]:
@@ -295,6 +295,16 @@ calls.clear()
 for n in (0, 6, 15, 0x80, 0x81, 0x82, 0x83):
     enter(126, n, 0)
 check("16 colours: the driver's DR_FILL", calls == [("fill", v) for v in (0, 6, 15, 6, 0, 7, 8)])
+calls.clear()
+for ink, back in ((0, 6), (4, 0xFFFF), (0x81, 0x80), (0x82, 15)):
+    enter(126, ink, 2, back)
+check("16 colours: the text's, DR_TEXT", calls == [("text", 0, 6), ("text", 4, 255), ("text", 0, 6), ("text", 7, 15)])
+show(S(256, 192, 1, 1))
+got = []
+for ink, back in ((0, 15), (0, 6), (15, 0), (0x81, 0x80), (0x82, 15), (4, 0xFFFF), (15, 0xFFFF), (0, 7), (15, 8)):
+    enter(126, ink, 2, back)
+    got.append(bus.m[0xB8] >> 5 & 1)
+check("2 colours: SET_REVERSE where it is dark behind it %s" % got, got == [0, 1, 1, 1, 0, 0, 1, 0, 1])
 if T.FAIL:
     print("\n".join(T.FAIL[:12]))
     print("test_dispcalls: %d failed" % len(T.FAIL)); sys.exit(1)

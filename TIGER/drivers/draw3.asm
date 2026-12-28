@@ -53,16 +53,12 @@ d_bs            fcb     0               ; DR_BS: the save-under's
 d_sn            fcb     0               ; DR_SN: how many
 d_stab          fdb     0               ; DR_STAB: -> 8 words in the part that
                                         ;   stays: where each entry starts
-; (2026-12-28: EGA's 16, but orange at 6; n and 15 - n are opposites)
-d_pal           fcb     $00,$08,$10,$18,$20,$28,$26,$38 ; DR_PAL: black, blue, green, cyan,
-                                        ;   red, magenta, orange, light grey
-                fcb     $07,$0F,$17,$1F,$27,$2F,$37,$3F ; dark grey, light blue, light green,
-                                        ;   light cyan, light red, light magenta, yellow, white
                 jmp     d_grey          ; DR_GREY: for TigerDraw
                 jmp     d_cput          ; DR_PUT, DR_GET, DR_COPY: for the
                 jmp     d_cget          ;   Display Manager (include/draw3.inc)
                 jmp     d_copy
                 jmp     d_cfil          ; DR_FILL: a colour
+                jmp     d_text          ; DR_TEXT: the text's
 
 ;----------------------------------------------------------------------
 ; d_on: IRQs held, the pointer off: takes the drawing over
@@ -89,8 +85,46 @@ dho_l           ldx     ,y++
                 ldd     ,y++
                 std     1,x
                 bra     dho_l
-dho_x           lbsr     d_regs
+dho_x           ldd     #15             ; text black on white
+                lbsr    d_text
+                bsr     d_bw
+                lbra    d_regs
                 rts                     ; (the picture as it was left: 2026-12-28)
+
+; d_bw: bitmaps, the dragged icon: black and white. d_text (DR_TEXT): A = the
+; text's colour, B = what is behind it (bit 7: nothing), for PutChar
+d_bw            ldx     #d_tab
+                ldd     #0
+dbw_1           stx     d_tp
+                std     d_iw
+                rts
+d_text          clr     d_tr
+                tstb
+                bpl     dtx_1
+                inc     d_tr
+dtx_1           pshs    b
+                ldb     #$11
+                mul
+                stb     d_ic
+                stb     d_ic+1
+                puls    a
+                anda    #15
+                ldb     #$11
+                mul
+                stb     d_t
+                ldx     #d_tab
+                ldy     #d_ct
+dtx_2           ldb     ,x              ; (its 1 dots the paper, 0 the ink)
+                andb    d_t
+                lda     ,x+
+                coma
+                anda    d_ic
+                pshs    a
+                orb     ,s+
+                stb     ,y+
+                cmpx    #d_tab+32
+                blo     dtx_2
+                rts
 
 ; d_off: everything as it was
 d_off           ldy     #d_hooks
@@ -151,21 +185,8 @@ drg_6           ldb     #$7E            ; 225 lines, 160 bytes, 16 colours
                 lsla
                 clrb
                 std     $FF9D
-                ldx     #d_pal
-                tst     vidCfg+6        ; (a composite monitor: its codes)
-                beq     drg_r
-                ldx     #d_palc
-drg_r           ldy     #$FFB0
-                ldb     #16
-drg_l           lda     ,x+
-                sta     ,y+
-                decb
-                bne     drg_l
 d_rts           rts
 
-; d_pal in a composite monitor's codes (video3cmp.inc's table)
-d_palc          fcb     $00,$0B,$0F,$1D,$06,$08,$15,$20
-                fcb     $10,$1B,$2F,$2C,$16,$28,$35,$30
 d_hooks         fdb     PutChar,d_putc  ; (first: d_putc goes on to it, d_old)
                 fdb     Rectangle,d_rect
                 fdb     InvertRectangle,d_irect
@@ -659,7 +680,7 @@ opb_1           ldd     sg_l
                 ldu     #d_lms
                 ldd     b,u
                 std     d_m
-                ldu     #d_tab
+                ldu     d_tp
                 tst     d_ink
                 bne     opb_e
                 cmpd    #$FFFF          ; whole groups first?
@@ -725,7 +746,7 @@ opb_nb          lslb
                 std     d_v
                 tst     d_ink
                 beq     opb_o
-                ldd     #0              ; only the ink: dots that are
+                ldd     d_iw            ; only the ink: dots that are
                 std     d_v             ;   paper out of the mask
                 ldb     -1,y
                 lda     d_g
@@ -1063,7 +1084,8 @@ dpc_2           cmpb    #S_ROWS-2
                 bls     dpc_3
                 ldb     #S_ROWS-2
                 stb     d_ph
-dpc_3           clr     d_ink
+dpc_3           ldb     d_tr            ; (nothing behind it: only the ink)
+                stb     d_ink
                 bita    #SET_ITALIC     ; italic: only its ink, which leans
                 beq     dpc_4           ;   over the next character
                 inc     d_ink
@@ -1118,6 +1140,9 @@ dpc_9           lbsr    d_in
                 bsr     d_shape
                 tst     d_pn
                 bne     dpc_o
+                ldx     #d_ct
+                ldd     d_ic
+                lbsr    dbw_1
                 ldd     #op_blit
                 std     d_op
                 lda     d_sy            ; the strip's row, less the
@@ -1146,6 +1171,7 @@ dpc_l           lbsr    d_row
                 blo     dpc_l
 dpc_o           lbsr    d_out
                 clr     d_ink
+                lbsr    d_bw
                 puls    u
                 andcc   #$FE
                 rts
@@ -1975,8 +2001,13 @@ s_y             equ     d_gm+6
 s_rows          equ     d_gm+7
 s_n             equ     d_gm+8
 s_m             equ     d_gm+9          ; (4)
+d_tp            equ     d_gm+15         ; (2) op_blit's dots: d_tab, or d_ct for text
+d_iw            equ     d_gm+17         ; (2) its ink
+d_ic            equ     d_gm+19         ; (2) the text's
+d_tr            equ     d_gm+21         ; nothing behind the text
+d_ct            equ     $1FD0           ; (32) d_tab in the text's colours
 d_mk            equ     d_gm+13
-                ifgt    d_mk+2-s_save
+                ifgt    d_tr+1-s_save
                 error   "draw3: past what it keeps"
                 endc
                 ifgt    dr_end-(SCREEN+S_ROW*SCR_BPR)

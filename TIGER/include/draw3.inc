@@ -9,14 +9,14 @@ DR_B0           equ     DR_BASE+9
 DR_BS           equ     DR_BASE+10
 DR_SN           equ     DR_BASE+11
 DR_STAB         equ     DR_BASE+12
-DR_PAL          equ     DR_BASE+14
 ; its own calls, for a system library that drew in the 1-bit screen itself: only
 ; while scrWidth isn't 256 (then a screen's driver is on, and this is it)
-DR_GREY         equ     DR_BASE+30      ; r2-r4: black there made light grey
+DR_GREY         equ     DR_BASE+14      ; r2-r4: black there made light grey
 ; (2026-12-28) for the Display Manager: a piece of row A (inside the screen),
 ; from its group of 8 dots B, X groups long (1 up). A bit a dot, 1 = black.
 ; Every register kept
-DR_PUT          equ     DR_BASE+33      ; Y = the dots, U = which of them to draw
-DR_GET          equ     DR_BASE+36      ; Y = where they go
-DR_COPY         equ     DR_BASE+39      ; Y = the row it comes from, in its colours
-DR_FILL         equ     DR_BASE+42      ; r2-r4 (as Rectangle) in colour A, 0-15
+DR_PUT          equ     DR_BASE+17      ; Y = the dots, U = which of them to draw
+DR_GET          equ     DR_BASE+20      ; Y = where they go
+DR_COPY         equ     DR_BASE+23      ; Y = the row it comes from, in its colours
+DR_FILL         equ     DR_BASE+26      ; r2-r4 (as Rectangle) in colour A, 0-15
+DR_TEXT         equ     DR_BASE+29      ; the text's colour A, what is behind it B (bit 7: nothing)

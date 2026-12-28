@@ -147,7 +147,7 @@ dx_m            lda     <db_hi
 ; for DM_BLIT and DM_READ: as dm_xcol, but x may be left of the screen
 ; (db_hi = $FF, db_c0 the column - 256); carry set: right of it, or so far
 ; left that none of it shows
-dm_sxcol        lbsr    dm_xcol
+dm_sxcol        bsr     dm_xcol
                 bcc     dsx_x
                 lda     <db_hi
                 inca
@@ -168,13 +168,13 @@ dm_blit         pshs    cc,d,x,y,u
                 andb    #$7F
                 stb     <db_mode
                 lbsr    dm_clip
-                lbsr    dm_sxcol
-                lbcs    dm_ret
+                bsr     dm_sxcol
+                bcs     dm_ret
                 lda     <r2L
                 sta     <db_y
                 lda     <r1H
                 sta     <db_n
-                lbeq    dm_ret
+                beq     dm_ret
                 tst     2,s             ; (the saved B: the signed-y flag)
                 bpl     dbl_row
                 tst     <r2L
@@ -183,7 +183,7 @@ dm_blit         pshs    cc,d,x,y,u
                 lda     <r2L
                 nega
                 cmpa    <r1H
-                lbhs    dm_ret          ; (none of it is on the screen)
+                bhs     dm_ret          ; (none of it is on the screen)
                 sta     <db_t
                 suba    <db_n        ; the rows left: height - skipped
                 nega
@@ -191,7 +191,7 @@ dm_blit         pshs    cc,d,x,y,u
 dbl_sk          bsr     db_next
                 dec     <db_t
                 bne     dbl_sk
-dbl_row         lbsr    db_cols         ; (the same columns on every row)
+dbl_row         bsr     db_cols         ; (the same columns on every row)
                 bcs     dm_ret
 dbl_l           lda     <db_y        ; this row inside the box?
                 cmpa    <dc_top
@@ -416,7 +416,7 @@ drd_s           lda     1,u             ; two bytes shifted left by db_sh
 drd_nr          lbsr    db_nexs
                 inc     <db_y
                 dec     <db_n
-                lbne    drd_row
+                bne     drd_row
                 lbra    dm_ret
 ; the screen's bytes for buffer bytes db_i on, db_l + 1 of them, to rb_d
 dr_piece        lda     <db_y
@@ -477,7 +477,7 @@ dm_scroll       pshs    cc,d,x,y,u
 dss_p           sta     <ds_a
                 lbeq    dm_ret
                 cmpa    <ds_h
-                lbhs    dss_f
+                bhs     dss_f
                 tst     <ds_n
                 bmi     dss_dn
                 lda     <r2L            ; up: row y + n to row y
@@ -532,7 +532,7 @@ dss_z           sta     <db_y
                 clr     <db_t
                 clr     <db_src
                 clr     <db_src+1
-                lbsr    dm_rows_fill
+                bsr     dm_rows_fill
                 lbra    dm_ret
 ; r3/r4 -> ds_c0, ds_w: the byte columns from r3's to r4's; carry set: off
 dm_cols         lbsr    dm_xcol
@@ -646,28 +646,63 @@ dmf_f           stx     <db_src      ; a full-screen mode: byte by byte
 
 ;----------------------------------------------------------------------
 ; DM_COLOR (2026-12-28; include/displib.inc): r2-r4 in a colour or a role (A),
-; B = 0 an area, 1 a line. A screen with 16 colours: its driver; with 2: dots,
+; B = 0 an area, 1 a line, 2 the text from now on. A screen with 16 colours: its driver; with 2: dots,
 ; dmc_tab. Carry set: a full-screen mode is on (its colours are the program's)
 ;----------------------------------------------------------------------
 dm_color        pshs    cc,d,x,y,u
                 tst     dm_fs,pcr
                 lbne    dm_no
+                bsr     dmc_n
+                cmpb    #2
+                beq     dmc_t
                 lbsr    rw_big
-                pshs    cc
-                tsta
-                bpl     dmc_1
-                leax    dmc_rol,pcr
-                anda    #3
-                puls    cc
-                pshs    cc
-                bne     dmc_0
-                leax    4,x
-dmc_0           lda     a,x
-dmc_1           anda    #15
-                puls    cc
                 beq     dmc_2
                 jsr     DR_FILL
                 lbra    dm_ret
+; B = 2: the text's colour A, behind it X (its low byte; $FFFF: nothing)
+dmc_t           exg     d,x             ; (X = the ink, B = what is behind it)
+                stb     <db_t
+                tfr     b,a
+                bsr     dmc_n
+                ldb     <db_t
+                incb                    ; ($FF: kept)
+                bne     dmc_t1
+                lda     #$FF
+dmc_t1          exg     d,x
+                pshs    a
+                tfr     x,d
+                tfr     a,b
+                puls    a               ; A = the ink, B = behind it
+                lbsr    rw_big
+                beq     dmc_t2
+                jsr     DR_TEXT
+                lbra    dm_ret
+dmc_t2          tstb                    ; 2 colours: black on white, or white on
+                bpl     dmc_t3          ;   black where it is dark behind it (or
+                tfr     a,b             ;   where not known, for a light ink)
+                eorb    #15
+dmc_t3          lda     <currentMode
+                anda    #~SET_REVERSE
+                cmpb    #7
+                beq     dmc_t4
+                cmpb    #9
+                bhs     dmc_t4
+                ora     #SET_REVERSE
+dmc_t4          sta     <currentMode
+                lbra    dm_ret
+; A = a colour or a role: its colour on this screen
+dmc_n           tsta
+                bpl     dmn_2
+                pshs    x
+                leax    dmc_rol,pcr
+                anda    #3
+                lbsr    rw_big
+                bne     dmn_1
+                leax    4,x
+dmn_1           lda     a,x
+                puls    x
+dmn_2           anda    #15
+                rts
 dmc_2           tstb                    ; a line: black, every other dot, white
                 beq     dmc_3
                 cmpa    #15
@@ -699,7 +734,15 @@ dmc_4           lda     ,x
                 leay    -1,y
                 bne     dmc_4
                 puls    a
-                cmpa    #14             ; (yellow: two dots in 64)
+                ldx     #$7F7F          ; (rows that aren't half a byte twice:
+                cmpa    #8              ;   dark grey's bricks)
+                bne     dmc_6
+                stx     -7,u
+                stx     -6,u
+                leax    $F7F7-$7F7F,x
+                stx     -3,u
+                stx     -2,u
+dmc_6           cmpa    #14             ; (yellow: two dots in 64)
                 bne     dmc_5
                 lda     #$80
                 sta     -3,u
@@ -717,11 +760,11 @@ dmc_tab         fcb     $FF,$FF,$FF,$FF ; 0
                 fcb     $0F,$FF,$0F,$FF ; 5
                 fcb     $C3,$C3,$C3,$C3 ; 6
                 fcb     $82,$82,$82,$82 ; 7
-                fcb     $5F,$AF,$5F,$AF ; 8
+                fcb     $07,$77,$07,$77 ; 8
                 fcb     $66,$66,$66,$66 ; 9
                 fcb     $84,$21,$84,$21 ; 10
                 fcb     $02,$08,$02,$08 ; 11
-                fcb     $39,$C6,$39,$C6 ; 12
+                fcb     $C9,$36,$C9,$36 ; 12
                 fcb     $0F,$0F,$0F,$0F ; 13
                 fcb     $00,$00,$00,$00 ; 14
                 fcb     $00,$00,$00,$00 ; 15
@@ -766,30 +809,18 @@ dmu_v           inc     td_busy         ; (2026-12-26: not let go while
                 bcc     dmu_ok
                 stx     3,s             ; (the error in X)
                 lbra    dm_no
-dmu_ok          lda     dm_rec+DMR_MODE,pcr
-                cmpa    #$10
-                bhs     dmu_g
-                ldb     #DM_PSZ         ; PMODE 0-3: from the table
-                mul
-                leay    dm_pm,pcr
-                leay    d,y
-                leax    dm_rec+DMR_WIDTH,pcr
-                ldb     #DM_PSZ
-dmu_c           lda     ,y+
-                sta     ,x+
-                decb
-                bne     dmu_c
-                clr     dm_gime,pcr
-                bra     dmu_s
-dmu_g           leay    1,x             ; a GIME mode: the driver's record,
-                leax    dm_rec+DMR_WIDTH,pcr ; its addresses left behind
+dmu_ok          leay    1,x             ; the driver's record, its addresses
+                leax    dm_rec+DMR_WIDTH,pcr ; left behind
                 ldb     #DMR_BYTES+2-1
 dmu_gc          lda     ,y+
                 sta     ,x+
                 decb
                 bne     dmu_gc
-                lda     #1
-                sta     dm_gime,pcr
+                clr     dm_gime,pcr     ; (0-3: the VDG's, no blocks)
+                lda     dm_rec+DMR_MODE,pcr
+                cmpa    #$10
+                blo     dmu_s
+                inc     dm_gime,pcr
 dmu_s           ldd     dm_rec+DMR_BPR,pcr
                 std     dm_bpr,pcr
                 lda     dm_rec+DMR_LINES+1,pcr
@@ -809,22 +840,6 @@ dmu_b           stb     dm_bpp,pcr
                 leax    dm_rec,pcr
                 stx     3,s             ; X = the record
                 lbra    dm_ret
-; PMODE 0-3: width, lines, colours, bytes a row, size (the screen at
-; SCREEN, the GUI's own memory)
-DM_PSZ          equ     9
-dm_pm           fdb     128,96
-                fcb     2
-                fdb     16,1536
-                fdb     128,96
-                fcb     4
-                fdb     32,3072
-                fdb     128,192
-                fcb     2
-                fdb     16,3072
-                fdb     128,192
-                fcb     4
-                fdb     32,6144
-
 ;----------------------------------------------------------------------
 ; DM_GUI: back to the GUI (the screen, the palette, the pointer and menus)
 ;----------------------------------------------------------------------

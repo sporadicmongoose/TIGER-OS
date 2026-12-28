@@ -45,7 +45,31 @@ ct_box          lda     ,y+
                 ldd     ,y++
                 DM      DM_COLOR
                 rts
-ct_c            clr     c_n,pcr         ; the 16, from the number
+ct_c            leay    c_text,pcr      ; the words: ink, behind it, x, baseline
+ct_t            lda     ,y
+                cmpa    #$FF
+                beq     ct_c1
+                ldx     1,y
+                ldb     #2
+                DM      DM_COLOR
+                ldd     3,y
+                std     <r11
+                lda     5,y
+                sta     <r1H
+                leax    6,y
+                stx     <r0
+                pshs    y
+                jsr     PutString
+                puls    y
+                leay    6,y
+ct_t1           lda     ,y+
+                bne     ct_t1
+                bra     ct_t
+ct_c1           clra                    ; as it was
+                ldx     #15
+                ldb     #2
+                DM      DM_COLOR
+                clr     c_n,pcr         ; the 16, from the number
 ct_n            lda     c_n,pcr
                 ldb     #16             ; the rows: 14 on, 58 on
                 bita    #8
@@ -111,7 +135,7 @@ c_list          fcb     8,105           ; paper
                 fcb     7,1
                 fcb     143,152
                 fdb     16,105
-                fcb     DMC_UNAVAIL,0
+                fcb     15,0
                 fcb     118,165         ; a chart
                 fdb     140,155
                 fcb     1,0
@@ -124,6 +148,31 @@ c_list          fcb     8,105           ; paper
                 fcb     140,165
                 fdb     200,215
                 fcb     14,0
+                fcb     $FF
+c_text          fcb     DMC_SELTEXT
+                fdb     DMC_SELECT,20
+                fcb     129
+                fcn     "Selected"
+                fcb     0
+                fdb     15,20
+                fcb     150
+                fcn     "Ordinary"
+                fcb     DMC_UNAVAIL
+                fdb     15,64
+                fcb     150
+                fcn     "Unavailable"
+                fcb     4
+                fdb     $FFFF,20
+                fcb     161
+                fcn     "Red, nothing behind"
+                fcb     0
+                fdb     $FFFF,16
+                fcb     180
+                fcn     "Black on the desk"
+                fcb     15
+                fdb     $FFFF,130
+                fcb     180
+                fcn     "White on the desk"
                 fcb     $FF
                 fcb     0,0,0
 mod_end         equ     *

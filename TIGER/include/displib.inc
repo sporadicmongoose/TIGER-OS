@@ -54,6 +54,12 @@
 ;              a role, DMC_*; B = 0 an area, 1 a line (1 dot wide or high). A
 ;              screen with fewer colours shows an area in dots and a line
 ;              solid, dotted or white. Carry set in a full-screen mode.
+;              B = 2: the text drawn from now on (PutChar, PutString): A =
+;              its colour or role, X = what is behind it, a colour or role,
+;              or $FFFF: nothing, what is there stays. With 2 colours: white on
+;              black where it is dark behind it, else black on white
+;              (currentMode's SET_REVERSE). Put it back (A = 0, X = 15) before
+;              anything else draws: a box or menu would use it too.
 DMC_SELECT      equ     $80             ; what is selected
 DMC_SELTEXT     equ     $81             ;   and the text on it
 DMC_UNAVAIL     equ     $82             ; what can't be used now

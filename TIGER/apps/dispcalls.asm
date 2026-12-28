@@ -40,7 +40,7 @@ dc_entry        pshs    d,x
                 sta     dm_win,pcr      ;   the window (VidMap) and stayed there:
                 tst     vidFull         ;   a program whose code runs in it came
                 bne     dce_1           ;   back to the screen's bytes)
-                lbsr    dm_gui_set      ; the GUI's screen: its size as it is now
+                bsr     dm_gui_set      ; the GUI's screen: its size as it is now
 dce_1           puls    d,x
                 jsr     [dm_tgt,pcr]
                 pshs    cc,d,x,y
