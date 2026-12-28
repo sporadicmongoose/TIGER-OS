@@ -78,6 +78,10 @@ class Bus:
         self.m[0x85FB:0x85FE] = 1, 0, 192           # (scrWidth, scrHeight: the 1-bit screen)
         sf = open(B + "/tiger8.bin", "rb").read()   # (0.565) the system font is a file
         self.m[0x7D00:0x7D00 + len(sf)] = sf        #   read to SYSFONT at start-up
+        self.m[0x7000:0x7800] = open(B + "/kpart2.bin", "rb").read()[2048:]
+        self.m[SYM["k2_src"]] = 2                   # (2026-12-28) the Kernal's second part,
+        self.w(SYM["k2_adr"], 0x7000)               #   its piece 1 in the pool, as "Kernal
+                                                    #   Part 2" leaves it on a floppy's start
 
     def read(self, a):
         return self.m[a]

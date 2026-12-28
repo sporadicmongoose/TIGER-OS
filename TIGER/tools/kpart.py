@@ -23,7 +23,7 @@ DATA = ("fcb", "fdb", "fqb", "fcc", "fcn", "fcs", "rmb", "zmb", "zmd", "fill")
 
 
 def load():
-    pieces, where, cur, ended = [], {}, None, True
+    pieces, where, cur, ended, call = [], {}, None, True, False
     for l in open(K, errors="replace"):
         m = LIN.match(l.rstrip("\n"))
         if not m:
@@ -52,7 +52,10 @@ def load():
             arg = re.sub(r"'.|\"[^\"]*\"|\$[0-9A-Fa-f]+", " ", arg.split(";")[0])
         cur["refs"] |= set(NAME.findall(arg))
         if op:
-            ended = op in ENDS or (op == "puls" and "pc" in arg.lower()) or op in DATA
+            # (2026-12-28) data right after a call, with no label, is the
+            # call's (jsr k_IOCall / fcb n): the code goes on after it
+            call = op in ("jsr", "bsr", "lbsr") or (call and op in DATA and not lab)
+            ended = op in ENDS or (op == "puls" and "pc" in arg.lower()) or (op in DATA and not call)
     return pieces, where
 
 

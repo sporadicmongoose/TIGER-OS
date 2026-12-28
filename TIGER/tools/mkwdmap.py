@@ -12,6 +12,8 @@ the watchdog sums them a block a tick and compares.
 (2026-12-28) Nor the blocks where a screen's driver puts a JMP over the
 Kernal's own drawing (drivers/draw3.asm, d_hooks): the watchdog took that for
 damage, put the Kernal back under the driver and stopped the program.
+(2026-12-28) Nor the frame of the Kernal's second part (kernal/k2.asm): its
+pieces take turns there.
 """
 import os
 import re
@@ -77,6 +79,12 @@ def scan(path):
                 n = None
         if n:
             bad.update(range(tgt - 1, tgt + n + 1))
+    eq = {}
+    for line in open(path, errors="replace"):
+        m = re.match(r"^\s+([0-9A-F]{4})\s.*?\):\d+\s+(K2_FRAME|K2_SIZE)\s+equ\b", line)
+        if m:
+            eq[m[2]] = int(m[1], 16)
+    bad.update(range(eq["K2_FRAME"], eq["K2_FRAME"] + eq["K2_SIZE"]))
     if left:
         raise SystemExit("mkwdmap: %s: not found: %s" % (path, " ".join(sorted(left))))
     return code, bad

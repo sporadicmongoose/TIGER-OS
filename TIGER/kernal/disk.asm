@@ -74,13 +74,20 @@ dv_start        ldx     #im_desc        ; (0.726) the I/O Manager first: the
 dvs_s                                   ; (0.736: the Scheduler, when first
                                         ;   asked for: sc_load)
                 ldx     #dl_desc
-                stx     mdl_d
+                bsr     dvs_r
+                ldx     #kp_desc        ; (2026-12-28) and, the drives known and
+                                        ;   that one's pages free again, the
+                                        ;   place of part 2's pieces (k2.asm)
+; X = a descriptor: its module loaded, run and let go
+dvs_r           stx     mdl_d
+                pshs    x
                 lbsr    md_load
                 bcs     dvs_x
-                jsr     [dl_desc+MD_VEC]
-                ldx     #dl_desc
-                lbra    md_free
-dvs_x           rts
+                ldx     ,s
+                jsr     [MD_VEC,x]
+                ldx     ,s
+                lbsr    md_free
+dvs_x           puls    x,pc
 ; ld_res: X = a manager module's descriptor: loaded, copied to pages of its
 ; own at the pool's top (as the drivers'), its load pages given back.
 ; X = its start, moved with it; carry set: not loaded (none, or no room).
@@ -121,6 +128,10 @@ dl_desc         fcb     $FF,1
                 fdb     s_dlmod
                 fdb     0
 s_dlmod         fcn     "Drivers"
+kp_desc         fcb     $FF,1
+                fdb     s_kpmod
+                fdb     0
+s_kpmod         fcn     "Kernal Part 2"
 im_desc         fcb     $FF,1
                 fdb     s_immod
                 fdb     0

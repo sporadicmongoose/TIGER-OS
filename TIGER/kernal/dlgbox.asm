@@ -1,7 +1,9 @@
 ; SPDX-FileCopyrightText: 2026 The TIGER contributors
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
-; dlgbox.asm - GEOS dialog boxes (high part): DoDlgBox, RstrFrmDialogue
+; dlgbox.asm - GEOS dialog boxes: DoDlgBox, RstrFrmDialogue; ErrorBox
+; (2026-12-28) part 2 of the Kernal, piece 0 (kernal/k2.asm): its variables
+; and all that others hold an address of are there
 ;
 ; DoDlgBox: r0 = dialog table (6809 byte order):
 ;   fcb type        bit 7 DEF_DB_POS: default box (x 32-223, y 32-127),
@@ -36,7 +38,7 @@ DB_SHADOW       equ     1               ; shadow offset, pixels (0.525: RoundBox
                                         ;   smaller redraws faster)
 DB_MAXIC        equ     9               ; (0.548: 8 was full: Settings has 8 panels and OK)
 
-k_DoDlgBox      sts     db_sp           ; RstrFrmDialogue returns from here
+d_DoDlgBox      sts     db_sp           ; RstrFrmDialogue returns from here
                 ldd     <r5             ; preserve caller parameters for DBGETFILES
                 std     db_sv_r5
                 ldd     <r7
@@ -217,7 +219,7 @@ db_getstr       lbsr    db_xy           ; GetString field
                 std     keyVector
                 jsr     GetString
                 lbra    db_loop
-db_gskey        lda     #DBGETSTRING
+d_gskey         lda     #DBGETSTRING
                 lbra    db_ret
 db_sysopv       ldd     #db_sysop
                 std     otherPressVec
@@ -279,7 +281,6 @@ dbe_x           jmp     MainLoop
 ; round it) on the button ENTER presses (the first OK or Open), if any;
 ; db_fi (2026-12-19) its number + 1, 0 none: the arrow keys move it (the
 ; Text Box module's routine 2, apps/textin.asm)
-db_fi           fcb     0
 db_focus        clr     db_fi
                 clrb
 dbf_l           cmpb    db_itab
@@ -365,7 +366,7 @@ dbl_x           rts
 ; ESC = Cancel or No (Apple II GEOS's esc); Y, N, O, C, D = Yes, No, Open,
 ; Cancel, Disk (Wheels' letters). RETURN never answers Yes: a Yes is
 ; typed. Only icons the box has count.
-db_key          ldb     #3*2            ; the file selector's keys first
+d_key           ldb     #3*2            ; the file selector's keys first
                 lbsr    fs_call
                 bcs     dbk_x
                 lda     keyData
@@ -617,20 +618,13 @@ dbu_y1          sta     <r2H
 dbu_x           std     <r4
                 rts
 
-; copy B bytes from X to U
-db_copy         lda     ,x+
-                sta     ,u+
-                decb
-                bne     db_copy
-                rts
-
 ; a system icon was clicked: return its number
-db_sys          ldb     <r0L
+d_sys           ldb     <r0L
                 ldx     #db_cmds
                 lda     b,x
                 bra     db_ret
 ; DBSYSOPV: any other press closes the box
-db_sysop        tst     <mouseData
+d_sysop         tst     <mouseData
                 bmi     dbs_x           ; (release)
                 lda     #DBSYSOPV
 db_ret          cmpa    #OPEN           ; Open (or OK) on a folder in the
@@ -644,13 +638,13 @@ dbr_f           pshs    a
                 bcc     dbr_x
                 rts
 dbr_x           sta     sysDBData
-                bra     k_RstrFrmDialogue
+                bra     d_Rstr
 dbs_x           rts
 
 ;----------------------------------------------------------------------
 ; RstrFrmDialogue: close the box and return from DoDlgBox
 ;----------------------------------------------------------------------
-k_RstrFrmDialogue
+d_Rstr
                 ldb     #2*2            ; the file selector: done (its pages
                 lbsr    fs_call         ;   back to the pool; in its block on a
                 clr     fs_on           ;   MOOH or CoCo 3 it stays: 0.740)
@@ -663,11 +657,11 @@ k_RstrFrmDialogue
                 ldx     #db_sv_vec
                 ldu     #appMain
                 ldb     #16
-                bsr     db_copy
+                lbsr    db_copy
                 ldx     #db_sv_font
                 ldu     #baselineOffset
                 ldb     #16
-                bsr     db_copy
+                lbsr    db_copy
                 lda     db_sv_mon
                 sta     <mouseOn
                 ldd     db_sv_itab
@@ -687,32 +681,161 @@ k_RstrFrmDialogue
 db_pics         fdb     db_btn2,db_btn,db_btn,db_btn,db_btn2,db_btn ; (OK, Open: the default's)
                 include "dbicons.inc"
 
-; state (RAM inside the Kernal's high part)
-db_on           fcb     0
-db_sp           fdb     0
-db_ptr          fdb     0
-db_shad         fcb     0
-db_scl          fcb     0               ; a default box: x positions scaled
-db_bold         fcb     0               ; (db_fit: measuring bold text)
-db_top          fcb     0
-db_bot          fcb     0
-db_left         fdb     0
-db_right        fdb     0
-db_t_cmd        fcb     0
-db_t_pic        fdb     0
-db_t_w          fcb     0               ; width, then height
-db_t_h          fcb     0
-db_t_rtn        fdb     0
-db_sv_mon       fcb     0
-db_sv_itab      fdb     0
-db_sv_dbo       fcb     0
-db_sv_pat       fdb     0
-db_sv_isf       fcb     0
-                                        ; (db_sv_vec, db_sv_font: memmap.inc, 0.714)
-db_cmds         zmb     DB_MAXIC
-                                        ; (db_itab: include/memmap.inc, 0.713)
+; db_shrink (0.533; 2026-11-08: no wasted space in a dialog box
+; on the CoCo 2): a default box that fits 160 wide is shrink-wrapped. Its
+; system buttons move up to 10 below the last text (db_ysh: how far) and
+; the box ends 6 below them (or below the texts, if it has no buttons),
+; centred on the screen. A box with anything else (a text field, its own
+; icons, a graphics string, a file list, a routine) is left as laid out.
+db_shrink       clr     <db_ysh
+                tst     db_scl
+                lbeq    dsk_r
+                ldx     2,s             ; (db_fit's X: the commands)
+                ldd     #$FF00          ; ,s the buttons' bottom row, 1,s
+                pshs    d               ;   their top, 2,s the texts' bottom
+                clr     ,-s
+dsk_l           lda     ,x+
+                beq     dsk_d
+                ldb     1,x             ; (its row)
+                cmpa    #DISK
+                bls     dsk_i
+                cmpa    #DBSYSOPV
+                beq     dsk_l
+                cmpa    #DBOPVEC
+                beq     dsk_2
+                cmpa    #DBTXTSTR
+                beq     dsk_t
+                cmpa    #DBGETSTRING    ; (0.535) a text field: as a text, its
+                beq     dsk_g           ;   box 4 below the baseline
+                cmpa    #DBUSRICON      ; (0.535) a program's icon: as a
+                beq     dsk_u           ;   button
+                cmpa    #DBVARSTR
+                bne     dsk_no
+                leax    -1,x            ; (3 bytes, not 4)
+dsk_t           cmpb    #12             ; (the title is not counted)
+                bls     dsk_4
+                cmpb    2,s
+                bls     dsk_4
+                stb     2,s
+dsk_4           leax    2,x
+dsk_2           leax    2,x
+                bra     dsk_l
+dsk_g           addb    #4
+                bra     dsk_t
+dsk_u           leax    2,x             ; (4 bytes, not 2)
+dsk_i           cmpb    1,s
+                bhs     dsk_i2
+                stb     1,s
+dsk_i2          cmpb    ,s
+                bls     dsk_2
+                stb     ,s
+                bra     dsk_2
+dsk_d           ldb     2,s             ; the texts' bottom (descenders)
+                addb    #5
+                lda     1,s
+                inca
+                beq     dsk_h           ; no buttons
+                lda     2,s             ; the buttons: 10 below the texts
+                adda    #10
+                pshs    a
+                lda     2,s
+                suba    ,s+
+                bls     dsk_b
+                sta     <db_ysh
+dsk_b           ldb     ,s
+                subb    <db_ysh
+                addb    #16
+                lda     2,s             ; (not above the texts' bottom: an
+                adda    #5              ;   icon may be beside them)
+                pshs    a
+                cmpb    ,s+
+                bhs     dsk_h
+                tfr     a,b
+dsk_h           addb    #6              ; B = the height: centred
+                pshs    b
+                ldb     <scrYMax        ; (rows + 1 - height) / 2
+                addb    #2
+                subb    ,s
+                rorb                    ;   (SUBB's borrow is the sign)
+                stb     db_top
+                addb    ,s+
+                decb
+                stb     db_bot
+dsk_no          leas    3,s
+dsk_r           rts
 
-; DBGETFILES state
-db_sv_r5        fdb     0
-db_sv_r7        fdb     0
-db_sv_r10       fdb     0
+;----------------------------------------------------------------------
+; (0.745) ErrorBox: X = an error code (as a call returned it), Y = what it
+; concerns (0-ended) or 0: the "Error Messages" module's box (the message
+; first, then "Error 13 (DEV_NOT_FOUND)"; apps/errors.asm). If it cannot be
+; loaded (no memory, a disk without it) the number alone: "Error 13".
+; ErrorText: X = a code, U = 80 bytes: its message as one line (carry set,
+; "Error 13" there, without the module). docs/error-codes.md.
+d_ErrorBox      stx     er_code
+                ldb     #0*2
+                lbsr    erb_go
+                bcc     erb_x
+                ldu     #er_buf         ; the number alone
+                stu     <a2
+                jsr     erb_num
+                ldd     #er_dlg
+                std     <r0
+                jsr     DoDlgBox
+erb_x           ldx     #er_desc
+                lbsr    md_free
+                andcc   #$FE
+                rts
+d_ErrorText     stx     er_code
+                pshs    u
+                ldb     #1*2
+                bsr     erb_go
+                puls    u
+                lbcc    erb_x
+                bsr     erb_num
+                lbsr    erb_x
+                orcc    #1
+                rts
+erb_go          pshs    d,x,y,u
+                ldx     #er_desc
+                lbra    md_go
+; "Error 13" at U
+erb_num         pshs    u
+                ldx     #s_errn
+ern_c           lda     ,x+
+                sta     ,u+
+                bne     ern_c
+                leau    -1,u
+                ldb     er_code+1
+                lda     #100
+                bsr     ern_d
+                lda     #10
+                bsr     ern_d
+                addb    #'0
+                stb     ,u+
+                clr     ,u
+                puls    u,pc
+ern_d           pshs    a
+                clra
+ernd_l          cmpb    ,s
+                blo     ernd_w
+                subb    ,s
+                inca
+                bra     ernd_l
+ernd_w          leas    1,s
+                tsta                    ; (a leading 0 left out: U at "Error ")
+                bne     ernd_p
+                pshs    d
+                ldd     4,s             ; (the start, + "Error ")
+                addd    #6
+                pshs    d
+                cmpu    ,s++
+                puls    d
+                beq     ernd_x
+ernd_p          adda    #'0
+                sta     ,u+
+ernd_x          rts
+er_dlg          fcb     DEF_DB_POS|1
+                fcb     DBVARSTR,12,30,a2
+                fcb     OK,2,72
+                fcb     0
+s_errn          fcn     "Error "

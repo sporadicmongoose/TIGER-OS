@@ -68,14 +68,25 @@ def check(name, ok, detail=""):
         fails.append(name)
 
 
+K2 = {}                                 # (2026-12-28) the Kernal's second part
+K2_AT = 0x7000
+
+
 class Bus:
-    def __init__(self, disk=None):
+    def __init__(self, disk=None, parts=True):
         self.m = bytearray(65536)
         # (0.612) as start-up leaves it: the save-under stack empty (sv_sp =
         # SV_BUF, include/memmap.inc); LdApplic empties it, and with sv_sp 0
         # it never would
         self.m[0x1C00], self.m[0x1C01] = SV_BUF >> 8, SV_BUF & 255
         self.m[0x9500:0x9500 + len(IMAGE)] = IMAGE  # (the image starts at MM_BASE)
+        if not K2:
+            K2.update(kernal_symbols(["k2_src", "k2_adr", "k2_blk", "k2_cur"]))
+        if parts:                               # its piece 1 in the pool, as "Kernal
+            p = open(os.path.join(BUILD, "kpart2.bin"), "rb").read()[2048:]
+            self.m[K2_AT:K2_AT + 2048] = p      # Part 2" leaves it on a floppy's start
+            self.m[K2["k2_src"]] = 2
+            self.m[K2["k2_adr"]:K2["k2_adr"] + 2] = K2_AT.to_bytes(2, "big")
         self.disk = bytearray(PRISTINE if disk is None else disk)
         if len(self.disk) > 35 * 18 * 256:      # (0.678) the 720K system disk:
             self.m[0x848D:0x8492] = bytes([2, 0x0F, 0x0F, 0, 0])   # 80 tracks DS 3.5"
@@ -221,6 +232,11 @@ def main():
     check("curDirHead contains RBF identification sector",
           bus.m[curDirHead + 0x11] == 0 and bus.m[curDirHead + 0x12] == 18)  # DD.SPT = 18
 
+    print("the Kernal's second part")
+    bus0 = Bus(parts=False)
+    bus0, cpu = call("CalcBlksFree", bus=bus0)
+    check("not known where it is: carry set, X = 5, nothing else happens",
+          err(cpu) == 5 and cpu.s == STACK_TOP and bus0.m[K2["k2_cur"]] == 0, (err(cpu), hex(cpu.s), bus0.m[K2["k2_cur"]]))
     print("CalcBlksFree")
     bus, cpu = call("CalcBlksFree", bus=bus)
     free_blocks = reg16(bus, r4)

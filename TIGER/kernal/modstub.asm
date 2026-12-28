@@ -470,29 +470,6 @@ md_free         lda     MD_H,x
 mdf_x           rts
 
 ;----------------------------------------------------------------------
-; (0.745) ErrorBox: X = an error code (as a call returned it), Y = what it
-; concerns (0-ended) or 0: the "Error Messages" module's box (the message
-; first, then "Error 13 (DEV_NOT_FOUND)"; apps/errors.asm). If it cannot be
-; loaded (no memory, a disk without it) the number alone: "Error 13".
-; ErrorText: X = a code, U = 80 bytes: its message as one line (carry set,
-; "Error 13" there, without the module). docs/error-codes.md.
-k_ErrorBox      stx     er_code
-                ldb     #0*2
-                lbsr    erb_go
-                bcc     erb_x
-                ldu     #er_buf         ; the number alone
-                stu     <a2
-                jsr     erb_num
-                ldd     #er_dlg
-                std     <r0
-                jsr     DoDlgBox
-erb_x           ldx     #er_desc
-                bsr     md_free
-                andcc   #$FE
-                rts
-
-
-;----------------------------------------------------------------------
 ; Far calls (docs/virtual-memory.md section 12): "Far Calls"
 ; (apps/farcall.asm; 2026-12-27, out of the Kernal). The first one comes
 ; here: the module is loaded and takes the vector. It cannot be loaded: the

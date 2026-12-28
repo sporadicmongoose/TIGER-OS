@@ -25,3 +25,5 @@ kernal/xcstub.asm 1
 apps/setframe.inc 1
 apps/xcache.asm 1
 apps/tigerwrite/tigerwrite.asm 1
+kernal/k2.asm 2
+apps/kpart2.asm 2

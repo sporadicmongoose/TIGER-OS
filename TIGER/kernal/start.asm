@@ -100,6 +100,7 @@ cb_c            clr     ,x+             ;   3's RAM does not start at 0: the
                 bne     cb_c            ;   utility's and opened drive
                 clr     DTK_V           ; (0.558: the deskTop's menus not kept)
                 clr     bw_lsn          ;   utilDrive, garbage: 0 files)
+                clr     k2_src          ; (part 2's pieces: not found yet)
                 clr     bw_lsn+1        ; (vidFull, vidQuit: vm_init)
                 clr     curDrive
                 lda     #DRV_T80|DRV_DS|DRV_35IN
