@@ -859,7 +859,7 @@ def full_tests():
             return bytes(bus.phys[o:o + 160])
 
         bad = [r for r in range(225) if got(r) != want(r)]
-        ok &= check(tag + ": all 225 rows turned (%d 60ths), across the blocks' ends" % n, not bad and n in (15, 16), (bad[:8], n))
+        ok &= check(tag + ": all 225 rows turned (%d 60ths), across the blocks' ends" % n, not bad and n in (23, 24), (bad[:8], n))
         ok &= check(tag + ": the window as it was", bus.m[WIN_TR] == 0x39 and bus.m[WIN3] == 0x39)
         for _ in range(225):
             bus.call_at(irq)
@@ -914,8 +914,8 @@ def desk_tests():
         while bus.m[POOL + 14] and n < 20:      # DK_ANY
             bus.call_at(irq)
             n += 1
-        ok &= check(tag + ": every row turned in %d 60ths (16 rows each)" % n,
-                    n in (12, 13) and all(gime_row(r) == want_row(r) for r in range(192)), n)
+        ok &= check(tag + ": every row turned in %d 60ths" % n,
+                    n in (19, 20, 21) and all(gime_row(r) == want_row(r) for r in range(192)), n)
         ok &= check(tag + ": the window as it was", bus.m[WIN_TR] == 0x39 and bus.m[WIN3] == 0x39)
         # a write: g_dirty names rows 50-52 (every register kept), the next 60th turns them
         for r in (50, 51, 52):

@@ -36,7 +36,10 @@ SCR_SIZE        equ     6144
 DB_SEG          equ     $C000           ; where the work's part runs: segment 6,
 DB_TR           equ     MOOH_TR0+6      ;   its register
 DB_OWN          equ     GIME_OWN+6      ;   and the block that is always there
-DB_ORG          equ     DB_SEG+$1400    ; (the hashes and marks end at $12E1)
+DB_HASH         equ     DB_SEG+$1000    ; the rows' hashes, 2 bytes each,
+DB_VALID        equ     DB_SEG+$1200    ;   and which are good
+DB_ORG          equ     DB_SEG+$1400    ; the work's part
+DB_WTAB         equ     DB_SEG+$1D00    ; kinds 1 and 2's table, 512 bytes
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -475,7 +478,9 @@ dkp_x           puls    d,x,y,u,pc
 ;----------------------------------------------------------------------
 ; The resident part (copied; position-independent; include/gimedesk.inc
 ; gives the offsets the code below must keep)
-DK_N            equ     16              ; rows turned each 60th, at most
+DK_N            equ     16              ; rows turned each 60th, at most (kind 3:
+                                        ;   a third of the frame's time)
+DK_N2           equ     10              ; the other kinds (2026-12-27; half of it)
 dk_beg          lbra    dk_show
                 lbra    dk_hide
                 fdb     0               ; DK_OIRQ
@@ -580,7 +585,11 @@ dk_conv         leau    DK_ANY,x
                 sta     dk_frc,pcr      ;   hash kept for the sweep)
                 clr     DK_ANY,x
                 lda     #DK_N
-                sta     dk_n,pcr
+                ldb     db_h+DK_KIND,pcr
+                cmpb    #3
+                beq     dkc_k
+                lda     #DK_N2
+dkc_k           sta     dk_n,pcr
                 leau    DK_MAP,x
                 clrb
 dkc_b           lda     b,u             ; a byte of the map: rows marked?
@@ -665,7 +674,15 @@ dkr_c           lda     ,x+
                 decb
                 bne     dkr_c
                 leax    dk_buf,pcr
-dkr_h           lbsr    dk_same         ; (2026-12-22) the same as when last
+dkr_h           tst     dk_frc,pcr      ; (2026-12-27) to be turned anyway: no
+                beq     dkr_h2          ;   hash now (it cost more than the
+                ldy     #DB_VALID       ;   turn), the sweep makes it
+                ldb     ,s
+                clra
+                leay    d,y
+                clr     ,y
+                bra     dk_rw2
+dkr_h2          lbsr    dk_same         ; (2026-12-22) the same as when last
                 lbcc    dkr_s           ;   turned: nothing to do
                 bra     dk_rw2
 dkr_s           puls    a,u,pc
@@ -710,7 +727,72 @@ dkw_o           pshs    d
                 anda    #$1F
                 addd    #WIN_ADDR
                 tfr     d,y
-                leau    dk_tab,pcr
+                lda     db_h+DK_KIND,pcr ; (2026-12-27) the quick ways, for a
+                cmpa    #3              ;   row that ends in this block
+                bhi     dkq_no
+                beq     dkq_3
+                cmpy    #WIN_ADDR+$2000-64
+                bhi     dkq_no
+                tfr     x,u             ; kinds 1 and 2: a byte -> 2 by DB_WTAB
+                lda     #8
+dkq_l
+                ldb     ,u+
+                ldx     #DB_WTAB
+                abx
+                abx
+                ldx     ,x
+                stx     ,y++
+                ldb     ,u+
+                ldx     #DB_WTAB
+                abx
+                abx
+                ldx     ,x
+                stx     ,y++
+                ldb     ,u+
+                ldx     #DB_WTAB
+                abx
+                abx
+                ldx     ,x
+                stx     ,y++
+                ldb     ,u+
+                ldx     #DB_WTAB
+                abx
+                abx
+                ldx     ,x
+                stx     ,y++
+                deca
+                bne     dkq_l
+                puls    a,u,pc
+dkq_3           cmpy    #WIN_ADDR+$2000-32
+                bhi     dkq_no
+                tfr     x,u             ; kind 3: the row's 32 bytes
+                pulu    d,x
+                std     ,y
+                stx     2,y
+                pulu    d,x
+                std     4,y
+                stx     6,y
+                pulu    d,x
+                std     8,y
+                stx     10,y
+                pulu    d,x
+                std     12,y
+                stx     14,y
+                leay    16,y
+                pulu    d,x
+                std     ,y
+                stx     2,y
+                pulu    d,x
+                std     4,y
+                stx     6,y
+                pulu    d,x
+                std     8,y
+                stx     10,y
+                pulu    d,x
+                std     12,y
+                stx     14,y
+                puls    a,u,pc
+dkq_no          leau    dk_tab,pcr
                 lda     db_h+DK_SB,pcr ; (32; 80 and 40 for kinds 4 and 5)
                 sta     dk_k,pcr
                 lda     db_h+DK_KIND,pcr
@@ -781,11 +863,10 @@ dk4_n           dec     dk_k,pcr
 ; are in the last GIME screen block, past what the GIME shows. A change
 ; in one word always gives a new hash: each step, an add and a 16-bit
 ; turn, is one to one on the 16 bits. dk_frc turns the row whatever its
-; hash: rows g_dirty marked (always turned, their hash kept for the
-; sweep) and every 16th round of the sweep. So the sweep, a row each
+; hash: every 16th round of the sweep. So the sweep, a row each
 ; 60th, costs a hash (about 250 cycles for 32 bytes) instead of a turn
-; for a row that hasn't changed. Leaves the window on that block (dk_conv
-; puts it back). Keeps X.
+; for a row that hasn't changed. Rows g_dirty marked are turned without
+; coming here, their mark cleared (2026-12-27). Keeps X.
 dk_same         pshs    x               ; the hash: its row's words, each
                 lda     db_h+DK_SB,pcr ;  added, then the sum turned a bit
                 lsra
@@ -798,21 +879,14 @@ dks_h           addd    ,x++            ; (2026-12-22: a 16-bit turn, not
                 dec     dk_hk,pcr
                 bne     dks_h
                 std     dk_hv,pcr
-                lda     db_h+DK_B0,pcr ; the last screen block
-                adda    db_h+DK_NB,pcr
-                deca
-                sta     >win3
-                sta     >WIN_TR
-                clra
-                ldb     4,s             ; (the row: dk_row's A)
+                clra                    ; (they are in this very block, mapped
+                ldb     4,s             ;   at DB_SEG: 2026-12-27)
+                tfr     d,y             ; (the row: dk_row's A)
                 lslb
                 rola
-                addd    #WIN_ADDR+$1000
+                addd    #DB_HASH
                 tfr     d,x
-                clra
-                ldb     4,s
-                addd    #WIN_ADDR+$1200
-                tfr     d,y
+                leay    DB_VALID,y
                 tst     dk_frc,pcr
                 bne     dks_n
                 tst     ,y
@@ -832,22 +906,31 @@ dks_n           ldd     dk_hv,pcr
                 rts
 ; dk_inv: IRQs held: no row's hash valid (every row turned again)
 dk_inv          pshs    d,y
-                lda     >win3
-                pshs    a
-                lda     db_h+DK_B0,pcr
-                adda    db_h+DK_NB,pcr
-                deca
-                sta     >win3
-                sta     >WIN_TR
-                ldy     #WIN_ADDR+$1200
+                ldy     #DB_VALID
                 ldb     #225
 dki_l           clr     ,y+
                 decb
                 bne     dki_l
-                puls    a
-                sta     >win3
-                sta     >WIN_TR
                 puls    d,y,pc
+; dk_wt (2026-12-27): kinds 1 and 2: DB_WTAB: the 2 bytes of each byte of the
+; 1-bit screen, by the nibble table (U kept)
+dk_wt           pshs    u
+                leau    dk_tab,pcr
+                ldx     #DB_WTAB
+                clr     dk_k,pcr
+dwt_l           ldb     dk_k,pcr
+                lsrb
+                lsrb
+                lsrb
+                lsrb
+                lda     b,u
+                ldb     dk_k,pcr
+                andb    #15
+                ldb     b,u
+                std     ,x++
+                inc     dk_k,pcr
+                bne     dwt_l
+                puls    u,pc
 
 ; DK_SHOW: the GIME on the desk's screen, its colours, every row marked
 dk_sho          tfr     x,u             ; its layout as it is now
@@ -858,6 +941,11 @@ dks_c           lda     ,x+
                 decb
                 bne     dks_c
                 lbsr    dk_inv          ; (every row turned again)
+                lda     db_h+DK_KIND,pcr
+                cmpa    #3
+                bhs     dks_wt
+                bsr     dk_wt
+dks_wt
                 lda     gimeNat         ; the GIME's own modes (2026-12-27: INIT0
                 ora     #$80            ;   as gimeNat has it)
                 sta     gimeNat
@@ -938,7 +1026,7 @@ dk_buf          equ     dk_tab+32       ; kinds 4 and 5's: a row of the 1-bit
                 ifgt    dk_end-dk_beg-DK_PGW*256
                 error   "DK_PGW: too few pages"
                 endc
-                ifgt    dk_buf+80-db_beg+DB_ORG-DB_SEG-$2000
+                ifgt    dk_buf+80-db_beg+DB_ORG-DB_WTAB
                 error   "the work's part: past its block"
                 endc
 
