@@ -924,7 +924,7 @@ $(BUILD)/vidvdg.mod $(BUILD)/vidgime.mod: drivers/vidfull.asm $(BUILD)/geosjt.in
 # GIME Desk)
 $(BUILD)/v3k.inc: $(BUILD)/kernal720.bin tools/ksyms.py
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst g_dirty dk_live mm_newtop mm_lock mm_dispose > $@
-$(BUILD)/video3.mod: drivers/video3.asm drivers/video3cmp.inc $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
+$(BUILD)/video3.mod: drivers/video3.asm $(BUILD)/v3k.inc include/gimedesk.inc drivers/video3cmp.inc $(BUILD)/geosjt.inc $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
 	$(LWASM) $(APPFLAGS) --format=raw --list=$(BUILD)/video3.lst -o $(BUILD)/video3.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/video3.raw $@
 # (2026-12-26) DvSave and DvRestore, split from GIME Video: "GIME Save", which

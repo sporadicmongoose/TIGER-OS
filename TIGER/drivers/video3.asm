@@ -66,6 +66,8 @@
                 include "geosapi.inc"
                 include "geosvars.inc"
                 include "memmap.inc"
+                include "gimedesk.inc"
+                include "v3k.inc"
 
 GIME_INIT0R     equ     $FF90
 GIME_VMODE      equ     $FF98           ; bit 7 graphics, bit 3 50 Hz
@@ -239,6 +241,27 @@ vf_m4c          lda     ,u+
                 leau    v_palart,pcr
                 lbra    vf_scr
 
+; v_hide (2026-12-28): GIME Screen, the GUI on the GIME's own 320 x 225, puts
+; itself away: its code is in the memory a small mode shows. VidGUI (Video)
+; has it back. A colour desk only stops, by vidFull. Every register kept
+v_hide          pshs    d,x
+                lda     g_dirty
+                cmpa    #$7E
+                bne     vhd_x
+                ldx     g_dirty+1
+                leax    -DK_MARK,x
+                ldd     DK_MAG,x
+                cmpd    #$4453          ; "DS"
+                bne     vhd_x
+                ldd     DK_OIRQ,x       ; (a desk has an interrupt)
+                bne     vhd_x
+                jsr     DK_HIDE,x
+                ldx     #GIME_PAL       ; (black until the mode is on)
+vhd_b           clr     ,x+
+                cmpx    #GIME_PAL+16
+                blo     vhd_b
+vhd_x           puls    d,x,pc
+
 ; a GIME mode: A = its number, B = the lines' choice
 vf_gime         leax    v_rec,pcr
                 sta     V3_MODE,x
@@ -318,6 +341,7 @@ vs_blk          ldd     v_isz,pcr       ; else blocks: (size + 8191) / 8192 a
                 rts
 vs_got          sta     v_b0,pcr
 vs_mem          jsr     MouseOff
+                lbsr    v_hide
                 lda     v_rec+V3_MODE,pcr
                 inca
                 sta     vidFull

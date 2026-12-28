@@ -293,6 +293,10 @@ ds_show         pshs    cc,d,x,y,u
                 bne     dsw_on
                 jsr     TempHideMouse
                 orcc    #CC_I
+                ldx     #$FFB0          ; (black until it is on: its code goes
+dsw_b           clr     ,x+             ;   where a 256 x 192 screen shows)
+                cmpx    #$FFC0
+                blo     dsw_b
                 lda     ds_beg+DK_B0,pcr
                 adda    #F_NB-1
                 sta     >DB_TR
