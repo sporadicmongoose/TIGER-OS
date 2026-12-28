@@ -49,6 +49,7 @@ for line in open(os.path.join(ROOT, "include", "theme.inc")):
 
 BASE, THEME = 0x5000, 0x6000
 bus = T.Bus()
+bus.m[0x68:0x6A], bus.m[0xAE] = b"\0\xFF", 191            # scrXMax, scrYMax: the Kernal's start-up sets them
 mod = open(raw, "rb").read()
 bus.m[BASE:BASE + len(mod)] = mod
 

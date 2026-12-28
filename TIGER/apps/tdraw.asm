@@ -46,6 +46,8 @@ mod_start       fdb     M_SYNC
 mod_name        fcs     "Display Manager"
 td_exports      fdb     dm_entry
 g_lm            equ     $84             ; (the Kernal's drawing scratch, kernal/kvars.inc)
+scrXMax         equ     $68             ;   and the screen's last dot (16 bits) and row: 255,
+scrYMax         equ     $AE             ;   191, or a wider screen's (2026-12-28)
 g_rm            equ     $85
 g_cnt           equ     $86
 g_tmp           equ     $87
@@ -553,11 +555,11 @@ td_pset         lbsr    tp_pt
                 lda     ,x+
                 stx     <r0
                 ldd     td_qx,pcr
-                cmpd    #SCR_WIDTH-1
+                cmpd    <scrXMax
                 bhi     tl_x
                 std     <r3
                 ldb     td_qy,pcr
-                cmpb    #SCR_HEIGHT-1
+                cmpb    <scrYMax
                 bhi     tl_x
                 stb     <r11L
                 lda     -1,x
@@ -623,14 +625,14 @@ td_circ         lbsr    tp_pt
                 ldb     td_rad,pcr
                 clra
                 addd    <r3
-                cmpd    #SCR_WIDTH-1
+                cmpd    <scrXMax
                 bhi     tc_x
                 std     <r4
                 lda     td_qy,pcr
                 sta     <r2L
                 adda    td_rad,pcr
                 bcs     tc_x
-                cmpa    #SCR_HEIGHT-1
+                cmpa    <scrYMax
                 bhi     tc_x
                 sta     <r2H
                 lda     #$FF            ; a pill's radius: half its height
@@ -864,7 +866,7 @@ td_r4           ldx     <r0
                 std     <r0
                 ldb     2,x
                 bsr     rb_cx
-                cmpd    #SCR_WIDTH-1
+                cmpd    <scrXMax
                 bhi     td4_o
                 std     <r4
                 ldb     ,x
@@ -872,7 +874,7 @@ td_r4           ldx     <r0
                 std     <r3
                 ldb     3,x
                 bsr     rb_cy
-                cmpb    #SCR_HEIGHT-1
+                cmpb    <scrYMax
                 bhi     td4_o
                 stb     <r2H
                 ldb     1,x

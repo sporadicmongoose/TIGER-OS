@@ -207,6 +207,8 @@ dbl_nr          bsr     db_next         ; the next row
 dm_ret          puls    cc,d,x,y,u
                 andcc   #$FE
                 rts
+dm_bad          ldx     #INV_PARAM      ; (2026-12-28) carry set, X = why
+dm_nox          stx     3,s
 dm_no           puls    cc,d,x,y,u      ; (not here: carry set)
                 orcc    #1
                 rts
@@ -651,7 +653,7 @@ dmf_f           stx     <db_src      ; a full-screen mode: byte by byte
 ;----------------------------------------------------------------------
 dm_color        pshs    cc,d,x,y,u
                 tst     dm_fs,pcr
-                lbne    dm_no
+                lbne    dm_bad
                 bsr     dmc_n
                 cmpb    #2
                 beq     dmc_t
@@ -783,7 +785,7 @@ DMR_BPR         equ     6               ; (2) bytes a row
 DMR_BYTES       equ     8               ; (2)
 dm_full         pshs    cc,d,x,y,u
                 tstb                    ; (two screens: not yet)
-                lbmi    dm_no
+                lbmi    dm_bad
                                         ; (2026-12-22: on a MOOH or Color
                                         ;   Computer 3 too, now that this is
                                         ;   the Display Manager's, in the
@@ -807,8 +809,7 @@ dmu_v           inc     td_busy         ; (2026-12-26: not let go while
                 jsr     VidFull         ;   Video and GIME Video are read in:
                 dec     td_busy         ;   they were loaded over this code)
                 bcc     dmu_ok
-                stx     3,s             ; (the error in X)
-                lbra    dm_no
+                lbra    dm_nox          ; (the error in X)
 dmu_ok          leay    1,x             ; the driver's record, its addresses
                 leax    dm_rec+DMR_WIDTH,pcr ; left behind
                 ldb     #DMR_BYTES+2-1
