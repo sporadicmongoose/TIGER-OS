@@ -130,9 +130,10 @@ dsk_b           ldb     ,s
                 tfr     a,b
 dsk_h           addb    #6              ; B = the height: centred
                 pshs    b
-                lsrb
-                negb
-                addb    #SCR_HEIGHT/2
+                ldb     <scrYMax        ; (rows + 1 - height) / 2
+                addb    #2
+                subb    ,s
+                rorb                    ;   (SUBB's borrow is the sign)
                 stb     db_top
                 addb    ,s+
                 decb

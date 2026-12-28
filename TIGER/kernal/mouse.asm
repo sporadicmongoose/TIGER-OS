@@ -390,12 +390,12 @@ mh_x            puls    cc,d,x,u,pc
 ; a dragged icon)
 k_HideOnlyMouse pshs    cc,d,x,y,u
                 clra
-                ldb     #SCR_HEIGHT-1
+                ldb     <scrYMax
                 bsr     m_hide
                 puls    cc,d,x,y,u,pc
 k_TempHideMouse pshs    cc,d,x,y,u
                 clra
-                ldb     #SCR_HEIGHT-1
+                ldb     <scrYMax
                 bsr     m_hide
                 orcc    #CC_I
                 tst     spr_drawn,pcr
@@ -559,9 +559,9 @@ mr_spd          sta     <m_speed
                 bmi     mr_left
                 clra
                 addd    <mouseXPos      ; B = pixels, A = 0
-                cmpd    #SCR_WIDTH-1
+                cmpd    <scrXMax
                 bls     mr_sx
-                ldd     #SCR_WIDTH-1
+                ldd     <scrXMax
                 bra     mr_sx
 mr_left         ldd     <mouseXPos
                 subb    <m_tmp
@@ -591,9 +591,9 @@ mr_y            ldb     <m_dy           ; y
                 pshs    b
                 adda    ,s+
                 bcs     mr_ybot
-                cmpa    #SCR_HEIGHT-1
+                cmpa    <scrYMax
                 bls     mr_sy
-mr_ybot         lda     #SCR_HEIGHT-1
+mr_ybot         lda     <scrYMax
                 bra     mr_sy
 mr_up           pshs    b
                 suba    ,s+

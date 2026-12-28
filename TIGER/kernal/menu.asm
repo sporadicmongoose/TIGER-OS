@@ -285,12 +285,12 @@ k_RecoverMenu   lbsr    ov_clear
 mn_shbox        tst     menuNumber
                 beq     msb_x
                 lda     <r2H
-                cmpa    #SCR_HEIGHT-1
+                cmpa    <scrYMax
                 bhs     msb_1
                 inca
 msb_1           sta     <r2H
                 ldd     <r4
-                cmpd    #SCR_WIDTH-1
+                cmpd    <scrXMax
                 bhs     msb_2
                 addd    #1
 msb_2           std     <r4

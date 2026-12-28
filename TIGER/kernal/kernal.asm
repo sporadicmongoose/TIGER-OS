@@ -150,6 +150,14 @@ ks_clk          lbsr    tick_detect     ; NTSC or PAL: 60 or 50 frames a second
                 sta     <dispBufferOn
                 clra
                 jsr     SetPattern
+                ldd     #SCR_WIDTH      ; the screen's size, for programs
+                std     scrWidth        ;   (2026-12-28: and its last dot and
+                subd    #1              ;   row, for the Kernal's own limits)
+                std     <scrXMax
+                lda     #SCR_HEIGHT
+                sta     scrHeight
+                deca
+                sta     <scrYMax
                 lbsr    t_init
                 lbsr    m_init
                 lbsr    hi_init
@@ -163,10 +171,6 @@ ks_clk          lbsr    tick_detect     ; NTSC or PAL: 60 or 50 frames a second
 cfv_0           clr     ,x+
                 decb
                 bne     cfv_0
-                ldd     #SCR_WIDTH      ; the screen's size, for programs
-                std     scrWidth
-                lda     #SCR_HEIGHT
-                sta     scrHeight
                 clr     clkFmt          ; the clock: 12-hour, MM/DD/YY until
                 bsr     cf_init         ; the drives: 2 standard until
                 lbsr    cf_boot         ; the boot disk (its kind: drive A's),

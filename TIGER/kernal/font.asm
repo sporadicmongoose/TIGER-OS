@@ -16,11 +16,11 @@
 ; text state at start-up: system font, plain, whole screen
 t_init          clr     <currentMode
                 clr     <windowTop
-                lda     #SCR_HEIGHT-1
+                lda     <scrYMax
                 sta     <windowBottom
                 ldd     #0
                 std     <leftMargin
-                ldd     #SCR_WIDTH-1
+                ldd     <scrXMax
                 std     <rightMargin
                 bra     t_usf
 

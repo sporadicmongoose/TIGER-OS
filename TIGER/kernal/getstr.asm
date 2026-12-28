@@ -97,9 +97,9 @@ pr_draw         ldd     <r2
                 adda    pr_h
                 bcs     prd_cap
                 deca
-                cmpa    #SCR_HEIGHT-1
+                cmpa    <scrYMax
                 bls     prd_y
-prd_cap         lda     #SCR_HEIGHT-1
+prd_cap         lda     <scrYMax
 prd_y           sta     <r2H
                 ldd     gs_x
                 std     <r3

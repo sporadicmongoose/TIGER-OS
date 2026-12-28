@@ -1581,11 +1581,11 @@ ra_nm           lds     da_sp           ; return from LdDeskAcc
                 rts
 ; r2-r4: the whole screen
 sv_full         clr     <r2L
-                lda     #SCR_HEIGHT-1
+                lda     <scrYMax
                 sta     <r2H
                 ldd     #0
                 std     <r3
-                ldd     #SCR_WIDTH-1
+                ldd     <scrXMax
                 std     <r4
                 rts
 ra_none         lbsr    k_UseSystemFont

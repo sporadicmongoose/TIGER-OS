@@ -31,7 +31,8 @@ tx_curon        equ     $64             ; cursor currently drawn
 k_coldflag      equ     $65             ; $A5 once a cold start has run
 tx_inv          equ     $66             ; nonzero: white text on black
 kb_row          equ     $67             ; scan loop row counter
-k_shown         equ     $68             ; 16-bit, frame count last displayed
+scrXMax         equ     $68             ; 16-bit, (2026-12-28) the screen's last dot across
+                                        ;   (scrWidth - 1: 255 at 256 x 192) and its
 k_lastkey       equ     $6A             ; last key code read
 kb_caps         equ     $6C
 kb_rkey         equ     $6D             ; key index being repeated ($FF none)
@@ -75,6 +76,7 @@ bm_w            equ     $A9             ; bytes left in this row
 bm_h            equ     $AA             ; rows left
 gt_n            equ     $AB             ; test screen counter
 bm_other        equ     $AC             ; BitOtherClip flag
+scrYMax         equ     $AE             ;   last row (scrHeight - 1: 191); set by sc_size
 
 ; Text ($B0-$CF)
 baselineOffset  equ     $B0             ; GEOS font state (LoadCharSet)

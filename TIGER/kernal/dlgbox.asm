@@ -605,15 +605,15 @@ db_union        bsr     db_rect
                 lda     db_bot
                 adda    #DB_SHADOW
                 bcs     dbu_y
-                cmpa    #SCR_HEIGHT-1
+                cmpa    <scrYMax
                 bls     dbu_y1
-dbu_y           lda     #SCR_HEIGHT-1
+dbu_y           lda     <scrYMax
 dbu_y1          sta     <r2H
                 ldd     db_right
                 addd    #DB_SHADOW
-                cmpd    #SCR_WIDTH-1
+                cmpd    <scrXMax
                 bls     dbu_x
-                ldd     #SCR_WIDTH-1
+                ldd     <scrXMax
 dbu_x           std     <r4
                 rts
 
