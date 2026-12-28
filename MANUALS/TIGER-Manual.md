@@ -1,8 +1,8 @@
 # TIGER Manual
 
-As of 27 December 2026, TIGER 0.8.19
+As of 28 December 2026, TIGER 0.8.44
 
-This manual covers TIGER, the GEOS-like operating system for the Color Computer 2, with the Color Computer 3 and the Dragon 64 versions in development: what it is, how to use it, how to write programs for it, and every call in its API.
+This manual covers TIGER, the GEOS-inspired operating system for the Color Computer 2, with the Color Computer 3 and the Dragon 64 versions in development: what it is, how to use it, how to write programs for it, and every call in its API.
 
 ## How to use this manual
 
@@ -54,9 +54,9 @@ Part 1 explains what TIGER is, what you need to run it, how to start it and how 
 
 ## Welcome to TIGER
 
-TIGER (TIGER-OS) stands for TRS-80 Interactive Graphical Environment and Research Operating System. It is a graphical operating system for the Tandy Color Computer. It gives the machine a desktop you work with by pointer: windows, icons, pull-down menus, dialog boxes and desk accessories. It runs on a stock 64K Color Computer 2 with floppy drives, and it uses a hard drive, extra memory and the other hardware it finds.
+TIGER (TIGER-OS) stands for TRS-80 Interactive Graphical Environment and Research Operating System. It is a graphical operating system for the Tandy Color Computer. It gives the machine a desktop you work with by pointer: windows, icons, pull-down menus, dialog boxes and desk accessories. It runs on a stock 64K Color Computer 2 with a hard drive or an SD card, and it uses extra memory and the other hardware it finds.
 
-TIGER is GEOS-like. Its programming interface is GEOS's, rewritten for the 6809 and not ported, so GEOS programmers find the calls they know. It borrows from OS-9 too. TIGER's disks use the OS-9 file system, programs and drivers are OS-9-style modules, and memory is handled in 8K blocks.
+TIGER is GEOS-inspired. Its programming interface is GEOS's, rewritten for the 6809 and not ported, so GEOS programmers find the calls they know. It borrows from OS-9 too. TIGER's disks use the OS-9 file system, programs and drivers are OS-9-style modules, and memory is handled in 8K blocks.
 
 TIGER is not a version of OS-9, and it does not run beneath another system. It owns the machine, as GEOS does on the Commodore 64.
 
@@ -71,47 +71,66 @@ A program written for the Color Computer 2 runs unchanged on the other machines.
 ## What you need
 
 - **A Color Computer 2 with 64K**, NTSC or PAL. TIGER measures the frame rate when it starts. Both the Motorola 6809 and the Hitachi 6309 work.
-- **A way to load it.** A floppy drive of 35, 40 or 80 tracks, single or double sided, will do. A hard drive is better, because TIGER is hard-drive centric and runs from it.
+- **A hard drive or an SD card.** TIGER needs one to operate, and runs from it: an IDE hard drive, a CoCo SDC, a MOOH’s SD card, or a hard drive image served over DriveWire or the Becker port (which is how FujiNet connects).
 - **A pointer.** A joystick, or the keyboard: TIGER has a keyboard mouse.
 
 ### Optional hardware
 
 - A MOOH memory cartridge (512K) for extended memory.
-- An IDE hard drive, or a CoCo SDC, which gives its SD card's images as floppies and as a hard drive.
-- DriveWire or the Becker port, which is how FujiNet connects.
+- A floppy drive, to start the machine, install TIGER, recover a system and exchange files. The Thistle boot disk works in any drive; the install disk needs 80 tracks and two sides.
+- An Epson-compatible or Tandy printer on the serial port.
 - A CoCoPSG, whose 512K RAM TIGER can use as a RAM disk (RAM0).
 - A Speech/Sound Cartridge or an Orchestra-90, for more voices and speech.
 
 ### The files
 
-TIGER comes as a hard drive image and a small launch floppy for each way of reaching it:
+Each release has a zip for each way of using TIGER. The disk images in them are:
 
 | File | For |
 | --- | --- |
-| The 15MB hard drive image (`.vhd`) | One image for IDE, FujiNet or DriveWire and the Becker port |
-| The IDE launch disk | Starts TIGER from an IDE hard drive |
-| The FujiNet and DriveWire launch disk | Starts TIGER from FujiNet or DriveWire |
-| The Becker launch disk | Starts TIGER over the Becker port |
-| The CoCo SDC launch disk | Starts TIGER on a CoCo SDC, with the image in its drive 1 |
-| The MOOH SD launch disk and card image | Starts TIGER from a MOOH's own SD card. Write the image to a microSD card with a raw-image writer |
+| `INSTALL.DSK` | The 720K install disk. It puts TIGER on your hard drive |
+| `THISTLE.DSK` | The boot disk. It starts TIGER from a hard drive |
+| `TIGERHD.VHD` | A ready 15MB hard drive image, for IDE, DriveWire, the CoCo SDC or an emulator |
+| `TIGERHY.VHD` | The same in HyFS, TIGER’s own file system. `THISTLE.DSK` starts it, on IDE or as an emulator’s hard disk |
+| `TIGER2MB.DSK` | A small hard drive image that starts by itself on a CoCo SDC |
+| `MOOHSD.IMG` | A 30MB image for a MOOH's SD card. Write it to a microSD card with a raw-image writer |
+| `LNCHHD.DSK` | A launch disk for an image in the CoCo SDC’s drive 1, which Thistle cannot start yet |
+| `TIGEROS.DSK` | The 720K recovery disk. It starts the machine when the hard drive cannot, and holds the system and the programs |
 
-A launch disk holds only what is needed to start the machine. Everything else comes from the hard drive.
+THISTLE.DSK and LNCHHD.DSK hold only what is needed to start the machine. Everything else comes from the hard drive.
 
-Two more disks help. **LNCHHD.DSK** is one launch disk for any hard drive: HD0: is the first hard drive that answers at start-up, whether an emulator’s virtual hard disk, IDE, the MOOH’s SD card, the CoCo SDC, the Becker port, or else DriveWire on the serial port. It also comes for 40-track drives: LNCHHD40.DSK (180K, one side) and LNCHHD36.DSK (360K, two sides). **EXTRA360.DSK** holds the eight wallpapers and six fonts that the 360K system disk has no room for; copy one into that disk’s System folder to use it.
+## Installing TIGER on a hard drive
+
+Put `INSTALL.DSK` in an 80-track, double-sided drive and type `DOS`. Install TIGER opens in one window and takes four steps:
+
+1. **Drive.** Choose from the hard drives that answer: IDE, a CoCo SDC image, the MOOH’s SD card, DriveWire or an emulator’s hard disk.
+2. **Space.** Choose a TIGER partition, or the whole drive if it has no partitions. Partitions... opens the Partitions tool, which can make a table and a partition for you.
+3. **Copy.** If TIGER is there already, tick “Keep my files” to update it: the system and the programs are replaced, and your files and settings stay. Otherwise the place you chose is erased. The page says so before you press Install.
+4. **Finish.** Start the drive with the Thistle disk.
+
+ENTER presses the solid button and BREAK the other. UP and DOWN choose, P opens Partitions, and K keeps your files. A stock 64K machine takes about ten minutes to copy.
+
+TIGER leaves other systems’ drives alone. On a drive with partitions it touches only its own. A drive with a PC’s partition table, a FAT volume or NitrOS-9’s 512-byte form is not offered. **Releases before 0.8.34 could damage such drives, so use this release’s disk.**
+
+On a CoCo SDC, put the install disk in drive 0 and the hard drive image in drive 1. To start TIGER afterwards, mount the image in drive 0. Install TIGER makes drives in the RBF file system; for a HyFS drive, use `TIGERHY.VHD`.
 
 ## Starting TIGER
 
-Every launch disk starts in one of three ways.
+A TIGER disk starts in one of three ways.
 
 - **Disk BASIC 1.1** (the usual Color Computer 2 cartridge, and every Color Computer 3): put the launch disk in drive 0 and type `DOS`.
 - **Disk BASIC 1.0**, which has no `DOS` command: type `RUN"TIGER"`, or `LOADM"BOOT":EXEC`. The launch disk is also an RS-DOS disk holding `TIGER.BAS` and `BOOT.BIN`. BOOT.BIN reads the disk's start-up track and runs it, as `DOS` does. The disk shows as full to BASIC, so nothing can be saved over TIGER's files.
 - **A Dragon 64** (DragonDOS): type `BOOT`.
 
-To run from a hard drive or a CoCo SDC, start the matching launch floppy with `DOS`. TIGER then runs from the hard drive. The same image serves every connection. On a CoCo SDC put the launch disk in its drive 0 and the image in its drive 1.
+### Starting from a hard drive with Thistle
+
+Thistle is a boot manager and setup program for the Color Computer. Put `THISTLE.DSK` in drive 0 and type `DOS`. TIGER starts from the hard drive after ten seconds. ENTER starts it at once, and BREAK opens Thistle’s Setup, where you describe your machine: its drives, printer, sound, joystick or mouse, monitor and clock.
+
+TIGER takes those settings from Thistle at every start. *Settings > Thistle* chooses which ones it takes. The drives always follow Thistle.
 
 ### The first screen
 
-The Clock panel appears first, starting from the last time you set. Press OK and the deskTop opens.
+The first time, one box called “Set up TIGER” asks for what it needs: your account’s name, the date and time, and how the screen should look. A Color Computer 3 is also asked which monitor it has. Press Finish and the deskTop opens. Later starts ask only for the date and time, and not even those if Thistle gave them.
 
 ### Safe starting
 
@@ -160,6 +179,10 @@ The menus show a small square before a shortcut's letter. The square stands for 
 
 Open a folder, or start a program, by double-clicking it. The bar under a window's title shows the path, such as `/USER`. A window with many files has pages. Use the scroll bar, or press a number from 1 to 9 to go straight to a page.
 
+Move a window by its title bar. Two folder windows can be open at once, and you can drag files from one to the other.
+
+The drives, the Trash and the Printer can be dragged anywhere on the desk, and they stay where you put them. *view > clean up* puts them back.
+
 ### Opening a file in its default program
 
 Double-click a program and it runs. Double-click a GEOS document and it opens in the program that made it. Any other file opens in its default program, which the deskTop chooses by the extension of the file’s name:
@@ -194,7 +217,7 @@ TIGER names every drive and device. A name is letters and a unit number, ended b
 
 The letters A to D still work for the first four drives, as Disk BASIC numbers them 0 to 3. Each drive can be a floppy, a hard drive, or a DriveWire or Becker disk. Choose them in *Settings > Drives*.
 
-With a hard drive, TIGER runs from it. A small launch floppy starts the machine, then everything else comes from the hard drive.
+TIGER runs from a hard drive or an SD card, and needs one. The Thistle disk starts the machine, then everything else comes from that drive.
 
 ### The system disk
 
@@ -212,7 +235,7 @@ TIGER's disks use OS-9's RBF file system, so an OS-9 system can read them. The s
 
 TIGER finds programs, libraries, drivers and fonts along a search path (System, then its Libraries, Drivers and Fonts), so a program can be anywhere along it. Settings are kept in TIGER Prefs on the boot disk.
 
-The 360K set is two disks. The System disk, `OS360.DSK`, starts the machine and holds only what TIGER needs. The Applications disk, `APPS360.DSK`, holds the programs and desk accessories. Open the Applications disk’s window and its accessories fill the TIGER menu.
+Floppies are for starting, installing, recovery and exchanging files, not for running TIGER day to day. The recovery disk is one 720K disk, `TIGEROS.DSK`, with the system, the programs, the fonts and the wallpapers. TIGER still reads, writes and formats 360K disks.
 
 **The TW files.** The System folder also holds files whose names begin with `TW`. They are parts of TigerWRITE, which loads each one when it needs it so that it fits in 64K. Do not delete, rename or move them.
 
@@ -333,7 +356,31 @@ Press SHIFT+CLEAR+BREAK once to open it. See "Settings and the Task Manager".
 
 ### TigerSHELL
 
-TigerSHELL is a command shell in a window, for people who would rather type. Type HELP for the list of commands. Its commands are `dir`, `cd`, `type`, `copy`, `rename`, `delete`, `makedir`, `run`, `devices`, `date`, `echo`, `cls`, `ver`, `mode` and `exit`. `cd` takes a folder, a path or a device such as `FD1:`. `mode 32`, `mode 40` and `mode 64` set the number of columns.
+TigerSHELL is a command shell in a window, for people who would rather type. It works as a Unix shell does. It is in Applications, with its commands in the folder `Commands` there. Type `help` for the list.
+
+| Commands | For |
+| --- | --- |
+| `ls` `cd` `pwd` `mkdir` `rmdir` | Folders |
+| `cat` `more` `head` `tail` `cp` `mv` `rm` `touch` | Files |
+| `grep` `sort` `wc` | Finding, sorting and counting text |
+| `date` `df` `free` `uname` `mode` `clear` `help` | The system and the window |
+| `echo` `set` `unset` `sh` `true` `false` `exit` | Variables and scripts |
+
+The names `dir`, `type`, `copy`, `del`, `ren`, `md`, `cls` and `ver` work too. `mode 32`, `mode 40` and `mode 64` set the number of columns.
+
+| You type | What happens |
+| --- | --- |
+| `ls -l; date` | One command, then the next |
+| `cat notes \| grep tiger` | A pipe: the second command reads what the first writes |
+| `ls > list`, `ls >> list` | The output goes to a file, or is added to it |
+| `sort < list` | The input comes from a file |
+| `rm old && echo gone` | The second runs only if the first worked. With two bars in place of `&&`, only if it failed |
+| `*.txt`, `a?` | The names that fit |
+| `NAME=value`, `$NAME` | Sets a variable; its value |
+| `cd FD1:/USER` | Another drive. `/` is the drive’s top, `..` one folder up |
+| `sh file one two` | Runs a text file as a script. `$1` to `$9` are its arguments |
+
+The Color Computer has no key for some of these characters. CLEAR+/ types the bar, CLEAR+. types `~`, and CLEAR+- types the underline.
 
 | Key | Does |
 | --- | --- |
@@ -341,9 +388,9 @@ TigerSHELL is a command shell in a window, for people who would rather type. Typ
 | TAB (SHIFT+RIGHT) | Completes a name |
 | LEFT | Deletes the character before the cursor |
 | CLEAR | Empties the line |
-| BREAK | Cancels the line |
+| BREAK | Cancels the line, or stops a command |
 
-On the 360K set, TigerSHELL is on the Applications disk.
+On a stock 64K machine a pipe or a written file holds about 1.3K. With extended memory it holds 32K. Between folders, cp copies text files only.
 
 ### Partitions
 
@@ -351,22 +398,24 @@ The Partitions tool is in System. Open it from disk > Disk Utilities, on the sec
 
 The tool shows the disk's ID, and the disk drawn as one bar to scale: TIGER partitions in black, NitrOS-9 in grey, RS-DOS in lines, swap in diamonds and free space in white. Below the bar is a list of each partition's name, type and size, and the drive that uses it, with the free space between. The selected partition's start and ID are shown under the list. The tool has a row of buttons: New, Delete, Name, Type, Undo, Apply and Close (keys N, D, R, T, U, A). New, on a free space, asks for a name, then a size in K, with all the free space offered. Type steps through TIGER, NitrOS-9, RS-DOS and Swap. A partition that a drive is using cannot be deleted or retyped, but it can be renamed.
 
-Nothing is written until you choose Apply. Undo takes back the last change, up to four deep. Apply writes the table, gives each new TIGER or NitrOS-9 partition an empty volume and each new swap partition its header, then tells you to restart to use them. Creating a table on a blank disk, resizing and moving come in a later release.
+Nothing is written until you choose Apply. Undo takes back the last change, up to four deep. Apply writes the table, gives each new TIGER or NitrOS-9 partition an empty volume and each new swap partition its header, then tells you to restart to use them. On a disk with no table, New makes one. Partitions writes nothing to a drive that also has a PC’s partition table. Resizing and moving come in a later release.
 
 ## Settings and the Task Manager
 
 ### Settings
 
-Settings is one window. The categories are listed at the left: Display, Keyboard, Joystick, Sound, Printer, Clock, Drives, Memory, Multi-Pak (if there is one) and System Info. The chosen category’s name and a short summary show at the right, with Open and Close at the bottom. UP and DOWN choose, ENTER (or a second click) opens the category’s page inside the window (OK or Cancel returns to the list), and BREAK closes the window. Settings keeps its choices in TIGER Prefs on the boot disk, and in the registry on a hard drive. The panels are:
+Settings is one window. The categories are listed at the left: Display, Keyboard, Joystick, Sound, Printer, Clock, Drives, Memory, Users, Thistle, Multi-Pak (if there is one) and System Info. The chosen category’s name and a short summary show at the right, with Open and Close at the bottom. UP and DOWN choose, ENTER (or a second click) opens the category’s page inside the window (OK or Cancel returns to the list), and BREAK closes the window. Settings keeps its choices in TIGER Prefs on the boot disk, and in the registry on a hard drive. The panels are:
 
 - **Drives:** a list of up to four floppy drives, each with its tracks, sides and size, then every other drive by its device name, scrolling when there are more than fit. “Add a drive...” is at the end. A chosen drive’s settings show under the list, with Change kind and Remove for drives that are not floppies. A drive can be a floppy, a hard drive (auto, or an image), DriveWire, Becker, IDE, an SD card or a RAM disk. The arrow keys move the choice.
 - **Swap Files:** the size of the swap file on each disk. A disk can hold a swap file of 0K or more, in steps of 8K. A HyFS hard drive needs none: TIGER makes hidden temporary files there as programs ask for memory, and deletes them afterwards.
 - **Clock:** the time and date, and how they are shown: 12 or 24 hours, and the order of the date.
-- **Display:** black and white or artifact colour, on a Color Computer 3 the kind of monitor, RGB or composite (start-up asks once, and the answer is kept), and the desk's background.
+- **Display:** black and white or artifact colour, on a Color Computer 3 the kind of monitor, RGB or composite (start-up asks once, and the answer is kept), a White or a Green look (Green is clearer on a TV), the size of the names under icons, and the desk's background and wallpaper.
 - **Input:** the joystick, the hi-res mouse interfaces (the CoCo Max 3 adapter on the right or left port, and Colorware’s CoCo Max Hi-Res Input Module) and the keyboard mouse: its keys, speed and the double-click time.
 - **Sound:** the sound device, and the voice used for speech.
 
 Settings that change what the hardware does take effect when you leave the panel.
+
+**Settings from Thistle.** When Thistle started TIGER, *Settings > Thistle* has a check box for each thing TIGER can take from it at every start: the date and time, cartridges, the printer and serial port, sound, the joystick or mouse, and the monitor. The drives always follow Thistle and have no box. A page that shows a value from Thistle says “Set in Thistle”. Change the value there and TIGER keeps yours from then on.
 
 ### Printing
 
@@ -381,20 +430,20 @@ When you choose OK with a printer set, TIGER offers a test page. The None printe
 
 ### Users and signing in
 
-A system that starts from a hard drive, an SD card or DriveWire has user accounts. At the first start TIGER asks for your name and makes your account: an admin, with a home folder at `USER/your name` holding Documents, Pictures and Downloads. With one account TIGER starts straight to the deskTop. With two or more, a sign-in box lists them.
+TIGER has user accounts. At the first start, Set up TIGER asks for your name and makes your account: an admin, with a home folder at `USER/your name` holding Documents, Pictures and Downloads. With one account TIGER starts straight to the deskTop. With two or more, a sign-in box lists them.
 
 *Settings > Users* (the User Manager) adds accounts, makes an account an admin or a standard user, and deletes accounts. At least one admin always stays, and the account you are signed in to cannot be deleted. A deleted account’s home folder is kept. Passwords are planned.
 
 ### The screen
 
-On a Color Computer 3, *Settings > Display > Screen* chooses how the deskTop is shown. Colour shows it in black, blue, orange and white, as artifact colours look on a Color Computer 2. 640 x 225 and 320 x 225 give sharper desks in the GIME’s own modes. A Color Computer 3 with a 6309 copies screen rows several times faster.
+On a Color Computer 3, *Settings > Display > Screen* chooses how the deskTop is shown. Colour shows it in black, blue, orange and white, as artifact colours look on a Color Computer 2. 640 x 225 and 320 x 225 give sharper desks in the GIME’s own modes, with 128K or more. A new Color Computer 3 system starts in 320 x 225. A Color Computer 3 with a 6309 copies screen rows several times faster.
 
 ### The Task Manager
 
 Choose Task Manager in the TIGER menu (the logo at the left), or press SHIFT+CLEAR+BREAK once, to open it from the deskTop or from a program that has stopped answering. It has these pages:
 
-- **Tasks:** the programs and background tasks, with their state: running or asleep. It also lists TIGER's own parts: the managers and drivers.
-- **Performance:** how busy the processor is, how much memory is in use, and how busy each disk is.
+- **Tasks:** the programs and background tasks, with their state: running, waiting or asleep. End task closes a background task or the running program, after asking. It also lists TIGER's own parts: the managers and drivers.
+- **Performance:** how busy the processor is, how much memory is in use, and how busy each disk is, in graphs that scroll as they go.
 - **Devices:** each volume and device, with its name and kind, including the printer (SP0:).
 - **Modules:** the managers, drivers and libraries, and whether each is resident, loaded or not loaded.
 
@@ -664,7 +713,7 @@ A volume is at most 65,536 sectors (16MB) until the file system's sector numbers
 
 ### File systems
 
-TIGER's disks use the standard RBF file system. RBF is never extended, so floppies, the boot volume and exchange with NitrOS-9 stay compatible. A native file system for hard drive and SD partitions, HyFS (Hybrid File System), offers larger volumes, files up to 4GB made of records, names up to 255 bytes and file permissions. TIGER reads and writes HyFS volumes: folders and files can be made, written, moved, renamed and deleted, as on any other disk. The writer is a module, HyFS Write, loaded only while a file operation runs; on a 64K Color Computer 2 it needs about 15 pages of free memory, and with less the operation reports the volume as write-protected. A HyFS file may be in many pieces (up to 41 runs of the disk). Volumes use 256-byte clusters, and volumes made with larger clusters can still be read. Compression is planned for a later version of HyFS, set per file, folder or volume as on NTFS; swap files will never be compressed. The layout is in the file hyfs.md in the TIGER documents.
+TIGER's disks use the standard RBF file system. RBF is never extended, so floppies and exchange with NitrOS-9 stay compatible. A native file system for hard drive and SD partitions, HyFS (Hybrid File System), offers larger volumes, files up to 4GB made of records, names up to 255 bytes and file permissions. TIGER reads and writes HyFS volumes: folders and files can be made, written, moved, renamed and deleted, as on any other disk. The writer is a module, HyFS Write, loaded only while a file operation runs. TIGER can run from a HyFS hard drive on every machine with 64K or more, started by Thistle. RBF is still the default, and Install TIGER makes RBF drives only. A HyFS file may be in many pieces (up to 41 runs of the disk). Volumes use 256-byte clusters, and volumes made with larger clusters can still be read. Compression is planned for a later version of HyFS, set per file, folder or volume as on NTFS; swap files will never be compressed. The layout is in the file hyfs.md in the TIGER documents.
 
 ## Programs and modules
 
@@ -1026,7 +1075,22 @@ A program that needs more data than the 64K map holds can use linear memory. It 
 
 A pointer is good until the next call on its cursor or on the cursor paired with it, or until any other Memory Manager call. Keep data that is used together close together. On a machine with room for one page at a time, two cursors far apart make TIGER move pages in and out at every turn.
 
-A block of up to 128K uses extra RAM or a swap file. A larger block, up to 16MB, is kept in a temporary file on a HyFS hard drive. It reads as zeros until it is written, and the file is deleted when the last large block is freed or the program ends. A program may have four large blocks at once. For now large blocks need extra RAM such as a MOOH’s as well: on a stock 64K Color Computer 2 there is not enough room to make one, and the call returns with carry set. Part 4 lists the calls.
+A block of up to 128K uses extra RAM or a swap file. A larger block, up to 16MB, is kept in a temporary file on a HyFS hard drive. It reads as zeros until it is written, and the file is deleted when the last large block is freed or the program ends. A program may have four large blocks at once. This works on a stock 64K Color Computer 2 too. A program must still be ready for carry set, when there is no room. Part 4 lists the calls.
+
+## Large programs: code in banks
+
+A program can be larger than the memory it runs in. `tools/mkprog.py` divides an ordinary program, its source unchanged: a small part stays in the 64K, and the rest runs from the program’s own file. The same file runs on a stock 64K machine, a MOOH and a Color Computer 3, and needs no swap file. The deskTop is made this way.
+
+```
+make build/coco2/banks/chess.mod        # apps/chess.asm, divided
+```
+
+- **What stays in the 64K:** all data, code that runs in an interrupt or changes itself, branch tables, and anything the source names with `resident LABEL`. The tool finds these itself, and `--report` lists them.
+- **What your source must do:** be position independent, as every module is, and let go of a page mapped with `VMMap` before the routine returns. An application should set `recoverVector` to a routine that draws its whole screen.
+- **Speed:** a call from one piece to another takes about 1.5 ms on a stock 64K machine when both are in memory. Otherwise 2K is read from the drive. Menus, boxes and drawing show no difference. A loop that calls back and forth does, so keep it in one group of routines or name it `resident`.
+- **Measuring:** a profile of a real run, `apps/NAME.prof`, tells the tool which routines to keep together. Make one for a program that thinks or draws much.
+
+One application and one desk accessory can run in banks at a time. Libraries cannot yet. Leave a program that fits well as it is. The tool is in TIGER’s source, not in the SDK.
 
 ## Arithmetic: the Math Library
 
@@ -1184,24 +1248,25 @@ The tests load the Kernal and a module into the simulator and call each entry th
 
 ### The TIGER SDK
 
-You do not need TIGER’s source to write a program for it. Each release has an SDK, `tiger-0.8.19-sdk.zip` for this one, with the headers, the module builder, a tool that puts a program on a TIGER disk, and a guide. You need `lwasm`, Python 3 and `make`.
+You do not need TIGER’s source to write a program for it. Each release has an SDK, `tiger-0.8.44-sdk.zip` for this one, with the headers, the module builder, a tool that puts a program on a TIGER disk, and a guide. You need `lwasm`, Python 3 and `make`.
 
 ```
 cd examples/hello
 make                              # hello.mod
-make disk DISK=~/OS360.DSK        # a copy of that disk with Hello on it
-make run  DISK=~/OS360.DSK        # the same, then the emulator
+make disk DISK=~/TIGEROS.DSK      # a copy of that disk with Hello on it
+make run  DISK=~/TIGEROS.DSK      # the same, then the emulator
 ```
 
 | Example | Shows |
 | --- | --- |
 | `hello` | The smallest program: a dialog box |
 | `counter` | A full application: menu bar, keyboard, pointer, MainLoop |
+| `bigmem` | Linear memory: more data than the 64K holds, and what to do when there is no room |
 | `today` | A desk accessory |
 | `virtualhd` | A disk driver for the simplest hardware there is |
 | `ide` | A disk driver for real hardware: finding it, waiting, trying again |
 
-The examples are CC0, so copy from them freely. `tigerpub.inc` holds the system variables a program may use. Anything not in it may move between versions. The files for linear memory and the Console are not in the SDK yet; take them from TIGER’s source. `drvtest.py` tests a disk driver on the PC.
+The examples are CC0, so copy from them freely. `tigerpub.inc` holds the system variables a program may use. Anything not in it may move between versions. Linear memory is in the SDK as \`include/linmem.asm\`. The Console’s files are not in it yet; take them from TIGER’s source. `drvtest.py` tests a disk driver on the PC.
 
 ## Licensing and your programs
 
@@ -1463,7 +1528,7 @@ These calls, in the Print Library (a small module of about 7 pages, from TIGER 0
 
 ### The registry
 
-The registry holds named settings, called `Section/Key` (1 to 31 characters), with values of 0 to 128 bytes. It is the file "TIGER Registry" in the System folder of the system drive, when that is not a floppy. DeleteFile, RenameFile and MoveFile refuse it. On a floppy system there is no registry, and the calls return carry set with `FILE_NOT_FOUND`. The calls keep the current drive and never touch an open record file.
+The registry holds named settings, called `Section/Key` (1 to 31 characters), with values of 0 to 128 bytes. It is the file "TIGER Registry" in the System folder of the system drive, when that is not a floppy. DeleteFile, RenameFile and MoveFile refuse it. When TIGER was started from a recovery floppy there is no registry, and the calls return carry set with `FILE_NOT_FOUND`. The calls keep the current drive and never touch an open record file.
 
 **IO\_RGET:** read a value.
 
@@ -1830,7 +1895,9 @@ TIGER also supports 40-track and 80-track drives, single or double sided. The bo
 
 ### Hard drives and images
 
-TIGER is hard-drive centric. The hard drive image is a 15MB `.vhd` file, the same for IDE, FujiNet or DriveWire and the Becker port. A volume is 16MB at most (65,536 sectors) until the file system's sector numbers are widened to 24 bits, so an IDE drive takes a partition of its own, or the next 16MB slice of a drive that has no partition table. A MOOH's SD card image is 30MB.
+TIGER runs from a hard drive or an SD card and needs one to operate. The hard drive image is a 15MB `.vhd` file, the same for IDE, FujiNet or DriveWire and the Becker port. A volume is 16MB at most (65,536 sectors) until the file system's sector numbers are widened to 24 bits, so an IDE drive takes a partition of its own, or the next 16MB slice of a drive that has no partition table. A MOOH's SD card image is 30MB.
+
+A drive TIGER was installed on has a start-up track of its own, 18 sectors at sector 612 of the volume, where Thistle, SDC-DOS and HDB-DOS look for one. On a HyFS volume that track is the beginning of `.KERNAL`, one protected file in the root that holds everything needed to start.
 
 ### Swap files
 
@@ -1939,7 +2006,7 @@ The screen is 256 by 192 pixels, 32 bytes a row, in PMODE 4.
 
 ## Appendix E: Version history
 
-TIGER and its Kernal each have a number in the form MAJOR.MINOR.REVISION. Every change to any part of TIGER adds 1 to the last number: 0.8.1, 0.8.2 and so on. The middle number marks the milestones: 0.9.0 when HyFS is the default on hard drives, 0.95.0 with full Color Computer 3 support, and 1.0.0 for TIGER 1.0. Before 0.8.1 every change added 0.001, so 0.798 reads as 0.7.98 and 0.800 as 0.8.0. This manual follows TIGER 0.8.19 (Kernal 0.2.36).
+TIGER and its Kernal each have a number in the form MAJOR.MINOR.REVISION. Every change to any part of TIGER adds 1 to the last number: 0.8.1, 0.8.2 and so on. The middle number marks the milestones: 0.9.0 when HyFS is the default on hard drives, 0.95.0 with full Color Computer 3 support, and 1.0.0 for TIGER 1.0. Before 0.8.1 every change added 0.001, so 0.798 reads as 0.7.98 and 0.800 as 0.8.0. This manual follows TIGER 0.8.44 (Kernal 0.2.51).
 
 | TIGER | What changed |
 | --- | --- |
@@ -2030,6 +2097,30 @@ TIGER and its Kernal each have a number in the form MAJOR.MINOR.REVISION. Every 
 | 0.8.17 | Blocks of up to 16MB on HyFS, with 24-bit positions. The VM Text module (Kernal 0.2.35) |
 | 0.8.18 | A 64K bootstrap area on every HyFS volume |
 | 0.8.19 | The VM Streams module. A disk driver template in the SDK (Kernal 0.2.36) |
+
+| TIGER | What changed |
+| --- | --- |
+| 0.8.20 | A new Task Manager. Linear memory in the SDK (Kernal 0.2.37) |
+| 0.8.21 | The install disk. A hard drive carries its own start-up track. New icons (Kernal 0.2.38) |
+| 0.8.22 | Thistle starts TIGER. Large blocks of memory on a stock 64K machine. New Settings and System Info windows (Kernal 0.2.39) |
+| 0.8.23 | TIGER runs from a HyFS drive on a 64K machine (Kernal 0.2.40) |
+| 0.8.25 | A narrower system font, TIGER 8N (Kernal 0.2.41) |
+| 0.8.26 | Install TIGER leaves other systems’ drives alone (Kernal 0.2.42) |
+| 0.8.29 | White and Green looks in Settings > Display |
+| 0.8.30 | Set up TIGER, one box for the first start |
+| 0.8.32 | Faults on a 128K Color Computer 3 fixed (Kernal 0.2.43) |
+| 0.8.33 | Faster far calls, moved out of the Kernal (Kernal 0.2.44) |
+| 0.8.34 | A Color Computer 3 starts in 320 x 225. NitrOS-9 drives in 512-byte form are left alone |
+| 0.8.35 | Settings taken from Thistle (Kernal 0.2.45) |
+| 0.8.36 | The Thistle boot disk replaces the separate launch disks |
+| 0.8.37 | Programs in banks. Thistle’s settings taken at every start (Kernal 0.2.46) |
+| 0.8.38 | HyFS as the system drive on a MOOH and a 512K Color Computer 3 |
+| 0.8.39 | Icons that can be moved, two folder windows, TigerSHELL 0.2, Settings > Thistle (Kernal 0.2.47) |
+| 0.8.40 | One 720K TIGER disk and one install disk. A fault that could damage files on a nearly full disk fixed (Kernal 0.2.48) |
+| 0.8.41 | TIGER starts by itself from a HyFS drive, through Thistle (Kernal 0.2.49) |
+| 0.8.42 | The deskTop runs in banks. HyFS on a 128K Color Computer 3 (Kernal 0.2.50) |
+| 0.8.43 | TIGERHY.VHD, a ready HyFS drive. Faster Color Computer 3 screens |
+| 0.8.44 | Faults in duplicating, moving and renaming files fixed (Kernal 0.2.51) |
 
 The "What's new in TIGER" page gives the changes release by release.
 

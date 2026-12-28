@@ -2,7 +2,7 @@
 
 As of 28 December 2026
 
-TIGER went from 0.720 to 0.8.19 between 12 and 27 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.8.44 between 12 and 28 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -16,12 +16,16 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 - **Partitions.** A disk can be divided into partitions, and the Partitions tool creates, deletes, renames and retypes them.
 - **Keyboard control.** Every dialog box, the menus and the deskTop's windows can be used without the mouse.
 - **Printing** on Epson-compatible and Tandy printers, set up in Settings.
-- **One launch disk for any hard drive** (LNCHHD.DSK), in 156K, 180K and 360K sizes.
 - **The Color Computer 3's own screens.** Every GIME graphics mode is available to programs full screen, and the start-up asks once whether your monitor is RGB or composite.
 - **The Display manager.** Programs draw, copy, scroll and fill through TIGER instead of writing to screen memory, so the same program works on every screen.
 - **HyFS, TIGER's own file system,** can be read and written: a HyFS hard drive volume opens on the deskTop like any other, on a 64K Color Computer 2 too.
-- **Large memory on HyFS.** A program can use blocks of up to 16MB, kept in a temporary file on a HyFS hard drive. The largest blocks need extra RAM such as a MOOH's for now.
+- **Large memory on HyFS.** A program can use blocks of up to 16MB, kept in a temporary file on a HyFS hard drive.
 - **TigerSHELL,** a command shell in a window.
+- **TIGER needs a hard drive or an SD card** to operate. Floppies are for starting the machine, installing and recovery.
+- **Installing on a hard drive.** One 720K disk puts TIGER on a hard drive, or updates the one there and keeps your files.
+- **Thistle,** a boot manager on one disk, starts TIGER from the hard drive and hands it your machine's settings.
+- **HyFS drives start by themselves,** on every machine with 64K or more. TIGERHY.VHD is a ready one.
+- **The desk's icons can be moved,** and two folder windows can be open at once.
 - **Default programs.** Double-click a song, a text or a picture and the deskTop starts the program for it.
 - **The TIGER SDK** and the Math Library, for people who write programs.
 

@@ -4,6 +4,8 @@
 A research operating system inspired by GEOS for the Tandy Color Computer 2, with further support for the Color
 Computer 3 and the Dragon 64 incoming. API-compatible with GEOS, written anew for the 6809.
 
+**TIGER needs a hard drive or an SD card to operate.** Floppies are for starting the machine, installing and recovery.
+
 - Source: `TIGER/` (Kernal, drivers, libraries, deskTop, applications, tools). Build with
   lwasm 4.25 and `make` in `TIGER/` (release disks: `make release`).
 - Changes: `TIGER/docs/changelog-0.6-on.md`. Plans: `TIGER/docs/TODO.md`.
