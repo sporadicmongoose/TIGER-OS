@@ -109,6 +109,8 @@ last            pshs    b,x
 ; position B:X and how many bytes follow it in the same page. Work through
 ; them with ,x+ and ask again. writing = 1: store the pattern; 0: check it.
 ; Carry set, X = the error (INV_RECORD for a wrong byte).
+; (2026-12-28: the page is let go before walk returns, as a program that
+; runs from 24-bit memory must)
 walk            clr     posh,pcr
                 ldd     #0
                 std     posl,pcr
@@ -144,10 +146,13 @@ wk_c            leau    -1,u
                 cmpy    endl,pcr
                 bne     wk_run
                 andcc   #$FE
-wk_x            rts
+wk_x            pshs    cc              ; let the page go; keep the carry
+                leau    cursor,pcr
+                lbsr    lm_drop         ; (keeps D, X, Y, U)
+                puls    cc,pc
 wk_bad          ldx     #INV_RECORD     ; a byte came back wrong
                 orcc    #$01
-                rts
+                bra     wk_x
 
 wrong           ldx     #INV_RECORD
 ; X = the error: give the memory back, show what went wrong, leave.

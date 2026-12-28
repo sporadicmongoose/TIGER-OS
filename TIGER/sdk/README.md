@@ -58,6 +58,35 @@ They are CC0: copy from them freely.
 
 On a stock 64K machine a program and its data share a pool of about 21K with the libraries it uses.
 
+## Write it ready for 24-bit memory
+
+Write every program, desk accessory and library so that it can be divided into pieces that run from 24-bit memory, with only a small part in the 64K. It still runs on a stock 64K Color Computer 2. The build does the dividing; your part is to write source that allows it.
+
+**The kit does not divide programs yet.** `make` builds them whole. A program that follows these rules is ready for when it does.
+
+**Code**
+
+1. **Position independent.** No address of its own as a plain number. (A module has to be, anyway.)
+2. **Every routine ends cleanly** (`rts`, `jmp`, `bra`, `puls ...,pc`). A program is cut only where control can't run on.
+3. **Keep a routine under 2K** where you can. That is the size of a piece on a stock machine.
+4. **Pass nothing on the stack to another routine:** no arguments, no reading your caller's return address. A call between pieces moves them. Use registers or variables. A routine may push and pull its own.
+5. **Don't change your own code.** A piece can be dropped and read again from the file.
+
+**What TIGER calls back**
+
+6. **Keep the routine addresses you give TIGER in plain sight:** menus, icons, dialog boxes, vectors, `appMain`. Keep them together in tables, and list them at the top of the source.
+
+**Data**
+
+7. **Data that many routines share goes in one block,** apart from the code. It stays in the 64K, so keep it small.
+8. **A table or text that only one routine uses stands beside that routine.**
+9. **Anything large is not in your program's own memory:** documents, pictures, lists, undo. Put it in linear memory (below).
+10. **What a routine maps, it lets go before it returns.** With linear memory, `lm_drop` each cursor you used; `bigmem`'s `walk` does. Otherwise the caller may be unable to come back, and TIGER stops.
+
+**Test it** on a stock 64K started from a HyFS hard drive: start the program, open a file, save it, and open a dialog box and a desk accessory over it.
+
+Some things are never divided: code an interrupt runs, and disk drivers.
+
 ## What trips people up
 
 - **"Byte overflow" from lwasm** means a short branch cannot reach. Use the long form: `lbra`, `lbeq`, `lbsr`.
@@ -122,7 +151,7 @@ Printers, sound, video and keyboards can't be added this way yet.
 1. `lm_alloc`: D = how many K you want (1-16376) gives A = a handle.
 2. `lm_open`: U = a cursor of your own (`LC_SIZE` bytes), A = the handle, X = 0.
 3. Name any byte by its position, B:X (24 bits: B is bits 16-23). `lm_ld` and `lm_st` take one byte, `lm_ldw` and `lm_stw` a word. For many bytes, `lm_ptr` gives the address of one and how many follow it in memory; work through them with `,x+`, then ask again.
-4. When done, `lm_drop` on each cursor, then `VMFree` with the handle.
+4. `lm_drop` each cursor before the routine that used it returns (rule 10 above). When done with the memory, `VMFree` with the handle.
 
 The comments at the top of `linmem.asm` are its reference; `bigmem` shows all of it.
 
