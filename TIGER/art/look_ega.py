@@ -111,7 +111,7 @@ def scene(w, h, xs, font):
     return s
 
 
-def drive(s, colors, brown=False, four="GREY"):
+def drive(s, colors, brown=False, four="TEAL"):
     """a screen's driver: numbers -> its own colors, as GIME codes"""
     p = pal(brown)
     inks, mix = INKS[four], MIX[four]
@@ -166,6 +166,6 @@ MIX = {
 T2 = [bytes.fromhex(v) for v in (
     "0000000000000000", "8800220088002200", "55AA11AA55AA44AA", "AA55AA55AA55AA55",
     "8844221188442211", "FF000000FF000000", "33CC33CC33CC33CC", "77DD77DD77DD77DD",
-    "AA005500AA005500", "9999999999999999", "77BBDDEE77BBDDEE", "FFDDFF77FFDDFF77",
-    "CC663399CC663399", "FF00FF00FF00FF00", "FFFFFFFFFF7FFFF7", "FFFFFFFFFFFFFFFF")]
+    "FF808080FF080808", "9999999999999999", "77BBDDEE77BBDDEE", "FFDDFF77FFDDFF77",
+    "3366CC993366CC99", "FF00FF00FF00FF00", "FFFFFFFFFF7FFFF7", "FFFFFFFFFFFFFFFF")]
 FONTS = {320: F320, 640: F640, 256: F8}

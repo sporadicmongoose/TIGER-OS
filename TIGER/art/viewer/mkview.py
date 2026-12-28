@@ -157,7 +157,7 @@ if any(n[:3] in ("SET", "LAT", "DIS", "PDR", "PME", "PWI", "PUS", "PCL", "PTH", 
         two(n, f, n.endswith("G"), n.endswith("F"))
 
 
-def ega(w, colors, four="GREY"):
+def ega(w, colors, four="TEAL"):
     """art/look_ega.py: one scene in color numbers, by three drivers"""
     import look_ega as E
     from PIL import Image
@@ -176,6 +176,27 @@ VIEWS["EGA16"] = (CC3, "rgb", None, lambda: ega(320, 16))
 for f4 in ("GREY", "TEAL", "BLUE"):
     VIEWS["EGA4" + f4] = (CC3, "rgb", None, lambda f4=f4: ega(640, 4, f4))
     VIEWS["EGA3" + f4] = (CC3, "rgb", None, lambda f4=f4: ega(320, 4, f4))
+
+
+def all64(w, how):
+    """art/look_ega64.py: 64 color slots"""
+    import look_ega64 as C
+    from PIL import Image
+    h = 192 if w == 256 else 225
+    q = C.chart(320 if w == 640 else w, h, 2 if w == 640 else 1, how)
+    if how == 2:
+        return build2([[int(c > 0) for c in r] for r in q], 8)
+    codes = C.E.pal() if how == 16 else C.E.INKS[how]
+    names = [chr(0x100 + i) for i in range(len(codes))]
+    CODES.update(zip(names, codes))
+    im = Image.new("RGB", (w, h)); im.putdata([rgb(c) for r in q for c in r])
+    return build3(im, names, 4 if how == 16 else 2, 0x7E if how == 16 else 0x7D)
+
+
+VIEWS["ALL16"] = (CC3, "rgb", None, lambda: all64(320, 16))
+VIEWS["ALL4TEAL"] = (CC3, "rgb", None, lambda: all64(640, "TEAL"))
+VIEWS["ALL4GREY"] = (CC3, "rgb", None, lambda: all64(640, "GREY"))
+VIEWS["ALL2"] = (CC2, "cmp", None, lambda: all64(256, 2))
 VIEWS["EGA2"] = (CC2, "cmp", None, lambda: ega(256, 2))
 
 
