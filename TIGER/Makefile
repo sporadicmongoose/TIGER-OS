@@ -703,7 +703,7 @@ $(BUILD)/desktop.mod: apps/desktop.asm apps/desktop/desktop.prof apps/desktop/*.
 	LWASM=$(LWASM) $(PYTHON) tools/mkprog.py --profile apps/desktop/desktop.prof -Iinclude -I$(BUILD) -Iapps -DTARGET=$(TARGET) apps/desktop.asm $@
 	@# a size limit, as the Kernal's: what stays in memory (before 2026-12-28 the
 	@# whole deskTop, 51 pages, and the File Manager's 17 as it was wanted)
-	@$(PYTHON) -c "import sys; d=open('$@','rb').read(); p=((d[2]<<8|d[3])+(d[11]<<8|d[12])+255)//256; print('deskTop: %d of 28 pages' % p); sys.exit(p > 28)"
+	@$(PYTHON) -c "import sys; d=open('$@','rb').read(); p=((d[2]<<8|d[3])+(d[11]<<8|d[12])+255)//256; print('deskTop: %d of 22 pages' % p); sys.exit(p > 22)"
 
 # the Kernal's own labels for the manager modules outside it
 KSYMS := scrXMax scrYMax g_dirty td_desc da_h da_evdt f_cur_fd xc_wdk dk_live dv_part dv_alsn dk_wr bv_rd bv_dci mm_dispose mm_newtop mm_start xc_start sp_drv dv_tab md_load md_free vm_desc vx_desc md_go rbf_dir mdl_d cf_load k_InpApply mm_alloc mm_rel mm_free_pages dt_evict td_evict ft_desc ft_busy dt_h app_h k_VMInfo k_SetDevice rbf_mount rbf_read_lsn rbf_write_lsn mooh_xfer vr_ent ftg_ix bv_fs vr_map vr_rel vr_len f_vlir_open svp_1 svp_2 sv_pool sv_nbk \

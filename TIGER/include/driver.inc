@@ -58,6 +58,8 @@ DSC_BITS        equ     8               ; bits a dot
 DSC_NB          equ     9               ; 8K blocks it takes
 DSC_B0          equ     10              ; the first (0: not on)
 DSC_FLIP        equ     11              ; nonzero: two screens
+DRL_FILL        equ     10              ; A = a color, 0-15 (docs/driver-standard.md, 5), the rectangle r2L,
+                                        ;   r2H, r3, r4. Every register kept
 
 ; the full part's exports, the same for every class; the class's follow
 DRX_FEATURES    equ     0               ; X = a buffer, D its size, U = the low

@@ -2,7 +2,7 @@
 
 What a driver is, how TIGER talks to it and how the control panel shows it, for **any hardware**: inside the computer, on a port, in the cartridge slot or a Multi-Pak; TIGER's own drivers and other people's; hardware that exists and hardware to come. The constants are in `include/driver.inc`, `include/module.inc` and `include/panels.inc`.
 
-**What is built (0.8.53):** the two parts, the match by name, far memory, the classes, and the calls FEATURES, APPLY, INFO and STATUS. The display driver uses them, and Settings > Display draws its FEATURES. The Color Computer 3's 320 x 225 screen (a test build) has the low part's calls. **What isn't yet** is in section 10. Write to the standard all the same: it is fixed.
+**What is built (0.8.54):** the two parts, the match by name, far memory, the classes, and the calls FEATURES, APPLY, INFO and STATUS. The display driver uses them, and Settings > Display draws its FEATURES. The Color Computer 3's 320 x 225 screen (a test build) has the low part's calls. **What isn't yet** is in section 10. Write to the standard all the same: it is fixed.
 
 ## 1. Two parts
 | | The low part | The full part |
@@ -69,9 +69,11 @@ The module's type is `MT_DRIVR`, with the class at +13 and the lowest Kernal ver
 | 0 | FIND | is the device there? Carry set if not. Leaves the hardware as it was |
 | 1 | START | take the device, with the settings block in X. Carry set, X = the error: nothing has changed |
 | 2 | STOP | give everything back. May be called twice. Carry set, X = DEVICE_BUSY: something is using it (a program laid out for this screen), nothing has changed |
-| 3 up | the class's | display: 3 HIDE and 4 SHOW (a full-screen program comes and goes; no memory is given back), 5 COLOURS (the monitor or the palette changed), 6 PUT, 7 GET and 8 COPY (a piece of one row, a bit a dot: below), 9 SCREEN (X = its size, colours, bytes a row, bits a dot and blocks now: DSC_ in driver.inc) |
+| 3 up | the class's | display: 3 HIDE and 4 SHOW (a full-screen program comes and goes; no memory is given back), 5 COLOURS (the monitor or the palette changed), 6 PUT, 7 GET and 8 COPY (a piece of one row, a bit a dot: below), 9 SCREEN (X = its size, colours, bytes a row, bits a dot and blocks now: DSC_ in driver.inc), 10 FILL (below) |
 
 **PUT, GET, COPY:** A = the row, B = the first group of 8 dots, X = how many groups, Y = the dots (1 = black; COPY: the row to copy from, in its own colours), U = which of the dots to draw (PUT). Always inside the screen; every register kept. The Display Manager draws with these alone and knows no screen of its own. A fill is Rectangle, a scroll is COPY row by row.
+
+**FILL:** A = one of the 16 colors by its number, the rectangle as for Rectangle; every register kept. Only a screen with 16 colors needs it. The numbers are EGA's: 0 black, 15 white, the opposite of n is 15 - n. A screen with fewer colors gets dots, and the Display Manager makes them (DM_COLOR), once for all drivers.
 
 What only START and STOP need may be let go in between: the module is loaded again for them, and only what works stays in near memory. 1K is the aim; a screen's drawing takes more (the first is 3.8K, in the old screen's place).
 
