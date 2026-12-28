@@ -111,9 +111,9 @@ m_folder        fcb     12,45
                 fcb     MENU_ACTION
                 fdb     act_fup
 
-m_view          fcb     12,89
+m_view          fcb     12,100
                 fdb     87,151
-                fcb     VERTICAL|7
+                fcb     VERTICAL|8
                 fdb     mi_vicon
                 fcb     MENU_ACTION
                 fdb     act_vicon
@@ -135,6 +135,9 @@ m_view          fcb     12,89
                 fdb     mi_vdacc
                 fcb     MENU_ACTION
                 fdb     act_vdacc
+                fdb     mi_vclean
+                fcb     MENU_ACTION
+                fdb     act_clean
 
 m_disk          fcb     12,56
                 fdb     110,168
@@ -234,6 +237,8 @@ mi_vname         fcc     "by name"
 mi_vappls        fcc     "apps"
                 fcb     0
 mi_vdacc         fcc     "desk accs"
+                fcb     0
+mi_vclean        fcc     "clean up"
                 fcb     0
 mi_dopen         fcc     "open"
                 fcb     9,128,$4F

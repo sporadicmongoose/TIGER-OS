@@ -250,7 +250,11 @@ VM_SHARE        equ     $8ED0           ; $8ED0-$8EDF  (2026-12-27) the VM Manag
                                         ;   fc_cnt (far calls: the frames kept for waiting
                                         ;   segments), +8 cd_h (its own code), +9 cd_d (an
                                         ;   accessory's), 6 spare.
-                                        ;   ($8ECD-$8ECF and $8EE0-$8EFF still free)
+                                        ;   ($8ECD-$8ECF and $8EEC-$8EFF still free)
+DT_POS          equ     $8EE0           ; $8EE0-$8EEB  (2026-12-28) the desk's icons (4 drives,
+DT_POSN         equ     12              ;   Trash, Printer): each one's byte column and
+                                        ;   top row, 0 its own place (TIGER Prefs 64-75;
+                                        ;   apps/desktop/desktop.asm, dt_place)
 gimeNat         equ     $8ECC           ; $8ECC  (2026-12-27) a Color Computer 3's INIT0 ($FF90, which
                                         ;   can't be read) as last written, EOR GIME_INIT0: bit 7
                                         ;   the GIME's own video modes (the video drivers'), bit 4

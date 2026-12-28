@@ -99,6 +99,7 @@ fm_tab          fdb     fm_dtinfo       ; 0 FM_DTINFO: geos > deskTop info
                 fdb     dt_mk_das       ; 17 FM_DT_MK_DAS (appsdas)
                 fdb     dt_mk_appls     ; 18 FM_DT_MK_APPLS (appsmenu)
                 fdb     dt_sysapps      ; 19 FM_DT_SYSAPPS (appsmenu)
+                fdb     fm_places       ; 20 FM_PLACES (places)
 
 ;----------------------------------------------------------------------
 ; FM_DTINFO: geos > deskTop info (from the deskTop, 0.640)
@@ -144,6 +145,7 @@ fm_nop          rts
                 include "fm/trash.asm" ; (0.737)
                 include "fm/appsdas.asm" ; (0.741)
                 include "fm/appsmenu.asm" ; (0.741)
+                include "fm/places.asm" ; (2026-12-28)
                 include "fmrel.inc"     ; (0.643) last: tools/fmlink.py
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

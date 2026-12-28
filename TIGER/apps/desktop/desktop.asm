@@ -84,16 +84,9 @@ WR_SIZE         equ     *-dt_wrec       ; (its size)
 ; DeskTop variables
 dt_drv_ix       fcb     0               ; drive being drawn, 0 = A
 dt_drv_y        fcb     0               ; its icon's top row
-dt_drv_lt       fcb     0,0             ; one-letter label, zero terminated
 dt_ndrives      fcb     2               ; drives shown (numDrives)
 dt_dkind        zmb     4               ; their kinds shown (driveType)
 dt_clk_slot     fcb     0
-dt_f_pat        fcb     0
-dt_f_x0         fdb     0
-dt_f_x1         fdb     0
-dt_f_y0         fcb     0
-dt_f_y1         fcb     0
-dt_chosen_phase fcb     0
 dt_name_buf     zmb     18
 dt_files_buf    zmb     12
 ui_rec          zmb     UR_SIZE         ; the UI Library's record (0.536)
@@ -157,6 +150,13 @@ de_d3           lda     dt_cur_drive,pcr ; its drive again (an application may
                 std     dt_dkind+2,pcr
                 ldb     #FM_NOP         ; (0.659) the File Manager first, its
                 lbsr    fm_call         ;   pages after the deskTop's
+                lda     DTK_V           ; (2026-12-28) a fresh start: where
+                cmpa    #$5A            ;   the desk's icons were put
+                beq     de_pl
+                clra
+                ldb     #FM_PLACES
+                lbsr    fm_call
+de_pl
                 lbsr    dt_layout
                 lda     #$80            ; (one screen since 0.525: drawn in
                 sta     <dispBufferOn   ;   place)
@@ -203,15 +203,7 @@ dt_layout       ldd     scrWidth
                 subd    #1
                 std     dt_bl_max,pcr   ; labels kept left of it (254)
                 addd    #1
-                subd    #35
-                std     dt_dcx,pcr      ; the drives' column (220)
-                addd    #4
-                std     dt_trx,pcr      ; the Trash (224..247; byte column 28)
-                addd    #12
-                std     dt_trl,pcr      ;   its label's centre (236)
-                addd    #11
-                std     dt_trr,pcr
-                ldd     dt_trx,pcr
+                subd    #31             ; the drives and the Trash: byte column 28
                 lsra
                 rorb
                 lsra
@@ -222,16 +214,8 @@ dt_layout       ldd     scrWidth
                 lda     scrHeight
                 deca
                 sta     dt_sbt,pcr       ; the bottom row (191)
-                suba    #35
-                sta     dt_hy0,pcr      ; the Trash and Printer: hits from (156)
-                inca
-                sta     dt_iy,pcr       ;   icons' top (157)
-                adda    #20
-                sta     dt_iyb,pcr      ;   bottom (177)
-                adda    #9
-                sta     dt_ly,pcr       ;   labels' baseline (186)
-                adda    #2
-                sta     dt_hy1,pcr      ;   hits to (188)
+                suba    #34
+                sta     dt_iy,pcr       ; the lowest icons' top (157)
                 jsr     UseSystemFont
                 ldd     #0
                 std     dt_lw,pcr
@@ -281,17 +265,10 @@ DT_CLKW         equ     96              ; (2026-12-20) its widest: the date and
                                         ;   GEOS shows it)
 DT_THCLK        equ     14              ; the theme's TH_CLOCK (include/theme.inc)
 dt_sr           fdb     255             ; (2026-12-19, dt_layout) the desk's
-dt_dcx          fdb     220             ;   right edge, the drives' column,
-dt_trx          fdb     224             ;   the Trash's left, label centre,
-dt_trl          fdb     236             ;   right and byte column
-dt_trr          fdb     247
-dt_trc          fcb     28
-dt_sbt           fcb     191             ;   the bottom row; the Trash's and
-dt_hy0          fcb     156             ;   Printer's hits from, icons' top
-dt_iy           fcb     157             ;   and bottom, labels' baseline,
-dt_iyb          fcb     177             ;   hits to
-dt_ly           fcb     186
-dt_hy1          fcb     188
+                                        ;   right edge, the drives' and the
+dt_trc          fcb     28              ;   Trash's byte column, the bottom
+dt_sbt          fcb     191             ;   row, the lowest icons' top
+dt_iy           fcb     157
 
 ; X = a label, A = 1 reversed (else plain), B = its baseline, dt_bl_cx =
 ; the x to centre it on -> drawn in a box sized to the text (the font's
@@ -419,41 +396,16 @@ dda_t           ; 2. The top line (TIGER's UI, 0.527): white across the
 
                 lbsr    dt_clock_draw   ; the time (dt_clock_draw)
 
-                ; 4. Surface icons (outside the window): drives A-D down
-                ; the right column, 35 px apart, then the trash.
-                ;
-                ; GEOS layout, from the GEOS 128 2.0 screenshots recorded in
-                ; the progress notes: the drive's LETTER is drawn inside its
-                ; icon and the label under it is the DISK's name. A drive with
-                ; no known disk shows "?" in the icon and keeps its letter in
-                ; the label ("Drive" over "C"), so the letter is never lost.
-                lbsr    dt_draw_drives
-
-                lbsr    dt_draw_trash   ; the waste basket
-
-                ; Printer: icon at col 1 (x=8), y=157 (0.622: on one line with
-                ; the waste basket, as GEOS sets them; it stood 11 rows higher)
-                pshs    x
-                leax    dt_ic_printer,pcr
-                tfr     x,d
-                puls    x
-                std     <r0
-                lda     #1              ; x 8..31, y 157..177 (on 256 x 192:
-                sta     <r1L            ;   35 rows from the bottom, dt_iy)
-                lda     dt_iy,pcr
-                sta     <r1H
-                lda     #3
-                sta     <r2L
-                lda     #21
-                sta     <r2H
-                lbsr    dt_tbmp         ; (transparent round the shape)
-
-                ldd     #20
-                std     dt_bl_cx,pcr
-                leax    s_dt_printer,pcr
-                clra                    ; (plain: one label style, 0.527)
-                ldb     dt_ly,pcr
-                lbsr    dt_lbl_at
+                ; 4. The desk's icons (2026-12-28: each where it was put): under
+                ; the window, so all of them, covered or not
+                inc     dt_objw,pcr
+                ldb     #DO_LAST
+dda_ob          pshs    b
+                lbsr    dt_obj_draw
+                puls    b
+                decb
+                bpl     dda_ob
+                clr     dt_objw,pcr
 
                 ; 5. The disk window, when open
                 tst     dt_win_open,pcr
@@ -545,7 +497,19 @@ dt_close_win    clr     dt_win_open,pcr
                 std     <r3
                 ldd     #DT_WR+1
                 std     <r4
-                lbra    dt_drect
+                lbsr    dt_drect
+                ldb     #DO_LAST        ; (2026-12-28) the icons it covered
+dcl_l           pshs    b
+                lbsr    dt_place
+                bcs     dcl_n
+                lbsr    dt_winreg
+                bcc     dcl_n
+                ldb     ,s
+                lbsr    dt_obj_draw
+dcl_n           puls    b
+                decb
+                bpl     dcl_l
+                rts
 
 
 ; Draw centered window title badge with volume name or 'TIGER'
@@ -978,124 +942,81 @@ dsw_loop        lda     ,x+
                 bra     dsw_loop
 dsw_x           puls    d,pc
 
-; The drive column (2026-11-01: the old one wasted space): only the
-; configured drives (dt_ndrives; Settings will set it), 32 px a drive: the
-; icon with the drive letter inside, one plain line under it - the disk's
-; name, or "Drive X" while no disk is known - centred, and in reverse for
-; the current drive. No frames or badges.
+; The desk's icons (2026-12-28; one table for drawing, clicks and drops): the
+; drives, the waste basket and the Printer, each where the owner put it
+; (DT_POS: a byte column and a top row; row 0, or off this screen: its own
+; place - the drives down the right side, the waste basket and the Printer in
+; the bottom corners). An icon's room is 36 x 34: x column*8-4..+31, y
+; top-1..top+32. Kept in TIGER Prefs 64-75 (FM_PLACES, apps/fm/places.asm).
+DO_TRASH        equ     4               ; (0-3 the drives)
+DO_PRN          equ     5
+DO_LAST         equ     5
 DT_DRV_Y0       equ     17              ; first drive icon's top row
 DT_DRV_STEP     equ     34
-dt_draw_drives  lda     #DT_PAT_DESK    ; clear the column (old labels)
-                lbsr    dt_setpat
-                lda     #DT_DRV_Y0-2
-                sta     <r2L
-                lda     #DT_DRV_Y0+4*DT_DRV_STEP-2
-                sta     <r2H
-                ldd     dt_dcx,pcr
-                std     <r3
-                ldd     dt_sr,pcr
-                std     <r4
-                lbsr    dt_drect
-                clr     dt_drv_ix,pcr
-                lda     #DT_DRV_Y0
-                sta     dt_drv_y,pcr
-ddr_each        lda     dt_drv_ix,pcr
-                cmpa    dt_ndrives,pcr
-                lbhs    ddr_x
-                tfr     a,b             ; (2026-12-26) a floppy with no driver
-                lbsr    dt_dhid         ;   (TIGER started from a hard drive):
-                lbcs    ddr_nx          ;   not shown
-                lda     dt_drv_ix,pcr
-                leax    dt_ic_drive,pcr ; 5 1/4", or 3 1/2" (DRV_35IN)
-                ldy     #driveType      ;   (2026-11-01: an icon
-                ldb     a,y             ;   for each kind of drive)
-                bitb    #DRV_35IN
-                beq     ddr_h
-                leax    dt_ic_d35,pcr
-ddr_h           andb    #DRV_KIND       ; a hard drive (0.546): IDE, or
-                cmpb    #DRK_IDE        ;   (0.560) DRK_HD, its image served
-                blo     ddr_k           ;   by DriveWire
-                leax    dt_ic_hdd,pcr
-ddr_k           cmpa    dt_cur_drive,pcr ; the current drive's icon is filled
-                bne     ddr_ic
-                leax    3*21+1,x        ; (its _sel form follows it)
-ddr_ic          stx     <r0
-                lda     dt_trc,pcr      ; byte column 28: x 224..247 (the
-                sta     <r1L            ;   Trash's: dt_layout)
-                lda     dt_drv_y,pcr
-                sta     <r1H
-                lda     #3
-                sta     <r2L
-                lda     #21
-                sta     <r2H
-                lbsr    dt_tbmp         ; (transparent round the shape)
-                lda     dt_drv_ix,pcr   ; its disk's name (none read yet:
-                ldb     #17             ;   "Drive X")
-                mul
-                leax    dt_dnames,pcr
-                leax    d,x
-                tst     ,x
-                beq     ddr_nd
-                leay    dt_name_buf,pcr ; cut to the column (33 pixels)
-ddr_dc          lda     ,x+
-                sta     ,y+
-                bne     ddr_dc
-                leay    -1,y
-                lbsr    dt_small        ; (measured in the names' font)
-ddr_fit         pshs    y
-                leax    dt_name_buf,pcr
-                lbsr    dt_strw
-                puls    y
-                cmpd    #33
-                bls     ddr_dn
-ddr_cut         clr     ,-y             ; too wide: cut, with "..." (0.527)
-                pshs    y
-                leax    dt_name_buf,pcr
-                lbsr    dt_strw
-                puls    y
-                addd    #6              ; ("...": 2 pixels each)
-                cmpd    #33
-                bhi     ddr_cut
-                lda     #'.
-                sta     ,y+
-                sta     ,y+
-                sta     ,y+
-                clr     ,y
-                bra     ddr_dn          ; (0.554: a name cut with "..." went
-                                        ;   on into "Drive X": the hard
-                                        ;   drive's "HARD DISK")
-ddr_nd          leax    dt_name_buf,pcr ; no disk known: its device, "FD0:"
-                lda     dt_drv_ix,pcr   ;   (0.740: drive letters are GEOS
-                lbsr    dt_sname        ;   legacy only)
-ddr_dn          leax    dt_name_buf,pcr
-                tfr     x,d
-ddr_name        std     <r0
-                ; the label in a box under the icon, centred on x 236 and
-                ; kept inside the column (x 221..254): white, or black with
-                ; the name reversed for the current drive (as Apple II GEOS)
-                ldd     dt_trl,pcr      ; (dt_layout: 236, 221 on 256 wide)
-                std     dt_bl_cx,pcr
-                ldd     dt_dcx,pcr
-                addd    #1
-                std     dt_bl_min,pcr
-                ldx     <r0
-                clra
-                ldb     dt_drv_ix,pcr
-                cmpb    dt_cur_drive,pcr
-                bne     ddr_pl
-                inca
-ddr_pl          ldb     dt_drv_y,pcr
-                addb    #29
-                lbsr    dt_lbl_at
-                ldd     #1
-                std     dt_bl_min,pcr
-                clr     <currentMode
-                lda     dt_drv_y,pcr
+DT_OW           equ     36              ; an icon's room
+dt_objw         fcb     0               ; not 0: drawn under the window too
+dt_on           fcb     0               ; the one being drawn or dropped,
+dt_oc           fcb     0               ;   its column
+dt_oy           fcb     0               ;   and top row
+dt_oredo        fcb     0
+dt_dg_sx        fdb     0               ; the dragged copy's place
+dt_dg_sy        fcb     0
+
+; B = an object -> A = its byte column, B = its top row; carry set: it is
+; not shown (X used)
+dt_place        pshs    b
+                cmpb    #DO_TRASH
+                bhs     dpl_s
+                cmpb    dt_ndrives,pcr
+                bhs     dpl_no
+                lbsr    dt_dhid         ; (a floppy with no driver)
+                bcs     dpl_no
+dpl_s           ldx     #DT_POS
+                ldb     ,s
+                abx
+                abx
+                ldd     ,x
+                cmpb    #DT_DRV_Y0-2
+                blo     dpl_d
+                cmpb    dt_iy,pcr
+                bhi     dpl_d
+                cmpa    dt_trc,pcr
+                bhi     dpl_d
+                tsta
+                bne     dpl_ok
+dpl_d           ldb     ,s              ; its own place
+                cmpb    #DO_TRASH
+                blo     dpl_v
+                lda     dt_trc,pcr
+                ldb     dt_iy,pcr
+                bra     dpl_c
+dpl_v           lda     #DT_DRV_Y0      ; a drive: under those shown before it
+                pshs    a
+                clrb
+dpl_l           cmpb    1,s
+                beq     dpl_e
+                bsr     dt_dhid
+                bcs     dpl_n
+                lda     ,s
                 adda    #DT_DRV_STEP
-                sta     dt_drv_y,pcr
-ddr_nx          inc     dt_drv_ix,pcr
-                lbra    ddr_each
-ddr_x           rts
+                sta     ,s
+dpl_n           incb
+                bra     dpl_l
+dpl_e           puls    b
+                lda     dt_trc,pcr
+                bra     dpl_ok
+dpl_c           pshs    b
+                ldb     1,s
+                cmpb    #DO_PRN         ; (the Printer: x 8)
+                puls    b
+                bne     dpl_ok
+                lda     #1
+dpl_ok          andcc   #~CC_C
+                leas    1,s
+                rts
+dpl_no          orcc    #CC_C
+                puls    b,pc
+
 ; dt_dhid: B = a drive -> carry set: it has no driver. A floppy's letter left
 ; on the boot driver when that is a hard drive's, moved to its own letter.
 ; B kept. (Here until a floppy driver can be loaded beside the hard drive's.)
@@ -1116,129 +1037,268 @@ dt_dhid         ldx     #driveType
                 rts
 ddh_ok          andcc   #~CC_C
                 rts
-; dt_dplace: B = a place in the drive column (0 the top) -> B = the drive
-; shown there; carry set: none
-dt_dplace       pshs    b
-                ldb     #$FF
-ddp_l           incb
-                cmpb    dt_ndrives,pcr
-                bhs     ddp_no
-                bsr     dt_dhid
-                bcs     ddp_l
-                dec     ,s
-                bpl     ddp_l
+
+; A, B = a place -> carry set: the open window covers some of it (dt_winreg:
+; or would, were it open). A, B kept
+dt_winov        tst     dt_win_open,pcr
+                beq     ddh_ok
+dt_winreg       cmpa    #(DT_WR+1+4)/8+1
+                bhs     ddh_ok
+                cmpb    #DT_WB+1+2      ; (carry: above this)
+                rts
+
+; carry set: the pointer is in the open window
+dt_inwin        tst     dt_win_open,pcr
+                beq     ddh_ok
+                ldd     <mouseXPos
+                subd    #DT_WL
+                cmpd    #DT_WR+2-DT_WL
+                bhs     ddh_ok
+                lda     <mouseYPos
+                suba    #DT_WT
+                cmpa    #DT_WB+2-DT_WT
+                rts
+
+; the pointer -> B = the object under it; carry set: none
+dt_ohit         ldb     #DO_LAST
+doh_l           pshs    b
+                lbsr    dt_place
+                bcs     doh_n
+                stb     dt_oy,pcr
+                ldb     #8
+                mul
+                pshs    d
+                ldd     <mouseXPos
+                addd    #4
+                subd    ,s++
+                cmpd    #DT_OW
+                bhs     doh_n
+                lda     <mouseYPos
+                inca
+                suba    dt_oy,pcr
+                cmpa    #DT_DRV_STEP
+                bhs     doh_n
                 andcc   #~CC_C
-                puls    a,pc
-ddp_no          orcc    #CC_C
-                puls    a,pc
-
-; Draw drive borders: active drive gets Pattern 34 Red, inactive gets Pattern 10 Blue
-dt_draw_drive_borders
-                ; Drive A: y 16..49
-                lda     #DT_PAT_DESK
-                tst     dt_cur_drive,pcr
-                bne     ddb_a_set
-                lda     #DT_PAT_SEL
-ddb_a_set       sta     dt_f_pat,pcr
-                ldd     dt_dcx,pcr
-                std     dt_f_x0,pcr
-                ldd     dt_sr,pcr
-                std     dt_f_x1,pcr
-                lda     #16
-                sta     dt_f_y0,pcr
-                lda     #49
-                sta     dt_f_y1,pcr
-                lbsr    dt_frame_box
-
-                ; Drive B: y 51..84
-                lda     #DT_PAT_DESK
-                lda     dt_cur_drive,pcr
-                cmpa    #1
-                bne     ddb_b_set
-                lda     #DT_PAT_SEL
-ddb_b_set       sta     dt_f_pat,pcr
-                lda     #51
-                sta     dt_f_y0,pcr
-                lda     #84
-                sta     dt_f_y1,pcr
-                lbsr    dt_frame_box
-
-                ; Drive C: y 86..119
-                lda     #DT_PAT_DESK
-                lda     dt_cur_drive,pcr
-                cmpa    #2
-                bne     ddb_c_set
-                lda     #DT_PAT_SEL
-ddb_c_set       sta     dt_f_pat,pcr
-                lda     #86
-                sta     dt_f_y0,pcr
-                lda     #119
-                sta     dt_f_y1,pcr
-                lbsr    dt_frame_box
-
-                ; Drive D: y 121..154
-                lda     #DT_PAT_DESK
-                lda     dt_cur_drive,pcr
-                cmpa    #3
-                bne     ddb_d_set
-                lda     #DT_PAT_SEL
-ddb_d_set       sta     dt_f_pat,pcr
-                lda     #121
-                sta     dt_f_y0,pcr
-                lda     #154
-                sta     dt_f_y1,pcr
-                lbsr    dt_frame_box
+                puls    b,pc
+doh_n           puls    b
+                decb
+                bpl     doh_l
+                orcc    #CC_C
                 rts
 
-; Draw 1-pixel frame around dt_f_x0..dt_f_x1, dt_f_y0..dt_f_y1 with dt_f_pat
-dt_frame_box
-                lda     dt_f_pat,pcr
-                lbsr    dt_setpat
-                lda     dt_f_y0,pcr
-                sta     <r2L
-                sta     <r2H
-                ldd     dt_f_x0,pcr
-                std     <r3
-                ldd     dt_f_x1,pcr
-                std     <r4
-                jsr     Rectangle
-
-                lda     dt_f_pat,pcr
-                lbsr    dt_setpat
-                lda     dt_f_y1,pcr
-                sta     <r2L
-                sta     <r2H
-                ldd     dt_f_x0,pcr
-                std     <r3
-                ldd     dt_f_x1,pcr
-                std     <r4
-                jsr     Rectangle
-
-                lda     dt_f_pat,pcr
-                lbsr    dt_setpat
-                lda     dt_f_y0,pcr
-                sta     <r2L
-                lda     dt_f_y1,pcr
-                sta     <r2H
-                ldd     dt_f_x0,pcr
-                std     <r3
-                addd    #1
-                std     <r4
-                jsr     Rectangle
-
-                lda     dt_f_pat,pcr
-                lbsr    dt_setpat
-                lda     dt_f_y0,pcr
-                sta     <r2L
-                lda     dt_f_y1,pcr
-                sta     <r2H
-                ldd     dt_f_x1,pcr
-                subd    #1
-                std     <r3
-                ldd     dt_f_x1,pcr
-                std     <r4
-                jsr     Rectangle
+; B = an object -> X = its icon (BitmapUp's form)
+dt_oicon        andb    #$7F
+                leax    dt_ic_printer,pcr
+                cmpb    #DO_TRASH
+                bhi     doi_x
+                blo     doi_d
+                leax    dt_ic_trash,pcr
+                tst     dt_trfull,pcr   ; full: the lid off, paper in it (the
+                beq     doi_x           ;   user, 2026-11-07); set by the
+                leax    dt_ic_trashfull,pcr ; Trash code (0.6)
+doi_x           rts
+doi_d           pshs    b
+                leax    dt_ic_drive,pcr ; 5 1/4", or 3 1/2" (DRV_35IN)
+                ldy     #driveType      ;   (2026-11-01: an icon
+                ldb     b,y             ;   for each kind of drive)
+                bitb    #DRV_35IN
+                beq     doi_h
+                leax    dt_ic_d35,pcr
+doi_h           andb    #DRV_KIND       ; a hard drive (0.546): IDE, or
+                cmpb    #DRK_IDE        ;   (0.560) DRK_HD, its image served
+                blo     doi_k           ;   by DriveWire
+                leax    dt_ic_hdd,pcr
+doi_k           puls    b
+                cmpb    dt_cur_drive,pcr ; the current drive's icon is filled
+                bne     doi_x
+                leax    3*21+1,x        ; (its _sel form follows it)
                 rts
+
+dt_draw_drives  clrb
+ddr_each        pshs    b
+                bsr     dt_obj_draw
+                puls    b
+                incb
+                cmpb    #DO_TRASH
+                blo     ddr_each
+ddo_x           rts
+
+; B = an object: drawn, its room cleared to the desk first (not when the whole
+; desk has just been drawn); one the open window covers is left for later
+dt_obj_draw     stb     dt_on,pcr
+                lbsr    dt_place
+                bcs     ddo_x
+                std     dt_oc,pcr
+                tst     dt_objw,pcr
+                bne     ddo_go
+                lbsr    dt_winov
+                bcs     ddo_x
+                bsr     dt_obj_clr
+ddo_go          ldb     dt_on,pcr
+                bsr     dt_oicon
+                stx     <r0
+                lda     dt_oc,pcr
+                sta     <r1L
+                lda     dt_oy,pcr
+                sta     <r1H
+                ldd     #3*256+21
+                sta     <r2L
+                stb     <r2H
+                lbsr    dt_tbmp         ; (transparent round the shape)
+                lda     dt_oc,pcr       ; the name in a box under it, white, or
+                ldb     #8              ;   black for the current drive (as
+                mul                     ;   Apple II GEOS), kept over its room
+                addd    #12
+                std     dt_bl_cx,pcr
+                subd    #15
+                std     dt_bl_min,pcr
+                bsr     dt_oname
+                clra
+                ldb     dt_on,pcr
+                cmpb    dt_cur_drive,pcr
+                bne     ddo_pl
+                inca
+ddo_pl          ldb     dt_oy,pcr
+                addb    #29
+                lbsr    dt_lbl_at
+                ldd     #1
+                std     dt_bl_min,pcr
+                clr     <currentMode
+                rts
+
+; dt_oc, dt_oy: that place cleared to the desk
+dt_obj_clr      lda     #DT_PAT_DESK
+                lbsr    dt_setpat
+                lda     dt_oy,pcr
+                deca
+                sta     <r2L
+                adda    #DT_DRV_STEP-1
+                sta     <r2H
+                lda     dt_oc,pcr
+                ldb     #8
+                mul
+                subd    #4
+                std     <r3
+                addd    #DT_OW-1
+                std     <r4
+                lbra    dt_drect
+
+; dt_on -> X = its name: the disk's in a drive, cut to fit
+dt_oname        lda     dt_on,pcr
+                leax    s_dt_trash,pcr
+                cmpa    #DO_TRASH
+                beq     don_x
+                leax    s_dt_printer,pcr
+                bhi     don_x
+                ldb     #17             ; its disk's name (none read yet: the
+                mul                     ;   device's)
+                leax    dt_dnames,pcr
+                leax    d,x
+                tst     ,x
+                beq     don_nd
+                leay    dt_name_buf,pcr ; cut to the room (33 pixels)
+don_c           lda     ,x+
+                sta     ,y+
+                bne     don_c
+                leay    -1,y
+                lbsr    dt_small        ; (measured in the names' font)
+                bsr     don_w
+                cmpd    #33
+                bls     don_ok
+don_cut         clr     ,-y             ; too wide: cut, with "..." (0.527)
+                bsr     don_w
+                addd    #6              ; ("...": 2 pixels each)
+                cmpd    #33
+                bhi     don_cut
+                ldd     #'.*256+'.
+                std     ,y++
+                sta     ,y+
+                clr     ,y
+                bra     don_ok
+don_nd          leax    dt_name_buf,pcr ; no disk known: its device, "FD0:"
+                lda     dt_on,pcr       ;   (0.740: drive letters are GEOS
+                lbsr    dt_sname        ;   legacy only)
+don_ok          leax    dt_name_buf,pcr
+don_x           rts
+don_w           pshs    y
+                leax    dt_name_buf,pcr
+                lbsr    dt_strw
+                puls    y,pc
+
+; A desk object let go: it stays where it is dropped, unless that is under the
+; open window or over another icon (it goes back then)
+dt_obj_drop     ldd     dt_dg_sx,pcr
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb                    ; B = the byte column
+                tstb
+                bne     dod_1
+                incb
+dod_1           cmpb    dt_trc,pcr
+                bls     dod_2
+                ldb     dt_trc,pcr
+dod_2           tfr     b,a
+                ldb     dt_dg_sy,pcr
+                cmpb    #DT_DRV_Y0-2
+                bhs     dod_3
+                ldb     #DT_DRV_Y0-2
+dod_3           cmpb    dt_iy,pcr
+                bls     dod_4
+                ldb     dt_iy,pcr
+dod_4           lbsr    dt_winov
+                bcs     dod_x
+                pshs    d
+                ldb     #DO_LAST        ; the others
+dod_l           pshs    b
+                orb     #$80
+                cmpb    dt_dg_slot,pcr
+                beq     dod_n
+                andb    #$7F
+                lbsr    dt_place
+                bcs     dod_n
+                suba    1,s             ; within 5 columns and 34 rows: over it
+                adda    #4
+                cmpa    #9
+                bhs     dod_n
+                subb    2,s
+                bcc     dod_a
+                negb
+dod_a           cmpb    #DT_DRV_STEP
+                bhs     dod_n
+                leas    3,s
+dod_x           rts
+dod_n           puls    b
+                decb
+                bpl     dod_l
+                ldb     dt_dg_slot,pcr  ; its old place cleared (all drawn again
+                andb    #$7F            ;   if the window covered some of it)
+                stb     dt_on,pcr
+                lbsr    dt_place
+                std     dt_oc,pcr
+                clr     dt_oredo,pcr
+                lbsr    dt_winov
+                bcc     dod_c
+                inc     dt_oredo,pcr
+                bra     dod_p
+dod_c           lbsr    dt_obj_clr
+dod_p           ldx     #DT_POS
+                ldb     dt_on,pcr
+                abx
+                abx
+                puls    d
+                std     ,x
+                tst     dt_oredo,pcr
+                beq     dod_d
+                lbsr    dt_redraw_all
+                bra     dt_pl_save
+dod_d           ldb     dt_on,pcr
+                lbsr    dt_obj_draw
+dt_pl_save      lda     #1              ; kept in TIGER Prefs
+                ldb     #FM_PLACES
+                lbra    fm_call
 
 ; Select drive A (A=0), B (A=1), C (A=2), D (A=3)
 dt_select_drive
@@ -1316,7 +1376,16 @@ dtd_sw          sta     dt_cur_drive,pcr
                 adda    #8
                 jsr     SetDevice
                 jsr     OpenDisk
-dtd_nodisk      lbsr    dt_load_files   ; (OpenDisk: the names as they are)
+dtd_nodisk      ldb     #DO_LAST        ; (2026-12-28) a drive partly under the
+dtd_ov          pshs    b               ;   window: all of it drawn again
+                lbsr    dt_place
+                bcs     dtd_on
+                lbsr    dt_winov
+dtd_on          puls    b
+                bcs     dtd_all
+                decb
+                bpl     dtd_ov
+                lbsr    dt_load_files   ; (OpenDisk: the names as they are)
                 lbsr    dt_draw_drives
                 lbsr    dt_update_title_badge
                 lbsr    dt_draw_footer
@@ -1324,6 +1393,9 @@ dtd_nodisk      lbsr    dt_load_files   ; (OpenDisk: the names as they are)
                 sta     dt_selected,pcr
                 lbsr    dt_redraw_canvas
 dtd_done        rts
+dtd_all         lda     #$FF
+                sta     dt_selected,pcr
+                lbra    dt_redraw_all
 dtd_open        inc     dt_win_open,pcr
                 inc     DT_WOPEN        ; (0.652) kept outside the module
                 cmpa    dt_cur_drive,pcr
@@ -1334,7 +1406,9 @@ dtd_open        inc     dt_win_open,pcr
                 jsr     SetDevice
                 jsr     OpenDisk
 dtd_same        lbsr    dt_load_files   ; (0.652) read before the window is
-                lbsr    dt_draw_drives  ;   drawn, as at start-up: no empty
+                inc     dt_objw,pcr     ;   drawn, as at start-up: no empty
+                lbsr    dt_draw_drives
+                clr     dt_objw,pcr
                 lda     #$FF            ;   window while the disk is read
                 sta     dt_selected,pcr
                 lbra    dt_draw_window
@@ -1854,11 +1928,7 @@ dgi_x           puls    b,pc
 ; the file away (asking first, as File > delete); onto another drive will
 ; copy it (not yet: says so); anywhere else the copy just goes.
 dt_drag_arm     pshs    a               ; A = slot
-                sta     dt_dg_slot,pcr
-                ldd     <mouseXPos
-                std     dt_dg_x0,pcr
-                lda     <mouseYPos
-                sta     dt_dg_y0,pcr
+                bsr     dt_dg_at
                 lda     ,s              ; the icon's top left: x = byte
                 anda    #3              ;   column * 8, y = its row's
                 leax    dt_dg_cols,pcr
@@ -1872,13 +1942,32 @@ dt_drag_arm     pshs    a               ; A = slot
                 blo     dda_r
                 lda     #DT_ROW1_Y
 dda_r           sta     dt_dg_iy,pcr
+                puls    a,pc
+; A = what is pressed (a slot, or $80 + a desk object): armed, from here
+dt_dg_at        sta     dt_dg_slot,pcr
+                ldd     <mouseXPos
+                std     dt_dg_x0,pcr
+                lda     <mouseYPos
+                sta     dt_dg_y0,pcr
                 lda     #1
                 sta     dt_drag,pcr
-                puls    a,pc
+                rts
+; B = a desk object pressed: a drag may start; let go without one, a click
+dt_obj_arm      tfr     b,a
+                ora     #$80
+                pshs    b
+                bsr     dt_dg_at
+                puls    b
+                lbsr    dt_place
+                stb     dt_dg_iy,pcr
+                ldb     #8
+                mul
+                std     dt_dg_ix,pcr
+                rts
 dt_dg_cols      fcb     2,9,15,22
 
 dt_drag_tick    lda     dt_drag,pcr
-                beq     ddt_x
+                lbeq    ddt_x
                 tst     <mouseData      ; bit 7 set: the button is up
                 bmi     ddt_up
                 cmpa    #2
@@ -1900,10 +1989,14 @@ ddt_ay          cmpa    #3
 ddt_go          lda     #1              ; the copy: the slot's icon (skip its
                 sta     <r3L            ;   BitmapUp count byte)
                 ldb     dt_dg_slot,pcr
-                lslb
+                bpl     ddt_gf
+                lbsr    dt_oicon        ; (a desk object's)
+                tfr     x,d
+                bra     ddt_gi
+ddt_gf          lslb
                 leax    dt_slot_ic,pcr
                 ldd     b,x
-                addd    #1
+ddt_gi          addd    #1
                 std     <r4
                 jsr     DrawSprite
                 lda     #2
@@ -1921,11 +2014,21 @@ ddt_mv          ldd     <mouseXPos      ; dragging: follow the pointer
 ddt_mv2         lbra    dt_dg_pos
 ddt_up          clr     dt_drag,pcr     ; released
                 cmpa    #2
-                bne     ddt_x           ; (only armed: a plain click)
+                bne     ddt_ck          ; (only armed: a plain click)
                 lda     #1
                 sta     <r3L
                 jsr     DisablSprite
+                tst     dt_dg_slot,pcr
+                lbmi    dt_obj_drop
                 lbra    dt_drop
+ddt_ck          lda     dt_dg_slot,pcr  ; a desk object clicked: a drive
+                bpl     ddt_x
+                anda    #$7F
+                cmpa    #DO_TRASH
+                lblo    dt_select_drive
+                lbeq    dt_open_trash   ;   the waste basket: the Trash
+                leax    s_dt_prnp,pcr   ;   the Printer: its panel
+                lbra    dt_run_acc
 ddt_x           rts
 
 ; sprite 1 at the pointer, less where the icon was grabbed
@@ -1943,6 +2046,7 @@ dt_dg_pos       ldd     <mouseXPos
 ddp_x           addd    #4              ; in 8-pixel steps across (0.6, the
                 andb    #$F8            ;   drag flicker: no shifting, so the
                 std     <r4             ;   icon is redrawn in far less time)
+                std     dt_dg_sx,pcr
                 lda     dt_dg_y0,pcr    ; y likewise
                 suba    dt_dg_iy,pcr
                 pshs    a
@@ -1951,6 +2055,7 @@ ddp_x           addd    #4              ; in 8-pixel steps across (0.6, the
                 bcc     ddp_y
                 clra
 ddp_y           sta     <r5L
+                sta     dt_dg_sy,pcr
                 lda     #1
                 sta     <r3L
                 jmp     PosSprite
@@ -1958,28 +2063,14 @@ ddp_y           sta     <r5L
 ; the drop: what is under the pointer
 dt_drop         jsr     GetCurDir       ; (where it is now: dt_drop_fold)
                 std     dt_mv_here,pcr
-                ldd     <mouseXPos
-                cmpd    dt_dcx,pcr      ; the desk's right column?
-                bhs     ddr_col
-                lbsr    dt_drop_fold    ; a folder in the window
-                rts
-ddr_col
-                lda     <mouseYPos
-                cmpa    dt_hy0,pcr      ; the wastebasket
-                blo     ddr_drv
-                cmpa    dt_hy1,pcr
-                bhi     ddr_none
-                lbra    act_delete
-ddr_drv         suba    #DT_DRV_Y0-2    ; a drive: (y - first) / step
-                blo     ddr_none
-                clrb
-ddr_dl          cmpa    #DT_DRV_STEP
-                blo     ddr_df
-                suba    #DT_DRV_STEP
-                incb
-                bra     ddr_dl
-ddr_df          lbsr    dt_dplace
+                lbsr    dt_inwin        ; in the window: a folder there
+                bcc     ddr_dsk
+                lbra    dt_drop_fold
+ddr_dsk         lbsr    dt_ohit         ; on the desk: which icon
                 bcs     ddr_none
+                cmpb    #DO_TRASH       ; the wastebasket
+                lbeq    act_delete
+                bhi     ddr_none
                 cmpb    dt_cur_drive,pcr
                 beq     ddr_none        ; its own drive: nothing to do
                 stb     utilDest        ; another drive: File Copy, told (0.557:
@@ -2325,44 +2416,12 @@ dt_ck_pr
                 lbra    dt_clock_info
 dt_ck_no
 
-                ; Check if click is on surface drive icons: x 220..255
-                ldd     <mouseXPos
-                cmpd    dt_dcx,pcr
-                lblo    dt_chk_win
-                cmpd    dt_sr,pcr
-                lbhi    dt_clk_done
+                lbsr    dt_inwin        ; the window, else the desk's icons
+                bcs     dcw_w           ;   (2026-12-28: anywhere on it)
+                lbsr    dt_ohit
+                lbcs    dt_clk_done
+                lbra    dt_obj_arm
 
-                ; A drive: (y - first icon) / 32, if configured
-                lda     <mouseYPos
-                suba    #DT_DRV_Y0-2
-                blo     dt_chk_trash
-                clrb
-dt_cdl          cmpa    #DT_DRV_STEP
-                blo     dt_cdf
-                suba    #DT_DRV_STEP
-                incb
-                bra     dt_cdl
-dt_cdf          lbsr    dt_dplace
-                bcs     dt_chk_trash
-                tfr     b,a
-                lbsr    dt_select_drive
-                rts
-
-dt_chk_trash    lda     <mouseYPos
-                cmpa    dt_hy0,pcr
-                lblo    dt_clk_done
-                cmpa    dt_hy1,pcr
-                lbhi    dt_clk_done
-                lbra    dt_open_trash   ; the waste basket: the Trash
-
-dt_chk_win      lda     <mouseYPos      ; (2026-12-19) the printer: its
-                cmpa    dt_hy0,pcr      ;   panel (Settings > Printer)
-                blo     dcw_w
-                ldd     <mouseXPos
-                cmpd    #48
-                bhs     dcw_w
-                leax    s_dt_prnp,pcr
-                lbra    dt_run_acc
 dcw_w           tst     dt_win_open,pcr ; a closed window: nothing there
                 lbeq    dt_clk_done
                 lda     <mouseYPos      ; the title bar: the close box
@@ -2482,20 +2541,12 @@ dt_upd_slot     cmpa    #$FF
 dus_x           rts
 
 ; String constants
-s_dt_time       fcn     "12:00"
 s_dt_diskname   fcc     "TIGER"
                 zmb     13
-s_dt_page       fcn     "1 / 1"
 s_dt_files      fcc     "8 files"
                 fcb     0
-s_dt_kfree      fcn     " K bytes free"
-s_dt_kused      fcn     " K bytes used"
 s_dt_kused_s    fcn     " K used"
 s_dt_kfree_s    fcn     "K free"
-s_dt_sys        fcn     "System"
-s_dt_dsk        fcn     "Disk"
-s_dt_drvc_l2    fcn     "C"
-s_dt_drvd_l2    fcn     "D"
 ; Each drive's disk name as last read (empty: none read, or no disk), for
 ; its label (2026-11-01: drive A showed drive B's disk's name)
 dt_dnames       zmb     4*17
@@ -2632,13 +2683,7 @@ dtk_dc          lda     numDrives
                 std     dt_dkind,pcr
                 ldd     driveType+2
                 std     dt_dkind+2,pcr
-                lda     <dispBufferOn
-                pshs    a
-                lda     #$C0
-                sta     <dispBufferOn
-                lbsr    dt_draw_drives
-                puls    a
-                sta     <dispBufferOn
+                lbsr    dt_redraw_all   ; (2026-12-28: they may be anywhere)
 dtk_d
                 lda     minutes
                 cmpa    dt_last_min,pcr
@@ -2652,44 +2697,9 @@ dt_clock_draw   lda     minutes         ; (0.580; 2026-11-11: the
                 UI      UI_CLOCK
                 rts
 
-; the waste basket: empty or full (dt_trfull), its label under it; the
-; desk first, as the full one is drawn over the empty (transparent icons)
-dt_draw_trash   lda     #DT_PAT_DESK
-                lbsr    dt_setpat
-                lda     dt_iy,pcr
-                sta     <r2L
-                lda     dt_iyb,pcr
-                sta     <r2H
-                ldd     dt_trx,pcr
-                std     <r3
-                ldd     dt_trr,pcr
-                std     <r4
-                lbsr    dt_drect
-                pshs    x
-                leax    dt_ic_trash,pcr
-                tst     dt_trfull,pcr   ; full: the lid off, paper in it (the
-                beq     dt_tr_e         ;   user, 2026-11-07); set by the
-                leax    dt_ic_trashfull,pcr ; Trash code (0.6)
-dt_tr_e         tfr     x,d
-                puls    x
-                std     <r0
-                lda     dt_trc,pcr      ; x 224..247, y 157..177 on 256 x 192
-                sta     <r1L            ;   (dt_layout: from the screen's
-                lda     dt_iy,pcr       ;   right and bottom)
-                sta     <r1H
-                lda     #3
-                sta     <r2L
-                lda     #21
-                sta     <r2H
-                lbsr    dt_tbmp         ; (transparent round the shape)
-
-                ldd     dt_trl,pcr      ; its label, reversed in a box sized
-                std     dt_bl_cx,pcr    ;   to the text, under the icon
-                leax    s_dt_trash,pcr
-                clra                    ; (plain: one label style, 0.527)
-                ldb     dt_ly,pcr
-                lbsr    dt_lbl_at
-                rts
+; the waste basket: empty or full (dt_trfull), its label under it
+dt_draw_trash   ldb     #DO_TRASH
+                lbra    dt_obj_draw
 
 ; the clock box clicked: Clock Info, the full date and time with an analog
 ; clock (a SYSTEM accessory since 0.6: the deskTop split; its Set Clock
@@ -3018,6 +3028,7 @@ FM_DT_TRASH_NEED equ     16               ; (0.737) trash
 FM_DT_MK_DAS    equ     17               ; (0.741) appsdas
 FM_DT_MK_APPLS  equ     18               ; (0.741) appsmenu
 FM_DT_SYSAPPS   equ     19               ; (0.741) appsmenu
+FM_PLACES       equ     20              ; (2026-12-28) the desk's icons' places
 fm_call         bsr     fm_call0
                 pshs    cc,a
                 lda     FM_H            ; (0.741) it runs no more (bit 6: the
@@ -3081,6 +3092,16 @@ ain_e           clr     ,y
                 clrb
                 lbra    dt_run_sys
 s_dt_finfo      fcn     "File Info"
+
+; view > clean up: every icon of the desk to its own place
+act_clean       jsr     GotoFirstMenu
+                ldx     #DT_POS
+                ldb     #2*(DO_LAST+1)
+acl_l           clr     ,x+
+                decb
+                bne     acl_l
+                lbsr    dt_redraw_all
+                lbra    dt_pl_save
 
 act_redraw      jsr     GotoFirstMenu
                 jmp     ReDoMenu
