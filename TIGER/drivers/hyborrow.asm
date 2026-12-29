@@ -54,6 +54,11 @@ lend            lda     sc_h
                 lda     #$40            ; (MoveFile: r6 alone, or no room is
                 subb    #1*3            ;   left for HyFS Write)
                 beq     l_1
+                lda     #$80            ; (2026-12-29: DeleteFile, MakeDir: r0
+                cmpb    #(9-1)*3        ;   alone; an old r9 into the deskTop
+                beq     l_1             ;   left File Tools no place)
+                cmpb    #(0-1)*3&255
+                beq     l_1
                 lda     #$E0
                 subb    #3*3            ; (4-8, the records: r7's r2 bytes)
                 cmpb    #4*3

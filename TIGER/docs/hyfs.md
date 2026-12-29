@@ -191,6 +191,9 @@ program are lent: written to the bootstrap area, and read back when the
 outermost File Tools call ends. Never lent: the stack's page, the code that
 called, or what the call's own registers point at (File Tools' table `ftm_m`).
 If pages can't be written out, the call fails before the volume is changed.
+While File Tools itself isn't loaded yet its table can't be asked: the lending code
+has a short rule of its own (`l_1`), which must not count a register the call
+doesn't use, as what is left in it may point into the program.
 
 - Sectors 208 to 252 of the area hold the pages. 253 to 255 hold the code that
   lends and gives back (`drivers/hyborrow.asm`, 256 bytes each), written there

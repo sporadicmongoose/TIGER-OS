@@ -4,7 +4,8 @@
 """check_fileman.py - the deskTop's file menu on a HyFS system drive, in XRoar:
 a file duplicated, the same again (the name is taken: refused), a file into
 the Trash (the folder's first one: its block was overwritten as data, before
-2026-12-28), a new folder. Then the volume is checked. From TIGER/, about a
+2026-12-28), a new folder, and that file alone deleted from the Trash (refused on
+a stock 64K before 2026-12-29: "not enough room"). Then the volume is checked. From TIGER/, about a
 minute a machine.
   tools/check_fileman.py [stock] [mooh] [coco3] [--shots DIR]"""
 import os
@@ -23,7 +24,9 @@ STEPS = """100 type AL|104 key enter|135 key enter|160 key enter|200 point 234 9
 285 point 24 50|285.3 click|290 ckey h|308 key enter|344 shot dup
 350 point 24 50|350.3 click|354 ckey h|370 key enter|394 shot taken|396 key enter
 425 point 24 50|425.3 click|430 ckey x|455 shot trash
-460 ckey u|476 type NEW|478 key enter|510 shot folder"""
+460 ckey u|476 type NEW|478 key enter|510 shot folder
+511 point 222 168|511.3 dclick|545 point 24 50|545.3 click|549 point 80 5|549.3 click|557 point 74 28|557.4 click
+573 shot sure|573.3 point 80 116|574 click|600 shot deleted"""
 
 
 def run(mach):
@@ -33,7 +36,7 @@ def run(mach):
                     "--drives", "1,0,0,0", hd], **Q)
     s = STEPS.replace("\n", "|").replace("shot ", "shot " + os.path.join(SH or t, mach + "_")).split("|")
     with open(os.path.join(t, "s"), "w") as f:
-        f.write("".join("at %s\n" % x for x in s) + "end 512\n")
+        f.write("".join("at %s\n" % x for x in s) + "end 602\n")
     more = {"mooh": ["--mooh"], "coco3": ["--machine", "coco3"]}.get(mach, [])
     before = hyfs.Volume(bytearray(open(hd, "rb").read()))
     first = before.entries(before.walk("/USER"))[0][0]
@@ -51,8 +54,8 @@ def run(mach):
         bad.append("copies: %s" % copy)
     elif v.get("/USER/" + copy[0].decode())[256:] != text[256:]:
         bad.append("the copy is not the same")
-    if first in here or trash != [first]:
-        bad.append("not in the Trash: %s, %s" % (here, trash))
+    if first in here or trash:
+        bad.append("not deleted by way of the Trash: %s, %s" % (here, trash))
     if b"NEW" not in here:
         bad.append("no new folder")
     return bad
