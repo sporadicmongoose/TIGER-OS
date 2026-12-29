@@ -85,7 +85,8 @@ DT_PATHD        equ     $84A8           ; $84A8          their drive ($FF none),
 DT_PATHC        equ     $84A9           ; $84A9-$84AA    the folder they lead to (GetCurDir); kept
                                         ;   out of its module, valid with DTK_V
 bw_p            equ     $84AB           ; $84AB  (2026-12-28) the page hyborrow.asm chose
-                                        ;   ($84AC-$84AD free; were the File Manager's)
+cbSeq           equ     $84AC           ; $84AC-$84AD  (2026-12-29) the clipboard: a number, another after each
+                                        ;   change; 0 (Start-up): nothing copied yet (apps/clipbd.asm)
 DT_WOPEN        equ     $84AE           ; $84AE        (0.652) the File Manager window open (not 0),
                                         ;   kept while programs run; a fresh start: closed
                                         ;   (2026-11-15: a bare desk at start-up)

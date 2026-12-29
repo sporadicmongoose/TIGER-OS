@@ -87,7 +87,7 @@ class HyImage:
         I/O Library), as hyfs.Volume.put makes one"""
         v = self.v
         da = v.new_desc(self.hyfs.K_FILE, fa, self.when, 0,       # (the registry: protected)
-                        perms=0o440 if nm == "TIGER Registry" else 0o640)
+                        perms=0o440 if nm in ("TIGER Registry", "Clipboard") else 0o640)
         v.write_record(da, 0, data, b"\0\0\0\0", sync=False)
         size = len(data)
         v._add(fa, nm.encode("latin-1"), da, self.hyfs.K_FILE, 0, size)
@@ -210,6 +210,10 @@ def build(mb=15, swap_k=1024, name="HARD DISK", system=None, drives=None,
             # (2026-12-28) an empty registry (apps/iolreg.asm): a stock 64K
             # started from HyFS has no room for the writer that makes one
             sys_items.append(("TIGER Registry", b"TREG\x01\0\0\0" + bytes(2048 - 8)))
+        if not any(nm == "Clipboard" for nm, _ in sys_items):
+            # (2026-12-29) the clipboard's file (apps/clipbd.asm): rewritten in
+            # its place, so it has to be there from the start, in one run
+            sys_items.append(("Clipboard", b"TCLP\x02" + bytes(32768 - 5)))
         img.add_dir("System", sys_items)
         img.add_dir("Applications", apps_items)
         user += [it for it in samples                       # (0.667) the system

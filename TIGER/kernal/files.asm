@@ -1571,7 +1571,7 @@ tku_l           ldx     ,u++
 ; (2026-12-29: the Math and the Draw Library too: on a stock 64K they kept
 ; their 16 pages under the deskTop)
 tku_tab         fdb     tk_desc,gs_desc,ft_desc,ui_desc,io_desc,pr_desc,hw_desc
-                fdb     ma_desc,dw_desc,fh_desc,wm_desc,0
+                fdb     ma_desc,dw_desc,fh_desc,wm_desc,cb_desc,0
 tku_t
                 tst     <t_fblk         ; (0.952: a font in extended RAM: the
                 beq     tku_s           ;   system font again)
@@ -1657,6 +1657,9 @@ fh_desc         fcb     $FF,$E1         ; (2026-12-29) Handles: files, terminals
 wm_desc         fcb     $FF,1           ; (2026-12-29) Window Manager: pool pages
                 fdb     s_wmmod         ;   while the program runs: its windows
                 fdb     0               ;   and the vectors' routines are in it
+cb_desc         fcb     $FF,$E1         ; (2026-12-29) Clip Library: block D, beside
+                fdb     s_cbmod         ;   the Sound Library; else the pool, and let
+                fdb     0               ;   go after each call
 kd_end
 s_ftmod         fcn     "File Tools"
 tk_cur          fdb     0               ; the module being called, then its
@@ -1685,6 +1688,7 @@ s_mamod         fcn     "Math Library"
 s_dwmod         fcn     "Draw Library"
 s_wmmod         fcn     "Window Manager"
 s_fhmod         fcn     "Handles"
+s_cbmod         fcn     "Clip Library"
 s_hwmod         fcn     "HyFS Write"
 k_IOCall        leas    -2,s
                 pshs    d,x,y,u
@@ -1718,10 +1722,27 @@ ioc_q           cmpb    #64             ; (2026-12-29) 64-95: the Draw Library's
 ioc_q1          cmpb    #42             ; (2026-12-22) 42-57, printing: the
                 blo     ioc_g           ;   Print Library's (apps/printer.asm)
                 cmpb    #57
-                bhi     ioc_g
+                bhi     ioc_cb
                 subb    #42
                 ldx     #pr_desc
                 bra     ioc_g
+; (2026-12-29) 58-61: the clipboard's (apps/clipbd.asm, include/clip.inc). In
+; the pool it goes again after each call: programs have nothing to let go of
+ioc_cb          subb    #58
+                stb     cb_ix
+                puls    d,x,y,u
+                leas    2,s
+                bsr     cbc_go
+                pshs    cc,d,x,y,u
+                ldx     #cb_desc
+                lbsr    md_free         ; (in its block: it stays)
+                puls    cc,d,x,y,u,pc
+cbc_go          leas    -2,s
+                pshs    d,x,y,u
+                ldb     cb_ix
+                ldx     #cb_desc
+                bra     ioc_g
+cb_ix           fcb     0
 ; MACall (2026-12-23): JSR MACall / FCB n: the Math Library's routine n,
 ; tkIx = n (include/mathlib.inc); loaded on the first call, as the I/O
 ; Library is

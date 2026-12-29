@@ -48,6 +48,8 @@ su_exports      fdb     su_main
 ;   2. the mouse, joystick and keyboard: the Input settings, a hi-res reader
 ;   3. the rest: the theme, Autostart, the registry, the first boxes
 su_main         clr     gimeNat         ; (2026-12-27) the Kernal's mode: the VDG's
+                ldd     #0              ; (2026-12-29) nothing on the clipboard
+                std     cbSeq
                 lbsr    sd_build        ; (0.722) the I/O manager's device table
                 jsr     xc_start        ; (a MOOH, a CoCo 3: the disk cache)
                 lda     vidCfg          ; Green (Display): the VDG's other
