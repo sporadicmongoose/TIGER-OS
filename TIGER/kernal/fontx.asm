@@ -33,7 +33,7 @@ wl_n            fcb     0               ; (0.600) the window libraries' blocks:
 wl_b0           fcb     0               ;   how many, the first,
 wl_res          fcb     0               ;   the pool's pages under the window
                                         ;   taken for it,
-wl_used         fdb     0,0,0,0,0,0     ;   each block's bytes used
+wl_used         fdb     0,0,0,0,0,0,0   ;   each block's bytes used
 wl_own          fcb     0               ; the window's own RAM (MOOH or GIME)
 
 ; start-up (cf_boot): the blocks. 2 if there are 8 or more, 1 if 3 or more.
@@ -88,6 +88,9 @@ fxi_2           cmpa    #11             ; (2026-12-27) with room: block E, the I
                 puls    a
                 bne     fxi_3
                 incb
+                cmpa    #20             ; (2026-12-29) with much of it (512K): G
+                blo     fxi_3           ;   for the Draw Library, which fills one
+                incb                    ;   with its pictures; else B (wll_dw)
 fxi_3           stb     wl_n
                 pshs    b
                 suba    ,s+
@@ -325,7 +328,18 @@ wll_c           bita    #$20            ; (bit 5: C, with bit 6: D)
 wll_b           cmpx    #td_desc        ; (2026-12-23: the Display Manager: F,
                 bne     wll_bi          ;   never let go - it is not in wlx_d)
                 ldb     #5
-wll_bi          cmpx    #io_desc        ; (the I/O Library: E, or A without it)
+wll_bi          cmpx    #dw_desc        ; (2026-12-29: the Draw Library: G, or B
+                bne     wll_bd          ;   without it)
+                lda     #6
+                cmpa    wl_n
+                bhs     wll_bk
+                tfr     a,b
+wll_bd          cmpx    #dc_desc        ; Display Calls reads and writes the Draw
+                bne     wll_be          ;   Library's own memory: not in a block
+                lda     dw_desc+MD_H    ;   while that one is in another
+                inca
+                lbmi    wll_no
+wll_be          cmpx    #io_desc        ; (the I/O Library: E, or A without it)
                 bne     wll_bk
                 lda     #4
                 cmpa    wl_n
@@ -346,8 +360,17 @@ wll_bk          cmpb    wl_n            ; (not there: the pool)
                 std     wl_at
                 addd    wl_sz
                 cmpd    #WL_TOP
-                lbhi    wll_no
-                ldd     wl_at           ; its address in the window
+                bls     wll_rm
+                lbsr    wll_dw
+                lbcs    wll_no
+wll_rm          ldx     mdl_d           ; (and out of its block when the Draw
+                cmpx    #dw_desc        ;   Library comes: read again, into the
+                bne     wll_rn          ;   pool)
+                lda     dc_desc+MD_H
+                bpl     wll_rn
+                lda     #$FF
+                sta     dc_desc+MD_H
+wll_rn          ldd     wl_at           ; its address in the window
                 addd    #FX_WIN
                 std     wl_at
                 lda     win3            ; its block in while it is read
@@ -404,6 +427,36 @@ wll_no          clra
                 orcc    #CC_C
                 rts
 
+; wll_dw (2026-12-29; UI's find): no room in its block. The Draw Library
+; needs block B to itself on a machine without G (a 128K Color Computer 3):
+; who is in B leaves it (read again when next called, into the pool then),
+; unless B is in the window: one of them is running. Carry set: no
+wll_dw          ldx     mdl_d
+                cmpx    #dw_desc
+                bne     wdw_no
+                lda     wl_g
+                adda    wl_b0
+                adda    moohB0
+                cmpa    win3
+                beq     wdw_no
+                lda     wl_g
+                adda    #WL_H
+                ldx     #wlx_d
+wdw_l           ldu     ,x++
+                beq     wdw_e
+                cmpa    MD_H,u
+                bne     wdw_l
+                ldb     #$FF
+                stb     MD_H,u
+                bra     wdw_l
+wdw_e           ldd     #0
+                std     wl_used+2       ; (B)
+                std     wl_at
+                andcc   #~CC_C
+                rts
+wdw_no          orcc    #CC_C
+                rts
+
 ; wl_reserve (0.680): the window is always the libraries' (no pool pages
 ; under it): marked in use
 wl_reserve      lda     #1
@@ -421,6 +474,8 @@ wl_release      tst     wl_res
 wlx_c           clr     ,x+
                 decb
                 bne     wlx_c
+                stb     wl_used+12      ; (and G; B is 0)
+                stb     wl_used+13
                 ldx     #wlx_d          ; the window libraries: not loaded
 wlx_l           ldu     ,x++
                 beq     wlx_w

@@ -1214,7 +1214,8 @@ k_LdDeskAcc     sts     da_sp           ; RstrAppl returns from here
                 cmpa    #$FF            ;   one running, goes (and is read
                 beq     lda_td          ;   again when the accessory ends:
                 cmpa    app_h           ;   2026-11-02, no room
-                bne     lda_nm          ;   for the Calculator)
+                bne     lda_td          ;   for the Calculator). 2026-12-29: idle
+                                        ;   under a program, it just goes
                 inc     da_evdt
 lda_td          lbsr    dt_evict        ; (2026-12-27: with no deskTop, an idle
                 bcs     lda_nm          ;   Display Manager)
@@ -1453,6 +1454,17 @@ edt_gone        lbsr    dt_evict        ; damaged: read it again
                 ldd     #0
                 std     appBase
 edt_try         lbsr    as_load         ; an Autostart program first (0.523)
+                lda     td_desc+MD_H    ; (2026-12-29) the Display Manager, idle in
+                lbsr    mm_ent          ;   the pool's middle (it came in while an
+                bcs     edt_t1          ;   accessory had the top), goes: the deskTop
+                ldd     ,u              ;   and its code frames would lie round it
+                pshs    b               ;   and leave the UI Library no room (no
+                adda    ,s+             ;   window frames after Verify). At the top
+                tfr     a,b             ;   the page above it is in use
+                lbsr    mm_pg_test
+                bne     edt_t1
+                lbsr    td_evict
+edt_t1
                 lda     sysDrv          ; from the system drive (0.546)
                 lbsr    k_SetDevice
                 lda     #1
