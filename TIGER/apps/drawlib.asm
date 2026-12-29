@@ -11,6 +11,11 @@
 ; Rectangle (black, white), InvertRectangle, or DM_COLOR (the other colours),
 ; so it draws on every screen TIGER has, and black and white need no other
 ; module. The program's r0-r15 and the text's settings are put back.
+; Into a picture (GC_PIC) dl_box goes to op_pic, a copy to dc_go: see "Pictures
+; in far memory".
+; Built twice from this file (2026-12-29): with PICTURES it is "Draw Library";
+; without, "Draw 64K", which a machine with no extended RAM loads in its place
+; (apps/startup.asm), 7 pool pages smaller: DR_NEWPIC answers INSUFF_SPACE.
 ;----------------------------------------------------------------------
                 include "config.inc"
                 include "hw.inc"
@@ -24,6 +29,10 @@
                 include "displib.inc"
                 include "draw3.inc"
                 include "draw.inc"
+
+                ifndef  NOPICS          ; (apps/draw64.asm: without them)
+PICTURES        equ     1
+                endc
 
 BANDH           equ     4               ; rows at a time,
 BANDW           equ     40              ;   bytes a row (320 dots)
@@ -39,14 +48,18 @@ E_R             equ     10
 E_DY            equ     12
 E_SIZE          equ     14
 
-; after the module: its memory
+; after the module: its memory. Polygons need the first three; copies, images
+; and text the others, never at the same time: the same place
 DL_EDGE         equ     0
 DL_CROSS        equ     DL_EDGE+MAXV*E_SIZE
 DL_PTS          equ     DL_CROSS+MAXV*2
-DL_BAND         equ     DL_PTS+MAXV*PT_SIZE ; a band of a picture and which of its
+DL_DATA         equ     DL_PTS+MAXV*PT_SIZE
+DL_BAND         equ     0               ; a band of a picture and which of its
 DL_MASK         equ     DL_BAND+BANDH*BANDW ;   dots are drawn; a cut letter's sides
 DL_OLD          equ     DL_MASK+BANDH*BANDW ; what was behind a letter, and
-DL_DATA         equ     DL_OLD+2*OLDN   ;   the same turned round
+                ifgt    DL_OLD+2*OLDN-DL_DATA ; the same turned round
+                error   "drawlib: DL_DATA"
+                endc
 
 
 ; What the inner loops work with, in page zero: r0, r1, r5-r10, r12-r15 are the
@@ -82,7 +95,11 @@ mod_start       fdb     M_SYNC
                 fcb     0
                 fdb     dl_exports      ; (the "entry": the export table)
                 fdb     DL_DATA
+                ifdef   PICTURES
 mod_name        fcs     "Draw Library"
+                else
+mod_name        fcs     "Draw 64K"
+                endc
 dl_exports      fdb     dl_main
 
 dl_main         pshs    d,x,y,u         ; 0 A, 1 B, 2 X, 4 Y, 6 U
@@ -104,11 +121,19 @@ dlm_1           ldd     ,x++
                 std     ,u++
                 lda     currentMode
                 sta     ,u
+                ifdef   PICTURES
+                ldd     #PM_NONE
+                std     pm_cur,pcr
+                endc
                 ldb     tkIx
                 cmpb    #DL_N
                 bhs     dl_none
                 tstb
                 beq     dlm_2           ; (DR_INIT: the record isn't there yet)
+                cmpb    #DR_NEWPIC/3
+                beq     dlm_2
+                cmpb    #DR_FREEPIC/3
+                beq     dlm_2
                 lbsr     dl_clip
                 ldb     tkIx
 dlm_2           lda     #3
@@ -137,7 +162,11 @@ dl_ok           bsr     dl_back
 dl_inv          ldx     #INV_PARAM
                 bra     dl_err
 
-dl_back         leau    dl_keep,pcr
+dl_back         equ     *
+                ifdef   PICTURES
+                lbsr    pm_un           ; (a picture's page let go)
+                endc
+                leau    dl_keep,pcr
                 ldx     #r0
 dlb_1           ldd     ,u++
                 std     ,x++
@@ -168,8 +197,8 @@ dl_tab          lbra    d_init
                 lbra    d_copy
                 lbra    d_image
                 lbra    d_clear
-                lbra    dl_none         ; DR_NEWPIC
-                lbra    dl_none         ; DR_FREEPIC
+                lbra    d_new
+                lbra    d_free
                 lbra    d_num
 DL_N            equ     (*-dl_tab)/3
 
@@ -183,8 +212,21 @@ dl_clip         ldu     dl_gc,pcr
                 bpl     dlc_1
                 ldd     #0
 dlc_1           std     dl_cl,pcr
-                ldd     scrWidth
-                subd    #1
+                lda     GC_PIC,u
+                ifndef  PICTURES
+                bne     dl_inv          ; (there are none)
+                else
+                sta     dl_pic,pcr
+                beq     dlc_s
+                pshs    u
+                leau    pq,pcr
+                lbsr    pm_open
+                puls    u
+                ldd     pq+PX_W,pcr
+                bra     dlc_w
+                endc
+dlc_s           ldd     scrWidth
+dlc_w           subd    #1
                 cmpd    GC_R,u
                 ble     dlc_2
                 ldd     GC_R,u
@@ -195,7 +237,12 @@ dlc_2           std     dl_cr,pcr
 dlc_3           std     dl_ct,pcr
                 ldb     scrHeight
                 clra
-                subd    #1
+                ifdef   PICTURES
+                tst     dl_pic,pcr
+                beq     dlc_h
+                ldd     pq+PX_HT,pcr
+                endc
+dlc_h           subd    #1
                 cmpd    GC_B,u
                 ble     dlc_4
                 ldd     GC_B,u
@@ -205,17 +252,25 @@ dlc_4           std     dl_cb,pcr
 ; dl_how: what the shapes are drawn with, by the record. Every register kept
 dl_how          pshs    d,x,y,u
                 ldu     dl_gc,pcr
-                tst     GC_PIC,u        ; (a picture: not yet)
-                lbne     dl_none
                 lda     GC_FUNC,u
                 cmpa    #GXF_INVERT
                 bne     dlh_1
                 leax    op_inv,pcr
+                ifdef   PICTURES
+                sta     px_i,pcr
+                tst     dl_pic,pcr
+                beq     dlh_x
+                leax    op_pic,pcr
+                endc
                 bra     dlh_x
 dlh_1           cmpa    #GXF_COPY
                 lbne     dl_inv
                 lda     GC_FG,u
 dlh_c           sta     dl_col,pcr      ; (A = a colour)
+                ifdef   PICTURES
+                tst     dl_pic,pcr
+                lbne    px_col
+                endc
                 leax    op_rect,pcr
                 ldb     #1              ; black: GEOS's pattern 1; white: 0
                 tsta
@@ -234,8 +289,6 @@ dlh_x           stx     dl_op,pcr
 ; the same for the background (DR_CLEAR)
 dl_howb         pshs    d,x,y,u
                 ldu     dl_gc,pcr
-                tst     GC_PIC,u
-                lbne    dl_none
                 lda     GC_BG,u
                 cmpa    #$FF
                 bne     dlh_c
@@ -428,12 +481,12 @@ dln_0           tstb
                 incb                    ; (one point: a dot)
                 bsr     ln_a
                 bsr     ln_b
-                lbra    ln_go
+                bra     ln_go
 dln_l           pshs    b,x
                 bsr     ln_a
                 leax    PT_SIZE,x
                 bsr     ln_b
-                lbsr    ln_go
+                bsr     ln_go
                 puls    b,x
                 leax    PT_SIZE,x
                 decb
@@ -445,7 +498,7 @@ dln_l           pshs    b,x
                 pshs    b,x
                 bsr     ln_a
                 bsr     ln_b
-                lbsr    ln_go
+                bsr     ln_go
                 puls    b,x
                 bra     dln_l
 dln_x           rts
@@ -895,7 +948,7 @@ dau_1           sta     dl_t1,pcr
                 ble     da_put
                 std     <ar_ww
                 lda     dl_t1+1,pcr
-                lbsr    ar_lo
+                bsr     ar_lo
                 addb    dl_t1,pcr
                 adca    #0
                 std     ar_i,pcr
@@ -1582,7 +1635,7 @@ d_width         ldb     1+2,s
                 stx     tx_p,pcr
                 bsr     tx_font
                 bsr     tx_sum
-                lbsr    tx_fback
+                bsr     tx_fback
                 ldx     dl_sp,pcr
                 ldd     tx_x,pcr
                 std     ,x              ; (the caller's D)
@@ -1618,14 +1671,31 @@ dl_big          pshs    d
 dbg_x           puls    d,pc
 
 d_copy          ldu     dl_gc,pcr
-                tst     GC_PIC,u
-                lbne    dl_none
-                tst     CP_FROM,x
-                lbne    dl_none
                 lda     GC_FUNC,u
                 cmpa    #GXF_COPY
                 lbne    dl_inv
                 bsr     dl_big
+                ldd     scrWidth        ; where it comes from: how large it is
+                std     cp_sw,pcr
+                ldb     scrHeight
+                clra
+                std     cp_sh,pcr
+                lda     CP_FROM,x
+                ifndef  PICTURES
+                lbne    dl_inv
+                else
+                sta     cp_from,pcr
+                beq     cpy_s
+                leau    ps,pcr
+                pshs    x
+                lbsr    pm_open
+                puls    x
+                ldd     ps+PX_W,pcr
+                std     cp_sw,pcr
+                ldd     ps+PX_HT,pcr
+                std     cp_sh,pcr
+                endc
+cpy_s           equ     *
                 ldd     CP_SX,x
                 std     cp_sx,pcr
                 ldd     CP_SY,x
@@ -1642,19 +1712,23 @@ d_copy          ldu     dl_gc,pcr
                 std     cp_y,pcr
                 ldd     #0              ; what of it is on the screen
                 std     cp_lo,pcr
-                ldd     scrWidth
+                ldd     cp_sw,pcr
                 std     cp_hi,pcr
                 leax    cp_sx,pcr
                 leay    cp_x,pcr
                 lbsr    cp_cut
-                ldb     scrHeight
-                clra
+                ldd     cp_sh,pcr
                 std     cp_hi,pcr
                 leax    cp_sy,pcr
                 leay    cp_y,pcr
                 lbsr    cp_cut
                 lbsr    cp_dest
                 bcs     cpy_x
+                ifdef   PICTURES
+                lda     dl_pic,pcr
+                ora     cp_from,pcr
+                lbne    dc_go
+                endc
                 lbsr    cp_ones
                 ldd     cp_y,pcr        ; downwards: from its last rows, so that
                 cmpd    cp_sy,pcr       ;   none is written before it is read
@@ -1697,7 +1771,7 @@ cpy_1           tst     cp_big,pcr      ; one band
                 std     <r3
                 ldb     cp_sy+1,pcr
                 stb     <r2L
-                lbsr    cp_shape
+                bsr     cp_shape
                 clrb
                 DM      DM_READ
                 bra     cp_put
@@ -1868,8 +1942,6 @@ cpt_x           sta     cp_tm,pcr
                 rts
 
 d_image         ldu     dl_gc,pcr
-                tst     GC_PIC,u
-                lbne    dl_none
                 lda     #BANDH
                 sta     cp_bh,pcr
                 ldd     IM_DATA,x
@@ -1921,7 +1993,12 @@ im_1            lda     GC_FUNC,u
                 cmpa    #$FF
                 beq     im_2
                 cmpd    #15*256+0       ; black on white: at once
+                ifdef   PICTURES
+                bne     im_3
+                tst     dl_pic,pcr
+                endc
                 beq     im_op
+im_3            equ     *
                 lbsr    dl_howb         ; the background first
                 ldd     cp_x,pcr
                 std     <bx_l
@@ -1936,7 +2013,12 @@ im_1            lda     GC_FUNC,u
                 lbsr    dl_box
                 ldu     dl_gc,pcr
                 ldb     GC_FG,u
-im_2            tstb
+im_2            equ     *
+                ifdef   PICTURES
+                orb     dl_pic,pcr      ; (into a picture: by runs)
+                else
+                tstb
+                endc
                 bne     im_runs
                 lda     #1              ; black where set
                 sta     cp_md,pcr
@@ -2073,10 +2155,804 @@ imb_4           stb     ,u+
                 bne     imb_r
                 rts
 
+                ifdef   PICTURES
+;----------------------------------------------------------------------
+; Pictures in far memory (2026-12-29). A picture's number is its VM handle + 1.
+; Its pages are 2K; the first PX_HEAD bytes of each are not dots, in page 0
+; they say what it is, so nothing about it is kept here. A row never crosses
+; a page. 1 bit a dot (1: black) or 4 (a colour), whatever the screen has.
+; A page is in the pool while it is mapped, never in the window this library
+; may run in; one is mapped at a time, and let go when the call ends (pm_un).
+;----------------------------------------------------------------------
+PX_HEAD         equ     16
+PX_H            equ     0               ; its handle
+PX_BITS         equ     1               ; 1 or 4: from here on as in page 0,
+PX_W            equ     2               ; (2)   after "TP"
+PX_HT           equ     4               ; (2) 255 at most
+PX_BPR          equ     6               ; (2)
+PX_RPP          equ     8               ; rows a page
+PX_SIZE         equ     9
+PM_NONE         equ     $FFFF
+PX_WMAX         equ     1023
+
+; A = handle, B = page -> Y = where; carry set, X = the error. The one before
+; let go. U kept, r0-r15 too
+pm_map          cmpd    pm_cur,pcr
+                bne     pmm_1
+                ldy     pm_ad,pcr
+                andcc   #$FE
+                rts
+pmm_1           bsr     pm_un
+                pshs    d,u
+                bsr     pm_r0
+                jsr     VMMap
+                bsr     pm_r1
+                puls    d,u             ; (PULS keeps the carry)
+                bcs     pmm_x
+                std     pm_cur,pcr
+                sty     pm_ad,pcr
+                ldd     #0
+                std     pm_ch,pcr
+                andcc   #$FE
+pmm_x           rts
+; the page let go. Every register kept
+pm_un           pshs    cc,d,x,y,u
+                ldd     pm_cur,pcr
+                cmpd    #PM_NONE
+                beq     pmu_x
+                bsr     pm_r0
+                ldx     pm_ch,pcr
+                jsr     VMUnmap
+                bsr     pm_r1
+                ldd     #PM_NONE
+                std     pm_cur,pcr
+pmu_x           puls    cc,d,x,y,u,pc
+; r0-r15 (the shapes' working values) kept over a VM call, and back; every
+; register and the flags kept
+pm_r0           pshs    cc,d,x,u
+                ldx     #r0
+                leau    pm_rk,pcr
+pmr_1           ldd     ,x++
+                std     ,u++
+                cmpx    #r0+32
+                blo     pmr_1
+                puls    cc,d,x,u,pc
+pm_r1           pshs    cc,d,x,u
+                ldx     #r0
+                leau    pm_rk,pcr
+pmr_2           ldd     ,u++
+                std     ,x++
+                cmpx    #r0+32
+                blo     pmr_2
+                puls    cc,d,x,u,pc
+
+; A = a picture's number, U = a PX_ record: filled
+pm_open         deca
+                sta     PX_H,u
+                clrb
+                bsr     pm_map
+                bcs     pmo_bad
+                ldd     ,y++
+                cmpd    #$5450          ; "TP"
+                bne     pmo_bad
+                leax    PX_BITS,u
+                ldb     #PX_SIZE-1
+pmo_1           lda     ,y+
+                sta     ,x+
+                decb
+                bne     pmo_1
+                rts
+pmo_bad         lbra    dl_inv
+; U = a PX_ record, B = a row -> X = its first byte, mapped
+pm_row          clra                    ; / rows a page
+                ldx     #8
+pmw_1           lslb
+                rola
+                bcs     pmw_2
+                cmpa    PX_RPP,u
+                blo     pmw_3
+pmw_2           suba    PX_RPP,u
+                incb
+pmw_3           leax    -1,x
+                bne     pmw_1
+                pshs    a
+                lda     PX_H,u
+                lbsr    pm_map
+                lbcs    dl_err
+                lda     ,s
+                ldb     PX_BPR+1,u
+                mul
+                leax    PX_HEAD,y
+                leax    d,x
+                puls    a
+                ldb     PX_BPR,u
+                beq     pmw_x
+                mul
+                tfr     b,a
+                clrb
+                leax    d,x
+pmw_x           rts
+
+; DR_NEWPIC: X = width, Y = height, B = bits a dot (0: the screen's) -> A
+d_new           cmpx    #0
+                lbeq    dn_bad
+                cmpx    #PX_WMAX
+                lbhi    dn_bad
+                cmpy    #0
+                lbeq    dn_bad
+                cmpy    #255
+                lbhi    dn_bad
+                stx     ps+PX_W,pcr
+                sty     ps+PX_HT,pcr
+                tstb
+                bne     dn_1
+                lbsr    dl_big
+                incb
+                tst     cp_big,pcr
+                beq     dn_1
+                ldb     #4
+dn_1            stb     ps+PX_BITS,pcr
+                ldd     ps+PX_W,pcr
+                pshs    d
+                lda     ps+PX_BITS,pcr
+                cmpa    #4
+                beq     dn_4
+                cmpa    #1
+                lbne    dn_bad2
+                puls    d
+                addd    #7
+                lsra
+                rorb
+                lsra
+                rorb
+                bra     dn_2
+dn_4            puls    d
+                addd    #1
+dn_2            lsra
+                rorb
+                std     ps+PX_BPR,pcr
+                ldd     #2048-PX_HEAD   ; how many rows go in a page
+                clr     ps+PX_RPP,pcr
+dn_3            subd    ps+PX_BPR,pcr
+                bcs     dn_5
+                inc     ps+PX_RPP,pcr
+                pshs    a
+                lda     ps+PX_RPP,pcr
+                inca
+                puls    a
+                bne     dn_3
+dn_5            ldb     ps+PX_HT+1,pcr  ; the pages
+                clra
+dn_6            inca
+                subb    ps+PX_RPP,pcr
+                bhi     dn_6
+                cmpa    #63
+                bhi     dn_full
+                sta     px_np,pcr
+                ora     #$80
+                jsr     VMAlloc
+                bcs     dn_err
+                sta     ps+PX_H,pcr
+                clrb                    ; all white, what it is in page 0
+dn_7            stb     px_y,pcr
+                lda     ps+PX_H,pcr
+                lbsr    pm_map
+                bcs     dn_free
+                ldd     #0
+                tst     px_y,pcr
+                bne     dn_8
+                ldd     #$5450
+dn_8            std     ,y++
+                leax    ps+PX_BITS,pcr
+                ldb     #PX_HEAD-2      ; (what follows PX_SIZE: anything)
+dn_9            lda     ,x+
+                sta     ,y+
+                decb
+                bne     dn_9
+                ldx     #(2048-PX_HEAD)/2
+                ldd     #0
+                ldb     ps+PX_BITS,pcr
+                decb
+                beq     dn_10
+                ldd     #$FFFF
+dn_10           std     ,y++
+                leax    -1,x
+                bne     dn_10
+                inc     pm_ch+1,pcr
+                ldb     px_y,pcr
+                incb
+                cmpb    px_np,pcr
+                blo     dn_7
+                lda     ps+PX_H,pcr
+                inca
+                ldx     dl_sp,pcr
+                sta     ,x              ; (the caller's A)
+                rts
+dn_bad2         leas    2,s
+dn_bad          lbra    dl_inv
+dn_full         ldx     #INSUFF_SPACE
+dn_err          lbra    dl_err
+dn_free         pshs    x
+                lda     ps+PX_H,pcr
+                jsr     VMFree
+                puls    x
+                bra     dn_err
+; DR_FREEPIC: A = its number
+d_free          leau    ps,pcr
+                lbsr    pm_open
+                lbsr    pm_un
+                lda     ps+PX_H,pcr
+                jsr     VMFree
+                bcs     dn_err
+                rts
+
+; dl_how's end for a picture: A = a colour or a role: px_b, 8 rows of a byte.
+; On 1 bit a dot the same dots as DM_COLOR's
+px_col          pshs    y
+                tsta
+                bpl     pxc_1
+                anda    #3
+                leax    px_rol,pcr
+                ldb     pq+PX_BITS,pcr
+                cmpb    #1
+                bne     pxc_0
+                leax    4,x
+pxc_0           lda     a,x
+pxc_1           anda    #15
+                leay    px_b,pcr
+                ldb     pq+PX_BITS,pcr
+                cmpb    #1
+                beq     pxc_3
+                ldb     #$11
+                mul
+                lda     #8
+pxc_2           stb     ,y+
+                deca
+                bne     pxc_2
+                bra     pxc_5
+pxc_3           ldb     #8
+                mul
+                leax    px_tab,pcr
+                leax    d,x
+                ldb     #8
+pxc_4           lda     ,x+
+                sta     ,y+
+                decb
+                bne     pxc_4
+pxc_5           puls    y
+                clr     px_i,pcr
+                leax    op_pic,pcr
+                lbra    dlh_x
+px_rol          fcb     6,0,7,8         ; (as apps/iodisp.asm's dmc_rol)
+                fcb     0,15,7,0
+px_tab          equ     *
+                fcb     $FF,$FF,$FF,$FF,$FF,$FF,$FF,$FF
+                fcb     $77,$FF,$DD,$FF,$77,$FF,$DD,$FF
+                fcb     $AA,$55,$EE,$55,$AA,$55,$BB,$55
+                fcb     $55,$AA,$55,$AA,$55,$AA,$55,$AA
+                fcb     $77,$BB,$DD,$EE,$77,$BB,$DD,$EE
+                fcb     $00,$FF,$FF,$FF,$00,$FF,$FF,$FF
+                fcb     $CC,$33,$CC,$33,$CC,$33,$CC,$33
+                fcb     $88,$22,$88,$22,$88,$22,$88,$22
+                fcb     $00,$7F,$7F,$7F,$00,$F7,$F7,$F7
+                fcb     $66,$66,$66,$66,$66,$66,$66,$66
+                fcb     $88,$44,$22,$11,$88,$44,$22,$11
+                fcb     $00,$22,$00,$88,$00,$22,$00,$88
+                fcb     $CC,$99,$33,$66,$CC,$99,$33,$66
+                fcb     $00,$FF,$00,$FF,$00,$FF,$00,$FF
+                fcb     $00,$00,$00,$00,$00,$80,$00,$08
+                fcb     $00,$00,$00,$00,$00,$00,$00,$00
+; px_span: X = the first dot, D = the last, U = the PX_ record: px_o the first
+; byte, px_n how many more, px_l, px_r which dots of the first and last
+px_span         std     px_t,pcr
+                lda     PX_BITS,u
+                cmpa    #1
+                beq     pxs_1
+                tfr     x,d
+                lsra
+                rorb
+                std     px_o,pcr        ; (LDA, STD keep the carry)
+                lda     #$FF
+                bcc     pxs_a
+                lda     #$0F
+pxs_a           sta     px_l,pcr
+                ldd     px_t,pcr
+                lsra
+                rorb
+                tfr     d,y
+                lda     #$F0
+                bcc     pxs_b
+                lda     #$FF
+pxs_b           sta     px_r,pcr
+                tfr     y,d
+                bra     pxs_e
+pxs_1           tfr     x,d
+                bsr     pxs_8
+                std     px_o,pcr
+                tfr     y,d
+                leax    px_ml,pcr
+                lda     b,x
+                sta     px_l,pcr
+                ldd     px_t,pcr
+                bsr     pxs_8
+                pshs    d
+                tfr     y,d
+                leax    px_mr,pcr
+                lda     b,x
+                sta     px_r,pcr
+                puls    d
+pxs_e           subd    px_o,pcr
+                std     px_n,pcr
+                rts
+pxs_8           pshs    d               ; D / 8, Y = the rest
+                clra
+                andb    #7
+                tfr     d,y
+                puls    d
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                rts
+px_ml           fcb     $FF,$7F,$3F,$1F,$0F,$07,$03,$01
+px_mr           fcb     $80,$C0,$E0,$F0,$F8,$FC,$FE,$FF
+
+; dl_box's end for a picture: r2-r4 filled with px_b, or inverted (px_i)
+op_pic          leau    pq,pcr
+                ldx     <r3
+                ldd     <r4
+                lbsr    px_span
+                ldb     <r2L
+opp_l           stb     px_y,pcr
+                lbsr    pm_row
+                lda     #1
+                sta     pm_ch+1,pcr
+                ldd     px_o,pcr
+                leax    d,x
+                leay    px_b,pcr
+                ldb     px_y,pcr
+                andb    #7
+                lda     b,y
+                sta     px_f,pcr
+                ldb     px_l,pcr
+                ldy     px_n,pcr
+                bne     opp_2
+                andb    px_r,pcr
+                bra     opp_e
+opp_2           bsr     px_m
+                leay    -1,y
+                beq     opp_r
+                lda     px_f,pcr
+                tst     px_i,pcr
+                bne     opp_i
+opp_3           sta     ,x+
+                leay    -1,y
+                bne     opp_3
+                bra     opp_r
+opp_i           com     ,x+
+                leay    -1,y
+                bne     opp_i
+opp_r           ldb     px_r,pcr
+opp_e           bsr     px_m
+                ldb     px_y,pcr
+                cmpb    <r2H
+                bhs     opp_x
+                incb
+                bra     opp_l
+opp_x           rts
+; the dots B of the byte at X, X on; Y, U kept
+px_m            tst     px_i,pcr
+                bne     pxm_i
+                lda     px_f,pcr
+pxm_a           pshs    b               ; (A the new dots)
+                anda    ,s
+                comb
+                andb    ,x
+                stb     ,s
+                ora     ,s+
+                sta     ,x+
+                rts
+pxm_i           eorb    ,x
+                stb     ,x+
+                rts
+
+;----------------------------------------------------------------------
+; dc_go: DR_COPY with a picture at one end or both: a row at a time through
+; DL_BAND, in upright strips of 256 dots; the screen's end by DM_READ and
+; DM_BLIT, or its driver's row calls. cp_* as cp_cut and cp_dest left them
+;----------------------------------------------------------------------
+dc_go           ldb     #1              ; bits a dot at both ends
+                tst     cp_big,pcr
+                beq     dcg_1
+                ldb     #4
+dcg_1           stb     dc_sb,pcr
+                stb     dc_db,pcr
+                tst     cp_from,pcr
+                beq     dcg_2
+                lda     ps+PX_BITS,pcr
+                sta     dc_sb,pcr
+dcg_2           tst     dl_pic,pcr
+                beq     dcg_3
+                lda     pq+PX_BITS,pcr
+                sta     dc_db,pcr
+dcg_3           ldd     cp_w,pcr
+                std     dc_w,pcr
+                ldd     cp_sx,pcr
+                std     dc_sx,pcr
+                ldd     cp_x,pcr
+                std     dc_dx,pcr
+dcg_s           ldd     dc_w,pcr
+                lbeq    dcg_x
+                cmpd    #256
+                bls     dcg_4
+                ldd     #256
+dcg_4           std     cp_w,pcr
+                addd    #7
+                lsra
+                rorb
+                lsrb
+                lsrb
+                stb     cp_bw,pcr
+                ldd     dc_dx,pcr       ; to the right: the last strip first
+                cmpd    dc_sx,pcr
+                ble     dcg_5
+                ldd     dc_w,pcr
+                subd    cp_w,pcr
+                pshs    d
+                addd    dc_sx,pcr
+                std     cp_sx,pcr
+                puls    d
+                addd    dc_dx,pcr
+                std     cp_x,pcr
+                bra     dcg_6
+dcg_5           ldd     dc_dx,pcr
+                std     cp_x,pcr
+                addd    cp_w,pcr
+                std     dc_dx,pcr
+                ldd     dc_sx,pcr
+                std     cp_sx,pcr
+                addd    cp_w,pcr
+                std     dc_sx,pcr
+dcg_6           ldd     dc_w,pcr
+                subd    cp_w,pcr
+                std     dc_w,pcr
+                lda     dl_pic,pcr      ; the mask for a screen of 2 colours
+                ora     cp_big,pcr
+                bne     dcg_7
+                lbsr    cp_ones
+dcg_7           ldb     cp_h+1,pcr
+                stb     dc_n,pcr
+                leax    mod_end+DL_BAND,pcr
+                stx     dc_bp,pcr
+                lda     cp_sy+1,pcr
+                ldb     cp_y+1,pcr
+                pshs    d
+                std     dc_y,pcr
+                lda     dc_sb,pcr       ; a screen of 2 colours at one end, a bit a
+                anda    dc_db,pcr       ;   dot at both: four rows at a time (such
+                deca
+                bne     dcg_o           ;   an end costs the most by the call)
+                lda     cp_big,pcr
+                bne     dcg_o
+                lda     dl_pic,pcr
+                beq     dcg_b
+                lda     cp_from,pcr
+                lbeq    dcg_b
+dcg_o           equ     *
+                clr     dc_up,pcr
+                cmpb    ,s              ; downwards: the last row first
+                bls     dcg_r
+                inc     dc_up,pcr
+                lda     dc_n,pcr
+                deca
+                tfr     a,b
+                adda    ,s
+                addb    1,s
+                std     dc_y,pcr
+dcg_r           lbsr    dc_get
+                lbsr    dc_conv
+                lbsr    dc_put
+                ldd     dc_y,pcr
+                tst     dc_up,pcr
+                bne     dcg_8
+                inca
+                incb
+                bra     dcg_9
+dcg_8           deca
+                decb
+dcg_9           std     dc_y,pcr
+                dec     dc_n,pcr
+                bne     dcg_r
+dcg_e           puls    d
+                sta     cp_sy+1,pcr
+                stb     cp_y+1,pcr
+                lbra    dcg_s
+; the same by fours: dc_n rows from dc_y
+dcg_b           ldb     #BANDH
+                cmpb    dc_n,pcr
+                bls     dcb_1
+                ldb     dc_n,pcr
+dcb_1           stb     cp_nn,pcr
+                tst     cp_from,pcr
+                bne     dcb_p
+                ldd     cp_sx,pcr       ; from the screen
+                std     <r3
+                lda     dc_y,pcr
+                sta     <r2L
+                lbsr    cp_shape
+                clrb
+                DM      DM_READ
+                bra     dcb_l
+dcb_p           ldb     dc_y+1,pcr      ; to it: where the four go
+                stb     cp_y+1,pcr
+dcb_l           ldb     cp_nn,pcr
+                pshs    b
+dcb_2           tst     cp_from,pcr
+                bne     dcb_3
+                lbsr    dc_put
+                bra     dcb_4
+dcb_3           lbsr    dc_get
+dcb_4           ldd     dc_y,pcr
+                inca
+                incb
+                std     dc_y,pcr
+                ldx     dc_bp,pcr
+                ldb     cp_bw,pcr
+                abx
+                stx     dc_bp,pcr
+                dec     dc_n,pcr
+                dec     ,s
+                bne     dcb_2
+                leas    1,s
+                tst     cp_from,pcr
+                beq     dcb_5
+                lbsr    cp_put
+dcb_5           leax    mod_end+DL_BAND,pcr
+                stx     dc_bp,pcr
+                tst     dc_n,pcr
+                bne     dcg_b
+                lbra    dcg_e
+dcg_x           rts
+
+; the row dc_y, cp_w dots from cp_sx, to DL_BAND, the first at its top bit
+dc_get          tst     cp_from,pcr
+                bne     dcr_p
+                tst     cp_big,pcr
+                bne     dcr_c
+                ldd     cp_sx,pcr
+                std     <r3
+                ldb     dc_y,pcr
+                stb     <r2L
+                ldb     #1
+                stb     cp_nn,pcr
+                lbsr    cp_shape
+                clrb
+                DM      DM_READ
+                rts
+dcr_c           lda     dc_y,pcr
+                ldb     cp_w+1,pcr
+                decb
+                ldx     cp_sx,pcr
+                leay    mod_end+DL_BAND,pcr
+                jmp     D3_CGET
+dcr_p           leau    ps,pcr
+                ldb     dc_y,pcr
+                lbsr    pm_row
+                ldd     cp_sx,pcr
+                bsr     px_at
+                leax    d,x
+                ldu     dc_bp,pcr
+                ldb     cp_bw,pcr       ; the bytes
+                lda     dc_sb,pcr
+                cmpa    #1
+                beq     dcr_1
+                ldd     cp_w,pcr
+                addd    #1
+                lsra
+                rorb
+dcr_1           lda     px_sh,pcr
+                beq     px_cpy
+                pshs    b
+                bsr     px_2n           ; its first dots: the byte's low part
+                ldb     ,x+
+                mul
+                stb     px_p,pcr
+                puls    b
+; B bytes from X to U, moved left by px_sh dots (px_2: 2 to the power of it),
+; px_p in front
+px_shf          pshs    b
+                lda     px_2,pcr
+                ldb     ,x+
+                mul
+                ora     px_p,pcr
+                sta     ,u+
+                stb     px_p,pcr
+                puls    b
+                decb
+                bne     px_shf
+                rts
+px_cpy          lda     ,x+
+                sta     ,u+
+                decb
+                bne     px_cpy
+                rts
+; A -> A = px_2 = 2 to the power of A
+px_2n           tfr     a,b
+                lda     #1
+px2_1           lsla
+                decb
+                bne     px2_1
+                sta     px_2,pcr
+                rts
+; U = a PX_ record, D = a dot -> D = its byte, px_sh its place there in bits
+px_at           pshs    x
+                pshs    a
+                lda     PX_BITS,u
+                cmpa    #1
+                puls    a
+                beq     pxa_1
+                lsra
+                rorb
+                pshs    d
+                lda     #0
+                bcc     pxa_0
+                lda     #4
+pxa_0           sta     px_sh,pcr
+                puls    d
+                puls    x,pc
+pxa_1           lbsr    pxs_8
+                pshs    d
+                tfr     y,d
+                stb     px_sh,pcr
+                puls    d
+                puls    x,pc
+
+; DL_BAND from dc_sb bits a dot to dc_db
+dc_conv         lda     dc_sb,pcr
+                cmpa    dc_db,pcr
+                beq     dcv_x
+                leax    mod_end+DL_BAND,pcr
+                leau    mod_end+DL_BAND,pcr
+                ldb     cp_bw,pcr
+                cmpa    #1
+                bne     dcv_4
+                leay    px_41,pcr       ; 1 to 4: from its end
+                clra
+                leax    d,x
+                lslb
+                rola
+                lslb
+                rola
+                leau    d,u
+                ldb     cp_bw,pcr
+dcv_1           pshs    b
+                lda     ,-x
+                ldb     #4
+                pshs    b
+dcv_2           tfr     a,b
+                andb    #3
+                ldb     b,y
+                stb     ,-u
+                lsra
+                lsra
+                dec     ,s
+                bne     dcv_2
+                leas    1,s
+                puls    b
+                decb
+                bne     dcv_1
+dcv_x           rts
+dcv_4           leay    px_14,pcr       ; 4 to 1: the dark ones black
+dcv_5           pshs    b
+                ldb     #4
+                pshs    b
+                clr     ,-s
+dcv_6           lda     ,x
+                lsra
+                lsra
+                lsra
+                lsra
+                ldb     a,y
+                lsrb
+                rol     ,s
+                lda     ,x+
+                anda    #15
+                ldb     a,y
+                lsrb
+                rol     ,s
+                dec     1,s
+                bne     dcv_6
+                puls    a
+                sta     ,u+
+                leas    1,s
+                puls    b
+                decb
+                bne     dcv_5
+                rts
+px_41           fcb     $FF,$F0,$0F,$00
+px_14           fcb     1,1,1,1,1,1,1,0,1,0,0,0,0,0,0,0
+
+; DL_BAND to the row dc_y+1, cp_w dots from cp_x
+dc_put          tst     dl_pic,pcr
+                bne     dcp_p
+                ldb     dc_y+1,pcr
+                tst     cp_big,pcr
+                bne     dcp_c
+                stb     cp_y+1,pcr
+                ldb     #1
+                stb     cp_nn,pcr
+                lbra    cp_put
+dcp_c           tfr     b,a
+                ldb     cp_w+1,pcr
+                decb
+                ldx     cp_x,pcr
+                leay    mod_end+DL_BAND,pcr
+                jmp     D3_CPUT
+dcp_p           leau    pq,pcr
+                ldx     cp_x,pcr
+                tfr     x,d
+                addd    cp_w,pcr
+                subd    #1
+                lbsr    px_span
+                ldd     cp_x,pcr
+                lbsr    px_at
+                ldx     dc_bp,pcr
+                lda     px_sh,pcr
+                beq     dcp_1
+                nega                    ; moved right: left by the rest of 8,
+                adda    #8              ;   nothing in front
+                lbsr    px_2n
+                clr     px_p,pcr
+                leau    mod_end+DL_MASK,pcr
+                ldb     px_n+1,pcr
+                incb
+                lbsr    px_shf
+                leax    mod_end+DL_MASK,pcr
+dcp_1           pshs    x
+                leau    pq,pcr
+                ldb     dc_y+1,pcr
+                lbsr    pm_row
+                lda     #1
+                sta     pm_ch+1,pcr
+                ldd     px_o,pcr
+                leax    d,x
+                puls    y
+                ldb     px_l,pcr
+                lda     px_n+1,pcr
+                bne     dcp_2
+                andb    px_r,pcr
+                bra     dcp_e
+dcp_2           pshs    a
+                lda     ,y+
+                lbsr    pxm_a
+                dec     ,s
+                beq     dcp_4
+dcp_3           lda     ,y+
+                sta     ,x+
+                dec     ,s
+                bne     dcp_3
+dcp_4           leas    1,s
+                ldb     px_r,pcr
+dcp_e           lda     ,y+
+                lbra    pxm_a
+
+                else
+d_new           ldx     #INSUFF_SPACE   ; (no extended RAM: no room for one)
+                lbra    dl_err
+d_free          equ     dl_inv
+                endc
+
 ;----------------------------------------------------------------------
 ; DR_NUMBER: X = a number, Y = a point, B = PutDecimal's flags
 ;----------------------------------------------------------------------
-d_num           pshs    y
+d_num           equ     *
+                ifdef   PICTURES
+                tst     dl_pic,pcr
+                lbne    dl_none
+                endc
+                pshs    y
                 ldb     1+4,s
                 stb     nu_f,pcr
                 tfr     x,d
@@ -2216,5 +3092,50 @@ sd_l            fcb     0
 sd_r            fcb     0
 sd_h            fcb     0
 sd_y            fcb     0
+                ifdef   PICTURES
+dl_pic          fcb     0               ; GC_PIC
+pm_cur          fdb     PM_NONE         ; the picture's page mapped: handle, page,
+pm_ad           fdb     0               ;   where,
+pm_ch           fdb     0               ;   written to
+pm_rk           zmb     32
+pq              zmb     PX_SIZE         ; the picture drawn in,
+ps              zmb     PX_HEAD         ;   the one copied from, or new
+px_np           fcb     0
+px_y            fcb     0
+px_i            fcb     0
+px_b            zmb     8
+px_f            fcb     0
+px_t            fdb     0
+px_o            fdb     0
+px_n            fdb     0
+px_l            fcb     0
+px_r            fcb     0
+px_sh           fcb     0
+px_2            fcb     0
+px_p            fcb     0
+cp_from         fcb     0
+dc_sb           fcb     0
+dc_db           fcb     0
+dc_w            fdb     0
+dc_sx           fdb     0
+dc_dx           fdb     0
+dc_n            fcb     0
+dc_y            fdb     0               ; (the row from, the row to)
+dc_up           fcb     0
+dc_bp           fdb     0               ; the row's place in DL_BAND
+                endc
+cp_sw           fdb     0
+cp_sh           fdb     0
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *
+; (2026-12-29) it has to fit in one 8K block of extended RAM
+                ifgt    mod_end-mod_start+DL_DATA-$2000
+                error   "drawlib: more than a block"
+                endc
+; and without pictures in 25 pool pages: a stock 64K has no more for it beside
+; the window manager
+                ifndef  PICTURES
+                ifgt    mod_end-mod_start+DL_DATA-25*256
+                error   "drawlib: more than 25 pages on a stock 64K"
+                endc
+                endc

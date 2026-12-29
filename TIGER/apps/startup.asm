@@ -67,7 +67,16 @@ su_1            lda     #1
                 lda     PIA1_DB
                 anda    #~VDG_CSS
                 sta     PIA1_DB
-su_g            clrb                    ; (2026-12-19) the machine, for the
+su_g            ldd     s_dwmod+5       ; (2026-12-29) no extended RAM: "Draw
+                cmpd    #$4C69          ;   Library" is "Draw 64K" here, the
+                bne     su_dw           ;   same without pictures and 7 pages
+                tst     mmuKind         ;   smaller (apps/draw64.asm): with it
+                bne     su_dw           ;   there is room for windows
+                ldd     #$3634          ;   ("Li" to "64", then "K", 0)
+                std     s_dwmod+5
+                ldd     #$4B00
+                std     s_dwmod+7
+su_dw           clrb                    ; (2026-12-19) the machine, for the
                 lda     mmuKind         ;   Display panel's monitor setting:
                 cmpa    #2              ;   3 a Color Computer 3
                 bne     su_m

@@ -12,8 +12,7 @@
 ; An outline lies inside its box. A polygon has 34 points at most; an ellipse
 ; is 1023 wide and 255 high at most.
 ; Every register is kept but where one is returned. Carry set: X = the error.
-; (2026-12-29) Not yet: pictures (DR_NEWPIC, DR_FREEPIC, GC_PIC, CP_FROM not 0)
-; and GXF_XOR; DR_COPY and DR_IMAGE take GXF_COPY (DR_IMAGE GXF_INVERT too).
+; (2026-12-29) Not yet: GXF_XOR; DR_COPY and DR_IMAGE take GXF_COPY (DR_IMAGE GXF_INVERT too).
 ; GEOS's own calls (Rectangle, PutString...) stay as they are and don't use
 ; the record; DM_FULL's modes are not drawn in by these.
 ; Records, lists and text are in near memory, not in a page mapped with VMMap
@@ -42,10 +41,21 @@ DR_COPY         equ     30      ; X = a CP_ record: a part of the screen or a
 DR_IMAGE        equ     33      ; X = an IM_ record: bytes of the caller's  PutImage  DM_BLIT
 DR_CLEAR        equ     36      ; X = boxes, B: in GC_BG    ClearArea       DM_COLOR
 DR_NEWPIC       equ     39      ; X = width, Y = height, B = bits a dot (0: the
-                                ;   screen's) -> A = a picture in far memory  CreatePixmap
+                                ;   screen's) -> A = a picture in far memory,
+                                ;   white. Below              CreatePixmap
 DR_FREEPIC      equ     42      ; A = it                    FreePixmap
 DR_NUMBER       equ     45      ; X = a number, Y = a point, B = PutDecimal's
                                 ;   SET_ bits and width                     PutDecimal
+
+; Pictures (2026-12-29): 1 to 1023 dots wide, 1 to 255 high, 1 bit a dot or 4
+; (16 colours), whatever the screen has. X = the error: INV_PARAM, or
+; INSUFF_SPACE (more than 126K, or no room). GC_PIC draws into one: all the
+; shapes, DR_IMAGE and DR_COPY, not yet text and numbers (NOT_AVAILABLE).
+; DR_INIT's clip box is the screen's: for a larger picture set GC_R and GC_B.
+; With 1 bit a colour is dots, as on a screen of 2 colours; copied to 4 bits
+; it is black and white, and 4 bits copied to 1 the dark colours are black.
+; On a stock 64K there are none: DR_NEWPIC answers INSUFF_SPACE (the library is
+; smaller there, for the windows' sake). A program has to be ready for that. EnterDeskTop frees them all.
 
 ; the record. GC_LEN first, so it can grow: DR_INIT sets it, a call reads no
 ; further than it says

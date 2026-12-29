@@ -6,7 +6,8 @@ sim6809 with the real Kernal image, 256 x 192: random boxes, outlines, lines,
 polygons, ellipses, parts of them, text and numbers, with random origins, clip
 boxes, line widths, black, white and inverted, compared dot by dot with a model
 written here from X11's rules. DM_COLOR is answered here.
-  test_drawlib.py [CALLS] [SEED]"""
+  test_drawlib.py [CALLS] [SEED] [64]
+64: the one without pictures (apps/draw64.asm); else both, one after the other"""
 import os
 import random
 import re
@@ -24,10 +25,11 @@ T.__file__ = os.path.join(HERE, "test_snap.py")
 exec(compile(_src, T.__file__, "exec"), T.__dict__)
 SYM, MM = T.SYM, T.MM
 ROOT = os.path.join(HERE, "..")
+SMALL = sys.argv[3:] == ["64"]
 raw = os.path.join(tempfile.mkdtemp(), "dl.raw")
 subprocess.run(["lwasm", "--6809", "--pragma=forwardrefmax", "-I", "include", "-I", "build/coco2",
                 "-I", "apps", "-DTARGET=2", "--format=raw", "--list=" + raw[:-3] + "lst", "-o", raw,
-                "apps/drawlib.asm"], cwd=ROOT, check=True)
+                "apps/draw64.asm" if SMALL else "apps/drawlib.asm"], cwd=ROOT, check=True)
 L = {}
 for line in open(raw[:-3] + "lst", errors="replace"):
     m = re.match(r"^([0-9A-F]{4}) [0-9A-F]*\s+\([^)]*\):\d+\s+(\w+)\s", line)
@@ -39,7 +41,7 @@ for f in ("geosapi.inc", "geosvars.inc"):
         m = re.match(r"(\w+)\s+equ\s+\$([0-9A-F]+)", line)
         if m:
             API.setdefault(m.group(1), int(m.group(2), 16))
-LIB, GC, ARG, PT, TKIX, W, H = 0x5000, 0x7000, 0x7100, 0x70F0, 0x91FE, 256, 192
+LIB, FRAMES, GC, ARG, PT, TKIX, W, H = 0x4000, (0x3000, 0x3800), 0x7000, 0x7100, 0x70F0, 0x91FE, 256, 192
 INIT, LINES, SEGS, RECTS, FILL, POLY, ARCS, FARCS, TEXT, WIDTH, COPY, IMAGE, CLEAR, NEWPIC, FREEPIC, NUMBER = range(16)
 bus = T.Bus()
 code = open(raw, "rb").read()
@@ -56,6 +58,58 @@ bad, cycles = [], {}
 
 def w16(a, v):
     bus.m[a], bus.m[a + 1] = v >> 8 & 255, v & 255
+
+
+# virtual memory: pages of 2K, one mapped at a time, at one of two places
+# in turn; r0-r15 spoilt, as a drive's driver may
+VMEM, MAPPED, TURN = {}, [], [0]
+
+
+def vm_alloc(c):
+    assert c.a & 0x80 and 1 <= c.a & 0x7F <= 64
+    h = next((i for i in range(16) if i not in VMEM), None)
+    if VMFULL[0] or h is None:
+        c.x, c.cc = 3, c.cc | 1
+        return
+    VMEM[h] = [bytearray(R.randrange(256) for _ in range(2048)) for _ in range(c.a & 0x7F)]
+    c.a, c.cc = h, c.cc & ~1
+
+
+def vm_spoil(c):
+    bus.m[MM["r0"]:MM["r0"] + 32] = bytes(R.randrange(256) for _ in range(32))
+    c.b ^= 0x55 if c.pc != API["VMMap"] else 0
+
+
+def vm_map(c):
+    if c.a not in VMEM or c.b >= len(VMEM[c.a]):
+        c.x, c.cc = 0x26, c.cc | 1
+        return
+    assert not MAPPED, "two pages mapped"
+    TURN[0] ^= 1
+    f = FRAMES[TURN[0]]
+    bus.m[f:f + 2048] = VMEM[c.a][c.b]
+    MAPPED.append((c.a, c.b, f))
+    c.y, c.x, c.cc = f, 0, c.cc & ~1
+    vm_spoil(c)
+
+
+def vm_unmap(c):
+    h, p, f = MAPPED.pop()
+    assert (h, p) == (c.a, c.b)
+    if c.x:
+        VMEM[h][p][:] = bus.m[f:f + 2048]
+    bus.m[f:f + 2048] = bytes(R.randrange(256) for _ in range(2048))
+    vm_spoil(c)
+    c.cc &= ~1
+
+
+def vm_free(c):
+    del VMEM[c.a]
+    c.cc &= ~1
+
+
+VMFULL = [0]
+VMC = {API["VMAlloc"]: vm_alloc, API["VMMap"]: vm_map, API["VMUnmap"]: vm_unmap, API["VMFree"]: vm_free}
 
 
 def r16(a):
@@ -129,17 +183,22 @@ def run(pc, a=0, b=0, x=0, y=0, u=0):
                         bus.m[0x400 + yy * 32 + (xx >> 3)] &= ~(0x80 >> (xx & 7))
             cpu.cc &= ~1
             continue
+        if cpu.pc in VMC:
+            VMC[cpu.pc](cpu)
+            cpu.pc = bus.m[cpu.s] << 8 | bus.m[cpu.s + 1]
+            cpu.s += 2
+            continue
         cpu.step()
     raise SystemExit("did not return")
 
 
-def lib(n, a=0, b=0, x=0, y=0):
+def lib(n, a=0, b=0, x=0, y=0, out=0):
     bus.m[TKIX] = n
     keep = bytes(bus.m[MM["r0"]:MM["r0"] + 32]) + bytes(bus.m[0xB8:0xBF])
     cpu = run(LIB + L["dl_main"], a, b, x, y, GC)
     if bytes(bus.m[MM["r0"]:MM["r0"] + 32]) + bytes(bus.m[0xB8:0xBF]) != keep:
         bad.append("call %d: r0-r15 or the text's settings changed" % n)
-    if n != WIDTH and (cpu.a, cpu.b, cpu.x if not cpu.cc & 1 else x, cpu.y, cpu.u) != (a, b, x, y, GC):
+    if n != WIDTH and not out and (cpu.a, cpu.b, cpu.x if not cpu.cc & 1 else x, cpu.y, cpu.u) != (a, b, x, y, GC):
         bad.append("call %d: registers" % n)
     return cpu
 
@@ -421,7 +480,7 @@ for w, h in ((100, 80), (31, 61)):
     if not (len(dots[0] ^ dots[1]) < .08 * len(dots[1]) and (20 + w - 1, 20 + (h - 1) // 2) in dots[2]
             and any((20 + (w - 1) // 2 + i, 20) in dots[2] for i in (0, 1)) and dots[2] == dots[3]):
         bad.append("parts of a %d x %d ellipse: %d of %d differ" % (w, h, len(dots[0] ^ dots[1]), len(dots[1])))
-for n, want in ((NEWPIC, 255), (40, 255)):
+for n, want in ((40, 255),):
     cpu = lib(n, b=1, x=ARG)
     if not cpu.cc & 1 or cpu.x != want:
         bad.append("call %d: no error" % n)
@@ -450,7 +509,228 @@ bus.m[MM["scrHeight"]] = 192
 gc(func=6)
 if not lib(FILL, b=1, x=ARG).cc & 1:
     bad.append("GXF_XOR: no error")
-print("test_drawlib: %d calls, %d bytes, %d failed" % (calls, len(code), len(bad)))
+if SMALL:                                               # no picture to be had, none to draw in or copy from
+    gc()
+    for k, x, want in ((NEWPIC, 40, 3), (FREEPIC, 0, 17)):
+        cpu = lib(k, a=1, b=1, x=x, y=20)
+        if not cpu.cc & 1 or cpu.x != want:
+            bad.append("call %d without pictures: %d" % (k, cpu.x))
+    m[ARG] = 1
+    put((0, 0, 9, 9, 20, 20), ARG + 1)
+    if lib(COPY, x=ARG, y=PT).x != 17:
+        bad.append("a copy from a picture: no error")
+    m[GC + 5] = 1
+    if lib(FILL, b=1, x=ARG).x != 17:
+        bad.append("GC_PIC: no error")
+    gc()
+# pictures in far memory: shapes and images drawn into them, copies between
+# them and the screen, both kinds of screen and of picture
+DOTS = [bytes.fromhex(v) for v in """0000000000000000 8800220088002200 55AA11AA55AA44AA AA55AA55AA55AA55 8844221188442211 FF000000FF000000
+33CC33CC33CC33CC 77DD77DD77DD77DD FF808080FF080808 9999999999999999 77BBDDEE77BBDDEE FFDDFF77FFDDFF77
+3366CC993366CC99 FF00FF00FF00FF00 FFFFFFFFFF7FFFF7 FFFFFFFFFFFFFFFF""".split()]      # (as test_dispcalls.py)
+
+
+class Pic:                                              # colours, 0-15; with 1 bit 0 or 15
+    def __init__(s, w, h, bits, no):
+        s.w, s.h, s.bits, s.no, s.p = w, h, bits, no, [bytearray([15]) * w for _ in range(h)]
+
+    def paint(s, x, y, col):
+        if col is None:
+            s.p[y][x] ^= 15
+        else:
+            col = {0x80: (6, 0), 0x81: (0, 15), 0x82: (7, 7), 0x83: (8, 0)}.get(col, (col, col))[s.bits == 1]
+            s.p[y][x] = col if s.bits == 4 else 15 if DOTS[col][y & 7] >> (7 - (x & 7)) & 1 else 0
+
+    def real(s):                                        # what is in the pages
+        bpr = (s.w * s.bits + 7) // 8
+        rpp = min(255, 2032 // bpr)
+        pages, out = VMEM[s.no - 1], []
+        for y in range(s.h):
+            o = 16 + y % rpp * bpr
+            row = pages[y // rpp][o:o + bpr]
+            out.append(bytearray((row[x >> 1] >> (0 if x & 1 else 4)) & 15 if s.bits == 4 else
+                                 0 if row[x >> 3] >> (7 - (x & 7)) & 1 else 15 for x in range(s.w)))
+        return out
+
+
+def same(p):
+    a = p.real()
+    for y in range(p.h):
+        if a[y] != p.p[y]:
+            return "row %d, dots %s" % (y, [x for x in range(p.w) if a[y][x] != p.p[y][x]][:6])
+
+
+class Clip(P):                                          # the shapes' model, into a set of dots
+    def __init__(s, pic, g):
+        s.pic, s.g, s.col = pic, g, 0
+
+    def box(s, x0, y0, x1, y1):
+        g = s.g
+        for y in range(max(y0, g["t"], 0), min(y1, g["b"], s.pic.h - 1) + 1):
+            for x in range(max(x0, g["l"], 0), min(x1, g["r"], s.pic.w - 1) + 1):
+                s.pic.paint(x, y, None if g["func"] == 10 else g["fg"])
+
+
+def new(w, h, bits):
+    cpu = lib(NEWPIC, b=bits, x=w, y=h, out=1)
+    if cpu.cc & 1:
+        return cpu.x
+    p = Pic(w, h, bits or (1 if W2 == 256 else 4), cpu.a)
+    if same(p):
+        bad.append("DR_NEWPIC: not white: " + same(p))
+    return p
+
+
+def screen():
+    if W2 == 320:
+        return [bytearray(q) for q in BIG]
+    return [bytearray(0 if ~m[0x400 + y * 32 + (x >> 3)] >> (7 - (x & 7)) & 1 else 15 for x in range(256)) for y in range(192)]
+
+
+for W2, H2 in () if SMALL else ((256, 192), (320, 225)):
+    w16(MM["scrWidth"], W2)
+    bus.m[MM["scrHeight"]] = H2
+    gc()
+    for w, h, b, e in ((0, 5, 1, 17), (5, 0, 1, 17), (1024, 9, 1, 17), (9, 256, 4, 17), (9, 9, 2, 17), (1023, 255, 4, 3)):
+        if new(w, h, b) != e:
+            bad.append("DR_NEWPIC %s: no error" % ((w, h, b),))
+    VMFULL[0] = 1
+    if new(9, 9, 1) != 3:
+        bad.append("DR_NEWPIC with no room: no error")
+    VMFULL[0] = 0
+    pics = [new(*v) for v in ((100, 60, 0), (320, 225, 4), (77, 255, 1), (600, 40, 1), (333, 33, 4), (8, 8, 1))]
+    for n in range(calls // 2):
+        if W2 == 320:
+            for q in BIG:
+                q[:] = bytes(R.randrange(16) for _ in range(320))
+        else:
+            m[0x400:0x1C00] = bytes(R.randrange(256) for _ in range(6144))
+        k = R.choice((LINES, RECTS, FILL, CLEAR, POLY, FARCS, IMAGE, COPY, COPY, COPY, COPY))
+        p = R.choice(pics)
+        ox, oy = R.randrange(-9, 9), R.randrange(-9, 9)
+        g = dict(func=R.choice((3, 3, 10)), fg=R.choice(tuple(range(16)) + (0x80, 0x81, 0x82, 0x83)), bg=R.choice((255, 0, 15, 9)),
+                 lw=R.choice((1, 3)), ox=ox, oy=oy, l=R.choice((0, 7)), r=R.choice((p.w - 1, p.w + 50, p.w - 9)),
+                 t=R.choice((0, 5)), b=R.choice((p.h - 1, p.h + 50, p.h - 6)))
+        to, frm = p, None
+        if k == COPY:
+            g["func"] = 3
+            frm, to = R.choice(((p, p), (p, None), (None, p), (p, R.choice(pics))))
+            tw, th = (to.w, to.h) if to else (W2, H2)
+            g["r"], g["b"] = tw - R.choice((1, 9)), th - R.choice((1, 6))
+        gc(**g)
+        m[GC + 5] = to.no if to else 0
+        px = lambda: R.randrange(-20, p.w + 20)
+        py = lambda: R.randrange(-20, p.h + 20)
+        M = Clip(p, g)
+        lw, c, before = g["lw"], R.randrange(1, 4), screen()
+        if k == COPY:
+            fw, fh = (frm.w, frm.h) if frm else (W2, H2)
+            sx, sy, w, h = R.randrange(-9, fw), R.randrange(-9, fh), R.choice((R.randrange(12), R.randrange(700))), R.randrange(50)
+            dx, dy = (sx + R.randrange(-30, 30), sy + R.randrange(-9, 9)) if frm is to else (R.randrange(-9, tw), R.randrange(-9, th))
+            m[ARG] = frm.no if frm else 0
+            put((sx, sy, w, h, dx - ox, dy - oy), ARG + 1)
+            src = [bytearray(q) for q in (frm.p if frm else before)]
+            dst = to.p if to else [bytearray(q) for q in before]
+            one = (to.bits if to else 1 if W2 == 256 else 4) == 1
+            for y in range(h):
+                for x in range(w):
+                    if 0 <= sx + x < fw and 0 <= sy + y < fh and g["l"] <= dx + x <= min(g["r"], tw - 1) and g["t"] <= dy + y <= min(g["b"], th - 1):
+                        v = src[sy + y][sx + x]
+                        dst[dy + y][dx + x] = v if not one else 0 if v < 7 or v == 8 else 15
+            if not to:
+                before = dst
+        elif k in (FILL, CLEAR, RECTS):
+            bx = [(px(), py(), R.randrange(0, 120), R.randrange(0, 90)) for _ in range(c)]
+            put(sum(bx, ()))
+            if k == CLEAR:
+                M.g = dict(g, func=3, fg=15 if g["bg"] == 255 else g["bg"])
+            for x, y, w, h in bx:
+                x, y = x + ox, y + oy
+                if not w or not h:
+                    continue
+                if k != RECTS or w - 1 < 2 * lw or h - 1 < 2 * lw:
+                    M.box(x, y, x + w - 1, y + h - 1)
+                else:
+                    M.box(x, y, x + w - 1, y + lw - 1)
+                    M.box(x, y + h - lw, x + w - 1, y + h - 1)
+                    M.box(x, y + lw, x + lw - 1, y + h - 1 - lw)
+                    M.box(x + w - lw, y + lw, x + w - 1, y + h - 1 - lw)
+        elif k == LINES:
+            pts = [(px(), py()) for _ in range(c + 1)]
+            put(sum(pts, ()))
+            for i in range(c):
+                M.line(pts[i][0] + ox, pts[i][1] + oy, pts[i + 1][0] + ox, pts[i + 1][1] + oy, lw)
+                if g["func"] == 10 and i < c - 1:
+                    M.line(pts[i + 1][0] + ox, pts[i + 1][1] + oy, pts[i + 1][0] + ox, pts[i + 1][1] + oy, lw)
+            c += 1
+        elif k == POLY:
+            pts = [(px(), py()) for _ in range(5)]
+            put(sum(pts, ()))
+            c = 5
+            ys = range(max(0, g["t"]), min(p.h - 1, g["b"]) + 1)
+            for y in ys:
+                xs = []
+                for i in range(5):
+                    (x0, y0), (x1, y1) = [(a + ox, b + oy) for a, b in (pts[i], pts[(i + 1) % 5])]
+                    if y0 > y1:
+                        x0, y0, x1, y1 = x1, y1, x0, y0
+                    if y0 <= y < y1:
+                        xs.append(-((-(x0 * (y1 - y0) + (y - y0) * (x1 - x0))) // (y1 - y0)))
+                xs.sort()
+                for a, b in zip(xs[::2], xs[1::2]):
+                    M.box(a, y, b - 1, y)
+        elif k == FARCS:
+            c, a = 1, (px(), py(), R.randrange(1, 90), R.randrange(1, 90))
+            put(a)
+            m[ARG + 8], m[ARG + 9] = 0, 0
+            M.arc(a[0] + ox, a[1] + oy, a[2], a[3], 0)
+        elif k == IMAGE:
+            w, h = R.randrange(1, 60), R.randrange(1, 30)
+            data = bytes(R.randrange(256) for _ in range(8 * h))
+            m[0x7200:0x7200 + len(data)] = data
+            x0, y0 = px(), py()
+            put((0x7200, 8, x0, y0, w, h))
+            for y in range(h):
+                for x in range(w):
+                    at = (x0 + ox + x, y0 + oy + y)
+                    if g["func"] == 3 and g["bg"] != 255:
+                        M.g = dict(g, fg=g["bg"])
+                        M.box(*at, *at)
+                    M.g = g
+                    if data[y * 8 + (x >> 3)] >> (7 - (x & 7)) & 1:
+                        M.box(*at, *at)
+        cpu = lib(k, b=c, x=ARG, y=PT)
+        e = ["carry, X = %d" % cpu.x] if cpu.cc & 1 else []
+        e += ["a page left mapped"] if MAPPED else []
+        e += ["picture %d: %s" % (i, same(z)) for i, z in enumerate(pics) if (z is to or R.random() < .1) and same(z)]
+        now = screen()
+        if now != before:
+            y = [i for i in range(len(now)) if now[i] != before[i]][0]
+            e.append("the screen's row %d, dots %s" % (y, [i for i in range(W2) if now[y][i] != before[y][i]][:6]))
+        if e:
+            bad.append("%d wide, call %d (%d), %s -> %s, %s %s: %s" % (
+                W2, n, k, frm and (frm.w, frm.bits), to and (to.w, to.bits), g, [r16(ARG + (k == COPY) + 2 * i) for i in range(6)], e))
+            break
+    gc()
+    m[GC + 5] = pics[0].no
+    for k in (TEXT, NUMBER):
+        if not lib(k, b=1, x=ARG, y=PT).cc & 1:
+            bad.append("text into a picture: no error")
+    gc()
+    for p in pics:
+        if lib(FREEPIC, a=p.no).cc & 1 or p.no - 1 in VMEM:
+            bad.append("DR_FREEPIC")
+    if VMEM or MAPPED:
+        bad.append("pages left")
+    m[GC + 5] = pics[0].no
+    if lib(FILL, b=1, x=ARG).x != 17 or lib(FREEPIC, a=pics[0].no).x != 17:
+        bad.append("a picture that is gone: no error")
+    gc()
+w16(MM["scrWidth"], 256)
+bus.m[MM["scrHeight"]] = 192
+if not SMALL and subprocess.run([sys.executable, os.path.abspath(__file__), str(calls), "2", "64"]).returncode:
+    bad.append("without pictures (above)")
+print("test_drawlib: %s%d calls, %d bytes, %d failed" % ("without pictures, " if SMALL else "", calls, len(code), len(bad)))
 for e in bad[:8]:
     print("  " + e)
 sys.exit(bool(bad))
