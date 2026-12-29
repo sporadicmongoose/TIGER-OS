@@ -92,10 +92,10 @@ def dm(cpu, n):
 def run(pc, a=0, b=0, x=0, y=0, u=0):
     cpu = T.CPU(bus)
     cpu.dp, cpu.a, cpu.b, cpu.x, cpu.y, cpu.u, cpu.s = 0, a, b, x, y, u, 0x03FE
-    bus.m[0x3FE], bus.m[0x3FF] = 0xDE, 0xAD
+    bus.m[0x3FE], bus.m[0x3FF] = 0xFF, 0x1D
     cpu.pc = pc
     for _ in range(60000000):
-        if cpu.pc == 0xDEAD:
+        if cpu.pc == 0xFF1D:
             return cpu
         if cpu.pc in (0x423, 0x426):                # D3_CGET, D3_CPUT: include/draw3.inc
             assert cpu.a < 225 and cpu.x + cpu.b < 320, "past the screen"

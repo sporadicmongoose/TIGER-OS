@@ -18,7 +18,7 @@ sys.path.insert(0, HERE)
 from sim6809 import CPU                                      # noqa: E402
 
 BUILD = os.path.join(HERE, "..", "build", "coco2")
-STACK_TOP, DONE, PAT = 0x0400, 0xDEAD, 0x0600
+STACK_TOP, DONE, PAT = 0x0400, 0xFF1D, 0x0600
 SYM = {}
 for line in open(os.path.join(BUILD, "kernal.lst")):
     m = re.match(r"^([0-9A-F]{4})\s.*?\s(am_[a-z]+)\s+[a-z]", line)

@@ -77,10 +77,10 @@ class Machine:
     def call(self, name, a=0, b=0, x=0, y=0, u=0):
         cpu = CPU(self.bus)
         cpu.dp, cpu.a, cpu.b, cpu.x, cpu.y, cpu.u, cpu.s = 0, a, b, x, y, u, 0x7FFE
-        self.bus.m[0x7FFE], self.bus.m[0x7FFF] = 0xDE, 0xAD
+        self.bus.m[0x7FFE], self.bus.m[0x7FFF] = 0xFF, 0x1D
         cpu.pc = SYM[name] if isinstance(name, str) else name
         for n in range(5000000):
-            if cpu.pc == 0xDEAD:
+            if cpu.pc == 0xFF1D:
                 self.steps = getattr(self, "steps", 0) + n
                 assert self.bus.tr == [OWN + i for i in range(8)], "a block left at " + str(self.bus.tr)
                 assert cpu.s == 0x8000, "the stack"

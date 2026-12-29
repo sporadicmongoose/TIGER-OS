@@ -109,3 +109,6 @@ VMFlush
 VMAllocW
 VMMapW
 VMUnmapW
+# (2026-12-29) JSR TTYCall / FCB n: Handles' routine n: files, terminals and
+# pipes by handles (include/tty.inc, include/file.inc)
+TTYCall

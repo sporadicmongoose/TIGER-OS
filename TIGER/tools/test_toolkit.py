@@ -21,7 +21,7 @@ from sim6809 import CPU                                      # noqa: E402
 
 B = os.path.join(HERE, "..", "build", "coco2")
 IMAGE, LST, MOD = B + "/kernal.img", B + "/kernal.lst", B + "/toolkit.mod"
-STACK_TOP, DONE, MODAT = 0x0400, 0xDEAD, 0x4000
+STACK_TOP, DONE, MODAT = 0x0400, 0xFF1D, 0x4000
 SCREEN, BACKBUF, BPR = 0x0400, 0x1C00, 32       # (BACKBUF: the old back screen's place, the save-under area since 0.525)
 
 API = {}

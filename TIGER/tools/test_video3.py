@@ -36,7 +36,7 @@ sys.path.insert(0, HERE)
 from sim6809 import CPU                                      # noqa: E402
 
 BUILD = os.path.join(HERE, "..", "build", "coco2")
-DONE, STACK_TOP, MOD_BASE, MOD2_BASE, MOD3_BASE, MOD4_BASE = 0xDEAD, 0x8000, 0x5000, 0x6400, 0x4000, 0x4900
+DONE, STACK_TOP, MOD_BASE, MOD2_BASE, MOD3_BASE, MOD4_BASE = 0xFF1D, 0x8000, 0x5000, 0x6400, 0x4000, 0x4900
 SRC = 0x6000                                                 # a buffer
 
 

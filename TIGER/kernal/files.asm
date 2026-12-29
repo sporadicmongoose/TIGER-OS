@@ -1535,20 +1535,23 @@ tki_l           sta     ,x
 ; tk_unload (EnterDeskTop): the Toolkit's pages back, then the others'
 tk_unload       ldx     #0              ; (0.701) the ambient sound stops
                 lbsr    am_set
-                ldx     #tk_desc
+                lda     fh_desc+MD_H    ; (2026-12-29: the program's open files
+                inca                    ;   closed first)
+                beq     tku_h
+                jsr     k_TTYCall
+                fcb     FH_END
+tku_h           ldu     #tku_tab        ; the libraries in the pool
+tku_l           ldx     ,u++
+                beq     tku_t
+                pshs    u
                 lbsr    md_free
-                ldx     #gs_desc        ; (0.656: and the Text Box's)
-                lbsr    md_free
-                ldx     #ft_desc        ; (and File Tools')
-                lbsr    md_free
-                ldx     #ui_desc        ; (and the UI Library's, Panels')
-                lbsr    md_free
-                ldx     #io_desc        ; (0.570: the I/O Library's)
-                lbsr    md_free
-                ldx     #pr_desc        ; (2026-12-22: the Print Library's)
-                lbsr    md_free
-                ldx     #hw_desc        ; (2026-12-22: HyFS Write)
-                lbsr    md_free
+                puls    u
+                bra     tku_l
+; (2026-12-29: the Math and the Draw Library too: on a stock 64K they kept
+; their 16 pages under the deskTop)
+tku_tab         fdb     tk_desc,gs_desc,ft_desc,ui_desc,io_desc,pr_desc,hw_desc
+                fdb     ma_desc,dw_desc,fh_desc,0
+tku_t
                 tst     <t_fblk         ; (0.952: a font in extended RAM: the
                 beq     tku_s           ;   system font again)
                 lbsr    k_UseSystemFont
@@ -1627,6 +1630,9 @@ ma_desc         fcb     $FF,WL_A        ; (2026-12-23) Math Library: the window
 dw_desc         fcb     $FF,WL_B        ; (2026-12-29) Draw Library: as the Math
                 fdb     s_dwmod         ;   Library
                 fdb     0
+fh_desc         fcb     $FF,$E1         ; (2026-12-29) Handles: files, terminals
+                fdb     s_fhmod         ;   and pipes (include/tty.inc, file.inc):
+                fdb     0               ;   beside the Sound Library, else the pool
 kd_end
 s_ftmod         fcn     "File Tools"
 tk_cur          fdb     0               ; the module being called, then its
@@ -1653,6 +1659,7 @@ s_iomod         fcn     "I/O Library"
 s_prmod         fcn     "Print Library"
 s_mamod         fcn     "Math Library"
 s_dwmod         fcn     "Draw Library"
+s_fhmod         fcn     "Handles"
 s_hwmod         fcn     "HyFS Write"
 k_IOCall        leas    -2,s
                 pshs    d,x,y,u
@@ -1691,11 +1698,20 @@ ioc_q1          cmpb    #42             ; (2026-12-22) 42-57, printing: the
 ; Library is
 k_MACall        leas    -2,s
                 pshs    d,x,y,u
-                ldx     10,s            ; the routine's number, inline
+                ldu     #ma_desc
+mac_go          ldx     10,s            ; the routine's number, inline
                 ldb     ,x+
                 stx     10,s
-                ldx     #ma_desc
+                tfr     u,x
                 lbra    tkg_d
+; TTYCall (2026-12-29): JSR TTYCall / FCB n: Handles' routine n, the same way.
+; Its open files are in it, so it stays until the program ends; FH_END, the
+; Kernal's own then, closes them all
+FH_END          equ     102
+k_TTYCall       leas    -2,s
+                pshs    d,x,y,u
+                ldu     #fh_desc
+                bra     mac_go
 ; (0.696; the applications' note: Music's file box after a song,
 ; the Sound Library's 32 pages still held) SN_CLOSE lets the Sound Library
 ; go when it is in the pool (a stock CoCo 2: read again at the next call;

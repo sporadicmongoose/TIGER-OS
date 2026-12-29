@@ -17,7 +17,7 @@ for line in open(B + "/kernal.lst", errors="replace"):
 img = open(B + "/kernal.img", "rb").read()
 M = bytearray(65536)
 M[0x9500:0x9500 + len(img)] = img
-DONE, FAIL = 0xDEAD, []
+DONE, FAIL = 0xFF1D, []
 WAKE = 0x3000                           # routine i: WAKE + 16 i
 
 

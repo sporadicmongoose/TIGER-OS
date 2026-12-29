@@ -15,7 +15,7 @@ sys.path.insert(0, HERE)
 from sim6809 import CPU                                      # noqa: E402
 
 BUILD = os.path.join(HERE, "..", "build", "coco2")
-STACK_TOP, DONE, BASE, BUF = 0x0400, 0xDEAD, 0x7000, 0x3000
+STACK_TOP, DONE, BASE, BUF = 0x0400, 0xFF1D, 0x7000, 0x3000
 syms, fails = {}, []
 for f in ("dvsyms.inc", "geosvars.inc", "../../include/memmap.inc"):
     for line in open(os.path.join(BUILD, f)):

@@ -154,10 +154,10 @@ def call(bus, name, max_steps=4000000):
     cpu = CPU(bus)
     bus.cpu = cpu
     cpu.dp, cpu.s = 0, 0x03FE
-    bus.m[0x3FE], bus.m[0x3FF] = 0xDE, 0xAD
+    bus.m[0x3FE], bus.m[0x3FF] = 0xFF, 0x1D
     cpu.pc = SYM[name]
     for _ in range(max_steps):
-        if cpu.pc == 0xDEAD:
+        if cpu.pc == 0xFF1D:
             return cpu
         cpu.step()
     raise SystemExit(name + " did not return")

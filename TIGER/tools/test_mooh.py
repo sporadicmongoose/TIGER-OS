@@ -55,10 +55,10 @@ def xfer(bus, x, y, seg, blk, wr):
     cpu = CPU(bus)
     cpu.dp, cpu.a, cpu.b, cpu.x, cpu.y, cpu.u = 0, blk, wr, x, y, 0xFFA0 + seg
     cpu.s = 0x03FE
-    bus.m[0x3FE], bus.m[0x3FF] = 0xDE, 0xAD
+    bus.m[0x3FE], bus.m[0x3FF] = 0xFF, 0x1D
     cpu.pc = SYM["mooh_xfer"]
     for _ in range(3000000):
-        if cpu.pc == 0xDEAD:
+        if cpu.pc == 0xFF1D:
             return cpu
         cpu.step()
     raise SystemExit("mooh_xfer did not return")

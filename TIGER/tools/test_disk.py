@@ -20,7 +20,7 @@ from sim6809 import CPU                                      # noqa: E402
 from wd1793 import WD1793, CPU_HZ                            # noqa: E402
 
 BUILD = os.path.join(HERE, "..", "build", "coco2")
-KERNAL, GEOS_JT, STACK_TOP, DONE = 0x9800, 0x9810, 0x0400, 0xDEAD
+KERNAL, GEOS_JT, STACK_TOP, DONE = 0x9800, 0x9810, 0x0400, 0xFF1D
 SPT, SECTOR = 18, 256
 CURDRIVE, DRIVESTATUS = 0x0148, 0x0149
 r1L, r1H, r4 = 0x03, 0x02, 0x08          # geosregs.inc: r1 = $02, r4 = $08

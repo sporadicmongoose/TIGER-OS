@@ -45,13 +45,14 @@ k_ticks         equ     $40             ; (kernal/kvars.inc) +1 a tick
 
 S3_HOLD         equ     3
 JT_LO           equ     $9800           ; the jump table, and its calls with
-JT_HI           equ     $9AFD           ;   bytes after the JSR (fixed places)
+JT_HI           equ     $9B00           ;   bytes after the JSR (fixed places)
 JT_ILO          equ     $98AF
 JT_IHI          equ     $98C7
 JT_IMP          equ     $9963
 JT_UIC          equ     $9AB5
 JT_IOC          equ     $9AB8
 JT_MAC          equ     $9AF1
+JT_TTY          equ     $9B00
 
 SC_MAX          equ     6               ; tasks
 SC_STK          equ     160             ; a task's stack (an IRQ's 12 bytes and

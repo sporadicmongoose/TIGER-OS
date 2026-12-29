@@ -14,7 +14,7 @@ sys.path.insert(0, HERE)
 from sim6809 import CPU                                      # noqa: E402
 
 B = os.path.join(HERE, "..", "build", "coco2")
-STACK_TOP, DONE = 0x0400, 0xDEAD
+STACK_TOP, DONE = 0x0400, 0xFF1D
 API = {}
 for line in open(B + "/geosapi.inc"):
     m = re.match(r"(\w+)\s+equ\s+\$([0-9A-F]+)", line)

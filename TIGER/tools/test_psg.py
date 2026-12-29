@@ -31,7 +31,7 @@ from sim6809 import CPU                                      # noqa: E402
 import rbf                                                   # noqa: E402
 
 BUILD = os.path.join(HERE, "..", "build", "coco2")
-STACK_TOP, DONE, BASE = 0x0400, 0xDEAD, 0x7000
+STACK_TOP, DONE, BASE = 0x0400, 0xFF1D, 0x7000
 DRK_PSG = 0x80
 PSG_SLOT, FDC_SLOT = 1, 3
 

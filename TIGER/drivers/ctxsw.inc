@@ -26,7 +26,7 @@
 ;   unused stack space. A trap that has not been taken in CX_AGE frames
 ;   is put back as it was and the next one inwards is tried, round again.
 ;   A task is never forced out while one is found.
-; - Calls with bytes after the JSR: UICall, IOCall and MACall put their
+; - Calls with bytes after the JSR: UICall, IOCall, MACall, TTYCall put their
 ;   return past the byte before they work, and only that is trapped; the
 ;   i_ calls never are.
 ; - A task's code may be in 24-bit memory (2026-12-28; docs/virtual-
@@ -300,7 +300,7 @@ s3j_1           cmpd    #JT_IMP         ; i_ImprintRectangle
                 beq     s3j_n
                 andcc   #~CC_C
                 rts
-s3j_i           lda     -4,y            ; one of the three, past its byte
+s3j_i           lda     -4,y            ; one of the four, past its byte
                 cmpa    #$BD
                 bne     s3j_n
                 ldd     -3,y
@@ -315,6 +315,8 @@ s3_inl          cmpd    #JT_UIC
                 cmpd    #JT_IOC
                 beq     s3l_x
                 cmpd    #JT_MAC
+                beq     s3l_x
+                cmpd    #JT_TTY
 s3l_x           rts
 
 ; s3_ret: a trapped call returns here, in the task, every register and CC

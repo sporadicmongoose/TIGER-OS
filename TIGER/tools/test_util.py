@@ -14,7 +14,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from sim6809 import CPU                                      # noqa: E402
 
-KERNAL, GEOS_JT, STACK_TOP, DONE = 0x9800, 0x9810, 0x0400, 0xDEAD
+KERNAL, GEOS_JT, STACK_TOP, DONE = 0x9800, 0x9810, 0x0400, 0xFF1D
 IMAGE = os.path.join(HERE, "..", "build", "coco2", "kernal.img")
 
 JT = {}

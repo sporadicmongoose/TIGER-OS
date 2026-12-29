@@ -25,7 +25,7 @@ sys.path.insert(0, HERE)
 from sim6809 import CPU                                      # noqa: E402
 
 BUILD = os.path.join(HERE, "..", "build", "coco2")
-STACK_TOP, DONE, CALLER, STUB, MARK = 0x0400, 0xDEAD, 0x0500, 0x0600, 0x0700
+STACK_TOP, DONE, CALLER, STUB, MARK = 0x0400, 0xFF1D, 0x0500, 0x0600, 0x0700
 
 SYM = {}
 for line in open(os.path.join(BUILD, "kernal.lst")):

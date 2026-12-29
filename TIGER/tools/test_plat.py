@@ -36,10 +36,10 @@ def run(kind, h6309=False, turns=None):
     cpu = CPU(Bus())
     cpu.h6309 = h6309
     cpu.s = 0x03FE
-    m[0x3FE], m[0x3FF] = 0xDE, 0xAD
+    m[0x3FE], m[0x3FF] = 0xFF, 0x1D
     cpu.pc = SYM["plat_init"]
     for _ in range(1000):
-        if cpu.pc == 0xDEAD:
+        if cpu.pc == 0xFF1D:
             if turns:
                 return int.from_bytes(m[a:a + 2], "big")
             return m[SYM["platID"]], m[SYM["platCaps"]]

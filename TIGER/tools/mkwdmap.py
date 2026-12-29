@@ -6,7 +6,7 @@
 $FEFF, set when every byte of it, in every listing given, is an
 instruction's (no FCB/FDB/FCC/ZMB/RMB data, no byte a store in the Kernal
 writes, nothing outside the listing such as a driver put after it) and it
-lies past the jump table ($9B00 on: the upper-area gate patches it). Those
+lies past the jump table (tigerjt.inc's last entry: the upper-area gate patches it). Those
 blocks are the Kernal's code that nothing should change while TIGER runs;
 the watchdog sums them a block a tick and compares.
 (2026-12-28) Nor the blocks where a screen's driver puts a JMP over the
@@ -19,7 +19,7 @@ import os
 import re
 import sys
 
-BASE, END, FIRST = 0x9800, 0xFF00, 0x9B00
+BASE, END = 0x9800, 0xFF00
 STX = {0xB7: 1, 0xF7: 1, 0xFD: 2, 0xBF: 2, 0xFF: 2, 0x7F: 1, 0x7C: 1, 0x7A: 1,
        0x73: 1, 0x70: 1, 0x78: 1, 0x77: 1, 0x74: 1, 0x76: 1, 0x79: 1}
 STI = {0xA7: 1, 0xE7: 1, 0xED: 2, 0xAF: 2, 0xEF: 2, 0x6F: 1, 0x6C: 1, 0x6A: 1,
@@ -79,12 +79,18 @@ def scan(path):
                 n = None
         if n:
             bad.update(range(tgt - 1, tgt + n + 1))
-    eq = {}
+    eq, tab = {}, 0
     for line in open(path, errors="replace"):
+        t = re.match(r"^([0-9A-F]{4}) \S+\s+\(\s*\S*tigerjt\.inc\)", line)
+        if t:
+            tab = max(tab, int(t[1], 16) + 3)
         m = re.match(r"^\s+([0-9A-F]{4})\s.*?\):\d+\s+(K2_FRAME|K2_SIZE)\s+equ\b", line)
         if m:
             eq[m[2]] = int(m[1], 16)
     bad.update(range(eq["K2_FRAME"], eq["K2_FRAME"] + eq["K2_SIZE"]))
+    if not tab:
+        raise SystemExit("mkwdmap: no jump table in " + path)
+    bad.update(range(BASE, tab))
     if left:
         raise SystemExit("mkwdmap: %s: not found: %s" % (path, " ".join(sorted(left))))
     return code, bad
@@ -96,7 +102,7 @@ def main():
     bits = []
     for s in range(BASE, END, 64):
         r = range(s, s + 64)
-        ok = s >= FIRST and all(all(x in c and x not in b for x in r) for c, b in sets)
+        ok = all(all(x in c and x not in b for x in r) for c, b in sets)
         bits.append(ok)
     with open(out, "w") as f:
         f.write("; made by tools/mkwdmap.py: the watchdog's Kernal blocks (%d of %d)\n"

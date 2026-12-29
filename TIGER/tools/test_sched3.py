@@ -26,7 +26,7 @@ sys.path.insert(0, HERE)
 from sim6809 import CPU                                      # noqa: E402
 
 BUILD = os.path.join(HERE, "..", "build", "coco2")
-STACK_TOP, DONE, TICKS = 0x0400, 0xDEAD, 0x40
+STACK_TOP, DONE, TICKS = 0x0400, 0xFF1D, 0x40
 MOD_BASE = 0x7000
 MMUKIND, WIN_TR, SV_FIRQ, SV_IRQ = 0x85F9, 0xFFA1, 0x010F, 0x010C
 FC_CUR, FC_BASE, VM_PT, MOOHN, MOOHB0, WIN3 = 0x91FB, 0x91FC, 0x9028, 0x85F8, 0x85FA, 0x84A0
@@ -307,6 +307,26 @@ def calls():
     check("it goes on: A and CC as the call left them, its stack untouched",
           bus.m[0x3102] >= 3 and bus.m[0x3106] == 0x77 and bus.m[0x3107] & 3 == 3 and bus.w16(0x3104) == 0x3010,
           (bus.m[0x3102], hex(bus.w16(0x3106)), hex(bus.w16(0x3104))))
+
+    # (2026-12-29) the calls with a byte after the JSR: the return is past it
+    ent = {}
+    for l in open(os.path.join(BUILD, "tigerjt.inc")):
+        m = re.match(r"(\w+)\s+jmp\s.*; \$([0-9A-F]{4})", l)
+        if m:
+            ent[m[1]] = int(m[2], 16)
+    for name in ("UICall", "IOCall", "MACall", "TTYCall"):
+        e = ent[name]
+        bus, _ = fresh()
+        asm(bus, e, [0x7E, 0x40, 0x00])
+        # as the Kernal's: ldx ,s++; leax 1,x; pshs x; 1.3 frames; rts
+        asm(bus, 0x4000, [0xAE, 0xE1, 0x30, 0x01, 0x34, 0x10, 0x8E, 0x13, 0x80, 0x30, 0x1F, 0x26, 0xFC, 0x39])
+        asm(bus, 0x3010, [0xBD, e >> 8, e & 0xFF, 0x03, 0x7C, 0x31, 0x02, 0x20, 0xF7])
+        spawn(bus, 0x3010)
+        for _ in range(6):
+            bus.pass_()
+        check("%s: stopped at its return, past its byte" % name, set(bus.outs) == {0x3014} and bus.m[0x3102] >= 2,
+              ([hex(p) for p in bus.outs], bus.m[0x3102]))
+    check("the table's end is the one the Scheduler knows", max(ent.values()) == 0x9B00, hex(max(ent.values())))
 
     bus, _ = fresh()
     # a call that calls the task's own routine back ($3040, 1.5 frames in the task's code)
