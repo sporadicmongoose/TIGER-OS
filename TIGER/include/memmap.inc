@@ -249,6 +249,15 @@ da_sv_font      equ     $8EB0           ;   of the program's vectors, font and
 da_sv_vreg      equ     $8EC0           ;   registers while they run
 dc_desc         equ     $8EDA           ; $8EDA-$8EDF  (2026-12-28) "Display Calls", loaded by the
                                         ;   Display Manager (apps/tdraw.asm): its descriptor
+barVec          equ     $8ECE           ; $8ECE-$8ECF  (2026-12-29) the task bar's routine, 0 none
+                                        ;   (kernal/mainloop.asm): A = 0 once a pass, before
+                                        ;   appMain; A = 1 the button went down or up (<mouseData),
+                                        ;   carry set: it was the bar's. Not called with 1 while a
+                                        ;   menu or a dialog box is open. Any register may change;
+                                        ;   near memory that is always mapped. Kept when a program
+                                        ;   is loaded; Start-up clears it
+barRows         equ     $8EFD           ; $8EFD  the rows at the screen's foot that are the bar's (0:
+                                        ;   none): windows and the deskTop stay above them
 VM_SHARE        equ     $8ED0           ; $8ED0-$8EDF  (2026-12-27) the VM Manager's core and its
                                         ;   on-demand parts: +0..+1 the core's data base (not yet
                                         ;   used), +2 pv_pc and +3 pv_np (the pieces' first and
@@ -256,7 +265,7 @@ VM_SHARE        equ     $8ED0           ; $8ED0-$8EDF  (2026-12-27) the VM Manag
                                         ;   fc_cnt (far calls: the frames kept for waiting
                                         ;   segments), +8 cd_h (its own code), +9 cd_d (an
                                         ;   accessory's), +10 dc_desc.
-                                        ;   ($8ECE-$8ECF and $8EFD-$8EFF still free)
+                                        ;   ($8EFE-$8EFF still free)
 fc_ctx          equ     $8ECD           ; $8ECD        (2026-12-28) far calls: who runs, a bit: the
                                         ;   program $80, a background task $40-$08
 dt_wpy          equ     $8EEC           ; $8EEC  (2026-12-28) how far the deskTop's window is
