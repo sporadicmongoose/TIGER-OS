@@ -90,7 +90,7 @@ gt_fan          ldd     #170
                 cmpd    #196
                 bls     gt_fan
 
-; text in BSW 8 with styles, left side, 7 lines 9 rows apart
+; text in TIGER 8 with styles, left side, 7 lines 9 rows apart
                 jsr     UseSystemFont
                 lda     #103            ; baseline of the first line
                 sta     <r1H
@@ -605,7 +605,7 @@ gt_badge        lda     #2              ; grey background
                 fcb     0
                 rts
 
-gt_text         fcc     "BSW 8: The quick brown fox"
+gt_text         fcc     "TIGER 8: The quick brown fox"
                 fcb     0
                 fcc     "jumps over the lazy dog."
                 fcb     0

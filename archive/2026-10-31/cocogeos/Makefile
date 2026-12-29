@@ -21,13 +21,13 @@ $(BUILD)/boottest.bin: boot/boottest.asm include/*.inc $(BUILD)/font8.inc
 $(BUILD)/boot.bin: boot/boot.asm include/*.inc $(BUILD)/font8.inc | $(BUILD)
 	$(LWASM) $(ASFLAGS) --format=raw --list=$(BUILD)/boot.lst -o $@ $<
 
-$(BUILD)/bsw8.inc: tools/mkbsw.py fonts/bsw8.txt | $(BUILD)
-	$(PYTHON) tools/mkbsw.py fonts/bsw8.txt $(BUILD)/bsw8.bin $@ bsw8_rec
+$(BUILD)/tiger8.inc: tools/mktfont.py fonts/tiger8.txt | $(BUILD)
+	$(PYTHON) tools/mktfont.py fonts/tiger8.txt $(BUILD)/tiger8.bin $@ tiger8_rec
 
 $(BUILD)/geosjt.inc: tools/mkjt.py tools/geos_jumptable.txt kernal/*.asm | $(BUILD)
 	$(PYTHON) tools/mkjt.py tools/geos_jumptable.txt kernal/*.asm $@
 
-$(BUILD)/kernal.bin: kernal/*.asm kernal/*.inc include/*.inc $(BUILD)/font8.inc $(BUILD)/geosjt.inc $(BUILD)/bsw8.inc
+$(BUILD)/kernal.bin: kernal/*.asm kernal/*.inc include/*.inc $(BUILD)/font8.inc $(BUILD)/geosjt.inc $(BUILD)/tiger8.inc
 	$(LWASM) $(ASFLAGS) -I kernal --format=raw --list=$(BUILD)/kernal.lst -o $@ kernal/kernal.asm
 	@$(PYTHON) tools/kcheck.py $(BUILD)/kernal.lst || (rm -f $@; exit 1)
 

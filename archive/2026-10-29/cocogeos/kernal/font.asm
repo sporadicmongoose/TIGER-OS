@@ -22,7 +22,7 @@ t_init          clr     <currentMode
                 std     <rightMargin
                 bra     k_UseSystemFont
 
-; UseSystemFont: the built-in BSW font (BSW 8 on Level 1)
+; UseSystemFont: the built-in font (TIGER 8 on Level 1)
 k_UseSystemFont leax    sysfont,pcr
                 bra     t_load
 

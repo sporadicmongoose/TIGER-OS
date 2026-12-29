@@ -312,7 +312,7 @@ kernal_lo_end   equ     *               ; must stay below BUS_HOLE (kcheck.py)
 ;----------------------------------------------------------------------
                 fill    $FF,BUS_HOLE_END-*
 kernal_hi       equ     *               ; = $C000
-sysfont         include "bsw8.inc"
+sysfont         include "tiger8.inc"
                 include "graph2.asm"
                 include "mainloop.asm"
                 include "menu.asm"

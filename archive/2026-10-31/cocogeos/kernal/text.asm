@@ -200,7 +200,7 @@ con_out         pshs    d,x,u
                 cmpa    #' '
                 blo     co_x
                 lda     #' '            ; blank the cell, then draw the
-                lbsr    tx_here         ; character in BSW 8 with PutChar
+                lbsr    tx_here         ; character in TIGER 8 with PutChar
                 lbsr    putch
                 pshs    y
                 ldb     <tx_col
