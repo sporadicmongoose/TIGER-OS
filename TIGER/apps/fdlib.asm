@@ -15,7 +15,10 @@
 ; the disk is brought up to date then, or by fsync.
 ;
 ; 0, 1 and 2 are kept free for the terminal (open begins at 3; dup2 may put a
-; file there). The terminals' and pipes' calls: NOT_AVAILABLE for now.
+; file there). The terminals' calls: NOT_AVAILABLE for now.
+;
+; (2026-12-29) A pipe is two open files (one to read, one to write) and a ring
+; of 256 bytes here. Nothing waits: no other program holds the other end yet.
 ;----------------------------------------------------------------------
                 include "config.inc"
                 include "hw.inc"
@@ -52,11 +55,14 @@ OF_BYTES        equ     25
 OK_FILE         equ     1
 OK_DIR          equ     2
 OK_NULL         equ     3
+OK_PIPE         equ     4               ; OF_DRV: which pipe; OF_MODE: which end
+PIPES           equ     2
 
 ; after the module
 FM_TAB          equ     0
 FM_BUF          equ     FM_TAB+TTY_HANDLES*OF_BYTES
-FM_DATA         equ     FM_BUF+256
+FM_PIPE         equ     FM_BUF+256      ; the pipes' rings
+FM_DATA         equ     FM_PIPE+PIPES*256
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -166,7 +172,7 @@ fd_tab          lbra    f_open          ; 0
                 lbra    f_trunc
                 lbra    f_fsync
                 lbra    f_dup
-                lbra    fd_none         ; 90 PIPE
+                lbra    f_pipe          ; 90
                 lbra    fd_none
                 lbra    fd_none
                 lbra    fd_none
@@ -286,6 +292,8 @@ cl_one          leay    hd_tab,pcr
                 dec     OF_REFS,u
                 bne     cl_x
                 lda     OF_KIND,u
+                cmpa    #OK_PIPE
+                lbeq    p_close
                 cmpa    #OK_FILE
                 bne     cl_x
                 inc     OF_REFS,u       ; (an error on the way: closed as well)
@@ -315,6 +323,11 @@ fe_3            clr     ,x+
                 bne     fe_3
                 clr     fb_dty,pcr
                 clr     fb_on,pcr
+                leax    pp_on,pcr
+                ldb     #PIPES
+fe_4            clr     ,x+
+                decb
+                bne     fe_4
                 rts
 fe_e            lds     sp1,pcr
                 clr     fb_dty,pcr
@@ -533,6 +546,8 @@ ofa_n           leay    OF_BYTES,y
 
 f_fsync         lbsr    of_file
                 lda     OF_KIND,u
+                cmpa    #OK_PIPE
+                lbeq    e_inval
                 cmpa    #OK_FILE
                 lbne    fbf_x
                 lbsr    dk_to
@@ -619,6 +634,8 @@ f_read          ldy     sp0,pcr
                 bita    #O_RDONLY
                 lbeq    e_badf
                 lda     OF_KIND,u
+                cmpa    #OK_PIPE
+                lbeq    p_read
                 cmpa    #OK_NULL
                 beq     iod_x
                 ldd     OF_SIZ+2,u      ; not past its end
@@ -685,6 +702,8 @@ f_write         ldy     sp0,pcr
                 bita    #O_WRONLY
                 lbeq    e_badf
                 lda     OF_KIND,u
+                cmpa    #OK_PIPE
+                lbeq    p_write
                 cmpa    #OK_FILE
                 beq     fwr_1
                 ldd     io_n,pcr        ; (nothing there: all taken)
@@ -849,6 +868,9 @@ wg_x            leas    4,s
                 rts
 
 f_lseek         lbsr    of_file
+                lda     OF_KIND,u
+                cmpa    #OK_PIPE
+                lbeq    e_spipe
                 ldx     sp0,pcr
                 ldb     C_B,x
                 ldx     C_X,x
@@ -936,7 +958,13 @@ f_ioctl         lbsr    of_get
                 cmpb    #FIONREAD
                 bne     f_notty
                 ldx     C_X,x
-                ldd     OF_SIZ+2,u
+                lda     OF_KIND,u
+                cmpa    #OK_PIPE
+                bne     fio_f
+                lbsr    p_count
+                std     ,x
+                rts
+fio_f           ldd     OF_SIZ+2,u
                 subd    OF_POS+2,u
                 std     ,x
                 ldd     OF_SIZ,u
@@ -968,9 +996,15 @@ fpo_l           ldd     ,s
                 cmpa    #TTY_HANDLES
                 bhs     fpo_e
                 leau    hd_tab,pcr
-                tst     a,u
+                ldb     a,u
                 beq     fpo_e
-                lda     PF_EVENTS,x
+                lbsr    of_at
+                lda     OF_KIND,u
+                cmpa    #OK_PIPE
+                bne     fpo_f
+                lbsr    p_poll
+                bra     fpo_1
+fpo_f           lda     PF_EVENTS,x
                 anda    #POLLIN|POLLOUT
                 bra     fpo_1
 fpo_e           lda     #POLLERR
@@ -984,6 +1018,221 @@ fpo_2           puls    x
                 leax    PF_SIZE,x
                 bra     fpo_l
 fpo_x           puls    d,pc
+
+;----------------------------------------------------------------------
+; pipes (2026-12-29)
+;----------------------------------------------------------------------
+e_spipe         ldx     #ESPIPE
+                lbra    fd_err
+e_again         ldx     #EAGAIN
+                lbra    fd_err
+e_pipe          ldx     #EPIPE
+                lbra    fd_err
+
+; A = the end to read, B = the end to write
+f_pipe          leax    pp_on,pcr       ; a free pipe
+                clrb
+pp_1            tst     b,x
+                beq     pp_2
+                incb
+                cmpb    #PIPES
+                blo     pp_1
+                lbra    e_mfile
+pp_2            stb     pp_n,pcr
+                leax    hd_tab+3,pcr    ; two free handles first (then there are
+                ldd     #13*256         ;   two free open files as well)
+pp_3            tst     ,x+
+                bne     pp_4
+                incb
+pp_4            deca
+                bne     pp_3
+                cmpb    #2
+                lblo    e_mfile
+                ldb     pp_n,pcr
+                leax    pp_on,pcr
+                lda     #O_RDONLY|O_WRONLY ; (the ends' bits: their open flags)
+                sta     b,x
+                leax    pp_hd,pcr
+                clr     b,x
+                leax    pp_ct,pcr
+                aslb
+                abx
+                clr     ,x
+                clr     1,x
+                lda     #O_RDONLY
+                lbsr    pp_end
+                ldb     hd_n,pcr
+                pshs    b
+                lda     #O_WRONLY
+                lbsr    pp_end
+                puls    a
+                ldb     hd_n,pcr
+                ldx     sp0,pcr
+                std     C_A,x
+                rts
+; A = which end: an open file and a handle for it
+pp_end          pshs    a
+                lbsr    of_new
+                lda     #OK_PIPE
+                sta     OF_KIND,u
+                puls    a
+                sta     OF_MODE,u
+                lda     pp_n,pcr
+                sta     OF_DRV,u
+                lbsr    hd_new
+                lbra    hd_put
+
+; U = an end that nothing holds any more
+p_close         leay    pp_on,pcr
+                ldb     OF_DRV,u
+                lda     OF_MODE,u
+                coma
+                anda    b,y
+                sta     b,y
+                rts
+; U = an end -> D = the bytes in its pipe; X, U kept
+p_count         pshs    y
+                leay    pp_ct,pcr
+                ldb     OF_DRV,u
+                aslb
+                ldd     b,y
+                puls    y,pc
+; -> B = the ends that are still held
+p_ends          pshs    y
+                leay    pp_on,pcr
+                ldb     OF_DRV,u
+                ldb     b,y
+                puls    y,pc
+; -> X = its ring
+p_ring          pshs    d
+                lda     OF_DRV,u
+                clrb
+                leax    mod_end+FM_PIPE,pcr
+                leax    d,x
+                puls    d,pc
+
+; (from f_read) what is there, at most io_n; none and no writer left: the end
+p_read          ldd     io_n,pcr
+                lbeq    iod_x
+                lbsr    p_count
+                bne     prd_1
+                lbsr    p_ends
+                bitb    #O_WRONLY
+                lbeq    iod_x
+                lbra    e_again
+prd_1           cmpd    io_n,pcr
+                bls     prd_2
+                ldd     io_n,pcr
+prd_2           std     io_k,pcr
+                lbsr    p_ring
+                leay    pp_hd,pcr
+                ldb     OF_DRV,u
+                leay    b,y
+                pshs    y
+                ldb     ,y              ; B: the place in the ring
+                ldy     io_p,pcr
+                pshs    u
+                ldu     io_k,pcr
+prd_3           pshs    x
+                abx
+                lda     ,x
+                puls    x
+                sta     ,y+
+                incb
+                leau    -1,u
+                cmpu    #0
+                bne     prd_3
+                puls    u
+                puls    y
+                stb     ,y
+                lbsr    p_count
+                subd    io_k,pcr
+                lbsr    p_setct
+                lbra    io_done
+; D = the bytes in U's pipe from now on; X kept
+p_setct         pshs    d,y
+                leay    pp_ct,pcr
+                ldb     OF_DRV,u
+                aslb
+                leay    b,y
+                ldd     ,s
+                std     ,y
+                puls    d,y,pc
+
+; (from f_write) what fits
+p_write         lbsr    p_ends
+                bitb    #O_RDONLY
+                lbeq    e_pipe
+                ldd     io_n,pcr
+                lbeq    iod_x
+                lbsr    p_count
+                pshs    d
+                ldd     #256
+                subd    ,s++
+                lbeq    e_again
+                cmpd    io_n,pcr
+                bls     pwr_1
+                ldd     io_n,pcr
+pwr_1           std     io_k,pcr
+                lbsr    p_ring
+                lbsr    p_count         ; where the next byte goes
+                pshs    b
+                leay    pp_hd,pcr
+                ldb     OF_DRV,u
+                ldb     b,y
+                addb    ,s+
+                ldy     io_p,pcr
+                pshs    u
+                ldu     io_k,pcr
+pwr_2           lda     ,y+
+                pshs    x
+                abx
+                sta     ,x
+                puls    x
+                incb
+                leau    -1,u
+                cmpu    #0
+                bne     pwr_2
+                puls    u
+                lbsr    p_count
+                addd    io_k,pcr
+                lbsr    p_setct
+                lbra    io_done
+
+; X = a PF_ entry, U = an end of a pipe -> A = what is true of it
+p_poll          clra
+                ldb     OF_MODE,u
+                cmpb    #O_RDONLY
+                bne     ppl_w
+                lbsr    p_count
+                beq     ppl_1
+                lda     PF_EVENTS,x
+                anda    #POLLIN
+ppl_1           lbsr    p_ends
+                bitb    #O_WRONLY
+                bne     ppl_x
+                ora     #POLLHUP
+                rts
+ppl_w           lbsr    p_count
+                cmpd    #256
+                bhs     ppl_f
+                lda     PF_EVENTS,x
+                anda    #POLLOUT
+                bra     ppl_2
+ppl_f           clra                    ; (A: the count's high byte)
+ppl_2           lbsr    p_ends
+                bitb    #O_RDONLY
+                bne     ppl_x
+                ora     #POLLERR
+ppl_x           rts
+
+p_fstat         ldx     sp0,pcr
+                ldx     C_Y,x
+                lbsr    st_clr
+                lbsr    p_count
+                std     ST_SIZE+2,x
+                ldd     #S_IFIFO+%110000000
+                lbra    stf_m
 
 ;----------------------------------------------------------------------
 ; names
@@ -1613,6 +1862,8 @@ fst_2           ldx     sp0,pcr
 f_fstat         clr     st_ty,pcr
                 lbsr    of_get
                 lda     OF_KIND,u
+                cmpa    #OK_PIPE
+                lbeq    p_fstat
                 cmpa    #OK_NULL
                 beq     fst_n
                 lbsr    dk_to
@@ -1705,6 +1956,10 @@ drv0            fcb     0
 dir0            fdb     0
 moved           fcb     0
 hd_tab          zmb     TTY_HANDLES
+pp_on           zmb     PIPES           ; the ends still held
+pp_hd           zmb     PIPES           ; the next byte to read, in the ring
+pp_ct           zmb     PIPES*2         ; the bytes there
+pp_n            fcb     0
 hd_n            fcb     0
 of_n            fcb     0
 fb_on           fcb     0

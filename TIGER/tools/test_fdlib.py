@@ -180,7 +180,89 @@ is_("all handles", hs, list(range(3, 16)) + [-N["EMFILE"]])
 for i in range(3, 16):
     tty("TTY_CLOSE", a=i)
 m[REC:REC + 3] = bytes((9, 1, 0))
-is_("not built", tty("FD_PIPE")[0], 255)
+is_("not built", tty("TTY_OPENPTY")[0], 255)
+
+
+# pipes (2026-12-29)
+def pipe():
+    e, a, b, _, _ = tty("FD_PIPE")
+    return -e if e else (a, b)
+
+
+def poll(*hs):
+    for i, h in enumerate(hs):
+        m[REC + 40 + i * 3:REC + 43 + i * 3] = bytes((h, N["POLLIN"] | N["POLLOUT"], 0))
+    e, _, _, _, y = tty("TTY_POLL", x=REC + 40, y=len(hs))
+    return e, y, [m[REC + 42 + i * 3] for i in range(len(hs))]
+
+
+def fionread(h):
+    e = tty("TTY_IOCTL", a=h, b=N["FIONREAD"], x=REC)[0]
+    return -e if e else int.from_bytes(m[REC:REC + 2], "big")
+
+
+is_("pipe", pipe(), (3, 4))
+is_("empty, a writer there", rd(3, 5), -N["EAGAIN"])
+is_("wrong ends", (wr(3, b"x"), rd(4, 1)), (-N["EBADF"], -N["EBADF"]))
+is_("no seeking", seek(3, 0, 0), -N["ESPIPE"])
+is_("no fsync", tty("FD_FSYNC", a=4)[0], N["EINVAL"])
+is_("poll, empty", poll(3, 4), (None, 1, [0, N["POLLOUT"]]))
+is_("into the pipe", wr(4, b"through"), 7)
+is_("FIONREAD", (fionread(3), fionread(4)), (7, 7))
+m[REC] = N["ST_BYTES"]
+is_("fstat a pipe", (tty("FD_FSTAT", a=3, y=REC)[0], bytes(m[REC + 1:REC + 7])), (None, bytes((0x11, 0x80, 0, 0, 0, 7))))
+is_("out of it", rd(3, 3), b"thr")
+is_("... the rest", rd(3, 99), b"ough")
+is_("full: what fits", wr(4, bytes(range(200)) * 2), 256)
+is_("full", wr(4, b"x"), -N["EAGAIN"])
+is_("poll, full", poll(3, 4), (None, 1, [N["POLLIN"], 0]))
+is_("all of it", rd(3, 300), (bytes(range(200)) * 2)[:256])
+wr(4, b"last")
+tty("TTY_CLOSE", a=4)
+is_("poll, writer gone", poll(3), (None, 1, [N["POLLIN"] | N["POLLHUP"]]))
+is_("what was left", rd(3, 9), b"last")
+is_("then the end", rd(3, 9), b"")
+tty("TTY_CLOSE", a=3)
+pipe()
+tty("TTY_CLOSE", a=3)
+is_("reader gone", wr(4, b"x"), -N["EPIPE"])
+is_("poll, reader gone", poll(4), (None, 1, [N["POLLOUT"] | N["POLLERR"]]))
+tty("TTY_CLOSE", a=4)
+is_("two pipes, no third", (pipe(), pipe(), pipe()), ((3, 4), (5, 6), -N["EMFILE"]))
+tty("TTY_DUP2", a=4, b=1)
+tty("TTY_CLOSE", a=4)
+is_("a pipe as standard output", (wr(1, b"ls"), rd(3, 9)), (2, b"ls"))
+for i in (1, 3, 5, 6):
+    tty("TTY_CLOSE", a=i)
+hs = [op("one", "O_RDONLY") for _ in range(12)]
+is_("one handle left: no pipe", pipe(), -N["EMFILE"])
+is_("... and none lost", op("one", "O_RDONLY"), 15)
+for i in range(3, 16):
+    tty("TTY_CLOSE", a=i)
+
+# a pipe at random against a queue
+P = random.Random(7)
+pr, pw = pipe()
+q = bytearray()
+for i in range(400):
+    n = P.choice((0, 1, 2, P.randrange(1, 90), P.randrange(200, 400)))
+    if P.random() < .5:
+        data = bytes(P.randrange(256) for _ in range(n))
+        got = wr(pw, data)
+        if n and len(q) == 256:
+            is_("random write %d" % i, got, -N["EAGAIN"])
+        else:
+            is_("random write %d" % i, got, min(n, 256 - len(q)))
+            q += data[:256 - len(q)]
+    else:
+        got = rd(pr, n)
+        if n and not q:
+            is_("random read %d" % i, got, -N["EAGAIN"])
+        else:
+            is_("random read %d" % i, got, bytes(q[:n]))
+            del q[:n]
+tty("TTY_CLOSE", a=pr)
+tty("TTY_CLOSE", a=pw)
 
 # at random
 files = {"one": bytearray()}

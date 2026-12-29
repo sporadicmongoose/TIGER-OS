@@ -35,8 +35,12 @@ FD_FTRUNCATE    equ     81              ; A, X = 4 bytes, the length
 FD_FSYNC        equ     84              ; A: all of it on the disk
 FD_DUP          equ     87              ; A -> A = another handle for the same
 
-; not built yet (carry set, NOT_AVAILABLE)
+; (2026-12-29) A pipe: 256 bytes, two at a time (else EMFILE). Nothing waits
+; yet: an empty one with a writer, and a full one, give EAGAIN; a write takes
+; what fits (Y). No writer left: a read gives Y = 0. No reader left: EPIPE.
 FD_PIPE         equ     90              ; -> A = to read from, B = to write to
+
+; not built yet (carry set, NOT_AVAILABLE)
 FD_SPAWN        equ     93              ; X = a program's name, Y = its arguments (words, 0 the last) -> A = its number
 FD_WAIT         equ     96              ; A = its number -> B = its exit code
 FD_EXIT         equ     99              ; B = the exit code
@@ -55,6 +59,7 @@ ST_UID          equ     13              ; (2)
 ST_INO          equ     15              ; (4) its descriptor's sector
 ST_TYPE         equ     19              ; GEOS's file type (by FD_STAT only)
 ST_BYTES        equ     20
+S_IFIFO         equ     $1000           ; (2026-12-29: a pipe)
 S_IFCHR         equ     $2000           ; (POSIX's usual values)
 S_IFDIR         equ     $4000
 S_IFREG         equ     $8000
