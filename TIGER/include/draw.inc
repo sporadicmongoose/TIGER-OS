@@ -13,9 +13,7 @@
 ; is 1023 wide and 255 high at most.
 ; Every register is kept but where one is returned. Carry set: X = the error.
 ; (2026-12-29) Not yet: pictures (DR_NEWPIC, DR_FREEPIC, GC_PIC, CP_FROM not 0)
-; and GXF_XOR; DR_COPY and DR_IMAGE take GXF_COPY (DR_IMAGE GXF_INVERT too). On
-; a screen with colors DR_COPY copies in black and white, and a letter cut at
-; the clip box's sides is left out there: the driver's part of it is coming.
+; and GXF_XOR; DR_COPY and DR_IMAGE take GXF_COPY (DR_IMAGE GXF_INVERT too).
 ; GEOS's own calls (Rectangle, PutString...) stay as they are and don't use
 ; the record; DM_FULL's modes are not drawn in by these.
 ; Records, lists and text are in near memory, not in a page mapped with VMMap
@@ -55,6 +53,8 @@ GC_LEN          equ     0
 GC_FUNC         equ     1               ; GXF_
 GC_FG           equ     2               ; colors: 0-15 or a role, DMC_ (displib.inc)
 GC_BG           equ     3               ;   $FF: none, what is there stays
+                                        ;   (text on 2 colors: slower than with
+                                        ;   a GC_BG that is what is there already)
 GC_LW           equ     4               ; a line's width in dots, 1-15
 GC_PIC          equ     5               ; where: 0 the screen, or a picture
 GC_X            equ     6               ; (2) the origin

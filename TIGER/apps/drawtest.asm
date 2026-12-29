@@ -38,6 +38,10 @@ app_start       leau    dc,pcr
                 bsr     key
                 leau    dc,pcr          ; again, smaller: the clip box a window
                 bsr     paper           ;   would set, everything moved
+                lda     #3              ; (cyan all round it)
+                sta     GC_FG,u
+                at      l_all,1
+                DRAW    DR_FILL
                 ldd     #44
                 std     GC_L,u
                 ldd     #200
@@ -50,7 +54,17 @@ app_start       leau    dc,pcr
                 std     GC_X,u
                 ldd     #14
                 std     GC_Y,u
+                lda     #15
+                sta     GC_BG,u
+                at      l_all0,1
+                DRAW    DR_CLEAR
+                lda     #$FF
+                sta     GC_BG,u
                 bsr     picture
+                leax    t_3,pcr         ; letters cut at both sides
+                clrb
+                leay    p_4,pcr
+                DRAW    DR_TEXT
                 bsr     key
                 jmp     EnterDeskTop
 key             jsr     GetNextChar
@@ -164,6 +178,9 @@ l_cp            fcb     0
 t_1             fcn     "Lines, shapes and text by one record."
 p_1             fdb     14,166
 t_2             fcc     "Bold, cut short"
+l_all0          fdb     -100,-100,1000,1000
+t_3             fcn     "MWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMWMW"
+p_4             fdb     1,120
 p_2             fdb     14,178
 p_3             fdb     60,178
 dc              zmb     GC_SIZE

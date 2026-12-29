@@ -22,10 +22,12 @@
                 include "geosvars.inc"
                 include "aksyms.inc"
                 include "displib.inc"
+                include "draw3.inc"
                 include "draw.inc"
 
 BANDH           equ     4               ; rows at a time,
 BANDW           equ     40              ;   bytes a row (320 dots)
+OLDN            equ     80              ; a letter's bytes, at most
 MAXV            equ     34              ; a polygon's points
 ; an edge
 E_Y0            equ     0
@@ -43,7 +45,8 @@ DL_CROSS        equ     DL_EDGE+MAXV*E_SIZE
 DL_PTS          equ     DL_CROSS+MAXV*2
 DL_BAND         equ     DL_PTS+MAXV*PT_SIZE ; a band of a picture and which of its
 DL_MASK         equ     DL_BAND+BANDH*BANDW ;   dots are drawn; a cut letter's sides
-DL_DATA         equ     DL_MASK+BANDH*BANDW
+DL_OLD          equ     DL_MASK+BANDH*BANDW ; what was behind a letter, and
+DL_DATA         equ     DL_OLD+2*OLDN   ;   the same turned round
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -1179,13 +1182,19 @@ tx_go           stb     tx_n,pcr
                 std     rightMargin
                 lbsr     tx_font
                 clr     tx_c,pcr
+                clr     tx_tr,pcr
+                lbsr    dl_big
                 ldu     dl_gc,pcr
-                ldb     GC_FG,u         ; black on white, or on nothing: as it is
+                ldb     GC_BG,u         ; nothing behind it: PutChar covers what is
+                incb                    ;   there, but on a screen with colours
+                bne     tx_g1
+                tst     cp_big,pcr
                 bne     tx_col
-                ldb     GC_BG,u
-                incb
-                beq     tx_l
-                cmpb    #16
+                inc     tx_tr,pcr
+                clrb
+                bra     tx_g2
+tx_g1           subb    #16
+tx_g2           orb     GC_FG,u         ; black on white, or on nothing: as it is
                 beq     tx_l
 tx_col          ldb     GC_BG,u
                 clra
@@ -1208,18 +1217,25 @@ tx_l            lbsr     tx_next
                 pshs    d               ; its width
                 ldd     tx_x,pcr
                 cmpd    dl_cl,pcr
-                blt     tx_cut
+                lblt     tx_cut
                 addd    ,s
                 subd    #1
                 cmpd    dl_cr,pcr
-                bgt     tx_cut
-tx_put          ldd     tx_x,pcr
+                lbgt     tx_cut
+tx_put          tst     tx_tr,pcr
+                beq     tx_pu
+                ldd     ,s
+                bsr     old_rd
+tx_pu           ldd     tx_x,pcr
                 std     <r11
                 ldb     tx_y+1,pcr
                 stb     <r1H
                 lda     tx_ch,pcr
                 jsr     PutChar
-                tst     sd_b,pcr
+                tst     old_b,pcr
+                beq     tx_pn
+                bsr     old_wr
+tx_pn           tst     sd_b,pcr
                 beq     tx_s
                 clra                    ; the sides put back
                 lbsr    sd_do
@@ -1237,25 +1253,80 @@ tx_xx           rts
 tx_err          lbsr    tx_fback
                 lbra    dl_err
 
+; text with nothing behind it, 2 colours: what is there is read before the
+; letter (D = its width) and drawn over it again: its black dots, or with a
+; white letter (SET_REVERSE) its white ones. Too large a letter covers it
+old_rd          clr     old_b,pcr
+                addd    #7
+                lsrb
+                lsrb
+                lsrb
+                beq     old_x
+                stb     old_b,pcr
+                lda     curHeight
+                adda    #3
+                sta     sd_h,pcr
+                mul
+                cmpd    #OLDN
+                bls     old_1
+                clr     old_b,pcr
+old_x           rts
+old_1           stb     old_n,pcr
+                bsr     old_at
+                DM      DM_READ
+                ldb     old_n,pcr
+                leau    OLDN,x
+old_2           lda     ,x+
+                coma
+                sta     ,u+
+                decb
+                bne     old_2
+                rts
+old_wr          bsr     old_at
+                leau    OLDN,x
+                incb
+                lda     currentMode
+                bita    #SET_REVERSE
+                beq     old_3
+                incb
+old_3           DM      DM_BLIT
+                clr     old_b,pcr
+                rts
+; the letter's place for DM_READ and DM_BLIT; X = the room, B = the sign bit
+old_at          lda     old_b,pcr
+                sta     <r1L
+                lda     sd_h,pcr
+                sta     <r1H
+                ldd     tx_x,pcr
+                std     <r3
+                ldd     #0
+                std     <r5
+                lda     tx_y+1,pcr
+                deca
+                suba    baselineOffset
+                sta     <r2L
+                clrb
+                cmpa    #$E0            ; (above the screen's top)
+                blo     old_a
+                ldb     #$80
+old_a           leax    mod_end+DL_OLD,pcr
+                rts
+
 ; a letter partly outside the clip box: what is beside the box there is read
 ; before and put back after (DL_BAND the left side, DL_MASK the right). Left
-; out: past the screen's own edge, or too high for the room; and on a screen
-; with colours, until its dots can be kept in them
+; out: past the screen's own edge, or too large for the room
 tx_cut          ldd     tx_x,pcr
-                blt     tx_s
+                lblt     tx_s
                 addd    ,s
                 cmpd    dl_cl,pcr       ; (none of it inside)
-                ble     tx_s
+                lble     tx_s
                 cmpd    scrWidth
-                bgt     tx_s
-                ldd     scrWidth
-                cmpd    #256
-                bne     tx_s
+                lbgt     tx_s
+                lbsr    dl_big
                 lda     curHeight
-                inca                    ; (outline: a row more on each side)
-                inca
+                adda    #3              ; (outline: a row more on each side)
                 cmpa    #BANDH*BANDW/4
-                bhi     tx_s
+                lbhi     tx_s
                 sta     sd_h,pcr
                 ldb     tx_y+1,pcr
                 decb
@@ -1264,14 +1335,14 @@ tx_cut          ldd     tx_x,pcr
                 ldd     dl_cl,pcr       ; the left side: whole bytes up to the box
                 subd    tx_x,pcr
                 bsr     sd_n
-                bcs     tx_s
+                lbcs     tx_s
                 sta     sd_l,pcr
                 ldd     tx_x,pcr
                 addd    ,s
                 subd    #1
                 subd    dl_cr,pcr
                 bsr     sd_n
-                bcs     tx_s
+                lbcs     tx_s
                 sta     sd_r,pcr
                 lda     #1
                 sta     sd_b,pcr
@@ -1282,11 +1353,23 @@ sd_n            subd    #0
                 ble     sdn_0
                 cmpd    #32
                 bhi     sdn_c
+                tst     cp_big,pcr
+                bne     sdn_b
                 addb    #7
                 lsrb
                 lsrb
                 lsrb
                 tfr     b,a
+                andcc   #$FE
+                rts
+sdn_b           pshs    b               ; (with colours: the dots, half a byte
+                incb                    ;   each)
+                lsrb
+                lda     sd_h,pcr
+                mul
+                subd    #BANDH*BANDW+1
+                puls    a
+                bcc     sdn_c
                 andcc   #$FE
                 rts
 sdn_0           clra
@@ -1298,7 +1381,10 @@ sd_do           sta     sd_b,pcr
                 ldb     sd_l,pcr
                 beq     sdd_1
                 lda     #8
-                mul
+                tst     cp_big,pcr
+                beq     sdd_0
+                lda     #1
+sdd_0           mul
                 pshs    d
                 ldd     dl_cl,pcr
                 subd    ,s++
@@ -1312,7 +1398,9 @@ sdd_1           lda     sd_r,pcr
                 leax    1,x
                 stx     <r3
                 leax    mod_end+DL_MASK,pcr
-sdd_2           sta     <r1L
+sdd_2           tst     cp_big,pcr
+                bne     sdd_c
+                sta     <r1L
                 lda     sd_h,pcr
                 sta     <r1H
                 ldb     sd_y,pcr
@@ -1330,6 +1418,31 @@ sdd_3           tst     sd_b,pcr
 sdd_x           rts
 sdd_w           DM      DM_BLIT
                 rts
+; the same with colours: A = dots a row, X = the room
+sdd_c           tfr     x,y
+                leau    cr_put,pcr
+                tst     sd_b,pcr
+                beq     sdc_1
+                leau    cr_get,pcr
+sdc_1           tfr     a,b
+                decb
+                pshs    b
+                lda     sd_h,pcr
+                pshs    a
+                lda     sd_y,pcr
+                ldx     <r3
+sdc_l           cmpa    scrHeight       ; (above the screen: 225 and up)
+                bhs     sdc_n
+                ldb     1,s
+                jsr     ,u
+sdc_n           ldb     1,s
+                lsrb
+                incb
+                leay    b,y
+                inca
+                dec     ,s
+                bne     sdc_l
+                puls    d,pc
 
 ; the next letter: A, tx_ch; Z set: no more
 tx_next         ldx     tx_p,pcr
@@ -1421,8 +1534,22 @@ txs_l           lbsr    tx_next
 ; lie over itself). What is outside the screen there is not drawn here
 ; DR_IMAGE: X = an IM_ record: the caller's own dots
 ; Both go in bands of BANDH rows: DL_BAND the dots, DL_MASK which to draw.
-; (2026-12-29) By DM_READ and DM_BLIT: black and white, on any screen.
+; By DM_READ and DM_BLIT; a copy on a screen with colours a row at a time, by
+; its driver's own row calls (include/draw3.inc).
 ;----------------------------------------------------------------------
+; cp_big: not 0: the screen has a driver with row calls; cp_bh a band's rows
+dl_big          pshs    d
+                clr     cp_big,pcr
+                lda     #BANDH
+                sta     cp_bh,pcr
+                ldd     scrWidth
+                cmpd    #256
+                beq     dbg_x
+                lda     #1
+                sta     cp_big,pcr
+                sta     cp_bh,pcr
+dbg_x           puls    d,pc
+
 d_copy          ldu     dl_gc,pcr
                 tst     GC_PIC,u
                 lbne    dl_none
@@ -1431,6 +1558,7 @@ d_copy          ldu     dl_gc,pcr
                 lda     GC_FUNC,u
                 cmpa    #GXF_COPY
                 lbne    dl_inv
+                bsr     dl_big
                 ldd     CP_SX,x
                 std     cp_sx,pcr
                 ldd     CP_SY,x
@@ -1496,13 +1624,42 @@ cpy_ul          lbsr    cp_n
                 std     cp_y,pcr
                 bsr     cpy_1
                 bra     cpy_ul
-cpy_1           ldd     cp_sx,pcr       ; one band
+cpy_1           tst     cp_big,pcr      ; one band
+                bne     cpy_c
+                ldd     cp_sx,pcr
                 std     <r3
                 ldb     cp_sy+1,pcr
                 stb     <r2L
-                bsr     cp_shape
+                lbsr    cp_shape
                 clrb
                 DM      DM_READ
+                bra     cp_put
+cpy_c           lda     cp_sy+1,pcr     ; a row in its colours
+                ldx     cp_sx,pcr
+                leau    cr_get,pcr
+                bsr     cpy_c1
+                lda     cp_y+1,pcr
+                ldx     cp_x,pcr
+                leau    cr_put,pcr
+cpy_c1          leay    mod_end+DL_BAND,pcr
+                pshs    a
+                ldd     cp_w,pcr        ; (256 dots at most in a call)
+                subd    #256
+                ble     cpy_c2
+                pshs    b
+                lda     1,s
+                ldb     #255
+                jsr     ,u
+                leax    256,x
+                leay    128,y
+                puls    b
+                bra     cpy_c3
+cpy_c2          ldb     cp_w+1,pcr
+cpy_c3          decb
+                puls    a
+                jmp     ,u
+cr_get          jmp     D3_CGET
+cr_put          jmp     D3_CPUT
 ; the band to cp_x, cp_y: through the mask, or whole
 cp_put          ldd     cp_x,pcr
                 std     <r3
@@ -1525,14 +1682,15 @@ cp_shape        lda     cp_bw,pcr
 ; the next band's rows: cp_nn, cp_h less them; Z set: none
 cp_n            ldd     cp_h,pcr
                 beq     cpn_x
-                subd    #BANDH
+                subb    cp_bh,pcr
+                sbca    #0
                 bpl     cpn_1
                 ldb     cp_h+1,pcr
                 stb     cp_nn,pcr
                 ldd     #0
                 bra     cpn_2
 cpn_1           pshs    b
-                ldb     #BANDH
+                ldb     cp_bh,pcr
                 stb     cp_nn,pcr
                 puls    b
 cpn_2           std     cp_h,pcr
@@ -1645,6 +1803,8 @@ cpt_x           sta     cp_tm,pcr
 d_image         ldu     dl_gc,pcr
                 tst     GC_PIC,u
                 lbne    dl_none
+                lda     #BANDH
+                sta     cp_bh,pcr
                 ldd     IM_DATA,x
                 std     im_p,pcr
                 ldd     IM_BPR,x
@@ -1991,6 +2151,8 @@ cp_y            fdb     0
 cp_lo           fdb     0
 cp_hi           fdb     0
 cp_nn           fcb     0
+cp_bh           fcb     0
+cp_big          fcb     0
 cp_bw           fcb     0
 cp_md           fcb     0
 cp_tm           fcb     0
@@ -1999,6 +2161,9 @@ im_bp           fdb     0
 im_sh           fcb     0
 im_in           fcb     0
 sd_b            fcb     0
+tx_tr           fcb     0
+old_b           fcb     0
+old_n           fcb     0
 sd_l            fcb     0
 sd_r            fcb     0
 sd_h            fcb     0

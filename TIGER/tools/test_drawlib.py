@@ -44,7 +44,7 @@ INIT, LINES, SEGS, RECTS, FILL, POLY, ARCS, FARCS, TEXT, WIDTH, COPY, IMAGE, CLE
 bus = T.Bus()
 code = open(raw, "rb").read()
 bus.m[LIB:LIB + len(code)] = code
-END = LIB + len(code) + 34 * 14 + 34 * 2 + 34 * 4 + 320
+END = LIB + len(code) + 34 * 14 + 34 * 2 + 34 * 4 + 480
 assert END <= GC, "no room"
 bus.m[MM["scrWidth"]], bus.m[MM["scrWidth"] + 1], bus.m[MM["scrHeight"]] = 1, 0, 192
 T.call(bus, "sv_init")
@@ -61,6 +61,9 @@ def w16(a, v):
 def r16(a):
     v = bus.m[a] << 8 | bus.m[a + 1]
     return v - 65536 if v & 0x8000 else v
+
+
+BIG = [bytearray(320) for _ in range(225)]      # a screen with colours
 
 
 def dm(cpu, n):
@@ -94,6 +97,17 @@ def run(pc, a=0, b=0, x=0, y=0, u=0):
     for _ in range(60000000):
         if cpu.pc == 0xDEAD:
             return cpu
+        if cpu.pc in (0x423, 0x426):                # D3_CGET, D3_CPUT: include/draw3.inc
+            assert cpu.a < 225 and cpu.x + cpu.b < 320, "past the screen"
+            for i in range(cpu.b + 1):
+                q, sh = cpu.y + (i >> 1), 0 if i & 1 else 4
+                if cpu.pc == 0x423:
+                    bus.m[q] = bus.m[q] & 0xF0 >> sh | BIG[cpu.a][cpu.x + i] << sh
+                else:
+                    BIG[cpu.a][cpu.x + i] = bus.m[q] >> sh & 15
+            cpu.pc = bus.m[cpu.s] << 8 | bus.m[cpu.s + 1]
+            cpu.s += 2
+            continue
         if cpu.pc == API["IOCall"]:                 # DM_COLOR: any colour as black, noted
             r = bus.m[cpu.s] << 8 | bus.m[cpu.s + 1]
             if bus.m[r] in (96, 99):
@@ -105,6 +119,9 @@ def run(pc, a=0, b=0, x=0, y=0, u=0):
             assert bus.m[r] == 126, "IOCall %d" % bus.m[r]
             cpu.s += 2
             cpu.pc = r + 1
+            if cpu.b == 2:
+                k = cpu.x & 255 if cpu.x & 0x8000 == 0 else cpu.a ^ 15
+                bus.m[0xB8] = bus.m[0xB8] & 0xDF | (0 if k == 7 or k > 8 else 0x20)
             if cpu.b == 0:
                 t, bt = bus.m[MM["r2"] + 1], bus.m[MM["r2"]]
                 for yy in range(t, bt + 1):
@@ -324,7 +341,7 @@ def blank():
     m[0x400:0x1C00] = b"\xFF" * 6144
 
 
-def kernal_text(s, x, y, rev=0, style=0):
+def kernal_text(s, x, y, rev=0, style=0, ground=255):
     """the letters one by one as PutChar draws them, and their widths"""
     out, at = [], x
     keep = bytes(m[0xB8:0xBF])
@@ -333,7 +350,7 @@ def kernal_text(s, x, y, rev=0, style=0):
     w16(0xBD, 0x7FFF)
     for ch in s:
         w = run(API["GetCharWidth"], a=ch).a + (1 if style & 0x40 else 0) + (2 if style & 0x08 else 0)
-        blank()
+        m[0x400:0x1C00] = bytes([ground]) * 6144
         if 0 <= at <= 255 - w + 1:
             w16(MM["r11"], at)
             m[MM["r1"]] = y
@@ -348,16 +365,26 @@ SAY = b"The quick brown fox, 1984."
 for n in range(60):
     x, y, ox, oy = R.randrange(-30, 200), R.randrange(12, 185), R.randrange(-9, 9), R.randrange(-5, 5)
     g = dict(l=R.choice((0, 40)), r=R.choice((255, 170)), t=R.choice((0, y - 3)), b=R.choice((191, y)), ox=ox, oy=oy,
-             style=R.choice((0, 0, 0x40, 0x08)))
+             style=R.choice((0, 0, 0x40, 0x08)), fg=R.choice((0, 15)))
+    g["bg"] = R.choice((255, 255, 15 - g["fg"]))
+    under = bytes(R.choice((0, 255, R.randrange(256))) for _ in range(6144))
+    rev = 0x20 if g["fg"] else 0
     ln = R.choice((0, 9))
     s = SAY[:ln or None]
-    let, wide = kernal_text(s, x + ox, y + oy, style=g["style"])
-    want = bytearray(b"\xFF" * 6144)
-    for at, w, pic in let:
+    let, wide = kernal_text(s, x + ox, y + oy, rev=rev, style=g["style"])
+    lets = kernal_text(s, x + ox, y + oy, rev=rev, style=g["style"], ground=0)[0]
+    want = bytearray(under)
+    for (at, w, pic), (_, _, low) in zip(let, lets):
         for row in range(max(0, g["t"]), min(191, g["b"]) + 1):
             for x1 in range(max(at, g["l"]), min(at + w - 1, g["r"]) + 1):
-                want[row * 32 + (x1 >> 3)] &= pic[row * 32 + (x1 >> 3)] | 255 ^ 0x80 >> (x1 & 7)
-    blank()
+                q, bit = row * 32 + (x1 >> 3), 0x80 >> (x1 & 7)
+                one, two = pic[q] & bit, low[q] & bit       # on white, on black
+                if one != two:                              # (not the letter's)
+                    continue
+                if g["bg"] == 255:                          # black if a black letter's dot, or black before
+                    one = one & want[q] if not rev else one | want[q] & bit
+                want[q] = want[q] & ~bit | one & bit
+    m[0x400:0x1C00] = under
     gc(**g)
     m[ARG:ARG + 40] = SAY + bytes(40 - len(SAY))
     put((x, y), PT)
@@ -398,6 +425,28 @@ for n, want in ((NEWPIC, 255), (40, 255)):
     cpu = lib(n, b=1, x=ARG)
     if not cpu.cc & 1 or cpu.x != want:
         bad.append("call %d: no error" % n)
+w16(MM["scrWidth"], 320)
+bus.m[MM["scrHeight"]] = 225
+for n in range(60):
+    for q in BIG:
+        q[:] = bytes(R.randrange(16) for _ in range(320))
+    old = [bytes(q) for q in BIG]
+    sx, sy, w, h = R.randrange(-30, 300), R.randrange(-30, 220), R.choice((R.randrange(0, 330), R.randrange(9))), R.randrange(0, 60)
+    dx, dy = sx + R.randrange(-40, 40), sy + R.randrange(-9, 9)
+    g = dict(l=R.choice((0, 33)), r=R.choice((319, 270)), t=R.choice((0, 21)), b=R.choice((224, 180)), ox=5, oy=-3)
+    gc(**g)
+    m[ARG] = 0
+    put((sx, sy, w, h, dx - 5, dy + 3), ARG + 1)
+    want = [bytearray(q) for q in old]
+    for y in range(h):
+        for x in range(w):
+            if 0 <= sx + x < 320 and 0 <= sy + y < 225 and g["l"] <= dx + x <= g["r"] and g["t"] <= dy + y <= g["b"]:
+                want[dy + y][dx + x] = old[sy + y][sx + x]
+    if lib(COPY, x=ARG, y=PT).cc & 1 or want != BIG:
+        bad.append("DR_COPY with colours %s" % ((sx, sy, w, h, dx, dy, g),))
+        break
+w16(MM["scrWidth"], 256)
+bus.m[MM["scrHeight"]] = 192
 gc(func=6)
 if not lib(FILL, b=1, x=ARG).cc & 1:
     bad.append("GXF_XOR: no error")
