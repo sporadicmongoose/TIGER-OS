@@ -23,6 +23,8 @@ import sys
 SECT = 256
 GROUP = 2048                    # clusters a map sector covers
 HDR_MAGIC = b"HyFS"
+BANKS, BANK = 16, 32                    # (2026-12-29) the Kernal's banks: 128K behind
+                                        #   the volume, 16 of 8K (32 sectors)
 BOOT_SECTORS = 256                      # (2026-12-26) the bootstrap area: 64K,
                                         #   on every volume (2026-12-27)
 VOL_MIN = 2048                          # (2026-12-27) the smallest volume: 512K
@@ -749,6 +751,37 @@ class Volume:
             return None
         return (self.c_lsn(c), n * self.spc)
 
+    def bank_area(self):
+        """(2026-12-29) the Kernal's banks: (their first LSN, sectors), or
+        None. They lie behind the volume's last sector, so nothing here can
+        reach them; the header only says where"""
+        n = struct.unpack(">H", self.h[0x34:0x36])[0]
+        return (struct.unpack(">I", self.h[0x30:0x34])[0], n) if n else None
+
+    def bank(self, k, data=None):
+        """bank k (8K) read, or written (a tool's way in: never the file system's)"""
+        ba = self.bank_area()
+        if not ba or not 0 <= k < ba[1] // BANK:
+            raise HyFSError("no bank %d" % k)
+        o = (self.off + ba[0] + k * BANK) * SECT
+        if data is None:
+            return bytes(self.img[o:o + BANK * SECT])
+        if len(data) > BANK * SECT:
+            raise HyFSError("%d bytes are more than a bank" % len(data))
+        self.img[o:o + BANK * SECT] = bytes(data) + bytes(BANK * SECT - len(data))
+
+    def add_banks(self):
+        """room for the banks behind the volume (the partition or image must
+        be BANKS * BANK sectors longer than the volume: an image grows)"""
+        if not self.bank_area():
+            need = (self.off + self.sectors + BANKS * BANK) * SECT
+            if len(self.img) < need:
+                self.img.extend(bytes(need - len(self.img)))
+            self.h[0x30:0x34] = struct.pack(">I", self.sectors)
+            self.h[0x34:0x36] = struct.pack(">H", BANKS * BANK)
+            self.write_header()
+        return self.bank_area()
+
     def add_boot(self):
         """the bootstrap area reserved (formatting, or an older volume)"""
         if self.boot_area():
@@ -917,6 +950,9 @@ class Volume:
         probs = []
         if not sound(self.rd(self.sectors - 1)) or self.rd(self.sectors - 1) != self.rd(0):
             probs.append("the header's copy differs")
+        ba = self.bank_area()           # (2026-12-29)
+        if ba and (ba[0] < self.sectors or ba[1] != BANKS * BANK):
+            probs.append("the Kernal's banks are inside the volume, or not 128K")
         seen = {}
         been = {}                       # (2026-12-29) descriptors reached: the first path
 

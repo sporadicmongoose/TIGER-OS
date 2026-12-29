@@ -211,6 +211,39 @@ v2.add_boot()
 ok(v2.boot_area() and v2.boot_area()[1] == 256, "added later")
 sound(v2, "a bootstrap area added later")
 
+# (2026-12-29) the Kernal's banks: 128K behind the volume, out of its reach
+for off in (0, 7):
+    img = bytearray()
+    v = hyfs.format_volume(img, 4096, b"Banks", 0, offset=off, vid=13)
+    ok(v.bank_area() is None, "a volume has none until they are made")
+    ok(v.add_banks() == (4096, 512), "512 sectors right behind the volume")
+    ok(len(img) == (off + 4096 + 512) * 256, "the image is 128K longer")
+    ok(v.add_banks() == (4096, 512) and len(img) == (off + 4608) * 256, "making them again changes nothing")
+    for k in range(16):
+        v.bank(k, bytes([k + 1]) * 8192)
+    sound(v, "a volume with banks")
+    files = 0
+    try:                                # the volume filled to its last cluster
+        while True:
+            v.put("/f%d" % files, bytes([0xEE]) * 60000)
+            files += 1
+    except hyfs.HyFSError:
+        pass
+    ok(files > 5, "files were written")
+    v = hyfs.Volume(img, off)
+    ok(all(v.bank(k) == bytes([k + 1]) * 8192 for k in range(16)), "a full volume leaves the banks alone")
+    for i in range(files):
+        v.remove("/f%d" % i)
+    v.repair()
+    ok(all(v.bank(k) == bytes([k + 1]) * 8192 for k in range(16)), "so do deleting and repair")
+    sound(v, "after that")
+    for bad in (-1, 16):
+        try:
+            v.bank(bad)
+            ok(False, "bank %d refused" % bad)
+        except hyfs.HyFSError:
+            ok(True, "")
+
 # (2026-12-29) the repair
 def tree(v):
     """{path: (contents by record) or None for a folder}"""
