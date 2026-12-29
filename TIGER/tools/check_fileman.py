@@ -25,7 +25,7 @@ STEPS = """100 type AL|104 key enter|135 key enter|160 key enter|200 point 234 9
 350 point 24 50|350.3 click|354 ckey h|370 key enter|394 shot taken|396 key enter
 425 point 24 50|425.3 click|430 ckey x|455 shot trash
 460 ckey u|476 type NEW|478 key enter|510 shot folder
-511 point 222 168|511.3 dclick|545 point 24 50|545.3 click|549 point 80 5|549.3 click|557 point 74 28|557.4 click
+511 point 222 168|511.3 dclick|545 point 24 50|545.3 click|549 point 80 5|549.3 click|556.9 point 74 28|557.4 click
 573 shot sure|573.3 point 80 116|574 click|600 shot deleted"""
 
 

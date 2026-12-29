@@ -20,6 +20,8 @@ real joystick can only steer it).
 SCRIPT, one step a line, times in emulated seconds from power-on:
   at T shot FILE.png      a screenshot of the next frame
   at T point X Y          the pointer to (X, Y): mouseXPos/mouseYPos poked
+                          (between two instructions, IRQs held or not: an
+                          open menu may close, very rarely; 0.1 s off cures it)
   at T poke ADDR B...     bytes into RAM (a setting, as its panel's OK)
   at T ram FILE           the RAM written to FILE (64K; a CoCo 3: all of it)
   at T click              the fire button down, 0.1 s, up
