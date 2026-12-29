@@ -48,6 +48,31 @@ DL_MASK         equ     DL_BAND+BANDH*BANDW ;   dots are drawn; a cut letter's s
 DL_OLD          equ     DL_MASK+BANDH*BANDW ; what was behind a letter, and
 DL_DATA         equ     DL_OLD+2*OLDN   ;   the same turned round
 
+
+; What the inner loops work with, in page zero: r0, r1, r5-r10, r12-r15 are the
+; program's, kept in dl_keep while a call runs (r2-r4, r11 are the Kernal's
+; drawing calls'). Text and numbers use r0 as well, lines and ellipses never at
+; the same time
+bx_l            equ     r12
+bx_r            equ     r13
+bx_t            equ     r14
+bx_b            equ     r15
+ln_a0           equ     r5
+ln_rs           equ     r6
+ln_b0           equ     r7
+ln_da           equ     r8
+ln_db           equ     r9
+ln_sa           equ     r10
+ln_sb           equ     r0
+ln_p0           equ     r1
+sq_n            equ     r5
+sq_r            equ     r5+2
+sq_q            equ     r5+5
+sq_t            equ     r5+7
+ar_hh           equ     r5+10
+ar_ww           equ     r0
+ml              equ     r5+2
+
                 org     0
 mod_start       fdb     M_SYNC
                 fdb     mod_end
@@ -231,46 +256,43 @@ opc_x           rts
 ; dl_box: bx_l, bx_r, bx_t, bx_b (screen dots, signed, the last ones in it)
 ; cut and drawn. Registers go.
 ;----------------------------------------------------------------------
-dl_box          ldd     bx_l,pcr
+dl_box          ldd     <bx_l
                 cmpd    dl_cl,pcr
                 bge     dbx_1
                 ldd     dl_cl,pcr
 dbx_1           std     <r3
-                ldd     bx_r,pcr
+                ldd     <bx_r
                 cmpd    dl_cr,pcr
                 ble     dbx_2
                 ldd     dl_cr,pcr
 dbx_2           std     <r4
                 cmpd    <r3
                 blt     dbx_x
-                ldd     bx_t,pcr
-                cmpd    dl_ct,pcr
+                ldx     <bx_t
+                cmpx    dl_ct,pcr
                 bge     dbx_3
-                ldd     dl_ct,pcr
-dbx_3           pshs    d
-                ldd     bx_b,pcr
+                ldx     dl_ct,pcr
+dbx_3           ldd     <bx_b
                 cmpd    dl_cb,pcr
                 ble     dbx_4
                 ldd     dl_cb,pcr
-dbx_4           cmpd    ,s++
+dbx_4           pshs    x
+                cmpd    ,s++
                 blt     dbx_x
                 stb     <r2H
-                ldd     bx_t,pcr        ; (again: the stack is given back)
-                cmpd    dl_ct,pcr
-                bge     dbx_5
-                ldd     dl_ct,pcr
-dbx_5           stb     <r2L
+                tfr     x,d
+                stb     <r2L
                 jmp     [dl_op,pcr]
 dbx_x           rts
 
 ; dl_get: X = a box of the caller's: bx_* from it. Carry set: nothing in it
 dl_get          leay    dl_ox,pcr
-                leau    bx_l,pcr
+                ldu     #bx_l
                 bsr     dlg_1
                 bcs     dlg_x
                 leax    2,x
                 leay    dl_oy,pcr
-                leau    bx_t,pcr
+                ldu     #bx_t
                 bsr     dlg_1
                 leax    -2,x
 dlg_x           rts
@@ -349,45 +371,45 @@ dr_1            clra
                 lslb
                 rola
                 std     dl_t2,pcr
-                ldd     bx_b,pcr        ; no room between the lines: filled
-                subd    bx_t,pcr
+                ldd     <bx_b        ; no room between the lines: filled
+                subd    <bx_t
                 cmpd    dl_t2,pcr
                 blt     dr_f
-                ldd     bx_r,pcr
-                subd    bx_l,pcr
+                ldd     <bx_r
+                subd    <bx_l
                 cmpd    dl_t2,pcr
                 blt     dr_f
-                ldd     bx_t,pcr
-                ldx     bx_b,pcr
+                ldd     <bx_t
+                ldx     <bx_b
                 pshs    d,x
                 addd    dl_t1,pcr       ; the top one
                 subd    #1
-                std     bx_b,pcr
+                std     <bx_b
                 lbsr    dl_box
                 ldd     2,s             ; the bottom one
-                std     bx_b,pcr
+                std     <bx_b
                 subd    dl_t1,pcr
                 addd    #1
-                std     bx_t,pcr
+                std     <bx_t
                 lbsr    dl_box
                 puls    d,x             ; the sides between them
                 addd    dl_t1,pcr
-                std     bx_t,pcr
+                std     <bx_t
                 tfr     x,d
                 subd    dl_t1,pcr
-                std     bx_b,pcr
-                ldd     bx_l,pcr
-                ldx     bx_r,pcr
+                std     <bx_b
+                ldd     <bx_l
+                ldx     <bx_r
                 pshs    x
                 addd    dl_t1,pcr
                 subd    #1
-                std     bx_r,pcr
+                std     <bx_r
                 lbsr    dl_box
                 puls    d
-                std     bx_r,pcr
+                std     <bx_r
                 subd    dl_t1,pcr
                 addd    #1
-                std     bx_l,pcr
+                std     <bx_l
 dr_f            lbsr    dl_box
 dr_n            puls    b,x
                 leax    BX_SIZE,x
@@ -461,12 +483,12 @@ ln_go           ldu     dl_gc,pcr
                 incb
 lng_1           clra
                 lsrb
-                std     ln_p0,pcr
+                std     <ln_p0
                 ldb     GC_LW,u
                 bne     lng_2
                 incb
 lng_2           decb
-                subd    ln_p0,pcr
+                subd    <ln_p0
                 std     ln_p1,pcr
                 ldd     ln_x1,pcr       ; across and down, and their signs
                 subd    ln_x0,pcr
@@ -479,86 +501,86 @@ lng_2           decb
                 cmpd    ln_t1,pcr
                 bhi     lng_st
                 clr     ln_st,pcr       ; flat
-                std     ln_db,pcr
-                stx     ln_sb,pcr
+                std     <ln_db
+                stx     <ln_sb
                 ldd     ln_t1,pcr
-                std     ln_da,pcr
+                std     <ln_da
                 ldx     ln_t0,pcr
-                stx     ln_sa,pcr
+                stx     <ln_sa
                 ldd     ln_x0,pcr
                 ldx     ln_y0,pcr
                 bra     lng_3
-lng_st          std     ln_da,pcr       ; steep
-                stx     ln_sa,pcr
+lng_st          std     <ln_da       ; steep
+                stx     <ln_sa
                 ldd     ln_t1,pcr
-                std     ln_db,pcr
+                std     <ln_db
                 ldx     ln_t0,pcr
-                stx     ln_sb,pcr
+                stx     <ln_sb
                 lda     #1
                 sta     ln_st,pcr
                 ldd     ln_y0,pcr
                 ldx     ln_x0,pcr
-lng_3           std     ln_a0,pcr
-                std     ln_rs,pcr
-                stx     ln_b0,pcr
-                ldd     ln_db,pcr
+lng_3           std     <ln_a0
+                std     <ln_rs
+                stx     <ln_b0
+                ldd     <ln_db
                 bne     lng_4
-                ldd     ln_da,pcr       ; straight: one run
-                tst     ln_sa,pcr
+                ldd     <ln_da       ; straight: one run
+                tst     <ln_sa
                 bpl     lng_s
                 coma
                 comb
                 addd    #1
-lng_s           addd    ln_a0,pcr
-                std     ln_a0,pcr
+lng_s           addd    <ln_a0
+                std     <ln_a0
                 bra     ln_run
-lng_4           ldd     ln_da,pcr       ; how many dots more, the error
+lng_4           ldd     <ln_da       ; how many dots more, the error
                 std     ln_n,pcr
                 lsra
                 rorb
                 tfr     d,y             ; Y = the error
                 ldx     ln_n,pcr
 ln_l            tfr     y,d
-                subd    ln_db,pcr
+                subd    <ln_db
                 bpl     lnl_1
-                addd    ln_da,pcr
+                addd    <ln_da
                 tfr     d,y
                 pshs    x,y
                 bsr     ln_run
                 puls    x,y
-                ldd     ln_b0,pcr
-                addd    ln_sb,pcr
-                std     ln_b0,pcr
-                ldd     ln_a0,pcr
-                addd    ln_sa,pcr
-                std     ln_rs,pcr
+                ldd     <ln_b0
+                addd    <ln_sb
+                std     <ln_b0
+                ldd     <ln_a0
+                addd    <ln_sa
+                std     <ln_rs
                 bra     lnl_2
 lnl_1           tfr     d,y
-                ldd     ln_a0,pcr
-                addd    ln_sa,pcr
-lnl_2           std     ln_a0,pcr
+                ldd     <ln_a0
+                addd    <ln_sa
+lnl_2           std     <ln_a0
                 leax    -1,x
                 bne     ln_l
 ; the run from ln_rs to ln_a0
-ln_run          ldd     ln_rs,pcr
-                ldx     ln_a0,pcr
-                cmpd    ln_a0,pcr
+ln_run          ldd     <ln_rs
+                ldx     <ln_a0
+                cmpd    <ln_a0
                 ble     lnr_1
                 exg     d,x
-lnr_1           leau    bx_l,pcr
-                leay    bx_t,pcr
+lnr_1           ldu     #bx_l
+                ldy     #bx_t
                 tst     ln_st,pcr
                 beq     lnr_2
                 exg     u,y
-lnr_2           subd    ln_p0,pcr
+lnr_2           subd    <ln_p0
                 std     ,u
                 tfr     x,d
                 addd    ln_p1,pcr
                 std     2,u
-                ldd     ln_b0,pcr
-                subd    ln_p0,pcr
+                ldd     <ln_b0
+                subd    <ln_p0
                 std     ,y
-                ldd     ln_b0,pcr
+                ldd     <ln_b0
                 addd    ln_p1,pcr
                 std     2,y
                 lbra    dl_box
@@ -752,19 +774,19 @@ dpd_n           leay    E_SIZE,y
                 bne     dpd_l
                 clr     ,u              ; (the end: two and two)
                 ldd     dp_y,pcr
-                std     bx_t,pcr
-                std     bx_b,pcr
+                std     <bx_t
+                std     <bx_b
                 leax    mod_end+DL_CROSS,pcr
                 pshs    u
 dpd_o           leay    2,x
                 cmpy    ,s
                 bhs     dpd_x
                 ldd     ,x++
-                std     bx_l,pcr
+                std     <bx_l
                 ldd     ,x++
                 subd    #1
-                std     bx_r,pcr
-                cmpd    bx_l,pcr
+                std     <bx_r
+                cmpd    <bx_l
                 blt     dpd_o
                 pshs    x
                 lbsr    dl_box
@@ -811,8 +833,8 @@ da_one          ldd     BX_W,x
 da_row          stb     ar_v,pcr
                 clra
                 addd    ar_y,pcr
-                std     bx_t,pcr
-                std     bx_b,pcr
+                std     <bx_t
+                std     <bx_b
                 bsr     da_run
                 ldb     ar_h,pcr
                 decb
@@ -821,8 +843,8 @@ da_row          stb     ar_v,pcr
                 beq     da_n
                 clra
                 addd    ar_y,pcr
-                std     bx_t,pcr
-                std     bx_b,pcr
+                std     <bx_t
+                std     <bx_b
                 lbsr     da_put
 da_n            ldb     ar_v,pcr
                 incb
@@ -839,9 +861,9 @@ da_128          lda     #128
 
 ; ar_v's row: where it starts and, for a line, where the inside does
 da_run          ldd     ar_w,pcr
-                std     ar_ww,pcr
+                std     <ar_ww
                 lda     ar_h,pcr
-                sta     ar_hh,pcr
+                sta     <ar_hh
                 lda     ar_v,pcr
                 lbsr    ar_lo
                 std     ar_o,pcr
@@ -863,7 +885,7 @@ dau_1           sta     dl_t1,pcr
                 bls     da_put
                 suba    dl_t1,pcr
                 bls     da_put
-                sta     ar_hh,pcr
+                sta     <ar_hh
                 ldb     dl_t1,pcr
                 lslb
                 clra
@@ -871,7 +893,7 @@ dau_1           sta     dl_t1,pcr
                 ldd     ar_w,pcr
                 subd    dl_t2,pcr
                 ble     da_put
-                std     ar_ww,pcr
+                std     <ar_ww
                 lda     dl_t1+1,pcr
                 lbsr    ar_lo
                 addb    dl_t1,pcr
@@ -880,12 +902,12 @@ dau_1           sta     dl_t1,pcr
 ; the row bx_t: all of it, or its two ends
 da_put          ldd     ar_o,pcr
                 addd    ar_x,pcr
-                std     bx_l,pcr
+                std     <bx_l
                 ldd     ar_x,pcr
                 addd    ar_w,pcr
                 subd    #1
                 subd    ar_o,pcr
-                std     bx_r,pcr
+                std     <bx_r
                 tst     ar_ln,pcr
                 beq     dat_1
                 ldd     ar_i,pcr
@@ -897,19 +919,19 @@ dat_2           subd    #1              ; the inside's first, less one: the left
                 bge     dat_3
                 ldd     ar_o,pcr
 dat_3           pshs    d
-                ldd     bx_r,pcr
+                ldd     <bx_r
                 pshs    d
                 ldd     2,s
                 addd    ar_x,pcr
-                std     bx_r,pcr
+                std     <bx_r
                 lbsr    dl_box
                 puls    d
-                std     bx_r,pcr
+                std     <bx_r
                 ldd     ar_x,pcr
                 addd    ar_w,pcr
                 subd    #1
                 subd    ,s++
-                std     bx_l,pcr
+                std     <bx_l
                 lbra    dl_box
 
 ; ar_lo: the ellipse ar_ww wide, ar_hh high, its row A -> D = its first dot
@@ -920,14 +942,14 @@ ar_lo           tfr     a,b
                 lslb
                 rola
                 addd    #1
-                subb    ar_hh,pcr
+                subb    <ar_hh
                 sbca    #0
                 bpl     arl_1
                 negb
 arl_1           stb     dl_t2,pcr       ; c
-                lda     ar_hh,pcr       ; h^2 - c^2 = (h-c)(h+c)
+                lda     <ar_hh       ; h^2 - c^2 = (h-c)(h+c)
                 suba    dl_t2,pcr
-                ldb     ar_hh,pcr
+                ldb     <ar_hh
                 addb    dl_t2,pcr       ; (h + c < 511: its carry apart)
                 pshs    cc
                 sta     dl_t2,pcr
@@ -935,97 +957,142 @@ arl_1           stb     dl_t2,pcr       ; c
                 puls    cc
                 bcc     arl_2
                 adda    dl_t2,pcr
-arl_2           std     sq_n,pcr        ; its root, 8.8 bits: 16 steps
-                clr     sq_r,pcr
-                clr     sq_r+1,pcr
-                clr     sq_r+2,pcr
+arl_2           std     <sq_n        ; its root, 8.8 bits: 16 steps
+                clr     <sq_r
+                clr     <sq_r+1
+                clr     <sq_r+2
                 ldd     #0
-                std     sq_q,pcr
-                ldx     #16
-sq_l            lbsr     sq_2            ; two bits more
-                lbsr     sq_2
-                ldd     sq_q,pcr        ; 4q + 1
-                clr     sq_t,pcr
+                std     <sq_q
+                ldx     #8              ; the whole part: 16 bits are enough
+sq_a            equ     *               ; two bits more
+                lsl     <sq_n+1
+                rol     <sq_n
+                rol     <sq_r+2
+                rol     <sq_r+1
+                lsl     <sq_n+1
+                rol     <sq_n
+                rol     <sq_r+2
+                rol     <sq_r+1
+                ldd     <sq_q           ; 4q + 1
                 lslb
                 rola
-                rol     sq_t,pcr
                 lslb
                 rola
-                rol     sq_t,pcr
                 incb
-                std     sq_t+1,pcr
-                ldd     sq_r+1,pcr
-                subd    sq_t+1,pcr
+                std     <sq_t+1
+                ldd     <sq_r+1
+                subd    <sq_t+1
+                bcs     sq_an
+                std     <sq_r+1
+                ldd     <sq_q           ; it goes: a 1
+                lslb
+                rola
+                incb
+                bra     sq_as
+sq_an           ldd     <sq_q
+                lslb
+                rola
+sq_as           std     <sq_q
+                leax    -1,x
+                bne     sq_a
+                ldx     #8              ; the part after the point
+sq_l            equ     *
+                lsl     <sq_r+2
+                rol     <sq_r+1
+                rol     <sq_r
+                lsl     <sq_r+2
+                rol     <sq_r+1
+                rol     <sq_r
+                clr     <sq_t
+                ldd     <sq_q
+                lslb
+                rola
+                rol     <sq_t
+                lslb
+                rola
+                rol     <sq_t
+                incb
+                std     <sq_t+1
+                ldd     <sq_r+1
+                subd    <sq_t+1
                 tfr     d,y
-                lda     sq_r,pcr
-                sbca    sq_t,pcr
+                lda     <sq_r
+                sbca    <sq_t
                 bcs     sq_no
-                sta     sq_r,pcr
-                sty     sq_r+1,pcr
-                andcc   #$FE            ; (turned round below: a 1)
-                bra     sq_q1
-sq_no           orcc    #1
-sq_q1           ldd     sq_q,pcr
-                bcs     sq_z
+                sta     <sq_r
+                sty     <sq_r+1
+                ldd     <sq_q
                 lslb
                 rola
                 incb
                 bra     sq_s
-sq_z            lslb
+sq_no           ldd     <sq_q
+                lslb
                 rola
-sq_s            std     sq_q,pcr
+sq_s            std     <sq_q
                 leax    -1,x
                 bne     sq_l
 ; w times it, 24 bits and the last 8 away, over h
-                ldd     sq_q,pcr        ; (its low byte times w's low)
-                lda     ar_ww+1,pcr
+                ldd     <sq_q        ; (its low byte times w's low)
+                lda     <ar_ww+1
                 mul
-                sta     ml+2,pcr        ; the product's bits 8-15
-                clr     ml,pcr
-                clr     ml+1,pcr
-                lda     sq_q,pcr
-                ldb     ar_ww+1,pcr
+                sta     <ml+2        ; the product's bits 8-15
+                clr     <ml
+                clr     <ml+1
+                lda     <sq_q
+                ldb     <ar_ww+1
                 mul
-                addd    ml+1,pcr
-                std     ml+1,pcr
-                rol     ml,pcr
-                lda     sq_q+1,pcr
-                ldb     ar_ww,pcr
+                addd    <ml+1
+                std     <ml+1
+                rol     <ml
+                lda     <sq_q+1
+                ldb     <ar_ww
                 mul
-                addd    ml+1,pcr
-                std     ml+1,pcr
+                addd    <ml+1
+                std     <ml+1
                 bcc     arl_3
-                inc     ml,pcr
-arl_3           lda     sq_q,pcr
-                ldb     ar_ww,pcr
+                inc     <ml
+arl_3           lda     <sq_q
+                ldb     <ar_ww
                 mul
-                addd    ml,pcr
-                std     ml,pcr
-                clra                    ; / h
+                addd    <ml
+                std     <ml
+                tst     <ar_ww          ; / h. Less than 256 wide: it is less than
+                bne     arl_w           ;   256 h, 8 steps do
+                ldd     <ml+1
+                ldx     #8
+arl_e           lslb
+                rola
+                bcs     arl_e1
+                cmpa    <ar_hh
+                blo     arl_e2
+arl_e1          suba    <ar_hh
+                incb
+arl_e2          leax    -1,x
+                bne     arl_e
+                clra
+                std     <ml+1
+                bra     arl_q
+arl_w           clra
                 ldx     #24
-arl_d           lsl     ml+2,pcr
-                rol     ml+1,pcr
-                rol     ml,pcr
+arl_d           lsl     <ml+2
+                rol     <ml+1
+                rol     <ml
                 rola
                 bcs     arl_4
-                cmpa    ar_hh,pcr
+                cmpa    <ar_hh
                 blo     arl_5
-arl_4           suba    ar_hh,pcr
-                inc     ml+2,pcr
+arl_4           suba    <ar_hh
+                inc     <ml+2
 arl_5           leax    -1,x
                 bne     arl_d
-                ldd     ar_ww,pcr       ; (w - 1 - it) / 2, rounded up
-                subd    ml+1,pcr
+arl_q           equ     *
+                ldd     <ar_ww       ; (w - 1 - it) / 2, rounded up
+                subd    <ml+1
                 bgt     arl_6
                 ldd     #0
 arl_6           lsra
                 rorb
-                rts
-sq_2            lsl     sq_n+1,pcr
-                rol     sq_n,pcr
-                rol     sq_r+2,pcr
-                rol     sq_r+1,pcr
-                rol     sq_r,pcr
                 rts
 
 ; a part of an ellipse: points on it every 1/32 turn, joined, or a polygon
@@ -1128,24 +1195,24 @@ ar_scl          leax    -1,x
                 lda     1,s
                 ldb     3,s
                 mul
-                sta     ml+2,pcr
-                clr     ml+1,pcr
+                sta     <ml+2
+                clr     <ml+1
                 lda     ,s
                 ldb     3,s
                 mul
-                addd    ml+1,pcr
-                std     ml+1,pcr
+                addd    <ml+1
+                std     <ml+1
                 lda     1,s
                 ldb     2,s
                 mul
-                addd    ml+1,pcr
-                std     ml+1,pcr
+                addd    <ml+1
+                std     <ml+1
                 lda     ,s
                 ldb     2,s
                 mul
-                addb    ml+1,pcr
-                stb     ml+1,pcr
-                ldd     ml+1,pcr
+                addb    <ml+1
+                stb     <ml+1
+                ldd     <ml+1
                 lsra
                 rorb
                 leas    4,s
@@ -1857,15 +1924,15 @@ im_1            lda     GC_FUNC,u
                 beq     im_op
                 lbsr    dl_howb         ; the background first
                 ldd     cp_x,pcr
-                std     bx_l,pcr
+                std     <bx_l
                 addd    cp_w,pcr
                 subd    #1
-                std     bx_r,pcr
+                std     <bx_r
                 ldd     cp_y,pcr
-                std     bx_t,pcr
+                std     <bx_t
                 addd    cp_h,pcr
                 subd    #1
-                std     bx_b,pcr
+                std     <bx_b
                 lbsr    dl_box
                 ldu     dl_gc,pcr
                 ldb     GC_FG,u
@@ -1894,10 +1961,10 @@ im_rl           lbsr    cp_n
                 lbsr     im_band
                 leax    mod_end+DL_BAND,pcr
                 ldd     cp_y,pcr
-im_rr           std     bx_t,pcr
-                std     bx_b,pcr
+im_rr           std     <bx_t
+                std     <bx_b
                 bsr     im_row
-                ldd     bx_t,pcr
+                ldd     <bx_t
                 addd    #1
                 dec     cp_nn,pcr
                 bne     im_rr
@@ -1905,7 +1972,7 @@ im_rr           std     bx_t,pcr
                 bra     im_rl
 ; the row at X, X after it
 im_row          ldd     cp_x,pcr
-                std     bx_r,pcr        ; (the dot now)
+                std     <bx_r        ; (the dot now)
                 clr     im_in,pcr
                 ldb     cp_bw,pcr
 imr_b           pshs    b
@@ -1925,33 +1992,33 @@ imr_t           pshs    b
                 stb     im_in,pcr
                 tstb
                 beq     imr_e
-                ldd     bx_r,pcr
-                std     bx_l,pcr
+                ldd     <bx_r
+                std     <bx_l
                 bra     imr_n
 imr_e           bsr     imr_go
-imr_n           ldd     bx_r,pcr
+imr_n           ldd     <bx_r
                 addd    #1
-                std     bx_r,pcr
+                std     <bx_r
                 puls    a
                 puls    b
                 decb
                 bne     imr_t
                 bra     imr_z
-imr_8           ldd     bx_r,pcr
+imr_8           ldd     <bx_r
                 addd    #8
-                std     bx_r,pcr
+                std     <bx_r
 imr_z           puls    b
                 decb
                 bne     imr_b
                 tst     im_in,pcr
                 beq     imr_x
-imr_go          ldd     bx_r,pcr        ; from bx_l to the dot before this
+imr_go          ldd     <bx_r        ; from bx_l to the dot before this
                 pshs    d,x
                 subd    #1
-                std     bx_r,pcr
+                std     <bx_r
                 lbsr    dl_box
                 puls    d,x
-                std     bx_r,pcr
+                std     <bx_r
 imr_x           rts
 
 ; cp_nn rows of the caller's dots into DL_BAND, from the dot cp_sx, what is
@@ -2083,27 +2150,15 @@ dl_cl           fdb     0
 dl_cr           fdb     0
 dl_ct           fdb     0
 dl_cb           fdb     0
-bx_l            fdb     0
-bx_r            fdb     0
-bx_t            fdb     0
-bx_b            fdb     0
 dl_t1           fdb     0
 dl_t2           fdb     0
 ln_x0           fdb     0
 ln_y0           fdb     0
 ln_x1           fdb     0
 ln_y1           fdb     0
-ln_p0           fdb     0
 ln_p1           fdb     0
 ln_t0           fdb     0
 ln_t1           fdb     0
-ln_a0           fdb     0
-ln_b0           fdb     0
-ln_da           fdb     0
-ln_db           fdb     0
-ln_sa           fdb     0
-ln_sb           fdb     0
-ln_rs           fdb     0
 ln_n            fdb     0
 ln_st           fcb     0
 dp_n            fcb     0
@@ -2115,8 +2170,6 @@ dp_y            fdb     0
 ar_ln           fcb     0
 ar_w            fdb     0
 ar_h            fcb     0
-ar_ww           fdb     0
-ar_hh           fcb     0
 ar_x            fdb     0
 ar_y            fdb     0
 ar_v            fcb     0
@@ -2124,11 +2177,6 @@ ar_o            fdb     0
 ar_i            fdb     0
 ar_a            fcb     0
 ar_l            fcb     0
-sq_n            fdb     0
-sq_r            zmb     3
-sq_q            fdb     0
-sq_t            zmb     3
-ml              zmb     3
 tx_x            fdb     0
 tx_y            fdb     0
 tx_n            fcb     0
