@@ -440,6 +440,7 @@ $(BUILD)/pswsu.inc: $(BUILD)/kernal720.bin tools/mkswsu.py
 	$(PYTHON) tools/mkswsu.py $(BUILD)/kernal720.lst $@
 $(BUILD)/swapwin.mod: $(BUILD)/pswsu.inc
 $(BUILD)/format.mod: $(BUILD)/aksyms.inc
+$(BUILD)/verify.mod: apps/hycheck.inc $(BUILD)/aksyms.inc
 $(BUILD)/parted.mod: $(BUILD)/aksyms.inc
 SUSYMS := th_blk s_dwmod md_load mdl_d wl_release md_free io_desc dv_tab sw_tab SW_ENT SW_DRV SW_SLOTS m_moved mm_newtop mm_start xc_start k_InpApply art_phase as_go as_rt as_name s_desktop_nm rbf_read_lsn k_GetCurDir k_SetCurDir k_FindFile k_SetPattern scrXMax scrYMax k_StartMouseMode k_LdDeskAcc scr_lit k_howstart RBF_FD_SEG
 $(BUILD)/susyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
@@ -956,7 +957,7 @@ $(BUILD)/math6309.mod: apps/mathlib.asm apps/tbfloat.asm apps/tbf6309.asm apps/t
 tests: $(BUILD)/test35.dsk $(BUILD)/tiger.dsk $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin $(BUILD)/sched.mod $(BUILD)/sched3.mod $(BUILD)/moohsd512.mod $(BUILD)/ide512.mod $(BUILD)/moohsd.mod $(BUILD)/idedrv.mod $(BUILD)/sound3.mod $(BUILD)/video.mod $(BUILD)/vidvdg.mod $(BUILD)/vidgime.mod $(BUILD)/video3.mod $(BUILD)/desk3.mod $(BUILD)/save3.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/tigerhd.vhd
 	@$(PYTHON) tools/drawcheck.py || exit 1   # (2026-12-28: the Kernal draws through the jump table)
 	@$(PYTHON) tools/hwcheck.py --strict || exit 1   # (2026-12-22: no new direct hardware use outside hw.asm and drivers/)
-	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_plat test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_video3 test_vhd test_hddrv test_psg test_part test_mkpart test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr test_linmem test_chess test_hyfs test_hyfsview test_tdraw test_sdk test_sleep test_tbrun test_mathlib test_mkfar test_dispcalls test_scroll test_clip test_draw3 test_drawlib test_winmgr test_fdlib test_ttyld; do \
+	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_plat test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_video3 test_vhd test_hddrv test_psg test_part test_mkpart test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr test_linmem test_chess test_hyfs test_hycheck test_hyfsview test_tdraw test_sdk test_sleep test_tbrun test_mathlib test_mkfar test_dispcalls test_scroll test_clip test_draw3 test_drawlib test_winmgr test_fdlib test_ttyld; do \
 		printf "%s: " $$t; $(PYTHON) tools/$$t.py > $(BUILD)/$$t.log 2>&1 || fail=1; tail -1 $(BUILD)/$$t.log; done; \
 		if [ $$fail = 1 ]; then echo "tests: FAILED (build/coco2/<test>.log)"; exit 1; fi
 

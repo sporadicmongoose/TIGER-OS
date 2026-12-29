@@ -434,6 +434,15 @@ reference).
 - A folder's entries are written into the blocks it already has. No cluster
   is taken before the map is right.
 
+**On the machine:** Disk Utilities' Verify does the same for a HyFS drive
+(`apps/hycheck.inc`). It looks first and writes nothing, then says how many
+names, files and pieces of space are wrong, and asks before it repairs. It
+needs a byte for eight clusters while it runs: 4K for 8 MB, 8K at most. Its
+differences: what is in folders more than 16 deep is left alone, and 128 lost files
+are found at a time (the next run finds the rest). `tools/test_hycheck.py`
+compares it with `hyfs.py` on volumes damaged at random;
+`tools/check_verify.py` runs it in XRoar.
+
 ## Planned: compression (version 2, 2026-12-21)
 
 Per file, folder and volume, as NTFS's: "good enough", not the best.

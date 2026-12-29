@@ -14,6 +14,9 @@
 ;           over them: the dangerous kind)
 ;   twice - used by two files, or off the disk (cannot be fixed here)
 ; and offers to write the rebuilt map.
+; A HyFS drive has a check and a repair of its own (hycheck.inc). (Until
+; 2026-12-29 it was taken for an RBF disk: its bootstrap area, which no file
+; has, would have been counted lost, and freed.)
 ;----------------------------------------------------------------------
                 include "geosregs.inc"
                 include "geosconst.inc"
@@ -21,6 +24,7 @@
                 include "geosapi.inc"
                 include "geosvars.inc"
                 include "memmap.inc"
+                include "aksyms.inc"    ; (mm_alloc, mm_rel, dt_evict, da_evdt)
 
 NMAPO           equ     0               ; the map rebuilt (512 bytes)
 OMAPO           equ     512             ; the map on the disk
@@ -28,7 +32,7 @@ FDBO            equ     1024            ; a descriptor
 DIRBO           equ     1280            ; a directory sector, LSN 0
 QMAX            equ     32              ; directories waiting
 FD2BO           equ     1536            ; a folder's entry's descriptor
-DATSZ           equ     1792
+DATSZ           equ     2048            ; (2026-12-29: HB_SZ, hycheck.inc)
 
 DD_TOT          equ     $00
 DD_MAP          equ     $04
@@ -59,6 +63,8 @@ da_start        lda     utilDrive       ; the deskTop's drive (it was loaded
                 jsr     SetDevice       ;   from drive A)
                 jsr     OpenDisk
                 lbcs    v_rerr
+                lbsr    hc_is           ; (2026-12-29) a HyFS drive: its own
+                lbeq    hycheck         ;   check, and its repair (hycheck.inc)
                 lbsr    busy            ; "Verifying ..."
                 ldd     #0              ; LSN 0
                 leax    mod_end+DIRBO,pcr
@@ -421,7 +427,9 @@ p10             fdb     10000,1000,100,10,0
 
 ; "Verifying the disk ..." in a box while it works (the deskTop's screen
 ; comes back when the accessory closes)
-busy            lda     #80             ; rounded, 1-pixel shadow (0.530)
+busy            leax    s_busy,pcr
+busy_x          pshs    x
+                lda     #80             ; rounded, 1-pixel shadow (0.530)
                 sta     <r2L
                 lda     #102
                 sta     <r2H
@@ -435,7 +443,7 @@ busy            lda     #80             ; rounded, 1-pixel shadow (0.530)
                 std     <r11
                 lda     #94
                 sta     <r1H
-                leax    s_busy,pcr
+                puls    x
                 stx     <r0
                 jmp     PutString
 
@@ -515,5 +523,6 @@ v_z             fcb     0
 v_qn            fcb     0
 v_q             zmb     QMAX*2
 
+                include "hycheck.inc"
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *
