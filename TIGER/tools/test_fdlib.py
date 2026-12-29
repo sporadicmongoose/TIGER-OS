@@ -35,6 +35,7 @@ for nm, f in (("File Tools", "filetools.mod"), ("Handles", "fdlib.mod")):
 bus = T.Bus(disk=V.finish())
 m = bus.m
 bus, cpu = T.call("OpenDisk", bus=bus)
+m[0x2800:0x6000] = b"\xFF" * 0x3800               # (the pool as real memory may be)
 bad, calls = [], int(sys.argv[1]) if len(sys.argv) > 1 else 150
 R = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 1)
 CODE, P1, P2, REC, DATA = 0x0600, 0x0620, 0x0680, 0x0700, 0x0900     # (the screen: below the pool)
