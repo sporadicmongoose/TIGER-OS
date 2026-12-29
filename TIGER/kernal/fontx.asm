@@ -391,7 +391,7 @@ wlx_w           tst     mmuKind
                 sta     FX_WTR
 wlx_x           rts
 
-wlx_d           fdb     ft_desc,ui_desc,io_desc,fn_desc,sn_desc,vm_desc,dc_desc,ma_desc,dw_desc,fh_desc,cb_desc,0
+wlx_d           fdb     ft_desc,ui_desc,io_desc,fn_desc,sn_desc,vm_desc,dc_desc,ma_desc,dw_desc,fh_desc,tt_desc,cb_desc,0
 wl_blk          fcb     0
 wl_a            fcb     0
 wl_cc           fcb     0

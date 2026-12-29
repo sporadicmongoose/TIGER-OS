@@ -1576,7 +1576,7 @@ tku_l           ldx     ,u++
 ; (2026-12-29: the Math and the Draw Library too: on a stock 64K they kept
 ; their 16 pages under the deskTop)
 tku_tab         fdb     tk_desc,gs_desc,ft_desc,ui_desc,io_desc,pr_desc,hw_desc
-                fdb     ma_desc,dw_desc,fh_desc,wm_desc,cb_desc,0
+                fdb     ma_desc,dw_desc,fh_desc,tt_desc,wm_desc,cb_desc,0
 tku_t
                 tst     <t_fblk         ; (0.952: a font in extended RAM: the
                 beq     tku_s           ;   system font again)
@@ -1665,6 +1665,9 @@ wm_desc         fcb     $FF,1           ; (2026-12-29) Window Manager: pool page
 cb_desc         fcb     $FF,$E1         ; (2026-12-29) Clip Library: block D, beside
                 fdb     s_cbmod         ;   the Sound Library; else the pool, and let
                 fdb     0               ;   go after each call
+tt_desc         fcb     $FF,$E1         ; (2026-12-29) Terminal: the terminals'
+                fdb     s_ttmod         ;   part of Handles, for programs that
+                fdb     0               ;   have one: block D if there is room
 kd_end
 s_ftmod         fcn     "File Tools"
 tk_cur          fdb     0               ; the module being called, then its
@@ -1693,6 +1696,7 @@ s_mamod         fcn     "Math Library"
 s_dwmod         fcn     "Draw Library"
 s_wmmod         fcn     "Window Manager"
 s_fhmod         fcn     "Handles"
+s_ttmod         fcn     "Terminal"
 s_cbmod         fcn     "Clip Library"
 s_hwmod         fcn     "HyFS Write"
 k_IOCall        leas    -2,s
@@ -1762,11 +1766,13 @@ cb_ix           fcb     0
 k_MACall        leas    -2,s
                 pshs    d,x,y,u
                 ldu     #ma_desc
-mac_go          ldx     10,s            ; the routine's number, inline
-                ldb     ,x+
-                stx     10,s
-                tfr     u,x
+mac_go          bsr     mac_n
+mac_t           tfr     u,x
                 lbra    tkg_d
+mac_n           ldx     12,s            ; the routine's number, inline
+                ldb     ,x+
+                stx     12,s
+                rts
 ; TTYCall (2026-12-29): JSR TTYCall / FCB n: Handles' routine n, the same way.
 ; Its open files are in it, so it stays until the program ends; FH_END, the
 ; Kernal's own then, closes them all
@@ -1774,7 +1780,12 @@ FH_END          equ     102
 k_TTYCall       leas    -2,s
                 pshs    d,x,y,u
                 ldu     #fh_desc
-                bra     mac_go
+                tst     [10,s]          ; 128 up: "Terminal"'s routine n - 128
+                bpl     mac_go          ;   (Handles calls it so, and only it)
+                ldu     #tt_desc
+                bsr     mac_n
+                andb    #$7F
+                bra     mac_t
 ; (0.696; the applications' note: Music's file box after a song,
 ; the Sound Library's 32 pages still held) SN_CLOSE lets the Sound Library
 ; go when it is in the pool (a stock CoCo 2: read again at the next call;
