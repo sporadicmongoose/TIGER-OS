@@ -19,7 +19,7 @@ import mkpub
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(HERE)
-HEADERS = ["geosregs", "geosconst", "module", "displib", "draw", "uilib",
+HEADERS = ["geosregs", "geosconst", "module", "displib", "draw", "tty", "file", "uilib",
            "iolib", "devtab", "drvif", "mathlib", "fontlib", "soundlib", "sprites"]
 # (2026-12-27) source a program includes: it becomes part of the program
 LIBRARIES = ["linmem.asm"]
