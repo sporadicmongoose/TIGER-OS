@@ -46,7 +46,14 @@ jobs:
             at=$sha; git diff --quiet "$sha" HEAD -- .github/workflows || at=$(git rev-parse HEAD)
             {
               echo "$warn"; echo
-              if [ -f "$d/WHATSNEW.md" ]; then
+              # from 0.8.59 on the page has the fixes too (FIXES.md)
+              if [[ $v == *.*.* && -f "$d/WHATSNEW.md" && -f "$d/FIXES.md" &&
+                    $(printf '%s\n' 0.8.59 "$v" | sort -V | head -1) == 0.8.59 ]]; then
+                sed -e '/^# /d; /^This page is licensed/d' "$d/WHATSNEW.md"
+                echo "# Fixed"; echo
+                sed -e '/^# /d; /^This release covers/d; /^This page is licensed/d' "$d/FIXES.md"
+                grep '^This page is licensed' "$d/WHATSNEW.md" || true; echo
+              elif [ -f "$d/WHATSNEW.md" ]; then
                 sed -e '/^# /d' "$d/WHATSNEW.md"; echo
               fi
               echo "Each zip has a README.TXT saying which file is which."
