@@ -461,14 +461,15 @@ at_cursor       leau    an_rec,pcr
                 ldx     AN_CY,u
                 tfr     x,y
                 rts
-cursor          pshs    u
+cursor          pshs    a,u             ; (A kept: a key just read. InvertRectangle
+                                        ;   leaves nothing as it was)
                 bsr     at_cursor
                 lbsr    box
                 lda     <r2H
                 suba    #1
                 sta     <r2L
                 jsr     InvertRectangle
-                puls    u,pc
+                puls    a,u,pc
 
 ; B = the glyph, U = the sequences' record
 put             pshs    b

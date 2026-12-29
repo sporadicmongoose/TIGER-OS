@@ -55,6 +55,7 @@ def tty(name, a=0, b=0, x=0, y=0):
             if c.pc == T.JT["PutChar"]:                      # is drawn is noted,
                 at = N["r11"]                                # not drawn
                 chars.append((c.a, (m[at] << 8 | m[at + 1]) // 4, (m[N["r1H"]] - 5) // 8))
+            c.a, c.b, c.x, c.y = 0xBF, 0xFF, 0xFFFF, 0xFFFF  # (the real ones keep none)
             c.pc = m[c.s] << 8 | m[c.s + 1]
             c.s += 2
             continue
