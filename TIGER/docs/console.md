@@ -62,6 +62,9 @@ without extended memory it is always drawn again: the Display Manager and the I/
 which a program of any size does not leave there. A windowed console will redraw from the same text. `CN_MODE` does not
 check the size: the program does.
 
+TigerSHELL gives these pages up when a pipe or a file needs the room (`give_txt`, `apps/shell.asm`): first the idle Display
+Manager goes, then the text. Without it only the Display Manager can scroll; found that no room, scrolled rows would be white.
+
 ## Calls
 
 Every register not returned is kept; carry is clear unless said.

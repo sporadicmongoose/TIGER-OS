@@ -33,8 +33,10 @@ allocating: on HyFS its sectors are written past the view, as the registry's are
 - Its first sector says what is there: "TCLP", a version, `cbSeq` then, the kinds and their lengths, and a kind that is not
   whole yet. The bytes follow, one kind after the other.
 - It counts only if its number is `cbSeq`, which Start-up clears: what was copied before a start is gone.
-- **Without the file** (a floppy as the system, a hard drive from an older version) a copy says "no room", and nothing is there
-  to paste. The file is made with the image or by the installer, not by the library.
+- **Without the file** (a hard drive from an older version) the library makes it when something is copied: "Handles"
+  (`include/tty.inc`, `file.inc`) opens it and gives it its 32K, and is let go of again if it wasn't in before. On a stock 64K
+  there is no room for that beside a program: a copy says "no room". A floppy never gets the file.
+- Is the drive so full of small gaps that there is no run of 32K, a copy may have what the file's first run holds.
 
 ## Kinds
 

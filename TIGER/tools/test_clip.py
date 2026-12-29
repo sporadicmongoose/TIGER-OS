@@ -23,7 +23,7 @@ def asm(src, name):
 
 SYM = {}
 for f in ("build/coco2/aksyms.inc", "build/coco2/ksyms.inc", "build/coco2/geosapi.inc", "build/coco2/geosvars.inc",
-          "include/memmap.inc", "include/geosregs.inc", "include/geosconst.inc", "include/clip.inc"):
+          "include/memmap.inc", "include/geosregs.inc", "include/geosconst.inc", "include/clip.inc", "include/tty.inc"):
     for line in open(os.path.join(ROOT, f)):
         m = re.match(r"(\w+)\s+equ\s+(\$[0-9A-Fa-f]+|\d+)\b(?![+])", line)
         if m:
@@ -82,6 +82,13 @@ class M:
         if sectors and rnd.random() < .7:
             s.disk[s.file] = b"TCLP\2\0\1\1\1\0\5" + bytes(245)      # one from before
         s.n, s.cap = sectors, max(0, min(sectors, 256) - 1) * 256
+        # the file missing: made on a hard drive (1), or that fails (2, the
+        # drive full); never on a floppy (0)
+        s.make, s.open, s.mode = folder, False, rnd.randrange(3)
+        s.m[SYM["driveType"] + 2] = 0x30 if s.mode else 0
+        s.ent = ent
+        s.fh = rnd.choice((5, 0xFF, 0xE3))
+        s.m[SYM["fh_desc"]] = s.fh
 
     def w(s, a, v):
         s.m[a], s.m[a + 1] = v >> 8 & 255, v & 255
@@ -122,6 +129,43 @@ class M:
                 continue
             if False:
                 pass
+            elif pc == SYM["TTYCall"]:              # "Handles"
+                ret = s.r(c.s)
+                n = s.m[ret]
+                s.w(c.s, ret + 1)
+                s.m[SYM["fh_desc"]] = 5 if s.fh == 0xFF else s.fh
+                s.w(SYM["rbf_dir"], 0x2222)
+                s.m[0x8000:0x8100] = rnd.randbytes(256)
+                c.cc &= 0xFE
+                if s.n >= 2 and n != 3 or not s.mode or s.m[SYM["curDrive"]] != 2 or MODAT <= c.x < MODAT + len(MOD) and n != 3:
+                    FAIL.append("the file made for nothing, or a name in the library")
+                if n == 0:
+                    if s.m[c.x:c.x + 18] != b"/System/Clipboard\0" or c.b != 0x13 or s.open:
+                        FAIL.append("TTY_OPEN")
+                    s.open, c.a = True, 7
+                    s.made = True
+                elif n == 81:
+                    if c.a != 7 or s.m[c.x:c.x + 4] != b"\0\0\x80\0":
+                        FAIL.append("FD_FTRUNCATE")
+                    if s.mode == 2:
+                        c.cc |= 1
+                        c.x = FULL
+                    else:
+                        s.n = 128
+                        s.make(300, [s.ent(b"Clipboard", 700)], 1000)
+                        s.disk[700] = bytes(16) + s.file.to_bytes(3, "big") + (128).to_bytes(2, "big") + bytes(235)
+                        for k in range(128):
+                            s.disk[s.file + k] = rnd.randbytes(256)
+                elif n == 3:
+                    if c.a != 7 or not s.open:
+                        FAIL.append("TTY_CLOSE")
+                    s.open = False
+                else:
+                    FAIL.append("TTYCall %d" % n)
+            elif pc == SYM["md_free"]:
+                if c.x != SYM["fh_desc"] or s.fh != 0xFF:
+                    FAIL.append("md_free")
+                s.m[c.x] = 0xFF
             elif pc in (SYM["ReadLSN"], SYM["WriteLSN"]):
                 n = c.a << 8 | c.b
                 if s.m[SYM["curDrive"]] != 2:
@@ -162,6 +206,8 @@ class M:
             raise SystemExit(name + " did not return")
         if s.m[SYM["curDrive"]] != s.cur or s.r(SYM["rbf_dir"]) != 0xABCD:
             FAIL.append(name + ": the drive or folder")
+        if s.open or s.m[SYM["fh_desc"]] != s.fh:
+            FAIL.append(name + ": a handle, or Handles, left")
         if c.u != 0x3333 or c.s != 0x3E02:
             FAIL.append(name + ": U or S")
         return c
@@ -178,7 +224,7 @@ for case in range(400 if LONG else 40):
     hyfs = (None, True, False)[case % 3]            # no HyFS module; on HyFS; module there, an RBF drive
     v = M(hyfs, (128, 128, 0, 128, 3, 300, 2, 1)[case % 8], rnd.choice((2, 0)))
     if v.n < 2:
-        v.cap = -1
+        v.cap = 127 * 256 if v.mode == 1 else -1
     have, seq = [], None                            # (kind, bytes), in order
 
     def rec(k, ln, pos, cnt):

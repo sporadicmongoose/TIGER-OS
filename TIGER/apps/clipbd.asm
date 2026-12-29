@@ -20,6 +20,8 @@
                 include "ksyms.inc"
                 include "geosapi.inc"
                 include "clip.inc"
+                include "tty.inc"
+                include "file.inc"
 
 ; the first sector
 CH_ID           equ     0               ; (4) "TCLP"
@@ -68,6 +70,9 @@ cb_tab          lbra    cb_clear
 ;----------------------------------------------------------------------
 ; B:X = the bytes wanted
 cb_clear        pshs    d,x,y,u
+                orb     2,s             ; (nothing wanted: no file for it)
+                orb     3,s
+                stb     c_mk,pcr
                 lbsr    c_beg
                 bcs     ccl_no
                 tst     1,s
@@ -94,6 +99,8 @@ ccl_e           stx     2,s
 ;----------------------------------------------------------------------
 ; X = a record
 cb_put          pshs    d,x,y,u
+                lda     #1
+                sta     c_mk,pcr
                 lbsr    c_beg
                 bcs     ccl_e
                 lbsr    c_head          ; what is there (nothing: made so)
@@ -169,6 +176,7 @@ cpt_d           clr     c_hd+CH_PK,pcr
 ;----------------------------------------------------------------------
 ; X = a buffer, A = its size
 cb_kinds        pshs    d,x,y,u
+                clr     c_mk,pcr
                 ldd     cbSeq           ; nothing yet: no need to look
                 std     4,s
                 puls    a
@@ -203,6 +211,7 @@ ckn_0           andcc   #$FE
 ;----------------------------------------------------------------------
 ; X = a record
 cb_get          pshs    d,x,y,u
+                clr     c_mk,pcr
                 ldd     cbSeq
                 beq     cgt_no
                 lbsr    c_beg
@@ -444,13 +453,69 @@ c_beg           sta     c_room,pcr
                 bcs     cbg_no
 cbg_1           ldd     c_lsn,pcr
                 bne     cbg_ok
-                bsr     c_look
+                lbsr    c_look
+                bcc     cbg_ok
+                tst     c_mk,pcr        ; not there: made, if something is to be
+                beq     cbg_no          ;   kept in it
+                bsr     c_make
+                bcs     cbg_no
+                lbsr    c_look
                 bcs     cbg_no
 cbg_ok          andcc   #$FE
                 rts
 cbg_no          ldx     #INSUFF_SPACE
                 orcc    #1
                 rts
+; the file made, on a hard drive only (a system from before it, or without
+; it). What File Tools gets lies on the stack: it runs where this does.
+; Carry set: it could not be
+c_make          ldb     sysDrv
+                ldx     #driveType
+                abx
+                lda     ,x
+                anda    #DRV_KIND
+                beq     cmk_no          ; (the boot disk's drive)
+                pshs    y,u
+                lda     fh_desc         ; "Handles": let go again if it wasn't
+                ldx     rbf_dir         ;   in before (20 pages on a stock
+                pshs    a,x             ;   machine)
+                leas    -20,s
+                leax    s_path,pcr
+                tfr     s,y
+cmk_l           lda     ,x+
+                sta     ,y+
+                bne     cmk_l
+                tfr     s,x
+                ldb     #O_RDWR|O_CREAT
+                TTY     TTY_OPEN
+                bcs     cmk_e
+                ldx     #0
+                stx     ,s
+                ldx     #$8000          ; 32K
+                stx     2,s
+                tfr     s,x
+                pshs    a
+                TTY     FD_FTRUNCATE
+                tfr     cc,b
+                puls    a
+                pshs    b
+                TTY     TTY_CLOSE
+                puls    cc
+cmk_e           leas    20,s            ; (the carry kept)
+                puls    a,x
+                pshs    cc
+                stx     rbf_dir
+                cmpa    #$FF
+                bne     cmk_x
+                ldx     #fh_desc
+                jsr     md_free         ; (in its block: it stays)
+cmk_x           puls    cc
+                puls    y,u,pc
+cmk_no          orcc    #1
+                rts
+s_path          fcc     "/System/Clipboard"
+                fcb     0
+
 ; and ends (X kept)
 c_end           pshs    x
                 lda     c_cd,pcr
@@ -572,6 +637,7 @@ c_lsn           fdb     0               ; the file's first sector (0: not found
 c_cap           fdb     0
 c_hy            fcb     0               ; on HyFS
 c_op            fcb     0
+c_mk            fcb     0               ; the file may be made
 c_jmp           fdb     0
 c_wr            fcb     0
 c_cd            fcb     0               ; the caller's drive and folder
