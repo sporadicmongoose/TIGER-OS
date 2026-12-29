@@ -162,4 +162,6 @@ wt_loop         cmpa    <k_ticks+1
 ic_tick         tst     dblClickCount
                 beq     ict_x
                 dec     dblClickCount
+                bne     ict_x
+                inc     ic_out          ; (it ran out: kernal/mainloop.asm)
 ict_x           rts

@@ -480,8 +480,11 @@ mr_b            cmpa    m_raw           ; (2026-12-28) a press, and when: the
                 sta     m_raw
                 bne     mr_b0
                 inc     m_prs
-                ldb     <k_ticks+1
-                stb     m_prt
+                ldd     m_prt           ;   (and when the one before)
+                std     m_prt0
+                ldd     <k_ticks
+                std     m_prt
+                clra
 mr_b0           tst     m_bhold         ; what programs see stands still while
                 beq     mr_b1           ;   a press is handed over late, or a
                 dec     m_bhold         ;   handler's code is read (farcall.asm)

@@ -46,7 +46,9 @@ mlc_i           lda     #1              ;   the main loop is idle again after
 mlc_x           rts
 
 m_prs           fcb     0               ; the button was pressed,
-m_prt           fcb     0               ;   the tick it was
+m_prt           fdb     0               ;   the tick it was,
+m_prt0          fdb     $8000           ;   and that of the press before it
+ic_out          fcb     0               ; dblClickCount ran out (ic_tick)
 m_bhold         fcb     0               ; ticks mouseData stands still
 m_raw           fcb     $80             ; the button itself
 
@@ -59,19 +61,44 @@ ml_loop         lda     #1              ; (0.729) waiting: the CPU samples
                 beq     ml_key
                 anda    #~MOUSE_BIT
                 sta     <pressFlag
+                orcc    #CC_I
                 lda     m_prs           ; (2026-12-28) a click made while a
-                beq     ml_m0           ;   program was busy, the button up
+                beq     ml_m00          ;   program was busy, the button up
                 clr     m_prs           ;   again: the press first, if it is
-                tst     <mouseData      ;   not older than 1.5 s, the release
-                bpl     ml_m0           ;   after it from the interrupt (the
-                lda     <k_ticks+1      ;   second of a double click was lost)
-                suba    m_prt
-                cmpa    #90
-                bhs     ml_m0
+                pshs    a               ;   not older than 1.5 s, the release
+                ldd     <k_ticks        ;   after it from the interrupt (the
+                subd    m_prt           ;   second of a double click was lost)
+                tsta
+                puls    a
+                bne     ml_m00
+                cmpb    #90
+                bhs     ml_m00
+                ldx     m_prt           ; (2026-12-29) the second of a double
+                ldb     dblClkTime      ;   click, by when they were made:
+                negb                    ;   (X = the first one's tick + its time
+                leax    b,x             ;   from there on)
+                cmpx    m_prt0
+                bhi     ml_one
+                deca
+                beq     ml_two
+                lda     #1              ; both while the program was busy: one
+                sta     m_prs           ;   now, the other in the next pass
+                lda     <pressFlag
+                ora     #MOUSE_BIT
+                sta     <pressFlag
+                bra     ml_one
+ml_two          tst     ic_out          ; the first one's work took longer than
+                beq     ml_one          ;   the double-click time: that counts
+                lda     #10             ;   again
+                sta     dblClickCount
+ml_one          clr     ic_out
+                tst     <mouseData
+                bpl     ml_m00
                 clr     <mouseData
                 lda     #15
                 sta     m_bhold
-ml_m0           tst     mn_kbd          ; the mouse takes the menus back
+ml_m00          andcc   #~CC_I
+                tst     mn_kbd          ; the mouse takes the menus back
                 beq     ml_m1
                 lda     #$80+KEY_STOP
                 lbsr    mn_key
@@ -82,7 +109,7 @@ ml_m1           lda     menuNumber      ; (2026-12-29) the task bar's, if there 
                 bsr     ml_bar
                 bcs     ml_key
 ml_m2           ldx     mouseVector
-                bsr     ml_call
+                lbsr    ml_call
 ml_key          lbsr    mn_fault        ; pointer left a submenu?
                 lbsr    kb_get          ; a key?
                 beq     ml_proc

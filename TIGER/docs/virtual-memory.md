@@ -508,6 +508,9 @@ icon. mkprog.py now
   was read from a floppy for longer than the click lasted, and took the press for a release.
 - A click made while a program is busy is not lost: the main loop hands over the press, if it is not older than 1.5
   seconds, and then the release (the second press of a double click came while the first was being drawn).
+  (2026-12-29) A double click counts by when its presses were made, not by when they are handed over: two
+  made while the program is busy come as two, and the second counts though the first one's work took longer
+  than the double-click time. `tools/check_clicks.py` tries it.
 
 ### The Display Manager in two modules (2026-12-28)
 TigerDraw and the Display manager's calls for programs shared a module but no routine. They are two now, each under 2K, the size of
