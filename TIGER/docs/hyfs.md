@@ -227,6 +227,30 @@ free again. The reset button starts such a system from the beginning.
 --hystart` puts it on a volume; `make build/coco2/tigerhy.vhd` makes a drive with
 all of TIGER. `tools/check_hystart.py` starts it.
 
+## The Kernal's banks (2026-12-29)
+
+A partition can end behind its volume. That room is not the file system's: its
+map, folders and addresses stop at the volume's last sector (offset $08 of the
+header). It begins with the Kernal's banks, 16 of 8K (128K) as a rule. They
+hold what starts TIGER until HyFS and the memory manager are in, and nothing
+else needs them after that.
+
+- The volume header says where they are: offset $30 the first sector, counted
+  from the partition's, $34 how many sectors, 32 a bank; both 0: none. Up to 2,047.
+- The partition's last sector marks them for a program that formats: "KBNK", the
+  number of banks (2), a CRC-16. `tools/hyfs.py format_partition` keeps what is
+  there unless it is told otherwise.
+- `kernal/bankdrv.asm` switches them: one bank at a time, read or written by
+  sectors with the driver the machine was started with. It has no call number.
+- Bank 0 begins with a list: names, places and sizes of the modules, the
+  Kernal's version and a sum (`tools/mkbanks.py`). A module begins a sector.
+- The starter (`drivers/hystart.asm`) takes the Kernal's modules from there while
+  it is in. Another version, no banks or a read error: the files, as before.
+
+`tools/check_kbanks.py` starts a drive with the banks, with old ones and without.
+Not yet: Format, Partitions, Verify Disk and the installer know nothing of them,
+so an installed drive has none.
+
 ## The volume header (LSN 0, and a copy in the last sector)
 
 | Offset | Size | |
@@ -246,7 +270,10 @@ all of TIGER. `tools/check_hystart.py` starts it.
 | $27 | 1 | the part held back, in 1/256ths (13: about 5%) |
 | $28 | 4 | the bootstrap area's first cluster (2026-12-26; required, 2026-12-27) |
 | $2C | 3 | the bootstrap area's clusters (256 sectors: 64K) |
-| $2F | 17 | reserved (0) |
+| $2F | 1 | reserved (0) |
+| $30 | 4 | the Kernal's banks: their first sector in the partition, 0 none (2026-12-29) |
+| $34 | 2 | the banks' sectors |
+| $36 | 10 | reserved (0) |
 | $40 | 64 | the volume's name, UTF-8, 0-ended (63 bytes at most) |
 | $80 | 7 x 16 | the zones (below) |
 | $F0 | 14 | reserved (0) |
