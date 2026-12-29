@@ -150,13 +150,13 @@ fd_tab          lbra    f_open          ; 0
                 lbra    f_read
                 lbra    f_write
                 lbra    f_dup2
-                lbra    f_getattr       ; 15
-                lbra    f_setattr
+                lbra    f_tty           ; 15
+                lbra    f_tty
                 lbra    f_ioctl
-                lbra    f_drain         ; 24
-                lbra    f_flush
-                lbra    f_flow
-                lbra    f_break
+                lbra    f_tty           ; 24
+                lbra    f_tty
+                lbra    f_tty
+                lbra    f_tty
                 lbra    f_poll          ; 36
                 lbra    fd_none         ; OPENPTY
                 lbra    fd_none         ; SIGNAL
@@ -284,16 +284,7 @@ ttstub          macro
                 lbcs    fd_err
                 rts
                 endm
-tt_read         ttstub  TTY_READ
-tt_write        ttstub  TTY_WRITE
-tt_getattr      ttstub  TTY_GETATTR
-tt_setattr      ttstub  TTY_SETATTR
 tt_ioctl        ttstub  TTY_IOCTL
-tt_drain        ttstub  TTY_DRAIN
-tt_flush        ttstub  TTY_FLUSH
-tt_flow         ttstub  TTY_FLOW
-tt_break        ttstub  TTY_BREAK
-tt_poll         ttstub  TTY_POLL
 
 ; hd_n is of_n's from now on, and the caller's A
 hd_put          leax    hd_tab,pcr
@@ -1044,18 +1035,17 @@ tty_of          lbsr    of_get
                 ldd     C_A,u
                 ldy     C_Y,u
                 rts
-f_getattr       bsr     tty_of
-                lbra    tt_getattr
-f_setattr       bsr     tty_of
-                lbra    tt_setattr
-f_drain         bsr     tty_of
-                lbra    tt_drain
-f_flush         bsr     tty_of
-                lbra    tt_flush
-f_flow          bsr     tty_of
-                lbra    tt_flow
-f_break         bsr     tty_of
-                lbra    tt_break
+; GETATTR, SETATTR, DRAIN, FLUSH, FLOW, BREAK: the same call, 128 up, to Terminal
+; (one routine for all: on a stock 64K each page counts, HyFS's writer has to
+; fit beside this module)
+f_tty           ldb     tkIx
+                orb     #$80
+                stb     ft_n,pcr
+                bsr     tty_of
+                jsr     TTYCall
+ft_n            fcb     0
+                lbcs    fd_err
+                rts
 f_ioctl         lbsr    of_get
                 ldx     sp0,pcr
                 ldb     C_B,x
