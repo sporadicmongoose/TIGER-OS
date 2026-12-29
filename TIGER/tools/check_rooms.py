@@ -20,8 +20,8 @@ B = "build/coco2/"
 Q = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 T = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else tempfile.mkdtemp(prefix="rooms")
 SYM = {}
-APPS = """76 key enter|110 key enter|140 key enter|175 point 28 5|175.3 click|195.45 point 40 82|195.75 click|245 snap 0
-250 kdown shift|250.1 kdown clear|250.2 kdown break|250.4 kup break|250.5 kup clear|250.6 kup shift|285 snap 1|end 286"""
+APPS = """76 key enter|110 key enter|140 key enter|185 point 28 5|185.3 click|207.45 point 40 82|207.75 click|260 snap 0
+265 kdown shift|265.1 kdown clear|265.2 kdown break|265.4 kup break|265.5 kup clear|265.6 kup shift|300 snap 1|end 301"""
 VERIFY = """100 type AL|104 key enter|135 key enter|160 key enter|200 point 234 92|200.3 dclick|236 ckey d
 275 point 122 52|275.3 click|335 snap 0|337 key enter|380 snap 1|end 382"""
 
