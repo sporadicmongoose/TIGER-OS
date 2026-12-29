@@ -40,7 +40,7 @@ Newest first. The Kernal's number is in brackets where it changed.
 #### Added
 - **Drawing calls for programs** (`include/draw.inc`): lines, boxes, polygons, circles and arcs, text, small pictures and copies of the screen, by one record that says the color, the line's width, the origin and the area to stay in. The same calls draw on every screen TIGER has.
 - **Files by handles** (`include/tty.inc`, `include/file.inc`): open, read, write, seek, close, rename, folders and the rest, named and used as in POSIX, on floppies and HyFS.
-- **A clipboard with room for 32K** (docs/clipboard.md), in several kinds at once: Notepad has Cut, Copy and Paste, and TigerSHELL has `clip` and `paste`. It is kept on the hard drive while the computer is on.
+- **A clipboard with room for 32K** (docs/clipboard.md), in several kinds at once: Notepad has Cut, Copy and Paste, and TigerSHELL has `clip` and `paste`. It works on the hard drive images of this version; on a drive installed or updated another way a copy says "no room" for now.
 - **A window manager for programs,** first part (`include/winlib.inc`): up to 8 windows over one another, brought to the front by a click, moved, maximized and closed. "Window Test" on the test disk shows it. No program of TIGER's uses it yet.
 
 #### Changed
