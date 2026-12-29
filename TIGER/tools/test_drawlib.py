@@ -44,7 +44,7 @@ INIT, LINES, SEGS, RECTS, FILL, POLY, ARCS, FARCS, TEXT, WIDTH, COPY, IMAGE, CLE
 bus = T.Bus()
 code = open(raw, "rb").read()
 bus.m[LIB:LIB + len(code)] = code
-END = LIB + len(code) + 34 * 14 + 34 * 2 + 34 * 4
+END = LIB + len(code) + 34 * 14 + 34 * 2 + 34 * 4 + 320
 assert END <= GC, "no room"
 bus.m[MM["scrWidth"]], bus.m[MM["scrWidth"] + 1], bus.m[MM["scrHeight"]] = 1, 0, 192
 T.call(bus, "sv_init")
@@ -63,6 +63,29 @@ def r16(a):
     return v - 65536 if v & 0x8000 else v
 
 
+def dm(cpu, n):
+    """DM_BLIT, DM_READ by displib.inc"""
+    bpr, h, x0, y0 = bus.m[MM["r1"] + 1], bus.m[MM["r1"]], r16(MM["r3"]), bus.m[MM["r2"] + 1]
+    if n == 99 and cpu.b not in (0, 128) or n == 96 and cpu.b & 127 > 2 or r16(MM["r5"]):
+        raise SystemExit("DM: B or r5")
+    if cpu.b & 128 and y0 > 127:
+        y0 -= 256
+    for y in range(h):
+        for x in range(bpr * 8):
+            at, bit, k = cpu.x + y * bpr + (x >> 3), 0x80 >> (x & 7), y * bpr + (x >> 3)
+            xx, yy = x0 + x, y0 + y
+            on = 0 <= xx < W and 0 <= yy < H
+            sa, sb = 0x400 + yy * 32 + (xx >> 3), 0x80 >> (xx & 7)
+            if n == 99:
+                black = on and not bus.m[sa] & sb
+                bus.m[at] = bus.m[at] & ~bit | (bit if black else 0)
+            elif on:
+                v = bus.m[at] & bit
+                if cpu.b & 127 == 1 and not v or cpu.b & 127 == 2 and not bus.m[cpu.u + k] & bit:
+                    continue
+                bus.m[sa] = bus.m[sa] & ~sb | (0 if v else sb)
+
+
 def run(pc, a=0, b=0, x=0, y=0, u=0):
     cpu = T.CPU(bus)
     cpu.dp, cpu.a, cpu.b, cpu.x, cpu.y, cpu.u, cpu.s = 0, a, b, x, y, u, 0x03FE
@@ -73,6 +96,12 @@ def run(pc, a=0, b=0, x=0, y=0, u=0):
             return cpu
         if cpu.pc == API["IOCall"]:                 # DM_COLOR: any colour as black, noted
             r = bus.m[cpu.s] << 8 | bus.m[cpu.s + 1]
+            if bus.m[r] in (96, 99):
+                dm(cpu, bus.m[r])
+                cpu.s += 2
+                cpu.pc = r + 1
+                cpu.cc &= ~1
+                continue
             assert bus.m[r] == 126, "IOCall %d" % bus.m[r]
             cpu.s += 2
             cpu.pc = r + 1
@@ -207,7 +236,10 @@ for n in range(calls):
     gc(**g)
     M.g, M.col = g, g["fg"]
     lw = max(1, g["lw"])
-    k = R.choice((LINES, LINES, SEGS, RECTS, FILL, CLEAR, POLY, POLY, ARCS, FARCS))
+    k = R.choice((LINES, LINES, SEGS, RECTS, FILL, CLEAR, POLY, POLY, ARCS, FARCS, COPY, IMAGE, IMAGE))
+    if k == COPY:
+        g["func"] = 3
+        gc(**g)
     c = R.randrange(1, 4)
     if k in (FILL, CLEAR, RECTS):
         bx = [(rc(), ry(), R.randrange(0, 120), R.randrange(0, 90)) for _ in range(c)]
@@ -247,6 +279,29 @@ for n in range(calls):
         put(sum(pts, ()))
         if c > 2:
             M.poly([(x + ox, y + oy) for x, y in pts])
+    elif k == COPY:
+        c, (sx, sy, w, h) = 1, (rc(), ry(), R.randrange(0, 150), R.randrange(0, 70))
+        dx, dy = R.choice(((rc(), ry()), (sx - ox + R.randrange(-12, 12), sy - oy + R.randrange(-12, 12))))
+        m[ARG] = 0
+        put((sx, sy, w, h, dx, dy), ARG + 1)
+        old = [bytes(q) for q in M.p]
+        for y in range(h):
+            for x in range(w):
+                if 0 <= sx + x < W and 0 <= sy + y < H:
+                    M.col = 0 if old[sy + y][sx + x] else 15
+                    M.box(dx + ox + x, dy + oy + y, dx + ox + x, dy + oy + y)
+    elif k == IMAGE:
+        c, (x0, y0, w, h) = 1, (rc(), ry(), R.randrange(0, 90), R.randrange(0, 40))
+        bpr = (w + 7) // 8 + R.randrange(0, 2)
+        data = bytes(R.choice((0, 255, R.randrange(256))) for _ in range(bpr * h))
+        m[0x7200:0x7200 + len(data)] = data
+        put((0x7200, bpr, x0, y0, w, h))
+        for y in range(h):
+            for x in range(w):
+                on = data[y * bpr + (x >> 3)] & 0x80 >> (x & 7)
+                if on or g["bg"] != 255 and g["func"] == 3:
+                    M.col = g["fg"] if on else g["bg"]
+                    M.box(x0 + ox + x, y0 + oy + y, x0 + ox + x, y0 + oy + y)
     else:
         c, a = 1, (rc(), ry(), R.randrange(0, 200), R.choice((R.randrange(0, 150), 255, 1, 2)))
         put(a)
@@ -264,8 +319,7 @@ for n in range(calls):
             n, k, g, len(d), d[0] // 32, d[0] % 32, c, [r16(ARG + 2 * i) for i in range(min(8, 2 * c + 2))]))
         break
 
-# text: whole letters inside the clip box as the Kernal draws them, none cut at
-# its sides, cut above and below; numbers; the calls with a length
+# text: letters as the Kernal draws them, cut dot by dot at the clip box; numbers; the calls with a length
 def blank():
     m[0x400:0x1C00] = b"\xFF" * 6144
 
@@ -291,7 +345,7 @@ def kernal_text(s, x, y, rev=0, style=0):
 
 
 SAY = b"The quick brown fox, 1984."
-for n in range(24):
+for n in range(60):
     x, y, ox, oy = R.randrange(-30, 200), R.randrange(12, 185), R.randrange(-9, 9), R.randrange(-5, 5)
     g = dict(l=R.choice((0, 40)), r=R.choice((255, 170)), t=R.choice((0, y - 3)), b=R.choice((191, y)), ox=ox, oy=oy,
              style=R.choice((0, 0, 0x40, 0x08)))
@@ -300,10 +354,9 @@ for n in range(24):
     let, wide = kernal_text(s, x + ox, y + oy, style=g["style"])
     want = bytearray(b"\xFF" * 6144)
     for at, w, pic in let:
-        if at >= g["l"] and at + w - 1 <= g["r"]:
-            for row in range(max(0, g["t"]), min(191, g["b"]) + 1):
-                for c in range(32):
-                    want[row * 32 + c] &= pic[row * 32 + c]
+        for row in range(max(0, g["t"]), min(191, g["b"]) + 1):
+            for x1 in range(max(at, g["l"]), min(at + w - 1, g["r"]) + 1):
+                want[row * 32 + (x1 >> 3)] &= pic[row * 32 + (x1 >> 3)] | 255 ^ 0x80 >> (x1 & 7)
     blank()
     gc(**g)
     m[ARG:ARG + 40] = SAY + bytes(40 - len(SAY))
@@ -341,7 +394,7 @@ for w, h in ((100, 80), (31, 61)):
     if not (len(dots[0] ^ dots[1]) < .08 * len(dots[1]) and (20 + w - 1, 20 + (h - 1) // 2) in dots[2]
             and any((20 + (w - 1) // 2 + i, 20) in dots[2] for i in (0, 1)) and dots[2] == dots[3]):
         bad.append("parts of a %d x %d ellipse: %d of %d differ" % (w, h, len(dots[0] ^ dots[1]), len(dots[1])))
-for n, want in ((COPY, 255), (IMAGE, 255), (NEWPIC, 255), (40, 255)):
+for n, want in ((NEWPIC, 255), (40, 255)):
     cpu = lib(n, b=1, x=ARG)
     if not cpu.cc & 1 or cpu.x != want:
         bad.append("call %d: no error" % n)

@@ -24,6 +24,8 @@
                 include "displib.inc"
                 include "draw.inc"
 
+BANDH           equ     4               ; rows at a time,
+BANDW           equ     40              ;   bytes a row (320 dots)
 MAXV            equ     34              ; a polygon's points
 ; an edge
 E_Y0            equ     0
@@ -39,7 +41,9 @@ E_SIZE          equ     14
 DL_EDGE         equ     0
 DL_CROSS        equ     DL_EDGE+MAXV*E_SIZE
 DL_PTS          equ     DL_CROSS+MAXV*2
-DL_DATA         equ     DL_PTS+MAXV*PT_SIZE
+DL_BAND         equ     DL_PTS+MAXV*PT_SIZE ; a band of a picture and which of its
+DL_MASK         equ     DL_BAND+BANDH*BANDW ;   dots are drawn; a cut letter's sides
+DL_DATA         equ     DL_MASK+BANDH*BANDW
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -133,8 +137,8 @@ dl_tab          lbra    d_init
                 lbra    d_farcs
                 lbra    d_text
                 lbra    d_width
-                lbra    dl_none         ; DR_COPY
-                lbra    dl_none         ; DR_IMAGE
+                lbra    d_copy
+                lbra    d_image
                 lbra    d_clear
                 lbra    dl_none         ; DR_NEWPIC
                 lbra    dl_none         ; DR_FREEPIC
@@ -1147,8 +1151,7 @@ ar_scl          leax    -1,x
 
 ;----------------------------------------------------------------------
 ; DR_TEXT: X = text, B = its length (0: to a 0 byte), Y = a point; DR_WIDTH
-; A letter that would be cut at the clip box's left or right side is left
-; out; above and below it is cut.
+; (a letter cut at the clip box's sides: tx_cut)
 ;----------------------------------------------------------------------
 d_text          ldu     dl_gc,pcr
                 tst     GC_PIC,u
@@ -1195,27 +1198,31 @@ tx_c1           tfr     d,x
                 DM      DM_COLOR
                 lbcs    tx_err
                 inc     tx_c,pcr
-tx_l            bsr     tx_next
+tx_l            lbsr     tx_next
                 beq     tx_end
                 ldd     tx_x,pcr
                 cmpd    dl_cr,pcr
                 bgt     tx_end
                 lda     tx_ch,pcr
-                bsr     tx_w
+                lbsr     tx_w
                 pshs    d               ; its width
                 ldd     tx_x,pcr
                 cmpd    dl_cl,pcr
-                blt     tx_s
+                blt     tx_cut
                 addd    ,s
                 subd    #1
                 cmpd    dl_cr,pcr
-                bgt     tx_s
-                ldd     tx_x,pcr
+                bgt     tx_cut
+tx_put          ldd     tx_x,pcr
                 std     <r11
                 ldb     tx_y+1,pcr
                 stb     <r1H
                 lda     tx_ch,pcr
                 jsr     PutChar
+                tst     sd_b,pcr
+                beq     tx_s
+                clra                    ; the sides put back
+                lbsr    sd_do
 tx_s            puls    d
                 addd    tx_x,pcr
                 std     tx_x,pcr
@@ -1229,6 +1236,100 @@ tx_e1           lbra    tx_fback
 tx_xx           rts
 tx_err          lbsr    tx_fback
                 lbra    dl_err
+
+; a letter partly outside the clip box: what is beside the box there is read
+; before and put back after (DL_BAND the left side, DL_MASK the right). Left
+; out: past the screen's own edge, or too high for the room; and on a screen
+; with colours, until its dots can be kept in them
+tx_cut          ldd     tx_x,pcr
+                blt     tx_s
+                addd    ,s
+                cmpd    dl_cl,pcr       ; (none of it inside)
+                ble     tx_s
+                cmpd    scrWidth
+                bgt     tx_s
+                ldd     scrWidth
+                cmpd    #256
+                bne     tx_s
+                lda     curHeight
+                inca                    ; (outline: a row more on each side)
+                inca
+                cmpa    #BANDH*BANDW/4
+                bhi     tx_s
+                sta     sd_h,pcr
+                ldb     tx_y+1,pcr
+                decb
+                subb    baselineOffset
+                stb     sd_y,pcr
+                ldd     dl_cl,pcr       ; the left side: whole bytes up to the box
+                subd    tx_x,pcr
+                bsr     sd_n
+                bcs     tx_s
+                sta     sd_l,pcr
+                ldd     tx_x,pcr
+                addd    ,s
+                subd    #1
+                subd    dl_cr,pcr
+                bsr     sd_n
+                bcs     tx_s
+                sta     sd_r,pcr
+                lda     #1
+                sta     sd_b,pcr
+                bsr     sd_do
+                lbra     tx_put
+; D = dots -> A = bytes, 0 if none; carry set: more than 4
+sd_n            subd    #0
+                ble     sdn_0
+                cmpd    #32
+                bhi     sdn_c
+                addb    #7
+                lsrb
+                lsrb
+                lsrb
+                tfr     b,a
+                andcc   #$FE
+                rts
+sdn_0           clra
+                rts
+sdn_c           orcc    #1
+                rts
+; A = 1: the sides read, 0: put back
+sd_do           sta     sd_b,pcr
+                ldb     sd_l,pcr
+                beq     sdd_1
+                lda     #8
+                mul
+                pshs    d
+                ldd     dl_cl,pcr
+                subd    ,s++
+                std     <r3
+                lda     sd_l,pcr
+                leax    mod_end+DL_BAND,pcr
+                bsr     sdd_2
+sdd_1           lda     sd_r,pcr
+                beq     sdd_x
+                ldx     dl_cr,pcr
+                leax    1,x
+                stx     <r3
+                leax    mod_end+DL_MASK,pcr
+sdd_2           sta     <r1L
+                lda     sd_h,pcr
+                sta     <r1H
+                ldb     sd_y,pcr
+                stb     <r2L
+                ldd     #0
+                std     <r5
+                ldb     sd_y,pcr        ; (above the screen's top: signed)
+                cmpb    #$E0
+                ldb     #0
+                blo     sdd_3
+                ldb     #$80
+sdd_3           tst     sd_b,pcr
+                beq     sdd_w
+                DM      DM_READ
+sdd_x           rts
+sdd_w           DM      DM_BLIT
+                rts
 
 ; the next letter: A, tx_ch; Z set: no more
 tx_next         ldx     tx_p,pcr
@@ -1314,6 +1415,436 @@ txs_l           lbsr    tx_next
                 addd    tx_x,pcr
                 std     tx_x,pcr
                 bra     txs_l
+
+;----------------------------------------------------------------------
+; DR_COPY: X = a CP_ record: a part of the screen put elsewhere on it (it may
+; lie over itself). What is outside the screen there is not drawn here
+; DR_IMAGE: X = an IM_ record: the caller's own dots
+; Both go in bands of BANDH rows: DL_BAND the dots, DL_MASK which to draw.
+; (2026-12-29) By DM_READ and DM_BLIT: black and white, on any screen.
+;----------------------------------------------------------------------
+d_copy          ldu     dl_gc,pcr
+                tst     GC_PIC,u
+                lbne    dl_none
+                tst     CP_FROM,x
+                lbne    dl_none
+                lda     GC_FUNC,u
+                cmpa    #GXF_COPY
+                lbne    dl_inv
+                ldd     CP_SX,x
+                std     cp_sx,pcr
+                ldd     CP_SY,x
+                std     cp_sy,pcr
+                ldd     CP_W,x
+                std     cp_w,pcr
+                ldd     CP_H,x
+                std     cp_h,pcr
+                ldd     CP_X,x
+                addd    dl_ox,pcr
+                std     cp_x,pcr
+                ldd     CP_Y,x
+                addd    dl_oy,pcr
+                std     cp_y,pcr
+                ldd     #0              ; what of it is on the screen
+                std     cp_lo,pcr
+                ldd     scrWidth
+                std     cp_hi,pcr
+                leax    cp_sx,pcr
+                leay    cp_x,pcr
+                lbsr    cp_cut
+                ldb     scrHeight
+                clra
+                std     cp_hi,pcr
+                leax    cp_sy,pcr
+                leay    cp_y,pcr
+                lbsr    cp_cut
+                lbsr    cp_dest
+                bcs     cpy_x
+                lbsr    cp_ones
+                ldd     cp_y,pcr        ; downwards: from its last rows, so that
+                cmpd    cp_sy,pcr       ;   none is written before it is read
+                bgt     cpy_up
+cpy_l           lbsr    cp_n
+                beq     cpy_x
+                bsr     cpy_1
+                ldb     cp_nn,pcr
+                clra
+                addd    cp_sy,pcr
+                std     cp_sy,pcr
+                ldb     cp_nn,pcr
+                clra
+                addd    cp_y,pcr
+                std     cp_y,pcr
+                bra     cpy_l
+cpy_x           rts
+cpy_up          ldd     cp_sy,pcr       ; (both: past the last row)
+                addd    cp_h,pcr
+                std     cp_sy,pcr
+                ldd     cp_y,pcr
+                addd    cp_h,pcr
+                std     cp_y,pcr
+cpy_ul          lbsr    cp_n
+                beq     cpy_x
+                ldb     cp_nn,pcr
+                clra
+                std     dl_t1,pcr
+                ldd     cp_sy,pcr
+                subd    dl_t1,pcr
+                std     cp_sy,pcr
+                ldd     cp_y,pcr
+                subd    dl_t1,pcr
+                std     cp_y,pcr
+                bsr     cpy_1
+                bra     cpy_ul
+cpy_1           ldd     cp_sx,pcr       ; one band
+                std     <r3
+                ldb     cp_sy+1,pcr
+                stb     <r2L
+                bsr     cp_shape
+                clrb
+                DM      DM_READ
+; the band to cp_x, cp_y: through the mask, or whole
+cp_put          ldd     cp_x,pcr
+                std     <r3
+                ldb     cp_y+1,pcr
+                stb     <r2L
+                bsr     cp_shape
+                leau    mod_end+DL_MASK,pcr
+                ldb     cp_md,pcr
+                DM      DM_BLIT
+                rts
+cp_shape        lda     cp_bw,pcr
+                sta     <r1L
+                lda     cp_nn,pcr
+                sta     <r1H
+                ldd     #0
+                std     <r5
+                leax    mod_end+DL_BAND,pcr
+                rts
+
+; the next band's rows: cp_nn, cp_h less them; Z set: none
+cp_n            ldd     cp_h,pcr
+                beq     cpn_x
+                subd    #BANDH
+                bpl     cpn_1
+                ldb     cp_h+1,pcr
+                stb     cp_nn,pcr
+                ldd     #0
+                bra     cpn_2
+cpn_1           pshs    b
+                ldb     #BANDH
+                stb     cp_nn,pcr
+                puls    b
+cpn_2           std     cp_h,pcr
+                andcc   #$FB
+cpn_x           rts
+
+; cp_cut: ,x = a place, 4,x = its size (cp_w after cp_sx, cp_h after cp_sy),
+; ,y the other place that goes with it: kept inside cp_lo to cp_hi - 1.
+; Nothing left: the size 0
+cp_cut          ldd     cp_lo,pcr
+                subd    ,x
+                ble     cpc_1
+                pshs    d
+                addd    ,x
+                std     ,x
+                ldd     ,y
+                addd    ,s
+                std     ,y
+                ldd     4,x
+                subd    ,s++
+                bcs     cpc_0
+                std     4,x
+cpc_1           ldd     cp_hi,pcr
+                subd    ,x
+                ble     cpc_0
+                cmpd    4,x             ; (sizes: no sign)
+                bhs     cpc_x
+                std     4,x
+cpc_x           rts
+cpc_0           ldd     #0
+                std     4,x
+                rts
+
+; cp_dest: the same for the clip box; cp_bw. Carry set: nothing left
+cp_dest         ldd     dl_cl,pcr
+                std     cp_lo,pcr
+                ldd     dl_cr,pcr
+                addd    #1
+                std     cp_hi,pcr
+                leay    cp_sx,pcr
+                leax    cp_x,pcr
+                ldd     cp_w,pcr        ; (cp_cut finds the size at 4,x)
+                std     4,x
+                bsr     cp_cut
+                ldd     4,x
+                std     cp_w,pcr
+                beq     cpd_n
+                ldd     dl_ct,pcr
+                std     cp_lo,pcr
+                ldd     dl_cb,pcr
+                addd    #1
+                std     cp_hi,pcr
+                leay    cp_sy,pcr
+                leax    cp_y,pcr
+                ldd     cp_h,pcr
+                std     4,x
+                bsr     cp_cut
+                ldd     4,x
+                std     cp_h,pcr
+                beq     cpd_n
+                ldd     cp_w,pcr
+                addd    #7
+                lsra
+                rorb
+                lsrb
+                lsrb
+                stb     cp_bw,pcr
+                andcc   #$FE
+                rts
+cpd_n           orcc    #1
+                rts
+
+; cp_ones: the mask: all of the band's dots. cp_md: with it, or without (whole
+; bytes: 0, faster)
+cp_ones         clr     cp_md,pcr
+                ldb     cp_w+1,pcr
+                andb    #7
+                beq     cpo_x
+                lda     #2
+                sta     cp_md,pcr
+                leax    mod_end+DL_MASK,pcr
+                bsr     cp_tail
+                lda     #BANDH
+cpo_r           ldb     cp_bw,pcr
+                pshs    a
+                lda     #$FF
+cpo_b           sta     ,x+
+                decb
+                bne     cpo_b
+                lda     cp_tm,pcr
+                sta     -1,x
+                puls    a
+                deca
+                bne     cpo_r
+cpo_x           rts
+; cp_tm: the dots of a row's last byte
+cp_tail         ldb     cp_w+1,pcr
+                andb    #7
+                lda     #$FF
+                tstb
+                beq     cpt_x
+                clra
+cpt_l           lsra
+                ora     #$80
+                decb
+                bne     cpt_l
+cpt_x           sta     cp_tm,pcr
+                rts
+
+d_image         ldu     dl_gc,pcr
+                tst     GC_PIC,u
+                lbne    dl_none
+                ldd     IM_DATA,x
+                std     im_p,pcr
+                ldd     IM_BPR,x
+                std     im_bp,pcr
+                ldd     IM_W,x
+                std     cp_w,pcr
+                ldd     IM_H,x
+                std     cp_h,pcr
+                ldd     IM_X,x
+                addd    dl_ox,pcr
+                std     cp_x,pcr
+                ldd     IM_Y,x
+                addd    dl_oy,pcr
+                std     cp_y,pcr
+                ldd     #0
+                std     cp_sx,pcr
+                std     cp_sy,pcr
+                lbsr     cp_dest
+                lbcs     cpt_x2
+                bsr     cp_tail
+                ldb     cp_sx+1,pcr     ; the first dot's place in its byte,
+                andb    #7
+                stb     im_sh,pcr
+                ldd     cp_sx,pcr       ;   the first row's first byte
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                addd    im_p,pcr
+                std     im_p,pcr
+                ldx     cp_sy,pcr
+                beq     im_1
+im_s            ldd     im_p,pcr
+                addd    im_bp,pcr
+                std     im_p,pcr
+                leax    -1,x
+                bne     im_s
+im_1            lda     GC_FUNC,u
+                cmpa    #GXF_INVERT
+                beq     im_runs         ; (inverted where a bit is set)
+                cmpa    #GXF_COPY
+                lbne    dl_inv
+                ldb     GC_FG,u
+                lda     GC_BG,u
+                cmpa    #$FF
+                beq     im_2
+                cmpd    #15*256+0       ; black on white: at once
+                beq     im_op
+                lbsr    dl_howb         ; the background first
+                ldd     cp_x,pcr
+                std     bx_l,pcr
+                addd    cp_w,pcr
+                subd    #1
+                std     bx_r,pcr
+                ldd     cp_y,pcr
+                std     bx_t,pcr
+                addd    cp_h,pcr
+                subd    #1
+                std     bx_b,pcr
+                lbsr    dl_box
+                ldu     dl_gc,pcr
+                ldb     GC_FG,u
+im_2            tstb
+                bne     im_runs
+                lda     #1              ; black where set
+                sta     cp_md,pcr
+                bra     im_l
+cpt_x2          rts
+im_op           lbsr    cp_ones
+im_l            lbsr    cp_n
+                beq     cpt_x2
+                lbsr     im_band
+                lbsr    cp_put
+                bsr     im_down
+                bra     im_l
+im_down         ldb     cp_nn,pcr
+                clra
+                addd    cp_y,pcr
+                std     cp_y,pcr
+                rts
+; any other colour: a row's set dots, run by run
+im_runs         lbsr    dl_how
+im_rl           lbsr    cp_n
+                beq     cpt_x2
+                lbsr     im_band
+                leax    mod_end+DL_BAND,pcr
+                ldd     cp_y,pcr
+im_rr           std     bx_t,pcr
+                std     bx_b,pcr
+                bsr     im_row
+                ldd     bx_t,pcr
+                addd    #1
+                dec     cp_nn,pcr
+                bne     im_rr
+                std     cp_y,pcr
+                bra     im_rl
+; the row at X, X after it
+im_row          ldd     cp_x,pcr
+                std     bx_r,pcr        ; (the dot now)
+                clr     im_in,pcr
+                ldb     cp_bw,pcr
+imr_b           pshs    b
+                lda     ,x+
+                ldb     im_in,pcr       ; a byte that is all as the last dot:
+                pshs    b               ;   stepped over
+                cmpa    ,s+
+                beq     imr_8
+                ldb     #8
+imr_t           pshs    b
+                lsla
+                pshs    a
+                ldb     #0
+                sbcb    #0
+                cmpb    im_in,pcr
+                beq     imr_n
+                stb     im_in,pcr
+                tstb
+                beq     imr_e
+                ldd     bx_r,pcr
+                std     bx_l,pcr
+                bra     imr_n
+imr_e           bsr     imr_go
+imr_n           ldd     bx_r,pcr
+                addd    #1
+                std     bx_r,pcr
+                puls    a
+                puls    b
+                decb
+                bne     imr_t
+                bra     imr_z
+imr_8           ldd     bx_r,pcr
+                addd    #8
+                std     bx_r,pcr
+imr_z           puls    b
+                decb
+                bne     imr_b
+                tst     im_in,pcr
+                beq     imr_x
+imr_go          ldd     bx_r,pcr        ; from bx_l to the dot before this
+                pshs    d,x
+                subd    #1
+                std     bx_r,pcr
+                lbsr    dl_box
+                puls    d,x
+                std     bx_r,pcr
+imr_x           rts
+
+; cp_nn rows of the caller's dots into DL_BAND, from the dot cp_sx, what is
+; past the last one clear
+im_band         leau    mod_end+DL_BAND,pcr
+                ldb     cp_nn,pcr
+imb_r           pshs    b
+                ldy     im_p,pcr
+                ldb     cp_bw,pcr
+imb_b           pshs    b
+                ldb     im_sh,pcr
+                beq     imb_0
+                lda     #1              ; shifted: 2^sh, the two bytes' product
+imb_s           lsla
+                decb
+                bne     imb_s
+                pshs    a
+                ldb     1,s             ; (the last one: is there a byte after
+                decb                    ;   it? only if dots of it are wanted)
+                bne     imb_2
+                ldb     cp_w+1,pcr
+                decb
+                andb    #7
+                addb    im_sh,pcr
+                cmpb    #8
+                bhs     imb_2
+                clrb
+                bra     imb_3
+imb_2           ldb     1,y
+                lda     ,s
+                mul
+                tfr     a,b
+imb_3           lda     ,s
+                stb     ,s
+                ldb     ,y+
+                mul
+                orb     ,s+
+                bra     imb_4
+imb_0           ldb     ,y+
+imb_4           stb     ,u+
+                puls    b
+                decb
+                bne     imb_b
+                lda     -1,u
+                anda    cp_tm,pcr
+                sta     -1,u
+                ldd     im_p,pcr
+                addd    im_bp,pcr
+                std     im_p,pcr
+                puls    b
+                decb
+                bne     imb_r
+                rts
 
 ;----------------------------------------------------------------------
 ; DR_NUMBER: X = a number, Y = a point, B = PutDecimal's flags
@@ -1450,5 +1981,27 @@ nu_f            fcb     0
 nu_v            fdb     0
 nu_d            fcb     0
 nu_b            zmb     6
+cp_sx           fdb     0               ; (cp_cut: a place, and its size 4 after it)
+cp_sy           fdb     0
+cp_w            fdb     0
+cp_h            fdb     0
+cp_x            fdb     0
+cp_y            fdb     0
+                fdb     0,0             ; (cp_dest's sizes)
+cp_lo           fdb     0
+cp_hi           fdb     0
+cp_nn           fcb     0
+cp_bw           fcb     0
+cp_md           fcb     0
+cp_tm           fcb     0
+im_p            fdb     0
+im_bp           fdb     0
+im_sh           fcb     0
+im_in           fcb     0
+sd_b            fcb     0
+sd_l            fcb     0
+sd_r            fcb     0
+sd_h            fcb     0
+sd_y            fcb     0
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

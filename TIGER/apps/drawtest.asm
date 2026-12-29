@@ -115,6 +115,23 @@ picture         clr     GC_FG,u
                 DRAW    DR_FILL
                 lda     #GXF_COPY
                 sta     GC_FUNC,u
+                lda     #1              ; a picture of its own: blue, then
+                sta     GC_FG,u         ;   white on black
+                leax    l_im,pcr
+                leay    b_im,pcr
+                sty     IM_DATA,x
+                DRAW    DR_IMAGE
+                ldd     #15*256+0
+                std     GC_FG,u
+                ldd     #152
+                std     IM_X,x
+                ldd     #146
+                std     IM_Y,x
+                DRAW    DR_IMAGE
+                ldd     #0*256+$FF
+                std     GC_FG,u
+                leax    l_cp,pcr        ; the star, copied beside it
+                DRAW    DR_COPY
                 rts
 fail            jsr     ErrorBox
                 jmp     EnterDeskTop
@@ -139,6 +156,11 @@ l_bow           fdb     112,12,120,60
                 fcb     16,96
 l_zig           fdb     12,150,40,132,68,150,96,132,124,150
 l_inv           fdb     30,140,110,40
+l_im            fdb     0,2,152,128,16,16
+b_im            fdb     $07E0,$1FF8,$3FFC,$7FFE,$799E,$F99F,$FFFF,$FFFF
+                fdb     $FFFF,$EFF7,$E7E7,$73CE,$381C,$1FF8,$0FF0,$03C0
+l_cp            fcb     0
+                fdb     12,70,57,55,185,122
 t_1             fcn     "Lines, shapes and text by one record."
 p_1             fdb     14,166
 t_2             fcc     "Bold, cut short"
