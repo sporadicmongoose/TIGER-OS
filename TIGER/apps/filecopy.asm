@@ -12,8 +12,8 @@
 ; sectors found free there (in as few segments as the free space allows),
 ; the data copied 8 sectors at a time (each drive opened again for its
 ; turn: the two may be different kinds), the descriptor written with the
-; new segments (owner, attributes and dates kept), an entry added to the
-; root directory, and the map written back last. A file of that name
+; new segments (owner, attributes and dates kept) after the map, and an entry
+; added to the folder. A file of that name
 ; already there is replaced if wanted.
 ;----------------------------------------------------------------------
                 include "geosregs.inc"
@@ -251,16 +251,23 @@ fc_mkd          ldx     #utilName
                 bcc     fmk_f           ; (no room for it: "the other disk is
                 cmpx    #INSUFF_SPACE   ;   full", not "could not be written")
                 lbeq    e_full
-fmk_f           ldx     #utilName
-                stx     <r6
-                jsr     FindFile
-                bcs     fmk_x
-                lda     dirEntryBuf+OFF_GFILE_TYPE
-                cmpa    #FOLDER
+                cmpx    #NAME_EXISTS
                 bne     fmk_e
-                lda     dirEntryBuf+OFF_DE_TR_SC
-                deca
-                ldb     dirEntryBuf+OFF_DE_TR_SC+1
+; (2026-12-29: looked for in this folder only. FindFile goes on along the search
+; path and in the top folder: a folder there of the same name was taken
+; for the copy)
+fmk_f           jsr     GetCurDir
+                std     c_root,pcr
+                lbsr    exists
+                bcs     fmk_x
+                ldd     30,x
+                pshs    d
+                leax    mod_end+SECO,pcr
+                jsr     ReadLSN
+                puls    d
+                bcs     fmk_x
+                tst     mod_end+SECO,pcr
+                bpl     fmk_e
                 andcc   #$FE
 fmk_x           rts
 fmk_e           orcc    #1
@@ -464,13 +471,15 @@ cp_wl           ldd     c_ri,pcr
 cp_nx           lbsr    progress
                 lbra    cp_lp
 cp_x
+                lbsr    mapout          ; the map first (below)
+                lbcs    e_dst
                 ldd     c_fd,pcr        ; the descriptor
                 leax    mod_end+DFDO,pcr
                 jsr     WriteLSN
                 lbcs    e_dst
                 lbsr    direntry        ; the entry in the root directory
                 lbcs    e_dir
-                lbsr    mapflush        ; the map, last
+                lbsr    mapout          ; the map, if the folder grew
                 lbcs    e_dst
                 clr     c_al,pcr        ; (the copy is whole)
         ifdef   INSTALL
@@ -644,6 +653,14 @@ mapget          pshs    a
                 sta     c_msec,pcr
                 andcc   #$FE
 mg_x            puls    a,pc
+; mapout (2026-12-29): written back and forgotten, before a descriptor is
+; written: for one of more than two segments HyFS takes a sector itself (its
+; extent block), and took one given out here that the map on the drive still
+; had as free; the file's data or another's was overwritten
+mapout          bsr     mapflush
+                lda     #$FF            ; (the carry kept)
+                sta     c_msec,pcr
+                rts
 mapflush        tst     c_mdirty,pcr
                 beq     mf_ok
                 lda     c_msec,pcr
@@ -766,6 +783,8 @@ de_g4           ldd     3,x
 de_g5           clr     ,x+
                 decb
                 bne     de_g5
+                lbsr    mapout
+                lbcs    de_x
                 ldd     c_root,pcr      ; its descriptor says so (the entry
                 leax    mod_end+SFDO,pcr ;  is written, then its size)
                 jsr     WriteLSN

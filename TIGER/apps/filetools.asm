@@ -357,8 +357,11 @@ tk_mkdir        pshs    u,y
                 ldx     <r0
                 stx     md_name
                 stx     <r6
-                jsr     k_FindFile      ; (mounts it, too)
-                bcs     md_new
+                jsr     k_FindFile      ; (mounts it)
+                ldx     md_name         ; (2026-12-29: the name in this folder
+                lbsr    nm_here         ;   only: FindFile's path ends in the
+                bcs     md_new          ;   top one, and a name there was taken
+                                        ;   everywhere)
                 ldx     #NAME_EXISTS
                 lbra    md_err
 md_new
