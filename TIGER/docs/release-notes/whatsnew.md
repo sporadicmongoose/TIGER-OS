@@ -2,7 +2,7 @@
 
 As of 29 December 2026
 
-TIGER went from 0.720 to 0.8.59 between 12 and 29 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.8.60 between 12 and 29 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -32,6 +32,19 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.8.60 (29 December)
+
+#### Added
+- **Pipes for programs** (`FD_PIPE`, `include/file.inc`): two at a time, 256 bytes each, read and written with the same calls as files.
+- **Window manager, second part** (`include/winlib.inc`): windows sized with the pointer, minimized and brought back, panels that close at a press outside them, boxes that hold the button until they are answered. On a stock 64K a program with windows has about 1.5K of near memory left.
+- The SDK kit has the headers of the clipboard and the window manager.
+
+#### Changed
+- **The clipboard makes its own file** on a hard drive that hasn't got it: at the first copy, and on a stock 64K as TIGER starts. (On a stock 64K started from HyFS there is no room for that; the HyFS image of 0.8.59 has the file.)
+
+#### Fixed
+- TigerSHELL: "not enough memory for that much" when one command's output of more than a page or so went to another, on a Color Computer 3 and on a stock 64K with a hard drive.
 
 ### 0.8.59 [Kernal 0.2.63] (29 December)
 
