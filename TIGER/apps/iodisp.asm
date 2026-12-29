@@ -16,8 +16,8 @@
 ; 1, 2 or 4 bits a dot, bytes as the screen holds them).
 ; (2026-12-28) Nothing here knows where a screen is or how it holds its dots:
 ; the size is scrWidth and scrHeight or the mode's record, and a piece of a
-; row is written, read or copied by the driver's row calls (DR_PUT, DR_GET,
-; DR_COPY of a larger screen; else drivers/rows.inc). Every register is kept
+; row is written, read or copied by the driver's row calls (D3_PUT, D3_GET,
+; D3_COPY of a larger screen; else drivers/rows.inc). Every register is kept
 ; unless a call returns one; carry clear (set: the call cannot be done here).
 ;----------------------------------------------------------------------
 
@@ -660,7 +660,7 @@ dm_color        pshs    cc,d,x,y,u
                 lbhi    dm_bad          ; (3 up: not yet, 4 will be RRRGGGBB)
                 lbsr    rw_big
                 beq     dmc_2
-                jsr     DR_FILL
+                jsr     D3_FILL
                 bra     dmc_t5
 ; B = 2: the text's colour A, behind it X (its low byte; $FFFF: nothing)
 dmc_t           exg     d,x             ; (X = the ink, B = what is behind it)
@@ -678,7 +678,7 @@ dmc_t1          exg     d,x
                 puls    a               ; A = the ink, B = behind it
                 lbsr    rw_big
                 beq     dmc_t2
-                jsr     DR_TEXT
+                jsr     D3_TEXT
                 bra     dmc_t5
 dmc_t2          tstb                    ; 2 colours: black on white, or white on
                 bpl     dmc_t3          ;   black where it is dark behind it (or

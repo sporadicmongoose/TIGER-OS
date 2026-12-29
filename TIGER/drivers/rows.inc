@@ -5,7 +5,7 @@
 ; (2026-12-28): the 256 x 192 screen, the VDG's full-screen modes and the
 ; GIME's. The only place in the Display Manager's module that knows where a
 ; screen is; a larger screen's driver has the same three calls in its own
-; part (DR_PUT, DR_GET, DR_COPY, include/draw3.inc). Assembled into "Display
+; part (D3_PUT, D3_GET, D3_COPY, include/draw3.inc). Assembled into "Display
 ; Calls": these screens' drivers keep nothing in near memory for it.
 ;
 ; A = the row, B = the first byte, X = how many (1 up), inside the screen:
@@ -26,7 +26,7 @@ row_put         pshs    d,x,y,u
                 bsr     rw_big
                 beq     rpu_1
                 puls    d,x,y,u
-                jmp     DR_PUT
+                jmp     D3_PUT
 rpu_1           lbsr    rw_set
 rpu_l           lbsr    rw_at           ; X = where, rw_k bytes at once
 rpu_b           lda     ,y+
@@ -51,7 +51,7 @@ row_get         pshs    d,x,y,u
                 bsr     rw_big
                 beq     rge_1
                 puls    d,x,y,u
-                jmp     DR_GET
+                jmp     D3_GET
 rge_1           bsr     rw_set
 rge_l           bsr     rw_at
 rge_b           lda     ,x+
@@ -68,7 +68,7 @@ row_copy        pshs    d,x,y,u
                 bsr     rw_big
                 beq     rcy_1
                 puls    d,x,y,u
-                jmp     DR_COPY
+                jmp     D3_COPY
 rcy_1           ldb     3,s             ; RB_N at a time, through the buffers
                 cmpb    #RB_N
                 bls     rcy_2

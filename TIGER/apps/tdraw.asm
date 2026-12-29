@@ -263,7 +263,7 @@ td_grey         lbsr    td_r4
                 cmpd    #256            ;   driver: it does it
                 beq     tdg_0
                 ldd     td_gm,pcr
-                jmp     DR_GREY
+                jmp     D3_GREY
 tdg_0           jsr     g_setbuf        ; (the screen drawn on)
                 lda     <r2L            ; the pointer off those rows, held
                 sta     <r11L           ;   until the main loop is idle

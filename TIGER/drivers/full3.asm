@@ -80,15 +80,15 @@ fhs_x           andcc   #$FE
                 puls    x,pc
 ; PUT, GET, COPY, FILL, TEXT: the drawing part's own (include/draw3.inc), if it is on
 f_put           bsr     f_row
-                jmp     DR_PUT
+                jmp     D3_PUT
 f_get           bsr     f_row
-                jmp     DR_GET
+                jmp     D3_GET
 f_copy          bsr     f_row
-                jmp     DR_COPY
+                jmp     D3_COPY
 f_fill          bsr     f_row
-                jmp     DR_FILL
+                jmp     D3_FILL
 f_text          bsr     f_row
-                jmp     DR_TEXT
+                jmp     D3_TEXT
 f_row           pshs    d,x
                 lbsr    f_find
                 puls    d,x
@@ -160,18 +160,18 @@ fd_c            lda     ,y+
                 sta     DK_HND,x
                 leay    dr_code,pcr     ; what the drawing part has to know
                 lda     f_b0,pcr
-                sta     DR_B0-DR_BASE,y
+                sta     D3_B0-D3_BASE,y
                 lda     sv_blk
                 adda    moohB0
-                sta     DR_BS-DR_BASE,y
+                sta     D3_BS-D3_BASE,y
                 lda     sv_nbk
                 ldb     sv_blk
                 incb
                 bne     fd_s
                 clra                    ; (no blocks: nothing is kept)
-fd_s            sta     DR_SN-DR_BASE,y
+fd_s            sta     D3_SN-D3_BASE,y
                 leau    ds_stab-ds_beg,x
-                stu     DR_STAB-DR_BASE,y
+                stu     D3_STAB-D3_BASE,y
                 pshs    cc              ; its copy in the fifth block
                 orcc    #CC_I
                 lda     f_b0,pcr
@@ -352,14 +352,14 @@ ds_show         pshs    cc,d,x,y,u
 dsw_b           clr     ,x+             ;   where a 256 x 192 screen shows)
                 cmpx    #$FFC0
                 blo     dsw_b
-                ldu     #DR_BASE
+                ldu     #D3_BASE
                 bsr     ds_copy
                 inc     ds_beg+DK_ON,pcr
-                jsr     DR_ON
+                jsr     D3_ON
                 bra     dsw_p
 dsw_on          orcc    #CC_I
                 bsr     ds_tail
-                jsr     DR_REGS
+                jsr     D3_REGS
 dsw_p           leax    ds_pal,pcr      ; the colours
                 tst     vidCfg+6        ; (a composite monitor: its codes)
                 beq     dsw_r
@@ -387,17 +387,17 @@ ds_hide         pshs    cc,d,x,y,u
                 orcc    #CC_I
                 clr     ds_beg+DK_ON,pcr
                 bsr     ds_tail
-                jsr     DR_OFF
+                jsr     D3_OFF
 dsh_x           puls    cc,d,x,y,u,pc
-; its code from the copy, to U on; ds_tail: only what DR_ON to DR_REGS need
-ds_tail         ldu     #DR_TAIL
+; its code from the copy, to U on; ds_tail: only what D3_ON to D3_REGS need
+ds_tail         ldu     #D3_TAIL
 ds_copy         lda     ds_beg+DK_B0,pcr
                 adda    #F_NB-1
                 sta     >DB_TR
-                leax    DB_SEG+F_COPY-DR_BASE,u
+                leax    DB_SEG+F_COPY-D3_BASE,u
 dsc_l           ldd     ,x++
                 std     ,u++
-                cmpu    #DR_BASE+dr_len
+                cmpu    #D3_BASE+dr_len
                 blo     dsc_l
                 lda     #DB_OWN
                 sta     >DB_TR

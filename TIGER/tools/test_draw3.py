@@ -125,8 +125,8 @@ def main():
     old = Machine(other) if other else None
     mod = Model()
     ms = [new] + ([old] if old else [])
-    kinds = ["rect", "rect", "inv", "or", "hline", "vline", "fill", "frame"]
-    if old: kinds += ["text", "text", "bmp", "clip", "put", "get", "copy", "keep", "prot", "ptr", "test", "scan", "grey", "colour", "iline", "point"]
+    kinds = ["rect", "rect", "inv", "or", "hline", "vline", "fill", "frame"] + ([] if old else ["cput", "cput", "cget"])
+    if old: kinds += ["text", "text", "bmp", "clip", "put", "get", "copy", "keep", "prot", "ptr", "icon", "test", "scan", "grey", "colour", "iline", "point"]
     held = v0 = t0 = b0 = 0
     for n in range(calls):
         k = R.choice(kinds)
@@ -142,7 +142,7 @@ def main():
                 pat = bytes(m.bus.read(ptr + i) for i in range(8))
                 m.box(*bx); m.call("Rectangle")
             elif k == "fill": m.box(*bx); m.call(0x0400 + 26, a=v & 15)
-            elif k == "or":                                  # (DR_OR: not in an OTHER without it)
+            elif k == "or":                                  # (D3_OR: not in an OTHER without it)
                 m.box(*bx); m.call(0x0400 + (32 if not old else 14), a=v & 15)
             elif k == "inv": m.box(*bx); m.call("InvertRectangle")
             elif k == "frame": m.box(*bx); m.call("FrameRectangle", a=v)
@@ -169,6 +169,16 @@ def main():
                 m.bus.m[SYM["r2L"]], m.bus.m[SYM["r2H"]] = w, h
                 if k == "clip": m.w("r11", (v2 % 3) * 256 + v % 3); m.w("r12", v % min(4, h))
                 m.call("BitmapUp" if k == "bmp" else "BitmapClip")
+            elif k in ("cput", "cget"):
+                r = min(l + v, W - 1); c = r - l
+                m.call(0x0400 + (38 if k == "cput" else 35), a=t, b=c, x=l, y=0x6000)
+                out = bytes(m.bus.m[0x6000:0x6000 + 400])
+            elif k == "icon":                                # the dragged icon on, and off again
+                m.w("spr_pos", 0)
+                p = SYM["spr_pos"]
+                m.bus.m[p + 3], m.bus.m[p + 4], m.bus.m[p + 5] = l >> 8, l & 255, t
+                m.bus.m[SYM["spr_data"]:SYM["spr_data"] + 63] = data[:63]
+                m.call("spr_draw"); out = m.pic(); m.call("spr_restore")
             elif k in ("put", "get"):
                 g = l // 8; c = 1 + v % (40 - g)
                 m.call(0x0400 + (17 if k == "put" else 20), a=t, b=g, x=c, y=0x6000, u=0x6100)
@@ -223,6 +233,12 @@ def main():
             elif k == "inv":
                 for y in range(t, b + 1):
                     for x in range(l, r + 1): p[y * W + x] ^= 15
+            elif k == "cput":
+                for x in range(c + 1): p[t * W + l + x] = data[x // 2] >> (0 if x & 1 else 4) & 15
+            elif k == "cget":
+                got = [ans[0][x // 2] >> (0 if x & 1 else 4) & 15 for x in range(c + 1)]
+                if got != list(p[t * W + l:t * W + r + 1]) or ans[0][c // 2 + 1:] != data[c // 2 + 1:]:
+                    print("call %d, cget row %d, dots %d-%d: not what is there" % (n, t, l, r)); sys.exit(1)
             if k in ("hline", "frame"):
                 for y in ((t,) if k == "hline" else (t, b)):
                     for x in range(l, r + 1): dot(x, y, v >> (7 - x & 7) & 1)
@@ -234,6 +250,28 @@ def main():
                 d = [i for i in range(36000) if g[i] != q[i]]
                 print("call %d, %s %s v=%d: %d bytes differ, the first in row %d, byte %d ($%02X, not $%02X)" % (n, k, bx, v, len(d), d[0] // 160, d[0] % 160, g[d[0]], q[d[0]]))
                 sys.exit(1)
+    if not old:                                              # rows put and got back where a box covers a part
+        m = new
+        def row(t):
+            o = b""
+            for l, c in ((0, 256), (256, 64)):
+                m.call(0x0400 + 35, a=t, b=c - 1, x=l, y=0x6000); o += bytes(m.bus.m[0x6000:0x6000 + c // 2])
+            return [b >> i & 15 for b in o for i in (4, 0)]
+        m.box(40, 90, 64, 219); m.call("sv_push", a=0)
+        for name, v in (("ov_on", 1), ("ov_top", 40), ("ov_bot", 90), ("ov_c0", 8), ("ov_c1", 27), ("ov_lm", 0xE0), ("ov_rm", 0x0F)):
+            m.bus.m[SYM[name]] = v
+        for n in range(calls // 3):
+            t = R.choice((39, 40, 41, 60, 90, 91)); l = R.randrange(W); c = min(R.randrange(256), W - 1 - l)
+            data = bytes(R.randrange(256) for _ in range(200)); m.bus.m[0x6000:0x6000 + 200] = data
+            seen = new.pic()[t * 160:t * 160 + 160]
+            a = row(t); m.bus.m[0x6000:0x6000 + 200] = data
+            m.call(0x0400 + 38, a=t, b=c, x=l, y=0x6000)
+            want = a[:]
+            for x in range(c + 1): want[l + x] = data[x // 2] >> (0 if x & 1 else 4) & 15
+            now = new.pic()[t * 160:t * 160 + 160]
+            hid = 40 <= t <= 90 and seen[40:104] != now[40:104]
+            if row(t) != want or hid:
+                print("under a box, row %d, dots %d-%d: %s" % (t, l, l + c, "drawn over the box" if hid else "not what was put")); sys.exit(1)
     print("test_draw3: %d calls, the same dots%s" % (calls, " (%d and %d instructions)" % (new.steps, old.steps) if old else ""))
 
 

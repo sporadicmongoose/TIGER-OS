@@ -5,7 +5,7 @@
 ("Display Calls": DM_BLIT, DM_READ, DM_SCROLL, DM_FILL) against a model, in
 sim6809 with the real Kernal image: the 256 x 192 screen, a full-screen VDG
 mode's 1 and 2 bits a dot, and a larger screen whose driver's row calls
-(DR_PUT, DR_GET, DR_COPY) are watched: nothing may write at the old screen."""
+(D3_PUT, D3_GET, D3_COPY) are watched: nothing may write at the old screen."""
 import os, random, re, subprocess, sys, tempfile, types
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -65,9 +65,9 @@ def rect_off(cpu):
 
 
 def driver(cpu):
-    """DR_PUT, DR_GET, DR_COPY called: done on the model `big`"""
+    """D3_PUT, D3_GET, D3_COPY called: done on the model `big`"""
     n = (cpu.pc - DRP) // 3
-    if n > 2:                               # DR_FILL, DR_TEXT
+    if n > 2:                               # D3_FILL, D3_TEXT
         calls.append(("fill", cpu.a) if n == 3 else ("text", cpu.a, cpu.b))
         cpu.pc = bus.m[cpu.s] << 8 | bus.m[cpu.s + 1]
         cpu.s += 2
@@ -295,11 +295,11 @@ show(s)
 calls.clear()
 for n in (0, 6, 15, 0x80, 0x81, 0x82, 0x83):
     enter(126, n, 0)
-check("16 colours: the driver's DR_FILL", calls == [("fill", v) for v in (0, 6, 15, 6, 0, 7, 8)])
+check("16 colours: the driver's D3_FILL", calls == [("fill", v) for v in (0, 6, 15, 6, 0, 7, 8)])
 calls.clear()
 for ink, back in ((0, 6), (4, 0xFFFF), (0x81, 0x80), (0x82, 15)):
     enter(126, ink, 2, back)
-check("16 colours: the text's, DR_TEXT", calls == [("text", 0, 6), ("text", 4, 255), ("text", 0, 6), ("text", 7, 15)])
+check("16 colours: the text's, D3_TEXT", calls == [("text", 0, 6), ("text", 4, 255), ("text", 0, 6), ("text", 7, 15)])
 show(S(256, 192, 1, 1))
 got = []
 for ink, back in ((0, 15), (0, 6), (15, 0), (0x81, 0x80), (0x82, 15), (4, 0xFFFF), (15, 0xFFFF), (0, 7), (15, 8)):

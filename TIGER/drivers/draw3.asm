@@ -44,25 +44,29 @@ D_PAPER         equ     $FF
 S_ROW           equ     128             ; the characters' rows in the old screen
 S_ROWS          equ     64
 
-                org     DR_BASE
-                jmp     d_on            ; DR_ON
-                jmp     d_off           ; DR_OFF
-                jmp     d_regs          ; DR_REGS: its registers and colours
-d_b0            fcb     0               ; DR_B0: its first block
-d_bs            fcb     0               ; DR_BS: the save-under's
-d_sn            fcb     0               ; DR_SN: how many
-d_stab          fdb     0               ; DR_STAB: -> 8 words in the part that
+DX_BASE         equ     $1E00           ; the second piece, to d_line
+
+                org     D3_BASE
+                jmp     d_on            ; D3_ON
+                jmp     d_off           ; D3_OFF
+                jmp     d_regs          ; D3_REGS: its registers and colours
+d_b0            fcb     0               ; D3_B0: its first block
+d_bs            fcb     0               ; D3_BS: the save-under's
+d_sn            fcb     0               ; D3_SN: how many
+d_stab          fdb     0               ; D3_STAB: -> 8 words in the part that
                                         ;   stays: where each entry starts
-                jmp     d_grey          ; DR_GREY: for TigerDraw
-                jmp     d_cput          ; DR_PUT, DR_GET, DR_COPY: for the
+                jmp     d_grey          ; D3_GREY: for TigerDraw
+                jmp     d_cput          ; D3_PUT, D3_GET, D3_COPY: for the
                 jmp     d_cget          ;   Display Manager (include/draw3.inc)
                 jmp     d_copy
-                jmp     d_cfil          ; DR_FILL: a colour
-                jmp     d_text          ; DR_TEXT: the text's
-                jmp     d_or4           ; DR_OR: a tint
+                jmp     d_cfil          ; D3_FILL: a colour
+                jmp     d_text          ; D3_TEXT: the text's
+                jmp     d_or4           ; D3_OR: a tint
+                jmp     d_cg            ; D3_CGET, D3_CPUT: dots in their
+                jmp     d_cp            ;   colours, from any dot on
 
 ;----------------------------------------------------------------------
-; d_bw: bitmaps, the dragged icon: black and white. d_text (DR_TEXT): A = the
+; d_bw: bitmaps, the dragged icon: black and white. d_text (D3_TEXT): A = the
 ; text's colour, B = what is behind it (bit 7: nothing), for PutChar
 d_bw            ldx     #d_tab
                 ldd     #0
@@ -630,6 +634,7 @@ op_out          bsr     op_ly
                 incb
                 bra     cp_n
 op_in           bsr     op_ly
+op_in2          equ     *
                 lbsr    op_n
                 bcc     opn_1
                 lda     ,x
@@ -886,12 +891,12 @@ dir_l           lbsr    d_row
                 blo     dir_l
                 bra     dre_o
 
-; DR_GREY: r2-r4: what is black there made light grey, white left (an
+; D3_GREY: r2-r4: what is black there made light grey, white left (an
 ; unavailable item: TigerDraw's TD_GREY, in dots on a screen without greys)
 d_grey          lda     #7
 d_or4           ldx     #op_or          ; (0 OR 7, 15 OR 7)
                 bra     dcf_1
-; DR_FILL: r2-r4 in colour A (0-15)
+; D3_FILL: r2-r4 in colour A (0-15)
 d_cfil          ldx     #op_fill
 dcf_1           ldb     #$11
                 mul
@@ -1487,7 +1492,7 @@ xrs_l           ldd     d_l
 xrs_x           rts
 
 ;----------------------------------------------------------------------
-; DR_PUT, DR_GET, DR_COPY (2026-12-28; include/draw3.inc): what the Display
+; D3_PUT, D3_GET, D3_COPY (2026-12-28; include/draw3.inc): what the Display
 ; Manager draws with. A piece of a row in whole groups of 8 dots, a bit a dot
 ; (1 = black): no program and no library knows this screen's own bytes
 d_cget          pshs    d,x,y,u
@@ -1820,7 +1825,7 @@ pba_l           pulu    d,y
 ;----------------------------------------------------------------------
 ; The dragged icon (sprite 1; kernal/mouse.asm calls these with the pointer
 ; off): 24 x 21 dots, black or left as it is; what it covers in s_save, 13
-; bytes a row (from an even dot)
+; bytes a row (from an even dot): right of the characters in their strip
 s_draw          clr     s_rows
                 ldd     spr_pos+3
                 lbmi    sdr_x
@@ -1855,6 +1860,7 @@ sdr_k           lda     ,x+
                 sta     ,u+
                 decb
                 bne     sdr_k
+                leau    SCR_BPR-13,u
                 ldd     ,y++            ; its dots, shifted to dot AND 7, a
                 std     s_m             ;   clear one for each black
                 lda     ,y+
@@ -1895,47 +1901,8 @@ sdr_4           com     s_m
                 clr     d_ink
                 inc     d_y
                 dec     s_n
-                bne     sdr_l
+                lbne    sdr_l
 sdr_x           rts
-s_rest          tst     s_rows
-                beq     sdr_x
-                bsr     s_set
-srs_l           bsr     s_wide
-                bsr     s_line
-                ldb     #13
-srs_k           lda     ,u+
-                sta     ,x+
-                decb
-                bne     srs_k
-                ldd     #op_in
-                std     d_op
-                pshs    u
-                lbsr    dro_w
-                puls    u
-                inc     d_y
-                dec     s_n
-                bne     srs_l
-                rts
-s_set           lda     s_rows
-                sta     s_n
-                lda     s_y
-                sta     d_y
-                ldu     #s_save
-                rts
-; whole bytes round it; X = the first in d_line
-s_wide          ldd     s_x
-                andb    #$FE
-                std     d_l
-                ldd     s_xr
-                orb     #1
-                std     d_r
-                rts
-s_line          ldd     s_x
-                lsra
-                rorb
-                ldx     #d_line
-                abx
-                rts
 
 ;----------------------------------------------------------------------
 dr_main         equ     *
@@ -1943,7 +1910,7 @@ dr_main         equ     *
 ; What only putting the screen on and off needs (2026-12-28): it lies in the
 ; characters' strip, which writes over it. The part that stays (full3.asm)
 ; copies it here again before each use
-                zmb     DR_TAIL-*
+                zmb     D3_TAIL-*
 ; d_on: IRQs held, the pointer off: takes the drawing over
 d_on            ldd     #D_W
                 std     scrWidth
@@ -1968,7 +1935,13 @@ dho_l           ldx     ,y++
                 ldd     ,y++
                 std     1,x
                 bra     dho_l
-dho_x           ldd     #15             ; text black on white
+dho_x           ldx     #dx_src         ; the part that runs at $1E00
+                ldu     #DX_BASE
+dho_m           ldd     ,x++
+                std     ,u++
+                cmpu    #dx_end
+                blo     dho_m
+                ldd     #15             ; text black on white
                 jsr     d_text
                 jsr     d_bw
                 bra     d_regs
@@ -2055,6 +2028,122 @@ d_hooks         fdb     PutChar,d_putc  ; (first: d_putc goes on to it, d_old)
                 fdb     spr_restore,s_rest
                 fdb     0
 
+; (2026-12-29) A second piece that stays, at $1E00 between the variables:
+; d_on puts it there
+dx_src          equ     *
+                org     DX_BASE
+; D3_CGET, D3_CPUT (include/draw3.inc): dots of row A in their colours, half
+; a byte each, the first in a high half whatever its place on the screen
+d_cg            pshs    d,x,y,u
+                bsr     dcr_set
+                pshs    x
+                ldx     #op_cg
+                bsr     dcr_row
+                puls    u
+                ldy     4,s
+                ldb     1,s
+                lsrb
+                incb
+                bsr     dcr_mv
+dcr_x           puls    d,x,y,u,pc
+d_cp            pshs    d,x,y,u
+                bsr     dcr_set
+                ldb     1,s
+                lsrb
+                incb
+                ldu     4,s
+                lda     d_l+1
+                lsra
+                bcc     dcp_1
+                leau    -1,u            ; (half a byte on)
+                incb
+dcp_1           tfr     x,y
+                bsr     dcr_mv
+                ldx     #op_in
+                bsr     dcr_row
+                bra     dcr_x
+; the row and the dots from the registers saved; X = the first one's byte in
+; d_line
+dcr_set         sta     d_y
+                sta     d_y1
+                stx     d_l
+                abx
+                stx     d_r
+                ldd     d_l
+                lsra
+                rorb
+                ldx     #d_line
+                abx
+                rts
+dcr_row         stx     d_op
+                jsr     d_in
+                jsr     d_row
+                jmp     d_out
+; B bytes from U to Y; from an odd dot, half a byte to the left
+dcr_mv          lda     d_l+1
+                lsra
+                lbcc    cp_n
+dcm_1           pshs    b
+                ldd     ,u+
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                sta     ,y+
+                puls    b
+                decb
+                bne     dcm_1
+                rts
+; op_in the other way round: the dots' halves to d_line, the others there kept
+op_cg           lbsr    op_ly
+                exg     x,y
+                lbra    op_in2
+s_rest          tst     s_rows
+                beq     srs_x
+                bsr     s_set
+srs_l           bsr     s_wide
+                bsr     s_line
+                ldb     #13
+srs_k           lda     ,u+
+                sta     ,x+
+                decb
+                bne     srs_k
+                leau    SCR_BPR-13,u
+                ldd     #op_in
+                std     d_op
+                pshs    u
+                lbsr    dro_w
+                puls    u
+                inc     d_y
+                dec     s_n
+                bne     srs_l
+srs_x           rts
+s_set           lda     s_rows
+                sta     s_n
+                lda     s_y
+                sta     d_y
+                ldu     #s_save
+                rts
+; whole bytes round it; X = the first in d_line
+s_wide          ldd     s_x
+                andb    #$FE
+                std     d_l
+                ldd     s_xr
+                orb     #1
+                std     d_r
+                rts
+s_line          ldd     s_x
+                lsra
+                rorb
+                ldx     #d_line
+                abx
+                rts
+dx_end          equ     *
+                org     dx_src+(dx_end-DX_BASE)
 dr_end          equ     *               ; (what is copied ends here)
 d_old           equ     $1D00           ; what the hooks lie over, 3 bytes each
 d_v0            equ     d_old+18*3
@@ -2104,7 +2193,7 @@ p_two           equ     d_v0+67
 p_save          equ     d_v0+68         ; (80)
 d_gm            equ     p_save+80
 ; (in the save-under area, whose entries are only their 5-byte trailers here)
-s_save          equ     $1E00           ; (21 x 13)
+s_save          equ     SCREEN+(S_ROW+16)*SCR_BPR+16 ; (21 x 13, a row of the strip each)
 d_line          equ     $1F20           ; (160 + 13)
 s_x             equ     d_gm+2
 s_xr            equ     d_gm+4
@@ -2141,12 +2230,15 @@ d_rl            equ     d_gm+26
 d_op2           equ     d_gm+27         ; (2) d_op for the rows after the first
 d_ma            equ     d_gm+29         ; (2) op_blit: the first group's dots,
 d_mz            equ     d_gm+31         ; (2)   the last's
-                ifgt    d_fy+2-s_save
+                ifgt    d_fy+2-DX_BASE
                 error   "draw3: past what it keeps"
                 endc
-                ifgt    dr_end-DR_TAIL-$0300
+                ifgt    dx_end-d_line
+                error   "draw3: the second piece is too long"
+                endc
+                ifgt    dr_end-D3_TAIL-$0300
                 error   "draw3: past its copy's block"
                 endc
-                ifgt    dr_main-DR_TAIL
+                ifgt    dr_main-D3_TAIL
                 error   "draw3: past the characters' strip"
                 endc
