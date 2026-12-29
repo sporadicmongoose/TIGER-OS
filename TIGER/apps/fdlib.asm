@@ -1822,7 +1822,8 @@ fgc_t           ldx     cw_p,pcr
 fgc_1           lda     #':'
                 bsr     cw_c
                 lda     curDrive
-                IO      IO_DEVINFO
+                ldu     #0              ; (no copy of its name: U was anything, and
+                IO      IO_DEVINFO      ;   the name was written there)
                 bcs     fgc_2
                 leax    DE_SNAME,x
                 clrb

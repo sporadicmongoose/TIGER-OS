@@ -480,18 +480,22 @@ load_pane       sta     tmp_pane,pcr
                 lda     b,x
                 cmpa    #$FF
                 beq     lp_leg
-                pshs    y
-                IO      IO_DEVINFO      ; Y = its volume name, 0-ended
-                tfr     y,x
-                puls    y
+                pshs    y,u
+                leas    -34,s           ; (2026-12-29: its volume's name copied
+                leau    ,s              ;   here: Y's memory is gone after, on a
+                IO      IO_DEVINFO      ;   MOOH or Color Computer 3, and U was
+                leax    ,s              ;   anything)
+                ldy     34,s
                 bcs     lp_none
                 ldb     #16
 lp_vcp          lda     ,x+
                 sta     ,y+
-                beq     lp_vdn
+                beq     lp_vcx
                 decb
                 bne     lp_vcp
 lp_none         clr     ,y
+lp_vcx          leas    36,s
+                puls    u
                 bra     lp_vdn
 lp_leg          lda     #18             ; (no device table: the unit's
                 mul                     ;   DrACurDkNm entry; B = the unit)

@@ -39,6 +39,7 @@ Newest first. The Kernal's number is in brackets where it changed.
 
 #### Fixed
 - **File Copy and Disk Copy damaged everything after the first 7K or so** on a MOOH and a Color Computer 3, on every kind of drive. Seen as far back as 0.8.45; earlier versions were not looked at. A stock 64K should not have it (by the code; not tried).
+- Asking for the folder a program is in (`FD_GETCWD`) wrote a drive's name to an address that was never set, and could stop the program on a MOOH and a Color Computer 3. Commander did the same when it showed a drive's name, and on those machines read the name from the wrong memory.
 
 ### 0.8.65 [Kernal 0.2.66] (29 December)
 
