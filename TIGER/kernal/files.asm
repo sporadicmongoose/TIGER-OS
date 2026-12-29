@@ -1550,7 +1550,7 @@ tku_l           ldx     ,u++
 ; (2026-12-29: the Math and the Draw Library too: on a stock 64K they kept
 ; their 16 pages under the deskTop)
 tku_tab         fdb     tk_desc,gs_desc,ft_desc,ui_desc,io_desc,pr_desc,hw_desc
-                fdb     ma_desc,dw_desc,fh_desc,0
+                fdb     ma_desc,dw_desc,fh_desc,wm_desc,0
 tku_t
                 tst     <t_fblk         ; (0.952: a font in extended RAM: the
                 beq     tku_s           ;   system font again)
@@ -1633,6 +1633,9 @@ dw_desc         fcb     $FF,WL_B        ; (2026-12-29) Draw Library: as the Math
 fh_desc         fcb     $FF,$E1         ; (2026-12-29) Handles: files, terminals
                 fdb     s_fhmod         ;   and pipes (include/tty.inc, file.inc):
                 fdb     0               ;   beside the Sound Library, else the pool
+wm_desc         fcb     $FF,1           ; (2026-12-29) Window Manager: pool pages
+                fdb     s_wmmod         ;   while the program runs: its windows
+                fdb     0               ;   and the vectors' routines are in it
 kd_end
 s_ftmod         fcn     "File Tools"
 tk_cur          fdb     0               ; the module being called, then its
@@ -1659,6 +1662,7 @@ s_iomod         fcn     "I/O Library"
 s_prmod         fcn     "Print Library"
 s_mamod         fcn     "Math Library"
 s_dwmod         fcn     "Draw Library"
+s_wmmod         fcn     "Window Manager"
 s_fhmod         fcn     "Handles"
 s_hwmod         fcn     "HyFS Write"
 k_IOCall        leas    -2,s
@@ -1685,6 +1689,10 @@ ioc_q           cmpb    #64             ; (2026-12-29) 64-95: the Draw Library's
                 blo     ioc_q1          ;   (apps/drawlib.asm, include/draw.inc)
                 subb    #64
                 ldx     #dw_desc
+                cmpb    #16             ; (2026-12-29) 80-95: the window
+                blo     ioc_g           ;   manager's (apps/winmgr.asm)
+                subb    #16
+                ldx     #wm_desc
                 bra     ioc_g
 ioc_q1          cmpb    #42             ; (2026-12-22) 42-57, printing: the
                 blo     ioc_g           ;   Print Library's (apps/printer.asm)
