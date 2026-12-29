@@ -471,9 +471,11 @@ wo_c            clr     ,u+             ; (512 bytes)
                 decb
                 bne     wo_c
                 bsr     w_setarea
-                pshs    x               ; the desk: all of it, once
-                leax    wm_area,pcr
-                lbsr    s_mark
+                pshs    x               ; the desk: all of it, once, and the
+                leax    wm_area,pcr     ;   menu bar's rows (dk_dirty, dk_flag)
+                leau    dk_dirty,pcr
+                lbsr    r_add
+                clr     dk_dirty+R_T+1,pcr
                 puls    x
                 ldd     appMain         ; the vectors
                 std     old_main,pcr
@@ -526,11 +528,9 @@ wo_m2           sta     W_MINH,y
                 ldd     WN_EVENT,x
                 addd    appBase
                 std     W_EVENT,y
-                ldd     #$FFFF-WEM_MOVE
-                pshs    d
                 lda     WN_SIZE,x
                 cmpa    #WN_LEN
-                puls    d
+                ldd     #$FFFF-WEM_MOVE ; (the carry stays)
                 blo     wo_5
                 ldd     WN_EVENTS,x
 wo_5            std     W_MASK,y
@@ -658,6 +658,7 @@ wfr_new         lda     W_HND,y
 w_new1          bsr     t_mark
                 ldd     W_MENU,y        ; its menu
                 beq     wfr_5
+                addd    appBase
                 pshs    y
                 std     <r0
                 clra
@@ -1010,8 +1011,7 @@ w_area          lbsr    w_setarea
                 sta     <r2L
                 lda     wm_area+R_B+1,pcr
                 sta     <r2H
-                lda     #WC_MOVE
-                andcc   #$FE
+                lda     #WC_MOVE        ; (the carry is clear: w_setarea)
                 rts
 
 w_metrics       ldd     #TITLE*256      ; (WT_TITLE, WT_MENU)
@@ -1157,14 +1157,20 @@ v_key           lbsr    z_front
 ; drawing. The desk first, then the windows from the back, so that joined
 ; pieces (rg_over) come right too: those in front are drawn after them
 ;----------------------------------------------------------------------
-wm_update       tst     dk_flag,pcr     ; (never while an outline is on the screen)
+wm_update       leax    dk_dirty,pcr    ; (never while an outline is on the screen)
+                tst     R_SIZE,x
                 beq     wu_w
-                clr     dk_flag,pcr
-                leax    dk_dirty,pcr
+                clr     R_SIZE,x
                 bsr     rg_one
                 ldb     wm_n,pcr
                 bsr     rg_front
                 bsr     dk_draw
+                tst     dk_dirty+R_T+1,pcr
+                bne     wu_w
+                ldb     <mouseOn        ; the menu bar's rows too, the first time:
+                lslb                    ;   if there is a menu (SET_MENUON), it is
+                bpl     wu_w            ;   drawn over the desk again
+                jsr     ReDoMenu
 wu_w            ldb     wm_n,pcr
 wu_l            decb
                 bmi     wu_x
@@ -1272,18 +1278,11 @@ wdr_l           cmpb    rg_n,pcr
                 bsr     dc_org
                 stu     we_rec+WE_DC,pcr
                 leax    <wm_p,pcr
-                ldd     R_L,x
-                subd    W_IN+R_L,y
-                std     we_rec+WE_L,pcr
-                ldd     R_R,x
-                subd    W_IN+R_L,y
-                std     we_rec+WE_R,pcr
-                ldd     R_T,x
-                subd    W_IN+R_T,y
-                stb     we_rec+WE_T,pcr
-                ldd     R_B,x
-                subd    W_IN+R_T,y
-                stb     we_rec+WE_BOT,pcr
+                leau    we_rec+WE_L,pcr
+                bsr     wdr_c           ; (WE_L and WE_T, then WE_R and WE_BOT)
+                stb     WE_T-WE_R,u
+                bsr     wdr_c
+                stb     WE_BOT-WE_R-2,u
                 lda     #WE_DRAW
                 lbsr    w_ev
                 leax    <wm_p,pcr
@@ -1291,6 +1290,15 @@ wdr_l           cmpb    rg_n,pcr
 wdr_n           puls    b
                 incb
                 bra     wdr_l
+
+; X = a corner on the screen: at U its dot across, B = its row, as the window
+; Y counts them. X and U past it
+wdr_c           ldd     ,x++
+                subd    W_IN+R_L,y
+                std     ,u++
+                ldd     ,x++
+                subd    W_IN+R_T,y
+                rts
 
 wm_p            zmb     R_SIZE
 ; Y = a window, X = a part of its inside: the grip, if the window has one there
@@ -1355,8 +1363,7 @@ s_zone          bsr     s_can
                 std     <sz_x,pcr        ; dots past the right one
                 cmpd    #4
                 bgt     sz_0
-                clrb
-                pshs    b
+                clr     ,-s
                 ldd     <sz_x,pcr
                 ble     sz_1
                 ldb     #E_R
@@ -1377,15 +1384,14 @@ sz_3            ldd     <sz_y,pcr        ; the corners
                 cmpd    #1-GRIP
                 blt     sz_4
                 ldb     #E_R|E_B
-                stb     ,s
-                bra     sz_x1
+                bra     sz_5
 sz_4            ldb     ,s              ; (the left one has no grip inside)
                 beq     sz_x1
                 ldd     <sz_l,pcr
                 cmpd    #GRIP
                 bge     sz_x1
                 ldb     #E_L|E_B
-                stb     ,s
+sz_5            stb     ,s
 sz_x1           puls    a,pc
 sz_0            clra
                 rts

@@ -151,6 +151,11 @@ def run(pc, a=0, b=0, x=0, y=0, u=0):
             STATE["main"] += 1
             cpu.pc, cpu.s = r16(cpu.s) & 0xFFFF, cpu.s + 2
             continue
+        if cpu.pc == API["ReDoMenu"]:           # the program's menu bar: all $FF here
+            STATE["menus"] = STATE.get("menus", 0) + 1
+            m[0x400:0x400 + 13 * 32] = b"\xff" * (13 * 32)
+            cpu.pc, cpu.s = r16(cpu.s) & 0xFFFF, cpu.s + 2
+            continue
         if cpu.pc in (API["IOCall"], EV, API["EnterDeskTop"]):
             r = r16(cpu.s) & 0xFFFF
             if cpu.pc == EV:
@@ -231,6 +236,21 @@ wins, count, owner = {}, {}, {}
 BAR = random.Random(str(sys.argv)).choice((0, 13))               # a task bar's rows at the foot (barRows): never drawn on
 m[MM.get("barRows", 0x8EFD)] = BAR
 m[0x400:0x400 + 6144] = b"\xff" * 6144
+
+
+MENU = random.Random("menu" + str(sys.argv)).choice((0, 0x40))         # the program has a menu bar, or none
+m[API["mouseOn"]] |= MENU
+
+
+def top_rows():
+    """after the first pass: a program's menu bar as it was, or the desk up to the edge"""
+    top, desk = bytes(m[0x400:0x400 + 13 * 32]), bytes(m[0x400 + 13 * 32:0x400 + 15 * 32])
+    if MENU and any(b != 0xFF for b in top):
+        bad.append("drawn over the program's menu bar")
+    if STATE.get("menus", 0) != MENU >> 6:
+        bad.append("the menu bar was drawn again %d times" % STATE.get("menus", 0))
+    if not MENU and (b"\xff" * 4 in top or set(top) != {0x55, 0xAA}):
+        bad.append("the rows of the menu bar are not the desk's: %s" % set(top))
 
 
 def do_open():
@@ -422,6 +442,8 @@ most = 0
 for n in range(steps):
     what = "%d %s" % (n, one())
     loop()
+    if not count:
+        top_rows()
     if wins:
         check(what)
     most = max(most, len(wins))
@@ -430,9 +452,11 @@ for n in range(steps):
         break
 print("%d steps, up to %d windows at once, %d events, %d bytes of stack" %
       (n + 1, most, len(STATE["events"]), STATE["stack"]))
+if STATE.get("menus", 0) != MENU >> 6:
+    bad.append("the menu bar was drawn again later")
 if bad:
     print("\n".join(list(count.values())[-6:]))
     print("\n".join("BAD " + b for b in bad[:10]))
     sys.exit(1)
-print("all right: bar %d, %d sized by the edges, %d minimized" % (BAR,
+print("all right: bar %d, menu %d, %d sized by the edges, %d minimized" % (BAR, MENU > 0,
     sum(" size " in c and "not poss" not in c for c in count.values()), sum("WSV_MIN" in c for c in count.values())))
