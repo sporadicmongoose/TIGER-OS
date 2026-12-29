@@ -10,6 +10,7 @@ make a volume, folders, files of records, read them back, check a volume.
   hyfs.py get IMAGE /PATH HOSTFILE [--offset LSN]
   hyfs.py ls IMAGE [/PATH] [--offset LSN]
   hyfs.py check IMAGE [--offset LSN]
+  hyfs.py repair IMAGE [--offset LSN]
   hyfs.py temp IMAGE [RECORD:CLUSTERS ...] [--offset LSN]
   hyfs.py cleartemp IMAGE [--offset LSN]
   hyfs.py boot IMAGE [--offset LSN]   (reserve the 64K bootstrap area)
@@ -295,10 +296,12 @@ class Volume:
                 out.append((r, bytes(d[o:o + 24]), ("d", o)))
         elif d[0x27] == T_INDEX:
             c = u24(d[0x28:0x2B])
+            been = set()                # (2026-12-29: a chain that bites its tail)
             while c:
                 s = self.rd(self.c_lsn(c))
-                if bytes(s[0:2]) != b"RI" or not sound(s):
+                if c in been or bytes(s[0:2]) != b"RI" or not sound(s):
                     raise HyFSError("index block %d is damaged" % c)
+                been.add(c)
                 for k in range(REC_PER_INDEX):
                     o = 8 + 24 * k
                     out.append((s[2] + k, bytes(s[o:o + 24]), ("i", c, o)))
@@ -317,10 +320,12 @@ class Volume:
         if n == 0x80:
             out = []
             c = u24(e[10:13])
+            been = set()
             while c:
                 s = self.rd(self.c_lsn(c))
-                if bytes(s[0:2]) != b"RX" or not sound(s):
+                if c in been or bytes(s[0:2]) != b"RX" or not sound(s):
                     raise HyFSError("extent block %d is damaged" % c)
+                been.add(c)
                 for k in range(s[2]):
                     o = 8 + 6 * k
                     out.append((u24(s[o:o + 3]), u24(s[o + 3:o + 6])))
@@ -545,6 +550,7 @@ class Volume:
         out = [(a, 1)]
         d = self.rd_desc(a)
         if d[0x27] == T_INDEX:
+            self._entries(d)            # (raises if the chain is damaged)
             c = u24(d[0x28:0x2B])
             while c:
                 out.append((c, 1))
@@ -912,6 +918,7 @@ class Volume:
         if not sound(self.rd(self.sectors - 1)) or self.rd(self.sectors - 1) != self.rd(0):
             probs.append("the header's copy differs")
         seen = {}
+        been = {}                       # (2026-12-29) descriptors reached: the first path
 
         def take(c, n, who):
             for k in range(n):
@@ -920,6 +927,10 @@ class Volume:
                 seen[c + k] = who
 
         def visit(a, path, parent):
+            if a in been:               # (a folder in itself: it ran round for ever)
+                probs.append("%s: is the same as %s" % (path, been[a]))
+                return
+            been[a] = path
             try:
                 d = self.rd_desc(a)
             except HyFSError as e:
@@ -980,11 +991,205 @@ class Volume:
         if free != self.z_free:
             probs.append("free clusters: the header says %d, the map %d" % (self.z_free, free))
         for g in range(self.z_groups):
-            have = self.group_info(g)
+            have, at = self.group_info(g), self.z_map + self.z_groups + g * 4 // SECT
+            old = bytearray(self.rd(at))
             self.summarise(g)
-            if self.group_info(g) != have:
+            now = self.group_info(g)
+            self.wr(at, old)            # (check writes nothing)
+            if now != have:
                 probs.append("group %d's summary was wrong" % g)
         return probs
+
+    # -- the repair (2026-12-29)
+    def repair(self, when=bytes(7)):
+        """what check() finds put right, as far as nothing can be lost by it.
+        -> (what was done, what is left). docs/hyfs.md, "Check and repair"."""
+        done, left = [], []
+        seen, been, damaged = set(), set(), [False]
+
+        def clusters(a):
+            """the file's clusters, or None: damaged, or past the zone"""
+            try:
+                out = [c + k for c, n in self.all_clusters(a) for k in range(n)]
+            except (HyFSError, struct.error):
+                return None
+            return out if all(0 <= c < self.z_clusters for c in out) else None
+
+        def home(a):
+            return struct.unpack(">I", self.rd_desc(a)[0x20:0x24])[0]
+
+        def visit(a, path, parent):
+            been.add(a)
+            cl = clusters(a)
+            if cl is None:
+                left.append("%s: damaged, left as it is" % path)
+                damaged[0] = True
+                return
+            twice = [c for c in cl if c in seen]
+            if twice:
+                left.append("%s: %d clusters are another file's too" % (path, len(twice)))
+            seen.update(cl)
+            d = self.rd_desc(a)
+            if struct.unpack(">I", d[0x20:0x24])[0] != parent:
+                d[0x20:0x24] = struct.pack(">I", parent)
+                self.wr_desc(a, d)
+                done.append("%s: its folder address put right" % path)
+            if d[3] != K_FOLDER:
+                return
+            try:
+                ents = self.entries(a)
+            except HyFSError as e:
+                left.append("%s: %s" % (path, e))
+                damaged[0] = True
+                return
+            keep = []
+            for e in ents:
+                sub = path.rstrip("/") + "/" + e[0].decode(errors="replace")
+                try:
+                    dd = self.rd(self.c_lsn(e[1])) if 0 <= e[1] < self.z_clusters else b"no"
+                except HyFSError:
+                    dd = b"no"
+                if bytes(dd[0:2]) != b"RD":
+                    done.append("%s: named no file, taken out" % sub)
+                    continue
+                if not sound(dd):       # (a file whose descriptor is damaged: kept)
+                    left.append("%s: damaged, left as it is" % sub)
+                    damaged[0] = True
+                    been.add(e[1])
+                    keep.append(e)
+                    continue
+                if e[1] in been or e[1] in [k[1] for k in keep]:
+                    done.append("%s: another entry's file, taken out" % sub)
+                    continue
+                if home(e[1]) != a and named_by_home(e[1]):
+                    done.append("%s: belongs in another folder, taken out" % sub)
+                    continue
+                if dd[3] != e[2]:
+                    e = (e[0], e[1], dd[3]) + tuple(e[3:])
+                    done.append("%s: the entry's kind put right" % sub)
+                keep.append(e)
+            if keep != ents:
+                self.repair_entries(a, keep)
+            elif struct.unpack(">I", d[0x38:0x3C])[0] != len(ents):
+                d[0x38:0x3C] = struct.pack(">I", len(ents))
+                self.wr_desc(a, d)
+                done.append("%s: its count of entries put right" % path)
+            for e in keep:
+                if e[1] not in been:
+                    visit(e[1], path.rstrip("/") + "/" + e[0].decode(errors="replace"), a)
+
+        def named_by_home(a):
+            """the folder the descriptor says it is in has an entry for it"""
+            try:
+                return any(e[1] == a for e in self.entries(home(a)))
+            except (HyFSError, struct.error):
+                return False
+
+        visit(self.root, "/", self.root)
+        bc = struct.unpack(">I", self.h[0x28:0x2C])[0]
+        seen.update(range(bc, bc + u24(self.h[0x2C:0x2F])) if bc else ())
+        try:
+            for a in self.temps():
+                seen.update(clusters(a) or ())
+        except HyFSError as e:
+            left.append(str(e))
+            damaged[0] = True
+        # files no folder names: a sound descriptor in a cluster marked used
+        # that nothing has. Folders first, as they may name the others
+        lost = []
+        for kind, all_ in ((K_FOLDER, False), (K_FOLDER, True), (K_FILE, True)):
+            for c in range(self.z_clusters):
+                if c in seen or not self.used(c):
+                    continue
+                try:
+                    if self.rd_desc(c)[3] != kind:
+                        continue
+                except (HyFSError, struct.error):
+                    continue
+                cl = clusters(c)
+                if cl is None or any(x in seen or not self.used(x) for x in cl):
+                    continue
+                if not all_ and self.lost_inside(c, seen):
+                    continue            # (another lost folder names it)
+                lost.append(c)
+                visit(c, "(lost %d)" % c, home(c))
+        # the map, as the files use it. Nothing is freed while something is
+        # damaged: its clusters are not known
+        freed = 0
+        for g in range(self.z_groups):
+            s = old = self.rd(self.z_map + g)
+            s = bytearray(s)
+            for i in range(min(GROUP, self.z_clusters - g * GROUP)):
+                bit = 0x80 >> (i & 7)
+                if g * GROUP + i in seen:
+                    s[i >> 3] |= bit
+                elif s[i >> 3] & bit and not damaged[0]:
+                    s[i >> 3] &= ~bit
+                    freed += 1
+            if s != old:
+                self.wr(self.z_map + g, s)
+                done.append("group %d's map put right" % g)
+            have = self.group_info(g)
+            self.summarise(g)
+            if self.group_info(g) != have and s == old:
+                done.append("group %d's summary put right" % g)
+        if freed:
+            done.append("%d clusters in no file freed" % freed)
+        free = sum(not self.used(c) for c in range(self.z_clusters))
+        same = sound(self.rd(self.sectors - 1)) and self.rd(self.sectors - 1) == self.rd(0)
+        if free != self.z_free or not same:
+            self.z_free = free
+            self.write_header()
+            done.append("the header put right")
+        if lost:                        # the found ones into /Lost Files
+            if self.find(self.root, b"Lost Files") is None:
+                self.mkdir("/Lost Files", when)
+            fa = self.walk("/Lost Files")
+            n = 0
+            for a in lost:
+                while True:
+                    n += 1
+                    name = b"Found %d" % n
+                    if self.find(fa, name) is None:
+                        break
+                d = self.rd_desc(a)
+                d[0x20:0x24] = struct.pack(">I", fa)
+                d[0x09] &= ~2           # (not in the Trash)
+                self.wr_desc(a, d)
+                self._add(fa, name, a, d[3], d[0x24], struct.unpack(">I", d[0x2B:0x2F])[0])
+                done.append("/Lost Files/%s: a %s no folder named" % (name.decode(), "folder" if d[3] == K_FOLDER else "file"))
+        return done, left
+
+    def lost_inside(self, a, seen):
+        """a lost folder's own folder is lost too, and has an entry for it"""
+        f = struct.unpack(">I", self.rd_desc(a)[0x20:0x24])[0]
+        try:
+            return f != a and f not in seen and self.used(f) and any(e[1] == a for e in self.entries(f))
+        except (HyFSError, struct.error, IndexError):
+            return False
+
+    def repair_entries(self, a, ents):
+        """a folder's entries written into the blocks it has: no cluster is
+        taken or freed, as the map is not to be trusted yet"""
+        data, inline = self._pack(ents)
+        d = self.rd_desc(a)
+        if inline and d[0x27] != T_INLINE:
+            data, inline = seal(bytearray(data.ljust(SECT, b"\0"))), False     # (they'd fit there; they stay in a block)
+        if d[0x27] == T_INLINE:
+            d[0x40:0xFE] = data.ljust(0xFE - 0x40, b"\0")
+            d[0x26] = 1 if data else 0
+            d[0x2B:0x2F] = struct.pack(">I", len(data))
+            d[0x38:0x3C] = struct.pack(">I", len(ents))
+            self.wr_desc(a, d)
+            return
+        ex = [c + k for r, e, _ in self._entries(d) if r == 0 for c, n in self._extents(e) for k in range(n & ~UNWRITTEN)]
+        lsns = [self.c_lsn(c) + k for c in ex for k in range(self.spc)]
+        size = struct.unpack(">I", d[0x2B:0x2F])[0]
+        for i, lsn in enumerate(lsns[:(size + SECT - 1) // SECT]):
+            b = data[i * SECT:(i + 1) * SECT]
+            self.wr(lsn, bytearray(b) if b else seal(bytearray(SECT)))
+        d[0x38:0x3C] = struct.pack(">I", len(ents))
+        self.wr_desc(a, d)
 
 
 def a_after(c):
@@ -1116,6 +1321,13 @@ def main():
         for name, da, kind, fl, gt, size in v.entries(fa):
             print("%s %8d  %s" % ("d" if kind == K_FOLDER else "-", size, name.decode(errors="replace")))
         return
+    elif cmd == "repair":               # (2026-12-29)
+        done, left = v.repair()
+        for x in done:
+            print(x)
+        for x in left:
+            print("LEFT: " + x)
+        print("%d things put right, %d left" % (len(done), len(left)))
     elif cmd == "check":
         p = v.check()
         for x in p:

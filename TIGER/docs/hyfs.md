@@ -410,6 +410,30 @@ use" bit is set at mount and cleared at a clean unmount; found set, a
 check runs before anything is written (`tools/hyfs.py check` is the
 reference).
 
+## Check and repair (2026-12-29)
+
+`tools/hyfs.py check IMAGE` lists what is wrong and writes nothing;
+`tools/hyfs.py repair IMAGE` puts it right. The rules:
+
+- Nothing is written before the whole volume has been read, and a repaired
+  volume needs no second repair.
+- **An entry is taken out** when it names no descriptor (no "RD" there), when
+  it names a folder that is above it or a file that another entry has, or
+  when the file's own folder address names another folder that has it. (A
+  Trash holding itself, as 0.8.58 could make it, is the second kind. Until
+  now `check` ran into that loop.)
+- **Put right:** an entry's kind, a file's folder address, a folder's count,
+  the map, the groups' table, the header's free count and its copy in the
+  last sector.
+- **A file no folder names** (a sound descriptor in clusters marked used that
+  nothing else has) goes into the folder "Lost Files" as "Found 1", "Found 2"
+  and so on. A lost folder keeps what is in it.
+- **A descriptor with its "RD" but a wrong CRC is left alone**, with its
+  entry. Its clusters are not known, so while there is one on the volume no
+  cluster is freed: marked used is safe, marked free is not.
+- A folder's entries are written into the blocks it already has. No cluster
+  is taken before the map is right.
+
 ## Planned: compression (version 2, 2026-12-21)
 
 Per file, folder and volume, as NTFS's: "good enough", not the best.

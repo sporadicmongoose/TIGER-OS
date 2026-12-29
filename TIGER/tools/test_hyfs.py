@@ -211,4 +211,110 @@ v2.add_boot()
 ok(v2.boot_area() and v2.boot_area()[1] == 256, "added later")
 sound(v2, "a bootstrap area added later")
 
+# (2026-12-29) the repair
+def tree(v):
+    """{path: (contents by record) or None for a folder}"""
+    out = {}
+
+    def go(a, path):
+        for name, da, kind, *_ in v.entries(a):
+            p = path + "/" + name.decode()
+            out[p] = None if kind == hyfs.K_FOLDER else {r: v.read_record(da, r) for r in v.records(da)}
+            if kind == hyfs.K_FOLDER:
+                go(da, p)
+    go(v.root, "")
+    return out
+
+
+def fresh(rnd, shift=0):
+    v = hyfs.format_volume(bytearray(), 8192, b"Repair", shift, vid=7)
+    for p in ("/A", "/A/B", "/A/B/C", "/.Trash", "/D"):
+        v.makedirs(p)
+    for k in range(40):
+        p = rnd.choice(("", "/A", "/A/B", "/A/B/C", "/.Trash", "/D"))
+        v.put("%s/f%02d" % (p, k), bytes(rnd.randrange(256) for _ in range(rnd.choice((0, 5, 300, 3000)))))
+    return v
+
+
+def set_entry(v, fa, i, da, kind):
+    e = v.entries(fa)
+    e[i] = (e[i][0], da, kind) + tuple(e[i][3:])
+    v.repair_entries(fa, e)
+
+
+rnd = random.Random(1229)
+v = fresh(rnd)
+was = tree(v)
+ok(v.repair() == ([], []) and tree(v) == was, "a sound volume: nothing to do")
+# Thistle's find: 0.8.58's Trash, its second entry the Trash itself, size 0
+tr = v.walk("/.Trash")
+gone = v.entries(tr)[1]
+body = v.read_record(gone[1])
+set_entry(v, tr, 1, tr, hyfs.K_FOLDER)
+ok(any("is the same as" in x for x in v.check()), "a folder in itself is reported, not run round")
+done, left = v.repair()
+ok(not left, "nothing left: %s" % left)
+sound(v, "the spoilt Trash repaired")
+ok(v.get("/Lost Files/Found 1") == body, "the file that stood there is found")
+now = tree(v)
+ok(all(now[p] == was[p] for p in was if p != "/.Trash/" + gone[0].decode()), "every other file as it was")
+# damage of every kind, several at once
+for trial in range(300):
+    v = fresh(rnd, trial % 7 == 6)
+    was = tree(v)
+    hurt = set()
+    lost = []
+    for _ in range(rnd.randrange(1, 6)):
+        paths = [p for p in was if p not in hurt]
+        files = [p for p in paths if was[p] is not None]
+        what = rnd.randrange(9)
+        if what == 0:                   # map bits
+            for _ in range(20):
+                g = rnd.randrange(v.z_groups)
+                s = v.rd(v.z_map + g)
+                s[rnd.randrange(min(256, (v.z_clusters - g * 2048) // 8))] ^= 1 << rnd.randrange(8)
+                # (a file's own cluster marked free loses nothing by itself)
+                v.wr(v.z_map + g, s)
+        elif what == 1:
+            v.wr(v.z_map + v.z_groups, bytearray(256))
+        elif what == 2:
+            v.wr(v.sectors - 1, bytearray(256))
+        elif what == 3:
+            v.z_free = 77
+            v.write_header()
+        elif files:
+            p = rnd.choice(files)
+            fa, name = v._parent(p)
+            e = v.entries(fa)
+            i = [x[0] for x in e].index(name)
+            if what == 4:               # an entry naming nothing
+                v.wr(v.c_lsn(e[i][1]), bytearray(256))
+                hurt.add(p)
+            elif what == 5:             # its folder address
+                d = v.rd_desc(e[i][1])
+                d[0x20:0x24] = bytes(4)
+                v.wr_desc(e[i][1], d)
+            elif what == 6:             # a count
+                d = v.rd_desc(fa)
+                d[0x38:0x3C] = b"\0\0\1\0"
+                v.wr_desc(fa, d)
+            elif what == 7:             # its entry made the folder's own
+                set_entry(v, fa, i, fa, hyfs.K_FOLDER)
+                hurt.add(p)
+                lost.append(was[p])
+            elif what == 8:             # its entry gone
+                v.repair_entries(fa, e[:i] + e[i + 1:])
+                hurt.add(p)
+                lost.append(was[p])
+    bits = {c for c in range(v.z_clusters) if v.used(c)}
+    done, left = v.repair()
+    p2 = v.check()
+    ok(not p2, "trial %d sound after: %s" % (trial, p2[:3]))
+    now = tree(v)
+    ok(all(now.get(p, 0) == was[p] for p in was if p not in hurt), "trial %d: files not hurt are as they were" % trial)
+    found = [now[p] for p in now if p.startswith("/Lost Files/")]
+    # (a lost file whose own cluster a map fault marked free can't be told from a freed one)
+    if len(found) < len(lost):
+        ok(any("map" in x for x in done), "trial %d: a lost file not found without a map fault" % trial)
+    ok(v.repair() == ([], []), "trial %d: a second time nothing to do" % trial)
 print("test_hyfs: %d checks. All passed." % n)
