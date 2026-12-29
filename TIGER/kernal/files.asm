@@ -121,14 +121,58 @@ s_fusr          fcn     "USER"
 ; USER/.profile names). Not while it is being found (File Tools itself is
 ; loaded through FindFile: the current folder and System then)
 SP_N            equ     10
-sp_get          tst     sp_busy
-                bne     spg_x
-                lda     curDrive
+; (2026-12-29) Two are kept, the one in use in ffs_tab and another drive's
+; (sp_alt), the system drive's always: it was made again at each change of the
+; drive, by File Tools, 19 pages. With a floppy's window on a stock 64K there
+; was no room for them, the system's path stayed empty, and the UI Library was
+; not found (no window frame). sp_drv = $FF: neither holds any more
+sp_is           lda     curDrive        ; Z set: ffs_tab is this disk's
                 cmpa    sp_drv
-                bne     spg_n
+                bne     spi_x
                 ldd     curDirHead+RBF_DD_DSK
                 cmpd    sp_id
-                beq     spg_x
+spi_x           rts
+sp_xch          pshs    u               ; the two change places
+                ldx     #ffs_tab
+                ldu     #sp_alt
+                ldb     #SP_N
+spx_l           pshs    b
+                ldd     ,x
+                pshs    d
+                ldd     ,u
+                std     ,x++
+                puls    d
+                std     ,u++
+                puls    b
+                decb
+                bne     spx_l
+                ldx     sp_id
+                ldd     sp_aid
+                std     sp_id
+                stx     sp_aid
+                lda     sp_drv
+                ldb     sp_adrv
+                stb     sp_drv
+                sta     sp_adrv
+                puls    u,pc
+sp_get          tst     sp_busy
+                lbne    spg_x
+                bsr     sp_is
+                lbeq    spg_x
+                lda     sp_drv
+                inca
+                bne     spg_o
+                                        ; (neither: the other one as well)
+                deca
+                sta     sp_adrv
+                bra     spg_n
+spg_o           bsr     sp_xch
+                bsr     sp_is
+                lbeq    spg_x
+                lda     sp_drv          ; (the system's stays, the other goes)
+                cmpa    sysDrv
+                bne     spg_n
+                bsr     sp_xch
 spg_n           lda     curDrive
                 sta     sp_drv
                 ldd     curDirHead+RBF_DD_DSK
@@ -171,6 +215,9 @@ sp_bld          leas    -2,s            ; (as if from a jump-table entry)
 sp_busy         fcb     0
 sp_drv          fcb     $FF
 sp_id           fdb     0
+sp_adrv         fcb     $FF
+sp_aid          fdb     0
+sp_alt          zmb     SP_N*2
 sp_i            fcb     0
 
 ; ff_dir: D = a folder's FD LSN: the entry named r6 in it (as FindFile)
@@ -1152,6 +1199,11 @@ k_StartAppl     orcc    #CC_I|CC_F      ; mask interrupts during re-init
                 stx     StringFaultVec
                 stx     recoverVector
                 stx     textTo          ;   (text on the screen)
+                ldx     ffs_tab         ; (2026-12-29: no path found: no room for
+                bne     sta_1           ;   File Tools then, or no system disk:
+                lda     #$FF            ;   looked for again)
+                sta     sp_drv
+sta_1
                 clr     NumTimers
                 lda     <mouseOn
                 anda    #~(SET_MENUON|SET_ICONSON)

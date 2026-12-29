@@ -7,9 +7,11 @@
           128K. The Draw Library must be in a block of extended RAM
   verify  a stock 64K on a HyFS drive: after Disk Utilities' Verify the UI
           Library must be back, or the folder's window has no frame
+  floppy  the same machine: a click on FD0: opens its window, with a frame
 From TIGER/, about two minutes.  tools/check_rooms.py [--shots DIR]"""
 import os
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -18,10 +20,12 @@ B = "build/coco2/"
 Q = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 T = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else tempfile.mkdtemp(prefix="rooms")
 SYM = {}
-APPS = """76 key enter|110 key enter|140 key enter|175 point 28 5|175.3 click|195 point 40 82|195.3 click|245 snap 0
+APPS = """76 key enter|110 key enter|140 key enter|175 point 28 5|175.3 click|195.45 point 40 82|195.75 click|245 snap 0
 250 kdown shift|250.1 kdown clear|250.2 kdown break|250.4 kup break|250.5 kup clear|250.6 kup shift|285 snap 1|end 286"""
 VERIFY = """100 type AL|104 key enter|135 key enter|160 key enter|200 point 234 92|200.3 dclick|236 ckey d
 275 point 122 52|275.3 click|335 snap 0|337 key enter|380 snap 1|end 382"""
+
+FLOPPY = """100 type AL|104 key enter|135 key enter|160 key enter|195 point 234 26|195.3 click|255 snap 1|end 257"""
 
 
 def start(name, disk, steps, args, env):
@@ -49,10 +53,13 @@ for line in open(B + "kernal720.lst", errors="replace"):
 hd = os.path.join(T, "h.vhd")
 subprocess.run([sys.executable, "tools/mkhdd.py", "--mb", "8", "--hyfs", "--system", B + "system.dsk", "--drives", "1,0,0,0", hd],
                check=True, **Q)
+hd2 = os.path.join(T, "h2.vhd")
+shutil.copy(hd, hd2)
 CC3 = ["--machine", "coco3"]
 runs = [start("mooh", B + "tigertest.dsk", APPS, ["--mooh"], {}), start("coco3", B + "tigertest.dsk", APPS, CC3, {}),
         start("coco3-128", B + "tigertest.dsk", APPS, CC3 + ["--", "-ram", "128"], {}),
-        start("verify", B + "tigerhdlaunch720.dsk", VERIFY, [], {"IDEHD": hd})]
+        start("verify", B + "tigerhdlaunch720.dsk", VERIFY, [], {"IDEHD": hd}),
+        start("floppy", B + "tigerhdlaunch720.dsk", FLOPPY, [], {"IDEHD": hd2})]
 for r in runs:
     r.wait()
 bad = 0
@@ -68,7 +75,9 @@ for name, what in (("mooh", 1), ("coco3", 1), ("coco3-128", 0)):
         e.append("the Task Manager without the UI Library")
     print("check_rooms: %s: %s" % (name, "; ".join(e) or "ok"))
     bad += bool(e)
-e = at("verify", 1, "ui_desc") == 0xFF
-print("check_rooms: verify: %s" % ("no UI Library after it" if e else "ok"))
-print("check_rooms: %d failed" % (bad + e))
-sys.exit(bool(bad + e))
+for name in ("verify", "floppy"):
+    e = at(name, 1, "ui_desc") == 0xFF
+    print("check_rooms: %s: %s" % (name, "no UI Library after it" if e else "ok"))
+    bad += e
+print("check_rooms: %d failed" % bad)
+sys.exit(bool(bad))
