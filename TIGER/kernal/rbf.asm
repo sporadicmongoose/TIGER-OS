@@ -322,6 +322,15 @@ k_GetCurDir     lbsr    rbf_mount
                 ldx     #0
 gcd_x           rts
 
+; rbf_up: rbf_scratch = a folder's descriptor: Z clear, D = the folder it is in,
+; as the HyFS view says it ($FC; a segment's count, $FE, 0); Z set: an RBF
+; folder, whose first sector has ".."
+rbf_up          ldd     rbf_scratch+$FE
+                bne     rbu_n
+                ldd     rbf_scratch+$FC
+                rts
+rbu_n           clra                    ; (Z set)
+                rts
 k_SetCurDir     pshs    d
                 lbsr    rbf_mount
                 bcs     scd_e
@@ -335,6 +344,8 @@ scd_1           cmpd    #$FFFF          ; $FFFF: the parent, from ".." (the
                 ldx     #rbf_scratch
                 lbsr    rbf_read_lsn
                 bcs     scd_e
+                lbsr    rbf_up          ; (2026-12-29: a HyFS folder has no "..")
+                bne     scd_2
                 ldd     rbf_scratch+RBF_FD_SEG+1
                 ldx     #rbf_scratch
                 lbsr    rbf_read_lsn

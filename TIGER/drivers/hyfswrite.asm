@@ -132,7 +132,7 @@ hm_go           sta     hm_op,pcr
                 leax    rw2,pcr         ; (as it is on the disk: in_rng)
                 jsr     [w_inrw,pcr]
                 lbcc    wd_dir          ; a folder's block (U its range)
-                ldd     wv_lsn,pcr      ; data: as it is
+wd_raw          ldd     wv_lsn,pcr      ; data: as it is
                 ldx     wv_buf,pcr
                 jmp     [wv_wr,pcr]
                 endc
@@ -162,7 +162,14 @@ raw_at          jmp     [w_rd,pcr]
 ; wd_fd: an RBF FD (wv_buf) over a HyFS descriptor (rw2): its size, times
 ; and record 0 brought up to date; a folder's blocks remembered again
 ;----------------------------------------------------------------------
-wd_fd           lda     rw2+$27,pcr     ; (index blocks: not written yet;
+wd_fd           ldx     wv_buf,pcr      ; (2026-12-29) a folder where a file was, or
+                lda     rw2+3,pcr       ;   the other way: an old descriptor whose
+                eora    #2              ;   mark was left (all but the first 2048
+                beq     wdf_d           ;   clusters', until 0.8.59): as it is, and
+                lda     #$80            ;   its entry makes it a new one
+wdf_d           eora    FD_ATT,x
+                bpl     wd_raw
+                lda     rw2+$27,pcr     ; (index blocks: not written yet;
                 bne    rvw_ro          ;   2026-12-22: extent blocks are)
                 ldx     wv_buf,pcr
                 leau    rw2,pcr
@@ -780,8 +787,9 @@ wo_u            inc     wf_k,pcr
                 sta     wo_nx,pcr
                 lsla
                 leax    wo_tab,pcr
-                puls    d
-                std     a,x
+                leax    a,x             ; (2026-12-29: A was the cluster's high
+                puls    d               ;   byte by then: remembered only below
+                std     ,x              ;   cluster 2048, else a byte pair spoilt)
 wo_n            ldb     ,y
                 clra
                 leay    d,y

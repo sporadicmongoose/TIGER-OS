@@ -76,6 +76,7 @@ ftm_m           fcb     $80,$40,$C0,0   ; MakeDir, MoveFile, RenameFile, the pat
                                         ;   SaveFile
                 fcb     $A0,0,0         ; BldGDirEntry, GetFreeDirBlk, SwapScan
                 fcb     0,0,0,0
+                fcb     $80,$80         ; FdMake, FdSize
 
 ;----------------------------------------------------------------------
 ; (2026-12-21) a call on a HyFS drive of 256-byte clusters (the HyFS
@@ -99,13 +100,17 @@ ft_hy0          pshs    d,x,y,u
                 beq     fh0_x
                 cmpb    #16*3
                 beq     fh0_x
+                cmpb    #21*3           ; (FdMake, FdSize: as the others)
+                bhs     fh0_w
                 cmpb    #17*3           ; (2026-12-27) the writer is in the
                 bhs     fh0_h           ;   block HyFS has of its own (MOOH,
-                tst     23,u            ;   Color Computer 3): nothing to load
+fh0_w           tst     23,u            ;   Color Computer 3): nothing to load
                 bne     fh0_x
 fh0_h           ldx     #hw_desc        ; (2026-12-22: the Kernal's, so a
                 cmpb    #17*3           ;   File Tools loaded again finds it)
                 blo     fh0_d
+                cmpb    #21*3
+                bhs     fh0_d
                 leax    s_hmmod,pcr     ; (2026-12-26) 17-20: "HyFS Memory",
                 stx     hm_dsc+2,pcr    ;   the temporary files' calls (loaded
                 leax    hm_dsc,pcr      ;   and let go inside the call: its
@@ -173,6 +178,8 @@ ft_tab          lbra    tk_mkdir        ; 0: MakeDir
                 lbra    tk_hygrow       ; 18: HyGrow   calls, memory backed by
                 lbra    tk_hyruns       ; 19: HyRuns   temporary files; the
                 lbra    tk_hydel        ; 20: HyDel    memory manager's, private)
+                lbra    tk_fdmake       ; 21: FdMake (2026-12-29: Handles', apps/
+                lbra    tk_fdsize       ; 22: FdSize   fdlib.asm, private)
 
 ;----------------------------------------------------------------------
 ; (2026-12-26) HyFS's own calls on the current drive (docs/hyfs.md,
@@ -560,6 +567,8 @@ tk_movef        pshs    u,y
                 lbcs    mv_x
                 tst     rbf_scratch+RBF_FD_ATT
                 bpl     mv_1
+                jsr     rbf_up          ; (2026-12-29: a HyFS folder has no "..":
+                bne     mv_1            ;   its second file's entry was spoilt)
                 ldd     rbf_scratch+RBF_FD_SEG+1
                 std     mv_t
                 lbsr    r_s
@@ -608,11 +617,13 @@ mvi_l           cmpd    md_fd
                 std     mv_t
                 lbsr    r_s
                 bcs     mvi_x
+                jsr     rbf_up
+                bne     mvi_u
                 ldd     rbf_scratch+RBF_FD_SEG+1
                 lbsr    r_s
                 bcs     mvi_x
                 ldd     rbf_scratch+RBF_DIR_ENT+RBF_DIR_FD+1 ; its ".."
-                cmpd    mv_t            ; (the top's is itself)
+mvi_u           cmpd    mv_t            ; (the top's is itself)
                 bne     mvi_l
 mvi_ok          andcc   #~CC_C
 mvi_x           rts
@@ -2007,6 +2018,200 @@ sgde_cp         lda     ,y+
 
 sf_err          puls    u,pc
 
+;----------------------------------------------------------------------
+; 21: FdMake (2026-12-29; the Handles module's): r0 = a name (0-ended, up to
+; 28) that the current folder doesn't have yet (its caller looked), A = 0 a
+; plain file, empty; else a folder -> X = its descriptor's LSN. Carry set, X =
+; the error
+;----------------------------------------------------------------------
+tk_fdmake       pshs    u,y
+                pshs    a
+                jsr     rbf_mount
+                puls    a
+                lbcs    md_err
+                ldx     <r0
+                stx     md_name
+                tsta
+                beq     fdm_f
+                puls    u,y             ; a folder: MakeDir's way, from where the
+                                        ;   name isn't looked for (its FindFile
+                                        ;   goes along the search path)
+                bsr     fdm_dir
+                bcs     fdm_x
+                ldx     md_l
+fdm_x           rts
+fdm_dir         pshs    u,y
+                lbra    md_new
+fdm_f           ldd     #1
+                lbsr    al_list
+                lbcs    md_err
+                ldd     dp_n+1
+                std     fz_fd,pcr
+                lbsr    c_d
+                lda     #$0B            ; the owner reads and writes, others read
+                sta     diskBlkBuf+RBF_FD_ATT
+                lda     #1
+                sta     diskBlkBuf+RBF_FD_LNK
+                ldx     #diskBlkBuf+RBF_FD_DAT
+                jsr     md_date
+                ldx     #diskBlkBuf+13
+                jsr     md_date
+                clr     diskBlkBuf+RBF_FD_SEG
+                clr     diskBlkBuf+RBF_FD_SEG+1
+                ldd     fz_fd,pcr
+                lbsr    w_d
+                bcs     fdm_e
+                ldx     md_name
+                ldd     fz_fd,pcr
+                jsr     f_put_ent
+                bcs     fdm_e
+                ldx     fz_fd,pcr
+                andcc   #~CC_C
+                puls    u,y,pc
+fdm_e           pshs    x               ; its sector given back
+                ldx     #dp_n
+                jsr     md_clr
+                ldd     fz_fd,pcr
+                std     dp_n+1
+                ldd     #1
+                std     dp_n+3
+                ldy     #dp_n
+                lbsr    fr_list
+                puls    x
+                lbra    md_err
+
+;----------------------------------------------------------------------
+; 22: FdSize: D = a plain file's descriptor, r0 = 6 bytes: its size (4), the
+; sectors it should have at least (2; those its size needs are always kept, all
+; others given back) -> X = how many it has now. Carry set, X = the error, and
+; the file as it was. More room: the map first, then the descriptor; less: the
+; descriptor first
+;----------------------------------------------------------------------
+tk_fdsize       pshs    u,y
+                std     fz_fd,pcr
+                jsr     rbf_mount
+                lbcs    md_err
+                ldu     <r0
+                lda     ,u              ; (16-bit sector numbers)
+                lbne    fz_full
+                ldd     1,u             ; the sectors its size needs
+                tst     3,u
+                beq     fz_1
+                addd    #1
+                lbcs    fz_full
+fz_1            cmpd    4,u
+                bhs     fz_2
+                ldd     4,u
+fz_2            std     fz_n,pcr
+                ldd     fz_fd,pcr
+                lbsr    r_s
+                lbcs    md_err
+                bsr     fz_cnt          ; D = what it has
+                subd    fz_n,pcr
+                lbeq    fz_put
+                bhi     fz_less
+                coma                    ; more
+                comb
+                addd    #1
+                lbsr    al_list
+                lbcs    md_err
+                ldd     fz_fd,pcr       ; (the map's reads may have used it)
+                lbsr    r_s
+                lbcs    md_err
+                bsr     fz_cnt          ; Y = past its last segment
+                ldu     #dp_n
+fz_a            ldd     3,u
+                lbeq     fz_put
+                cmpy    #rbf_scratch+RBF_FD_SEG
+                beq     fz_new
+                ldd     -4,y            ; right after the last one: joined
+                addd    -2,y
+                cmpd    1,u
+                bne     fz_new
+                ldd     -2,y
+                addd    3,u
+                bcs     fz_new
+                std     -2,y
+                bra     fz_an
+fz_new          cmpy    #rbf_scratch+RBF_FD_SEG+48*5
+                bhs     fz_many
+                clr     ,y
+                ldd     1,u
+                std     1,y
+                ldd     3,u
+                std     3,y
+                leay    5,y
+fz_an           leau    5,u
+                bra     fz_a
+fz_many         ldy     #dp_n           ; in too many pieces: given back
+                lbsr    fr_list
+fz_full         ldx     #INSUFF_SPACE
+                lbra    md_err
+; the sectors rbf_scratch's descriptor has: D; Y past its last segment
+fz_cnt          ldy     #rbf_scratch+RBF_FD_SEG
+                ldd     #0
+fz_c            ldx     3,y
+                beq     fz_cx
+                addd    3,y
+                leay    5,y
+                cmpy    #rbf_scratch+RBF_FD_SEG+48*5
+                blo     fz_c
+fz_cx           rts
+; fewer: the segments past fz_n to dp_n, out of the descriptor
+fz_less         ldx     #dp_n
+                jsr     md_clr
+                ldd     fz_n,pcr
+                std     fz_k,pcr
+                ldy     #rbf_scratch+RBF_FD_SEG
+                ldu     #dp_n
+fz_l            cmpy    #rbf_scratch+RBF_FD_SEG+48*5
+                bhs     fz_lw
+                ldd     3,y
+                beq     fz_lw
+                cmpd    fz_k,pcr
+                bls     fz_lk           ; (all of it stays)
+                subd    fz_k,pcr        ; what goes
+                std     3,u
+                ldd     1,y
+                addd    fz_k,pcr
+                std     1,u
+                leau    5,u
+                ldd     fz_k,pcr
+                std     3,y
+                bne     fz_l0
+                std     1,y
+                sta     ,y
+fz_l0           ldd     #0
+                bra     fz_ln
+fz_lk           ldd     fz_k,pcr
+                subd    3,y
+fz_ln           std     fz_k,pcr
+                leay    5,y
+                bra     fz_l
+fz_lw           bsr     fz_wr
+                lbcs    md_err
+                ldy     #dp_n
+                lbsr    fr_list
+                lbcs    md_err
+                bra     fz_ok
+fz_put          bsr     fz_wr
+                lbcs    md_err
+fz_ok           ldx     fz_n,pcr
+                andcc   #~CC_C
+                puls    u,y,pc
+; the descriptor written: the size, the date
+fz_wr           ldu     <r0
+                ldd     ,u
+                std     rbf_scratch+RBF_FD_SIZ
+                ldd     2,u
+                std     rbf_scratch+RBF_FD_SIZ+2
+                ldx     #rbf_scratch+RBF_FD_DAT
+                jsr     md_date
+                ldd     fz_fd,pcr
+                lbra    w_s
+fz_fd           fdb     0
+fz_n            fdb     0
+fz_k            fdb     0
 
 ft_none         orcc    #1
                 rts

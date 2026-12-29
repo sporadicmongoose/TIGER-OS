@@ -369,21 +369,21 @@ rv_lsn0         lbsr    raw
                 ldx     rv_buf,pcr
                 ldd     ,x
                 cmpd    #$4879          ; "Hy"
-                lbne    ok
+                bne     rvl_no
                 ldd     2,x
                 cmpd    #$4653          ; "FS"
-                lbne    ok
+                bne     rvl_no
                 lda     4,x             ; format 1
                 cmpa    #1
-                lbne    ok
+                bne     rvl_no
                 lda     6,x             ; S 0-7 (2026-12-21: 0 too, TIGER's
                 cmpa    #7              ;   format; its map shown exactly)
                 lbhi    ok
                 ldd     8,x             ; 65535 sectors at most
-                lbne    ok
+                bne     rvl_no
                 lda     7,x             ; one zone
                 cmpa    #1
-                lbne    ok
+rvl_no          lbne    ok
                 ldu     rv_ds,pcr
                 lda     6,x
                 sta     DS_SH,u
@@ -609,7 +609,11 @@ mk_fd           lda     rw1+3,pcr       ; (its kind kept: rw1 is used for
                 ldb     rw1+3,pcr
                 cmpb    #2
                 bne     mf_a
-                lda     #$BF            ; a folder
+                ldd     rw1+$22,pcr     ; a folder: the one it is in, which HyFS
+                lbsr    clsn            ;   keeps in no ".." entry: its LSN in the
+                std     $FC,x           ;   last segment's place (its count 0;
+                                        ;   2026-12-29)
+                lda     #$BF
 mf_a            sta     FD_ATT,x
                 ldd     rw1+4,pcr
                 std     FD_OWN,x
@@ -683,9 +687,9 @@ mf_bn           ldd     rw1+4,pcr        ; the next block
                 bra     mf_bl
 mf_x            lda     mf_kd,pcr       ; a folder: its blocks remembered
                 cmpa    #2
-                lbne    ok
+                bne     mf_xo
                 lbsr    rng_fd
-                lbra    ok
+mf_xo           lbra    ok
 
 ; Y -> an extent (3: cluster, 3: count): an RBF segment
 ext_add         pshs    y

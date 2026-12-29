@@ -99,6 +99,9 @@ works unchanged:
   (in the Trash, names over 29 bytes) are kept after the others if they
   fit, and the block may not hold more than its 254 bytes: names of 16
   bytes (GEOS's) always fit eight.
+- **The folder a folder is in** (2026-12-29): HyFS keeps no "..", so the view puts the LSN of the parent's descriptor
+  at $FC of a folder's RBF descriptor (the last segment's place, whose count at $FE is 0). The Kernal's `rbf_up` reads
+  it there, and only on an RBF disk (0 there) from the ".." entry.
 - **A descriptor whose entry goes** is remembered; when the map then
   frees its sector, its "RD" mark is cleared, so a stale descriptor is
   never taken for a new file's.

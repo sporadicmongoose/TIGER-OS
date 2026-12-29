@@ -562,12 +562,16 @@ fw_x            rts
 fw_sub          ldx     #diskBlkBuf     ; its descriptor, its first sector
                 jsr     ReadLSN         ;   (".." the second entry)
                 bcs     fw_x
-                ldd     diskBlkBuf+RBF_FD_SEG+1
+                ldd     diskBlkBuf+$FE  ; (2026-12-29: a HyFS folder has none, its
+                bne     fw_up           ;   descriptor says it: kernal/rbf.asm's
+                ldd     diskBlkBuf+$FC  ;   rbf_up)
+                bne     fw_ab
+fw_up           ldd     diskBlkBuf+RBF_FD_SEG+1
                 ldx     #diskBlkBuf
                 jsr     ReadLSN
                 bcs     fw_x
                 ldd     diskBlkBuf+32+RBF_DIR_FD+1
-                ldx     #diskBlkBuf     ; the folder above: its sectors
+fw_ab           ldx     #diskBlkBuf     ; the folder above: its sectors
                 jsr     ReadLSN
                 bcs     fw_x
                 ldd     diskBlkBuf+RBF_FD_SEG+1
