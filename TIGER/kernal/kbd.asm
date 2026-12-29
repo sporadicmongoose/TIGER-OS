@@ -94,8 +94,9 @@ ks_any          ora     ,x+
                 lda     <kb_cur+7       ; SHIFT: row 6 of column 7
                 anda    #$40
                 sta     <kb_shift
-                lda     <kb_cur+1       ; CLEAR: row 6 of column 1. Held
-                anda    #$40            ;   with a key it makes a shortcut
+                lda     <kb_cur+1       ; CLEAR: row 6 of column 1, or CTRL on a
+                ora     <kb_cur+4       ;   Color Computer 3 (column 4;
+                anda    #$40            ;   2026-12-29). Held with a key it makes a shortcut
                 bne     ks_clh          ;   (the key's code + $80, as GEOS's
                 tst     kb_clrh         ;   Commodore-key shortcuts); alone,
                 beq     ks_cl0          ;   it is CLEAR on release
