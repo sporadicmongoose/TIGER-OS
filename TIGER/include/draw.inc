@@ -49,13 +49,16 @@ DR_NUMBER       equ     45      ; X = a number, Y = a point, B = PutDecimal's
 
 ; Pictures (2026-12-29): 1 to 1023 dots wide, 1 to 255 high, 1 bit a dot or 4
 ; (16 colours), whatever the screen has. X = the error: INV_PARAM, or
-; INSUFF_SPACE (more than 126K, or no room). GC_PIC draws into one: all the
-; shapes, DR_IMAGE and DR_COPY, not yet text and numbers (NOT_AVAILABLE).
+; INSUFF_SPACE (more than 126K, or the virtual memory is full). GC_PIC draws
+; into one: every call that draws. Text there needs some pages of the pool while
+; it is drawn (2 for the system font): NO_MEMORY if they aren't there. SET_REVERSE
+; colours the letters' boxes and leaves the letters; with a GC_BG they are in it.
 ; DR_INIT's clip box is the screen's: for a larger picture set GC_R and GC_B.
 ; With 1 bit a colour is dots, as on a screen of 2 colours; copied to 4 bits
 ; it is black and white, and 4 bits copied to 1 the dark colours are black.
-; On a stock 64K there are none: DR_NEWPIC answers INSUFF_SPACE (the library is
-; smaller there, for the windows' sake). A program has to be ready for that. EnterDeskTop frees them all.
+; On a stock 64K there are none: DR_NEWPIC answers NO_MEMORY (the library is
+; smaller there, for the windows' sake). A program has to be ready for that.
+; EnterDeskTop frees them all.
 
 ; the record. GC_LEN first, so it can grow: DR_INIT sets it, a call reads no
 ; further than it says

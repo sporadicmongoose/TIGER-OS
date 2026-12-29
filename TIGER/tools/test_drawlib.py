@@ -47,7 +47,7 @@ bus = T.Bus()
 code = open(raw, "rb").read()
 bus.m[LIB:LIB + 0x2000] = b"\xFF" * 0x2000              # (what is after a module is not 0 on a real machine)
 bus.m[LIB:LIB + len(code)] = code
-END = LIB + len(code) + 34 * 14 + 34 * 2 + 34 * 4 + 480
+END = LIB + len(code) + 34 * 12 + 34 * 2 + 34 * 4
 assert END <= GC, "no room"
 bus.m[MM["scrWidth"]], bus.m[MM["scrWidth"] + 1], bus.m[MM["scrHeight"]] = 1, 0, 192
 T.call(bus, "sv_init")
@@ -109,8 +109,32 @@ def vm_free(c):
     c.cc &= ~1
 
 
+# the pool: one piece at a time, for the strip that text goes into a picture by
+STRIP, POOL, LEAKS = 0x6000, [], []
+
+
+def mm_get(c):
+    n = c.b * 256
+    c.a, c.b, c.y, c.u = (R.randrange(256) for _ in range(4))
+    if VMFULL[0]:
+        c.cc |= 1
+        return
+    assert not POOL and 0 < n <= 0xF00, "the pool: %d" % n
+    POOL.append(n)
+    bus.m[STRIP:STRIP + n + 256] = b"\xA5" * (n + 256)
+    c.x, c.cc = STRIP, c.cc & ~1
+
+
+def mm_put(c):
+    n = POOL.pop()
+    assert (c.x, c.b * 256) == (STRIP, n), "mm_rel"
+    if bytes(bus.m[STRIP + n:STRIP + n + 256]) != b"\xA5" * 256:
+        LEAKS.append("past the strip")
+
+
 VMFULL = [0]
-VMC = {API["VMAlloc"]: vm_alloc, API["VMMap"]: vm_map, API["VMUnmap"]: vm_unmap, API["VMFree"]: vm_free}
+VMC = {API["VMAlloc"]: vm_alloc, API["VMMap"]: vm_map, API["VMUnmap"]: vm_unmap, API["VMFree"]: vm_free,
+       SYM["mm_alloc"]: mm_get, SYM["mm_rel"]: mm_put}
 
 
 def r16(a):
@@ -512,7 +536,7 @@ if not lib(FILL, b=1, x=ARG).cc & 1:
     bad.append("GXF_XOR: no error")
 if SMALL:                                               # no picture to be had, none to draw in or copy from
     gc()
-    for k, x, want in ((NEWPIC, 40, 3), (FREEPIC, 0, 17)):
+    for k, x, want in ((NEWPIC, 40, 0x40), (FREEPIC, 0, 17)):
         cpu = lib(k, a=1, b=1, x=x, y=20)
         if not cpu.cc & 1 or cpu.x != want:
             bad.append("call %d without pictures: %d" % (k, cpu.x))
@@ -712,11 +736,77 @@ for W2, H2 in () if SMALL else ((256, 192), (320, 225)):
             bad.append("%d wide, call %d (%d), %s -> %s, %s %s: %s" % (
                 W2, n, k, frm and (frm.w, frm.bits), to and (to.w, to.bits), g, [r16(ARG + (k == COPY) + 2 * i) for i in range(6)], e))
             break
+    # text: each letter as the Kernal draws it on a white and on a black screen of
+    # its own, put together in the picture
+    gc()
+    seen = {}
+
+    def letter(c, style):
+        if (c, style) not in seen:
+            keep = bytes(m[0x400:0x1C00])
+            w16(MM["scrWidth"], 256)
+            m[MM["scrHeight"]] = 192
+            let, wide = kernal_text(bytes((c,)), 64, 64, style=style)
+            at, _, pic = let[0]
+            low = kernal_text(bytes((c,)), 64, 64, style=style, ground=0)[0][0][2]
+            dots = [(x - 64, y - 64, y * 32 + (x >> 3), 0x80 >> (x & 7)) for y in range(40, 100) for x in range(48, 160)]
+            seen[c, style] = (wide, {(x, y) for x, y, q, b in dots if not pic[q] & b},
+                              {(x, y) for x, y, q, b in dots if pic[q] & b == low[q] & b})
+            m[0x400:0x1C00] = keep
+            w16(MM["scrWidth"], W2)
+            m[MM["scrHeight"]] = H2
+        return seen[c, style]
+
+    for n in range(max(40, calls // 5)):
+        p = R.choice(pics)
+        ox, oy, k = R.randrange(-9, 9), R.randrange(-9, 9), R.choice((TEXT, TEXT, TEXT, NUMBER))
+        style = R.choice((0, 0, 0, 0x40, 0x80, 0x08, 0x10, 0x48, 0x18))
+        g = dict(func=R.choice((3, 10)), fg=R.choice((0, 0, 4, 15, 0x80)), bg=R.choice((255, 255, 15, 0, 9)), ox=ox, oy=oy,
+                 l=R.choice((0, 7)), r=R.choice((p.w - 1, p.w + 50, p.w - 9)), t=R.choice((0, 5)), b=R.choice((p.h - 1, p.h - 6)), style=style)
+        x, y = R.randrange(-60, p.w), R.randrange(-5, p.h + 12)
+        say = b"%d" % (v := R.randrange(65536)) if k == NUMBER else bytes(R.randrange(33, 127) for _ in range(R.choice((1, 5, 30, 110))))
+        if style & 0x10 and g["bg"] != 255:            # (where two strips meet, what is behind the
+            say = say[:18]                              #   second covers the slant of the first's last letter)
+        gc(**g)
+        m[GC + 5] = p.no
+        m[ARG:ARG + 120] = say + bytes(120 - len(say))
+        put((x, y), PT)
+        before, M = screen(), Clip(p, dict(g, func=3))
+        back = Clip(p, dict(g, func=3, fg=g["bg"]))
+        at = x + ox
+        up, high = m[API["baselineOffset"]], m[API["curHeight"]]
+        out = 1 if style & 8 else 0
+        all_ = [(c, letter(c, style)) for c in say]
+        ink, cells = set(), set()
+        for c, (wide, dots, cell) in all_:
+            box = {(a, b) for a in range(wide) for b in range(-up - out, high - up + out)}
+            if not style & 0x10 and not box <= cell | dots:
+                bad.append("letter %d, style %02X: its box" % (c, style))
+            ink |= {(at + a, y + oy + b) for a, b in dots}
+            cells |= {(at + a, y + oy + b) for a, b in box}
+            at += wide
+        if g["bg"] != 255:
+            for a, b in cells:
+                back.box(a, b, a, b)
+        for a, b in ink:
+            M.box(a, b, a, b)
+        cpu = lib(k, b=0xC0 if k == NUMBER else len(say), x=v if k == NUMBER else ARG, y=PT)
+        e = ["carry, X = %d" % cpu.x] if cpu.cc & 1 else []
+        e += ["a page left mapped"] if MAPPED else []
+        e += ["the strip left"] if POOL else []
+        e += LEAKS
+        e += [same(p)] if same(p) else []
+        e += ["textTo left"] if r16(MM["textTo"]) else []
+        e += ["the screen changed"] if screen() != before else []
+        if e:
+            bad.append("%d wide, text %d into %d (%d), %s at %d, %d %s: %s" % (W2, n, p.w, p.bits, g, x, y, say[:9], e))
+            break
     gc()
     m[GC + 5] = pics[0].no
-    for k in (TEXT, NUMBER):
-        if not lib(k, b=1, x=ARG, y=PT).cc & 1:
-            bad.append("text into a picture: no error")
+    VMFULL[0] = 1
+    if lib(TEXT, b=1, x=ARG, y=PT).x != 0x40:
+        bad.append("text into a picture, no memory: no error")
+    VMFULL[0] = 0
     gc()
     for p in pics:
         if lib(FREEPIC, a=p.no).cc & 1 or p.no - 1 in VMEM:

@@ -1046,7 +1046,9 @@ d_scanl         ldd     #SCREEN+(S_ROW+S_ROWS-1)*SCR_BPR
 ;----------------------------------------------------------------------
 ; PutChar: the Kernal draws the character, a bit a dot, at the top of the
 ; strip at $1400, with its styles; then it goes to the screen in colours
-d_putc          cmpa    #32
+d_putc          ldx     textTo          ; (2026-12-29) not to the screen: the
+                bne     dpc_old         ;   Kernal's own way
+                cmpa    #32
                 blo     dpc_old         ; (control codes: nothing drawn)
                 sta     d_ch
                 pshs    u

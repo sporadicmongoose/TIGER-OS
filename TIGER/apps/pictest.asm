@@ -44,6 +44,8 @@ app_start       leau    dc,pcr
                 lbcs    fail
                 sta     p_1,pcr
                 sta     GC_PIC,u
+                lda     #$FF
+                sta     GC_BG,u
                 leax    l_box,pcr
                 ldb     #1
                 DRAW    DR_RECTS
@@ -62,6 +64,18 @@ app_start       leau    dc,pcr
                 leax    l_x,pcr
                 ldb     #2
                 DRAW    DR_SEGS
+                leax    s_txt,pcr       ; text and a number in it
+                leay    p_s,pcr
+                clrb
+                DRAW    DR_TEXT
+                lbcs    fail
+                lda     #15             ; (on a box of their own)
+                sta     GC_BG,u
+                ldx     #6809
+                leay    p_n,pcr
+                ldb     #SET_SUPRESS|SET_LEFTJUST
+                DRAW    DR_NUMBER
+                lbcs    fail
                 clr     GC_PIC,u        ; to the screen, once before the time is
                 lda     p_1,pcr         ;   taken: Display Calls is loaded then
                 sta     cp+CP_FROM,pcr
@@ -139,6 +153,9 @@ cp2             fcb     0
                 fdb     45,20,100,50,0,0
 cp3             fcb     0
                 fdb     0,0,100,50,141,120
+s_txt           fcn     "Tiger"
+p_s             fdb     4,11
+p_n             fdb     30,41
 p_t             fdb     10,170
 p_1             fcb     0
 p_2             fcb     0
