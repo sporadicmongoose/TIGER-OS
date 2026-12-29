@@ -2,7 +2,7 @@
 
 As of 29 December 2026
 
-TIGER went from 0.720 to 0.8.60 between 12 and 29 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.8.61 between 12 and 29 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -32,6 +32,17 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.8.61 (29 December)
+
+#### Added
+- **Pictures in far memory for programs** (`DR_NEWPIC`, `include/draw.inc`): up to 1023 x 255 dots, drawn into with the same calls as the screen and copied to and from it. For a MOOH and a Color Computer 3; a stock 64K answers "no room". "Picture Test" on the test disk shows it.
+
+#### Changed
+- A stock 64K has a drawing library of its own ("Draw 64K" in System, without pictures), which leaves programs 512 bytes more. If you update by hand, copy it too.
+
+#### Fixed
+- One file could not be deleted from the Trash on a stock 64K started from a HyFS drive ("not enough room for this", with megabytes free).
 
 ### 0.8.60 (29 December)
 
