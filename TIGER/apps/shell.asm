@@ -202,6 +202,27 @@ let_go          leau    con,pcr
                 ldb     #SH_SBUF
                 jmp     mm_rel
 lg_x            rts
+; (2026-12-29) memory is short: first the Display Manager's 16 pages, idle in
+; the pool on a stock machine (read again when something scrolls); then the
+; window's text, which is only there for when that finds no room. Carry set:
+; there was nothing to give. A, U kept
+give_txt        pshs    a,u
+                lda     td_desc         ; ($FF: not loaded; $E0 up: in extended
+                cmpa    #$E0            ;   memory)
+                bhs     gt_1
+                jsr     td_evict        ; (it says "yes" with nothing to give, so
+                bcc     gt_x            ;   it is asked only if it is there)
+gt_1            leau    con,pcr
+                ldx     CN_SBUF,u
+                beq     gt_no
+                lda     CN_VIEW+SCRL_FLAGS,u ; without it the Display Manager is
+                anda    #$FF-SCRLF_NODM ;   asked again
+                sta     CN_VIEW+SCRL_FLAGS,u
+                bsr     let_go
+                andcc   #$FE
+gt_x            puls    a,u,pc
+gt_no           orcc    #1
+                puls    a,u,pc
 dlg_two         fcb     DEF_DB_POS|1
                 fcb     DBVARSTR,12,24,r5
                 fcb     DBVARSTR,12,40,r6

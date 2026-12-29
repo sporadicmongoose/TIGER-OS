@@ -120,12 +120,18 @@ st_at           tst     mmuKind
                 leax    a,x
                 lda     ,x
                 bne     sa_p
-                pshs    x,u             ; the first time: a page for it
+sa_new          pshs    x,u             ; the first time: a page for it
                 ldb     #1
                 jsr     mm_alloc
                 tfr     x,d             ; (the carry kept)
                 puls    x,u
-                bcs     sa_big
+                bcc     sa_got
+                pshs    x
+                lbsr    give_txt
+                puls    x
+                bcc     sa_new
+                bra     sa_big
+sa_got          equ     *
                 sta     ,x
 sa_p            clrb
                 tfr     d,x
@@ -159,6 +165,7 @@ sa_m            pshs    a
                 lsra
                 cmpa    S_PGS,u
                 bhs     sa_big
+sa_map          pshs    a
                 tfr     a,b
                 clra
                 tfr     d,x
@@ -166,7 +173,12 @@ sa_m            pshs    a
                 pshs    u
                 jsr     VMMapW          ; Y = the page
                 puls    u
-                lbcs    sa_big
+                puls    a
+                bcc     sa_ok
+                lbsr    give_txt        ; (its frame: 8 pages in a row)
+                bcc     sa_map
+                lbra    sa_big
+sa_ok           equ     *
                 puls    a
                 lsra
                 bcc     sa_x
