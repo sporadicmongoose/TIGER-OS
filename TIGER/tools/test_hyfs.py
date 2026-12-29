@@ -211,16 +211,18 @@ v2.add_boot()
 ok(v2.boot_area() and v2.boot_area()[1] == 256, "added later")
 sound(v2, "a bootstrap area added later")
 
-# (2026-12-29) the Kernal's banks: 128K behind the volume, out of its reach
+# (2026-12-29) the Kernal's banks: behind the volume, out of its reach
+def pat(k):
+    return bytes((k * 7 + i + (i >> 8)) & 255 for i in range(8192))
+
+
 for off in (0, 7):
     img = bytearray()
-    v = hyfs.format_volume(img, 4096, b"Banks", 0, offset=off, vid=13)
-    ok(v.bank_area() is None, "a volume has none until they are made")
-    ok(v.add_banks() == (4096, 512), "512 sectors right behind the volume")
-    ok(len(img) == (off + 4096 + 512) * 256, "the image is 128K longer")
-    ok(v.add_banks() == (4096, 512) and len(img) == (off + 4608) * 256, "making them again changes nothing")
+    v = hyfs.format_partition(img, 4609, 16, off, name=b"Banks", vid=13)
+    ok(v.sectors == 4096 and v.bank_area() == (4096, 512), "512 sectors right behind the volume")
+    ok(len(img) == (off + 4609) * 256 and hyfs.banks_on(img, 4609, off) == 16, "and a marker at the very end")
     for k in range(16):
-        v.bank(k, bytes([k + 1]) * 8192)
+        v.bank(k, pat(k))
     sound(v, "a volume with banks")
     files = 0
     try:                                # the volume filled to its last cluster
@@ -231,18 +233,36 @@ for off in (0, 7):
         pass
     ok(files > 5, "files were written")
     v = hyfs.Volume(img, off)
-    ok(all(v.bank(k) == bytes([k + 1]) * 8192 for k in range(16)), "a full volume leaves the banks alone")
+    ok(all(v.bank(k) == pat(k) for k in range(16)), "a full volume leaves the banks alone")
     for i in range(files):
         v.remove("/f%d" % i)
     v.repair()
-    ok(all(v.bank(k) == bytes([k + 1]) * 8192 for k in range(16)), "so do deleting and repair")
+    ok(all(v.bank(k) == pat(k) for k in range(16)), "so do deleting and repair")
     sound(v, "after that")
-    for bad in (-1, 16):
-        try:
-            v.bank(bad)
-            ok(False, "bank %d refused" % bad)
-        except hyfs.HyFSError:
-            ok(True, "")
+    # formatting again: the banks stay, with what is in them
+    img[off * 256:(off + 40) * 256] = bytes(40 * 256)      # (another system's format: the header gone)
+    v = hyfs.format_partition(img, 4609, None, off, vid=14)
+    ok(v.bank_area() == (4096, 512) and all(v.bank(k) == pat(k) for k in range(16)), "a format keeps the banks")
+    sound(v, "a volume formatted again")
+    for nb in (24, 5, 1, 255 if off == 0 else 40):          # another size: what fits is kept
+        size = 4609 if nb < 80 else 12000
+        im = bytearray(img) if size == 4609 else bytearray()
+        w = hyfs.format_partition(im, size, nb, off if size == 4609 else 0, vid=15)
+        ok(w.sectors == size - nb * 32 - 1 and hyfs.banks_on(im, size, off if size == 4609 else 0) == nb, "%d banks" % nb)
+        if size == 4609:
+            ok(all(w.bank(k) == pat(k) for k in range(min(nb, 16))), "%d banks: the first ones as they were" % nb)
+        sound(w, "%d banks" % nb)
+    w = hyfs.format_partition(img, 4609, 0, off, vid=16)
+    ok(w.sectors == 4609 and w.bank_area() is None and not hyfs.banks_on(img, 4609, off), "turned off: the room is the volume's")
+    sound(w, "a volume with the banks turned off")
+    w = hyfs.format_partition(img, 4609, None, off, vid=17)
+    ok(w.sectors == 4609, "and they stay off")
+for bad in (-1, 16):
+    try:
+        hyfs.format_partition(bytearray(), 4609, 16, vid=1).bank(bad)
+        ok(False, "bank %d refused" % bad)
+    except hyfs.HyFSError:
+        ok(True, "")
 
 # (2026-12-29) the repair
 def tree(v):

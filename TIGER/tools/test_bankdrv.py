@@ -103,8 +103,7 @@ class Machine:
 
 for drive, off in ((0, 0), (1, 300), (2, 65500), (3, 70001)):
     img = bytearray()
-    v = hyfs.format_volume(img, 3000, b"Banks", 0, offset=off, vid=5)
-    v.add_banks()
+    v = hyfs.format_partition(img, 3513, 16, off, name=b"Banks", vid=5)
     for k in range(16):
         v.bank(k, bytes((k * 7 + i + (i >> 8)) & 255 for i in range(8192)))
     img.extend(b"\xEE" * 1024)                  # what comes after them
@@ -138,6 +137,14 @@ m = Machine(img, 0)
 ok(m.call("bk_find") == (1, 0) and m.call("bk_get", 0) == (1, 2), "a volume without banks has none")
 m = Machine(bytearray(256 * 4000), 0)
 ok(m.call("bk_find") == (1, 0), "no HyFS volume: none")
+for n in (1, 37, 255):                          # other sizes
+    img = bytearray()
+    v = hyfs.format_partition(img, 3001 + n * 32, n, 9, vid=8)
+    v.bank(n - 1, b"\x5A" * 8192)
+    m = Machine(img, 9)
+    ok(m.call("bk_find")[0] == 0 and m.call("bk_get", n - 1)[0] == 0 and m.m[WIN:WIN + 8192] == b"\x5A" * 8192,
+       "%d banks: the last one" % n)
+    ok(n == 255 or m.call("bk_get", n) == (1, 2), "%d banks: no more than that" % n)
 print("test_bankdrv: %d failed; the micro driver is %d bytes (%d to find the banks, once)"
       % (len(fail), len(code), SYM["bk_part"] - SYM["bk_find"]))
 for f in fail[:12]:

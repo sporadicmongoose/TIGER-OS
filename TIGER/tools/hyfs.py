@@ -23,8 +23,9 @@ import sys
 SECT = 256
 GROUP = 2048                    # clusters a map sector covers
 HDR_MAGIC = b"HyFS"
-BANKS, BANK = 16, 32                    # (2026-12-29) the Kernal's banks: 128K behind
-                                        #   the volume, 16 of 8K (32 sectors)
+BANKS, BANK = 16, 32                    # (2026-12-29) the Kernal's banks, behind the volume:
+                                        #   16 (128K) unless asked, 32 sectors each
+BANK_MAGIC = b"KBNK"                    # the partition's last sector: this, how many, a CRC
 BOOT_SECTORS = 256                      # (2026-12-26) the bootstrap area: 64K,
                                         #   on every volume (2026-12-27)
 VOL_MIN = 2048                          # (2026-12-27) the smallest volume: 512K
@@ -770,18 +771,6 @@ class Volume:
             raise HyFSError("%d bytes are more than a bank" % len(data))
         self.img[o:o + BANK * SECT] = bytes(data) + bytes(BANK * SECT - len(data))
 
-    def add_banks(self):
-        """room for the banks behind the volume (the partition or image must
-        be BANKS * BANK sectors longer than the volume: an image grows)"""
-        if not self.bank_area():
-            need = (self.off + self.sectors + BANKS * BANK) * SECT
-            if len(self.img) < need:
-                self.img.extend(bytes(need - len(self.img)))
-            self.h[0x30:0x34] = struct.pack(">I", self.sectors)
-            self.h[0x34:0x36] = struct.pack(">H", BANKS * BANK)
-            self.write_header()
-        return self.bank_area()
-
     def add_boot(self):
         """the bootstrap area reserved (formatting, or an older volume)"""
         if self.boot_area():
@@ -951,8 +940,8 @@ class Volume:
         if not sound(self.rd(self.sectors - 1)) or self.rd(self.sectors - 1) != self.rd(0):
             probs.append("the header's copy differs")
         ba = self.bank_area()           # (2026-12-29)
-        if ba and (ba[0] < self.sectors or ba[1] != BANKS * BANK):
-            probs.append("the Kernal's banks are inside the volume, or not 128K")
+        if ba and (ba[0] < self.sectors or ba[1] % BANK):
+            probs.append("the Kernal's banks are inside the volume, or not whole")
         seen = {}
         been = {}                       # (2026-12-29) descriptors reached: the first path
 
@@ -1302,6 +1291,47 @@ def format_volume(img, sectors, name=b"Hard disk", shift=0, offset=0, when=bytes
     v.root = root
     v.write_header()
     v.add_boot()                        # (2026-12-26; always: 2026-12-27)
+    return v
+
+
+def banks_on(img, sectors, offset=0):
+    """how many banks a partition of `sectors` sectors keeps at its end: its
+    last sector says so itself, whatever a format has made of the rest"""
+    p = (offset + sectors - 1) * SECT
+    m = img[p:p + SECT]
+    if len(m) < SECT or m[0:4] != BANK_MAGIC or not sound(m):
+        return 0
+    return m[4] if m[4] * BANK + 1 + VOL_MIN <= sectors else 0
+
+
+def format_partition(img, sectors, banks=None, offset=0, **kw):
+    """(2026-12-29) a partition made ready: `banks` of 8K for the Kernal at its
+    end (0: none, 1-255), the rest a HyFS volume. banks None: what is there
+    stays, contents and all; a number: that many, their contents kept as far
+    as they go on lying in the same place (from the end)"""
+    old = banks_on(img, sectors, offset)
+    n = old if banks is None else banks
+    if not 0 <= n <= 255:
+        raise HyFSError("0 to 255 banks")
+    size = sectors - (n * BANK + 1 if n else 0)
+    keep = [bytes(img[(offset + sectors - 1 - (old - k) * BANK) * SECT:][:BANK * SECT]) for k in range(old)]
+    v = format_volume(img, size, offset=offset, **kw)
+    end = (offset + sectors) * SECT
+    if len(img) < end:
+        img.extend(bytes(end - len(img)))
+    if not n:
+        if old:                         # (turned off: the marker goes)
+            img[end - SECT:end] = v.rd(size - 1)
+        return v
+    v.h[0x30:0x34] = struct.pack(">I", size)
+    v.h[0x34:0x36] = struct.pack(">H", n * BANK)
+    v.write_header()
+    for k in range(n):                  # (bank 0 stays bank 0)
+        v.bank(k, keep[k] if k < old else b"")
+    m = bytearray(SECT)
+    m[0:4] = BANK_MAGIC
+    m[4] = n
+    img[end - SECT:end] = seal(m)
     return v
 
 

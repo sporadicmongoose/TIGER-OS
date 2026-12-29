@@ -2,8 +2,8 @@
 ; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 ;----------------------------------------------------------------------
 ; bankdrv.asm (2026-12-29) - the micro driver: the Kernal's bank switcher.
-; 128K behind the start-up drive's file system (docs/hyfs.md, "The Kernal's
-; banks"), 16 banks of 8K, seen one at a time through one window. It keeps
+; Banks of 8K behind the start-up drive's file system (docs/hyfs.md, "The
+; Kernal's banks"), 16 as a rule, seen one at a time through one window. It keeps
 ; drivers and modules for the Kernal until the pool system is loaded, so it
 ; needs nothing but the driver the machine was started with: no HyFS, no
 ; pool, no memory manager. Nobody else has a way in: no call number.
@@ -16,13 +16,13 @@
 ;           D, X, Y and U are not kept.
 ;----------------------------------------------------------------------
 BK_WIN          equ     $4000           ; the window: 8K, an MMU's block 2
-BK_BANKS        equ     16
 BK_SECS         equ     32              ; sectors in a bank
 BKH_LSN         equ     $30             ; the volume header: where (4)
 BKH_N           equ     $34             ;   and how many sectors (2)
 
 bk_lsn          fcb     0,0,0           ; the banks' first sector on the drive
 bk_n            fcb     0               ; how many banks (0: none known)
+bk_nw           fcb     0
 
 bk_find         clr     bk_n,pcr
                 clr     dk_wr
@@ -42,9 +42,16 @@ bk_find         clr     bk_n,pcr
                 ldd     2,y
                 cmpd    #$4653
                 bne     bkf_no
-                ldd     BKH_N,y
-                cmpd    #BK_BANKS*BK_SECS
-                bne     bkf_no
+                ldd     BKH_N,y         ; how many: its sectors / 32
+                lslb
+                rola
+                lslb
+                rola
+                lslb
+                rola
+                bcs     bkf_no          ; (more than 255)
+                sta     bk_nw,pcr
+                beq     bkf_no          ; none on this drive
                 bsr     bk_part         ; and the partition's start
                 ldd     BK_WIN+BKH_LSN+2
                 addd    1,y
@@ -52,7 +59,7 @@ bk_find         clr     bk_n,pcr
                 lda     BK_WIN+BKH_LSN+1
                 adca    ,y
                 sta     bk_lsn,pcr
-                lda     #BK_BANKS
+                lda     bk_nw,pcr
                 sta     bk_n,pcr
                 andcc   #~CC_C
 bkf_x           rts
