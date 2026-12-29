@@ -98,6 +98,7 @@ def enter(tkix, a=0, b=0, x=0, u=0):
     cpu.pc = CALLS + L["dc_entry"]
     for _ in range(9000000):
         if cpu.pc == 0xDEAD:
+            T.LAST = cpu
             if (cpu.a, cpu.b, cpu.x, cpu.u, cpu.y) != (a, b, x, u, 0x1234) or cpu.cc & 1:
                 T.FAIL.append("registers or carry after call %d" % tkix)
             return
@@ -305,6 +306,15 @@ for ink, back in ((0, 15), (0, 6), (15, 0), (0x81, 0x80), (0x82, 15), (4, 0xFFFF
     enter(126, ink, 2, back)
     got.append(bus.m[0xB8] >> 5 & 1)
 check("2 colours: SET_REVERSE where it is dark behind it %s" % got, got == [0, 1, 1, 1, 0, 0, 1, 0, 1])
+kept = bytes(bus.m[SCR:SCR + 6144])
+for b in (3, 4, 9, 255):                                     # (until they are built: refused, with a reason)
+    before = len(T.FAIL)
+    enter(126, 4, b, 0x1234)
+    err = T.LAST
+    del T.FAIL[before:]
+    if not (err.cc & 1 and err.x == 17 and bytes(bus.m[SCR:SCR + 6144]) == kept):
+        T.FAIL.append("DM_COLOR with B = %d: carry %d, X = %d" % (b, err.cc & 1, err.x))
+check("any other B: carry set, INV_PARAM, nothing drawn", not T.FAIL)
 if T.FAIL:
     print("\n".join(T.FAIL[:12]))
     print("test_dispcalls: %d failed" % len(T.FAIL)); sys.exit(1)

@@ -649,7 +649,7 @@ dmf_f           stx     <db_src      ; a full-screen mode: byte by byte
 ;----------------------------------------------------------------------
 ; DM_COLOR (2026-12-28; include/displib.inc): r2-r4 in a colour or a role (A),
 ; B = 0 an area, 1 a line, 2 the text from now on. A screen with 16 colours: its driver; with 2: dots,
-; dmc_tab. Carry set: a full-screen mode is on (its colours are the program's)
+; dmc_tab. Carry set: a full-screen mode is on (its colours are the program's), or B isn't one of these
 ;----------------------------------------------------------------------
 dm_color        pshs    cc,d,x,y,u
                 tst     dm_fs,pcr
@@ -657,10 +657,11 @@ dm_color        pshs    cc,d,x,y,u
                 bsr     dmc_n
                 cmpb    #2
                 beq     dmc_t
+                lbhi    dm_bad          ; (3 up: not yet, 4 will be RRRGGGBB)
                 lbsr    rw_big
                 beq     dmc_2
                 jsr     DR_FILL
-                lbra    dm_ret
+                bra     dmc_t5
 ; B = 2: the text's colour A, behind it X (its low byte; $FFFF: nothing)
 dmc_t           exg     d,x             ; (X = the ink, B = what is behind it)
                 stb     <db_t
@@ -678,7 +679,7 @@ dmc_t1          exg     d,x
                 lbsr    rw_big
                 beq     dmc_t2
                 jsr     DR_TEXT
-                lbra    dm_ret
+                bra     dmc_t5
 dmc_t2          tstb                    ; 2 colours: black on white, or white on
                 bpl     dmc_t3          ;   black where it is dark behind it (or
                 tfr     a,b             ;   where not known, for a light ink)
@@ -691,6 +692,7 @@ dmc_t3          lda     <currentMode
                 bhs     dmc_t4
                 ora     #SET_REVERSE
 dmc_t4          sta     <currentMode
+dmc_t5          equ     *
                 lbra    dm_ret
 ; A = a colour or a role: its colour on this screen
 dmc_n           tsta
@@ -741,7 +743,7 @@ dmc_4           lda     ,x
                 bne     dmc_6
                 stx     -7,u
                 stx     -6,u
-                leax    $F7F7-$7F7F,x
+                ldx     #$F7F7
                 stx     -3,u
                 stx     -2,u
 dmc_6           cmpa    #14             ; (yellow: two dots in 64)

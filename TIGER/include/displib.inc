@@ -53,7 +53,8 @@
 ;              (EGA's order, 6 is orange; 15 - n is n's opposite), or
 ;              a role, DMC_*; B = 0 an area, 1 a line (1 dot wide or high). A
 ;              screen with fewer colours shows an area in dots and a line
-;              solid, dotted or white. Carry set in a full-screen mode.
+;              solid, dotted or white. Carry set, X = INV_PARAM, in a
+;              full-screen mode or with a B that isn't here.
 ;              B = 2: the text drawn from now on (PutChar, PutString): A =
 ;              its colour or role, X = what is behind it, a colour or role,
 ;              or $FFFF: nothing, what is there stays. With 2 colours: white on
