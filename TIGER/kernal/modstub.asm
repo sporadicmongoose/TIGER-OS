@@ -297,8 +297,8 @@ mdl_go          lda     curDrive
                 std     mdl_cd
                 clr     2,x
                 clr     3,x
-                lbsr    mdl_find        ; (0.607: kernal.asm, the low part)
-                lbcs    mdl_end
+mdl_fc          lbsr    mdl_find        ; (0.607: kernal.asm, the low part; 2026-12-29:
+                lbcs    mdl_end         ;   drivers/hystart.asm turns this call to itself)
                 ldd     #dirEntryBuf
                 std     <r9
                 lbsr    k_GetFHdrInfo
@@ -311,7 +311,7 @@ mdl_go          lda     curDrive
                 std     <r2
                 lbsr    k_ReadFile
                 lbcs    mdl_end
-                ldd     la_hdr+M_SIZE
+mdl_sz          ldd     la_hdr+M_SIZE
                 addd    la_hdr+M_MEM
                 addd    #255
                 tfr     a,b
@@ -383,7 +383,7 @@ mdl_got         ldx     mdl_d
                 std     <r1
                 ldd     la_hdr+M_SIZE
                 std     <r2
-                lbsr    k_ReadFile
+mdl_rd          lbsr    k_ReadFile      ; (and this one)
                 bcs     mdl_bad
                 ldx     mdl_base
                 lbsr    md_valid        ; Y = its export table

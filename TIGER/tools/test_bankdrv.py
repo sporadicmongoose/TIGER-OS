@@ -68,9 +68,9 @@ class Machine:
            SYM["bk_lsn"] <= a < SYM["bk_find"], "a write to $%04X" % a)
         self.m[a] = v
 
-    def call(self, name, a=0):
+    def call(self, name, a=0, b=0, x=WIN, y=32):
         c = CPU(self)
-        c.dp, c.cc, c.s, c.a = 0, 0, 0x0F00, a
+        c.dp, c.cc, c.s, c.a, c.b, c.x, c.y = 0, 0, 0x0F00, a, b, x, y
         self.m[0x0F00:0x0F02] = DONE.to_bytes(2, "big")
         c.pc = SYM[name]
         for _ in range(20000):
@@ -116,6 +116,9 @@ for drive, off in ((0, 0), (1, 300), (2, 65500), (3, 70001)):
         m.reads = []
         ok(m.call("bk_get", k)[0] == 0 and bytes(m.m[WIN:WIN + 8192]) == v.bank(k), "drive %d: bank %d read" % (drive, k))
         ok(m.reads == list(range(off + 3000 + k * 32, off + 3000 + k * 32 + 32)), "its 32 sectors, in order")
+    m.reads, old = [], bytes(m.m)
+    ok(m.call("bk_get", 6, 29, 0x4700, 3)[0] == 0 and m.m[0x4700:0x4A00] == v.bank(6)[29 * 256:], "three sectors of a bank")
+    ok(m.m[0x4000:0x4700] == old[0x4000:0x4700] and m.m[0x4A00:0x6000] == old[0x4A00:0x6000], "to their place, no more")
     ok(bytes(img) == was and not m.writes, "reading writes nothing")
     for k in (3, 15, 0):
         new = bytes((k * 31 + i * 3) & 255 for i in range(8192))

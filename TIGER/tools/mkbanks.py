@@ -13,7 +13,8 @@ Bank 0 begins with the list (256 bytes; more banks of it are not needed):
   14  0, 0
   16  entries of 16 bytes: the first 11 letters of the name (0s after), its bank,
       its offset in the bank (2), its size (2)
-A module lies in one bank (they are 8K at most)."""
+A module lies in one bank (they are 8K at most) and begins a sector of it (its
+offset is a multiple of 256), so it can be read straight to its place."""
 import sys
 
 BANK, LIST = 8192, 256
@@ -34,7 +35,7 @@ def pack(version, mods):
             b = len(banks)
             banks.append(bytearray())
         ents += k.encode().ljust(11, b"\0") + bytes([b]) + len(banks[b]).to_bytes(2, "big") + len(d).to_bytes(2, "big")
-        banks[b] += d
+        banks[b] += d + bytes(-len(d) % 256)
     head = b"KB\1" + bytes([len(mods)]) + version.encode()[:7].ljust(8, b"\0")
     head += (sum(sum(d) for _, d in mods) & 0xFFFF).to_bytes(2, "big") + b"\0\0"
     banks[0][:len(head) + len(ents)] = head + ents

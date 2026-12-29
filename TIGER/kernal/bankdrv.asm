@@ -8,41 +8,41 @@
 ; needs nothing but the driver the machine was started with: no HyFS, no
 ; pool, no memory manager. Nobody else has a way in: no call number.
 ;
-; bk_find   the banks looked for on curDrive (LSN 0 read into the window).
+; bk_find   the banks looked for on curDrive; X = 256 bytes to read LSN 0 to.
 ;           Carry set: none (X = the driver's error, or 0: no such drive)
-; bk_get    bank A into the window
-; bk_put    the window into bank A
+; bk_get    from bank A, its sector B (0-31) on, Y sectors (1-32) to X
+; bk_put    the same way there
 ;           Carry set: X = the driver's error, or INV_TRACK: no such bank.
 ;           D, X, Y and U are not kept.
+; (A module begins a sector of its bank: it goes straight to its place, and no
+; 8K window has to be free for it.)
 ;----------------------------------------------------------------------
-BK_WIN          equ     $4000           ; the window: 8K, an MMU's block 2
 BK_SECS         equ     32              ; sectors in a bank
 BKH_LSN         equ     $30             ; the volume header: where (4)
 BKH_N           equ     $34             ;   and how many sectors (2)
 
 bk_lsn          fcb     0,0,0           ; the banks' first sector on the drive
 bk_n            fcb     0               ; how many banks (0: none known)
-bk_nw           fcb     0
 
 bk_find         clr     bk_n,pcr
                 clr     dk_wr
+                stx     <r4
+                pshs    x
                 bsr     bk_part         ; the volume's LSN 0
                 ldd     ,y
                 std     dv_alsn
                 lda     2,y
                 sta     dv_alsn+2
-                ldd     #BK_WIN
-                std     <r4
                 lbsr    bk_sec
+                puls    u
                 bcs     bkf_x
-                ldy     #BK_WIN
-                ldd     ,y
+                ldd     ,u
                 cmpd    #$4879          ; "HyFS"
                 bne     bkf_no
-                ldd     2,y
+                ldd     2,u
                 cmpd    #$4653
                 bne     bkf_no
-                ldd     BKH_N,y         ; how many: its sectors / 32
+                ldd     BKH_N,u         ; how many: its sectors / 32
                 cmpa    #$20            ; (more than 255: the memory pool's, behind
                 blo     bkf_n           ;   the Kernal's own; not switched here)
                 lda     #$1F
@@ -52,17 +52,16 @@ bkf_n           lslb
                 rola
                 lslb
                 rola
-                sta     bk_nw,pcr
+                tsta
                 beq     bkf_no          ; none on this drive
+                sta     bk_n,pcr
                 bsr     bk_part         ; and the partition's start
-                ldd     BK_WIN+BKH_LSN+2
+                ldd     BKH_LSN+2,u
                 addd    1,y
                 std     bk_lsn+1,pcr
-                lda     BK_WIN+BKH_LSN+1
+                lda     BKH_LSN+1,u
                 adca    ,y
                 sta     bk_lsn,pcr
-                lda     bk_nw,pcr
-                sta     bk_n,pcr
                 andcc   #~CC_C
 bkf_x           rts
 bkf_no          ldx     #0
@@ -78,23 +77,22 @@ bk_part         ldb     curDrive
                 leay    d,y
                 rts
 
-bk_put          ldb     #1
+bk_put          inc     dk_wr           ; (0 between two calls)
                 bra     bk_go
-bk_get          clrb
-bk_go           stb     dk_wr
-                cmpa    bk_n,pcr
+bk_get          clr     dk_wr
+bk_go           cmpa    bk_n,pcr
                 bhs     bk_none
+                stx     <r4
+                pshs    b,y             ; (2,s: how many)
                 ldb     #BK_SECS
                 mul
+                addb    ,s
+                adca    #0
                 addd    bk_lsn+1,pcr
                 std     dv_alsn+1
                 lda     bk_lsn,pcr
                 adca    #0
                 sta     dv_alsn
-                ldd     #BK_WIN
-                std     <r4
-                lda     #BK_SECS
-                pshs    a
 bk_l            bsr     bk_sec
                 bcs     bk_x
                 inc     <r4             ; (r4: the high byte first)
@@ -103,14 +101,16 @@ bk_l            bsr     bk_sec
                 inc     dv_alsn+1
                 bne     bk_n1
                 inc     dv_alsn
-bk_n1           dec     ,s
+bk_n1           dec     2,s
                 bne     bk_l
-                clr     dk_wr
                 andcc   #~CC_C
-bk_x            puls    a,pc
+bk_x            leas    3,s
+bk_o            pshs    cc
+                clr     dk_wr
+                puls    cc,pc
 bk_none         ldx     #INV_TRACK
                 orcc    #CC_C
-                rts
+                bra     bk_o
 ; one sector, dv_alsn, by the drive's own driver
 bk_sec          ldb     curDrive
                 andb    #3

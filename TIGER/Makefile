@@ -330,11 +330,11 @@ $(BUILD)/anytrack.bin: tools/mkboothd.py $(BUILD)/boothd.bin $(BUILD)/kernal.bin
 # made again for a new Kernal, and TIGER hung at the start from HyFS)
 HDBDEP := include/*.inc drivers/hdboot.inc $(BUILD)/dvsyms.inc $(BUILD)/geosvars.inc
 # (2026-12-27) TIGER started from a HyFS volume: .KERNAL, from sector 612 (tools/mkhystart.py)
-HSSYMS := mm_alloc mm_rel k_Panic cf_boot dv_start bv_rd bv_fs rrl_1
+HSSYMS := mm_alloc mm_rel k_Panic cf_boot dv_start bv_rd bv_fs rrl_1 mdl_fc mdl_rd mdl_sz mdl_find mdl_d mdl_drv mdl_base k_ReadFile mm_dispose dv_tab
 $(BUILD)/hssyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(HSSYMS) > $@
-$(BUILD)/hystart.bin: drivers/hystart.asm include/*.inc $(BUILD)/hssyms.inc $(BUILD)/hyfs.mod
-	$(LWASM) $(ASFLAGS) -I drivers --format=raw --list=$(BUILD)/hystart.lst -o $@ $<
+$(BUILD)/hystart.bin: drivers/hystart.asm kernal/bankdrv.asm include/*.inc $(BUILD)/hssyms.inc $(BUILD)/hyfs.mod
+	$(LWASM) $(ASFLAGS) -I drivers -I kernal --format=raw --list=$(BUILD)/hystart.lst -o $@ $<
 $(BUILD)/hybody.bin: $(BUILD)/kernal720.bin $(BUILD)/hystart.bin tools/mkhystart.py
 	$(PYTHON) tools/mkhystart.py body $(BUILD)/kernal720.bin $(BUILD)/kernal720.lst $(BUILD)/hystart.bin $@
 $(BUILD)/boothy.bin: boot/boot.asm $(HDBDEP) $(BUILD)/font8.inc
