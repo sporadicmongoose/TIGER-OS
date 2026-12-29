@@ -88,7 +88,7 @@ def check(kind, mach):
         open(hd, "wb").write(b"\xE5" * (size * 256))
     was = open(hd, "rb").read()
     shot = os.path.join(SH, kind)
-    start = ["at 64 key enter", "at 86 key enter", "at 116 key enter"]
+    start = ["at 76 key enter", "at 92 key enter", "at 116 key enter"]
     if kind == "new":
         start += ["at 136 key p", "at 166 key n", "at 186 key n", "at 200 key enter", "at 216 key enter",
                   "at 225 key a", "at 235 key enter", "at 272 key break"]

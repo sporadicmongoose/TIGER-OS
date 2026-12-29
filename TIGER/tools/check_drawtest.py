@@ -6,7 +6,7 @@ MOOH and a Color Computer 3 with 512K and 128K (2026-12-29): both its pictures
 must be the same, dot by dot, as on the stock machine. There all libraries are
 in the pool; on the others they are in blocks of extended RAM, seen through one
 window, where one library's buffer can be hidden from another (a copy came out
-garbled). From TIGER/. About three minutes.  tools/check_drawtest.py [--shots DIR]"""
+garbled). From TIGER/. (Set Up comes at about 70 s: a key before that is lost.) About three minutes.  tools/check_drawtest.py [--shots DIR]"""
 import os
 import shutil
 import subprocess
@@ -28,7 +28,7 @@ run = []
 for n, more in enumerate(MACH.values()):
     sc = os.path.join(S, "%d.txt" % n)
     with open(sc, "w") as f:
-        f.write("at 64 key enter\nat 100 key enter\nat 210 shot %s/a%d-\nat 211 key x\nat 260 shot %s/b%d-\nend 261\n" % (S, n, S, n))
+        f.write("at 76 key enter\nat 110 key enter\nat 210 shot %s/a%d-\nat 211 key x\nat 260 shot %s/b%d-\nend 261\n" % (S, n, S, n))
     run.append(subprocess.Popen([sys.executable, "tools/xrdev.py", D, sc] + more, **Q))
 for p in run:
     p.wait()
