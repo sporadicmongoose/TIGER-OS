@@ -1050,15 +1050,36 @@ la_g1           bsr     dt_evict        ; (the resident deskTop too)
                 ldd     #0
                 std     appBase
                 lbsr    k_LdFile
-                lbcs    k_EnterDeskTop
+                lbcs    la_say
                 lda     fileHeader+O_GHST_VEC+1
                 ldb     fileHeader+O_GHST_VEC
                 std     <r7
-                bra     k_StartAppl
+                lbra    k_StartAppl
 
 ; no room even without the deskTop: the deskTop's pages are gone, so the
-; deskTop must be read again
-la_nomem        lbra    k_EnterDeskTop
+; deskTop must be read again, after a box that says why (2026-12-29: it went
+; back without a word). X = the error; the program's name on the stack, as the
+; box's module is read over the folder's entry
+la_nomem        ldx     #INSUFF_SPACE   ; (the deskTop itself: its own box,
+                tst     edt_ld          ;   edt_notfound)
+                bne     la_ec
+                ldx     #NO_MEMORY
+la_say          lds     #STACK_TOP-17
+                lbsr    sc_off          ; (its tasks: their code is gone)
+                ldy     <r9
+                leay    OFF_FNAME,y
+                leau    ,s
+                ldb     #16
+las_l           lda     ,y+
+                sta     ,u+
+                decb
+                bne     las_l
+                clr     ,u
+                leay    ,s
+                jsr     ErrorBox
+                lbra    k_EnterDeskTop
+la_ec           orcc    #CC_C
+                rts
 
 ; dt_evict: the resident deskTop's pages go (or, none, TigerDraw's;
 ; carry set if there were

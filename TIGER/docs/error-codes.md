@@ -42,6 +42,10 @@ it cannot; the number can then be looked up here.
 | $80-$FE | a program's own: ErrorBox says "The program reported an error." |
 | $FF | not available in this TIGER (a call not there yet) |
 
+**A program with no room (2026-12-29).** When a program doesn't fit even without the deskTop, the Kernal shows the box itself,
+NO_MEMORY with the program's name, then goes back to the deskTop. Until then it went back without a word. LdApplic doesn't return
+then, so a program that calls it needs no box of its own for this.
+
 New TIGER codes are added in $40-$7F, grouped by subject ($40 memory and
 modules, $50 users, $60 tasks, $6C maths, $70 sound). A code is never renumbered or reused.
 
