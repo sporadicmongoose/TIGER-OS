@@ -1301,18 +1301,19 @@ def banks_on(img, sectors, offset=0):
     m = img[p:p + SECT]
     if len(m) < SECT or m[0:4] != BANK_MAGIC or not sound(m):
         return 0
-    return m[4] if m[4] * BANK + 1 + VOL_MIN <= sectors else 0
+    n = m[4] * 256 + m[5]
+    return n if n * BANK + 1 + VOL_MIN <= sectors else 0
 
 
 def format_partition(img, sectors, banks=None, offset=0, **kw):
     """(2026-12-29) a partition made ready: `banks` of 8K for the Kernal at its
-    end (0: none, 1-255), the rest a HyFS volume. banks None: what is there
+    end (0: none, 2047 at most: 16MB), the rest a HyFS volume. banks None: what is there
     stays, contents and all; a number: that many, their contents kept as far
     as they go on lying in the same place (from the end)"""
     old = banks_on(img, sectors, offset)
     n = old if banks is None else banks
-    if not 0 <= n <= 255:
-        raise HyFSError("0 to 255 banks")
+    if not 0 <= n <= 2047:
+        raise HyFSError("0 to 2047 banks")
     size = sectors - (n * BANK + 1 if n else 0)
     keep = [bytes(img[(offset + sectors - 1 - (old - k) * BANK) * SECT:][:BANK * SECT]) for k in range(old)]
     v = format_volume(img, size, offset=offset, **kw)
@@ -1330,7 +1331,7 @@ def format_partition(img, sectors, banks=None, offset=0, **kw):
         v.bank(k, keep[k] if k < old else b"")
     m = bytearray(SECT)
     m[0:4] = BANK_MAGIC
-    m[4] = n
+    m[4:6] = n.to_bytes(2, "big")
     img[end - SECT:end] = seal(m)
     return v
 

@@ -244,8 +244,8 @@ for off in (0, 7):
     v = hyfs.format_partition(img, 4609, None, off, vid=14)
     ok(v.bank_area() == (4096, 512) and all(v.bank(k) == pat(k) for k in range(16)), "a format keeps the banks")
     sound(v, "a volume formatted again")
-    for nb in (24, 5, 1, 255 if off == 0 else 40):          # another size: what fits is kept
-        size = 4609 if nb < 80 else 12000
+    for nb in (24, 5, 1, 600 if off == 0 else 40):          # another size: what fits is kept
+        size = 4609 if nb < 80 else 24000
         im = bytearray(img) if size == 4609 else bytearray()
         w = hyfs.format_partition(im, size, nb, off if size == 4609 else 0, vid=15)
         ok(w.sectors == size - nb * 32 - 1 and hyfs.banks_on(im, size, off if size == 4609 else 0) == nb, "%d banks" % nb)

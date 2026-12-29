@@ -43,13 +43,15 @@ bk_find         clr     bk_n,pcr
                 cmpd    #$4653
                 bne     bkf_no
                 ldd     BKH_N,y         ; how many: its sectors / 32
-                lslb
+                cmpa    #$20            ; (more than 255: the memory pool's, behind
+                blo     bkf_n           ;   the Kernal's own; not switched here)
+                lda     #$1F
+bkf_n           lslb
                 rola
                 lslb
                 rola
                 lslb
                 rola
-                bcs     bkf_no          ; (more than 255)
                 sta     bk_nw,pcr
                 beq     bkf_no          ; none on this drive
                 bsr     bk_part         ; and the partition's start

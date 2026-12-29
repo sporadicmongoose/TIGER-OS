@@ -75,12 +75,14 @@ class HyImage:
     backed by temporary files, made at run time: docs/hyfs.md). The
     files' bytes are copied as they are (their GEOS headers are in them), as
     the RBF image has them, so TIGER reads them the same through the view."""
-    def __init__(self, sectors, name):
+    def __init__(self, sectors, name, banks=b""):
         import hyfs
         self.hyfs = hyfs
         self.img = bytearray()
         self.when = hyfs.fmt_time((2026, 1, 1, 0, 0, 0))
-        self.v = hyfs.format_volume(self.img, sectors, name.encode(), 0, when=self.when)
+        self.v = hyfs.format_partition(self.img, sectors, hyfs.BANKS if banks else 0, name=name.encode(), when=self.when)
+        for k in range((len(banks) + 8191) // 8192):    # (2026-12-29) the Kernal's banks
+            self.v.bank(k, banks[k * 8192:k * 8192 + 8192])
 
     def _file(self, fa, nm, data):
         """a file in the folder at fa by its name alone (names may hold "/":
@@ -132,13 +134,13 @@ class HyImage:
 
 def build(mb=15, swap_k=1024, name="HARD DISK", system=None, drives=None,
           boot=None, kernal=None, bootdrv=None, mouse=False, apps=None, hy=False,
-          anytrack=None, hystart=None):
+          anytrack=None, hystart=None, banks=b""):
     total = min(mb * 4096, 65536)                       # 256-byte sectors
     tracks = total // SPT                               # (RBF's tracks: the
     if hy:                              # (2026-12-26) HyFS: launched from a
         if boot:                        #   floppy for now (no boot track yet)
             sys.exit("mkhdd: --hyfs does not take --boot yet")
-        img = HyImage(min(tracks * SPT, 65535), name)
+        img = HyImage(min(tracks * SPT, 65535), name, banks)
         if hystart:
             img.start_file(*(open(f, "rb").read() for f in hystart))
     else:
@@ -247,6 +249,8 @@ def main():
                     "for every other kind of drive (tools/mkboothd.py any), named in DD.BT")
     ap.add_argument("--hystart", nargs=2, metavar=("TRACK", "BODY"), help="(2026-12-27) with --hyfs: "
                     "the volume starts TIGER by itself (tools/mkhystart.py)")
+    ap.add_argument("--banks", help="(2026-12-29) with --hyfs: 128K behind the volume for the "
+                    "Kernal, filled with this file (tools/mkbanks.py)")
     ap.add_argument("out")
     a = ap.parse_args()
     drv = [int(v, 0) for v in a.drives.split(",")] if a.drives else None
@@ -257,7 +261,8 @@ def main():
                     open(a.kernal, "rb").read() if a.kernal else None,
                     (a.bootdrv.split("=", 1)[0], open(a.bootdrv.split("=", 1)[1], "rb").read())
                     if a.bootdrv else None, a.mouse, a.apps, a.hyfs,
-                    open(a.anytrack, "rb").read() if a.anytrack else None, a.hystart)
+                    open(a.anytrack, "rb").read() if a.anytrack else None, a.hystart,
+                    open(a.banks, "rb").read() if a.banks else b"")
     open(a.out, "wb").write(data)
     print("%s: %d sectors (%dK), %s" % (a.out, n, n // 4,
                                        "HyFS, no swap" if a.hyfs else "swap %dK" % a.swap))

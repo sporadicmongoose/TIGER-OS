@@ -342,8 +342,15 @@ $(BUILD)/boothy.bin: boot/boot.asm $(HDBDEP) $(BUILD)/font8.inc
 HYDRV := 2=$(BUILD)/ideboot.drv 6=$(BUILD)/vhdboot.drv 5=$(BUILD)/msdboot.drv 4=$(BUILD)/dwboot.drv 3=$(BUILD)/sdcboot.drv 0=$(BUILD)/sdcboot.drv
 $(BUILD)/hytrack.bin: $(BUILD)/boothy.bin $(BUILD)/hybody.bin tools/mkhystart.py tools/mkboothd.py $(BUILD)/ideboot.drv $(BUILD)/vhdboot.drv $(BUILD)/msdboot.drv $(BUILD)/dwboot.drv $(BUILD)/sdcboot.drv
 	$(PYTHON) tools/mkhystart.py track $(BUILD)/boothy.bin $(BUILD)/hybody.bin $@ $(HYDRV)
-$(BUILD)/tigerhy.vhd: $(BUILD)/tiger.dsk $(BUILD)/applications.dsk $(BUILD)/hytrack.bin tools/mkhdd.py tools/hyfs.py
-	$(PYTHON) tools/mkhdd.py --hyfs --system $(BUILD)/tiger.dsk --apps $(BUILD)/applications.dsk --drives 1,0,0,0 --hystart $(BUILD)/hytrack.bin $(BUILD)/hybody.bin -- $@
+# (2026-12-29) the Kernal's banks: what starts HyFS and the memory manager
+BANKMODS := "I/O Manager=$(BUILD)/iomgr.mod" "Drivers=$(BUILD)/drivers.mod" "HyFS=$(BUILD)/hyfs.mod" "HyFS Gate=$(BUILD)/hyfsgate.mod" \
+	"HyFS Write=$(BUILD)/hyfswr.mod" "HyFS Memory=$(BUILD)/hyfsmem.mod" "VM Core=$(BUILD)/vmcore.mod" "VM Manager=$(BUILD)/vmmgr.mod" \
+	"Far Calls=$(BUILD)/farcall.mod" "Kernal Part 2=$(BUILD)/kpart2.mod" "IDE=$(BUILD)/idedrv.mod" "Virtual HD=$(BUILD)/vhddrv.mod" \
+	"SDC=$(BUILD)/sdcdrv.mod" "MOOH SD=$(BUILD)/moohsd.mod" "DriveWire=$(BUILD)/dwdrv.mod"
+$(BUILD)/kbanks.bin: $(BUILD)/tiger.dsk $(BUILD)/iomgr.mod $(BUILD)/drivers.mod $(BUILD)/hyfs.mod $(BUILD)/hyfsgate.mod $(BUILD)/hyfswr.mod $(BUILD)/hyfsmem.mod $(BUILD)/vmcore.mod $(BUILD)/vmmgr.mod $(BUILD)/farcall.mod $(BUILD)/kpart2.mod $(BUILD)/idedrv.mod $(BUILD)/vhddrv.mod $(BUILD)/sdcdrv.mod $(BUILD)/moohsd.mod $(BUILD)/dwdrv.mod include/version.inc tools/mkbanks.py
+	$(PYTHON) tools/mkbanks.py $$(sed -n 's/.*fcc *"\(0\.[0-9.]*\)".*/\1/p' include/version.inc | sed -n 2p) $@ $(BANKMODS)
+$(BUILD)/tigerhy.vhd: $(BUILD)/tiger.dsk $(BUILD)/applications.dsk $(BUILD)/hytrack.bin $(BUILD)/kbanks.bin tools/mkhdd.py tools/hyfs.py
+	$(PYTHON) tools/mkhdd.py --hyfs --banks $(BUILD)/kbanks.bin --system $(BUILD)/tiger.dsk --apps $(BUILD)/applications.dsk --drives 1,0,0,0 --hystart $(BUILD)/hytrack.bin $(BUILD)/hybody.bin -- $@
 $(BUILD)/tigerhd.vhd: $(BUILD)/tiger.dsk $(BUILD)/applications.dsk $(BUILD)/anytrack.bin $(BUILD)/bootsdc.bin $(BUILD)/kernalsdc.img tools/mkhdd.py tools/mkdsk.py tools/mkrbf.py tools/rbf.py
 	$(PYTHON) tools/mkhdd.py --system $(BUILD)/tiger.dsk --apps $(BUILD)/applications.dsk --drives 1,0,0,0 $(ANYBOOT) $@
 
