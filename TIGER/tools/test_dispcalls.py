@@ -101,6 +101,19 @@ def vidmap(cpu):
     s = cpu.s
     d, x, y = (bus.m[s + k] << 8 | bus.m[s + k + 1] for k in (0, 2, 4))
     cpu.u = bus.m[s + 6] << 8 | bus.m[s + 7]
+    if cpu.b == 18:                         # DvBlit: r0 the source, r1 its pitch, r2-r5 the rectangle in dots
+        src, pit, w, h, px, py = (bus.m[k] << 8 | bus.m[k + 1] for k in range(0, 12, 2))
+        n, c = (w * gime.bpp + 7) // 8, px * gime.bpp // 8
+        if px * gime.bpp % 8 or 0x2000 <= src < 0x4000 or d >> 8:
+            T.FAIL.append("DvBlit: x %d, source $%04X, format %d" % (px, src, d >> 8))
+        for i in range(h):
+            for k in range(n):
+                if py + i < gime.h and c + k < gime.bpr:
+                    gime.b[(py + i) * gime.bpr + c + k] = bus.m[src + i * pit + k]
+        vidmap.quick += 1
+        cpu.a, cpu.b, cpu.x, cpu.y, cpu.cc = d >> 8, d & 255, x, y, cpu.cc & ~1
+        cpu.pc, cpu.s = bus.m[s + 8] << 8 | bus.m[s + 9], s + 10
+        return
     if cpu.b != 14:
         T.FAIL.append("the driver's export %d" % (cpu.b // 2))
     if y == 0:
@@ -117,17 +130,23 @@ def vidmap(cpu):
     cpu.pc, cpu.s = bus.m[s + 8] << 8 | bus.m[s + 9], s + 10
 
 
+vidmap.quick = 0
+
+
 def enter(tkix, a=0, b=0, x=0, u=0):
     cpu = T.CPU(bus)
     cpu.dp, cpu.a, cpu.b, cpu.x, cpu.u, cpu.y, cpu.s = 0, a, b, x, u, 0x1234, 0x03FE
     bus.m[0x3FE], bus.m[0x3FF] = 0xDE, 0xAD
     bus.m[TKIX] = tkix
     cpu.pc = CALLS + L["dc_entry"]
+    regs = bytes(bus.m[0:12])
     for _ in range(9000000):
         if cpu.pc == 0xDEAD:
             T.LAST = cpu
             if (cpu.a, cpu.b, cpu.x, cpu.u, cpu.y) != (a, b, x, u, 0x1234) or cpu.cc & 1:
                 T.FAIL.append("registers or carry after call %d" % tkix)
+            if bytes(bus.m[0:12]) != regs:
+                T.FAIL.append("r0 to r5 after call %d" % tkix)
             return
         if big and DRP <= cpu.pc < DRP + 15:
             driver(cpu)
@@ -349,6 +368,7 @@ for b in (3, 4, 9, 255):                                     # (until they are b
     del T.FAIL[before:]
     if not (err.cc & 1 and err.x == 17 and bytes(bus.m[SCR:SCR + 6144]) == kept):
         T.FAIL.append("DM_COLOR with B = %d: carry %d, X = %d" % (b, err.cc & 1, err.x))
+check("whole-byte copies in a GIME mode: straight to the driver (%d)" % vidmap.quick, vidmap.quick > 5)
 check("any other B: carry set, INV_PARAM, nothing drawn", not T.FAIL)
 if T.FAIL:
     print("\n".join(T.FAIL[:12]))

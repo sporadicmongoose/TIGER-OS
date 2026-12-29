@@ -726,7 +726,7 @@ dv_blit         pshs    d,x,y,u
                 anda    #$7F
 db_m            anda    #3
                 cmpa    #3
-                beq     db_bad
+                lbeq    db_bad
                 tst     v_art,pcr       ; mode 4: its own packing is pairs
                 beq     db_f
                 tsta
@@ -754,9 +754,12 @@ d_rows          ldu     v_src,pcr       ; each line: made, then put
                 beq     d_rw
                 lbsr    d_vrow          ; (a VM source: the line read first)
                 lbcs    db_ve
-d_rw            lbsr    d_exp
-                lbsr    d_off
+d_rw            lbsr    d_off
+                lda     v_fmt,pcr       ; (2026-12-29: the screen's own bytes
+                beq     d_rp            ;   go straight there)
+                lbsr    d_exp
                 leau    v_row,pcr
+d_rp
                 clr     v_dir,pcr
                 lbsr    v_io
                 ldd     v_src,pcr
@@ -1235,8 +1238,22 @@ vio_6x          fcb     $10,$39         ; PULSW
                 bra     vio_n
 vio_8           tst     v_dir,pcr
                 bne     vio_g
-vio_p           lda     ,u+
+                lsrb                    ; (2026-12-29: four at a time, 9 cycles
+                bcc     vio_q           ;   a byte in place of 17)
+                lda     ,u+
                 sta     ,y+
+                tstb
+                beq     vio_n
+vio_q           lsrb
+                bcc     vio_p
+                ldx     ,u++
+                stx     ,y++
+                tstb
+                beq     vio_n
+vio_p           ldx     ,u++
+                stx     ,y++
+                ldx     ,u++
+                stx     ,y++
                 decb
                 bne     vio_p
                 bra     vio_n

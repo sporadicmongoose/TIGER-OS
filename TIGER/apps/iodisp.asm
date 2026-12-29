@@ -167,8 +167,12 @@ dm_blit         pshs    cc,d,x,y,u
                 stb     <db_mode
                 andb    #$7F
                 stb     <db_mode
-                lbsr    dm_clip
-                bsr     dm_sxcol
+                tst     dm_gime,pcr     ; (2026-12-29) a GIME mode, a plain copy
+                beq     dbl_1           ;   at a whole byte: the driver's own
+                lbsr    dm_quick
+                beq     dm_ret
+dbl_1           lbsr    dm_clip
+                lbsr    dm_sxcol
                 bcs     dm_ret
                 lda     <r2L
                 sta     <db_y
@@ -865,6 +869,78 @@ dm_palette      tst     dm_gime,pcr
                 jmp     md_go
 dmpa_no         orcc    #1
                 rts
+; dm_quick (2026-12-29): DM_BLIT by the driver's DvBlit, all rows in one call:
+; Z set: done. Not for a mode or a clip box, an x between two bytes or left
+; of the screen, or a buffer in the paging window (the driver has the screen
+; there). r0-r5 are kept
+dm_quick        ldb     4,s             ; (the return, cc, a, then B: the mode)
+                bne     dmq_x
+                ldd     <r5
+                bne     dmq_x
+                lda     #8              ; dots a byte
+                ldb     dm_bpp,pcr
+dmq_1           lsra
+                lsrb
+                bcc     dmq_1
+                lsla
+                deca
+                bita    <r3+1
+                bne     dmq_x
+                tst     <r3
+                bmi     dmq_x
+                lda     <db_src
+                cmpa    #WIN_ADDR/256+$20
+                blo     dmq_x
+                ldu     #r0+12
+                ldy     ,--u
+                ldx     ,--u
+                ldd     ,--u
+                pshs    d,x,y
+                ldy     ,--u
+                ldx     ,--u
+                ldd     ,--u
+                pshs    d,x,y
+                ldd     <r3
+                std     <r4
+                clra
+                ldb     <r2L
+                std     <r5
+                ldb     <r1H
+                stb     <r3+1
+                sta     <r3
+                sta     <r1H
+                ldb     <r1L
+                lda     dm_bpp,pcr      ; the width in dots
+                pshs    a
+                lda     #8
+dmq_3           lsr     ,s
+                bcs     dmq_4
+                lsra
+                bra     dmq_3
+dmq_4           leas    1,s
+                mul
+                std     <r2
+                ldd     <db_src
+                std     <r0
+                clra
+                bsr     dm_dblit
+                ldu     #r0
+                puls    d,x,y
+                std     ,u++
+                stx     ,u++
+                sty     ,u++
+                puls    d,x,y
+                std     ,u++
+                stx     ,u++
+                sty     ,u++
+                clra                    ; Z
+                rts
+dmq_x           lda     #1
+                rts
+dm_dblit        pshs    d,x,y,u
+                ldb     #9*2
+                ldx     #vid_desc
+                jmp     md_go
 ; Y = 0: D = a byte's place in the GIME screen, X = how many wanted -> Y =
 ; the driver's buffer with them, X = how many it took; Y = 1: that piece
 ; back onto the screen (the driver's export 7, VidMap)

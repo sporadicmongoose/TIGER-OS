@@ -208,6 +208,7 @@ The Display Manager's calls for programs (DM_BLIT, DM_READ, DM_SCROLL, DM_FILL; 
 - **Text in a color:** DM_COLOR with B = 2 (`D3_TEXT`): the text's color and what is behind it, or nothing: then only the letters are drawn. With 2 colors it is SET_REVERSE where it is dark behind it. The program puts it back (black on white).
 - **The 256 x 192 screen, the VDG's modes and the GIME's** have theirs in `drivers/rows.inc`, assembled into the module "Display Calls", so they take no near memory while no program uses them.
 - A program's DM_ calls don't change.
+- **A fast way in the GIME's full-screen modes (2026-12-29):** DM_BLIT in mode 0 with no clip box (r5 = 0), its x at a whole byte of the screen and its buffer at $4000 or above, is one call of the driver's DvBlit for all its rows (`dm_quick`, apps/iodisp.asm), about 9 cycles a byte. Everything else goes through the row calls. For movement without flicker, make the picture with what is round it in memory and put it there in one DM_BLIT (`apps/boing3.asm`).
 - Test: `tools/test_dispcalls.py`, against a model, at 256, 320 and 640 dots across.
 
 ## 4. The input driver
