@@ -22,6 +22,7 @@
                 include "geosvars.inc"
                 include "aksyms.inc"
                 include "draw.inc"
+                include "displib.inc"
                 include "winlib.inc"
 
 MAXW            equ     8
@@ -50,7 +51,16 @@ W_USER          equ     30              ; (2)
 W_MENU          equ     32              ; (2) as the program has it (an offset)
 W_MASK          equ     34              ; (2)
 W_TITLE         equ     36              ; (17)
-W_LEN           equ     53
+W_MINW          equ     53              ; (2) sized with the pointer: not smaller
+W_MINH          equ     55
+W_OWNER         equ     56              ; the window it belongs to
+W_LEN           equ     57
+GRIP            equ     8               ; the corner to size it by: dots each way
+MINW            equ     48              ; never smaller than this
+MINH            equ     12
+E_L             equ     1               ; sizing: which edges move
+E_R             equ     2
+E_B             equ     8
 
 ; after the module: its memory
 V_WIN           equ     0
@@ -119,7 +129,21 @@ WM_N            equ     (*-wm_tab)/3
 w_none          ldx     #NOT_AVAILABLE
                 orcc    #1
 w_end_x         rts
-w_end           andcc   #$FE
+; the program may have drawn over the grip
+w_end           lda     wb_h,pcr
+                beq     we_x
+                clr     wb_h,pcr
+                lbsr    w_find
+                bcs     we_x
+                leax    W_IN,y
+                leau    wm_d,pcr
+                lbsr    r_copy
+                tfr     u,x
+                leau    wm_area,pcr
+                lbsr    r_cut
+                bcs     we_x
+                lbsr    w_grip
+we_x            andcc   #$FE
                 rts
 
 ;----------------------------------------------------------------------
@@ -402,6 +426,19 @@ w_setarea       ldd     #0
 ;----------------------------------------------------------------------
 w_open          tst     wm_on,pcr
                 bne     wo_1
+                pshs    x               ; all that draws is brought in now: no
+                leau    dc_sys,pcr      ;   room is an error here, not windows
+                DRAW    DR_INIT         ;   that can't be seen
+                bcs     wo_nm
+                clra
+                ldb     #2
+                ldx     #15
+                DM      DM_COLOR
+                bcc     wo_rm
+wo_nm           leas    2,s
+                orcc    #1
+                rts
+wo_rm           puls    x
                 inc     wm_on,pcr
                 lbsr    w_setarea
                 pshs    x               ; the desk: all of it, once
@@ -444,6 +481,18 @@ wo_4            clr     ,y+
                 std     W_USER,y
                 ldd     WN_MENU,x
                 std     W_MENU,y
+                ldd     WN_MINW,x
+                cmpd    #MINW
+                bge     wo_m1
+                ldd     #MINW
+wo_m1           std     W_MINW,y
+                lda     WN_MINH,x
+                cmpa    #MINH
+                bhs     wo_m2
+                lda     #MINH
+wo_m2           sta     W_MINH,y
+                lda     WN_OWNER,x
+                sta     W_OWNER,y
                 ldd     WN_EVENT,x
                 addd    appBase
                 std     W_EVENT,y
@@ -521,7 +570,15 @@ wt_2            rts
 ;----------------------------------------------------------------------
 ; Y = a window: to the front, if it isn't there
 ;----------------------------------------------------------------------
-w_front         lda     W_HND,y
+w_front         lda     W_STATE,y
+                bita    #WSS_MIN
+                beq     wfr_a
+                anda    #~(WSS_MIN|1)&$FF ; (all of it out of date, below)
+                sta     W_STATE,y
+                bsr     wfr_a
+                lda     #WE_SHOWN
+                lbra    w_ev
+wfr_a           lda     W_HND,y
                 leax    wm_z,pcr
                 ldb     wm_n,pcr
                 cmpa    ,x
@@ -534,10 +591,13 @@ wfr_0
                 pshs    y               ; the one that was in front
                 lda     ,x
                 lbsr    w_find
+                lda     W_STATE,y       ; (all were minimized: none was)
+                bita    #WSS_MIN
+                bne     wfr_b
                 lbsr    t_mark
                 lda     #WE_BACK
                 lbsr    w_ev
-                puls    y
+wfr_b           puls    y
                 clrb                    ; its place in the order
 wfr_1           leax    wm_z,pcr
                 lda     b,x
@@ -589,34 +649,113 @@ t_mark          lbsr    w_out
 ; WM_CLOSE
 ;----------------------------------------------------------------------
 w_close         lbsr    w_find
-                bcs     wc_x
+                lbcs    wc_x
+                clrb                    ; those that belong to it first
+wc_o            incb
+                cmpb    #MAXW
+                bhi     wc_o2
+                pshs    a,b
+                tfr     b,a
+                lbsr    w_find
+                puls    a,b
+                bcs     wc_o
+                cmpa    W_OWNER,y
+                bne     wc_o
+                pshs    a,b
+                tfr     b,a
+                bsr     w_close
+                puls    a,b
+                bra     wc_o
+wc_o2           lbsr    w_find
+                bsr     dr_stop
                 pshs    y
                 lbsr    w_out
                 puls    y
                 pshs    x
                 clr     W_STATE,y       ; gone
-                lda     W_HND,y
-                cmpa    dr_h,pcr
-                bne     wc_0
-                clr     dr_h,pcr
-wc_0            leau    wm_z,pcr        ; out of the order
-                ldb     wm_n,pcr
-wc_1            cmpa    ,u+
-                bne     wc_1
-wc_2            lda     ,u
-                sta     -1,u
-                leau    1,u
-                decb
-                bne     wc_2
+                bsr     z_out
                 dec     wm_n,pcr
+                stb     was_f,pcr
                 puls    x
                 lbsr    s_mark
                 ldb     wm_n,pcr
                 bne     wc_3
                 inc     wm_quit,pcr     ; the last one: the program ends
                 bra     wc_ok
-wc_3            clrb
+wc_3            tst     was_f,pcr       ; it wasn't in front: the front stays
+                beq     wc_ok
+                lbsr    w_new
+wc_ok           andcc   #$FE
+wc_x            rts
+
+; Y = a window: out of the order (it leaves the last place free). B = 1: it was
+; in front
+z_out           lda     W_HND,y
+                leau    wm_z,pcr
+                clrb
+                cmpa    ,u
+                bne     zo_0
+                incb
+zo_0            pshs    b
+                ldb     wm_n,pcr
+zo_1            cmpa    ,u+
+                bne     zo_1
+zo_2            lda     ,u
+                sta     -1,u
+                leau    1,u
+                decb
+                bne     zo_2
+                puls    b,pc
+; Y = a window: if it is being dragged, that ends
+dr_stop         lda     W_HND,y
+                cmpa    dr_h,pcr
+                bne     ds_x
+                pshs    y
+                lbsr    dr_line
+                puls    y
+                clr     dr_h,pcr
+ds_x            rts
+
+;----------------------------------------------------------------------
+; Y = a window: minimized. It goes to the end of the order
+;----------------------------------------------------------------------
+w_min           lda     W_STATE,y
+                bita    #WSS_MIN
+                bne     ds_x
+                bsr     dr_stop
+                pshs    y
+                lbsr    w_out
+                ldy     ,s
+                lda     W_STATE,y
+                ora     #WSS_MIN
+                sta     W_STATE,y
+                clr     W_DFLAG,y
+                pshs    x
+                bsr     z_out
+                stb     was_f,pcr
+                ldb     wm_n,pcr
+                decb
+                leau    wm_z,pcr
+                lda     W_HND,y
+                sta     b,u
+                puls    x
+                lbsr    s_mark
+                tst     was_f,pcr
+                beq     wmi_1
+                lda     #WE_BACK
+                lbsr    w_ev
+                bsr     w_new
+wmi_1           puls    y
+                lda     #WE_HIDDEN
+                lbra    w_ev
+
+; the first in the order is the front window now, if it isn't minimized
+w_new           clrb
                 lbsr    z_at
+                bcs     ds_x
+                lda     W_STATE,y
+                bita    #WSS_MIN
+                bne     ds_x
                 lbsr    t_mark
                 ldd     W_MENU,y
                 beq     wc_4
@@ -626,9 +765,7 @@ wc_3            clrb
                 jsr     DoMenu
                 puls    y
 wc_4            lda     #WE_FRONT
-                lbsr    w_ev
-wc_ok           andcc   #$FE
-wc_x            rts
+                lbra    w_ev
 
 ;----------------------------------------------------------------------
 ; WM_DIRTY, WM_BEGIN
@@ -682,6 +819,8 @@ w_begin         lbsr    w_find
                 leau    wm_area,pcr
                 lbsr    r_cut
                 bcs     wb_c
+                lda     W_HND,y
+                sta     wb_h,pcr
                 lbsr    dc_lend
                 leax    dc_in,pcr
                 andcc   #$FE
@@ -730,6 +869,8 @@ w_get           pshs    x
                 anda    #WSS_MIN|WSS_MAX
                 ldb     wm_z,pcr
                 cmpb    W_HND,y
+                bne     wg_1
+                bita    #WSS_MIN
                 bne     wg_1
                 ora     #WSS_FRONT
 wg_1            sta     WS_STATE,u
@@ -845,12 +986,30 @@ wst_s           ldd     ws_v,pcr
                 bra     wst_ok
 wst_8           cmpb    #WSV_MAX
                 bne     wst_9
+                bsr     wst_v
                 lbsr    w_tomax
                 bra     wst_ok
 wst_9           cmpb    #WSV_NORMAL
-                bne     wst_no          ; (minimized: with the task bar)
+                bne     wst_a
+                lda     W_STATE,y       ; minimized: as it was, maximized or not
+                bita    #WSS_MIN
+                bne     wst_b
                 lbsr    w_tonorm
                 bra     wst_ok
+wst_b           bsr     wst_v
+                bra     wst_ok
+wst_a           cmpb    #WSV_MIN
+                bne     wst_no
+                lbsr    w_min
+                bra     wst_ok
+; Y = a window: shown again, if it is minimized
+wst_v           lda     W_STATE,y
+                bita    #WSS_MIN
+                beq     wst_x
+                pshs    y
+                lbsr    w_front
+                puls    y
+wst_x           rts
 
 w_next          tsta
                 bne     wx_1
@@ -1047,6 +1206,9 @@ v_key           clrb
                 beq     vm_x
                 lbsr    z_at
                 bcs     vm_x
+                lda     W_STATE,y
+                bita    #WSS_MIN
+                bne     vm_x
                 lda     keyData
                 sta     we_rec+WE_B,pcr
                 lda     #WE_KEY
@@ -1214,9 +1376,109 @@ wdr_i           leax    wm_p,pcr
                 puls    y
                 lda     #WE_DRAW
                 lbsr    w_ev
+                leax    wm_p,pcr
+                bsr     w_grip
 wdr_n           puls    b
                 incb
                 lbra    wdr_l
+
+; Y = a window, X = a part of its inside: the grip, if the window has one there
+w_grip          lbsr    s_can
+                bcs     wgr_x
+                ldd     W_IN+R_R,y
+                subd    #GRIP-1
+                cmpd    R_R,x
+                bgt     wgr_x
+                ldd     W_IN+R_B,y
+                subd    #GRIP-1
+                cmpd    R_B,x
+                bgt     wgr_x
+                leau    dc_sys,pcr
+                DRAW    DR_INIT
+                lbsr    dc_box
+                ldd     W_IN+R_R,y      ; (its last dot is 0,0 here)
+                std     GC_X,u
+                ldd     W_IN+R_B,y
+                std     GC_Y,u
+                lda     #15
+                sta     GC_BG,u
+                leax    gr_box,pcr
+                ldb     #1
+                DRAW    DR_CLEAR
+                leax    gr_seg,pcr
+                ldb     #3
+                DRAW    DR_SEGS
+wgr_x           rts
+; Y = a window: carry clear, it can be sized with the pointer. X kept
+s_can           lda     W_FLAGS,y
+                anda    #WF_SIZE|WF_PANEL
+                cmpa    #WF_SIZE
+                bne     sc_n
+                lda     W_STATE,y
+                bita    #WSS_MAX|WSS_MIN
+                bne     sc_n
+                andcc   #$FE
+                rts
+sc_n            orcc    #1
+                rts
+; Y = a window: A = the edges the pointer is at, E_ (0 none). The border and
+; three dots outside it, below the title; the corners are longer; the grip
+s_zone          bsr     s_can
+                lbcs    sz_0
+                ldb     mouseYPos
+                clra
+                std     sz_y,pcr
+                subd    W_IN+R_T,y
+                blt     sz_0
+                ldd     sz_y,pcr
+                subd    W_IN+R_B,y
+                std     sz_y,pcr        ; rows below the last one
+                cmpd    #4
+                bgt     sz_0
+                ldd     mouseXPos
+                subd    W_IN+R_L,y
+                std     sz_l,pcr        ; dots from the left
+                cmpd    #-4
+                blt     sz_0
+                ldd     mouseXPos
+                subd    W_IN+R_R,y
+                std     sz_x,pcr        ; dots past the right one
+                cmpd    #4
+                bgt     sz_0
+                clrb
+                pshs    b
+                ldd     sz_x,pcr
+                ble     sz_1
+                ldb     #E_R
+                stb     ,s
+sz_1            ldd     sz_l,pcr
+                bge     sz_2
+                ldb     #E_L
+                stb     ,s
+sz_2            ldd     sz_y,pcr
+                ble     sz_3
+                ldb     #E_B
+                orb     ,s
+                stb     ,s
+sz_3            ldd     sz_y,pcr        ; the corners
+                cmpd    #1-GRIP
+                blt     sz_x1
+                ldd     sz_x,pcr
+                cmpd    #1-GRIP
+                blt     sz_4
+                ldb     #E_R|E_B
+                stb     ,s
+                bra     sz_x1
+sz_4            ldb     ,s              ; (the left one has no grip inside)
+                beq     sz_x1
+                ldd     sz_l,pcr
+                cmpd    #GRIP
+                bge     sz_x1
+                ldb     #E_L|E_B
+                stb     ,s
+sz_x1           puls    a,pc
+sz_0            clra
+                rts
 
 ; the frame and the title of the window Y, in the piece wm_p
 w_frame         leau    dc_sys,pcr
@@ -1301,7 +1563,12 @@ wfm_c           leax    x_seg,pcr       ; its X
                 lda     #15             ; white letters on black
                 sta     GC_FG,u
                 clr     GC_BG,u
-wfm_d           leax    W_TITLE,y
+wfm_d           ldd     W_IN+R_R,y      ; the title ends before the close box
+                subd    #18
+                cmpd    GC_R,u
+                bge     wfm_e
+                std     GC_R,u
+wfm_e           leax    W_TITLE,y
                 clrb
                 pshs    y
                 leay    pt_t,pcr
@@ -1315,16 +1582,26 @@ cb_place        leax    bx_x,pcr
                 std     BX_X,x
                 ldb     #1
                 rts
-; slanted white bands, the last one's right edge at st_0; fewer in a window
-; that is narrow
-stripes         ldb     #5
-                ldx     f_w,pcr
-                cmpx    #130
-                bhs     str_1
-                ldb     #3
-                cmpx    #100
-                bhs     str_1
-                ldb     #1
+; slanted white bands, five at most, the last one's right edge at st_0; only as
+; many as there is room for after the title
+stripes         pshs    x,y
+                leax    W_TITLE,y
+                clrb
+                DRAW    DR_WIDTH        ; D = its dots
+                addd    #8+4+12
+                pshs    d
+                ldd     st_0,pcr
+                subd    ,s++
+                bmi     str_no
+                ldx     #0              ; one, and one more for each 7
+str_0           leax    1,x
+                cmpx    #5
+                beq     str_n
+                subd    #7
+                bpl     str_0
+str_n           tfr     x,d
+                bsr     str_1
+str_no          puls    x,y,pc
 str_1           pshs    b
                 leax    st_box,pcr
                 ldd     st_0,pcr
@@ -1356,7 +1633,38 @@ str_1           pshs    b
 ;----------------------------------------------------------------------
 v_press         tst     mouseData
                 bmi     vp_rel
-                clrb                    ; which window? The front one first
+                clrb                    ; the front one: some have a say first
+                tst     wm_n,pcr
+                lbeq    vp_old
+                lbsr    z_at
+                lda     W_STATE,y
+                bita    #WSS_MIN
+                bne     vp_0
+                lbsr    s_zone          ; its edges reach a little outside
+                tsta
+                lbne    vp_s
+                lda     W_FLAGS,y       ; a panel closes, a box that must be
+                bita    #WF_MODAL       ;   answered stays: the press outside
+                bne     vp_m            ;   is for nobody
+                anda    #WF_PANEL|WF_STAY
+                cmpa    #WF_PANEL
+                bne     vp_0
+vp_m            lbsr    w_out
+                lbsr    m_in
+                bcc     vp_0
+                lda     #$FF            ; (nor its release)
+                sta     gr_h,pcr
+                lda     W_FLAGS,y
+                anda    #WF_PANEL|WF_STAY
+                cmpa    #WF_PANEL
+                bne     vp_rx
+                clr     we_rec+WE_B,pcr
+                lda     #WE_CLOSE
+                lbsr    w_ev
+                bcs     vp_rx
+                lda     W_HND,y
+                lbra    w_close
+vp_0            clrb                    ; which window? The front one first
 vp_1            cmpb    wm_n,pcr
                 lbhs    vp_old          ; (the desk: the program's)
                 pshs    b
@@ -1418,7 +1726,12 @@ vph_1           ldd     <k_ticks
                 lda     W_HND,y
                 sta     last_h,pcr
                 lbsr    w_front
-                leax    W_IN,y
+                lda     dbl,pcr
+                bne     vph_i
+                lbsr    s_zone
+                tsta
+                bne     vp_s
+vph_i           leax    W_IN,y
                 bsr     m_in
                 bcs     vph_t
                 lda     W_HND,y         ; inside: the program's
@@ -1430,7 +1743,7 @@ vph_1           ldd     <k_ticks
                 lbra    w_ev
 vph_t           lda     W_FLAGS,y       ; the title
                 bita    #WF_PANEL
-                bne     vp_rx
+                lbne    vp_rx
                 ldb     mouseYPos
                 clra
                 cmpd    W_IN+R_T,y
@@ -1458,7 +1771,14 @@ vph_m           tst     dbl,pcr         ; twice: as large as it goes, or back
 vph_d           lda     W_STATE,y       ; moved, unless it is maximized
                 bita    #WSS_MAX
                 lbne    vp_rx
+                clra
+; A = the edges that move (0 all: a move)
+vp_s            sta     dr_e,pcr
+                beq     vp_s1
+                clr     last_h,pcr      ; (no double click)
+vp_s1           pshs    y
                 lbsr    wm_update       ; (the screen right before the outline)
+                puls    y
                 ldd     mouseXPos
                 std     dr_x,pcr
                 ldb     mouseYPos
@@ -1473,7 +1793,7 @@ vph_d           lda     W_STATE,y       ; moved, unless it is maximized
 
 ; dragging: the outline follows
 v_drag          tst     dr_h,pcr
-                beq     vd_x
+                lbeq    vd_x
                 ldd     mouseXPos
                 subd    dr_x,pcr
                 std     dr_dx,pcr
@@ -1481,6 +1801,8 @@ v_drag          tst     dr_h,pcr
                 clra
                 subd    dr_y,pcr
                 std     dr_dy,pcr
+                lda     dr_e,pcr
+                bne     vd_s
                 ldd     dr_box+R_T,pcr  ; not above the area,
                 addd    dr_dy,pcr
                 cmpd    #TOPROW
@@ -1492,7 +1814,7 @@ vd_1            ldd     dr_dx,pcr
                 bne     vd_2
                 ldd     dr_dy,pcr
                 beq     vd_x
-vd_2            bsr     dr_line         ; the old outline off
+vd_2            lbsr    dr_line         ; the old outline off
                 leax    dr_box,pcr
                 ldd     R_L,x
                 addd    dr_dx,pcr
@@ -1506,14 +1828,79 @@ vd_2            bsr     dr_line         ; the old outline off
                 ldd     R_B,x
                 addd    dr_dy,pcr
                 std     R_B,x
-                ldd     dr_x,pcr
+vd_a            ldd     dr_x,pcr
                 addd    dr_dx,pcr
                 std     dr_x,pcr
                 ldd     dr_y,pcr
                 addd    dr_dy,pcr
                 std     dr_y,pcr
-                bsr     dr_line
+                lbsr    dr_line
 vd_x            rts
+; sizing: only its edges, and not too small. dr_dx, dr_dy = how far they really
+; go, so that the pointer meets the edge again where it left it
+vd_s            lda     dr_h,pcr
+                lbsr    w_find
+                bcs     vd_x
+                leax    dr_box,pcr
+                leau    wm_n8,pcr
+                lbsr    r_copy
+                lda     dr_e,pcr
+                bita    #E_R
+                beq     vs_1
+                ldd     R_L,x           ; the right edge: at least
+                addd    W_MINW,y
+                addd    #1
+                std     sz_x,pcr
+                ldd     R_R,x
+                addd    dr_dx,pcr
+                cmpd    sz_x,pcr
+                bge     vs_0
+                ldd     sz_x,pcr
+vs_0            std     R_R,u
+                subd    R_R,x
+                bra     vs_3
+vs_1            bita    #E_L
+                beq     vs_2
+                ldd     R_R,x           ; the left one: at most
+                subd    W_MINW,y
+                subd    #1
+                std     sz_x,pcr
+                ldd     R_L,x
+                addd    dr_dx,pcr
+                cmpd    sz_x,pcr
+                ble     vs_4
+                ldd     sz_x,pcr
+vs_4            std     R_L,u
+                subd    R_L,x
+                bra     vs_3
+vs_2            ldd     #0
+vs_3            std     dr_dx,pcr
+                lda     dr_e,pcr
+                bita    #E_B
+                beq     vs_6
+                ldb     W_MINH,y        ; the lower one: at least
+                clra
+                addd    #TITLE
+                addd    R_T,x
+                std     sz_y,pcr
+                ldd     R_B,x
+                addd    dr_dy,pcr
+                cmpd    sz_y,pcr
+                bge     vs_5
+                ldd     sz_y,pcr
+vs_5            std     R_B,u
+                subd    R_B,x
+                bra     vs_7
+vs_6            ldd     #0
+vs_7            std     dr_dy,pcr
+                bne     vs_8
+                ldd     dr_dx,pcr
+                lbeq    vd_x
+vs_8            bsr     dr_line
+                leax    wm_n8,pcr
+                leau    dr_box,pcr
+                lbsr    r_copy
+                lbra    vd_a
 ; the outline, inverted: the same again takes it off
 dr_line         leau    dc_sys,pcr
                 DRAW    DR_INIT
@@ -1546,21 +1933,15 @@ dr_drop         pshs    a
                 puls    a
                 clr     dr_h,pcr
                 lbsr    w_find
-                bcs     vd_x
+                lbcs    vd_x
                 leax    dr_box,pcr
                 leau    wm_n8,pcr
                 lbsr    r_copy
                 tfr     u,x
-                ldd     R_L,x
+                ldd     R_L,x           ; its inside
                 addd    #1
                 std     R_L,x
-                cmpd    W_IN+R_L,y
-                bne     dd_1
-                ldd     R_T,x
-                addd    #TITLE
-                cmpd    W_IN+R_T,y
-                beq     vd_x            ; (not moved)
-dd_1            ldd     R_R,x
+                ldd     R_R,x
                 subd    #1
                 std     R_R,x
                 ldd     R_B,x
@@ -1569,6 +1950,18 @@ dd_1            ldd     R_R,x
                 ldd     R_T,x
                 addd    #TITLE
                 std     R_T,x
+                leau    W_IN,y          ; the same as before?
+                ldb     #4
+                pshs    x
+dd_1            pshs    b
+                ldd     ,x++
+                cmpd    ,u++
+                puls    b
+                bne     dd_2
+                decb
+                bne     dd_1
+                puls    x,pc
+dd_2            puls    x
                 lbra    w_place
 
 ; the pointer moved: to the window that has the button, or the front one
@@ -1591,6 +1984,9 @@ vv_1            ldd     mouseXPos
                 lbeq    vd_x
                 clrb
                 lbsr    z_at
+                lda     W_STATE,y
+                bita    #WSS_MIN
+                lbne    vd_x
                 leax    W_IN,y
                 lbsr    m_in
                 lbcs    vd_x
@@ -1601,6 +1997,8 @@ vv_3            lbsr    ev_mouse
                 lda     #WE_MOVE
                 lbra    w_ev
 
+gr_box          fdb     1-GRIP,1-GRIP,GRIP,GRIP
+gr_seg          fdb     -6,0,0,-6,-4,0,0,-4,-2,0,0,-2
 bx_all          fdb     0,0,1023,255
 bx_x            fdb     0,-10,9,8       ; the close box and its X
 x_seg           fdb     0,-8,0,-4,0,-8,0,-4
@@ -1634,6 +2032,12 @@ st_0            fdb     0
 st_box          zmb     16
 bx_w            zmb     BX_SIZE
 we_rec          zmb     WE_LEN
+was_f           fcb     0
+wb_h            fcb     0               ; WM_BEGIN's window
+sz_x            fdb     0
+sz_y            fdb     0
+sz_l            fdb     0
+dr_e            fcb     0               ; the edges that move, 0 all
 dr_h            fcb     0               ; dragging: the window,
 dr_box          zmb     R_SIZE          ;   its outline,
 dr_x            fdb     0               ;   the pointer at that

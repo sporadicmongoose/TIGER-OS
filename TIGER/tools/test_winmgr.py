@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_winmgr.py - the Window Manager (apps/winmgr.asm, include/winlib.inc)
 with the real Draw Library and Kernal image in sim6809, 256 x 192: windows
-opened, moved, sized, maximized, dragged by the title, clicked and closed at
+opened, moved, sized by call and by the edges, maximized, minimized, dragged by the title, clicked and closed at
 random. After each step the main loop's work is done and the screen compared
 dot by dot: every inside with a pattern of its own (drawn here when WE_DRAW
 asks, only in the clip box lent), and all of it with a screen drawn anew.
@@ -217,17 +217,20 @@ def order():
 bad = []
 steps = int(sys.argv[1]) if len(sys.argv) > 1 else 60
 rnd = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 29)
-wins, count = {}, {}
+wins, count, owner = {}, {}, {}
 m[0x400:0x400 + 6144] = b"\xff" * 6144
 
 
 def do_open():
     x, y = rnd.randrange(-20, 200), rnd.randrange(25, 170)
     w, h = rnd.randrange(30, 180), rnd.randrange(12, 110)
-    fl = rnd.choice((0, API["WF_SIZE"], API["WF_SIZE"], API["WF_PANEL"]))
+    fl = rnd.choice((0, API["WF_SIZE"], API["WF_SIZE"], API["WF_PANEL"], API["WF_PANEL"] | API["WF_STAY"],
+                     API["WF_MODAL"] if rnd.random() < 0.3 else API["WF_SIZE"]))
+    own = rnd.choice([0, 0, 0] + list(wins))
     m[REC:REC + 32] = bytes(32)
     m[REC + API["WN_SIZE"]], m[REC + API["WN_FLAGS"]] = API["WN_LEN"], fl
     w16(REC + API["WN_X"], x)
+    m[REC + API["WN_OWNER"]] = own
     m[REC + API["WN_Y"]], m[REC + API["WN_H"]] = y, h
     w16(REC + API["WN_W"], w)
     w16(REC + API["WN_TITLE"], REC + 0x40)
@@ -242,8 +245,17 @@ def do_open():
     if c.cc & 1:
         bad.append("WM_OPEN: error %02X" % c.x)
         return "?"
-    wins[c.a] = fl
-    return "open %d at %d,%d %dx%d" % (c.a, x, y, w, h)
+    wins[c.a], owner[c.a] = fl, own
+    return "open %d at %d,%d %dx%d flags %02X owner %d" % (c.a, x, y, w, h, fl, own)
+
+
+def gone(h):
+    """closed: and those that belong to it"""
+    if h in wins:
+        del wins[h]
+        for k in list(wins):
+            if owner[k] == h:
+                gone(k)
 
 
 def check(what):
@@ -256,8 +268,12 @@ def check(what):
         return
     scr = bytes(m[0x400:0x400 + 6144])
     boxes = []
+    grips = [h for h in z if wins[h] & (API["WF_SIZE"] | API["WF_PANEL"]) == API["WF_SIZE"]
+             and not info(h)["st"] & API["WSS_MAX"]]
     for h in z:
         i = info(h)
+        if i["st"] & API["WSS_MIN"]:
+            continue
         top = 1 if wins[h] & API["WF_PANEL"] else 12
         boxes.append((h, i["x"], i["y"], i["x"] + i["w"] - 1, i["y"] + i["h"] - 1, top))
     wrong = 0
@@ -265,7 +281,7 @@ def check(what):
         for x in range(W):
             for h, l, t, r, b, top in boxes:
                 if l - 1 <= x <= r + 1 and t - top <= y <= b + 1:
-                    if l <= x <= r and t <= y <= b:
+                    if l <= x <= r and t <= y <= b and not (h in grips and x > r - 8 and y > b - 8):
                         wrong += (scr[y * 32 + (x >> 3)] >> (7 - (x & 7)) & 1) == pat(h, x - l, y - t)
                     break
     if wrong:
@@ -287,6 +303,47 @@ def check(what):
         bad.append("%s: drawn over the menu bar" % what)
 
 
+def size(h, i):
+    """by an edge or a corner: the window has the size worked out here"""
+    wm("WM_SET", a=h, b=API["WSET_STATE"], x=API["WSV_FRONT"])
+    wm("WM_SET", a=h, b=API["WSET_STATE"], x=API["WSV_NORMAL"])
+    i = info(h)
+    if i["x"] < 5 or i["x"] + i["w"] > W - 5 or i["y"] + i["h"] > H - 5:     # (all of it on the screen)
+        for f, v in (("X", 30), ("Y", 40), ("W", rnd.randrange(50, 200)), ("H", rnd.randrange(14, 140))):
+            wm("WM_SET", a=h, b=API["WSET_" + f], x=v)
+    loop()
+    i = info(h)
+    l, t, r, b = i["x"], i["y"], i["x"] + i["w"] - 1, i["y"] + i["h"] - 1
+    e = rnd.choice(("grip", "right", "left", "below", "left corner", "right corner"))
+    x, y = {"grip": (r - rnd.randrange(8), b - rnd.randrange(8)), "right": (r + rnd.randrange(1, 5), t),
+            "left": (l - rnd.randrange(1, 5), t), "below": ((l + r) // 2, b + rnd.randrange(1, 5)),
+            "left corner": (l - 1, b + 1), "right corner": (r + 1, b + 1)}[e]
+    can = wins[h] & (API["WF_SIZE"] | API["WF_PANEL"]) == API["WF_SIZE"]
+    if not can or not (0 <= x < W and 13 <= y < H) or i["w"] < 24 or i["h"] < 12:
+        return "size %d by the %s: not possible" % (h, e)
+    n = len(STATE["events"])
+    button(x, y)
+    for _ in range(3):
+        nx, ny = rnd.randrange(W), rnd.randrange(H)
+        w16(API["mouseXPos"], nx)
+        m[API["mouseYPos"]] = ny
+        loop()
+    button(nx, ny, up=True)
+    if "right" in e or e == "grip":
+        r = max(r + nx - x, l + 47)
+    if "left" in e:
+        l = min(l + nx - x, r - 47)
+    if e not in ("right", "left"):
+        b = max(b + ny - y, t + 11)
+    j = info(h)
+    if (j["x"], j["y"], j["w"], j["h"]) != (l, t, r - l + 1, b - t + 1):
+        bad.append("sized by the %s: %s, not %s" % (e, j, (l, t, r - l + 1, b - t + 1)))
+    k = [v[0] for v in STATE["events"][n:]]
+    if API["WE_PRESS"] in k or API["WE_RELEASE"] in k or k.count(API["WE_RESIZE"]) != ((j["w"], j["h"]) != (i["w"], i["h"])):
+        bad.append("sized by the %s: events %s" % (e, k))
+    return "size %d by the %s from %d,%d to %d,%d" % (h, e, x, y, nx, ny)
+
+
 def one():
     k = rnd.random()
     if not wins or k < 0.25:
@@ -303,19 +360,26 @@ def one():
             bad.append("%s: error" % what)
         return "%s of %d: %d" % (what, h, v)
     if k < 0.50:
-        what = rnd.choice(("WSV_FRONT", "WSV_MAX", "WSV_NORMAL"))
-        wm("WM_SET", a=h, b=API["WSET_STATE"], x=API[what])
+        what = rnd.choice(("WSV_FRONT", "WSV_MAX", "WSV_NORMAL", "WSV_MIN", "WSV_MIN"))
+        if wm("WM_SET", a=h, b=API["WSET_STATE"], x=API[what]).cc & 1:
+            bad.append(what + ": error")
+        st = info(h)["st"]
+        if bool(st & API["WSS_MIN"]) != (what == "WSV_MIN") or what == "WSV_MAX" and not st & API["WSS_MAX"]:
+            bad.append("%s: state %02X" % (what, st))
         return "%s of %d" % (what, h)
     if k < 0.60:
         if rnd.random() < 0.5:
             wm("WM_CLOSE", a=h)
-            del wins[h]
+            gone(h)
             return "close %d" % h
         w16(MM["r3"], 3)
         w16(MM["r4"], 40)
         m[MM["r2"] + 1], m[MM["r2"]] = 2, 9
         wm("WM_DIRTY", a=h, b=1)
         return "dirty %d" % h
+    if k < 0.75:
+        can = [v for v in z if wins[v] & (API["WF_SIZE"] | API["WF_PANEL"]) == API["WF_SIZE"]]
+        return size(rnd.choice(can or z), i)
     x, y = rnd.randrange(0, W), rnd.randrange(14, H)       # the button, then the pointer moved
     STATE["refuse"] = rnd.random() < 0.5
     w16(API["k_ticks"] if "k_ticks" in API else 0x40, rnd.randrange(0, 65535))
@@ -330,6 +394,9 @@ def one():
     for h in list(wins):
         if wm("WM_GET", a=h, x=REC + 0x100).cc & 1:
             del wins[h]
+    for h in wins:
+        if owner[h] and owner[h] not in wins:
+            bad.append("%d stays open without its owner" % h)
     return "button at %d,%d, let go at %d,%d" % (x, y, nx, ny)
 
 
@@ -349,4 +416,5 @@ if bad:
     print("\n".join(list(count.values())[-6:]))
     print("\n".join("BAD " + b for b in bad[:10]))
     sys.exit(1)
-print("all right")
+print("all right: %d sized by the edges, %d minimized" % (
+    sum(" size " in c and "not poss" not in c for c in count.values()), sum("WSV_MIN" in c for c in count.values())))

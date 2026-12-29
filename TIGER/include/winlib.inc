@@ -37,7 +37,7 @@ WN_H            equ     5               ; the inside's rows
 WN_W            equ     6               ; (2) and dots across
 WN_MINW         equ     8               ; (2) not smaller than this (WF_SIZE)
 WN_MINH         equ     10
-WN_OWNER        equ     11              ; (-) the window it belongs to; 0 none
+WN_OWNER        equ     11              ; the window it belongs to, and closes with; 0 none
 WN_TITLE        equ     12              ; (2) 0-ended; 0 none
 WN_MENU         equ     14              ; (2) DoMenu's table; 0 none
 WN_EVENT        equ     16              ; (2) the event routine
@@ -48,12 +48,14 @@ WN_LEN          equ     24              ; (22: a shorter one, all but WE_MOVE)
 WN_AUTO         equ     $8000
 
 WF_MIN          equ     $01             ; it can be minimized
-WF_SIZE         equ     $02             ; it can be maximized (- and resized)
+WF_SIZE         equ     $02             ; it can be sized and maximized. The system
+                                        ;   draws a grip over its inside, WIN_GRIP
+                                        ;   dots each way in the lower right corner
 WF_MAX          equ     $04             ; open it maximized
 WF_PANEL        equ     $08             ; no title; a click outside closes it
 WF_STAY         equ     $20             ; with WF_PANEL: it stays open
 WF_NOTASK       equ     $40             ; (-) no task bar button
-WF_MODAL        equ     $80             ; (-) its owner waits
+WF_MODAL        equ     $80             ; while in front, the button works in it only
 
 WEM_PRESS       equ     $0001           ; WE_PRESS, WE_RELEASE
 WEM_MENU        equ     $0002           ; (-) WE_MENU
@@ -145,6 +147,8 @@ WT_MENU         equ     2
 WT_ITEM         equ     3
 WT_SCROLL       equ     4
 WT_LEN          equ     5
+
+WIN_GRIP        equ     8
 
 WIN_BAD         equ     $68             ; no such window
 WIN_FULL        equ     $69             ; no more windows can be open
