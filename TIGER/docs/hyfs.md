@@ -251,6 +251,36 @@ else needs them after that.
 Not yet: Format, Partitions, Verify Disk and the installer know nothing of them,
 so an installed drive has none.
 
+## The memory pool (2026-12-29)
+
+What lies behind the Kernal's 16 banks (the first 512 of the sectors at $34) is
+the memory pool: programs' memory, treated as the machine's own. It is set aside
+at format, 640K as a rule, and is empty at each start. The file system can't
+reach it, and memory there takes no clusters and no temporary file.
+
+- It is given out in units of 2K. Unit 0 is its table: its first sector "POOL", 1, 0,
+  the pool's units (2); the next seven hold 224 entries of 8 bytes, a run each:
+
+| Offset | Size | |
+|---|---|---|
+| 0 | 1 | the program, 1-254; 0 free; $FF: this one and all after it never used |
+| 1 | 1 | the record; $FF: holds the program's number only |
+| 2 | 1 | the run's place in the record |
+| 3 | 1 | the account (0: not kept yet) |
+| 4 | 2 | its first unit |
+| 6 | 2 | its units |
+
+- `drivers/hypool.asm` ("Memory Pool") answers the calls that "HyFS Memory" answers
+  for temporary files (HyTemp, HyGrow, HyRuns, HyDel), so the VM Manager uses either:
+  the first drive with a pool, else the first that takes a temporary file.
+- A record grows in one run as long as there is room behind it. More than is free
+  is refused before anything is changed.
+- `tools/hyfs.py check` looks at the table; `mkhdd.py --pool K` makes a pool.
+  `tools/test_hypool.py` tries the module against a model, and
+  `tools/check_hyfssmall.py --pool` runs three programs on it in XRoar.
+- Not yet: Format, Partitions, Settings and the installer, which neither make nor
+  show a pool; programs' code, which still comes from their files.
+
 ## The volume header (LSN 0, and a copy in the last sector)
 
 | Offset | Size | |

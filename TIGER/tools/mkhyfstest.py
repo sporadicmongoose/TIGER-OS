@@ -19,9 +19,14 @@ if "--sectors" in sys.argv:              # a bigger volume (big memory)
     i = sys.argv.index("--sectors")
     SECT = int(sys.argv[i + 1])
     del sys.argv[i:i + 2]
+POOL = 0                                # (2026-12-29) K of memory pool behind the volume
+if "--pool" in sys.argv:
+    i = sys.argv.index("--pool")
+    POOL = int(sys.argv[i + 1])
+    del sys.argv[i:i + 2]
 img = bytearray()
 when = hyfs.fmt_time((2026, 12, 20, 12, 0, 0))
-v = hyfs.format_volume(img, SECT, b"Work", 0, when=when, vid=0x5249)
+v = hyfs.format_partition(img, SECT, hyfs.BANKS + POOL // 8 if POOL else 0, name=b"Work", shift=0, when=when, vid=0x5249)
 v.makedirs("/USER/Pete", when)
 v.put("/USER/Pete/Hello note", b"Hello from HyFS\r" * 3, when=when)
 v.put("/USER/Pete/Big text", b"Line of text on a HyFS volume.\r" * 200, when=when)

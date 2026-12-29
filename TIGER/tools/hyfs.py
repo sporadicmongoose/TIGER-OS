@@ -26,6 +26,7 @@ HDR_MAGIC = b"HyFS"
 BANKS, BANK = 16, 32                    # (2026-12-29) the Kernal's banks, behind the volume:
                                         #   16 (128K) unless asked, 32 sectors each
 BANK_MAGIC = b"KBNK"                    # the partition's last sector: this, how many, a CRC
+POOL_MAGIC = b"POOL"                    # the memory pool, behind them
 BOOT_SECTORS = 256                      # (2026-12-26) the bootstrap area: 64K,
                                         #   on every volume (2026-12-27)
 VOL_MIN = 2048                          # (2026-12-27) the smallest volume: 512K
@@ -771,6 +772,31 @@ class Volume:
             raise HyFSError("%d bytes are more than a bank" % len(data))
         self.img[o:o + BANK * SECT] = bytes(data) + bytes(BANK * SECT - len(data))
 
+    def pool_area(self):
+        """(2026-12-29) the memory pool behind the Kernal's banks: (its first
+        LSN, its units of 2K), or None"""
+        ba = self.bank_area()
+        if not ba or ba[1] <= BANKS * BANK:
+            return None
+        at, n = ba[0] + BANKS * BANK, (ba[1] - BANKS * BANK) // 8
+        t = self.img[(self.off + at) * SECT:][:8]
+        return (at, n) if t == POOL_MAGIC + bytes([1, 0]) + n.to_bytes(2, "big") else None
+
+    def pool_runs(self):
+        """what is in the pool's table: [(program, record, run, unit, units)]"""
+        pa = self.pool_area()
+        if not pa:
+            return []
+        t = self.img[(self.off + pa[0] + 1) * SECT:][:7 * SECT]
+        out = []
+        for i in range(0, len(t), 8):
+            e = t[i:i + 8]
+            if e[0] == 0xFF:
+                break
+            if e[0]:
+                out.append((e[0], e[1], e[2], e[4] * 256 + e[5], e[6] * 256 + e[7]))
+        return out
+
     def add_boot(self):
         """the bootstrap area reserved (formatting, or an older volume)"""
         if self.boot_area():
@@ -942,6 +968,13 @@ class Volume:
         ba = self.bank_area()           # (2026-12-29)
         if ba and (ba[0] < self.sectors or ba[1] % BANK):
             probs.append("the Kernal's banks are inside the volume, or not whole")
+        pa = self.pool_area()
+        if ba and ba[1] > BANKS * BANK and not pa:
+            probs.append("the memory pool has no table")
+        used = sorted((u, n, p) for p, r, k, u, n in self.pool_runs() if r != 0xFF)
+        for (u, n, p), (w, _, q) in zip(used, used[1:] + [(pa[1] if pa else 0, 0, 0)]):
+            if u < 1 or not n or u + n > w:
+                probs.append("the memory pool: unit %d, %d units of program %d are not its own" % (u, n, p))
         seen = {}
         been = {}                       # (2026-12-29) descriptors reached: the first path
 
@@ -1329,6 +1362,8 @@ def format_partition(img, sectors, banks=None, offset=0, **kw):
     v.write_header()
     for k in range(n):                  # (bank 0 stays bank 0)
         v.bank(k, keep[k] if k < old else b"")
+    if n > BANKS:                       # the memory pool: empty, its table's first sector
+        v.bank(BANKS, POOL_MAGIC + bytes([1, 0]) + ((n - BANKS) * 4).to_bytes(2, "big") + bytes(248) + b"\xFF" * 1792)
     m = bytearray(SECT)
     m[0:4] = BANK_MAGIC
     m[4:6] = n.to_bytes(2, "big")

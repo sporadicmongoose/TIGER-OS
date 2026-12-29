@@ -2248,13 +2248,17 @@ bgr_no          ldx     #INSUFF_SPACE
                 orcc    #CC_C
 bgr_x           rts
 
-; the first hard drive that takes a HyFS temporary file: bg_drv, bg_file
+; where the program's memory goes: the first hard drive with a memory pool
+; behind its volume (2026-12-29: "Memory Pool", drivers/hypool.asm; bg_nm 0),
+; else the first that takes a HyFS temporary file ("HyFS Memory"; bg_nm 1). The
+; two answer the same calls. bg_drv, bg_file: which drive, the program's number
 bg_open         ldx     bv_fs           ; (no HyFS module: no such drive)
                 bne     bgp_a
                 ldx     #INSUFF_SPACE
                 orcc    #CC_C
                 rts
-bgp_a           clr     bg_drv,pcr
+bgp_a           clr     bg_nm,pcr
+bgp_2           clr     bg_drv,pcr
 bgp_l           ldb     bg_drv,pcr
                 cmpb    numDrives
                 bhs     bgp_no
@@ -2269,7 +2273,11 @@ bgp_l           ldb     bg_drv,pcr
                 stx     bg_er,pcr
 bgp_n           inc     bg_drv,pcr
                 bra     bgp_l
-bgp_no          ldx     bg_er,pcr       ; the last drive's error
+bgp_no          tst     bg_nm,pcr       ; no pool on any: a file, then
+                bne     bgp_nn
+                inc     bg_nm,pcr
+                bra     bgp_2
+bgp_nn          ldx     bg_er,pcr       ; the last drive's error
                 orcc    #CC_C
                 rts
 bgp_ok          stb     bg_file,pcr
@@ -2310,7 +2318,11 @@ bgh_j           puls    b
                 std     ,s
                 leay    6,s
                 sty     2,s
+                leax    s_mp,pcr
+                tst     bg_nm,pcr
+                beq     bgh_nm
                 leax    s_hm,pcr
+bgh_nm          equ     *
                 ldb     #12
 bgh_n           lda     ,x+
                 sta     ,y+
@@ -2351,6 +2363,7 @@ bgh_k           pshs    cc
 bgh_go          pshs    d,x,y,u
                 clrb
                 jmp     md_go
+s_mp            fcn     "Memory Pool"   ; (as long as the other)
 s_hm            fcn     "HyFS Memory"
 
 ;----------------------------------------------------------------------
@@ -3270,6 +3283,7 @@ bg_sd           fcb     0               ;   the drive to put back
 bg_file         fcb     0,0,0           ; the program's temporary file
 bg_drv          fcb     0               ;   its drive
 bg_fok          fcb     0               ;   1: made
+bg_nm           fcb     0               ; 0: in a memory pool, 1: a temporary file
 bg_er           fdb     INSUFF_SPACE    ; why no drive took one
 pv_sa           fcb     0               ; (VMMapW: was it mapped)
                 endc
