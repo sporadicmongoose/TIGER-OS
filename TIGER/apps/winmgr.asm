@@ -439,6 +439,7 @@ w_setarea       ldd     #TOPROW         ; (the left edge stays 0)
                 subd    #1
                 std     wm_area+R_R,pcr
                 ldb     scrHeight
+                subb    barRows         ; (the task bar's)
                 decb
                 clra
                 std     wm_area+R_B,pcr
@@ -956,9 +957,7 @@ wst_7           std     4,u
 wst_g           lbsr    w_place
 wst_ok          andcc   #$FE
                 rts
-wst_no          ldx     #NOT_AVAILABLE
-                orcc    #1
-                rts
+wst_no          lbra    w_none
 wst_s           ldd     ws_v,pcr
                 cmpb    #WSV_FRONT
                 bne     wst_8
@@ -1126,8 +1125,14 @@ ev_mouse        ldd     mouseXPos
 ;----------------------------------------------------------------------
 ; the main loop: what is out of date is drawn, then the program's appMain
 ;----------------------------------------------------------------------
-v_main          lbsr    v_drag
-                lbsr    v_move
+v_main          lda     dr_h,pcr        ; while a window is dragged: only that
+                beq     vm_n
+                tst     mouseData       ; (let go, and nobody said so: the
+                bmi     vm_d            ;   release was lost)
+                lbsr    v_drag
+                bra     vm_1
+vm_d            lbsr    dr_drop
+vm_n            lbsr    v_move
                 bsr     wm_update
                 tst     wm_quit,pcr
                 beq     vm_1
@@ -1152,9 +1157,7 @@ v_key           lbsr    z_front
 ; drawing. The desk first, then the windows from the back, so that joined
 ; pieces (rg_over) come right too: those in front are drawn after them
 ;----------------------------------------------------------------------
-wm_update       tst     dr_h,pcr        ; (an outline is on the screen)
-                bne     vm_x
-                tst     dk_flag,pcr
+wm_update       tst     dk_flag,pcr     ; (never while an outline is on the screen)
                 beq     wu_w
                 clr     dk_flag,pcr
                 leax    dk_dirty,pcr
@@ -1637,9 +1640,7 @@ vp_s1           pshs    y
                 lbra    dr_line
 
 ; dragging: the outline follows
-v_drag          tst     <dr_h,pcr
-                beq     vd_x
-                ldd     mouseXPos
+v_drag          ldd     mouseXPos
                 subd    <dr_x,pcr
                 std     <dr_dx,pcr
                 ldb     mouseYPos
@@ -1795,9 +1796,7 @@ mv_x            fdb     0
 mv_y            fcb     0
 ; the pointer moved: to the window that has the button, or the front one
 ; when the pointer is in it
-v_move          tst     dr_h,pcr
-                lbne    vd_x
-                ldd     mouseXPos
+v_move          ldd     mouseXPos
                 cmpd    <mv_x,pcr
                 bne     vv_1
                 lda     mouseYPos

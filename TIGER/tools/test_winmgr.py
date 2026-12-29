@@ -228,6 +228,8 @@ bad = []
 steps = int(sys.argv[1]) if len(sys.argv) > 1 else 60
 rnd = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 29)
 wins, count, owner = {}, {}, {}
+BAR = random.Random(str(sys.argv)).choice((0, 13))               # a task bar's rows at the foot (barRows): never drawn on
+m[MM.get("barRows", 0x8EFD)] = BAR
 m[0x400:0x400 + 6144] = b"\xff" * 6144
 
 
@@ -287,7 +289,7 @@ def check(what):
         top = 1 if wins[h] & API["WF_PANEL"] else 12
         boxes.append((h, i["x"], i["y"], i["x"] + i["w"] - 1, i["y"] + i["h"] - 1, top))
     wrong = 0
-    for y in range(13, H):
+    for y in range(13, H - BAR):
         for x in range(W):
             for h, l, t, r, b, top in boxes:
                 if l - 1 <= x <= r + 1 and t - top <= y <= b + 1:
@@ -301,7 +303,7 @@ def check(what):
     for k in range(4):
         loop()
     new = bytes(m[0x400:0x400 + 6144])
-    d = [k for k in range(13 * 32, 6144) if scr[k] != new[k]]
+    d = [k for k in range(13 * 32, 6144 - 32 * BAR) if scr[k] != new[k]]
     if d:
         bad.append("%s: %d bytes are not as drawn anew, the first at %d,%d" % (what, len(d), d[0] % 32 * 8, d[0] // 32))
         if os.environ.get("SHOW"):
@@ -309,6 +311,8 @@ def check(what):
                 f = lambda p: "".join(" #"[not p[y * 32 + (x >> 3)] >> (7 - (x & 7)) & 1]
                                       for x in range(max(0, d[0] % 32 * 8 - 24), min(W, d[0] % 32 * 8 + 40)))
                 print("%3d |%s|  |%s|" % (y, f(scr), f(new)))
+    if BAR and any(b != 0x5A for b in new[-32 * BAR:]):
+        bad.append("%s: drawn over the task bar" % what)
     if any(b != 0x5A for b in new[:12 * 32]):
         bad.append("%s: drawn over the menu bar" % what)
 
@@ -400,7 +404,11 @@ def one():
         w16(API["mouseXPos"], nx)
         m[API["mouseYPos"]] = ny
         loop()
-    button(nx, ny, up=True)
+    if rnd.random() < 0.3:              # the release got lost
+        m[API["mouseData"]] = 0x80
+        loop()
+    else:
+        button(nx, ny, up=True)
     for h in list(wins):
         if wm("WM_GET", a=h, x=REC + 0x100).cc & 1:
             del wins[h]
@@ -426,5 +434,5 @@ if bad:
     print("\n".join(list(count.values())[-6:]))
     print("\n".join("BAD " + b for b in bad[:10]))
     sys.exit(1)
-print("all right: %d sized by the edges, %d minimized" % (
+print("all right: bar %d, %d sized by the edges, %d minimized" % (BAR,
     sum(" size " in c and "not poss" not in c for c in count.values()), sum("WSV_MIN" in c for c in count.values())))

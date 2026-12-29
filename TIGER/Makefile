@@ -232,7 +232,7 @@ $(BUILD)/applications.dsk: $(BUILD)/boot.bin $(BUILD)/solitaire.mod $(BUILD)/che
 # the test disk: the 720K set and the test programs, VM Test (virtual memory,
 # apps/vmtest.asm) and Font Test (the Font Library, apps/fntest.asm, 0.597)
 TESTAPPS := --app "Print Check=$(BUILD)/prcheck.mod" --app "HyFS Test=$(BUILD)/hytest.mod" --app "DM Test=$(BUILD)/dmtest.mod" --app "Color Test=$(BUILD)/coltest.mod" --app "Draw Speed=$(BUILD)/drawspd.mod" --app "Window Test=$(BUILD)/wintest.mod" --app "Draw Test=$(BUILD)/drawtest.mod" --app "Picture Test=$(BUILD)/pictest.mod" --app "Handle Test=$(BUILD)/fhtest.mod" --app "GIME Test=$(BUILD)/gimetest.mod" --app "Sound Test=$(BUILD)/sndtest.mod" --app "Task Test=$(BUILD)/tasktest.mod" --app "Error Test=$(BUILD)/errtest.mod" --app "A Test=$(BUILD)/atest.aprog" --app "VM Test=$(BUILD)/vmtest.mod" --app "Linear Test=$(BUILD)/lmtest.mod" --app "Math Test=$(BUILD)/matest.mod" --app "Font Test=$(BUILD)/fntest.mod" \
-	--file "USER:VLIR Test=$(BUILD)/vlirtest.bin"
+	--file "USER:VLIR Test=$(BUILD)/vlirtest.bin" --app "Task Bar=$(BUILD)/taskbar.mod"
 $(BUILD)/vlirtest.bin: tools/mkvlirt.py tools/geosfonts.py
 	$(PYTHON) tools/mkvlirt.py $@
 # (0.708) an A program: its starter and image joined
@@ -281,7 +281,7 @@ $(BUILD)/banktest.dsk: $(BUILD)/system.dsk $(BUILD)/vmcore.mod $(BUILD)/vmbank.m
 		--util "Drivers=$(BUILD)/drivers.mod" --util "Kernal Part 2=$(BUILD)/kpart2.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "GIME Video=$(BUILD)/video3.mod" \
 		--util "GIME Desk=$(BUILD)/desk3.mod" --util "GIME Save=$(BUILD)/save3.mod" --util "GIME Screen=$(BUILD)/full3.mod" $@
 $(BUILD)/atest.mod: apps/astart.inc $(BUILD)/aksyms.inc
-$(BUILD)/tigertest.dsk: $(BUILD)/tiger.dsk $(BUILD)/prcheck.mod $(BUILD)/hytest.mod $(BUILD)/dmtest.mod $(BUILD)/coltest.mod $(BUILD)/drawspd.mod $(BUILD)/drawtest.mod $(BUILD)/pictest.mod $(BUILD)/wintest.mod $(BUILD)/fhtest.mod $(BUILD)/gimetest.mod $(BUILD)/sndtest.mod $(BUILD)/tasktest.mod $(BUILD)/errtest.mod $(BUILD)/atest.aprog $(BUILD)/fntest.mod $(BUILD)/vmtest.mod $(BUILD)/lmtest.mod $(BUILD)/matest.mod $(BUILD)/vlirtest.bin
+$(BUILD)/tigertest.dsk: $(BUILD)/tiger.dsk $(BUILD)/prcheck.mod $(BUILD)/hytest.mod $(BUILD)/dmtest.mod $(BUILD)/coltest.mod $(BUILD)/drawspd.mod $(BUILD)/drawtest.mod $(BUILD)/pictest.mod $(BUILD)/taskbar.mod $(BUILD)/wintest.mod $(BUILD)/fhtest.mod $(BUILD)/gimetest.mod $(BUILD)/sndtest.mod $(BUILD)/tasktest.mod $(BUILD)/errtest.mod $(BUILD)/atest.aprog $(BUILD)/fntest.mod $(BUILD)/vmtest.mod $(BUILD)/lmtest.mod $(BUILD)/matest.mod $(BUILD)/vlirtest.bin
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 64 $(DSKFILES) $(TESTAPPS) $@
 # the apps from the 2026-11-21 import, an in-house test disk only
@@ -675,7 +675,7 @@ $(BUILD)/ksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(KSYMS) > $@
 # and the programs' few (0.554: Fonts borrows pool pages; it has the GEOS
 # variables, so only these)
-AKSYMS := t_fblk bp_n th_blk td_desc td_evict gs_desc sp_drv td_busy bv_fs k_lastkey g_dirty gs_table g_setbuf g_hsetup m_hide k_artph xc_inval vid_desc md_go dv_part am_set fs_click rs_fs appBase tkg_d f_cur_fd fx_n fx_b0 fx_load fx_put fn_buf fn_pg f_vlir_open tk_unload ftg_ix mm_alloc mm_rel mm_dispose mm_free_pages md_free ui_desc ft_desc mm_pg_test mm_pg_use wl_reserve fn_desc sw_tab SW_ENT SW_DRV SW_SLOTS dt_h app_h da_h da_evdt dt_evict md_load mdl_d tk_desc dv_tab
+AKSYMS := wm_desc tmReq db_on t_fblk bp_n th_blk td_desc td_evict gs_desc sp_drv td_busy bv_fs k_lastkey g_dirty gs_table g_setbuf g_hsetup m_hide k_artph xc_inval vid_desc md_go dv_part am_set fs_click rs_fs appBase tkg_d f_cur_fd fx_n fx_b0 fx_load fx_put fn_buf fn_pg f_vlir_open tk_unload ftg_ix mm_alloc mm_rel mm_dispose mm_free_pages md_free ui_desc ft_desc mm_pg_test mm_pg_use wl_reserve fn_desc sw_tab SW_ENT SW_DRV SW_SLOTS dt_h app_h da_h da_evdt dt_evict md_load mdl_d tk_desc dv_tab
 $(BUILD)/aksyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(AKSYMS) > $@
 $(BUILD)/tigerbasic.mod $(BUILD)/zmachine.mod $(BUILD)/fonts.mod $(BUILD)/tdraw.mod $(BUILD)/dispcalls.mod $(BUILD)/diskcopy.mod $(BUILD)/filecopy.mod $(BUILD)/iolib.mod $(BUILD)/printer.mod $(BUILD)/fontlib.mod $(BUILD)/tigerwrite.mod $(BUILD)/tigerpaint.mod $(BUILD)/desktop.mod $(BUILD)/fsel.mod: $(BUILD)/aksyms.inc
@@ -829,7 +829,7 @@ $(BUILD)/music.mod: $(BUILD)/music_btn.inc include/soundlib.inc
 # (0.703, 0.704) files the modules include
 $(BUILD)/fhtest.mod: include/tty.inc include/file.inc
 $(BUILD)/drawtest.mod: include/draw.inc include/displib.inc
-$(BUILD)/wintest.mod $(BUILD)/winmgr.mod: include/winlib.inc include/draw.inc $(BUILD)/geosapi.inc $(BUILD)/aksyms.inc
+$(BUILD)/wintest.mod $(BUILD)/winmgr.mod $(BUILD)/taskbar.mod: include/winlib.inc include/draw.inc $(BUILD)/geosapi.inc $(BUILD)/aksyms.inc
 $(BUILD)/draw64.mod: apps/drawlib.asm
 $(BUILD)/drawlib.mod $(BUILD)/draw64.mod: apps/drawsin.inc include/draw.inc include/displib.inc $(BUILD)/aksyms.inc $(BUILD)/geosapi.inc
 $(BUILD)/dispcalls.mod: apps/iodisp.asm drivers/rows.inc

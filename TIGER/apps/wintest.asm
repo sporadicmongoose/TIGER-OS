@@ -184,19 +184,19 @@ d_draw          ldu     WE_DC,x
                 DRAW    DR_FILL
                 rts
 
-w_shapes        fcb     WN_LEN,WF_SIZE
+w_shapes        fcb     WN_LEN,WF_SIZE|WF_MIN
                 fdb     16
                 fcb     36,100
                 fdb     120,0
                 fcb     0,0
                 fdb     t_shapes,0,e_shapes,0,0,WEM_KEY
-w_dots          fcb     WN_LEN,WF_SIZE
+w_dots          fcb     WN_LEN,WF_SIZE|WF_MIN
                 fdb     100
                 fcb     60,90
                 fdb     120,0
                 fcb     0,0
                 fdb     t_dots,0,e_dots,0,0,WEM_PRESS|WEM_KEY
-w_count         fcb     WN_LEN,0
+w_count         fcb     WN_LEN,WF_MIN
                 fdb     60
                 fcb     100,40
                 fdb     90,0
