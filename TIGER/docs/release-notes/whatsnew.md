@@ -2,7 +2,7 @@
 
 As of 29 December 2026
 
-TIGER went from 0.720 to 0.8.58 between 12 and 29 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.8.59 between 12 and 29 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -32,6 +32,26 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.8.59 [Kernal 0.2.63] (29 December)
+
+**If you use a HyFS hard drive, please update:** moving a folder with an earlier version can damage what is in it (below, Fixed).
+
+#### Added
+- **Drawing calls for programs** (`include/draw.inc`): lines, boxes, polygons, circles and arcs, text, small pictures and copies of the screen, by one record that says the color, the line's width, the origin and the area to stay in. The same calls draw on every screen TIGER has.
+- **Files by handles** (`include/tty.inc`, `include/file.inc`): open, read, write, seek, close, rename, folders and the rest, named and used as in POSIX, on floppies and HyFS.
+- **A clipboard with room for 32K** (docs/clipboard.md), in several kinds at once: Notepad has Cut, Copy and Paste, and TigerSHELL has `clip` and `paste`. It is kept on the hard drive while the computer is on.
+- **A window manager for programs,** first part (`include/winlib.inc`): up to 8 windows over one another, brought to the front by a click, moved, maximized and closed. "Window Test" on the test disk shows it. No program of TIGER's uses it yet.
+
+#### Changed
+- A program that doesn't fit in memory now says so in a box; it went back to the deskTop without a word.
+- A Color Computer 3 with 512K has 4K more memory for programs.
+- The Math Library no longer stays in memory after its program ends on a stock 64K.
+
+#### Fixed
+- **HyFS: moving a folder spoilt the second file in it.** "The folder above" was wrong there too.
+- **TigerSHELL could crash when one command's output went to another** (`ls | wc`) and memory was short, as on a MOOH started from a HyFS drive. The pipe has the memory it needs there now.
+- **HyFS: a folder made where a deleted file had been could become a plain file.** Drives written by earlier versions are handled as well.
 
 ### 0.8.58 [Kernal 0.2.59] (29 December)
 
