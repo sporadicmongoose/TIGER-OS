@@ -61,6 +61,7 @@ dcode, DS = asm("drawlib")
 wcode, WS = asm("winmgr")
 m[DLIB:DLIB + len(dcode)] = dcode
 m[WLIB:WLIB + len(wcode)] = wcode
+m[WLIB + len(wcode):DLIB] = b"\xff" * (DLIB - WLIB - len(wcode))      # memory as it may be found
 assert WLIB + len(wcode) + 8 * 53 + 12 * 8 < DLIB and DLIB + len(dcode) + (dcode[11] << 8 | dcode[12]) < REC, "no room"
 
 
@@ -82,7 +83,9 @@ T.call(bus, "k_UseSystemFont")
 w16(API["appBase"], 0)
 for v in ("appMain", "otherPressVec", "keyVector"):
     w16(API[v], 0)
-STATE = {"events": [], "refuse": False, "home": 0, "outside": 0}
+OWN = 0x7E10                            # the program's own appMain
+w16(API["appMain"], OWN)
+STATE = {"main": 0, "events": [], "refuse": False, "home": 0, "outside": 0}
 
 
 def pat(h, x, y):
@@ -144,6 +147,10 @@ def run(pc, a=0, b=0, x=0, y=0, u=0):
         if cpu.pc == 0xDEAD:
             STATE["stack"] = max(STATE.get("stack", 0), 0x3FE - low)
             return cpu
+        if cpu.pc == OWN:
+            STATE["main"] += 1
+            cpu.pc, cpu.s = r16(cpu.s) & 0xFFFF, cpu.s + 2
+            continue
         if cpu.pc in (API["IOCall"], EV, API["EnterDeskTop"]):
             r = r16(cpu.s) & 0xFFFF
             if cpu.pc == EV:
@@ -187,7 +194,10 @@ def wm(name, a=0, b=0, x=0, y=0, u=0x1234):
 
 
 def loop():
+    n, h = STATE["main"], STATE["home"]
     run(r16(API["appMain"]) & 0xFFFF)
+    if (STATE["main"] == n) == (STATE["home"] == h):
+        bad.append("the program's own appMain was not called")
 
 
 def button(x, y, up=False):
