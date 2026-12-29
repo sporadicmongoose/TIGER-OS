@@ -561,17 +561,25 @@ def specials():
     bus.call(9, a=0, regs={0: SRC, 1: 1, 2: 2, 3: 1, 4: 0, 5: 0})
     check("two screens: DvBlit draws on the hidden one",
           bus.peek_row(0, 0, 1, page=1) == b"\x77" and bus.peek_row(0, 0, 1, page=0) == b"\x00")
-    # (2026-12-26) VidMap (export 7) again, for the Display Manager: the drawn screen
-    c = bus.call(7, a=0x40, b=0x10)                      # D = $4010: its third 8K
-    check("VidMap: the drawn screen's block in the window, Y, the bytes to the 8K's end",
-          not (c.cc & 1) and bus.m[WIN_TR] == b0 + 4 + 2 and bus.m[WIN3] == b0 + 4 + 2
-          and c.y == 0x2010 and c.x == 0x2000 - 0x10, (hex(c.y), hex(c.x), bus.m[WIN_TR]))
-    c = bus.call(7, a=0x7C, b=0x00)                      # near the screen's end (32000)
-    check("VidMap: near the end, the bytes to the screen's end", not (c.cc & 1) and c.x == 32000 - 0x7C00
-          and c.y == 0x2000 + (0x7C00 & 0x1FFF), (hex(c.y), hex(c.x)))
-    c = bus.call(7, a=0xFF, b=0x23)                      # (2026-12-28) the caller's block back
-    check("VidMap $FF: a block put back in the window", not (c.cc & 1) and bus.m[WIN3] == 0x23 and bus.m[WIN_TR] == 0x23)
-    check("VidMap: past the end refused", bus.call(7, a=0x7D, b=0x00).cc & 1)
+    # (2026-12-26; 2026-12-29: through the driver's buffer) VidMap (export 7), for the
+    # Display Manager: the drawn screen, the window as it was after it
+    keep = bus.m[WIN3]
+    bus.m[WIN3] = bus.m[WIN_TR] = 0x22                   # (the caller's own code is there)
+    ok = True
+    for at, n in ((0x4010, 32), (0x1FF0, 32), (0x3FFF, 2), (0, 1), (32000 - 32, 32), (0x5FE0, 32)):
+        was = [bus.phys[(b0 + 4) * 8192 + at + k] for k in range(-1, n + 1)]
+        c = bus.call(7, a=at >> 8, b=at & 255, x=n, y=0)
+        ok &= not c.cc & 1 and list(bus.m[c.y:c.y + n]) == was[1:-1] and (c.x, c.a << 8 | c.b) == (n, at)
+        new = [(at + 7 * k + 1) & 255 for k in range(n)]
+        bus.m[c.y:c.y + n] = bytes(new)
+        c = bus.call(7, a=0x55, b=0xAA, x=0x99, y=1)
+        now = [bus.phys[(b0 + 4) * 8192 + at + k] for k in range(-1, n + 1)]
+        ok &= not c.cc & 1 and now == [was[0]] + new + [was[-1]] and bus.m[WIN3] == bus.m[WIN_TR] == 0x22
+    check("VidMap: read and written, over an 8K's end too, only those bytes, the window kept", ok)
+    bus.m[WIN3] = bus.m[WIN_TR] = keep
+    check("VidMap: 32 bytes at a time", bus.call(7, x=160, y=0).x == 32)
+    check("VidMap: past the end refused", bus.call(7, a=0x7C, b=0xF8, x=9, y=0).cc & 1
+          and not bus.call(7, a=0x7C, b=0xF8, x=8, y=0).cc & 1)
     c = bus.call(12)
     check("DvFlip: the drawn one shown, drawing to the other", not (c.cc & 1)
           and (bus.gime[0xFF9D] << 11) == (b0 + 4) * 8192 and bus.m[V["v_draw"]] == 0)
@@ -590,9 +598,13 @@ def specials():
     check("DvFlip with no full-screen mode: carry set", bus.call(12).cc & 1)
     check("VidMap with no GIME screen: carry set", bus.call(7).cc & 1)
     c = bus.call(3, a=0x10, b=0)                         # 128 x 192 x 2: the GUI screen's memory
-    c = bus.call(7, a=0x01, b=0x00)
-    check("VidMap: a screen in the GUI's memory: $0400 + D, the bytes to its end",
-          not (c.cc & 1) and c.y == 0x0500 and c.x == 3072 - 0x100, (hex(c.y), hex(c.x)))
+    bus.m[0x500:0x504] = b"\x12\x34\x56\x78"
+    c = bus.call(7, a=0x01, b=0x00, x=3, y=0)
+    got = bytes(bus.m[c.y:c.y + 3])
+    bus.m[c.y:c.y + 3] = b"abc"
+    c = bus.call(7, y=1)
+    check("VidMap: a screen in the GUI's memory: $0400 + D",
+          not (c.cc & 1) and got == b"\x12\x34\x56" and bytes(bus.m[0x500:0x504]) == b"abc\x78", got)
     bus.call(4)
     # mode 4 on a Color Computer 3
     bus.gime.clear()

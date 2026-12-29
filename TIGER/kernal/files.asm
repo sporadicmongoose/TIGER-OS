@@ -1703,12 +1703,20 @@ k_IOCall        leas    -2,s
                 beq     ioc_f           ;   (apps/soundlib.asm,
                 ldx     #sn_desc        ;   include/soundlib.inc)
                 cmpb    #SN_CLS         ; (0.696) SN_CLOSE, the library in
-                beq     ioc_c           ;   pool pages: let go after it
+                lbeq    ioc_c           ;   pool pages: let go after it
 ioc_f           andb    #$3F
 ioc_g           lbra    tkg_d
 ioc_p           cmpb    #96             ; (2026-12-22) 96-125: the Display
-                blo     ioc_q           ;   Manager's (apps/tdraw.asm), with
-                ldx     #td_desc        ;   the number as it is
+                blo     ioc_q           ;   Manager's: "Display Calls", with the
+                lda     dc_desc         ;   number as it is (2026-12-29: straight,
+                inca                    ;   not through apps/tdraw.asm: with that
+                bne     ioc_dc          ;   one's block in the window it didn't
+                pshs    b               ;   see a buffer of the caller's in the
+                lda     #$FE            ;   caller's block). The first time the
+                lbsr    tdk_g2          ;   Display Manager loads it
+                puls    b
+                lbcs    tkg_e
+ioc_dc          ldx     #dc_desc
                 bra     ioc_g
 ioc_q           cmpb    #64             ; (2026-12-29) 64-95: the Draw Library's
                 blo     ioc_q1          ;   (apps/drawlib.asm, include/draw.inc)
@@ -1768,7 +1776,7 @@ k_TTYCall       leas    -2,s
 ; in its own block on a MOOH or CoCo 3 it stays)
 SN_CLS          equ     $C3
 ioc_c           lda     MD_H,x
-                bmi     ioc_f           ; (not loaded, or in its block)
+                lbmi    ioc_f           ; (not loaded, or in its block)
                 ldb     #3
                 stb     tkIx
                 ldd     MD_VEC,x

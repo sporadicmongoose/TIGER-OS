@@ -41,8 +41,8 @@ rnd = random.Random(1228)
 
 
 class S:                                    # the model: a screen of dots
-    def __init__(s, w, h, bpp, gui):
-        s.w, s.h, s.bpp, s.gui = w, h, bpp, gui
+    def __init__(s, w, h, bpp, gui, far=0):
+        s.w, s.h, s.bpp, s.gui, s.far = w, h, bpp, gui, far     # (far: a GIME mode's, not in the 64K)
         s.bpr = w * bpp // 8
         s.b = bytearray(rnd.randrange(256) for _ in range(s.bpr * h))     # as a program sees it
 
@@ -90,6 +90,33 @@ def driver(cpu):
     cpu.s += 2
 
 
+gime = None                                 # a GIME mode: Video's VidMap, here
+MDGO = int(re.search(r"md_go\s+equ\s+\$(\w+)", open(os.path.join(ROOT, "build/coco2/aksyms.inc")).read()).group(1), 16)
+GBUF = 0x7900
+
+
+def vidmap(cpu):
+    """md_go for the driver's export 7: a piece of the screen to GBUF or back
+    (the caller's D, X, Y, U are on the stack, then its return)"""
+    s = cpu.s
+    d, x, y = (bus.m[s + k] << 8 | bus.m[s + k + 1] for k in (0, 2, 4))
+    cpu.u = bus.m[s + 6] << 8 | bus.m[s + 7]
+    if cpu.b != 14:
+        T.FAIL.append("the driver's export %d" % (cpu.b // 2))
+    if y == 0:
+        vidmap.at, x = d, min(x, 32)
+        vidmap.n = x
+        if not 1 <= x or d + x > len(gime.b):
+            T.FAIL.append("VidMap off the screen: %d, %d" % (d, x))
+        bus.m[GBUF:GBUF + x] = gime.b[d:d + x]
+    else:
+        d, x = vidmap.at, vidmap.n
+        gime.b[d:d + x] = bus.m[GBUF:GBUF + x]
+        bus.m[GBUF:GBUF + 32] = b"\xE5" * 32
+    cpu.a, cpu.b, cpu.x, cpu.y, cpu.cc = d >> 8, d & 255, x, GBUF, cpu.cc & ~1
+    cpu.pc, cpu.s = bus.m[s + 8] << 8 | bus.m[s + 9], s + 10
+
+
 def enter(tkix, a=0, b=0, x=0, u=0):
     cpu = T.CPU(bus)
     cpu.dp, cpu.a, cpu.b, cpu.x, cpu.u, cpu.y, cpu.s = 0, a, b, x, u, 0x1234, 0x03FE
@@ -108,6 +135,9 @@ def enter(tkix, a=0, b=0, x=0, u=0):
         if big and cpu.pc == RECT:
             rect_off(cpu)
             continue
+        if gime and cpu.pc == MDGO:
+            vidmap(cpu)
+            continue
         cpu.step()
     raise SystemExit("Display Calls did not return")
 
@@ -117,9 +147,9 @@ def w16(p, v):
 
 
 def show(s):
-    global big
+    global big, gime
     bus.m[CALLS:CALLS + len(code)] = CLEAN
-    big = None
+    big = gime = None
     w16(MM["scrWidth"], s.w if s.gui else 256)
     bus.m[MM["scrHeight"]] = s.h if s.gui else 192
     bus.m[MM["vidFull"]] = 0 if s.gui else 1
@@ -128,18 +158,22 @@ def show(s):
         bus.m[SCR:SCR + 6144] = b"\xA7" * 6144
         return
     x = 255 if s.gui else 0
-    bus.m[SCR:SCR + len(s.b)] = bytes(v ^ x for v in s.b)
+    if s.far:
+        gime = s
+        bus.m[SCR:SCR + 6144] = b"\xA7" * 6144
+    else:
+        bus.m[SCR:SCR + len(s.b)] = bytes(v ^ x for v in s.b)
     if not s.gui:
         o = CALLS
         w16(o + L["dm_bpr"], s.bpr)
-        for k, v in (("dm_rows", s.h), ("dm_bpp", s.bpp), ("dm_inv", 0), ("dm_gime", 0), ("dm_fs", 1)):
+        for k, v in (("dm_rows", s.h), ("dm_bpp", s.bpp), ("dm_inv", 0), ("dm_gime", s.far), ("dm_fs", 1)):
             if k in L:
                 bus.m[o + L[k]] = v
 
 
 def same(s, what):
-    if big:
-        ok = bytes(big.b) == bytes(MODEL.b) and bus.m[SCR:SCR + 6144] == b"\xA7" * 6144
+    if big or gime:
+        ok = bytes((big or gime).b) == bytes(MODEL.b) and bus.m[SCR:SCR + 6144] == b"\xA7" * 6144
     else:
         x = 255 if s.gui else 0
         ok = bytes(v ^ x for v in bus.m[SCR:SCR + len(s.b)]) == bytes(s.b)
@@ -250,21 +284,22 @@ def fill(s, m, big_w):
 
 
 T.call(bus, "k_SetPattern", 1)              # solid black: what a scroll leaves
-for name, w, h, bpp, gui in (("the GUI's 256 x 192", 256, 192, 1, 1), ("RG3, 1 bit a dot", 128, 192, 1, 0),
+for name, w, h, bpp, gui in (("a GIME mode, 320 x 200, 4 bits a dot", 320, 200, 4, 0), ("a GIME mode, 640 x 192, 1 bit", 640, 192, 1, 0),
+                             ("the GUI's 256 x 192", 256, 192, 1, 1), ("RG3, 1 bit a dot", 128, 192, 1, 0),
                              ("CG6, 2 bits a dot", 128, 192, 2, 0), ("a larger screen, 320 x 225", 320, 225, 1, 1),
                              ("a larger screen, 640 x 225", 640, 225, 1, 1)):
     print(name)
-    s = S(w, h, bpp, gui)
+    s = S(w, h, bpp, gui, "GIME" in name)
     show(s)
     for op, n in ((blit, 150), (read, 80), (scroll, 25), (fill, 15)):
         if gui and w != 256 and op is fill:
             continue                        # (Rectangle: the driver's own)
         bad = len(T.FAIL)
         for _ in range(n):
-            if big:
+            if big or gime:
                 MODEL = S(w, h, bpp, gui)
-                MODEL.b[:] = big.b
-            m = MODEL if big else s
+                MODEL.b[:] = s.b
+            m = MODEL if big or gime else s
             what = op(s, m, 44 if w < 640 else 70)
             same(s, what)
             if len(T.FAIL) > bad:

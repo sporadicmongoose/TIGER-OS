@@ -4,12 +4,12 @@
 ; "No direct screen access"). Two ways in:
 ;   - the Kernal's TigerDraw stub (kernal/uidraw.asm), tkIx = $FF: A = a
 ;     script, B = its flags (td_main);
-;   - IOCall 96-125 (include/displib.inc: DM_BLIT ... DM_VSYNC), sent here
-;     by the Kernal's IOCall with tkIx = the number, and on to the module
-;     "Display Calls" (2026-12-28; dispcalls.asm, iodisp.asm).
-; In the pool on every machine (2026-12-22: not the window, so DM_FULL's
-; GIME screens can use it on a MOOH or Color Computer 3); let go only when
-; room is wanted and no full-screen mode is on (the Kernal's td_evict).
+;   - the Kernal's IOCall, tkIx = $FE: read in "Display Calls" (dispcalls.asm,
+;     iodisp.asm), whose calls, IOCall 96-125 (include/displib.inc: DM_BLIT
+;     ... DM_VSYNC), it then makes itself.
+; On a MOOH, and since 2026-12-29 on a Color Computer 3 with blocks enough, in
+; block F of extended RAM; else in the pool, let go only when room is wanted
+; and no full-screen mode is on (the Kernal's td_evict).
 ;
 ; TigerDraw (2026-12-20: out of the Kernal, its room freed).
 ; The Kernal keeps RoundBox and a stub (kernal/uidraw.asm); the stub loads
@@ -52,39 +52,32 @@ g_rm            equ     $85
 g_cnt           equ     $86
 g_tmp           equ     $87
 
-; dm_entry: TigerDraw (tkIx $FF) or a Display manager call (tkIx 96-125),
-; every register as it came. (2026-12-28) The calls are a module of their own,
-; "Display Calls" (apps/dispcalls.asm; its descriptor dc_desc, memmap.inc),
-; loaded on the first of them: each of the two fits a piece of 2K, and a stock
-; 64K that only draws boxes keeps 8 pages, not 15. It goes with this one
-; (td_evict), which stays while it is read (td_busy)
+; dm_entry: TigerDraw (tkIx $FF, every register as it came), or read in
+; "Display Calls" (tkIx $FE: the Kernal's IOCall, before the first of 96-125;
+; apps/dispcalls.asm; its descriptor dc_desc, memmap.inc). (2026-12-28) They
+; are two modules: each fits a piece of 2K, and a stock 64K that only draws
+; boxes keeps 8 pages, not 15. It goes with this one (td_evict), which stays
+; while it is read (td_busy). (2026-12-29) The Kernal calls it itself: from
+; here, with this one's block in the paging window, it didn't see a buffer in
+; the caller's. In the window it must be in the Draw Library's block (dw_desc),
+; which hands it buffers of its own; in the pool, anywhere
 dm_entry        pshs    a
                 lda     tkIx
                 inca
                 puls    a
                 lbeq    td_main
-                pshs    d,x,y,u         ; (md_go's stack)
-                lda     dc_desc
-                inca
-                bne     dme_go
                 lda     td_desc+1       ; (MD_N: a window library where this is
-                sta     dc_desc+1       ;   one, on a MOOH)
+                sta     dc_desc+1       ;   one, on a MOOH or Color Computer 3)
                 leax    s_dcmod,pcr
                 stx     dc_desc+2       ; (MD_NAME)
-                lda     tkIx            ; loaded: its entry with $FF does nothing
-                ldb     #$FF
-                stb     tkIx
-                inc     td_busy
-                pshs    a
-                bsr     dme_1
-                puls    a
+                lda     #$FF            ; loaded by a call that does nothing
                 sta     tkIx
-                dec     td_busy
-                bcc     dme_go
-                stx     2,s             ; (the error)
-                puls    d,x,y,u,pc
-dme_1           pshs    d,x,y,u
-dme_go          ldx     #dc_desc
+                inc     td_busy
+                bsr     dme_1
+                dec     td_busy         ; (the carry kept: X = the error)
+                rts
+dme_1           pshs    d,x,y,u         ; (md_go's stack)
+                ldx     #dc_desc
                 clrb
                 jmp     md_go
 s_dcmod         fcn     "Display Calls"

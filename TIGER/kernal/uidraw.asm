@@ -34,10 +34,12 @@ k_TigerDraw     pshs    d
                 puls    d,pc
 tdk_go          pshs    d,x,y,u         ; (md_go's stack: the caller's
                 lda     #$FF            ; (2026-12-22: the Display Manager
-                sta     tkIx            ;   module: $FF a script, 96-125
-                clrb                    ;   its calls; registers, return)
+tdk_g1          sta     tkIx            ;   module: $FF a script, $FE load
+                clrb                    ;   Display Calls; registers, return)
                 ldx     #td_desc
                 lbra    md_go
+tdk_g2          pshs    d,x,y,u
+                bra     tdk_g1
 tdk_f           puls    d
                 tsta                    ; TDS_BOX: plain
                 bne     tdk_x

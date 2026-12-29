@@ -27,12 +27,11 @@ mw_init         clr     xc_on           ; (the disk cache: not started yet)
                 std     svp_2+2
                 ldd     #WIN_ADDR-9
                 std     svp_3+1
-                lda     mmuKind         ; (2026-12-23) a MOOH: the Display
-                deca                    ;   Manager is a window library, in a
-                bne     mwi_x           ;   block of its own (fontx.asm), so it
-                lda     #WL_B           ;   takes no pool pages. Not on a Color
-                sta     td_desc+MD_N    ;   Computer 3: its GIME modes map the
-                                        ;   screen through the window
+                lda     #WL_B           ; (2026-12-23) the Display Manager is a
+                sta     td_desc+MD_N    ;   window library, in a block of its own
+                                        ;   (fontx.asm), so it takes no pool
+                                        ;   pages (2026-12-29: on a Color
+                                        ;   Computer 3 too)
 mwi_x           clr     sf_inb          ; (0.683) the system font in RAM
                 ldd     #SYSFONT+8      ;   until fx_init finds a block
                 std     sf_ix

@@ -36,25 +36,15 @@ dc_entry        pshs    d,x
                 leax    dm_tab,pcr
                 abx
                 stx     dm_tgt,pcr
-                lda     win3            ; (2026-12-28: a GIME screen is mapped in
-                sta     dm_win,pcr      ;   the window (VidMap) and stayed there:
-                tst     vidFull         ;   a program whose code runs in it came
-                bne     dce_1           ;   back to the screen's bytes)
+                tst     vidFull
+                bne     dce_1
                 bsr     dm_gui_set      ; the GUI's screen: its size as it is now
 dce_1           puls    d,x
-                jsr     [dm_tgt,pcr]
-                pshs    cc,d,x,y
-                ldb     dm_win,pcr
-                cmpb    win3
-                beq     dce_w
-                lda     #$FF            ; (VidMap: block B back in the window)
-                lbsr    dm_vmap
-dce_w           puls    cc,d,x,y,pc
+                jmp     [dm_tgt,pcr]
 dce_x           puls    d,x
                 andcc   #$FE
                 rts
 dm_tgt          fdb     0
-dm_win          fcb     0               ; what the window showed
 dm_tab          lbra    dm_blit         ; 96
                 lbra    dm_read         ; 99
                 lbra    dm_scroll       ; 102

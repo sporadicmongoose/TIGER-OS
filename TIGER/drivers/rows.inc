@@ -37,7 +37,13 @@ rpu_b           lda     ,y+
                 sta     ,x+
                 dec     <rw_k
                 bne     rpu_b
-                tst     <rw_n
+                tst     dm_gime,pcr     ; (a GIME mode: that was a buffer)
+                beq     rpu_n
+                pshs    y
+                ldy     #1
+                lbsr    dm_vmap
+                puls    y
+rpu_n           tst     <rw_n
                 bne     rpu_l
 rw_dty          tst     dm_fs,pcr       ; (a GIME desk shows these rows)
                 bne     rw_x
@@ -65,7 +71,7 @@ rge_b           lda     ,x+
 row_copy        pshs    d,x,y,u
                 tst     dm_fs,pcr
                 bne     rcy_1
-                bsr     rw_big
+                lbsr    rw_big
                 beq     rcy_1
                 puls    d,x,y,u
                 jmp     D3_COPY
@@ -114,13 +120,15 @@ rw_at           pshs    y,u
                 tfr     d,x
 rat_n           ldb     <rw_n
                 bra     rat_k
-rat_g           lbsr    dm_vmap         ; Y = where, X = how many in its 8K
+rat_g           pshs    d               ; a GIME mode: up to 32 bytes at once, in
+                clra                    ;   the driver's buffer (VidMap: this
+                ldb     <rw_n           ;   code may be in the paging window,
+                tfr     d,x             ;   where the driver sees the screen)
+                puls    d
+                ldy     #0
+                lbsr    dm_vmap
                 tfr     x,d
                 tfr     y,x
-                tsta
-                bne     rat_n
-                cmpb    <rw_n
-                bhs     rat_n
 rat_k           stb     <rw_k
                 addb    <rw_c
                 stb     <rw_c

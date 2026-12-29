@@ -865,8 +865,9 @@ dm_palette      tst     dm_gime,pcr
                 jmp     md_go
 dmpa_no         orcc    #1
                 rts
-; D = a byte's place in the GIME screen -> Y = where it is now, X = how
-; many bytes from there are in the same 8K (the driver's export 7, VidMap)
+; Y = 0: D = a byte's place in the GIME screen, X = how many wanted -> Y =
+; the driver's buffer with them, X = how many it took; Y = 1: that piece
+; back onto the screen (the driver's export 7, VidMap)
 dm_vmap         pshs    d,x,y,u
                 ldb     #7*2
                 ldx     #vid_desc

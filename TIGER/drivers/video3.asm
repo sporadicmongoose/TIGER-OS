@@ -1254,72 +1254,110 @@ vio_n           lda     v_left,pcr
                 lbra    vio_l
 vio_x           rts
 ;----------------------------------------------------------------------
-; g_map (2026-12-26: Video's VidMap, export 7, again; it was dropped when
-; the Dv calls came, but the Display Manager draws into a GIME screen
-; through it - apps/iodisp.asm, dm_vmap - and without it wrote through a
-; stray Y): D = a byte's place in the screen drawn on (0 its first): Y =
-; where it is now, X = how many bytes from there on are in the same 8K (to
-; the window's end, or the screen's end). A screen in blocks is put in the
-; paging window and stays there (win3) until the caller puts its own back
-; (2026-12-28: apps/dispcalls.asm does, after every call):
-; Kernal calls that use the window put it back. A screen in the GUI
-; screen's memory: Y = $0400 + D. Carry set, X = INV_PARAM: no GIME screen
-; on, or past its end.
-g_map           cmpa    #$FF            ; (2026-12-28) A = $FF: block B back in the
-                bne     gmp_0           ;   window (no screen is that long)
-                stb     win3
-                stb     WIN_TR
-                andcc   #$FE
-                rts
-gmp_0           pshs    d
+; g_map (VidMap, export 7 of Video; for the Display Manager's rows,
+; drivers/rows.inc): Y = 0: D = a byte's place in the screen drawn on (0 its
+; first), X = how many bytes from there (1 up): as many as 32 of them read
+; into this driver's buffer; X = how many, Y = the buffer. Y = 1: that piece
+; from the buffer back onto the screen (D, X: it).
+; (2026-12-29: the screen's block was left in the paging window, Y = its
+; address there. Now it is in the window only in here, so the caller's code
+; may lie in the window itself.) Carry set, X = INV_PARAM: no GIME screen on,
+; or past its end.
+gmp_no          ldx     #INV_PARAM
+                stx     2,s
+                orcc    #$01
+                puls    d,x,y,u,pc
+g_map           pshs    d,x,y,u
                 lbsr    v_on
                 bcs     gmp_no
+                sty     v_mpw,pcr
+                beq     gmp_a
+                ldd     v_mpl,pcr       ; that piece again
+                ldx     v_mpc,pcr
+                bra     gmp_c
+gmp_a           ldd     2,s
+                subd    #32
+                bls     gmp_a1
+                ldd     #0
+gmp_a1          addd    #32
+                tfr     d,x
                 ldd     ,s
+                std     v_mpl,pcr
+                stx     v_mpc,pcr
+gmp_c           std     ,s
+                stx     2,s
+                addd    2,s             ; (not past the end)
+                bcs     gmp_no
                 cmpd    v_isz,pcr
-                bhs     gmp_no
+                bhi     gmp_no
+                leau    v_row,pcr
+                ldd     ,s
                 tst     v_ppg,pcr
                 bne     gmp_b
                 addd    #SCR_BASE       ; the GUI screen's memory
-                tfr     d,y
-                ldd     v_isz,pcr
-                subd    ,s++
                 tfr     d,x
-                andcc   #$FE
-                rts
-gmp_b           lsra                    ; its block: the drawn screen's first
-                lsra                    ;   + D / 8192
+                ldb     3,s
+                bsr     gmp_cp
+                bra     gmp_x
+gmp_b           lda     win3            ; in blocks: the caller's back after it
+                pshs    a
+                lda     v_draw,pcr      ; the block: the drawn screen's first
+                ldb     v_ppg,pcr       ;   + D / 8192
+                mul
+                addb    v_b0,pcr
+                lda     1,s
+                lsra
+                lsra
                 lsra
                 lsra
                 lsra
                 pshs    a
-                lda     v_draw,pcr
-                ldb     v_ppg,pcr
-                mul
-                addb    v_b0,pcr
                 addb    ,s+
                 stb     win3
                 stb     WIN_TR
-                ldd     ,s
+                ldd     1,s
                 anda    #$1F
-                pshs    d               ; (its place in the 8K)
                 addd    #WIN_ADDR
-                tfr     d,y
-                ldd     #$2000          ; to the window's end,
+                tfr     d,x
+                ldd     #WIN_ADDR+$2000 ; how many are in this block
+                pshs    x
                 subd    ,s++
-                pshs    d
-                ldd     v_isz,pcr       ;   or the screen's, the nearer
-                subd    2,s
-                cmpd    ,s
-                blo     gmp_x
-                ldd     ,s
-gmp_x           tfr     d,x
-                leas    4,s
+                cmpd    3,s
+                bhs     gmp_1
+                pshs    b
+                bsr     gmp_cp
+                inc     win3            ; the others: at the next one's start
+                lda     win3
+                sta     WIN_TR
+                ldx     #WIN_ADDR
+                ldb     5,s
+                subb    ,s+
+                bra     gmp_2
+gmp_1           ldb     4,s
+gmp_2           bsr     gmp_cp
+                puls    a
+                sta     win3
+                sta     WIN_TR
+gmp_x           leay    v_row,pcr
+                sty     4,s
                 andcc   #$FE
+                puls    d,x,y,u,pc
+; B bytes between X, the screen, and U, the buffer; both moved on
+gmp_cp          ldy     v_mpw,pcr
+                bne     gmp_w
+gmp_r           lda     ,x+
+                sta     ,u+
+                decb
+                bne     gmp_r
                 rts
-gmp_no          puls    d
-                ldx     #INV_PARAM
-                orcc    #$01
+gmp_w           lda     ,u+
+                sta     ,x+
+                decb
+                bne     gmp_w
                 rts
+v_mpw           fdb     0               ; 1: writing
+v_mpl           fdb     0               ; the piece: its place, its bytes
+v_mpc           fdb     0
 ; v_unmap: the window as it was before the screen's use
 v_unmap         tst     v_ppg,pcr
                 beq     vu_x

@@ -518,8 +518,12 @@ a code frame on a stock 64K:
 | Display Manager (`apps/tdraw.asm`) | TigerDraw: the theme's scripts | 1,949 | 8 (it was 15) |
 | Display Calls (`apps/dispcalls.asm`) | IOCall 96-125: DM_BLIT, DM_FULL... | 1,847 | 8 |
 
-- **Nothing changes for a program.** The Display Manager reads Display Calls in on the first call, hands it every register, and is
+- **Nothing changes for a program.** The Display Manager reads Display Calls in on the first call; the Kernal calls it. It is
   let go together with it. Its descriptor is `dc_desc` (memmap.inc).
+- **On a MOOH, and since 2026-12-29 on a Color Computer 3 with 12 free 8K blocks or more, neither takes pool pages:** the Display
+  Manager has block F to itself, Display Calls is in block B. In the window that must be the Draw Library's block, as
+  it hands Display Calls buffers of its own; when it has no room there it is in the pool, and the Kernal calls it with the caller's
+  block still in the window. With fewer blocks (128K) and on a stock 64K both are in the pool, and go when something needs the room.
 - **A disk with the Display Manager needs Display Calls too,** or the calls answer with an error.
 - On a MOOH both are window libraries, in a block outside the pool. On a stock 64K and a Color Computer 3 they are in the pool, not
   in frames yet.

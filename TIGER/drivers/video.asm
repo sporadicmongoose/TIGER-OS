@@ -55,10 +55,10 @@
 ;             VM handle X): put back. drivers/video3.asm has the packing.
 ;   DvDirty: not yet (carry set).
 ;   VidMap    (7; 2026-12-26: again) D = a byte's place in the GIME screen
-;             drawn on: Y = where it is now (a screen in blocks put in the
-;             paging window, kept there through win3), X = the bytes from
-;             there in the same 8K. For the Display Manager, which draws
-;             into the screen through it (apps/iodisp.asm).
+;             drawn on, X = how many, Y = 0: up to 32 of them read into the
+;             driver's buffer: Y = it, X = how many; Y = 1: that piece from
+;             the buffer back onto the screen. For the Display Manager
+;             (drivers/rows.inc).
 ;
 ; The palette: the driver owns it and never reads it back. A program's
 ; colours are RGB codes (R1 G1 B1 R0 G0 B0), whatever the monitor (on a
