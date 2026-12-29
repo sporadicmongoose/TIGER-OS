@@ -1,0 +1,354 @@
+#!/usr/bin/env python3
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+"""test_drawlib.py - the Draw Library (apps/drawlib.asm, include/draw.inc) in
+sim6809 with the real Kernal image, 256 x 192: random boxes, outlines, lines,
+polygons, ellipses, parts of them, text and numbers, with random origins, clip
+boxes, line widths, black, white and inverted, compared dot by dot with a model
+written here from X11's rules. DM_COLOR is answered here.
+  test_drawlib.py [CALLS] [SEED]"""
+import os
+import random
+import re
+import subprocess
+import sys
+import tempfile
+import types
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+_src = open(os.path.join(HERE, "test_snap.py")).read()
+_src = _src[:_src.index("rnd = random.Random(682)")]          # its helpers only
+T = types.ModuleType("snaphelp")
+T.__file__ = os.path.join(HERE, "test_snap.py")
+exec(compile(_src, T.__file__, "exec"), T.__dict__)
+SYM, MM = T.SYM, T.MM
+ROOT = os.path.join(HERE, "..")
+raw = os.path.join(tempfile.mkdtemp(), "dl.raw")
+subprocess.run(["lwasm", "--6809", "--pragma=forwardrefmax", "-I", "include", "-I", "build/coco2",
+                "-I", "apps", "-DTARGET=2", "--format=raw", "--list=" + raw[:-3] + "lst", "-o", raw,
+                "apps/drawlib.asm"], cwd=ROOT, check=True)
+L = {}
+for line in open(raw[:-3] + "lst", errors="replace"):
+    m = re.match(r"^([0-9A-F]{4}) [0-9A-F]*\s+\([^)]*\):\d+\s+(\w+)\s", line)
+    if m and m.group(2) not in L:
+        L[m.group(2)] = int(m.group(1), 16)
+API = {}
+for f in ("geosapi.inc", "geosvars.inc"):
+    for line in open(os.path.join(ROOT, "build/coco2", f)):
+        m = re.match(r"(\w+)\s+equ\s+\$([0-9A-F]+)", line)
+        if m:
+            API.setdefault(m.group(1), int(m.group(2), 16))
+LIB, GC, ARG, PT, TKIX, W, H = 0x5000, 0x7000, 0x7100, 0x70F0, 0x91FE, 256, 192
+INIT, LINES, SEGS, RECTS, FILL, POLY, ARCS, FARCS, TEXT, WIDTH, COPY, IMAGE, CLEAR, NEWPIC, FREEPIC, NUMBER = range(16)
+bus = T.Bus()
+code = open(raw, "rb").read()
+bus.m[LIB:LIB + len(code)] = code
+END = LIB + len(code) + 34 * 14 + 34 * 2 + 34 * 4
+assert END <= GC, "no room"
+bus.m[MM["scrWidth"]], bus.m[MM["scrWidth"] + 1], bus.m[MM["scrHeight"]] = 1, 0, 192
+T.call(bus, "sv_init")
+sf = open(os.path.join(ROOT, "build/coco2/tiger8.bin"), "rb").read()
+bus.m[MM["SYSFONT"]:MM["SYSFONT"] + len(sf)] = sf
+T.call(bus, "k_UseSystemFont")
+bad, cycles = [], {}
+
+
+def w16(a, v):
+    bus.m[a], bus.m[a + 1] = v >> 8 & 255, v & 255
+
+
+def r16(a):
+    v = bus.m[a] << 8 | bus.m[a + 1]
+    return v - 65536 if v & 0x8000 else v
+
+
+def run(pc, a=0, b=0, x=0, y=0, u=0):
+    cpu = T.CPU(bus)
+    cpu.dp, cpu.a, cpu.b, cpu.x, cpu.y, cpu.u, cpu.s = 0, a, b, x, y, u, 0x03FE
+    bus.m[0x3FE], bus.m[0x3FF] = 0xDE, 0xAD
+    cpu.pc = pc
+    for _ in range(60000000):
+        if cpu.pc == 0xDEAD:
+            return cpu
+        if cpu.pc == API["IOCall"]:                 # DM_COLOR: any colour as black, noted
+            r = bus.m[cpu.s] << 8 | bus.m[cpu.s + 1]
+            assert bus.m[r] == 126, "IOCall %d" % bus.m[r]
+            cpu.s += 2
+            cpu.pc = r + 1
+            if cpu.b == 0:
+                t, bt = bus.m[MM["r2"] + 1], bus.m[MM["r2"]]
+                for yy in range(t, bt + 1):
+                    for xx in range(r16(MM["r3"]), r16(MM["r4"]) + 1):
+                        bus.m[0x400 + yy * 32 + (xx >> 3)] &= ~(0x80 >> (xx & 7))
+            cpu.cc &= ~1
+            continue
+        cpu.step()
+    raise SystemExit("did not return")
+
+
+def lib(n, a=0, b=0, x=0, y=0):
+    bus.m[TKIX] = n
+    keep = bytes(bus.m[MM["r0"]:MM["r0"] + 32]) + bytes(bus.m[0xB8:0xBF])
+    cpu = run(LIB + L["dl_main"], a, b, x, y, GC)
+    if bytes(bus.m[MM["r0"]:MM["r0"] + 32]) + bytes(bus.m[0xB8:0xBF]) != keep:
+        bad.append("call %d: r0-r15 or the text's settings changed" % n)
+    if n != WIDTH and (cpu.a, cpu.b, cpu.x if not cpu.cc & 1 else x, cpu.y, cpu.u) != (a, b, x, y, GC):
+        bad.append("call %d: registers" % n)
+    return cpu
+
+
+def gc(func=3, fg=0, bg=255, lw=1, ox=0, oy=0, l=0, r=W - 1, t=0, b=H - 1, font=0, style=0):
+    bus.m[GC:GC + 6] = bytes((22, func, fg, bg, lw, 0))
+    for i, v in enumerate((ox, oy, l, r, t, b, font)):
+        w16(GC + 6 + 2 * i, v)
+    bus.m[GC + 20], bus.m[GC + 21] = style, 0
+
+
+class P:                                            # the model: 1 = black
+    def __init__(s):
+        s.p = [bytearray(W) for _ in range(H)]
+
+    def box(s, x0, y0, x1, y1):
+        g = s.g
+        for y in range(max(y0, g["t"], 0), min(y1, g["b"], H - 1) + 1):
+            for x in range(max(x0, g["l"], 0), min(x1, g["r"], W - 1) + 1):
+                s.p[y][x] = s.p[y][x] ^ 1 if g["func"] == 10 else (0 if s.col == 15 else 1)
+
+    def line(s, x0, y0, x1, y1, lw):
+        dx, dy = abs(x1 - x0), abs(y1 - y0)
+        sx, sy = (1 if x1 >= x0 else -1), (1 if y1 >= y0 else -1)
+        a, b = lw // 2, lw - 1 - lw // 2
+        steep = dy > dx
+        da, db = (dy, dx) if steep else (dx, dy)
+        x, y, e, st, runs = x0, y0, da // 2, (x0, y0), []
+        for i in range(da + 1):
+            if i == da:
+                runs.append((st, (x, y)))
+                break
+            e -= db
+            turn = e < 0
+            if turn:
+                e += da
+                runs.append((st, (x, y)))
+            if steep:
+                y += sy
+                x += sx if turn else 0
+            else:
+                x += sx
+                y += sy if turn else 0
+            if turn:
+                st = (x, y)
+        for (p, q), (u, v) in runs:
+            s.box(min(p, u) - a, min(q, v) - a, max(p, u) + b, max(q, v) + b)
+
+    def poly(s, pts):
+        n = len(pts)
+        for y in range(max(0, s.g["t"]), min(H - 1, s.g["b"]) + 1):
+            xs = []
+            for i in range(n):
+                (x0, y0), (x1, y1) = pts[i], pts[(i + 1) % n]
+                if y0 > y1:
+                    x0, y0, x1, y1 = x1, y1, x0, y0
+                if y0 <= y < y1:
+                    xs.append(-((-(x0 * (y1 - y0) + (y - y0) * (x1 - x0))) // (y1 - y0)))
+            xs.sort()
+            for a, b in zip(xs[::2], xs[1::2]):
+                s.box(a, y, b - 1, y)
+
+    @staticmethod
+    def lo(w, h, v):
+        c = abs(2 * v + 1 - h)
+        n, q = (h * h - c * c) << 16, 0
+        q = int(n ** .5)
+        while q * q > n:
+            q -= 1
+        while (q + 1) * (q + 1) <= n:
+            q += 1
+        return (max(0, w - (w * q >> 8) // h)) // 2
+
+    def arc(s, x, y, w, h, lw):
+        for v in range(h):
+            lo = s.lo(w, h, v)
+            if lw and lw <= v < h - lw and w > 2 * lw:
+                li = lw + s.lo(w - 2 * lw, h - 2 * lw, v - lw)
+                e = max(li - 1, lo)
+                s.box(x + lo, y + v, x + e, y + v)
+                s.box(x + w - 1 - e, y + v, x + w - 1 - lo, y + v)
+            else:
+                s.box(x + lo, y + v, x + w - 1 - lo, y + v)
+
+
+def pack(p):
+    return bytes(255 ^ int("".join("01"[v] for v in row[i:i + 8]), 2) for row in p.p for i in range(0, W, 8))
+
+
+def put(vals, a=ARG):
+    for i, v in enumerate(vals):
+        w16(a + 2 * i, v)
+
+
+calls = int(sys.argv[1]) if len(sys.argv) > 1 else 300
+R = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 1)
+M = P()
+bus.m[0x400:0x1C00] = b"\xFF" * 6144
+m = bus.m
+lib(INIT)
+if bytes(m[GC:GC + 22]) != bytes((22, 3, 0, 255, 1, 0, 0, 0, 0, 0, 0, 0, 0, 255, 0, 0, 0, 191, 0, 0, 0, 0)):
+    bad.append("DR_INIT")
+rc = lambda: R.choice((R.randrange(-40, W + 40), R.randrange(W)))
+ry = lambda: R.choice((R.randrange(-40, H + 40), R.randrange(H)))
+for n in range(calls):
+    ox, oy = R.choice(((0, 0), (R.randrange(-60, 60), R.randrange(-60, 60))))
+    l, t = R.choice(((0, 0), (R.randrange(-5, 150), R.randrange(-5, 120))))
+    r, b = R.choice(((W - 1, H - 1), (l + R.randrange(-3, 150), t + R.randrange(-3, 120))))
+    g = dict(func=R.choice((3, 3, 10)), fg=R.choice((0, 0, 15, 4)), bg=R.choice((255, 0, 15)), lw=R.choice((1, 1, 0, 2, 3, 5)),
+             ox=ox, oy=oy, l=l, r=r, t=t, b=b)
+    gc(**g)
+    M.g, M.col = g, g["fg"]
+    lw = max(1, g["lw"])
+    k = R.choice((LINES, LINES, SEGS, RECTS, FILL, CLEAR, POLY, POLY, ARCS, FARCS))
+    c = R.randrange(1, 4)
+    if k in (FILL, CLEAR, RECTS):
+        bx = [(rc(), ry(), R.randrange(0, 120), R.randrange(0, 90)) for _ in range(c)]
+        put(sum(bx, ()))
+        if k == CLEAR:
+            M.g = dict(g, func=3)
+            M.col = 15 if g["bg"] == 255 else g["bg"]
+        for x, y, w, h in bx:
+            x, y = x + ox, y + oy
+            if not w or not h:
+                continue
+            if k != RECTS or w - 1 < 2 * lw or h - 1 < 2 * lw:
+                M.box(x, y, x + w - 1, y + h - 1)
+            else:
+                M.box(x, y, x + w - 1, y + lw - 1)
+                M.box(x, y + h - lw, x + w - 1, y + h - 1)
+                M.box(x, y + lw, x + lw - 1, y + h - 1 - lw)
+                M.box(x + w - lw, y + lw, x + w - 1, y + h - 1 - lw)
+    elif k in (LINES, SEGS):
+        pts = [(rc(), ry()) for _ in range(c * 2)]
+        if R.random() < .3:
+            pts[1] = R.choice(((pts[0][0], pts[1][1]), (pts[1][0], pts[0][1]), pts[0]))
+        put(sum(pts, ()))
+        q = [(x + ox, y + oy) for x, y in pts]
+        if k == SEGS:
+            for i in range(c):
+                M.line(*q[2 * i], *q[2 * i + 1], lw)
+        else:
+            c = len(q)
+            for i in range(c - 1):
+                M.line(*q[i], *q[i + 1], lw)
+                if g["func"] == 10 and i < c - 2:
+                    M.line(*q[i + 1], *q[i + 1], lw)
+    elif k == POLY:
+        c = R.choice((3, 4, 5, 8, 20, 34, 2))
+        pts = [(rc(), ry()) for _ in range(c)]
+        put(sum(pts, ()))
+        if c > 2:
+            M.poly([(x + ox, y + oy) for x, y in pts])
+    else:
+        c, a = 1, (rc(), ry(), R.randrange(0, 200), R.choice((R.randrange(0, 150), 255, 1, 2)))
+        put(a)
+        m[ARG + 8], m[ARG + 9] = 0, 0
+        if a[2] and a[3]:
+            M.arc(a[0] + ox, a[1] + oy, a[2], a[3], lw if k == ARCS else 0)
+    cpu = lib(k, b=c, x=ARG, y=0x1234)
+    cycles.setdefault(k, []).append(cpu.cycles if hasattr(cpu, "cycles") else 0)
+    if cpu.cc & 1:
+        bad.append("call %d (%d): carry, X = %d" % (n, k, cpu.x))
+    want = pack(M)
+    if bytes(m[0x400:0x1C00]) != want:
+        d = [i for i in range(6144) if m[0x400 + i] != want[i]]
+        bad.append("call %d (%d) %s: %d bytes differ, first row %d col %d; %s %s" % (
+            n, k, g, len(d), d[0] // 32, d[0] % 32, c, [r16(ARG + 2 * i) for i in range(min(8, 2 * c + 2))]))
+        break
+
+# text: whole letters inside the clip box as the Kernal draws them, none cut at
+# its sides, cut above and below; numbers; the calls with a length
+def blank():
+    m[0x400:0x1C00] = b"\xFF" * 6144
+
+
+def kernal_text(s, x, y, rev=0, style=0):
+    """the letters one by one as PutChar draws them, and their widths"""
+    out, at = [], x
+    keep = bytes(m[0xB8:0xBF])
+    m[0xB8], m[0xB9], m[0xBA] = style | rev, 0, 191
+    w16(0xBB, 0)
+    w16(0xBD, 0x7FFF)
+    for ch in s:
+        w = run(API["GetCharWidth"], a=ch).a + (1 if style & 0x40 else 0) + (2 if style & 0x08 else 0)
+        blank()
+        if 0 <= at <= 255 - w + 1:
+            w16(MM["r11"], at)
+            m[MM["r1"]] = y
+            run(API["PutChar"], a=ch)
+            out.append((at, w, bytes(m[0x400:0x1C00])))
+        at += w
+    m[0xB8:0xBF] = keep
+    return out, at - x
+
+
+SAY = b"The quick brown fox, 1984."
+for n in range(24):
+    x, y, ox, oy = R.randrange(-30, 200), R.randrange(12, 185), R.randrange(-9, 9), R.randrange(-5, 5)
+    g = dict(l=R.choice((0, 40)), r=R.choice((255, 170)), t=R.choice((0, y - 3)), b=R.choice((191, y)), ox=ox, oy=oy,
+             style=R.choice((0, 0, 0x40, 0x08)))
+    ln = R.choice((0, 9))
+    s = SAY[:ln or None]
+    let, wide = kernal_text(s, x + ox, y + oy, style=g["style"])
+    want = bytearray(b"\xFF" * 6144)
+    for at, w, pic in let:
+        if at >= g["l"] and at + w - 1 <= g["r"]:
+            for row in range(max(0, g["t"]), min(191, g["b"]) + 1):
+                for c in range(32):
+                    want[row * 32 + c] &= pic[row * 32 + c]
+    blank()
+    gc(**g)
+    m[ARG:ARG + 40] = SAY + bytes(40 - len(SAY))
+    put((x, y), PT)
+    cpu = lib(TEXT, b=ln, x=ARG, y=PT)
+    if cpu.cc & 1 or bytes(m[0x400:0x1C00]) != bytes(want):
+        bad.append("text %d %s x %d y %d" % (n, g, x, y))
+    cpu = lib(WIDTH, b=ln, x=ARG, y=PT)
+    if cpu.a << 8 | cpu.b != wide:
+        bad.append("DR_WIDTH: %d, not %d" % (cpu.a << 8 | cpu.b, wide))
+for v, fl, s, right in ((0, 0xC0, b"0", 0), (65535, 0xC0, b"65535", 0), (600, 0xC0, b"600", 0), (42, 0x80, b"00042", 0),
+                        (7, 0x40 | 50, b"7", 50), (1234, 0x40 | 5, b"1234", 5)):
+    _, wide = kernal_text(s, 0, 50)
+    let, _ = kernal_text(s, 20 + (right - wide if right > wide else 0), 50)
+    want = bytes(map(lambda *a: __import__("functools").reduce(lambda p, q: p & q, a), *[q for _, _, q in let])) if len(let) > 1 else let[0][2]
+    blank()
+    gc()
+    put((20, 50), PT)
+    cpu = lib(NUMBER, b=fl, x=v, y=PT)
+    if cpu.cc & 1 or bytes(m[0x400:0x1C00]) != want:
+        bad.append("DR_NUMBER %d %02X" % (v, fl))
+# parts of an ellipse: four quarters filled make up nearly all of it; an arc's
+# ends are where they should be
+for w, h in ((100, 80), (31, 61)):
+    dots = []
+    for k, args in ((FARCS, [(20, 20, w, h, a, 64) for a in (0, 64, 128, 192)]), (FARCS, [(20, 20, w, h, 0, 0)]),
+                    (ARCS, [(20, 20, w, h, 0, 64)]), (ARCS, [(20, 20, w, h, 64, 256 - 64)])):
+        blank()
+        gc()
+        for i, a in enumerate(args):
+            put(a[:4], ARG + 10 * i)
+            m[ARG + 10 * i + 8], m[ARG + 10 * i + 9] = a[4], a[5]
+        lib(k, b=len(args), x=ARG, y=PT)
+        dots.append({(x, yy) for yy in range(H) for x in range(W) if not m[0x400 + yy * 32 + (x >> 3)] >> (7 - (x & 7)) & 1})
+    if not (len(dots[0] ^ dots[1]) < .08 * len(dots[1]) and (20 + w - 1, 20 + (h - 1) // 2) in dots[2]
+            and any((20 + (w - 1) // 2 + i, 20) in dots[2] for i in (0, 1)) and dots[2] == dots[3]):
+        bad.append("parts of a %d x %d ellipse: %d of %d differ" % (w, h, len(dots[0] ^ dots[1]), len(dots[1])))
+for n, want in ((COPY, 255), (IMAGE, 255), (NEWPIC, 255), (40, 255)):
+    cpu = lib(n, b=1, x=ARG)
+    if not cpu.cc & 1 or cpu.x != want:
+        bad.append("call %d: no error" % n)
+gc(func=6)
+if not lib(FILL, b=1, x=ARG).cc & 1:
+    bad.append("GXF_XOR: no error")
+print("test_drawlib: %d calls, %d bytes, %d failed" % (calls, len(code), len(bad)))
+for e in bad[:8]:
+    print("  " + e)
+sys.exit(bool(bad))

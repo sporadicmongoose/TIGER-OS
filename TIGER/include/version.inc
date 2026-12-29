@@ -16,7 +16,7 @@ VER_TIGER       macro
 ; series, 0.001-0.999, is 0.1.1-0.1.999; 0.2.0 followed it. Each Kernal
 ; change adds 1 to the revision.
 VER_KERNAL      macro
-                fcc     "0.2.59"
+                fcc     "0.2.60"
                 endm
 
 ; TigerWRITE's own version (2026-11-08: it is independent of the

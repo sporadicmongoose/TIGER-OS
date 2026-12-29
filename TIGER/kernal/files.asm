@@ -1624,6 +1624,9 @@ pr_desc         fcb     $FF,1           ; (2026-12-22) Print Library: pool
 ma_desc         fcb     $FF,WL_A        ; (2026-12-23) Math Library: the window
                 fdb     s_mamod         ;   on a MOOH or Color Computer 3, the
                 fdb     0               ;   pool on a stock machine
+dw_desc         fcb     $FF,WL_B        ; (2026-12-29) Draw Library: as the Math
+                fdb     s_dwmod         ;   Library
+                fdb     0
 kd_end
 s_ftmod         fcn     "File Tools"
 tk_cur          fdb     0               ; the module being called, then its
@@ -1649,6 +1652,7 @@ s_psmod         fcn     "Speech"
 s_iomod         fcn     "I/O Library"
 s_prmod         fcn     "Print Library"
 s_mamod         fcn     "Math Library"
+s_dwmod         fcn     "Draw Library"
 s_hwmod         fcn     "HyFS Write"
 k_IOCall        leas    -2,s
                 pshs    d,x,y,u
@@ -1670,7 +1674,12 @@ ioc_p           cmpb    #96             ; (2026-12-22) 96-125: the Display
                 blo     ioc_q           ;   Manager's (apps/tdraw.asm), with
                 ldx     #td_desc        ;   the number as it is
                 bra     ioc_g
-ioc_q           cmpb    #42             ; (2026-12-22) 42-57, printing: the
+ioc_q           cmpb    #64             ; (2026-12-29) 64-95: the Draw Library's
+                blo     ioc_q1          ;   (apps/drawlib.asm, include/draw.inc)
+                subb    #64
+                ldx     #dw_desc
+                bra     ioc_g
+ioc_q1          cmpb    #42             ; (2026-12-22) 42-57, printing: the
                 blo     ioc_g           ;   Print Library's (apps/printer.asm)
                 cmpb    #57
                 bhi     ioc_g

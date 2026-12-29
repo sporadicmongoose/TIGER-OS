@@ -1,0 +1,1454 @@
+; SPDX-FileCopyrightText: 2026 The TIGER contributors
+; SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+;----------------------------------------------------------------------
+; drawlib.asm - TIGER's Draw Library (2026-12-29): drawing after X11's model,
+; one record that says how, calls that say what and where; include/draw.inc.
+; Called through IOCall (64-95; tkIx = the call's number / 3), every register
+; as the caller left it.
+;
+; Everything is made of boxes: a line of runs, a polygon and an ellipse of a
+; run a row. dl_box cuts one to the clip box and hands it to the Kernal's
+; Rectangle (black, white), InvertRectangle, or DM_COLOR (the other colours),
+; so it draws on every screen TIGER has, and black and white need no other
+; module. The program's r0-r15 and the text's settings are put back.
+;----------------------------------------------------------------------
+                include "config.inc"
+                include "hw.inc"
+                include "memmap.inc"
+                include "geosregs.inc"
+                include "geosconst.inc"
+                include "module.inc"
+                include "geosapi.inc"
+                include "geosvars.inc"
+                include "aksyms.inc"
+                include "displib.inc"
+                include "draw.inc"
+
+MAXV            equ     34              ; a polygon's points
+; an edge
+E_Y0            equ     0
+E_Y1            equ     2
+E_X             equ     4               ; X now, rounded up,
+E_F             equ     6               ;   less E_F / E_DY
+E_Q             equ     8               ; a row's step: E_Q + E_R / E_DY
+E_R             equ     10
+E_DY            equ     12
+E_SIZE          equ     14
+
+; after the module: its memory
+DL_EDGE         equ     0
+DL_CROSS        equ     DL_EDGE+MAXV*E_SIZE
+DL_PTS          equ     DL_CROSS+MAXV*2
+DL_DATA         equ     DL_PTS+MAXV*PT_SIZE
+
+                org     0
+mod_start       fdb     M_SYNC
+                fdb     mod_end
+                fdb     mod_name
+                fcb     MT_PRGRM|ML_6809
+                fcb     $81
+                fcb     0
+                fdb     dl_exports      ; (the "entry": the export table)
+                fdb     DL_DATA
+mod_name        fcs     "Draw Library"
+dl_exports      fdb     dl_main
+
+dl_main         pshs    d,x,y,u         ; 0 A, 1 B, 2 X, 4 Y, 6 U
+                sts     dl_sp,pcr
+                stu     dl_gc,pcr
+                leau    dl_keep,pcr     ; r0-r15
+                ldx     #r0
+dlm_1           ldd     ,x++
+                std     ,u++
+                cmpx    #r0+32
+                blo     dlm_1
+                ldd     curPattern
+                std     ,u++
+                ldd     windowTop       ; and windowBottom
+                std     ,u++
+                ldd     leftMargin
+                std     ,u++
+                ldd     rightMargin
+                std     ,u++
+                lda     currentMode
+                sta     ,u
+                ldb     tkIx
+                cmpb    #DL_N
+                bhs     dl_none
+                tstb
+                beq     dlm_2           ; (DR_INIT: the record isn't there yet)
+                lbsr     dl_clip
+                ldb     tkIx
+dlm_2           lda     #3
+                mul
+                leau    dl_tab,pcr
+                leau    b,u
+                stu     dl_op,pcr       ; (for the jump alone)
+                ldd     ,s
+                ldx     2,s
+                ldy     4,s
+                ldu     dl_gc,pcr
+                jsr     [dl_op,pcr]
+                bra     dl_ok
+dl_none         ldx     #NOT_AVAILABLE
+; dl_err: X = the error, from any depth
+dl_err          lds     dl_sp,pcr
+                stx     2,s
+                bsr     dl_back
+                puls    d,x,y,u
+                orcc    #1
+                rts
+dl_ok           bsr     dl_back
+                puls    d,x,y,u
+                andcc   #$FE
+                rts
+dl_inv          ldx     #INV_PARAM
+                bra     dl_err
+
+dl_back         leau    dl_keep,pcr
+                ldx     #r0
+dlb_1           ldd     ,u++
+                std     ,x++
+                cmpx    #r0+32
+                blo     dlb_1
+                ldd     ,u++
+                std     curPattern
+                ldd     ,u++
+                std     windowTop
+                ldd     ,u++
+                std     leftMargin
+                ldd     ,u++
+                std     rightMargin
+                lda     ,u
+                sta     currentMode
+                rts
+
+dl_tab          lbra    d_init
+                lbra    d_lines
+                lbra    d_segs
+                lbra    d_rects
+                lbra    d_fill
+                lbra    d_poly
+                lbra    d_arcs
+                lbra    d_farcs
+                lbra    d_text
+                lbra    d_width
+                lbra    dl_none         ; DR_COPY
+                lbra    dl_none         ; DR_IMAGE
+                lbra    d_clear
+                lbra    dl_none         ; DR_NEWPIC
+                lbra    dl_none         ; DR_FREEPIC
+                lbra    d_num
+DL_N            equ     (*-dl_tab)/3
+
+; dl_clip: U = the record: the clip box cut to the screen, the origin
+dl_clip         ldu     dl_gc,pcr
+                ldd     GC_X,u
+                std     dl_ox,pcr
+                ldd     GC_Y,u
+                std     dl_oy,pcr
+                ldd     GC_L,u
+                bpl     dlc_1
+                ldd     #0
+dlc_1           std     dl_cl,pcr
+                ldd     scrWidth
+                subd    #1
+                cmpd    GC_R,u
+                ble     dlc_2
+                ldd     GC_R,u
+dlc_2           std     dl_cr,pcr
+                ldd     GC_T,u
+                bpl     dlc_3
+                ldd     #0
+dlc_3           std     dl_ct,pcr
+                ldb     scrHeight
+                clra
+                subd    #1
+                cmpd    GC_B,u
+                ble     dlc_4
+                ldd     GC_B,u
+dlc_4           std     dl_cb,pcr
+                rts
+
+; dl_how: what the shapes are drawn with, by the record. Every register kept
+dl_how          pshs    d,x,y,u
+                ldu     dl_gc,pcr
+                tst     GC_PIC,u        ; (a picture: not yet)
+                lbne     dl_none
+                lda     GC_FUNC,u
+                cmpa    #GXF_INVERT
+                bne     dlh_1
+                leax    op_inv,pcr
+                bra     dlh_x
+dlh_1           cmpa    #GXF_COPY
+                lbne     dl_inv
+                lda     GC_FG,u
+dlh_c           sta     dl_col,pcr      ; (A = a colour)
+                leax    op_rect,pcr
+                ldb     #1              ; black: GEOS's pattern 1; white: 0
+                tsta
+                beq     dlh_p
+                clrb
+                cmpa    #15
+                beq     dlh_p
+                leax    op_col,pcr
+                bra     dlh_x
+dlh_p           pshs    x
+                tfr     b,a
+                jsr     SetPattern
+                puls    x
+dlh_x           stx     dl_op,pcr
+                puls    d,x,y,u,pc
+; the same for the background (DR_CLEAR)
+dl_howb         pshs    d,x,y,u
+                ldu     dl_gc,pcr
+                tst     GC_PIC,u
+                lbne    dl_none
+                lda     GC_BG,u
+                cmpa    #$FF
+                bne     dlh_c
+                lda     #15
+                bra     dlh_c
+
+; r2-r4 = a box on the screen: every register may go
+op_rect         jmp     Rectangle
+op_inv          jmp     InvertRectangle
+op_col          lda     dl_col,pcr
+                clrb
+                DM      DM_COLOR
+                bcc     opc_x
+                lbra    dl_err
+opc_x           rts
+
+;----------------------------------------------------------------------
+; dl_box: bx_l, bx_r, bx_t, bx_b (screen dots, signed, the last ones in it)
+; cut and drawn. Registers go.
+;----------------------------------------------------------------------
+dl_box          ldd     bx_l,pcr
+                cmpd    dl_cl,pcr
+                bge     dbx_1
+                ldd     dl_cl,pcr
+dbx_1           std     <r3
+                ldd     bx_r,pcr
+                cmpd    dl_cr,pcr
+                ble     dbx_2
+                ldd     dl_cr,pcr
+dbx_2           std     <r4
+                cmpd    <r3
+                blt     dbx_x
+                ldd     bx_t,pcr
+                cmpd    dl_ct,pcr
+                bge     dbx_3
+                ldd     dl_ct,pcr
+dbx_3           pshs    d
+                ldd     bx_b,pcr
+                cmpd    dl_cb,pcr
+                ble     dbx_4
+                ldd     dl_cb,pcr
+dbx_4           cmpd    ,s++
+                blt     dbx_x
+                stb     <r2H
+                ldd     bx_t,pcr        ; (again: the stack is given back)
+                cmpd    dl_ct,pcr
+                bge     dbx_5
+                ldd     dl_ct,pcr
+dbx_5           stb     <r2L
+                jmp     [dl_op,pcr]
+dbx_x           rts
+
+; dl_get: X = a box of the caller's: bx_* from it. Carry set: nothing in it
+dl_get          leay    dl_ox,pcr
+                leau    bx_l,pcr
+                bsr     dlg_1
+                bcs     dlg_x
+                leax    2,x
+                leay    dl_oy,pcr
+                leau    bx_t,pcr
+                bsr     dlg_1
+                leax    -2,x
+dlg_x           rts
+; ,x the corner, 4,x the size, ,y the origin -> ,u the first, 2,u the last
+dlg_1           ldd     ,x
+                addd    ,y
+                std     ,u
+                ldd     4,x
+                beq     dlg_n
+                subd    #1
+                bpl     dlg_2
+                ldd     #$7FFF
+dlg_2           addd    ,u
+                bvc     dlg_3
+                ldd     #$7FFF
+dlg_3           std     2,u
+                andcc   #$FE
+                rts
+dlg_n           orcc    #1
+                rts
+
+;----------------------------------------------------------------------
+; DR_INIT
+;----------------------------------------------------------------------
+d_init          pshs    u
+                ldb     #GC_SIZE
+di_1            clr     ,u+
+                decb
+                bne     di_1
+                puls    u
+                ldd     #GC_SIZE*256+GXF_COPY
+                std     GC_LEN,u
+                ldd     #0*256+$FF      ; black, nothing behind it
+                std     GC_FG,u
+                lda     #1
+                sta     GC_LW,u
+                ldd     scrWidth
+                subd    #1
+                std     GC_R,u
+                ldb     scrHeight
+                decb
+                clra
+                std     GC_B,u
+                rts
+
+;----------------------------------------------------------------------
+; DR_FILL, DR_CLEAR, DR_RECTS: X = boxes, B = how many
+;----------------------------------------------------------------------
+d_clear         lbsr     dl_howb
+                bra     df_0
+d_fill          lbsr    dl_how
+df_0            tstb
+                beq     df_x
+df_l            pshs    b,x
+                bsr     dl_get
+                bcs     df_n
+                lbsr    dl_box
+df_n            puls    b,x
+                leax    BX_SIZE,x
+                decb
+                bne     df_l
+df_x            rts
+
+d_rects         lbsr    dl_how
+                tstb
+                beq     df_x
+dr_l            pshs    b,x
+                lbsr    dl_get
+                lbcs     dr_n
+                ldu     dl_gc,pcr
+                ldb     GC_LW,u
+                bne     dr_1
+                incb
+dr_1            clra
+                std     dl_t1,pcr       ; the line's width
+                lslb
+                rola
+                std     dl_t2,pcr
+                ldd     bx_b,pcr        ; no room between the lines: filled
+                subd    bx_t,pcr
+                cmpd    dl_t2,pcr
+                blt     dr_f
+                ldd     bx_r,pcr
+                subd    bx_l,pcr
+                cmpd    dl_t2,pcr
+                blt     dr_f
+                ldd     bx_t,pcr
+                ldx     bx_b,pcr
+                pshs    d,x
+                addd    dl_t1,pcr       ; the top one
+                subd    #1
+                std     bx_b,pcr
+                lbsr    dl_box
+                ldd     2,s             ; the bottom one
+                std     bx_b,pcr
+                subd    dl_t1,pcr
+                addd    #1
+                std     bx_t,pcr
+                lbsr    dl_box
+                puls    d,x             ; the sides between them
+                addd    dl_t1,pcr
+                std     bx_t,pcr
+                tfr     x,d
+                subd    dl_t1,pcr
+                std     bx_b,pcr
+                ldd     bx_l,pcr
+                ldx     bx_r,pcr
+                pshs    x
+                addd    dl_t1,pcr
+                subd    #1
+                std     bx_r,pcr
+                lbsr    dl_box
+                puls    d
+                std     bx_r,pcr
+                subd    dl_t1,pcr
+                addd    #1
+                std     bx_l,pcr
+dr_f            lbsr    dl_box
+dr_n            puls    b,x
+                leax    BX_SIZE,x
+                decb
+                lbne     dr_l
+                rts
+
+;----------------------------------------------------------------------
+; DR_LINES: X = points, B = how many, joined; DR_SEGS: B pairs of them
+;----------------------------------------------------------------------
+d_lines         lbsr    dl_how
+dln_0           tstb
+                beq     dln_x
+                decb
+                bne     dln_l
+                incb                    ; (one point: a dot)
+                bsr     ln_a
+                bsr     ln_b
+                lbra    ln_go
+dln_l           pshs    b,x
+                bsr     ln_a
+                leax    PT_SIZE,x
+                bsr     ln_b
+                lbsr    ln_go
+                puls    b,x
+                leax    PT_SIZE,x
+                decb
+                beq     dln_x
+                ldu     dl_gc,pcr       ; (inverted: the joint was twice)
+                lda     GC_FUNC,u
+                cmpa    #GXF_INVERT
+                bne     dln_l
+                pshs    b,x
+                bsr     ln_a
+                bsr     ln_b
+                lbsr    ln_go
+                puls    b,x
+                bra     dln_l
+dln_x           rts
+d_segs          lbsr    dl_how
+                tstb
+                beq     dln_x
+dsg_l           pshs    b,x
+                bsr     ln_a
+                leax    PT_SIZE,x
+                bsr     ln_b
+                bsr     ln_go
+                puls    b,x
+                leax    2*PT_SIZE,x
+                decb
+                bne     dsg_l
+                rts
+; the point at X: the line's first (last) end
+ln_a            leau    ln_x0,pcr
+                bra     lna_1
+ln_b            leau    ln_x1,pcr
+lna_1           ldd     PT_X,x
+                addd    dl_ox,pcr
+                std     ,u
+                ldd     PT_Y,x
+                addd    dl_oy,pcr
+                std     2,u
+                rts
+
+; ln_go: the line, in runs of dots of a row, or of a column if it is steep.
+; ln_a0 the place along it, ln_b0 across; ln_da, ln_db how far; ln_sa, ln_sb
+; + or - 1
+ln_go           ldu     dl_gc,pcr
+                ldb     GC_LW,u         ; the pen: ln_p0 before the dot, ln_p1
+                bne     lng_1           ;   after it
+                incb
+lng_1           clra
+                lsrb
+                std     ln_p0,pcr
+                ldb     GC_LW,u
+                bne     lng_2
+                incb
+lng_2           decb
+                subd    ln_p0,pcr
+                std     ln_p1,pcr
+                ldd     ln_x1,pcr       ; across and down, and their signs
+                subd    ln_x0,pcr
+                lbsr     ln_sgn
+                stx     ln_t0,pcr
+                std     ln_t1,pcr
+                ldd     ln_y1,pcr
+                subd    ln_y0,pcr
+                lbsr     ln_sgn
+                cmpd    ln_t1,pcr
+                bhi     lng_st
+                clr     ln_st,pcr       ; flat
+                std     ln_db,pcr
+                stx     ln_sb,pcr
+                ldd     ln_t1,pcr
+                std     ln_da,pcr
+                ldx     ln_t0,pcr
+                stx     ln_sa,pcr
+                ldd     ln_x0,pcr
+                ldx     ln_y0,pcr
+                bra     lng_3
+lng_st          std     ln_da,pcr       ; steep
+                stx     ln_sa,pcr
+                ldd     ln_t1,pcr
+                std     ln_db,pcr
+                ldx     ln_t0,pcr
+                stx     ln_sb,pcr
+                lda     #1
+                sta     ln_st,pcr
+                ldd     ln_y0,pcr
+                ldx     ln_x0,pcr
+lng_3           std     ln_a0,pcr
+                std     ln_rs,pcr
+                stx     ln_b0,pcr
+                ldd     ln_db,pcr
+                bne     lng_4
+                ldd     ln_da,pcr       ; straight: one run
+                tst     ln_sa,pcr
+                bpl     lng_s
+                coma
+                comb
+                addd    #1
+lng_s           addd    ln_a0,pcr
+                std     ln_a0,pcr
+                bra     ln_run
+lng_4           ldd     ln_da,pcr       ; how many dots more, the error
+                std     ln_n,pcr
+                lsra
+                rorb
+                tfr     d,y             ; Y = the error
+                ldx     ln_n,pcr
+ln_l            tfr     y,d
+                subd    ln_db,pcr
+                bpl     lnl_1
+                addd    ln_da,pcr
+                tfr     d,y
+                pshs    x,y
+                bsr     ln_run
+                puls    x,y
+                ldd     ln_b0,pcr
+                addd    ln_sb,pcr
+                std     ln_b0,pcr
+                ldd     ln_a0,pcr
+                addd    ln_sa,pcr
+                std     ln_rs,pcr
+                bra     lnl_2
+lnl_1           tfr     d,y
+                ldd     ln_a0,pcr
+                addd    ln_sa,pcr
+lnl_2           std     ln_a0,pcr
+                leax    -1,x
+                bne     ln_l
+; the run from ln_rs to ln_a0
+ln_run          ldd     ln_rs,pcr
+                ldx     ln_a0,pcr
+                cmpd    ln_a0,pcr
+                ble     lnr_1
+                exg     d,x
+lnr_1           leau    bx_l,pcr
+                leay    bx_t,pcr
+                tst     ln_st,pcr
+                beq     lnr_2
+                exg     u,y
+lnr_2           subd    ln_p0,pcr
+                std     ,u
+                tfr     x,d
+                addd    ln_p1,pcr
+                std     2,u
+                ldd     ln_b0,pcr
+                subd    ln_p0,pcr
+                std     ,y
+                ldd     ln_b0,pcr
+                addd    ln_p1,pcr
+                std     2,y
+                lbra    dl_box
+; D signed -> D without its sign, X = + or - 1
+ln_sgn          ldx     #1
+                tsta
+                bpl     lns_x
+                leax    -2,x
+                coma
+                comb
+                addd    #1
+lns_x           rts
+
+;----------------------------------------------------------------------
+; DR_POLY: X = points, B = how many: filled, a dot on its left or top edge
+; in it, one on its right or bottom edge not (X11's rule); where it covers
+; itself twice, not (X11's EvenOddRule)
+;----------------------------------------------------------------------
+d_poly          lbsr    dl_how
+dp_0            cmpb    #MAXV
+                lbhi    dl_inv
+                cmpb    #3
+                blo     dp_x
+                stb     dp_n,pcr
+                stx     dp_p,pcr
+                clr     dp_ne,pcr
+                ldd     #$7FFF
+                std     dp_top,pcr
+                ldd     #$8000
+                std     dp_bot,pcr
+                leay    mod_end+DL_EDGE,pcr
+                ldb     dp_n,pcr
+dp_e            decb                    ; from the point X to the next one,
+                pshs    b               ;   from the last to the first
+                lbsr     ln_a
+                leax    PT_SIZE,x
+                tst     ,s
+                bne     dp_e1
+                ldx     dp_p,pcr
+dp_e1           lbsr     ln_b
+                pshs    x
+                bsr     dp_edge
+                puls    x
+                puls    b
+                tstb
+                bne     dp_e
+                tst     dp_ne,pcr
+                beq     dp_x
+                ldd     dp_top,pcr
+                cmpd    dl_ct,pcr
+                bge     dp_r0
+                ldd     dl_ct,pcr
+dp_r0           std     dp_y,pcr
+dp_row          ldd     dp_y,pcr
+                cmpd    dp_bot,pcr
+                bge     dp_x
+                cmpd    dl_cb,pcr
+                bgt     dp_x
+                lbsr     dp_do
+                ldd     dp_y,pcr
+                addd    #1
+                std     dp_y,pcr
+                bra     dp_row
+dp_x            rts
+
+; an edge from ln_x0, ln_y0 to ln_x1, ln_y1 at Y (level: none)
+dp_edge         ldd     ln_y1,pcr
+                subd    ln_y0,pcr
+                beq     dp_x
+                bpl     dpe_1
+                ldd     ln_x0,pcr       ; downwards
+                ldx     ln_x1,pcr
+                std     ln_x1,pcr
+                stx     ln_x0,pcr
+                ldd     ln_y0,pcr
+                ldx     ln_y1,pcr
+                std     ln_y1,pcr
+                stx     ln_y0,pcr
+                subd    ln_y0,pcr
+dpe_1           std     E_DY,y
+                ldd     ln_y0,pcr
+                std     E_Y0,y
+                cmpd    dp_top,pcr
+                bge     dpe_2
+                std     dp_top,pcr
+dpe_2           ldd     ln_y1,pcr
+                std     E_Y1,y
+                cmpd    dp_bot,pcr
+                ble     dpe_3
+                std     dp_bot,pcr
+dpe_3           ldd     ln_x0,pcr
+                std     E_X,y
+                ldd     #0
+                std     E_F,y
+                ldd     ln_x1,pcr       ; the step: its whole part, rounded down,
+                subd    ln_x0,pcr       ;   and what is left
+                pshs    a
+                bpl     dpe_4
+                coma
+                comb
+                addd    #1
+dpe_4           ldx     #0
+                stx     E_R,y
+                ldx     #16
+                std     E_Q,y
+dpe_d           lsl     E_Q+1,y
+                rol     E_Q,y
+                rol     E_R+1,y
+                rol     E_R,y
+                ldd     E_R,y
+                subd    E_DY,y
+                blo     dpe_5
+                std     E_R,y
+                inc     E_Q+1,y
+dpe_5           leax    -1,x
+                bne     dpe_d
+                tst     ,s+
+                bpl     dpe_6
+                ldd     #0              ; to the left
+                subd    E_Q,y
+                std     E_Q,y
+                ldd     E_R,y
+                beq     dpe_6
+                ldd     E_DY,y
+                subd    E_R,y
+                std     E_R,y
+                ldd     E_Q,y
+                subd    #1
+                std     E_Q,y
+dpe_6           ldd     dl_ct,pcr       ; what is above the clip box: stepped over
+                subd    E_Y0,y
+                ble     dpe_8
+                cmpd    E_DY,y
+                blo     dpe_7
+                rts                     ; (all of it)
+dpe_7           tfr     d,x
+dpe_7l          bsr     dp_step
+                leax    -1,x
+                bne     dpe_7l
+dpe_8           leay    E_SIZE,y
+                inc     dp_ne,pcr
+                rts
+; the edge at Y a row down
+dp_step         ldd     E_X,y
+                addd    E_Q,y
+                std     E_X,y
+                ldd     E_F,y
+                subd    E_R,y
+                bpl     dps_1
+                addd    E_DY,y
+                std     E_F,y
+                ldd     E_X,y
+                addd    #1
+                std     E_X,y
+                rts
+dps_1           std     E_F,y
+                rts
+
+; the row dp_y
+dp_do           leau    mod_end+DL_CROSS,pcr ; where the edges cross it, in order
+                leay    mod_end+DL_EDGE,pcr
+                lda     dp_ne,pcr
+dpd_l           pshs    a
+                ldd     dp_y,pcr
+                cmpd    E_Y0,y
+                blt     dpd_n
+                cmpd    E_Y1,y
+                bge     dpd_n
+                ldd     E_X,y
+                pshs    d,y
+                leay    mod_end+DL_CROSS,pcr
+                pshs    y
+                tfr     u,x             ; put in its place from the end
+dpd_s           cmpx    ,s
+                beq     dpd_p
+                ldd     -2,x
+                cmpd    2,s
+                ble     dpd_p
+                std     ,x
+                leax    -2,x
+                bra     dpd_s
+dpd_p           ldd     2,s
+                std     ,x
+                leau    2,u
+                leas    4,s
+                puls    y
+                bsr     dp_step
+dpd_n           leay    E_SIZE,y
+                puls    a
+                deca
+                bne     dpd_l
+                clr     ,u              ; (the end: two and two)
+                ldd     dp_y,pcr
+                std     bx_t,pcr
+                std     bx_b,pcr
+                leax    mod_end+DL_CROSS,pcr
+                pshs    u
+dpd_o           leay    2,x
+                cmpy    ,s
+                bhs     dpd_x
+                ldd     ,x++
+                std     bx_l,pcr
+                ldd     ,x++
+                subd    #1
+                std     bx_r,pcr
+                cmpd    bx_l,pcr
+                blt     dpd_o
+                pshs    x
+                lbsr    dl_box
+                puls    x
+                bra     dpd_o
+dpd_x           puls    u,pc
+
+;----------------------------------------------------------------------
+; DR_FARCS, DR_ARCS: X = arcs, B = how many: ellipses, or parts of them
+;----------------------------------------------------------------------
+d_farcs         clr     ar_ln,pcr
+                bra     da_0
+d_arcs          lda     #1
+                sta     ar_ln,pcr
+da_0            lbsr    dl_how
+                tstb
+                beq     da_x
+da_l            pshs    b,x
+                bsr     da_one
+                puls    b,x
+                leax    AR_SIZE,x
+                decb
+                bne     da_l
+da_x            rts
+da_one          ldd     BX_W,x
+                beq     da_x
+                cmpd    #1023
+                lbhi    dl_inv
+                std     ar_w,pcr
+                ldd     BX_H,x
+                beq     da_x
+                tsta
+                lbne    dl_inv
+                stb     ar_h,pcr
+                tst     AR_LEN,x
+                lbne    da_part
+                ldd     BX_X,x
+                addd    dl_ox,pcr
+                std     ar_x,pcr
+                ldd     BX_Y,x
+                addd    dl_oy,pcr
+                std     ar_y,pcr
+                clrb                    ; row by row, two at once
+da_row          stb     ar_v,pcr
+                clra
+                addd    ar_y,pcr
+                std     bx_t,pcr
+                std     bx_b,pcr
+                bsr     da_run
+                ldb     ar_h,pcr
+                decb
+                subb    ar_v,pcr
+                cmpb    ar_v,pcr
+                beq     da_n
+                clra
+                addd    ar_y,pcr
+                std     bx_t,pcr
+                std     bx_b,pcr
+                lbsr     da_put
+da_n            ldb     ar_v,pcr
+                incb
+                lda     ar_h,pcr
+                inca                    ; (a height of 255: 128 rows)
+                beq     da_128
+                lsra
+da_c            pshs    a
+                cmpb    ,s+
+                blo     da_row
+                rts
+da_128          lda     #128
+                bra     da_c
+
+; ar_v's row: where it starts and, for a line, where the inside does
+da_run          ldd     ar_w,pcr
+                std     ar_ww,pcr
+                lda     ar_h,pcr
+                sta     ar_hh,pcr
+                lda     ar_v,pcr
+                lbsr    ar_lo
+                std     ar_o,pcr
+                tst     ar_ln,pcr
+                beq     da_put
+                ldu     dl_gc,pcr
+                lda     GC_LW,u
+                bne     dau_1
+                inca
+dau_1           sta     dl_t1,pcr
+                ldd     #$7FFF          ; (no inside in this row)
+                std     ar_i,pcr
+                lda     ar_v,pcr
+                suba    dl_t1,pcr
+                bcs     da_put
+                sta     dl_t1+1,pcr
+                lda     ar_h,pcr
+                suba    dl_t1,pcr
+                bls     da_put
+                suba    dl_t1,pcr
+                bls     da_put
+                sta     ar_hh,pcr
+                ldb     dl_t1,pcr
+                lslb
+                clra
+                std     dl_t2,pcr
+                ldd     ar_w,pcr
+                subd    dl_t2,pcr
+                ble     da_put
+                std     ar_ww,pcr
+                lda     dl_t1+1,pcr
+                lbsr    ar_lo
+                addb    dl_t1,pcr
+                adca    #0
+                std     ar_i,pcr
+; the row bx_t: all of it, or its two ends
+da_put          ldd     ar_o,pcr
+                addd    ar_x,pcr
+                std     bx_l,pcr
+                ldd     ar_x,pcr
+                addd    ar_w,pcr
+                subd    #1
+                subd    ar_o,pcr
+                std     bx_r,pcr
+                tst     ar_ln,pcr
+                beq     dat_1
+                ldd     ar_i,pcr
+                cmpd    #$7FFF
+                bne     dat_2
+dat_1           lbra    dl_box
+dat_2           subd    #1              ; the inside's first, less one: the left
+                cmpd    ar_o,pcr        ;   end's last, one dot at least
+                bge     dat_3
+                ldd     ar_o,pcr
+dat_3           pshs    d
+                ldd     bx_r,pcr
+                pshs    d
+                ldd     2,s
+                addd    ar_x,pcr
+                std     bx_r,pcr
+                lbsr    dl_box
+                puls    d
+                std     bx_r,pcr
+                ldd     ar_x,pcr
+                addd    ar_w,pcr
+                subd    #1
+                subd    ,s++
+                std     bx_l,pcr
+                lbra    dl_box
+
+; ar_lo: the ellipse ar_ww wide, ar_hh high, its row A -> D = its first dot
+; there. A dot's middle is in it if (2x+1-w)^2 h^2 + (2y+1-h)^2 w^2 <= w^2 h^2:
+; |2x+1-w| <= w sqrt(h^2-c^2)/h, c = |2y+1-h|
+ar_lo           tfr     a,b
+                clra
+                lslb
+                rola
+                addd    #1
+                subb    ar_hh,pcr
+                sbca    #0
+                bpl     arl_1
+                negb
+arl_1           stb     dl_t2,pcr       ; c
+                lda     ar_hh,pcr       ; h^2 - c^2 = (h-c)(h+c)
+                suba    dl_t2,pcr
+                ldb     ar_hh,pcr
+                addb    dl_t2,pcr       ; (h + c < 511: its carry apart)
+                pshs    cc
+                sta     dl_t2,pcr
+                mul
+                puls    cc
+                bcc     arl_2
+                adda    dl_t2,pcr
+arl_2           std     sq_n,pcr        ; its root, 8.8 bits: 16 steps
+                clr     sq_r,pcr
+                clr     sq_r+1,pcr
+                clr     sq_r+2,pcr
+                ldd     #0
+                std     sq_q,pcr
+                ldx     #16
+sq_l            lbsr     sq_2            ; two bits more
+                lbsr     sq_2
+                ldd     sq_q,pcr        ; 4q + 1
+                clr     sq_t,pcr
+                lslb
+                rola
+                rol     sq_t,pcr
+                lslb
+                rola
+                rol     sq_t,pcr
+                incb
+                std     sq_t+1,pcr
+                ldd     sq_r+1,pcr
+                subd    sq_t+1,pcr
+                tfr     d,y
+                lda     sq_r,pcr
+                sbca    sq_t,pcr
+                bcs     sq_no
+                sta     sq_r,pcr
+                sty     sq_r+1,pcr
+                andcc   #$FE            ; (turned round below: a 1)
+                bra     sq_q1
+sq_no           orcc    #1
+sq_q1           ldd     sq_q,pcr
+                bcs     sq_z
+                lslb
+                rola
+                incb
+                bra     sq_s
+sq_z            lslb
+                rola
+sq_s            std     sq_q,pcr
+                leax    -1,x
+                bne     sq_l
+; w times it, 24 bits and the last 8 away, over h
+                ldd     sq_q,pcr        ; (its low byte times w's low)
+                lda     ar_ww+1,pcr
+                mul
+                sta     ml+2,pcr        ; the product's bits 8-15
+                clr     ml,pcr
+                clr     ml+1,pcr
+                lda     sq_q,pcr
+                ldb     ar_ww+1,pcr
+                mul
+                addd    ml+1,pcr
+                std     ml+1,pcr
+                rol     ml,pcr
+                lda     sq_q+1,pcr
+                ldb     ar_ww,pcr
+                mul
+                addd    ml+1,pcr
+                std     ml+1,pcr
+                bcc     arl_3
+                inc     ml,pcr
+arl_3           lda     sq_q,pcr
+                ldb     ar_ww,pcr
+                mul
+                addd    ml,pcr
+                std     ml,pcr
+                clra                    ; / h
+                ldx     #24
+arl_d           lsl     ml+2,pcr
+                rol     ml+1,pcr
+                rol     ml,pcr
+                rola
+                bcs     arl_4
+                cmpa    ar_hh,pcr
+                blo     arl_5
+arl_4           suba    ar_hh,pcr
+                inc     ml+2,pcr
+arl_5           leax    -1,x
+                bne     arl_d
+                ldd     ar_ww,pcr       ; (w - 1 - it) / 2, rounded up
+                subd    ml+1,pcr
+                bgt     arl_6
+                ldd     #0
+arl_6           lsra
+                rorb
+                rts
+sq_2            lsl     sq_n+1,pcr
+                rol     sq_n,pcr
+                rol     sq_r+2,pcr
+                rol     sq_r+1,pcr
+                rol     sq_r,pcr
+                rts
+
+; a part of an ellipse: points on it every 1/32 turn, joined, or a polygon
+; with its middle
+da_part         ldd     BX_X,x
+                std     ar_x,pcr
+                ldd     BX_Y,x
+                std     ar_y,pcr
+                lda     AR_FROM,x
+                ldb     AR_LEN,x
+                bpl     dpa_1
+                pshs    b               ; (with the clock: from its other end)
+                adda    ,s+
+                negb
+dpa_1           sta     ar_a,pcr
+                stb     ar_l,pcr
+                clr     dp_n,pcr
+                leau    mod_end+DL_PTS,pcr
+dpa_l           lda     ar_a,pcr
+                bsr     dpa_pt
+                inc     dp_n,pcr
+                ldb     ar_l,pcr
+                beq     dpa_e
+                subb    #8
+                bcs     dpa_s
+                stb     ar_l,pcr
+                lda     ar_a,pcr
+                adda    #8
+                sta     ar_a,pcr
+                bra     dpa_l
+dpa_s           lda     ar_a,pcr        ; (the last step, shorter)
+                adda    ar_l,pcr
+                sta     ar_a,pcr
+                clr     ar_l,pcr
+                bra     dpa_l
+dpa_e           leax    mod_end+DL_PTS,pcr
+                ldb     dp_n,pcr
+                tst     ar_ln,pcr
+                lbne    dln_0
+                ldd     ar_w,pcr        ; the middle
+                lsra
+                rorb
+                addd    ar_x,pcr
+                std     ,u++
+                ldb     ar_h,pcr
+                lsrb
+                clra
+                addd    ar_y,pcr
+                std     ,u
+                ldb     dp_n,pcr
+                incb
+                lbra    dp_0
+; the point at the angle A to ,u++
+dpa_pt          pshs    a
+                adda    #64             ; its cosine
+                bsr     ar_sin
+                ldx     ar_w,pcr
+                bsr     ar_scl
+                addd    ar_x,pcr
+                std     ,u++
+                puls    a
+                bsr     ar_sin
+                pshs    d               ; (down: 512 - it)
+                ldd     #512
+                subd    ,s++
+                pshs    d
+                ldb     ar_h,pcr
+                clra
+                tfr     d,x
+                puls    d
+                bsr     ar_scl
+                addd    ar_y,pcr
+                std     ,u++
+                rts
+; A = an angle -> D = 256 + 256 times its sine
+ar_sin          leay    ar_tab,pcr
+                pshs    a
+                anda    #$7F
+                cmpa    #64
+                bls     ars_1
+                nega
+                adda    #128
+ars_1           ldb     a,y
+                clra
+                cmpb    #255            ; (the table's 255: 256)
+                bne     ars_2
+                incb
+                inca
+ars_2           tst     ,s+
+                bmi     ars_3
+                adda    #1              ; 256 + it
+                rts
+ars_3           pshs    d
+                ldd     #256
+                subd    ,s++
+                rts
+; D = 0-512, X = a size -> D = (X - 1) D / 512
+ar_scl          leax    -1,x
+                pshs    d,x             ; 0 D, 2 X
+                lda     1,s
+                ldb     3,s
+                mul
+                sta     ml+2,pcr
+                clr     ml+1,pcr
+                lda     ,s
+                ldb     3,s
+                mul
+                addd    ml+1,pcr
+                std     ml+1,pcr
+                lda     1,s
+                ldb     2,s
+                mul
+                addd    ml+1,pcr
+                std     ml+1,pcr
+                lda     ,s
+                ldb     2,s
+                mul
+                addb    ml+1,pcr
+                stb     ml+1,pcr
+                ldd     ml+1,pcr
+                lsra
+                rorb
+                leas    4,s
+                rts
+                include "drawsin.inc"
+
+;----------------------------------------------------------------------
+; DR_TEXT: X = text, B = its length (0: to a 0 byte), Y = a point; DR_WIDTH
+; A letter that would be cut at the clip box's left or right side is left
+; out; above and below it is cut.
+;----------------------------------------------------------------------
+d_text          ldu     dl_gc,pcr
+                tst     GC_PIC,u
+                lbne    dl_none
+                ldd     PT_X,y
+                addd    dl_ox,pcr
+                std     tx_x,pcr
+                ldd     PT_Y,y
+                addd    dl_oy,pcr
+                std     tx_y,pcr
+                ldb     1+2,s           ; (B: under this call's return)
+tx_go           stb     tx_n,pcr
+                stx     tx_p,pcr
+                tst     tx_y,pcr        ; (its base line off the screen)
+                lbne     tx_xx
+                ldd     dl_ct,pcr
+                cmpd    dl_cb,pcr
+                lbgt     tx_xx
+                stb     windowTop
+                ldb     dl_cb+1,pcr
+                stb     windowBottom
+                ldd     #0
+                std     leftMargin
+                ldd     #$7FFF
+                std     rightMargin
+                lbsr     tx_font
+                clr     tx_c,pcr
+                ldu     dl_gc,pcr
+                ldb     GC_FG,u         ; black on white, or on nothing: as it is
+                bne     tx_col
+                ldb     GC_BG,u
+                incb
+                beq     tx_l
+                cmpb    #16
+                beq     tx_l
+tx_col          ldb     GC_BG,u
+                clra
+                cmpb    #$FF
+                bne     tx_c1
+                coma
+tx_c1           tfr     d,x
+                lda     GC_FG,u
+                ldb     #2
+                DM      DM_COLOR
+                lbcs    tx_err
+                inc     tx_c,pcr
+tx_l            bsr     tx_next
+                beq     tx_end
+                ldd     tx_x,pcr
+                cmpd    dl_cr,pcr
+                bgt     tx_end
+                lda     tx_ch,pcr
+                bsr     tx_w
+                pshs    d               ; its width
+                ldd     tx_x,pcr
+                cmpd    dl_cl,pcr
+                blt     tx_s
+                addd    ,s
+                subd    #1
+                cmpd    dl_cr,pcr
+                bgt     tx_s
+                ldd     tx_x,pcr
+                std     <r11
+                ldb     tx_y+1,pcr
+                stb     <r1H
+                lda     tx_ch,pcr
+                jsr     PutChar
+tx_s            puls    d
+                addd    tx_x,pcr
+                std     tx_x,pcr
+                bra     tx_l
+tx_end          tst     tx_c,pcr        ; the text's colours as they were
+                beq     tx_e1
+                ldd     #0*256+2
+                ldx     #15
+                DM      DM_COLOR
+tx_e1           lbra    tx_fback
+tx_xx           rts
+tx_err          lbsr    tx_fback
+                lbra    dl_err
+
+; the next letter: A, tx_ch; Z set: no more
+tx_next         ldx     tx_p,pcr
+                tst     tx_n,pcr
+                beq     txn_0
+                dec     tx_n,pcr
+                bne     txn_1
+                lda     ,x              ; (the last one: a 0 after it)
+                leax    tx_z,pcr
+                bra     txn_2
+txn_0
+txn_1           lda     ,x+
+txn_2           stx     tx_p,pcr
+                sta     tx_ch,pcr
+                beq     txn_x
+                cmpa    #32             ; (no control codes)
+                blo     tx_next
+                tsta
+txn_x           rts
+tx_z            fcb     0
+
+; A = a letter -> D = its width, bold and outline as well
+tx_w            jsr     GetCharWidth
+                tfr     a,b
+                clra
+                tstb
+                beq     txw_x
+                lda     currentMode
+                bita    #SET_BOLD
+                beq     txw_1
+                incb
+txw_1           bita    #SET_OUTLINE
+                beq     txw_2
+                addb    #2
+txw_2           clra
+txw_x           rts
+
+; the record's font and style in use, and back
+tx_font         ldu     dl_gc,pcr
+                lda     GC_STYLE,u
+                sta     currentMode
+                ldd     GC_FONT,u
+                std     tx_fn,pcr
+                beq     txf_x
+                std     <r0
+                leau    tx_fk,pcr
+                ldx     #baselineOffset
+txf_1           lda     ,x+
+                sta     ,u+
+                cmpx    #cardDataPntr+2
+                blo     txf_1
+                lda     t_fblk
+                sta     ,u
+                jsr     LoadCharSet
+txf_x           rts
+tx_fback        ldd     tx_fn,pcr
+                beq     txf_x
+                leau    tx_fk,pcr
+                ldx     #baselineOffset
+txf_2           lda     ,u+
+                sta     ,x+
+                cmpx    #cardDataPntr+2
+                blo     txf_2
+                lda     ,u
+                sta     t_fblk
+                rts
+
+d_width         ldb     1+2,s
+                stb     tx_n,pcr
+                stx     tx_p,pcr
+                bsr     tx_font
+                bsr     tx_sum
+                lbsr    tx_fback
+                ldx     dl_sp,pcr
+                ldd     tx_x,pcr
+                std     ,x              ; (the caller's D)
+                rts
+tx_sum          ldd     #0
+                std     tx_x,pcr
+txs_l           lbsr    tx_next
+                beq     txf_x
+                lbsr     tx_w
+                addd    tx_x,pcr
+                std     tx_x,pcr
+                bra     txs_l
+
+;----------------------------------------------------------------------
+; DR_NUMBER: X = a number, Y = a point, B = PutDecimal's flags
+;----------------------------------------------------------------------
+d_num           pshs    y
+                ldb     1+4,s
+                stb     nu_f,pcr
+                tfr     x,d
+                std     nu_v,pcr
+                leau    nu_b,pcr
+                leay    nu_p10,pcr
+nu_1            clra
+                sta     nu_d,pcr
+nu_2            ldd     nu_v,pcr
+                subd    ,y
+                blo     nu_3
+                std     nu_v,pcr
+                inc     nu_d,pcr
+                bra     nu_2
+nu_3            lda     nu_d,pcr
+                bne     nu_4
+                ldb     nu_f,pcr        ; a 0 in front: left out if asked for,
+                bitb    #SET_SUPRESS    ;   the last digit never
+                beq     nu_4
+                ldx     ,y
+                leax    -1,x
+                bne     nu_5
+nu_4            ldb     nu_f,pcr
+                andb    #~SET_SUPRESS
+                stb     nu_f,pcr
+                adda    #'0
+                sta     ,u+
+nu_5            leay    2,y
+                ldd     ,y
+                bne     nu_1
+                clr     ,u
+                puls    y
+                ldd     PT_Y,y
+                addd    dl_oy,pcr
+                std     tx_y,pcr
+                ldd     PT_X,y
+                addd    dl_ox,pcr
+                pshs    d
+                ldb     nu_f,pcr        ; at the right of its field
+                bmi     nu_6
+                andb    #$3F
+                pshs    b
+                leax    nu_b,pcr
+                stx     tx_p,pcr
+                clr     tx_n,pcr
+                lbsr    tx_font
+                lbsr     tx_sum
+                lbsr    tx_fback
+                puls    b
+                clra
+                subd    tx_x,pcr
+                bmi     nu_6
+                addd    ,s
+                std     ,s
+nu_6            puls    d
+                std     tx_x,pcr
+                leax    nu_b,pcr
+                clrb
+                lbra    tx_go
+nu_p10          fdb     10000,1000,100,10,1,0
+
+; its state
+dl_sp           fdb     0
+dl_gc           fdb     0
+dl_keep         zmb     32+2+2+2+2+1
+dl_op           fdb     0
+dl_col          fcb     0
+dl_ox           fdb     0
+dl_oy           fdb     0
+dl_cl           fdb     0
+dl_cr           fdb     0
+dl_ct           fdb     0
+dl_cb           fdb     0
+bx_l            fdb     0
+bx_r            fdb     0
+bx_t            fdb     0
+bx_b            fdb     0
+dl_t1           fdb     0
+dl_t2           fdb     0
+ln_x0           fdb     0
+ln_y0           fdb     0
+ln_x1           fdb     0
+ln_y1           fdb     0
+ln_p0           fdb     0
+ln_p1           fdb     0
+ln_t0           fdb     0
+ln_t1           fdb     0
+ln_a0           fdb     0
+ln_b0           fdb     0
+ln_da           fdb     0
+ln_db           fdb     0
+ln_sa           fdb     0
+ln_sb           fdb     0
+ln_rs           fdb     0
+ln_n            fdb     0
+ln_st           fcb     0
+dp_n            fcb     0
+dp_ne           fcb     0
+dp_p            fdb     0
+dp_top          fdb     0
+dp_bot          fdb     0
+dp_y            fdb     0
+ar_ln           fcb     0
+ar_w            fdb     0
+ar_h            fcb     0
+ar_ww           fdb     0
+ar_hh           fcb     0
+ar_x            fdb     0
+ar_y            fdb     0
+ar_v            fcb     0
+ar_o            fdb     0
+ar_i            fdb     0
+ar_a            fcb     0
+ar_l            fcb     0
+sq_n            fdb     0
+sq_r            zmb     3
+sq_q            fdb     0
+sq_t            zmb     3
+ml              zmb     3
+tx_x            fdb     0
+tx_y            fdb     0
+tx_n            fcb     0
+tx_p            fdb     0
+tx_ch           fcb     0
+tx_c            fcb     0
+tx_fn           fdb     0
+tx_fk           zmb     12
+nu_f            fcb     0
+nu_v            fdb     0
+nu_d            fcb     0
+nu_b            zmb     6
+                fcb     0,0,0           ; CRC: tools/mkmod.py
+mod_end         equ     *
