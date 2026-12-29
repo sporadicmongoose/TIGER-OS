@@ -3,8 +3,9 @@
 ;----------------------------------------------------------------------
 ; tty.inc - handles: the calls that files and terminals share, and the
 ; terminals' own (2026-12-29; apps/fdlib.asm; files' own: file.inc).
-; THE TERMINALS ARE NOT BUILT YET: calls that need one answer ENOTTY (a file's
-; handle) or NOT_AVAILABLE.
+; The terminal on handles 0-2 is module "Terminal" (2026-12-29: apps/terminal.asm,
+; loaded at its first call). Pseudo-terminals, signals that end a program and the
+; serial line are not built yet: their calls answer NOT_AVAILABLE or ENOTTY.
 ;
 ;   TTY TTY_READ      (the macro: JSR TTYCall / FCB n)
 ;

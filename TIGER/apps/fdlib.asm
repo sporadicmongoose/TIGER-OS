@@ -14,8 +14,9 @@
 ; A file gets room some sectors ahead, given back when it is closed; its size on
 ; the disk is brought up to date then, or by fsync.
 ;
-; 0, 1 and 2 are kept free for the terminal (open begins at 3; dup2 may put a
-; file there). The terminals' calls: NOT_AVAILABLE for now.
+; 0, 1 and 2 are the terminal's when a program starts (open begins at 3; dup2
+; may put a file there). The terminal itself is "Terminal" (apps/terminal.asm),
+; called for its handles through TTYCall 128 up.
 ;
 ; (2026-12-29) A pipe is two open files (one to read, one to write) and a ring
 ; of 256 bytes here. Nothing waits: no other program holds the other end yet.
@@ -56,6 +57,7 @@ OK_FILE         equ     1
 OK_DIR          equ     2
 OK_NULL         equ     3
 OK_PIPE         equ     4               ; OF_DRV: which pipe; OF_MODE: which end
+OK_TTY          equ     5               ; the terminal
 PIPES           equ     2
 
 ; after the module
@@ -99,6 +101,7 @@ fdm_1           ldd     ,x++
 fdm_z           clr     ,x+
                 leay    -1,y
                 bne     fdm_z
+                lbsr    tty_three
 fdm_2           lda     curDrive
                 sta     drv0,pcr
                 ldd     rbf_dir
@@ -147,13 +150,13 @@ fd_tab          lbra    f_open          ; 0
                 lbra    f_read
                 lbra    f_write
                 lbra    f_dup2
-                lbra    f_notty         ; 15 GETATTR
-                lbra    f_notty
+                lbra    f_getattr       ; 15
+                lbra    f_setattr
                 lbra    f_ioctl
-                lbra    f_notty         ; 24 DRAIN
-                lbra    f_notty
-                lbra    f_notty
-                lbra    f_notty
+                lbra    f_drain         ; 24
+                lbra    f_flush
+                lbra    f_flow
+                lbra    f_break
                 lbra    f_poll          ; 36
                 lbra    fd_none         ; OPENPTY
                 lbra    fd_none         ; SIGNAL
@@ -241,6 +244,57 @@ hdn_1           tst     ,x+
                 bra     e_mfile
 hdn_2           sta     hd_n,pcr
                 rts
+; X, Y: two 0-ended strings; Z: the same
+is_name         lda     ,x+
+                cmpa    ,y+
+                bne     isn_x
+                tsta
+                bne     is_name
+isn_x           rts
+s_tty           fcn     "/dev/tty"
+s_cons          fcn     "/dev/console"
+op_tty          leas    2,s
+                lbsr    hd_new
+                lbsr    of_new
+                lda     #OK_TTY
+                sta     OF_KIND,u
+                lda     op_fl,pcr
+                sta     OF_MODE,u
+                lbra    hd_put
+
+; 0, 1, 2: the terminal, one open file
+tty_three       lbsr    of_new
+                lda     #OK_TTY
+                sta     OF_KIND,u
+                lda     #O_RDWR
+                sta     OF_MODE,u
+                lda     #3
+                sta     OF_REFS,u
+                lda     of_n,pcr
+                leax    hd_tab,pcr
+                sta     ,x
+                sta     1,x
+                sta     2,x
+                rts
+; "Terminal"'s routines (TTYCall 128 + the call's number), the registers as
+; they are given; an error goes out as ours
+ttstub          macro
+                jsr     TTYCall
+                fcb     $80+\1
+                lbcs    fd_err
+                rts
+                endm
+tt_read         ttstub  TTY_READ
+tt_write        ttstub  TTY_WRITE
+tt_getattr      ttstub  TTY_GETATTR
+tt_setattr      ttstub  TTY_SETATTR
+tt_ioctl        ttstub  TTY_IOCTL
+tt_drain        ttstub  TTY_DRAIN
+tt_flush        ttstub  TTY_FLUSH
+tt_flow         ttstub  TTY_FLOW
+tt_break        ttstub  TTY_BREAK
+tt_poll         ttstub  TTY_POLL
+
 ; hd_n is of_n's from now on, and the caller's A
 hd_put          leax    hd_tab,pcr
                 lda     hd_n,pcr
@@ -257,7 +311,7 @@ f_dup           lbsr    of_get
                 leay    hd_tab,pcr
                 ldb     a,y
                 stb     of_n,pcr
-                bsr     hd_new
+               lbsr     hd_new
                 bra     hd_put
 
 f_dup2          lbsr    of_get          ; A becomes B as well
@@ -328,6 +382,7 @@ fe_3            clr     ,x+
 fe_4            clr     ,x+
                 decb
                 bne     fe_4
+                clr     ready,pcr
                 rts
 fe_e            lds     sp1,pcr
                 clr     fb_dty,pcr
@@ -548,6 +603,8 @@ f_fsync         lbsr    of_file
                 lda     OF_KIND,u
                 cmpa    #OK_PIPE
                 lbeq    e_inval
+                cmpa    #OK_TTY
+                lbeq    e_inval
                 cmpa    #OK_FILE
                 lbne    fbf_x
                 lbsr    dk_to
@@ -636,6 +693,8 @@ f_read          ldy     sp0,pcr
                 lda     OF_KIND,u
                 cmpa    #OK_PIPE
                 lbeq    p_read
+                cmpa    #OK_TTY
+               lbeq     frd_tty
                 cmpa    #OK_NULL
                 beq     iod_x
                 ldd     OF_SIZ+2,u      ; not past its end
@@ -696,6 +755,26 @@ ioc_1           puls    d
                 sta     ,y
 ioc_x           rts
 
+; (Y comes back in the caller's: Terminal's)
+frd_tty         ldb     OF_MODE,u
+                bsr     tty_io
+                jsr     TTYCall
+                fcb     $80+TTY_READ
+                bra     ftt_y
+fwr_tty         bsr     tty_io
+                jsr     TTYCall
+                fcb     $80+TTY_WRITE
+ftt_y           lbcs    fd_err
+                ldx     sp0,pcr
+                sty     C_Y,x
+                rts
+; A = the handle, X = the caller's memory, Y = how many (io_begin took them)
+tty_io          ldy     sp0,pcr
+                lda     C_A,y
+                ldx     io_p,pcr
+                ldy     io_n,pcr
+                rts
+
 f_write         ldy     sp0,pcr
                 lbsr    io_begin
                 lda     OF_MODE,u
@@ -704,13 +783,15 @@ f_write         ldy     sp0,pcr
                 lda     OF_KIND,u
                 cmpa    #OK_PIPE
                 lbeq    p_write
+                cmpa    #OK_TTY
+                beq     fwr_tty
                 cmpa    #OK_FILE
                 beq     fwr_1
                 ldd     io_n,pcr        ; (nothing there: all taken)
                 std     io_k,pcr
                 lbra    io_done
 fwr_1           ldd     io_n,pcr
-                beq     frd_x
+               lbeq     frd_x
                 lbsr    dk_to
                 lda     OF_MODE,u
                 bita    #O_APPEND
@@ -871,6 +952,8 @@ f_lseek         lbsr    of_file
                 lda     OF_KIND,u
                 cmpa    #OK_PIPE
                 lbeq    e_spipe
+                cmpa    #OK_TTY
+                lbeq    e_spipe
                 ldx     sp0,pcr
                 ldb     C_B,x
                 ldx     C_X,x
@@ -950,12 +1033,49 @@ ftr_l           ldd     OF_POS,u        ; its place kept
                 rts
 
 f_notty         lbsr    of_get
-                ldx     #ENOTTY
+e_notty         ldx     #ENOTTY
                 lbra    fd_err
+; U = handle A's open file, a terminal's; D, X, Y the caller's
+tty_of          lbsr    of_get
+                lda     OF_KIND,u
+                cmpa    #OK_TTY
+                bne     e_notty
+                ldu     sp0,pcr
+                ldd     C_A,u
+                ldy     C_Y,u
+                rts
+f_getattr       bsr     tty_of
+                lbra    tt_getattr
+f_setattr       bsr     tty_of
+                lbra    tt_setattr
+f_drain         bsr     tty_of
+                lbra    tt_drain
+f_flush         bsr     tty_of
+                lbra    tt_flush
+f_flow          bsr     tty_of
+                lbra    tt_flow
+f_break         bsr     tty_of
+                lbra    tt_break
 f_ioctl         lbsr    of_get
                 ldx     sp0,pcr
                 ldb     C_B,x
-                cmpb    #FIONREAD
+                lda     OF_KIND,u
+                cmpa    #OK_TTY
+                bne     fio_0
+                cmpb    #FIONBIO        ; (the open file's flag: ours)
+                bne     fio_t
+                ldx     C_X,x
+                lda     OF_MODE,u
+                anda    #~O_NONBLOCK
+                tst     ,x
+                beq     fio_b
+                ora     #O_NONBLOCK
+fio_b           sta     OF_MODE,u
+                rts
+fio_t           lda     C_A,x
+                ldx     C_X,x
+                lbra    tt_ioctl
+fio_0           cmpb    #FIONREAD
                 bne     f_notty
                 ldx     C_X,x
                 lda     OF_KIND,u
@@ -1004,7 +1124,16 @@ fpo_l           ldd     ,s
                 bne     fpo_f
                 lbsr    p_poll
                 bra     fpo_1
-fpo_f           lda     PF_EVENTS,x
+fpo_f           cmpa    #OK_TTY
+                bne     fpo_g
+                ldx     ,s              ; (the entry)
+                ldb     PF_EVENTS,x
+                jsr     TTYCall
+                fcb     $80+TTY_POLL
+                tfr     b,a
+                ldx     ,s
+                bra     fpo_1
+fpo_g           lda     PF_EVENTS,x
                 anda    #POLLIN|POLLOUT
                 bra     fpo_1
 fpo_e           lda     #POLLERR
@@ -1425,6 +1554,15 @@ f_opendir       lbsr    walk
 f_open          stb     op_fl,pcr
                 bitb    #O_RDWR
                 lbeq    e_inval
+                pshs    x
+                leay    s_tty,pcr
+               lbsr     is_name
+               lbeq     op_tty
+                ldx     ,s
+                leay    s_cons,pcr
+               lbsr     is_name
+               lbeq     op_tty
+                puls    x
                 lbsr    walk
                 bne     op_1
                 lda     #OK_NULL
@@ -1865,6 +2003,8 @@ f_fstat         clr     st_ty,pcr
                 cmpa    #OK_PIPE
                 lbeq    p_fstat
                 cmpa    #OK_NULL
+                beq     fst_n
+                cmpa    #OK_TTY
                 beq     fst_n
                 lbsr    dk_to
                 ldd     OF_FD,u
