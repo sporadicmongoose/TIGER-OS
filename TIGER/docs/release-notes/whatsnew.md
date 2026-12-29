@@ -42,6 +42,7 @@ Newest first. The Kernal's number is in brackets where it changed.
 #### Changed
 - The 320 x 225 test build draws faster.
 - DM_COLOR answers a value it doesn't know with an error instead of drawing something else.
+- LNCHHD.DSK, the launch disk for a hard drive, is a 720K disk now.
 - A stock 64K started from a floppy has 2K less memory for programs. Hard drives are not affected.
 
 #### Fixed

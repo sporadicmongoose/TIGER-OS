@@ -38,7 +38,7 @@ REL := $(BUILD)/release/tiger-$(VER)
 # the series (MAJOR.MINOR) has a folder of its own: releases/0.8/0.8.1/
 SERIES := $(shell echo $(VER) | cut -d. -f1,2)
 .PHONY: release
-release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/thistle.dsk $(BUILD)/tigerhd.vhd $(BUILD)/tigerhy.vhd $(BUILD)/tigersdc2.dsk \
+release: $(BUILD)/tigerhdlaunch720.dsk $(BUILD)/thistle.dsk $(BUILD)/tigerhd.vhd $(BUILD)/tigerhy.vhd $(BUILD)/tigersdc2.dsk \
 		$(BUILD)/tigermoohsd.img $(BUILD)/tigeros.dsk \
 		$(BUILD)/install.dsk \
 		$(BUILD)/ttgohd.vhd $(BUILD)/ttgovhdlaunch.dsk svcheck
@@ -56,7 +56,7 @@ release: $(BUILD)/tigerhdlaunch.dsk $(BUILD)/thistle.dsk $(BUILD)/tigerhd.vhd $(
 		$(BUILD)/tigerhd.vhd TIGERHD.VHD "15MB hard drive image (IDE, DriveWire, CoCo SDC, VCC/MAME virtual hard disk; boots on its own on the SDC)" \
 		$(BUILD)/tigerhy.vhd TIGERHY.VHD "15MB hard drive image in HyFS, TIGER's own file system. THISTLE.DSK starts it, on IDE or as a virtual hard disk" \
 		$(BUILD)/tigersdc2.dsk TIGER2MB.DSK "2MB hard drive image, boots on its own on the CoCo SDC (and XRoar's)" \
-		$(BUILD)/tigerhdlaunch.dsk LNCHHD.DSK "156K launch disk for TIGER in the CoCo SDC's drive 1, which Thistle can't start yet; works with the other drives too" \
+		$(BUILD)/tigerhdlaunch720.dsk LNCHHD.DSK "720K launch disk for TIGER in the CoCo SDC's drive 1, which Thistle can't start yet; works with the other drives too" \
 		$(BUILD)/tigermoohsd.img MOOHSD.IMG "30MB MOOH SD card image" \
 		docs/release-notes/testing.md TESTING.TXT "Trying TIGER on a real Color Computer: what to do, and what to send us" \
 		docs/release-notes/whatsnew.md WHATSNEW.TXT "What's new in each release"
