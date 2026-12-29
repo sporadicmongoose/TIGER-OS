@@ -18,7 +18,9 @@
 ;              The MOOH's blocks count; a swap file on a floppy does not
 ;              (no faster than the drives); a swap file on one of the two
 ;              drives: no swap file is used at all (the copy would write
-;              over it). D = the sectors a pass holds. Carry set: none.
+;              over it). Only VM that is free is counted; with VM, one
+;              base page holds the sector on its way. D = the sectors a
+;              pass holds. Carry set: none.
 ;   IO_FREEMEM all of it back.
 ;   IO_RDSEC   D = a slot of the pass (0 .. IO_GETMEM's D - 1), Y = a
 ;              sector of the open disk: read into the slot. Carry set:

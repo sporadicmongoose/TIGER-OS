@@ -27,7 +27,7 @@ mod_start       fdb     M_SYNC
                 fcb     $81
                 fcb     0
                 fdb     vx_exports
-                fdb     513             ; the streams' two pieces, pv_wp
+                fdb     PV_BUF+512-mod_end ; pv_wp, the streams' two pieces
 mod_name        fcs     "VM Streams"
 vx_exports      fdb     vs_get,vs_put,vs_read,vs_write,vs_flush,vm_nfio
 
@@ -481,5 +481,9 @@ vmc_go          ldx     #vm_desc
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *
-PV_BUF          equ     mod_end         ; v0's piece, then v1's
-pv_wp           equ     mod_end+512     ; the piece being written back
+pv_wp           equ     mod_end         ; the piece being written back
+; (2026-12-29) v0's piece, then v1's: each on a page (a module is loaded at
+; one), so that none lies across two 8K segments. The manager moves a piece
+; to and from a block through a segment that does not hold its first byte;
+; one across $6000 had its end under that window and lost it.
+PV_BUF          equ     (mod_end+1+255)&$FF00

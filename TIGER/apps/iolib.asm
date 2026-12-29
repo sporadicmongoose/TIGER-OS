@@ -144,7 +144,15 @@ gm_n            leax    SW_ENT,x
                 addb    i_sum,pcr
                 bcc     gm_m
                 ldb     #$FF
-gm_m            cmpb    i_vpmax,pcr
+; (2026-12-29) less those in use (a Color Computer 3's desk has two): the
+; pass counted on them, the stream found no room when it came to store the
+; sector before, and the last pages read back as zeros
+gm_m            clra
+                addd    <r3
+                subd    <r2
+                bgt     gm_fs
+                clrb                    ; (none free)
+gm_fs           cmpb    i_vpmax,pcr
                 bls     gm_a
                 ldb     i_vpmax,pcr
 gm_a            tstb
@@ -201,13 +209,36 @@ gm_t            tstb
                 bcc     gm_g
                 decb
                 bne     gm_t
-gm_nob          clrb
-                tst     i_vp,pcr
-                bne     gm_set
-                ldd     #0
+gm_nob          tst     i_vp,pcr
+                beq     gm_no
+                lda     mmuKind         ; no page for the sector between the
+                bne     gm_nov          ;   disk and VM: with a window, no VM
+                leax    mod_end,pcr
+                stx     i_sb,pcr
+                clrb
+                bra     gm_set
+gm_nov          lda     i_h,pcr
+                jsr     VMFree
+                clr     i_vp,pcr
+gm_no           ldd     #0
                 orcc    #1
                 rts
+; (2026-12-29) The sector on its way to or from VM is in the pool, the last
+; page taken: on a MOOH or CoCo 3 this library is in the window at $2000,
+; and VRead and VWrite map the VM Manager there, so with a buffer in the
+; library's own memory they read and wrote the manager's block. Every
+; sector past base memory came out as the last one read.
 gm_g            stx     i_bp,pcr
+                stb     i_pg,pcr
+                tst     i_vp,pcr
+                beq     gm_set
+                decb                    ; (one slot fewer)
+                pshs    b
+                tfr     b,a
+                clrb
+                addd    i_bp,pcr
+                std     i_sb,pcr
+                puls    b
 gm_set          stb     i_nb,pcr
                 lda     i_vp,pcr        ; base + 32 x the VM pages
                 ldb     #32
@@ -223,7 +254,7 @@ gm_set          stb     i_nb,pcr
 io_freemem      pshs    d,x
                 ldx     i_bp,pcr
                 beq     fm_1
-                ldb     i_nb,pcr
+                ldb     i_pg,pcr        ; (the sector's page too)
                 jsr     mm_rel
                 ldd     #0
                 std     i_bp,pcr
@@ -276,7 +307,7 @@ io_wrsec        std     i_slot,pcr
                 bsr     vmpos
                 jsr     VRead
                 bcs     wr_e
-                leax    mod_end,pcr
+                ldx     i_sb,pcr
 wr_w            puls    d
                 jmp     WriteLSN
 wr_e            leas    2,s
@@ -301,7 +332,7 @@ bufptr          tsta
                 tfr     d,x
                 andcc   #$FE
                 rts
-bp_vm           leax    mod_end,pcr
+bp_vm           ldx     i_sb,pcr
                 orcc    #1
                 rts
 
@@ -313,7 +344,7 @@ vmpos           subb    i_nb,pcr
                 clr     <v0P+2
                 lda     i_h,pcr
                 sta     <v0H
-                leax    mod_end,pcr
+                ldx     i_sb,pcr
                 stx     <r0
                 ldd     #256
                 std     <r1
@@ -321,7 +352,9 @@ vmpos           subb    i_nb,pcr
                 rts
 
 i_bp            fdb     0               ; base memory: where, pages
-i_nb            fcb     0
+i_nb            fcb     0               ;   (the slots in it)
+i_pg            fcb     0               ;   (the pages taken)
+i_sb            fdb     0               ; a sector on its way to or from VM
 i_vp            fcb     0               ; VM: pages, the handle
 i_h             fcb     0
 i_nbmax         fcb     0
