@@ -258,6 +258,12 @@ barVec          equ     $8ECE           ; $8ECE-$8ECF  (2026-12-29) the task bar
                                         ;   is loaded; Start-up clears it
 barRows         equ     $8EFD           ; $8EFD  the rows at the screen's foot that are the bar's (0:
                                         ;   none): windows and the deskTop stay above them
+textTo          equ     $8EFE           ; $8EFE-$8EFF  (2026-12-29) where PutChar draws: 0 the
+                                        ;   screen, else a record: fdb row 0's address, fcb bytes a
+                                        ;   row (a bit a dot, 1 white). r11, r1H, windowTop,
+                                        ;   windowBottom, rightMargin: dots and rows there. Record
+                                        ;   and rows not in $2000-$3FFF (a font in extended RAM is
+                                        ;   read there). Set, draw, 0 again before anything else
 VM_SHARE        equ     $8ED0           ; $8ED0-$8EDF  (2026-12-27) the VM Manager's core and its
                                         ;   on-demand parts: +0..+1 the core's data base (not yet
                                         ;   used), +2 pv_pc and +3 pv_np (the pieces' first and
@@ -265,7 +271,6 @@ VM_SHARE        equ     $8ED0           ; $8ED0-$8EDF  (2026-12-27) the VM Manag
                                         ;   fc_cnt (far calls: the frames kept for waiting
                                         ;   segments), +8 cd_h (its own code), +9 cd_d (an
                                         ;   accessory's), +10 dc_desc.
-                                        ;   ($8EFE-$8EFF still free)
 fc_ctx          equ     $8ECD           ; $8ECD        (2026-12-28) far calls: who runs, a bit: the
                                         ;   program $80, a background task $40-$08
 dt_wpy          equ     $8EEC           ; $8EEC  (2026-12-28) how far the deskTop's window is

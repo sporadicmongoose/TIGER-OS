@@ -155,12 +155,60 @@ fx_load         pshs    cc
                 lbsr    t_load
                 bra     fxp_x
 
+; textTo (2026-12-29; memmap.inc): text to another place, 0 the screen. PutChar
+; comes by here three times a character: tt_set (g_base and t_tmp3 = the place
+; and its bytes a row), tt_dir (no writing by whole rows there) and tt_row (a
+; row: X = its address; there, it is written at once and pch_out is done).
+; No pointer, no protected box, no DvDirty there
+tt_set          ldx     textTo
+                bne     tts_1
+                ldd     #SCREEN
+                std     <g_base
+                lda     #SCR_BPR
+                sta     <t_tmp3
+                rts
+tts_1           ldd     ,x
+                std     <g_base
+                lda     2,x
+                sta     <t_tmp3
+                rts
+tt_dir          ldx     textTo
+                lbeq    g_dirty
+                leas    2,s
+                lbra    pf_slow
+tt_row          ldx     textTo
+                lbeq    g_row
+                leas    2,s             ; (pch_out's own caller is next)
+                lda     2,x
+                mul
+                addd    <g_base
+                tfr     d,x
+                ldb     <t_col
+                abx
+                ldb     <t_nb
+                beq     ttr_x
+                pshs    u
+                ldu     #t_v
+ttr_l           lda     t_mm-t_v,u
+                coma
+                anda    ,x
+                sta     <t_tmp3
+                lda     ,u+
+                coma
+                anda    t_mm-t_v-1,u
+                ora     <t_tmp3
+                sta     ,x+
+                decb
+                bne     ttr_l
+                puls    u
+ttr_x           rts
+
 ; PutChar past the right margin: nothing drawn; GEOS jumps through
 ; StringFaultVec (the window shut first: the program's routine may lie
 ; under it)
 fx_fault        tst     <t_fblk
                 beq     fxf_1
-                bsr     fx_off
+                lbsr    fx_off
 fxf_1           ldx     StringFaultVec
                 beq     fxf_x
                 jmp     ,x

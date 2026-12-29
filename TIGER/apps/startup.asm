@@ -51,6 +51,7 @@ su_exports      fdb     su_main
 su_main         clr     gimeNat         ; (2026-12-27) the Kernal's mode: the VDG's
                 ldd     #0              ; (2026-12-29) nothing on the clipboard
                 std     cbSeq
+                std     textTo
                 std     barVec          ;   and no task bar
                 sta     barRows
                 lbsr    sd_build        ; (0.722) the I/O manager's device table

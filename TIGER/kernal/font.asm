@@ -344,7 +344,7 @@ pch_no          clra                    ; right margin: fault if x+w-1 > right
                 rorb
                 addd    <cardDataPntr
                 std     <t_src
-                lbsr    g_setbuf
+                lbsr    tt_set          ; (its place: the screen, or textTo's)
                 ldb     <r11+1          ; destination shift and column
                 andb    #7
                 stb     <t_dsh
@@ -362,7 +362,7 @@ pch_no          clra                    ; right margin: fault if x+w-1 > right
                 clr     <t_row
                 lda     <curHeight
                 sta     t_rend
-                lda     #SCR_BPR        ; bytes to write per row, at most
+                lda     <t_tmp3         ; (tt_set) bytes to write per row, at most
                 suba    <t_col          ;   3 and not past the row end
                 cmpa    #3
                 bls     pch_nb3
@@ -476,7 +476,7 @@ pf_dir          lda     <t_y        ; all rows inside the window? (else
                 bhi     pf_slow
                 lda     <t_y        ; (the rows to the video driver's
                 ldb     <t_tmp3     ;   DvDirty, IRQs held, before they
-                lbsr    g_dirty     ;   are written)
+                lbsr    tt_dir      ;   are written; textTo: pf_slow)
                 pshs    u
                 ldb     <t_y
                 lbsr    g_row
@@ -862,7 +862,7 @@ pch_done        rts
 ; write row t_y: t_nb bytes from column t_col,
 ; screen = (screen AND NOT mm) OR (NOT v AND mm), with pointer priority
 pch_out         ldb     <t_y
-                lbsr    g_row
+                lbsr    tt_row          ; (textTo: the row written there, and back)
                 ldb     <t_col
                 abx
                 stx     <g_span         ; span known before m_rb: faster

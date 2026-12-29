@@ -1151,6 +1151,7 @@ k_StartAppl     orcc    #CC_I|CC_F      ; mask interrupts during re-init
                 stx     otherPressVec   ;   were drawn over the new program
                 stx     StringFaultVec
                 stx     recoverVector
+                stx     textTo          ;   (text on the screen)
                 clr     NumTimers
                 lda     <mouseOn
                 anda    #~(SET_MENUON|SET_ICONSON)
