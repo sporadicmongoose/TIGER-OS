@@ -1,6 +1,6 @@
 # The Kernal in two parts
 
-Since 0.8.57 (2026-12-28). Source: `kernal/k2.asm` (the frame, its stubs and loader), `apps/kpart2.asm` ("Kernal Part 2",
+Since 0.8.58 (2026-12-28). Source: `kernal/k2.asm` (the frame, its stubs and loader), `apps/kpart2.asm` ("Kernal Part 2",
 which gives the pieces their place at start-up), `tools/k2split.py` (takes them off the image, and checks them).
 
 Part 1 is always in the 64K. Part 2 is kept outside it, in pieces of 2K that take turns in one place, **the frame**, high in the

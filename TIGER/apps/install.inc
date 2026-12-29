@@ -26,7 +26,8 @@ BTLSN2          equ     1224
 NROOT           equ     8               ; the root directory's sectors
 MINTOT          equ     4096            ; the smallest drive: 1MB
 SWSLOTS         equ     128             ; the swap file: 1MB
-INROOM          equ     17              ; pages left for the libraries
+INROOM          equ     1               ; pages left over (File Tools' are taken)
+INFTP           equ     16              ; File Tools' pages, and one
 
                 include "instui.inc"    ; the window (2026-12-27)
 
@@ -91,12 +92,26 @@ ifr_x           rts
 ; UI Library, File Tools and a dialog box need left free (a stock 64K has
 ; no room for the I/O Library beside this program; it gets 8 or so). Carry
 ; set: not even 2. in_rds, in_wrs: a turn's sector D from, to the LSN Y
+; (2026-12-29) without an MMU File Tools' place is taken first and given back
+; after: the pages free are in two pieces (19 and 9 since the Kernal's second
+; part is in the pool too), and the turns took the one it fits in: "the other
+; disk is full" at the first folder
 in_getm         bsr     in_libs
                 ldb     #32
                 tst     mmuKind         ; (2026-12-27) no extended RAM: 12, so
                 bne     igm_l           ;   File Tools (15 pages) stays beside
-                ldb     #12             ;   it: with all of them it was read
-                                        ;   again for each file
+                ldb     #INFTP          ;   it: with all of them it was read
+                jsr     mm_alloc        ;   again for each file
+                bcs     igm_x
+                pshs    x
+                ldb     #12
+                bsr     igm_l
+                puls    x
+                pshs    cc
+                ldb     #INFTP
+                jsr     mm_rel
+                puls    cc
+igm_x           rts
 igm_l           pshs    b
                 jsr     mm_free_pages   ; (D)
                 tsta

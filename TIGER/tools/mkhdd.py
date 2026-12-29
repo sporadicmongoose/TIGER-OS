@@ -206,7 +206,7 @@ def build(mb=15, swap_k=1024, name="HARD DISK", system=None, drives=None,
                 have = {nm for nm, _ in items}
                 items += [it for it in tree(a, a.lookup(folder))
                           if it[0] not in have]
-        if not any(nm == "TIGER Registry" for nm, _ in sys_items):
+        if hy and not any(nm == "TIGER Registry" for nm, _ in sys_items):
             # (2026-12-28) an empty registry (apps/iolreg.asm): a stock 64K
             # started from HyFS has no room for the writer that makes one
             sys_items.append(("TIGER Registry", b"TREG\x01\0\0\0" + bytes(2048 - 8)))
