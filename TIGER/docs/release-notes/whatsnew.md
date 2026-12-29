@@ -51,6 +51,9 @@ Newest first. The Kernal's number is in brackets where it changed.
 - Programs are placed as high in memory as they go, so what is free stays in one piece: larger programs with windows start on a stock 64K.
 - When memory is short, the message is "not enough memory" (error 64). Error 3 now always means that the disk is full. A program that tests for 3 after loading a library must test for 64.
 
+#### Known issue
+- **File Copy can damage a HyFS drive.** If the drive's free space is in pieces, as after many deletions, a file dragged onto it from another drive can be lost and the drive's map damaged. Don't copy files onto a HyFS drive you want to keep until the disks after 0.8.63 are out; a fresh drive is fine. Verify Disk finds and repairs the damage.
+
 #### Fixed
 - Verify Disk took a HyFS drive for one of the older kind.
 
@@ -103,6 +106,9 @@ Newest first. The Kernal's number is in brackets where it changed.
 - A program that doesn't fit in memory now says so in a box; it went back to the deskTop without a word.
 - A Color Computer 3 with 512K has 4K more memory for programs.
 - The Math Library no longer stays in memory after its program ends on a stock 64K.
+
+#### Known issue
+- **File Copy can damage a HyFS drive.** If the drive's free space is in pieces, as after many deletions, a file dragged onto it from another drive can be lost and the drive's map damaged. Don't copy files onto a HyFS drive you want to keep until the disks after 0.8.63 are out; a fresh drive is fine. 0.8.63's Verify Disk finds and repairs the damage.
 
 #### Fixed
 - **HyFS: moving a folder spoilt the second file in it.** "The folder above" was wrong there too.

@@ -16,4 +16,8 @@
 - A Color Computer 3 with 512K has 4K more memory for programs.
 - The Math Library no longer stays in memory after its program ends on a stock 64K.
 
+### Known issue
+
+- **File Copy can damage a HyFS drive.** If the drive's free space is in pieces, as after many deletions, a file dragged onto it from another drive can be lost and the drive's map damaged. Don't copy files onto a HyFS drive you want to keep until the disks after 0.8.63 are out; a fresh drive is fine. 0.8.63's Verify Disk finds and repairs the damage.
+
 This page is licensed under [Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0)](https://creativecommons.org/licenses/by-sa/4.0/).
