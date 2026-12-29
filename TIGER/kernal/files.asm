@@ -979,17 +979,15 @@ la_sz           ldd     la_hdr+M_SIZE   ; pages = (size + data + 255) / 256:
                 addd    #255            ;   follows it (as OS-9's)
                 tfr     a,b
                 stb     la_pages
-                lbsr    mm_new          ; A = handle. The running app (the
+                bsr     la_pg           ; A = handle. The running app (the
                 bcc     la_got          ;   deskTop) stays until the new
                 ldx     #ui_desc        ; (0.681, from the applications side) no room:
                 lbsr    md_free         ;   the UI Library goes first, as for a
-                ldb     la_pages        ;   module (it never calls the program;
-                lbsr    mm_new          ;   read again when next used): it split
-                bcc     la_got          ;   the pool (TigerBASIC's 66 pages, 64K)
+                bsr     la_pg           ;   module (it never calls the program;
+                bcc     la_got          ;   read again when next used)
                 lbsr    dt_evict        ;   one is in. No room: the resident
                 bcs     la_mem          ;   deskTop goes, then try again
-                ldb     la_pages
-                lbsr    mm_new
+                bsr     la_pg
                 lbcs    la_nomem
 la_got          sta     la_new          ;   one is in, so a failed load
                 lbsr    mm_lock         ;   returns to it. X = base
@@ -1027,10 +1025,18 @@ la_nd
                 lbra    k_StartAppl     ;   ran from banks: the deskTop)
 la_bad          ldx     #STRUCT_MISMAT  ; not a sound module after all
                 bra     la_fail
-la_mem          ldx     #INSUFF_SPACE
+; (2026-12-29) la_pages for the program: the highest run there is, so what is
+; free stays in one piece below it for the libraries it calls (Window Test on
+; a stock 64K: 43 pages free, in pieces of 22, 7 and 14). The deskTop itself at
+; the bottom: it stays under the programs it starts
+la_pg           ldb     la_pages
+                tst     edt_ld
+                lbeq    mm_newtop
+                lbra    mm_new
+la_mem          ldx     #NO_MEMORY      ; (2026-12-29: INSUFF_SPACE is a full disk)
                 orcc    #CC_C
                 rts
-la_free         ldx     #INSUFF_SPACE
+la_free         ldx     #NO_MEMORY
 la_fail         pshs    x
                 lda     la_new
                 lbsr    mm_dispose
@@ -1060,10 +1066,9 @@ la_g1           bsr     dt_evict        ; (the resident deskTop too)
 ; deskTop must be read again, after a box that says why (2026-12-29: it went
 ; back without a word). X = the error; the program's name on the stack, as the
 ; box's module is read over the folder's entry
-la_nomem        ldx     #INSUFF_SPACE   ; (the deskTop itself: its own box,
+la_nomem        ldx     #NO_MEMORY      ; (the deskTop itself: its own box,
                 tst     edt_ld          ;   edt_notfound)
                 bne     la_ec
-                ldx     #NO_MEMORY
 la_say          lds     #STACK_TOP-17
                 lbsr    sc_off          ; (its tasks: their code is gone)
                 ldy     <r9
@@ -1313,7 +1318,7 @@ lda_free        lda     da_h
                 sta     da_h
 lda_none        tst     da_evdt         ; the deskTop was let go: there is
                 lbne    k_EnterDeskTop  ;   nothing to return to but it, anew
-                ldx     #INSUFF_SPACE
+                ldx     #NO_MEMORY
                 orcc    #CC_C
 lda_err         rts
 lda_geos        lbsr    k_LdFile        ; GEOS-style: its own address
@@ -1468,7 +1473,7 @@ edt_notfound    lds     #STACK_TOP
                 lbsr    k_StartMouseMode
                 leax    dlg_sysdisk,pcr
                 ldd     edt_er          ; no room is not a missing disk
-                cmpd    #INSUFF_SPACE
+                cmpd    #NO_MEMORY
                 bne     edt_dl
                 leax    dlg_nomem,pcr
 edt_dl          stx     <r0

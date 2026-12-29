@@ -368,7 +368,7 @@ mdl_nb          lbsr    bw_get          ; (2026-12-27) File Tools, HyFS Write: s
                 ldb     mdl_pg          ;   (toolstub.asm)
                 lbsr    mdl_nw
                 bcc     mdl_got
-mdl_nm2         ldx     #INSUFF_SPACE
+mdl_nm2         ldx     #NO_MEMORY      ; (2026-12-29: not INSUFF_SPACE, a full disk)
 mdl_wer         orcc    #CC_C
                 bra     mdl_end
 mdl_wok         ldx     #0

@@ -46,6 +46,10 @@ it cannot; the number can then be looked up here.
 NO_MEMORY with the program's name, then goes back to the deskTop. Until then it went back without a word. LdApplic doesn't return
 then, so a program that calls it needs no box of its own for this.
 
+**NO_MEMORY and INSUFF_SPACE (2026-12-29).** A module, a program or a desk accessory that finds no room in memory gives NO_MEMORY.
+INSUFF_SPACE is for a full disk. Until then both gave INSUFF_SPACE, and a user with megabytes free was told to free some space. The
+VM Manager's calls still give INSUFF_SPACE for either.
+
 New TIGER codes are added in $40-$7F, grouped by subject ($40 memory and
 modules, $50 users, $60 tasks, $6C maths, $70 sound). A code is never renumbered or reused.
 

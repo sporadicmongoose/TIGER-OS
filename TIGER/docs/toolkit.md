@@ -10,7 +10,7 @@ TIGER 0.517 adds 19 calls from Apple II GEOS. Research: docs/research-geowrite-a
 - **Calling:** call them by name from geosapi.inc, as any other call.
   - Registers: U and Y are kept.
   - Errors: carry set and X = the error (geosconst.inc).
-  - If the module cannot be loaded, the call returns FILE_NOT_FOUND or INSUFF_SPACE.
+  - If the module cannot be loaded, the call returns FILE_NOT_FOUND or NO_MEMORY.
 
 ## Where the parameters come from
 

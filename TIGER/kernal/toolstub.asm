@@ -11,7 +11,7 @@
 ; (r0-r15 kept, as the caller's parameters are there), and every call
 ; then runs the module's one routine with A, B, X, Y and U as the caller
 ; left them and tkIx = 3 x the call's number. If the module cannot be
-; loaded: carry set, X = the error (FILE_NOT_FOUND, INSUFF_SPACE).
+; loaded: carry set, X = the error (FILE_NOT_FOUND, NO_MEMORY).
 ; EnterDeskTop lets it go, as the other modules.
 ;----------------------------------------------------------------------
 tk_desc         fcb     $FF,1
