@@ -877,7 +877,7 @@ $(BUILD)/cmds/shell.banks: $(BUILD)/banks/shell.mod
 	cp $< $@
 $(BUILD)/banks/shell.mod: apps/shell.asm apps/conlib.asm apps/scrlib.asm include/scroll.inc apps/shio.inc include/shellcmd.inc $(BUILD)/tiger4.inc $(BUILD)/aksyms.inc tools/mkprog.py
 	@mkdir -p $(BUILD)/banks
-	LWASM=$(LWASM) $(PYTHON) tools/mkprog.py -Iinclude -I$(BUILD) -Iapps -DTARGET=2 apps/shell.asm $@
+	LWASM=$(LWASM) $(PYTHON) tools/mkprog.py -Iinclude -I$(BUILD) -Iapps -DTARGET=2 -DBANKED=1 apps/shell.asm $@
 $(BUILD)/shstart.mod: $(BUILD)/aksyms.inc
 $(BUILD)/shell.mod: $(BUILD)/aksyms.inc apps/conlib.asm apps/scrlib.asm include/scroll.inc apps/shio.inc include/shellcmd.inc $(BUILD)/tiger4.inc
 # its commands (2026-12-28; docs/tigershell.md): a small file each, in the

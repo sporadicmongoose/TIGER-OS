@@ -351,7 +351,9 @@ xo_run          lda     argc,pcr
 xo_x            rts
 
 ; after it: the output saved, or the next one's input
-xl_end          lbsr    back
+xl_end          sts     sh_sp,pcr       ; (2026-12-29: no room for the output's
+                lbsr    back            ;   last piece: fail returns from here.
+                                        ;   run_cmd's place was gone: a crash)
                 ldx     #0
                 stx     con+CN_OUTV,pcr
                 clr     f_on,pcr

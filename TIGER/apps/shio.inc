@@ -12,7 +12,13 @@
 ; A file is read a sector at a time through its descriptor (f_rec), so its
 ; size does not matter.
 ;----------------------------------------------------------------------
+                ifdef   BANKED          ; (2026-12-29) in banks: extended memory is
+ST_NB           equ     1               ;   there, so none of the pool's. With the
+                else                    ;   two tables the shell took a page more,
+                                        ;   and on a MOOH with a HyFS drive none of
+                                        ;   the 8 in a row a pipe needs were left
 ST_NB           equ     48              ; pages of the pool at most
+                endc
 S_LEN           equ     0               ; (2) bytes in it
 S_POS           equ     2               ; (2) read so far
 S_H             equ     4
