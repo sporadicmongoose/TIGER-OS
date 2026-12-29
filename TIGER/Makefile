@@ -446,7 +446,7 @@ $(BUILD)/susyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(SUSYMS) > $@
 # (2026-12-27: Set Up reads th_blk, what Thistle said of the machine)
 $(BUILD)/setup.mod: $(BUILD)/susyms.inc
-$(BUILD)/startup.mod: drivers/joyin.inc apps/sudev.asm include/devtab.inc $(BUILD)/susyms.inc $(BUILD)/theme.bin
+$(BUILD)/startup.mod: include/clip.inc drivers/joyin.inc apps/sudev.asm include/devtab.inc $(BUILD)/susyms.inc $(BUILD)/theme.bin
 $(BUILD)/theme.bin: tools/mktheme.py tools/mkroundbox.py
 	$(PYTHON) tools/mktheme.py $@
 # (2026-12-13) the Look Book theme, not on any disk yet: put it on one as

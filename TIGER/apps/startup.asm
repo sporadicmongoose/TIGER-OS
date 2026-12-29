@@ -21,6 +21,7 @@
                 include "susyms.inc"
                 include "geosapi.inc"
                 include "iolib.inc"
+                include "clip.inc"
                 include "theme.inc"
                 include "drvif.inc"
                 include "devtab.inc"
@@ -377,6 +378,7 @@ kc_p            leax    kc_pats,pcr
                                         ;   drive's disk is used)
                 tst     mmuKind         ; no extended RAM: the boot disk's
                 bne     kc_c            ;   swap file made as big as its
+                lbsr    kc_clip         ; (2026-12-29) the clipboard's file
                 lda     #2              ;   kind allows (Swap Files, without
                 leax    kc_swap,pcr     ;   showing itself;
                 bsr     kc_run          ;   2026-11-08)
@@ -435,6 +437,25 @@ kc_run          sta     utilCmd
                 stx     <r9
                 jsr     k_LdDeskAcc     ; (comes back when it closes)
 kc_x            rts
+; kc_clip (2026-12-29): "Clipboard" in System, if a hard drive from an older
+; version hasn't got it: the Clip Library makes it when something is to be
+; copied, but on a stock 64K there is no room for that beside a program. Not
+; made (no room on the drive): a copy says so
+kc_clip         lda     sysDrv
+                ldx     #driveType
+                ldb     a,x
+                andb    #DRV_KIND
+                beq     kc_x
+                leax    kc_cbnm,pcr
+                stx     <r6
+                jsr     k_FindFile
+                bcc     kc_x
+                clrb
+                ldx     #1
+                CLIP    CB_CLEAR
+                ldd     #0              ; (nothing was copied)
+                std     cbSeq
+                rts
 ; ku_users (2026-12-22): with a registry (the system drive not a floppy),
 ; the User Manager at start-up: the first account made, or one signed in
 ku_users        lda     sysDrv
@@ -484,6 +505,7 @@ kp_l            pshs    d,x
 kp_x            rts
 kp_nm           fcn     "Wallpaper n"
 kc_swap         fcn     "Swap Files"
+kc_cbnm         fcn     "Clipboard"
 kc_pats         fcb     2,7,5,3,15,17,19,0  ; (the deskTop's dt_bg_bw)
 kc_name         fcn     "Clock"
 kc_setup        fcn     "Set Up"
