@@ -2,7 +2,7 @@
 
 As of 29 December 2026
 
-TIGER went from 0.720 to 0.8.64 between 12 and 29 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.8.65 between 12 and 29 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -32,6 +32,22 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.8.65 [Kernal 0.2.66] (29 December)
+
+#### Added
+- **A terminal for programs** (`include/tty.inc`): the screen and the keyboard as handles 0, 1 and 2, read and written like files, with line editing and the VT100/ANSI sequences. 64 x 24 characters on a 256-dot screen, on a stock 64K too. No program of TIGER's uses it yet. Not in it: colors, bold, the serial line, programs ended by BREAK.
+- **A task bar, first part:** a button for each window, to bring it to the front, minimize it or bring it back. "Task Bar" on the test disk turns it on and off. It shows while a program with windows is in front; a MOOH or a Color Computer 3 is needed.
+- Text and numbers can be drawn into pictures in far memory.
+- `textTo` (`include/memmap.inc`): PutChar draws to another place than the screen.
+
+#### Changed
+- A window can have a menu of its own (WN_MENU), and the deskTop's old menu bar no longer stays over a program that has none.
+
+#### Fixed
+- On a MOOH and a Color Computer 3 a program with windows did not start from the apps menu.
+- Double clicks made while a program was busy came out as one click, or as two single ones.
+- On a stock 64K started from a hard drive, a floppy's window had no title and no frame; after Verify Disk no window had.
 
 ### 0.8.64 (29 December)
 
