@@ -45,6 +45,7 @@ LIB, FRAMES, GC, ARG, PT, TKIX, W, H = 0x4000, (0x3000, 0x3800), 0x7000, 0x7100,
 INIT, LINES, SEGS, RECTS, FILL, POLY, ARCS, FARCS, TEXT, WIDTH, COPY, IMAGE, CLEAR, NEWPIC, FREEPIC, NUMBER = range(16)
 bus = T.Bus()
 code = open(raw, "rb").read()
+bus.m[LIB:LIB + 0x2000] = b"\xFF" * 0x2000              # (what is after a module is not 0 on a real machine)
 bus.m[LIB:LIB + len(code)] = code
 END = LIB + len(code) + 34 * 14 + 34 * 2 + 34 * 4 + 480
 assert END <= GC, "no room"
