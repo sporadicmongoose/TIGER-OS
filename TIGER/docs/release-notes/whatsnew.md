@@ -2,7 +2,7 @@
 
 As of 29 December 2026
 
-TIGER went from 0.720 to 0.8.65 between 12 and 29 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.8.66 between 12 and 29 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -32,6 +32,13 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.8.66 (29 December)
+
+**Please update if you use a MOOH or a Color Computer 3.** Files of more than about 7K that you copied there with an earlier version, by dragging them to another drive or with Disk Copy, are probably damaged, without a message, and Verify Disk can't see it. Copy them again from the originals.
+
+#### Fixed
+- **File Copy and Disk Copy damaged everything after the first 7K or so** on a MOOH and a Color Computer 3, on every kind of drive. Seen as far back as 0.8.45; earlier versions were not looked at. A stock 64K should not have it (by the code; not tried).
 
 ### 0.8.65 [Kernal 0.2.66] (29 December)
 
