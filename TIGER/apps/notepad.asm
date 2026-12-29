@@ -23,6 +23,12 @@
 ; in the text puts the cursor there. BREAK or the close box closes.
 ; Only the lines from the cursor's on are redrawn, and only until the
 ; rest of the page is found unchanged.
+;
+; Cut, copy and paste (2026-12-28), through the system's clipboard
+; (include/clip.inc), so to and from other programs too. Text is selected
+; by dragging over it, or with CLEAR+M and the arrows; CLEAR+X cuts,
+; CLEAR+C copies, CLEAR+V pastes, CLEAR+A takes the whole page. Typing
+; replaces what is selected, SHIFT-LEFT deletes it.
 ;----------------------------------------------------------------------
                 include "geosregs.inc"
                 include "geosconst.inc"
@@ -31,6 +37,8 @@
                 include "uilib.inc"
                 include "geosvars.inc"
                 include "memmap.inc"
+                include "aksyms.inc"
+                include "clip.inc"
 
 ; (0.568, the big-window rule, 2026-11-10) The window is bigger
 ; than the 3K save-under area: what it covers is the deskTop, which
@@ -75,6 +83,7 @@ da_start        clr     n_dirty,pcr
                 clr     n_con,pcr
                 lbsr    n_load
                 lbsr    w_draw
+                lbsr    sel_none
                 lbsr    n_pgshow
                 leax    n_click,pcr
                 stx     otherPressVec
@@ -342,15 +351,18 @@ n_pgshow        lbsr    c_hide
                 lbsr    n_lay
                 lbsr    n_len
                 std     n_pos,pcr
-                clr     n_ri,pcr
+                bsr     n_all
+                lbsr    n_pgnum
+                lbra    c_show
+; every line drawn
+n_all           clr     n_ri,pcr
 nps_l           lda     n_ri,pcr
                 lbsr    n_dline
                 inc     n_ri,pcr
                 lda     n_ri,pcr
                 cmpa    #MAXL
                 blo     nps_l
-                lbsr    n_pgnum
-                lbra    c_show
+                rts
 
 ;----------------------------------------------------------------------
 ; layout: n_ls[i] = where line i starts (offset in the page), n_ls[n_nl]
@@ -626,7 +638,8 @@ cl_l            pshs    a
                 clra
 cl_x            rts
 
-c_show          bsr     c_line
+c_show          lbsr    sel_on
+                bsr     c_line
                 pshs    a
                 ldb     #LH
                 mul
@@ -653,7 +666,8 @@ c_inv           lda     n_cy,pcr
                 std     <r4
                 jmp     InvertRectangle
 
-c_hide          tst     n_con,pcr
+c_hide          lbsr    sel_off
+                tst     n_con,pcr
                 beq     ch_x
                 clr     n_con,pcr
                 bra     c_inv
@@ -679,6 +693,7 @@ ns_l            lda     ,x+
 
 ; A = a character: insert it at the cursor
 n_ins           sta     n_ch,pcr
+                lbsr    sel_del         ; (what is selected goes)
                 lbsr    n_len
                 cmpd    #PGSZ-1
                 bhs     ni_x
@@ -722,7 +737,9 @@ nda_l           lda     1,x
                 bne     nda_l
                 rts
 
-n_bs            ldd     n_pos,pcr
+n_bs            lbsr    sel_del         ; what is selected, or one
+                bcc     ni_x
+                ldd     n_pos,pcr
                 beq     ni_x
                 lbsr    n_snap
                 ldd     n_pos,pcr
@@ -776,6 +793,7 @@ na_rest         lda     n_cl0,pcr
 ; input
 ;----------------------------------------------------------------------
 n_key           lda     keyData
+                lbmi    n_cut           ; (CLEAR and a letter)
                 cmpa    #22             ; BREAK
                 lbeq    n_close
                 cmpa    #16             ; up: the page before
@@ -800,7 +818,8 @@ n_key           lda     keyData
                 lbls    n_ins
 nk_r            rts
 
-n_left          ldd     n_pos,pcr
+n_left          lbsr    sel_arr
+                ldd     n_pos,pcr
                 beq     nk_r
                 lbsr    c_hide
                 ldd     n_pos,pcr
@@ -836,7 +855,8 @@ ntb_l           ldd     n_pos,pcr
                 blo     ntb_l
 ntb_x           rts
 
-n_right         ldx     n_base,pcr
+n_right         lbsr    sel_arr
+                ldx     n_base,pcr
                 ldd     n_pos,pcr
                 tst     d,x
                 beq     nk_r
@@ -846,7 +866,8 @@ n_right         ldx     n_base,pcr
                 std     n_pos,pcr
                 lbra    c_show
 
-n_home          lbsr    c_hide
+n_home          lbsr    sel_arr
+                lbsr    c_hide
                 ldd     #0
                 std     n_pos,pcr
                 lbra    c_show
@@ -864,6 +885,8 @@ ngo_1           cmpa    n_npg,pcr
                 blo     ngo_2
                 clra
 ngo_2           pshs    a
+                lbsr    c_hide          ; (nothing selected on another page)
+                lbsr    sel_none
                 lbsr    n_wrpage        ; the page left, saved if changed
                 puls    a
                 sta     n_page,pcr
@@ -873,9 +896,13 @@ ngo_2           pshs    a
 n_click         tst     <mouseData      ; presses (and the scroll bar's
                 bpl     nck_p           ;   thumb let go)
                 tst     ui_rec+UR_PGD,pcr
-                lbpl    nk_r
-                bra     nck_sb
-nck_p           UI      UI_INCLOSE      ; the close box
+                bmi     nck_sb
+                tst     n_drag,pcr      ; let go in the text: from where it
+                lbeq    nk_r            ;   was pressed to here is selected
+                clr     n_drag,pcr
+                bra     nck_t0
+nck_p           clr     n_drag,pcr
+                UI      UI_INCLOSE      ; the close box
                 lbcs    n_close
 nck_sb          UI      UI_PGHIT        ; (0.551) the scroll bar: a page
                 tsta
@@ -887,7 +914,7 @@ nck_nb          tst     ui_rec+UR_PGD,pcr ; (the thumb held)
                 lbmi    nk_r
                 tst     <mouseData
                 lbmi    nk_r
-                lda     <mouseYPos
+nck_t0          lda     <mouseYPos
 nck_t           cmpa    #TY0            ; the text: the cursor there
                 lblo    nk_r
                 cmpa    #TY0+MAXL*LH-1
@@ -946,7 +973,285 @@ nck_s           pshs    x
                 puls    d
                 subd    n_base,pcr
                 std     n_pos,pcr
+                tst     <mouseData      ; pressed: a selection may start here
+                bmi     nck_x
+                std     n_sa,pcr
+                clr     n_mk,pcr
+                inc     n_drag,pcr
+nck_x           lbra    c_show
+
+;----------------------------------------------------------------------
+; the selection: from n_sa ($FFFF: none) to the cursor, on show inverted
+;----------------------------------------------------------------------
+sel_none        ldd     #$FFFF
+                std     n_sa,pcr
+                clr     n_mk,pcr
+                rts
+; an arrow: the selection stays only after CLEAR+M
+sel_arr         tst     n_mk,pcr
+                bne     sla_x
+                lbsr    c_hide
+                bra     sel_none
+sla_x           rts
+; -> n_lo2, n_hi2 = its ends; carry set: nothing selected
+sel_get         ldx     n_sa,pcr
+                cmpx    #$FFFF
+                beq     slg_no
+                ldd     n_pos,pcr
+                cmpx    n_pos,pcr
+                beq     slg_no
+                blo     slg_1
+                exg     d,x
+slg_1           stx     n_lo2,pcr
+                std     n_hi2,pcr
+                andcc   #$FE
+                rts
+slg_no          orcc    #1
+                rts
+sel_on          tst     n_son,pcr
+                bne     sla_x
+                bsr     sel_get
+                bcs     sla_x
+                inc     n_son,pcr
+                bra     sel_inv
+sel_off         tst     n_son,pcr
+                beq     sla_x
+                clr     n_son,pcr
+; n_lo2..n_hi2 inverted, line by line
+sel_inv         clr     n_si,pcr
+sli_l           lda     n_si,pcr
+                cmpa    n_nl,pcr
+                bhs     sla_x
+                inca
+                lbsr    ls_get          ; the line's part of it
+                cmpd    n_hi2,pcr
+                bls     sli_1
+                ldd     n_hi2,pcr
+sli_1           std     n_se,pcr
+                lda     n_si,pcr
+                lbsr    ls_get
+                std     n_sl,pcr
+                cmpd    n_lo2,pcr
+                bhs     sli_2
+                ldd     n_lo2,pcr
+sli_2           std     n_ss,pcr
+                cmpd    n_se,pcr
+                bhs     sli_n
+                addd    n_base,pcr
+                tfr     d,y
+                ldd     n_sl,pcr
+                addd    n_base,pcr
+                tfr     d,x
+                lbsr    wsum            ; what is before it
+                addd    #TX0
+                std     n_sx,pcr
+                ldd     n_se,pcr
+                addd    n_base,pcr
+                tfr     d,y
+                ldd     n_ss,pcr
+                addd    n_base,pcr
+                tfr     d,x
+                lbsr    wsum
+                subd    #1
+                bmi     sli_n           ; (only a new line)
+                addd    n_sx,pcr
+                std     <r4
+                ldd     n_sx,pcr
+                std     <r3
+                lda     n_si,pcr
+                ldb     #LH
+                mul
+                addb    #TY0
+                stb     <r2L
+                addb    #LH-1
+                stb     <r2H
+                jsr     InvertRectangle
+sli_n           inc     n_si,pcr
+                lbra    sli_l
+
+; what is selected taken out, the page drawn; carry set: nothing was
+sel_del         lbsr    sel_get
+                lbcs    sla_x
+                lbsr    c_hide
+                bsr     sel_out
+                lbsr    n_redo
+                andcc   #$FE
+                rts
+; n_lo2..n_hi2 out of the text, the cursor there
+sel_out         ldd     n_hi2,pcr
+                addd    n_base,pcr
+                tfr     d,x
+                ldd     n_lo2,pcr
+                std     n_pos,pcr
+                addd    n_base,pcr
+                tfr     d,y
+slo_l           lda     ,x+
+                sta     ,y+
+                bne     slo_l
+                lbra    sel_none
+; the page changed anywhere: laid out and drawn
+n_redo          lda     #1
+                sta     n_dirty,pcr
+                lbsr    n_lay
+                lbsr    n_all
                 lbra    c_show
+
+;----------------------------------------------------------------------
+; CLEAR and a letter: A = it + 128
+;----------------------------------------------------------------------
+n_cut           anda    #$5F            ; (either case)
+                cmpa    #'C'
+                beq     nk_copy
+                cmpa    #'X'
+                beq     nk_cut
+                cmpa    #'V'
+                beq     nk_paste
+                cmpa    #'A'
+                beq     nk_all
+                cmpa    #'M'
+                bne     nk_x
+                lbsr    c_hide          ; from here on, with the arrows; again:
+                tst     n_mk,pcr        ;   no more
+                bne     nkm_0
+                ldd     n_pos,pcr
+                std     n_sa,pcr
+                inc     n_mk,pcr
+                lbra    c_show
+nkm_0           lbsr    sel_none
+                lbra    c_show
+nk_all          lbsr    c_hide
+                ldd     #0
+                std     n_sa,pcr
+                clr     n_mk,pcr
+                lbsr    n_len
+                std     n_pos,pcr
+                lbra    c_show
+nk_cut          bsr     nk_copy
+                bcs     nk_x
+                lbra    sel_del
+; what is selected, to the clipboard; carry set: nothing was, or it could
+; not be kept (said)
+nk_copy         lbsr    sel_get
+                bcs     nk_x
+                ldd     n_hi2,pcr
+                subd    n_lo2,pcr
+                tfr     d,y
+                ldd     n_lo2,pcr
+                addd    n_base,pcr
+                tfr     d,x
+                lda     #CBK_TEXT
+                lbsr    clip_put
+                bcc     nk_x
+nk_err          leay    s_clip,pcr
+                jsr     ErrorBox
+                orcc    #1
+nk_x            rts
+
+nk_paste        leax    n_rec,pcr       ; is there text, and how much?
+                lda     #CR_SIZE
+                sta     ,x
+                lda     #CBK_TEXT
+                sta     CR_KIND,x
+                ldd     #0
+                sta     CR_POS,x
+                std     CR_POS+1,x
+                std     CR_CNT,x
+                CLIP    CB_GET
+                bcc     nkp_t
+                cmpx    #FILE_NOT_FOUND ; (none)
+                lbeq    nkp_no
+                lbra    nkp_e
+nkp_t           ldb     n_rec+CR_LEN,pcr
+                stb     n_ph,pcr
+                ldx     n_rec+CR_LEN+1,pcr
+                stx     n_pl,pcr
+                lbsr    sel_del         ; (it takes the selection's place)
+                lbsr    c_hide
+                lbsr    sel_none
+                clr     n_cutoff,pcr
+                lbsr    n_len           ; room for how much?
+                pshs    d
+                ldd     #PGSZ-1
+                subd    ,s++
+                tst     n_ph,pcr
+                bne     nkp_s
+                cmpd    n_pl,pcr
+                blo     nkp_s
+                ldd     n_pl,pcr
+                bra     nkp_1
+nkp_s           inc     n_cutoff,pcr
+nkp_1           std     n_pn,pcr
+                lbeq    nkp_sh
+                lbsr    n_len           ; the text after the cursor up
+                addd    n_base,pcr
+                tfr     d,x
+                addd    n_pn,pcr
+                tfr     d,y
+                leax    1,x             ; (its zero too)
+                leay    1,y
+                ldd     n_pos,pcr
+                addd    n_base,pcr
+                std     n_tmp,pcr
+nkp_up          lda     ,-x
+                sta     ,-y
+                cmpx    n_tmp,pcr
+                bhi     nkp_up
+                leax    n_rec,pcr
+                ldd     n_pn,pcr
+                std     CR_CNT,x
+                ldd     n_tmp,pcr
+                std     CR_BUF,x
+                CLIP    CB_GET
+                ldx     n_tmp,pcr       ; only what a page can hold
+                ldy     n_pn,pcr
+nkp_ch          lda     ,x+
+                cmpa    #13
+                beq     nkp_ok
+                cmpa    #32
+                blo     nkp_sp
+                cmpa    #126
+                bls     nkp_ok
+nkp_sp          lda     #' '
+                sta     -1,x
+nkp_ok          leay    -1,y
+                bne     nkp_ch
+                ldd     n_pos,pcr
+                std     n_sa,pcr        ; (for a moment: where it starts)
+                addd    n_pn,pcr
+                std     n_pos,pcr
+nkp_fit         lbsr    n_lay           ; too many lines: less of its end
+                bcc     nkp_in
+                inc     n_cutoff,pcr
+                ldd     n_pos,pcr
+                std     n_hi2,pcr
+                subd    #8
+                cmpd    n_sa,pcr
+                bge     nkp_f1
+                ldd     n_sa,pcr
+nkp_f1          std     n_lo2,pcr
+                ldx     n_sa,pcr
+                pshs    x
+                lbsr    sel_out
+                puls    x
+                stx     n_sa,pcr
+                cmpx    n_pos,pcr
+                bne     nkp_fit
+nkp_in          lbsr    sel_none
+nkp_sh          lbsr    n_redo
+                tst     n_cutoff,pcr
+                lbeq    nk_x
+                UI      UI_STCLR        ; not all of it: said in the status
+                leax    s_full,pcr      ;   line
+                stx     <r0
+                ldd     #WX0+4
+                std     <r11
+                lda     #WY1-3
+                sta     <r1H
+                jmp     PutString
+nkp_no          rts
+nkp_e           lbra    nk_err
+s_clip          fcn     "the clipboard"
+s_full          fcn     "This page is full: not all of it was pasted."
 
 ;----------------------------------------------------------------------
 ; helpers
@@ -1006,8 +1311,26 @@ n_tmp           fdb     0
 n_ox            fdb     0               ; tab: the cursor's x, the stop,
 n_tgt           fdb     0               ;   the cursor before a space
 n_tp            fdb     0
+n_sa            fdb     $FFFF           ; where the selection starts, $FFFF none
+n_mk            fcb     0               ;   CLEAR+M: the arrows extend it
+n_son           fcb     0               ;   it is on show
+n_drag          fcb     0               ;   the button is held in the text
+n_lo2           fdb     0
+n_hi2           fdb     0
+n_si            fcb     0
+n_ss            fdb     0
+n_se            fdb     0
+n_sl            fdb     0
+n_sx            fdb     0
+n_ph            fcb     0               ; paste: the clipboard's length
+n_pl            fdb     0
+n_pn            fdb     0               ;   how much of it
+n_cutoff        fcb     0               ;   not all
+n_rec           zmb     CR_SIZE
 
 ui_rec          zmb     UR_SIZE         ; the UI Library's record (include/uilib.inc)
+
+                include "clipstub.asm"
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

@@ -25,6 +25,8 @@ s               fcc     "ls [-l]        list      cat FILE       show"
                 fcb     13
                 fcc     "mkdir rmdir    folders   touch FILE     make"
                 fcb     13
+                fcc     "clip [FILE]    copy      paste          clipboard"
+                fcb     13
                 fcc     "df  free  date  uname  echo  clear  mode 32|40|64"
                 fcb     13
                 fcc     "sh FILE  set NAME=VALUE  unset  exit  true  false"
