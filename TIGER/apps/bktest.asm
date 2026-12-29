@@ -17,7 +17,7 @@
 
 
 PAGES           equ     6
-S0              equ     2300            ; (tools/check_backed.py has the same)
+S0              equ     2560            ; (tools/check_backed.py has the same)
 
                 org     0
 mod_start       fdb     M_SYNC

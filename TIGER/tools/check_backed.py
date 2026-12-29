@@ -13,7 +13,7 @@ import sys
 import tempfile
 
 DSK = "build/coco2/bktest.dsk"
-S0, HEAD = 2300, 2
+S0, HEAD = 2560, 2                      # (2026-12-29: 2300 until files grew over it)
 # past TIGER's start-up box (the disk starts the test by itself)
 BOOT = ("at 100 key enter;at 140 key enter;"
         "at 700 shot SHOT;end 701")
@@ -32,6 +32,9 @@ def main():
     d = tempfile.mkdtemp()
     disk, shot, script = (os.path.join(d, n) for n in ("t.dsk", "shot.png", "s.txt"))
     img = bytearray(open(DSK, "rb").read())
+    bmap = img[HEAD + 256:]
+    if any(bmap[n >> 3] >> (7 - n % 8) & 1 for n in SECTORS):
+        sys.exit("check_backed: the sectors from %d on are not all free: move S0 (here and in apps/bktest.asm)" % S0)
     for k, lsn in enumerate(SECTORS):
         img[HEAD + lsn * 256:HEAD + lsn * 256 + 256] = pattern(k)
     open(disk, "wb").write(img)
