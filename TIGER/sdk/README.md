@@ -34,6 +34,7 @@ For another emulator, set `XROAR` to the program, or `RUN` to the whole command:
 | `counter` | A full application: menu bar, keyboard, pointer, redrawing, MainLoop |
 | `today` | A desk accessory: opens over any program and ends with `RstrAppl` |
 | `bigmem` | Linear memory: more than the 64K, by 24-bit positions, and what to do when there is no room |
+| `draw` | The Draw Library: a drawing record, shapes and text, an origin and a clip box |
 | `virtualhd` | A disk driver for the simplest hardware there is |
 | `ide` | A disk driver for real hardware: finding it, waiting, trying again |
 

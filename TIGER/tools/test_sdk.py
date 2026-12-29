@@ -102,7 +102,7 @@ def main():
         check(open(os.path.join(kit, "include", "linmem.asm"), "rb").read()
               == open(os.path.join(HERE, "..", "apps", "linmem.asm"), "rb").read(), "linmem.asm")
         for ex, name, gtype in (("hello", "Hello", 6), ("counter", "Counter", 6), ("today", "Today", 5),
-                                ("bigmem", "Big Memory", 6)):
+                                ("bigmem", "Big Memory", 6), ("draw", "Drawing", 6)):
             d = os.path.join(kit, "examples", ex)
             run("make", "disk", "DISK=" + src, cwd=d)
             mod = open(os.path.join(d, ex + ".mod"), "rb").read()
