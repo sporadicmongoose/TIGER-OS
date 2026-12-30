@@ -19,7 +19,7 @@
 ; 4. .KERNAL, a swap file (1MB, or an eighth of a smaller drive), and the
 ;    folders System, Applications, USER and Storage. The new system becomes
 ;    the system drive: the install disk may be taken out.
-; (2026-12-27: one 720K disk has all of it; it was three of 360K.)
+; 5. Disk 2 (games, demos, wallpapers), or not.
 ;----------------------------------------------------------------------
 BTLSN           equ     612             ; the boot track, and its other place
 BTLSN2          equ     1224
@@ -27,7 +27,7 @@ NROOT           equ     8               ; the root directory's sectors
 MINTOT          equ     4096            ; the smallest drive: 1MB
 SWSLOTS         equ     128             ; the swap file: 1MB
 INROOM          equ     1               ; pages left over (File Tools' are taken)
-INFTP           equ     16              ; File Tools' pages, and one
+INFTP           equ     20              ; File Tools' pages, and one (2026-12-30: 19, it was 15)
 
                 include "instui.inc"    ; the window (2026-12-27)
 

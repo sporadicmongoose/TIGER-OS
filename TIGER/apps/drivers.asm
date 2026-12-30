@@ -419,7 +419,10 @@ dr_up           lda     mmuKind
                 bra     dru_0
 dru_64          lda     dr_hf,pcr
                 ora     sysDrv
-                lbeq    dlo_x
+                bne     dru_0
+                inc     du_lo,pcr       ; (2026-12-30) the system on a floppy: its
+                                        ;   cache stays. The install disk: 17
+                                        ;   and 9 pages, File Tools wants 19
 dru_0           leau    dr_desc,pcr
                 ldb     #KINDS
 dru_l           pshs    b,u

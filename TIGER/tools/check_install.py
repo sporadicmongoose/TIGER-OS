@@ -25,7 +25,7 @@ sys.path.insert(0, "tools")
 import rbf                                              # noqa: E402
 
 B = "build/coco2/"
-DISK = B + "install.dsk"
+DISK, DISK2 = B + "install.dsk", B + "install2.dsk"
 BT = 612
 
 
@@ -89,23 +89,24 @@ def check(kind, mach):
     was = open(hd, "rb").read()
     shot = os.path.join(SH, kind)
     # (2026-12-29: later, and more time after Set Up: the window comes when it has read the drives, and an ENTER was lost)
-    start = ["at 106 key enter", "at 118 key enter", "at 156 key enter"]
+    start = ["at 126 key enter", "at 138 key enter", "at 176 key enter"]
     if kind == "new":
-        start += ["at 176 key p", "at 206 key n", "at 226 key n", "at 240 key enter", "at 256 key enter",
-                  "at 265 key a", "at 275 key enter", "at 312 key break"]
+        start += ["at 196 key p", "at 226 key n", "at 246 key n", "at 260 key enter", "at 276 key enter",
+                  "at 285 key a", "at 295 key enter", "at 332 key break"]
         base, size = 64, size - 64
-    go = 355 if kind == "new" else 168
+    go = 375 if kind == "new" else 188
     d1 = os.path.join(T, "d1.dsk")
     shutil.copy(DISK, d1)
 
-    def install(t0, end, tag):
+    def install(t0, mid, end, tag, skip=False):  # mid: the page that asks for disk 2 is there
         run(d1, start + ["at %d key enter" % t0, "at %d shot %s-%sready" % (t0 + 8, shot, tag),
-                         "at %d key enter" % (t0 + 10), "at %d shot %s-%scopy" % (t0 + 300, shot, tag),
-                         "at %d shot %s-%sfinish" % (end - 2, shot, tag), "end %d" % end], hd, mach)
-    install(go, 2000, "")
+                         "at %d key enter" % (t0 + 12), "at %d shot %s-%scopy" % (t0 + 300, shot, tag),
+                         "at %d shot %s-%sdisk2" % (mid, shot, tag), "at %d key %s" % (mid + 2, "break" if skip else "enter"),
+                         "at %d shot %s-%sfinish" % (end - 2, shot, tag), "end %d" % end], hd, mach, ["-load-fd1", DISK2])
+    install(go, 1900, 2800, "", kind == "part")
     if kind == "again":                 # a file of the user's: kept
         start = start[:3]
-        install(go, 3000, "again-")
+        install(go, 2800, 3700, "again-")
     now, bad = open(hd, "rb").read(), []
     if kind == "new":
         if now[:4] != b"TPT1" or now[0x20] != 0x54 or int.from_bytes(now[0x22:0x25], "big") != 64:
@@ -119,6 +120,9 @@ def check(kind, mach):
     if int.from_bytes(d[0:3], "big") != size & ~7:
         return ["no volume, or the wrong size"]
     a, b = files(DISK), files(vol)
+    if kind != "part":                  # (part: Skip)
+        for k, v in files(DISK2).items():
+            a.setdefault(k, v)
     for k, v in a.items():
         if k in (".swap", "Autostart", "System/TIGER Prefs") or k.endswith(("Boot Tracks", "Install TIGER")):
             continue
@@ -145,7 +149,7 @@ a = sys.argv[1:]
 M = a[a.index("--machine") + 1] if "--machine" in a else "coco2bus"
 T = tempfile.mkdtemp()
 SH = a[a.index("--shots") + 1] if "--shots" in a else T
-subprocess.run(["make", "-s", DISK, B + "thistle.dsk"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+subprocess.run(["make", "-s", DISK, DISK2, B + "thistle.dsk"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 rc = 0
 for k in [x for x in a if x in ("ide", "part", "new", "again")] or ["ide", "part", "new"]:
     e = check(k, M)

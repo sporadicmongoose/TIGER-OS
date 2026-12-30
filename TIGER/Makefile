@@ -41,7 +41,7 @@ SERIES := $(shell echo $(VER) | cut -d. -f1,2)
 .PHONY: release
 release: $(BUILD)/tigerhdlaunch720.dsk $(BUILD)/thistle.dsk $(BUILD)/tigerhd.vhd $(BUILD)/tigerhy.vhd $(BUILD)/tigersdc2.dsk \
 		$(BUILD)/tigermoohsd.img $(BUILD)/tigeros.dsk \
-		$(BUILD)/install.dsk \
+		$(BUILD)/install.dsk $(BUILD)/install2.dsk \
 		$(BUILD)/ttgohd.vhd $(BUILD)/ttgovhdlaunch.dsk svcheck
 	# (2026-11-17: no floppy-only disks any more; the release is the
 	# 156K launch disks and the hard drive images. The floppies are still made
@@ -78,7 +78,8 @@ release: $(BUILD)/tigerhdlaunch720.dsk $(BUILD)/thistle.dsk $(BUILD)/tigerhd.vhd
 	# (2026-12-23) no test program on any image that ships
 	# (2026-12-27) installing: one 720K disk, and Thistle to start it after
 	$(PYTHON) tools/mkrelzip.py $(REL)-install.zip $(VER) \
-		$(BUILD)/install.dsk INSTALL.DSK "720K install disk: DOS starts it. Puts TIGER on a hard drive, with partitions if wanted" \
+		$(BUILD)/install.dsk INSTALL1.DSK "720K install disk 1: DOS starts it. Puts TIGER on a hard drive, with partitions if wanted" \
+		$(BUILD)/install2.dsk INSTALL2.DSK "720K install disk 2: games, demos and wallpapers. Install TIGER asks for it" \
 		$(BUILD)/thistle.dsk THISTLE.DSK "156K boot disk: starts the installed hard drive (IDE, VCC's)" \
 		thistle/README.md THISTLE.TXT "About Thistle, and its licence" \
 		$(THSRC) THISTLE.TGZ "Thistle's source (a .tar.gz file)" \
@@ -180,7 +181,9 @@ svcheck: $(MODS)
 TESTAPPS ?=
 # (2026-12-23) no test program in this list: they are on the test disk only
 # (TESTAPPS, tools/relcheck.py)
-DSKFILES := --app "DESK TOP=$(BUILD)/desktop.mod" --app TigerSHELL=$(BUILD)/shstart.mod --cmds $(BUILD)/cmds --da Calculator=$(BUILD)/calc.mod --da Minesweeper=$(BUILD)/mines.mod --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr" --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr" \
+# (2026-12-30) wallpapers 2 to 8: on the second disk of the sets
+PAPERS := --file "SYSTEM:Wallpaper 2=$(BUILD)/paper/wallpaper2-horizon.scr" --file "SYSTEM:Wallpaper 3=$(BUILD)/paper/wallpaper3-dusk.scr" --file "SYSTEM:Wallpaper 4=$(BUILD)/paper/wallpaper4-stripes.scr" --file "SYSTEM:Wallpaper 5=$(BUILD)/paper/wallpaper5-tora.scr" --file "SYSTEM:Wallpaper 6=$(BUILD)/paper/wallpaper6-lake.scr" --file "SYSTEM:Wallpaper 7=$(BUILD)/paper/parrot-color.scr" --file "SYSTEM:Wallpaper 8=$(BUILD)/paper/parrot-bw.scr"
+DSKFILES := --app "DESK TOP=$(BUILD)/desktop.mod" --app TigerSHELL=$(BUILD)/shstart.mod --cmds $(BUILD)/cmds --da Calculator=$(BUILD)/calc.mod --da Minesweeper=$(BUILD)/mines.mod --file "SYSTEM:Wallpaper 1=$(BUILD)/paper/wallpaper1-ripples.scr" $(PAPERS) \
 	--da Notepad=$(BUILD)/notepad.mod --da "Say & Play=$(BUILD)/sayplay.mod" --da Music=$(BUILD)/music.mod --file USER:BACH.SNG=songs/BACH.SNG --panel Drives=$(BUILD)/drives.mod --util "Disk Copy=$(BUILD)/diskcopy.mod" \
 	--panel "Rename Disk=$(BUILD)/rename.mod" --panel "Verify Disk=$(BUILD)/verify.mod" --util Format=$(BUILD)/format.mod --util "File Copy=$(BUILD)/filecopy.mod" --da "System Info=$(BUILD)/sysinfo.mod" --da "Task Manager=$(BUILD)/taskmgr.mod" --da Fonts=$(BUILD)/fonts.mod --da Tora=$(BUILD)/tora.da --panel "Swap Files=$(BUILD)/swapset.mod" --panel "File Info=$(BUILD)/finfo.mod" --util "VM Manager=$(BUILD)/vmmgr.mod" --util "VM Core=$(BUILD)/vmcore.mod" --util "VM Text=$(BUILD)/vmsw.mod" --util "VM Streams=$(BUILD)/vmstream.mod" --util "VM Load=$(BUILD)/vmload.mod" --util "Clip Library=$(BUILD)/clipbd.mod" --util "VM Bank=$(BUILD)/vmbank.mod" --util "Far Calls=$(BUILD)/farcall.mod" --util "Maps=$(BUILD)/maps.mod" --panel "Clock=$(BUILD)/clock.mod" --panel "Set Up=$(BUILD)/setup.mod" --util "Video=$(BUILD)/video.mod" --util "Display.VDG=$(BUILD)/vidvdg.mod" --util "Display.GIME=$(BUILD)/vidgime.mod" --util "GIME Video=$(BUILD)/video3.mod" --util "GIME Desk=$(BUILD)/desk3.mod" --util "GIME Save=$(BUILD)/save3.mod" --util "GIME Screen=$(BUILD)/full3.mod" --util "GIME Screen 640=$(BUILD)/full4.mod" --util "GIME Letters=$(BUILD)/let640.mod" --panel "Display=$(BUILD)/display.mod" --panel "Keyboard Mouse=$(BUILD)/input.mod" --util "File Selector=$(BUILD)/fsel.mod" \
 	--panel "Start Menu=$(BUILD)/startmenu.mod" --panel "Computer=$(BUILD)/computer.mod" --panel "Clock Info=$(BUILD)/clockinfo.mod" --panel "Settings=$(BUILD)/settings.mod" --panel "Disk Utilities=$(BUILD)/diskutil.mod" --panel "TIGER Info=$(BUILD)/tigerinfo.mod" --panel "Trash=$(BUILD)/trash.mod" --panel "Thistle=$(BUILD)/thset.mod" --panel "Joystick=$(BUILD)/joystick.mod" --panel "Multi-Pak=$(BUILD)/mpiset.mod" --panel "File Name=$(BUILD)/fname.mod" --util "Error Messages=$(BUILD)/errors.mod" --util "Partitions=$(BUILD)/parted.mod" --util Toolkit=$(BUILD)/toolkit.mod --util "Text Box=$(BUILD)/textin.mod" --util "File Tools=$(BUILD)/filetools.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "Display Manager=$(BUILD)/tdraw.mod" --util "Display Calls=$(BUILD)/dispcalls.mod" --util "I/O Library=$(BUILD)/iolib.mod" --util "Print Library=$(BUILD)/printer.mod" --util "Math Library=$(BUILD)/mathlib.mod" --util "Draw Library=$(BUILD)/drawlib.mod" --util "Draw 64K=$(BUILD)/draw64.mod" --util "Window Manager=$(BUILD)/winmgr.mod" --util "Handles=$(BUILD)/fdlib.mod" --util "Terminal=$(BUILD)/terminal.mod" --util "Font Library=$(BUILD)/fontlib.mod" --util "Sound Library=$(BUILD)/soundlib.mod" --util "Sound SSC=$(BUILD)/sndssc.mod" --util "Sound O90=$(BUILD)/sndo90.mod" --util "Sound GMC=$(BUILD)/sndgmc.mod" --util "Speech=$(BUILD)/speech.mod" --panel "Sound=$(BUILD)/sndset.mod" --panel "Printer=$(BUILD)/prnset.mod" --panel "Print Test=$(BUILD)/prntest.mod" --util "Panels=$(BUILD)/panels.mod" --util "Sprites=$(BUILD)/sprites.mod" --util "Drivers=$(BUILD)/drivers.mod" --util "Kernal Part 2=$(BUILD)/kpart2.mod" $(SYSUTIL) --util "DriveWire=$(BUILD)/dwdrv.mod" --util "Becker=$(BUILD)/bkdrv.mod" --util "IDE=$(BUILD)/idedrv.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" --util "PSG RAM=$(BUILD)/psgdrv.mod" --util "SDC=$(BUILD)/sdcdrv.mod" --util "MOOH SD=$(BUILD)/moohsd.mod" --util "Disk Cache=$(BUILD)/xcache.mod" --util "Swap Windows=$(BUILD)/swapwin.mod" --util "Start-up=$(BUILD)/startup.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Gate=$(BUILD)/hyfsgate.mod" --util "HyFS Write=$(BUILD)/hyfswr.mod" --util "HyFS Memory=$(BUILD)/hyfsmem.mod" --util "Memory Pool=$(BUILD)/hypool.mod" --util "Scheduler=$(BUILD)/sched.mod" --util "Scheduler 3=$(BUILD)/sched3.mod" --util "Floppy Format=$(BUILD)/fmtflp.mod" --panel "RS-DOS Disk=$(BUILD)/rsdos.mod" --panel "Programs=$(BUILD)/programs.mod" --panel "User Manager=$(BUILD)/users.mod"
@@ -243,6 +246,7 @@ $(BUILD)/boing64.mod: demos/boing-ball.asm tools/mkdemo.py
 $(BUILD)/boingxl.mod: demos/boing-xl.asm tools/mkdemo.py
 	$(LWASM) --6809 --format=raw --pragma=noindex0tonone -o $(BUILD)/boingxl.raw $<
 	$(PYTHON) tools/mkdemo.py $(BUILD)/boingxl.raw $@
+DSKCORE = $(subst $(PAPERS),,$(DSKFILES))
 APPSET := --app Solitaire=$(BUILD)/solitaire.mod \
 	--app Chess=$(BUILD)/chess.mod --app Commander=$(BUILD)/commander.mod
 $(BUILD)/system.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
@@ -250,8 +254,12 @@ $(BUILD)/system.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x0F,0,0 --notes 64 $(DSKFILES) $@
 $(BUILD)/tigeros.dsk: $(BUILD)/system.dsk $(BUILD)/applications.dsk
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
-		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x0F,0,0 --swap 16 --notes 16 \
-		$(DSKFILES) $(APPSET) --app "Partitions=$(BUILD)/parted.mod" $@
+		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x0F,0,0 --swap 32 --notes 32 \
+		$(DSKCORE) $(APPSET) --app "Partitions=$(BUILD)/parted.mod" $@
+# the second disk of the install set; TIGER can open it as any disk too
+$(BUILD)/install2.dsk: $(BUILD)/applications.dsk $(BUILD)/system.dsk
+	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
+		--name "INSTALL DISK 2" --runtime --swap -1 $(APPSET) $(DEMOS) $(PAPERS) $@
 $(BUILD)/applications.dsk: $(BUILD)/boot.bin $(BUILD)/solitaire.mod $(BUILD)/chess.mod $(BUILD)/commander.mod $(BUILD)/tigerpaint.mod $(DEMOMODS) $(wildcard demos/*.vlir) tools/mkdsk.py tools/mkrbf.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--name Applications --runtime --swap -1 $(APPSET) $(DEMOS) $@
@@ -1139,13 +1147,13 @@ $(BUILD)/tktest.dsk $(BUILD)/tktest2.dsk: $(BUILD)/%.dsk: $(BUILD)/system.dsk $(
 $(BUILD)/install.mod: apps/filecopy.asm apps/install.inc apps/instui.inc include/*.inc $(BUILD)/aksyms.inc $(BUILD)/geosapi.inc
 	$(LWASM) $(ASFLAGS) -DINSTALL -I apps --format=raw --list=$(BUILD)/install.lst -o $(BUILD)/install.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/install.raw $@
-# (2026-12-27) one 720K disk with all of TIGER; three of 360K until 0.8.39
-# (2026-12-30) 8 slots of swap, 32 until 0.8.74: the disk is full. The next
-# thing that is added needs a second disk.
+# (2026-12-30) two 720K disks: the first starts the machine and has all that TIGER
+# needs, the second (install2.dsk) the games, demos and wallpapers. Install TIGER
+# asks for it by its name, in any floppy drive; it can be left out.
 $(BUILD)/install.dsk: $(BUILD)/tigeros.dsk $(BUILD)/install.mod $(BUILD)/boottracks.bin
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
-		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "INSTALL TIGER" --drives 3,0x0F,0x93,0 \
-		--swap 8 --notes 8 $(DSKFILES) $(APPSET) --app "Partitions=$(BUILD)/parted.mod" --app "Install TIGER=$(BUILD)/install.mod" \
+		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "INSTALL DISK 1" --drives 3,0x0F,0x93,0 \
+		--swap 32 --notes 32 $(DSKCORE) --app "Partitions=$(BUILD)/parted.mod" --app "Install TIGER=$(BUILD)/install.mod" \
 		--file "SYSTEM:Boot Tracks=$(BUILD)/boottracks.bin" --autostart "Install TIGER" $@
 # (2026-12-27) Thistle, with TIGER on the hard drive its first choice, built
 # from the copy of its source, one tar.gz (thistle/README.md), which goes in
