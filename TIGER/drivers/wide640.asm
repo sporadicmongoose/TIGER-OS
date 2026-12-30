@@ -8,9 +8,14 @@
                 include "geosconst.inc"
                 include "geosvars.inc"
                 include "memmap.inc"
+                include "hw.inc"
 S_ROW           equ     128             ; (draw3.asm's)
 S_ROWS          equ     64
                 include "wide640.inc"
+; Where the wide letters are: in the fonts' block 0, under the system font (kernal/
+; start.asm, SF_WIN). PutChar has that block in the window while it draws with the
+; system font (kernal/fontx.asm), and only then. apps/fontlib.asm leaves the place free: GX_W640
+W6_FONT         equ     WIN_ADDR+$1800
                 org     0
                 lbra    w6_shape
                 lbra    op_wide
@@ -22,15 +27,13 @@ w6_pe           fcb     $FF             ; behind the text: an even row's dots, a
 w6_po           fcb     $FF             ;   odd one's
 w6_ink          fcb     0               ; the text's ink
 w6_dz           fcb     0               ; the text in dots
-w6_p            fcb     0               ; now, in this row
-w6_z            fcb     0
 w6_n            jmp     dsh_n
 ; d_shape's: the character in the strip
 w6_shape        equ     *
                 clr     d_wd            ; the system font: its letters for 640 dots,
                 ldd     <curIndexTable  ;   twice as wide as its widths say
                 cmpd    sf_ix
-                lbne    w6_n
+                bne     w6_n
                 inc     d_wd
                 pshs    d
                 lda     <currentMode    ; bold, outline: a dot short of twice as
@@ -43,7 +46,6 @@ w6_shape        equ     *
                 leay    1,y
 w6_0            sty     ,x
                 sty     2,x
-                sty     4,x
                 leax    SCR_BPR,x
                 cmpx    #SCREEN+(S_ROW+S_ROWS)*SCR_BPR
                 blo     w6_0
@@ -52,17 +54,13 @@ w6_1            equ     *
                 pshs    d
                 ldd     <curSetWidth
                 pshs    d
-                leax    w6_font,pcr
-                ldd     1,x
-                exg     a,b
-                std     <curSetWidth
-                leay    8,x
-                sty     <curIndexTable
-                sty     sf_ix
-                ldd     6,x
-                exg     a,b
-                leay    d,x
-                sty     <cardDataPntr
+                ldd     #W6_ROW         ; (its header's numbers, from the build: the
+                std     <curSetWidth    ;   block comes into the window only in dsh_n)
+                ldd     #W6_FONT+8
+                std     <curIndexTable
+                std     sf_ix
+                ldd     #W6_FONT+W6_DATA
+                std     <cardDataPntr
                 ldd     <r11
                 pshs    d
                 lslb                    ; (its dot in the strip)
@@ -92,9 +90,9 @@ op_wide         leay    op_wide,pcr
                 bcc     opw_0
                 lda     w6_po,pcr
                 ldb     #$11
-opw_0           sta     w6_p,pcr
+opw_0           sta     w6_p
                 andb    w6_dz,pcr
-                stb     w6_z,pcr
+                stb     w6_z
                 ldd     sg_l
                 lsra
                 rorb
@@ -128,7 +126,7 @@ opw_l           ldb     d_gc
                 anda    d_mz
                 sta     d_m
 opw_3           ldb     ,y
-                orb     w6_z,pcr
+                orb     w6_z
                 com     d_hf
                 lsr     d_hf            ; (carry: it was a left half)
                 bcs     opw_4
@@ -142,7 +140,7 @@ opw_4           lsrb
                 lda     #1
                 sta     d_hf
 opw_5           andb    #15
-                leau    d_x2,pcr
+                ldu     #d_x2
                 lda     b,u             ; 1: paper
                 tst     d_ink
                 beq     opw_6
@@ -153,7 +151,7 @@ opw_5           andb    #15
 opw_6           tfr     a,b
                 coma
                 anda    w6_ink,pcr
-                andb    w6_p,pcr        ; the paper
+                andb    w6_p        ; the paper
                 pshs    b
                 ora     ,s+
                 eora    ,x
@@ -184,7 +182,6 @@ wtx_1           pshs    a
                 ldx     #d_sol
                 ldb     a,x
                 stb     w6_ink,pcr
-                tstb
                 bne     wtx_2
                 cmpa    #7              ; light grey: unavailable, in dots; a font
                 bne     wtx_2           ;   of a program's own, every other place
@@ -192,14 +189,14 @@ wtx_1           pshs    a
                 ldd     #$33CC          ;   half white
                 bra     wtx_3
 wtx_2           tfr     b,a
-wtx_3           std     w6_t,pcr
+wtx_3           std     w6_t
                 sta     d_ic
                 sta     d_ic+1
                 ldy     #d_ct
                 ldb     w6_pe,pcr
                 bsr     wtx_4
                 leay    w6_ct2,pcr
-                lda     w6_t+1,pcr
+                lda     w6_t+1
                 ldb     w6_po,pcr
 ; A = the ink's dots, B = the paper's: a table to Y (d_tab's 1 dots the paper)
 wtx_4           pshs    d
@@ -215,7 +212,6 @@ wtx_5           ldb     ,x+
                 cmpx    #d_tab+32
                 blo     wtx_5
                 puls    d,pc
-w6_t            fdb     0
 ; the row in d_line (d_l to d_r): colours to dots, and back
 w6_tos          ldu     #d_mix
                 bra     wto_1
@@ -235,7 +231,7 @@ wto_2           ldd     d_l
                 rorb
                 subb    ,s+
                 incb
-                stb     w6_t,pcr
+                stb     w6_t
 wto_3           lda     ,x
                 lsra
                 lsra
@@ -253,9 +249,6 @@ wto_3           lda     ,x
                 anda    #15
                 ora     ,s+
                 sta     ,x+
-                dec     w6_t,pcr
+                dec     w6_t
                 bne     wto_3
                 rts
-d_x2            fcb     $00,$03,$0C,$0F,$30,$33,$3C,$3F
-                fcb     $C0,$C3,$CC,$CF,$F0,$F3,$FC,$FF
-w6_font         includebin "tiger640p.bin"

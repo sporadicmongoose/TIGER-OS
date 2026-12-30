@@ -990,13 +990,14 @@ $(BUILD)/full3.mod: drivers/full3.asm $(BUILD)/draw3.bin include/gimedesk.inc to
 	$(PYTHON) tools/mkmod.py $(BUILD)/full3.raw $@
 $(BUILD)/tiger640p.bin: fonts/tiger640p.txt tools/mkbsw.py
 	$(PYTHON) tools/mkbsw.py $< $@
-$(BUILD)/wide640.inc: $(BUILD)/draw4.bin tools/ksyms.py
-	$(PYTHON) tools/ksyms.py $(BUILD)/draw4.lst dsh_n d_tr d_mix d_sol d_inv d_tab d_line d_l d_r d_y d_ic d_wd d_stab d_pw d_op2 sg_l sg_r d_src d_mz d_gc d_hf d_m d_ink d_ct sf_ix > $@
-$(BUILD)/wide640.bin: drivers/wide640.asm $(BUILD)/wide640.inc $(BUILD)/tiger640p.bin
+$(BUILD)/wide640.inc: $(BUILD)/draw4.bin $(BUILD)/tiger640p.bin tools/ksyms.py
+	$(PYTHON) tools/ksyms.py $(BUILD)/draw4.lst dsh_n d_x2 w6_p w6_z w6_t d_tr d_mix d_sol d_inv d_tab d_line d_l d_r d_y d_ic d_wd d_stab d_pw d_op2 sg_l sg_r d_src d_mz d_gc d_hf d_m d_ink d_ct sf_ix > $@
+	$(PYTHON) -c "f = open('$(BUILD)/tiger640p.bin', 'rb').read(); print('W6_ROW          equ     %d\nW6_DATA         equ     %d' % (f[1] + 256 * f[2], f[6] + 256 * f[7]))" >> $@
+$(BUILD)/wide640.bin: drivers/wide640.asm $(BUILD)/wide640.inc
 	$(LWASM) $(APPFLAGS) --format=raw -o $@ $<
 $(BUILD)/tiger320s.bin: fonts/tiger320s.txt tools/mkbsw.py
 	$(PYTHON) tools/mkbsw.py $< $@
-$(BUILD)/let640.mod: drivers/let640.asm $(BUILD)/wide640.bin tools/mkmod.py
+$(BUILD)/let640.mod: drivers/let640.asm $(BUILD)/wide640.bin $(BUILD)/tiger640p.bin tools/mkmod.py
 	$(LWASM) $(APPFLAGS) --format=raw -o $(BUILD)/let640.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/let640.raw $@
 $(BUILD)/full4.mod: drivers/full4.asm $(BUILD)/tiger320s.bin drivers/full3.asm $(BUILD)/draw4.bin include/gimedesk.inc tools/mkmod.py

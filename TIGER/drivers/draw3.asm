@@ -38,7 +38,7 @@ DB_TR           equ     MOOH_TR0+6
 DB_OWN          equ     GIME_OWN+6
 D_BPR           equ     160             ; bytes a row
 D_H             equ     225
-W6_SHAPE        equ     256-61          ; drivers/wide640.asm, from d_stab on
+W6_SHAPE        equ     W6_PG-61        ; drivers/wide640.asm, from d_stab on
 W6_ROW          equ     W6_SHAPE+3
 W6_TEXT         equ     W6_SHAPE+6      ; d_text
 W6_TOS          equ     W6_SHAPE+9     ; the row in d_line: colours to dots
@@ -2017,6 +2017,10 @@ sdr_4           com     s_m
 sdr_x           rts
 
 ;----------------------------------------------------------------------
+                ifdef   PAIR            ; wide640.asm's: what has no room there
+d_x2            fcb     $00,$03,$0C,$0F,$30,$33,$3C,$3F ; four dots as dots of two bits
+                fcb     $C0,$C3,$CC,$CF,$F0,$F3,$FC,$FF
+                endc
 dr_main         equ     *
 ;----------------------------------------------------------------------
 ; What only putting the screen on and off needs (2026-12-28): it lies in the
@@ -2353,6 +2357,11 @@ op_ctp          cmpu    #d_ct
                 ldu     d_stab
                 leau    W6_CT2,u
 opt_p           rts
+                endc
+                ifdef   PAIR            ; wide640.asm's
+w6_p            fcb     0               ; the paper's dots, in this row
+w6_z            fcb     0               ; the ink's let go
+w6_t            fdb     0
                 endc
 dx_end          equ     *
                 org     dx_src+(dx_end-DX_BASE)

@@ -3,6 +3,8 @@
 ; draw3.inc - drivers/draw3.asm's layout, for "GIME Screen" (drivers/full3.asm)
 D3_BASE         equ     $0400           ; where it runs
 D3_TAIL         equ     $1400           ; what only D3_ON, D3_OFF, D3_REGS need
+W6_PG           equ     211             ; 640: wide640.asm in the pages that stay, behind
+                                        ;   the driver's own (full3.asm, ds_end)
 D3_ROWS         equ     D3_TAIL         ; (1) rows on the screen, 225 or 200: set by START
 D3_SRC4         equ     D3_TAIL+1       ; with four inks: its tables, as loaded
 D3_TABS         equ     D3_SRC4+48      ; two dots to a place: they are put to use

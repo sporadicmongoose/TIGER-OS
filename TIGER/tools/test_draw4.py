@@ -44,13 +44,21 @@ class Machine(T.Machine):
         if not wide: self.w("sf_ix", 1)                      # (as another font: two dots to one)
 
 
-STAY = 0x6F00 - 61 + 256
+STAY = 0x6F00 - 61 + 211                                     # (W6_PG)
 _init = T.Bus.__init__
 def _bus(self, *a, **k):
     _init(self, *a, **k)
     self.m[STAY:STAY + len(WIDE)] = WIDE
+    self.m[0x3800:0x3800 + len(LETTERS)] = LETTERS         # (the fonts' block, in the window)
 WIDE = open(B + "/wide640.bin", "rb").read()
+LETTERS = open(B + "/tiger640p.bin", "rb").read()
 T.Bus.__init__ = _bus
+_rd = T.CPU.rd
+def _strict(self, a):                                        # PutChar has the block in the window while the Kernal
+    if 0x3800 <= a < 0x3800 + len(LETTERS) and (0x0400 <= self.pc < 0x2000 or STAY <= self.pc < STAY + len(WIDE)): # draws; the driver must not read it (2026-12-30)
+        raise SystemExit("test_draw4: the letters read at %04X outside PutChar" % self.pc)
+    return _rd(self, a)
+T.CPU.rd = _strict
 
 
 def same(R, calls, colours):
@@ -301,10 +309,11 @@ def theme(R, name, n):
             M[EX:EX + 1024] = ex
             cpu = m.call(MOD + lab["f_theme"], a=1, b=2, x=0 if own else EX, y=3, u=4)
             if (cpu.cc & 1, cpu.a, cpu.b, cpu.x, cpu.y, cpu.u) != (0, 1, 2, 0 if own else EX, 3, 4): fail("THEME: registers")
-            dflt = bytes(raw[lab["ds_pal"]:lab["ds_pal"] + 32])
-            want = dflt if own or not havep else b"".join((p[:2] + p[3:] + p[2:3]) * 4 if four else p for p in pals)
-            if bytes(M[PAGE + lab["ds_pal"] - lab["ds_beg"]:][:32]) != want: fail("THEME: the palette kept", name, turn, own, bytes(M[PAGE + lab["ds_pal"] - lab["ds_beg"]:][:32]).hex(), want.hex())
-            if on and bytes(pal) != want[16 * comp:16 * comp + 16]: fail("THEME: the palette shown", name, turn, comp, own, pal.hex(), want.hex())
+            n = 4 if four else 16
+            dflt = bytes(raw[lab["ds_pal"]:lab["ds_pal"] + 2 * n])
+            want = dflt if own or not havep else b"".join(p[:2] + p[3:] + p[2:3] if four else p for p in pals)
+            if bytes(M[PAGE + lab["ds_pal"] - lab["ds_beg"]:][:2 * n]) != want: fail("THEME: the palette kept", name, turn, own, bytes(M[PAGE + lab["ds_pal"] - lab["ds_beg"]:][:32]).hex(), want.hex())
+            if on and bytes(pal[:n]) != want[n * comp:n * comp + n]: fail("THEME: the palette shown", name, turn, comp, own, pal.hex(), want.hex())
             if not on and any(pal): fail("THEME: a palette while a program has the screen")
             if not four: continue
             if not on:                                        # brought back from the copy

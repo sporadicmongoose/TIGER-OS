@@ -187,8 +187,9 @@ A row copied to a row of the other parity keeps its own dots.
 - **Its letters** (`drivers/wide640.asm`, `fonts/tiger640p.txt`): 80 columns, each twice as many dots as the system font
   says places. START puts the font with those widths, `fonts/tiger320s.txt`, in the disk's own one's place until the next
   start. A font a program loads is drawn two dots to one.
-- It keeps 8 pages of the pool. "GIME Letters" (`drivers/let640.asm`) brings them, by itself, as both modules at once are
-  more than the pool has at a start from a hard drive. Start-up hands its handle to START in B.
+- It keeps 3 pages of the pool. The letters are in the fonts' block 0, $1800 up, which PutChar has in the window anyway
+  (the Font Library keeps off it). "GIME Letters" (`drivers/let640.asm`) brings both, a module by itself, so that a start
+  from a hard drive doesn't want everything at once. Start-up hands its handle to START in B.
 - `make FULL320=2` starts on it. For both:
 
 **Their colors from the theme (2026-12-30; THEME, low call 13):** Start-up hands the theme's extras (docs/themes.md) to
@@ -205,7 +206,7 @@ them an ink other than black. Test: `tools/test_draw4.py`.
 - What draws is at $0400, where the 1-bit screen was: **nothing may write at SCREEN while `scrWidth` isn't 256.**
 - The Kernal still shapes each character, a bit a dot, in a strip at $1400; the driver puts it on the screen.
 - What a menu or a box covers is kept in the save-under area's blocks; what doesn't fit is redrawn by its program.
-- One page of the pool stays (640: the first of 8), to bring $0400 back after a full-screen mode.
+- One page of the pool stays (640: the first of 3), to bring $0400 back after a full-screen mode.
 - It is made to the driver standard (docs/driver-standard.md): its card, and FIND, START, STOP, HIDE, SHOW, COLOURS and SCREEN.
 
 A Kernal routine calls `Rectangle`, never `k_Rectangle`: the same three bytes. `make tests` checks it (tools/drawcheck.py).

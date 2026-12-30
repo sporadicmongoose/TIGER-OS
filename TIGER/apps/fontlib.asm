@@ -324,6 +324,7 @@ gfr_x           rts
 ; moment it takes. Fonts lie back to back in a block up to GX_TOP; when
 ; none has room (or the table is full) the block used longest ago is
 ; emptied. U = its entry; carry set: no.
+GX_W640         equ     $1800
 GX_TOP          equ     $1D00           ; (0.683: above it, block 0 holds the
                                         ;   system font: kernal/start.asm)
 gx_load         lbsr    gf_hdr
@@ -348,10 +349,25 @@ gxl_bl          lda     gf_i,pcr
                 leax    gf_xu,pcr
                 ldd     a,x
                 addd    gf_len,pcr
-                cmpd    #GX_TOP
+                bsr     gx_top
                 bls     gxl_rd
                 inc     gf_i,pcr
                 bra     gxl_bl
+; D past the block's end? (2026-12-30) The Color Computer 3's 640 screens (vidCfg
+; 6 and 8) have their letters in block 0, $1800 up (drivers/let640.asm)
+gx_top          tst     gf_i,pcr
+                bne     gxt_1
+                pshs    b
+                ldb     vidCfg
+                cmpb    #6
+                beq     gxt_w
+                cmpb    #8
+gxt_w           puls    b
+                bne     gxt_1
+                cmpd    #GX_W640
+                rts
+gxt_1           cmpd    #GX_TOP
+                rts
 gxl_ev          lbsr    gx_evict
                 bra     gxl_r
 gxl_rd          pshs    u

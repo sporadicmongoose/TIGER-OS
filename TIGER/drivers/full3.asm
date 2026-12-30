@@ -35,6 +35,11 @@ DB_OWN          equ     GIME_OWN+6
 F_NB            equ     5               ; its blocks
 F_COPY          equ     $0D00           ; the copy's place in the fifth (the
                                         ;   picture ends at $0CA0)
+                ifdef   PAIR
+F_PALN          equ     4               ; palette entries
+                else
+F_PALN          equ     16
+                endc
 F_ROWS          equ     DK_NB+1         ; in the page that stays: its rows
 F_KEEP          equ     2               ; free blocks left for the deskTop's code
 
@@ -154,20 +159,15 @@ f_theme         pshs    cc,d,x,y,u
                 lbsr    f_part
                 ldu     f_x,pcr
                 leau    ds_pal-ds_beg,u
-                lda     #8              ; (RGB's four inks four times, then
-                sta     f_k,pcr         ;   composite's)
-fte_p           ldd     ,y
+                ldb     #2              ; (RGB's, then composite's)
+fte_p           pshs    b
+                ldd     ,y++
                 std     ,u++
-                ldd     2,y
-                ifdef   PAIR
+                ldd     ,y++
                 exg     a,b             ; (orange before white)
-                endc
                 std     ,u++
-                lda     f_k,pcr
-                cmpa    #5
-                bne     fte_p1
-                leay    4,y
-fte_p1          dec     f_k,pcr
+                puls    b
+                decb
                 bne     fte_p
                 else
                 leay    ds_pal,pcr
@@ -609,17 +609,17 @@ dsw_on          orcc    #CC_I
 dsw_p           leax    ds_pal,pcr      ; the colours
                 tst     vidCfg+6        ; (a composite monitor: its codes)
                 beq     dsw_r
-                leax    16,x
+                leax    F_PALN,x
 dsw_r           ldy     #$FFB0
 dsw_l           lda     ,x+
                 sta     ,y+
-                cmpy    #$FFC0
+                cmpy    #$FFB0+F_PALN
                 blo     dsw_l
                 puls    cc,d,x,y,u,pc
 ; (2026-12-28: EGA's 16, but orange at 6; n and 15 - n are opposites)
                 ifdef   PAIR
-ds_pal          fcb     $00,$18,$26,$3F,$00,$18,$26,$3F,$00,$18,$26,$3F,$00,$18,$26,$3F
-                fcb     $00,$1D,$15,$30,$00,$1D,$15,$30,$00,$1D,$15,$30,$00,$1D,$15,$30
+ds_pal          fcb     $00,$18,$26,$3F ; (four inks: the GIME takes no more here)
+                fcb     $00,$1D,$15,$30
                 else
 ds_pal          fcb     $00,$08,$10,$18,$20,$28,$26,$38 ; black, blue, green, cyan,
                                         ;   red, magenta, orange, light grey
@@ -660,6 +660,9 @@ ds_end          equ     *
                 ifdef   PAIR
                 ifne    ds_stab-ds_beg-61
                 error   "full3: D3_STAB (W6_SHAPE)"
+                endc
+                ifgt    ds_end-ds_beg-W6_PG
+                error   "full3: W6_PG"
                 endc
                 endc
                 ifgt    ds_end-ds_beg-256
