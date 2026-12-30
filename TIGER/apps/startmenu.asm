@@ -116,12 +116,14 @@ p_x             rts
 ; A = the item: its name -> utilName. No room for it beside the program that
 ; runs (Panels, and on a stock 64K the UI Library): to the deskTop instead
 m_acc           pshs    a
+                ldx     #gs_desc        ; (2026-12-30: Text Box, 4 pages, left in the
+                jsr     md_free         ;   middle by a menu worked from the keyboard)
                 ldb     #27             ; Settings: Panels' pages
                 cmpa    #2
                 beq     ma_n
                 tsta
                 bne     ma_y
-                ldb     #19-SMPG        ; Programs' own; this menu's go to it
+                ldb     #12-SMPG        ; Programs' own, its list; this menu's go to it
                 tst     mmuKind         ; with extended RAM the UI Library is in a
                 bne     ma_n            ;   block of its own
                 addb    #18
