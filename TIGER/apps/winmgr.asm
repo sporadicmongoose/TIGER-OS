@@ -24,6 +24,7 @@
                 include "draw.inc"
                 include "displib.inc"
                 include "winlib.inc"
+                include "taskbar.inc"
 
 MAXW            equ     8
 MAXR            equ     12              ; pieces
@@ -470,6 +471,14 @@ wo_c            clr     ,u+             ; (512 bytes)
                 clr     ,u+
                 decb
                 bne     wo_c
+                pshs    x,y,u           ; (2026-12-30) the task bar, if its far
+                ldd     #TB_PIECE*256+TF_HERE ; part is to be had
+                jsr     SysPiece
+                lda     #ROWS
+                bcc     wo_b
+                clra
+wo_b            sta     barRows
+                puls    x,y,u
                 bsr     w_setarea
                 pshs    x               ; the desk: all of it, once, and the
                 leax    wm_area,pcr     ;   menu bar's rows (dk_dirty, dk_flag)
@@ -1134,6 +1143,8 @@ v_main          lda     dr_h,pcr        ; while a window is dragged: only that
 vm_d            lbsr    dr_drop
 vm_n            lbsr    v_move
                 bsr     wm_update
+                clra                    ; the task bar
+                lbsr    tb_bar
                 tst     wm_quit,pcr
                 beq     vm_1
                 tst     wm_n,pcr
@@ -1217,21 +1228,38 @@ rgf_n           puls    b
                 bra     rg_front
 rgf_x           rts
 
-; the desk, in the pieces
-dk_draw         clrb
+; the desk, in the pieces: the background chosen in Display, as the deskTop's
+; (2026-12-30; a color until then: on the color screens magenta)
+dk_draw         ldd     <curPattern
+                pshs    d
+                ldb     vidCfg+2
+                cmpb    #8
+                blo     dk_0
+                clrb
+dk_0            leax    dk_pats,pcr
+                lda     b,x
+                jsr     SetPattern
+                clrb
 dk_1            cmpb    rg_n,pcr
-                bhs     rgf_x
+                bhs     dk_x
                 pshs    b
                 lbsr    rg_at
-                bsr     dc_new
-                lda     #3              ; the desk's color, a checkerboard
-                sta     GC_FG,u         ;   with two
-                leax    bx_all,pcr
-                ldb     #1
-                DRAW    DR_FILL
+                ldb     R_T+1,x         ; (a piece is on the screen, whole)
+                stb     <r2L
+                ldb     R_B+1,x
+                stb     <r2H
+                ldd     R_L,x
+                std     <r3
+                ldd     R_R,x
+                std     <r4
+                jsr     Rectangle
                 puls    b
                 incb
                 bra     dk_1
+dk_x            puls    d
+                std     <curPattern
+                rts
+dk_pats         fcb     2,7,5,3,15,17,19,0 ; (desktop.asm dt_bg_bw)
 
 ; X = a box: U = the system's own record, new, with that clip box, black on
 ; white; its 0,0 is the screen's. Y kept
@@ -1486,7 +1514,10 @@ str_no          rts
 ;----------------------------------------------------------------------
 ; the button (otherPressVec): what the menus and icons didn't take
 ;----------------------------------------------------------------------
-v_press         tst     mouseData
+v_press         lda     #1              ; the task bar's?
+                lbsr    tb_bar
+                lbcs    vd_x
+                tst     mouseData
                 bmi     vp_rel
                 lbsr    z_front         ; the front one: some have a say first
                 bcs     vp_0
@@ -1821,6 +1852,7 @@ vv_3            lbsr    ev_mouse
 gr_box          fdb     1-GRIP,1-GRIP,GRIP,GRIP
 gr_seg          fdb     -6,0,0,-6,-4,0,0,-4,-2,0,0,-2
 bx_all          fdb     0,0,1023,255
+                include "tasknear.inc"
 x_seg           fdb     -13,-9,-7,-3,-7,-9,-13,-3 ; the close box's X
 st_pol          fdb     -34,1-TITLE,-37,1-TITLE,-28,-2,-25,-2
 pt_t            fdb     8,-4            ; the title's base line

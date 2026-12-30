@@ -156,6 +156,12 @@ def run(pc, a=0, b=0, x=0, y=0, u=0):
             m[0x400:0x400 + 13 * 32] = b"\xff" * (13 * 32)
             cpu.pc, cpu.s = r16(cpu.s) & 0xFFFF, cpu.s + 2
             continue
+        if cpu.pc == API["SysPiece"]:           # the task bar's far part: there, or not
+            assert cpu.a == 3 and cpu.b < 3, "SysPiece %d %d" % (cpu.a, cpu.b)
+            STATE["bar", cpu.b] = STATE.get(("bar", cpu.b), 0) + 1
+            cpu.cc = cpu.cc & ~1 | (BAR == 0)
+            cpu.pc, cpu.s = r16(cpu.s) & 0xFFFF, cpu.s + 2
+            continue
         if cpu.pc in (API["IOCall"], EV, API["EnterDeskTop"]):
             r = r16(cpu.s) & 0xFFFF
             if cpu.pc == EV:
@@ -234,7 +240,6 @@ steps = int(sys.argv[1]) if len(sys.argv) > 1 else 60
 rnd = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 29)
 wins, count, owner = {}, {}, {}
 BAR = random.Random(str(sys.argv)).choice((0, 13))               # a task bar's rows at the foot (barRows): never drawn on
-m[MM.get("barRows", 0x8EFD)] = BAR
 m[0x400:0x400 + 6144] = b"\xff" * 6144
 
 
