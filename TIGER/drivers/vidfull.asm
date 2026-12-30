@@ -258,7 +258,7 @@ v_tab           fdb     vidCfg          ; the settings' block; its place and siz
                 fcb     9
                 fcn     "Black and white"
                 fcn     "Green"
-                fcn     "Colour"
+                fcn     "Color"
                 fcn     "640 x 225"
                 fcn     "320 x 225"
                 fcn     "320, 16 colors*" ; (5, 6: from the next start, 512K)

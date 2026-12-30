@@ -48,7 +48,11 @@ da_start        leax    d_tab,pcr       ; (2026-12-28) the video driver's table 
                 blo     ds_v
                 ldx     #vid_desc
                 jsr     md_free
-ds_v            puls    cc,d,x,y
+ds_v            ldx     #gs_desc        ; (2026-12-30: and the Text Box, 4 pages: a menu
+;   worked by the keyboard left it in the middle, and Panels
+;   didn't fit below it on a MOOH or Color Computer 3)
+                jsr     md_free
+                puls    cc,d,x,y
                 bcs     ds_no
                 tfr     y,d             ; (the names, from pn_par)
                 leay    pn_par,pcr

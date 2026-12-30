@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """check_color.py - a hard drive with a color screen chosen (vidCfg 5: 320 x 225 x 16,
-6: 640 x 225 x 4) must reach the deskTop on a Color Computer 3 in XRoar, started from
+6: 640 x 225 x 4; 7, 8: the same with 200 lines) must reach the deskTop on a Color Computer 3 in XRoar, started from
 the launch floppy and by Thistle, from HyFS and from RBF. (2026-12-30: from the launch
 floppy the drive's driver lay where the screen's drawing part keeps its own.)
 From TIGER/. About five minutes.   tools/check_color.py [--shots DIR]"""
@@ -18,7 +18,7 @@ from PIL import Image
 B = "build/coco2/"
 T = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else tempfile.mkdtemp(prefix="color")
 CASES = [(5, "launch", "plain"), (5, "launch", "hy"), (5, "thistle", "hy"), (6, "launch", "plain"),
-         (5, "launch", "rbf"), (6, "thistle", "rbf"), (6, "launch", "rbf")]
+         (5, "launch", "rbf"), (6, "thistle", "rbf"), (6, "launch", "rbf"), (7, "launch", "hy"), (8, "thistle", "hy")]
 subprocess.run(["make", "-s"] + [B + n for n in ("system.dsk", "tigerhdlaunch720.dsk", "thistle.dsk", "tigerhy.vhd",
                                                 "tigerhd.vhd")], check=True, stdout=subprocess.DEVNULL)
 
@@ -43,12 +43,13 @@ def start(i, cfg, how, img):
         go(["at %d key enter" % t for t in (60, 100, 135, 175)] + ["end 262"])
     b, n, at = bytearray(open(hd, "rb").read()), 0, -1
     while (at := b.find(b"\x54\x02", at + 1)) >= 0:
-        if at % 256 == 0 and b[at + 24] <= 6:
+        if at % 256 == 0 and b[at + 24] <= 8:
             b[at + 24], n = cfg, n + 1
     open(hd, "wb").write(b)
     go(["at 60 key enter", "at 100 key enter", "at 260 shot " + f + "_", "end 261"])
     im = Image.open(f + "_1").convert("L")      # the menu bar, white across the top; a box over the desk: grey
-    row = [im.getpixel((x, 36)) for x in range(im.width)]
+    y = 62 if cfg >= 7 else 36                  # (200 lines: the picture starts lower)
+    row = [im.getpixel((x, y)) for x in range(im.width)]
     ok = n > 0 and im.size == (640, 480) and sum(p > 200 for p in row) > 600
     print("check_color: screen %d, %-7s, %-5s: %s" % (cfg, how, img, "ok" if ok else "FAILED"), flush=True)
     return ok
