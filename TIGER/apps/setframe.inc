@@ -482,9 +482,9 @@ sf_tabs         sta     sf_tf,pcr
                 clr     sf_i,pcr
                 lda     #SF_PX
                 sta     sf_tx,pcr
-sfn_l           lda     #SF_TT
+sfn_l           lda     sf_ty,pcr
                 sta     <r2L
-                lda     #SF_TB
+                adda    #SF_TB-SF_TT
                 sta     <r2H
                 clra
                 ldb     sf_tx,pcr
@@ -516,9 +516,9 @@ sfn_s           tst     ,x+
                 rts
 ; sf_thit: a press: A = the tab under it, $FF none
 sf_thit         lda     <mouseYPos
-                cmpa    #SF_TT
+                suba    sf_ty,pcr
                 blo     sfm_no
-                cmpa    #SF_TB
+                cmpa    #SF_TB-SF_TT
                 bhi     sfm_no
                 ldd     <mouseXPos
                 cmpd    #SF_PX
@@ -602,6 +602,7 @@ sf_y            fcb     0
 sf_r            zmb     6
 sf_p            fdb     0
 sf_f            fdb     0
+sf_ty           fcb     SF_TT           ; the tabs' top row (a driver's page: lower)
 sf_tf           fcb     0
 sf_tn           fcb     0
 sf_tp           fdb     0

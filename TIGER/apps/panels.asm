@@ -20,6 +20,7 @@
                 include "geosvars.inc"
                 include "memmap.inc"
                 include "iolib.inc"
+                include "driver.inc"
                 include "aksyms.inc"    ; (0.653) f_cur_fd: a picture; th_blk
                 include "thistle.inc"
 
@@ -31,7 +32,13 @@ mod_start       fdb     M_SYNC
                 fcb     $81
                 fcb     0
                 fdb     pe_exports      ; (the "entry": the export table)
-                fdb     256             ; TIGER Prefs' sector
+                fdb     PD_END          ; TIGER Prefs' sector, a driver's answers
+PD_INF          equ     256             ; (from mod_end) DRX_INFO's,
+PD_STA          equ     PD_INF+256      ;   DRX_STATUS's
+PD_SMAX         equ     96
+PD_NAM          equ     PD_STA+PD_SMAX  ; the tabs' names, About the last
+PD_NMAX         equ     64
+PD_END          equ     PD_NAM+PD_NMAX
 mod_name        fcs     "Panels"
 pe_exports      fdb     pe_main
 
@@ -59,14 +66,22 @@ pm_nn           std     pn_note,pcr
                 bra     pm_ts
 pm_tn           leay    d,u
 pm_ts           sty     pn_tn,pcr
+                lbsr    pd_ask          ; (a driver's page?)
                 clr     pn_noted,pcr
                 clr     pn_x2,pcr
                 clr     pn_x2+1,pcr
                 clr     pn_next,pcr
                 clr     pn_next+1,pcr
-                clr     pn_tb,pcr       ; (0.625: no tabs until two pages)
-                lda     #WY0+18
-                sta     pn_y0,pcr
+                lda     #SF_TT
+                ldb     #WY0+18
+                tst     pn_dr,pcr
+                beq     pm_y0
+                lda     #PD_TY          ; (its tabs at once: About is one)
+                ldb     #PD_Y0
+pm_y0           sta     sf_ty,pcr
+                stb     pn_y0,pcr
+                lda     pn_dr,pcr       ; (0.625: no tabs until two pages)
+                sta     pn_tb,pcr
                 clr     done,pcr        ; (afresh: the last panel's state)
                 clr     pn_pg,pcr
                 clr     pn_kw,pcr
@@ -84,6 +99,7 @@ pe_s            lbsr    p_start
                 rts
 
                 include "panel.inc"
+                include "paneldrv.inc"
                 include "thmark.inc"
                 include "setframe.inc"
 

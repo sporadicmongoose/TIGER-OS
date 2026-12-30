@@ -1068,8 +1068,8 @@ hwcheck:
 	@$(PYTHON) tools/hwcheck.py --list
 
 .PHONY: all test clean
-$(BUILD)/panels.mod $(BUILD)/settings.mod $(BUILD)/rsdos.mod: $(BUILD)/aksyms.inc
-$(BUILD)/panels.mod: apps/thmark.inc include/thistle.inc
+$(BUILD)/display.mod $(BUILD)/panels.mod $(BUILD)/settings.mod $(BUILD)/rsdos.mod: $(BUILD)/aksyms.inc
+$(BUILD)/panels.mod: apps/thmark.inc apps/paneldrv.inc include/thistle.inc include/driver.inc
 
 # (2026-12-20) GIME Sound: the Color Computer 3's sound in the background (the
 # Sound Library's Color Computer 3 driver loads it); tools/test_sound3.py

@@ -87,6 +87,7 @@ p_draw          clra                    ; the area cleared
                 ldx     #WX0+1
                 ldy     #SF_R-1
                 lbsr    rect
+                lbsr    pd_who          ; (a driver's page: who it is)
                 clr     pn_nh,pcr
                 clr     th_on,pcr
                 clr     pn_cp,pcr       ; laid out from page 0
@@ -236,6 +237,7 @@ pdc_r           tst     ,x+
                 bra     pd_s1
 pd_x            lda     pn_cp,pcr       ; the pages
                 inca
+                adda    pn_dr,pcr       ; (a driver's: and About)
                 sta     pn_np,pcr
                 cmpa    #1              ; (0.625; 2026-11-14: pages
                 beq     pd_1            ;   as tabs, as OS/2's notebooks: the
@@ -252,9 +254,9 @@ pd_1            lda     pn_np,pcr
                 lbra    p_draw
 pd_de           tst     pn_tb,pcr       ; (0.625: the pages are tabs)
                 beq     pd_dx
-                lda     pn_pg,pcr
+                lbsr    pd_tabs         ; (a driver's: X = their names, About's
+                lda     pn_pg,pcr       ;   page drawn if it is the one shown)
                 ldb     pn_np,pcr
-                ldx     pn_tn,pcr
                 lbsr    sf_tabs
 pd_dx           lbra    th_show
 s_tabs          fcn     "Page 1"
@@ -1024,8 +1026,8 @@ p_click         tst     <mouseData      ; presses
                 lbeq    p_ok
                 tst     pn_tb,pcr       ; (0.625) a tab: its page
                 beq     pc_r
+                lbsr    pd_tn           ; (their names; a driver's with About)
                 ldb     pn_np,pcr
-                ldx     pn_tn,pcr
                 lbsr    sf_thit
                 tsta
                 bmi     pc_r
@@ -1364,6 +1366,7 @@ pn_note         fdb     0               ; (0.623) the panel's note routine
 pn_tb           fcb     0               ; (0.625) the pages shown as tabs
 pn_y0           fcb     WY0+18          ;   and the settings' first row
 pn_noted        fcb     0
+pn_dr           fcb     0               ; (2026-12-30) 1: a driver's page
 pn_x2           fdb     0               ; (0.630) another block to save, or 0
 pn_go           fcb     $FF             ; the category asked for ($FF: none)
 pn_next         fdb     0               ; (0.631) a panel to run after OK, or 0

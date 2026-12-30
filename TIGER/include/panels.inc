@@ -16,6 +16,11 @@
 ; OK (0: none); (2026-12-28) the pages' names, 0-ended, one after another (0:
 ; "Page 1"...): one for each page there can be.
 ;----------------------------------------------------------------------
+; (2026-12-30) A driver's page: with "DR" in the two bytes before the block,
+; the word before them is the offset of a routine that asks the driver: A =
+; DRX_INFO or DRX_STATUS, X = a buffer of 256 bytes, its answer there; carry
+; set: none. The page then says who the driver is (icon, name, status) over the
+; settings, and has a last page, About (docs/driver-standard.md, 6).
 PE_RUN          equ     $80
 ST_ONOFF        equ     1
 ST_CHOICE       equ     2
