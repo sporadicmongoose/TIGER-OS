@@ -239,37 +239,6 @@ rnd_store       std     random
 ; Output: r2 = CRC-16 checksum
 ; Destroyed: A, B, X, Y, r0, r1
 ;----------------------------------------------------------------------
-k_CRC           pshs    u
-                ldu     <r0             ; data pointer
-                ldd     #$FFFF
-                std     <r2             ; r2 = $FFFF
-                ldy     <r1             ; count
-                beq     crc_out
-crc_byte        lda     ,u+             ; next data byte
-                ldx     #8              ; 8 bits
-crc_bit         clrb
-                lsla                    ; Carry = data bit (1 or 0)
-                adcb    #0              ; B = data bit
-                lsl     <r2L            ; shift r2 left
-                rol     <r2H            ; Carry = r2_MSB
-                adcb    #0              ; B = data_bit + r2_MSB
-                bitb    #1              ; test if (data_bit ^ r2_MSB) == 1
-                beq     crc_skip_xor
-                pshs    a
-                ldd     <r2
-                eora    #$10
-                eorb    #$21
-                std     <r2
-                puls    a
-crc_skip_xor    leax    -1,x
-                bne     crc_bit
-                leay    -1,y
-                bne     crc_byte
-crc_out         stu     <r0             ; r0 advanced past data
-                ldd     #0
-                std     <r1             ; r1 = 0
-                puls    u,pc
-
 ;----------------------------------------------------------------------
 ; DShiftLeft: shift 16-bit word at (X) left by B bits (or Y bits)
 ;----------------------------------------------------------------------
@@ -474,37 +443,10 @@ ddv_no_sub      dec     ,s              ; loop counter
                 puls    x,y,u,pc
 
 ;----------------------------------------------------------------------
-; DSdiv: signed 16 / 16 division
+; DSdiv: signed 16 / 16 division: progs.asm (part 2)
 ; X = dividend, Y = divisor
 ; Stores quotient in (X), remainder in r8
 ;----------------------------------------------------------------------
-k_DSdiv         pshs    u,y,x
-                ; Normalize X, Y if odd
-                tfr     x,d
-                bitb    #1
-                beq     dsd_x_ev
-                leax    -1,x
-                stx     ,s
-dsd_x_ev        tfr     y,d
-                bitb    #1
-                beq     dsd_y_ev
-                leay    -1,y
-                sty     2,s
-dsd_y_ev
-                lda     ,x              ; high byte of dividend
-                eora    ,y              ; XOR with high byte of divisor
-                pshs    a               ; save sign on stack (at 0,s)
-                lbsr    k_Dabs          ; X = abs(dividend)
-                exg     x,y
-                lbsr    k_Dabs          ; Y = abs(divisor)
-                exg     x,y
-                bsr     k_Ddiv          ; unsigned divide
-                puls    a               ; restore sign
-                tsta
-                bpl     dsd_done
-                lbsr    k_Dnegate       ; negate quotient
-dsd_done        puls    x,y,u,pc
-
 ;----------------------------------------------------------------------
 ; PutDecimal: format number in r0 at (r11, r1H)
 ; A = format flags:

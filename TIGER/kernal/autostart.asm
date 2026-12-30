@@ -17,24 +17,6 @@ as_name         zmb     17
 
 ; (0.675: as_boot, Autostart read at start-up, is in apps/startup.asm)
 
-; as_load (EnterDeskTop): the Autostart program the first time (carry
-; set if it could not be loaded: the deskTop then); on a runtime disk,
-; after it: Disk BASIC
-as_load         tst     as_go
-                beq     asl_rt
-                clr     as_go
-                ldx     #as_name
-                stx     <r6
-                lbsr    k_GetFile       ; (returns only if it failed)
-                tst     as_rt
-                bne     as_basic
-                orcc    #CC_C
-                rts
-asl_rt          tst     as_rt
-                bne     as_basic
-                orcc    #CC_C
-                rts
-
 ; as_basic: back to Disk BASIC, as after a power-up (the ROMs in, the
 ; MMUs as at reset, BASIC's warm-start hook not ours)
 as_basic        orcc    #CC_I|CC_F

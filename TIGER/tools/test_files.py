@@ -81,10 +81,13 @@ class Bus:
         self.m[0x1C00], self.m[0x1C01] = SV_BUF >> 8, SV_BUF & 255
         self.m[0x9500:0x9500 + len(IMAGE)] = IMAGE  # (the image starts at MM_BASE)
         if not K2:
-            K2.update(kernal_symbols(["k2_src", "k2_adr", "k2_blk", "k2_cur"]))
+            K2.update(kernal_symbols(["k2_src", "k2_adr", "k2_blk", "k2_cur", "k2_slt"]))
         if parts:                               # its piece 1 in the pool, as "Kernal
             p = open(os.path.join(BUILD, "kpart2.bin"), "rb").read()[2048:]
-            self.m[K2_AT:K2_AT + 2048] = p      # Part 2" leaves it on a floppy's start
+            for i in range(0, len(p), 2048):    # Part 2" leaves them on a floppy's start:
+                at = K2_AT - i                  #   each somewhere in the 64K
+                self.m[at:at + 2048] = p[i:i + 2048]
+                self.m[K2["k2_slt"] + 2 + i // 1024:K2["k2_slt"] + 4 + i // 1024] = at.to_bytes(2, "big")
             self.m[K2["k2_src"]] = 2
             self.m[K2["k2_adr"]:K2["k2_adr"] + 2] = K2_AT.to_bytes(2, "big")
         self.disk = bytearray(PRISTINE if disk is None else disk)

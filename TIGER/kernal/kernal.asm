@@ -531,24 +531,6 @@ vm_gone         lda     vm_desc+MD_H
                 lbra    mua_m
 vmg_x           rts
 
-; lda_new (0.608, for LdDeskAcc): B = pages for a desk accessory -> A = a
-; handle, carry clear. No room: File Tools and the UI Library let go first
-; (read again when next called), and only then, if still short, the
-; deskTop (LdDeskAcc's own step): on a 64K CoCo 2 the deskTop, File Tools
-; and the UI Library left 4 pages, so Settings and the panels sent the
-; deskTop away and back (seconds each)
-lda_new         pshs    b
-                lbsr    mm_newtop       ; (0.693) at the pool's top
-                bcc     ldn_x
-                ldx     #ft_desc
-                lbsr    md_free
-                ldx     #ui_desc
-                lbsr    md_free
-                ldb     ,s
-                lbsr    mm_newtop
-ldn_x           leas    1,s
-                rts
-
 ; mdl_find (0.607, for md_load in modstub.asm): the module's file found on
 ; the system drive (its top folder current); if not there, on the drive
 ; that was current when it was called (a program on the Productivity disk
@@ -707,3 +689,5 @@ kernal_end      equ     *
 ; Part 2's other pieces, after the image: tools/k2split.py takes them off
                 org     K2_FRAME
                 include "dirs.asm"
+                org     K2_FRAME
+                include "progs.asm"

@@ -150,7 +150,7 @@ $(BUILD)/kernal720.bin: kernal/*.asm kernal/*.inc include/*.inc $(BUILD)/font8.i
 # (2026-12-28) the Kernal's second part (kernal/k2.asm): the same pieces for
 # both, as "Kernal Part 2" on the disk (apps/kpart2.asm)
 $(BUILD)/k2syms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
-	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst k2_src k2_adr k2_blk k2_id k2_cur K2_FRAME bv_fs mm_newtop mm_start > $@
+	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst k2_src k2_adr k2_blk k2_slt k2_id k2_cur K2_FRAME bv_fs rrl_1 k_SetDevice mm_newtop mm_start > $@
 $(BUILD)/kpart2.mod: apps/kpart2.asm $(BUILD)/k2syms.inc $(BUILD)/kernal.bin $(BUILD)/kernal720.bin $(BUILD)/geosvars.inc include/*.inc tools/mkmod.py
 	@cmp $(BUILD)/kpart2.bin $(BUILD)/kpart2a.bin
 	$(LWASM) $(APPFLAGS) --format=raw -o $(BUILD)/kpart2.raw apps/kpart2.asm

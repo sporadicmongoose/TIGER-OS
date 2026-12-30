@@ -24,6 +24,8 @@ k2_t1           lbra    p_Get1stDirEntry
                 lbra    p_NextRecord
                 lbra    p_PreviousRecord
                 lbra    p_ReadRecord
+                lbra    p_mapb
+                lbra    p_mapw
 
 ;----------------------------------------------------------------------
 ; Get1stDirEntry / GetNxtDirEntry (TIGER table; GEOS 2.0's disk-driver
@@ -405,7 +407,7 @@ p_CalcBlksFree  pshs    u,y
 cbf_lp          cmpy    rbf_total
                 bhs     cbf_done
                 tfr     y,d
-                lbsr    rbf_mapb
+                lbsr    p_mapb
                 bcs     cbf_err
                 ldb     #1              ; sectors this round
                 cmpa    #$80            ; (0.545) a map byte's first: all 8
@@ -490,7 +492,7 @@ snf_start       tfr     d,y
 snf_lp          cmpy    rbf_total
                 bhs     snf_full
                 tfr     y,d
-                lbsr    rbf_mapb
+                lbsr    p_mapb
                 bcs     snf_err
                 bita    ,u
                 beq     snf_found       ; bit is 0 -> FREE!
@@ -498,7 +500,7 @@ snf_lp          cmpy    rbf_total
                 bra     snf_lp
 snf_found       ora     ,u              ; mark allocated: set bit to 1
                 sta     ,u
-                lbsr    rbf_mapw        ; write the map sector back
+                lbsr    p_mapw        ; write the map sector back
                 bcs     snf_err
                 tfr     y,d             ; D = LSN -> (r3L, r3H)
                 inca                    ; track = (LSN / 256) + 1
@@ -526,12 +528,12 @@ p_FreeBlock     pshs    u
                 lda     #$FF
                 sta     rbf_msec
                 puls    d
-                lbsr    rbf_mapb
+                lbsr    p_mapb
                 bcs     fb_out
                 coma                    ; clear its bit (free)
                 anda    ,u
                 sta     ,u
-                lbsr    rbf_mapw
+                lbsr    p_mapw
 fb_out          puls    u,pc
 fb_bad          ldx     #BAD_BAM
                 orcc    #CC_C
@@ -808,6 +810,60 @@ vr_notopen      ldx     #UNOPENED_VLIR
                 ldb     #UNOPENED_VLIR
                 orcc    #CC_C
 vr_x            puls    y,u,pc
+
+;----------------------------------------------------------------------
+; The allocation map (LSN 1 on): one bit a sector, bit 7 of the first byte
+; = LSN 0, 1 = in use. A 720K disk's map is 2 sectors (360 bytes), so the
+; calls below go through rbf_mapb, which keeps one map sector in MAPBUF
+; (rbf_msec = which; $FF = none, as each call starts).
+;----------------------------------------------------------------------
+; p_mapb (rbf_mapb: File Tools calls it too): D = an LSN -> U = its byte in MAPBUF, A = its bit (the sector
+; holding it read first unless it is there). Carry set: the read failed.
+p_mapb          pshs    d,x
+                lsra                    ; map sector = LSN / 2048
+                lsra
+                lsra
+                cmpa    rbf_msec
+                beq     mb_h
+                sta     rbf_msec
+                inca
+                tfr     a,b
+                clra
+                ldx     #MAPBUF
+                lbsr    rbf_read_lsn
+                bcc     mb_h
+                lda     #$FF
+                sta     rbf_msec
+                orcc    #CC_C
+                puls    d,x,pc
+mb_h            ldd     ,s              ; byte = (LSN / 8) mod 256
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                clra
+                addd    #MAPBUF
+                tfr     d,u
+                ldb     1,s             ; bit = $80 >> (LSN mod 8)
+                andb    #7
+                leax    cbf_bits,pcr
+                lda     b,x
+                sta     ,s
+                andcc   #~CC_C
+                puls    d,x,pc
+
+; p_mapw (rbf_mapw): MAPBUF back to its map sector
+p_mapw          lda     rbf_msec
+                inca
+                tfr     a,b
+                clra
+                ldx     #MAPBUF
+                lbra    rbf_write_lsn
+
+cbf_bits        fcb     $80,$40,$20,$10,$08,$04,$02,$01
+
 
 k2_end1         equ     *
                 zmb     K2_FRAME+K2_SIZE-2-*

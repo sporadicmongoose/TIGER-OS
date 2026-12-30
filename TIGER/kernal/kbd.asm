@@ -350,51 +350,6 @@ kms_dflt        fcb     3*8+3,3*8+4,3*8+5,3*8+6,3*8+7
 ; delay and speed, the double-click time (2026-11-02: speed
 ; settings as GS/OS and the Mac have)
 ;----------------------------------------------------------------------
-k_InpApply      pshs    d,x,y
-                ldb     inpCfg+5        ; the keyboard mouse's speeds
-                ldy     #kmsSpd
-                bsr     ia_set
-                ldb     inpCfg+14       ; the joystick's (Joystick panel)
-                ldy     #m_min
-                bsr     ia_set
-                ldx     #ia_dly         ; delay until repeat
-                ldb     inpCfg+6
-                bsr     ia_lvl
-                sta     <kb_delay
-                ldx     #ia_rate        ; repeat speed
-                ldb     inpCfg+7
-                bsr     ia_lvl
-                sta     <kb_rate
-                ldx     #ia_dbl         ; double-click
-                ldb     inpCfg+8
-                bsr     ia_lvl
-                sta     dblClkTime
-                lda     inpCfg+13       ; (0.618) the joystick's port (0.717:
-                anda    #1              ;   bit 1 the hi-res interface, which
-                sta     joyPort         ;   Start-up sets up)
-                puls    d,x,y,pc
-ia_set          cmpb    #4              ; B = a level -> its start, acceleration
-                bls     ias_1           ;   and top speed at Y
-                ldb     #2
-ias_1           lda     #3
-                mul
-                ldx     #ia_ptr
-                abx
-                ldd     ,x
-                std     ,y
-                lda     2,x
-                sta     2,y
-                rts
-ia_lvl          cmpb    #4              ; X = a table, B = a level -> A
-                bls     ial_x
-                ldb     #2
-ial_x           lda     b,x
-                rts
-ia_ptr          fcb     8,1,48,12,1,64,16,2,96,20,3,128,24,4,160 ; 1/16 px
-ia_dly          fcb     60,45,30,20,12  ; frames before the repeat
-ia_rate         fcb     8,6,4,3,2       ; frames between repeats
-ia_dbl          fcb     50,40,30,22,15  ; frames for a double click
-
 ; kms_held: A = a matrix index -> Z clear if that key is down now
 kms_held        pshs    a,x
                 tfr     a,b

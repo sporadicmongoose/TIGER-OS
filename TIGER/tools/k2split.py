@@ -12,6 +12,8 @@ The build stops here if
   piece one of another;
 - a piece writes to itself (it is read again: what it kept would be lost), or
   has a variable (RMB, or a store to a label of its own);
+- a piece has a JSR with an offset or by a pointer (k2_live looks for a BSR,
+  LBSR, JSR ,X or JSR label before a return address);
 - what an interrupt or reading a sector runs has got into a piece
   (tools/kpart.py's list)."""
 import os
@@ -58,7 +60,7 @@ def main(all_, lst, kout, pout):
             sys.exit("k2split: piece %d doesn't end with its mark" % i)
     # which piece each line is in: -1 the part that stays
     at, home, rows, past, stubs = -1, {}, [], False, set()
-    seq, marks = 0, []
+    low, marks = 0, []
     for a, k, f, lab, op, arg in lines(lst):
         if op == "equ":
             if lab not in ("K2_FRAME", "k2_end0", "kernal_end"):
@@ -67,9 +69,10 @@ def main(all_, lst, kout, pout):
             past = past or lab == "kernal_end"
             marks.append(lab)
             continue
-        if past:                                        # (one after the other)
-            at = 1 + seq // size
-            seq += k
+        if past:                                        # (one after the other, each
+            if a < low or at < 1:                       #   from the frame's start on)
+                at = max(at, 0) + 1
+            low = a
         if lab and not re.search(r"[@?$]", lab) and op != "equ":
             home[lab] = at
             if op == "bsr" and arg.split(";")[0].strip() == "k2_go":
@@ -77,7 +80,8 @@ def main(all_, lst, kout, pout):
         rows.append((a, f, at, op, arg))
         if lab == "k2_id":
             idat = a
-    if marks != ["K2_FRAME", "k2_end0", "kernal_end"] or home.get("d_Rstr") != 0 or home.get("p_DirSeek") != 1:
+    if marks != ["K2_FRAME", "k2_end0", "kernal_end"] or home.get("d_Rstr") != 0 or home.get("p_DirSeek") != 1 \
+            or home.get("p_LdApplic") != 2:
         sys.exit("k2split: the parts aren't where the listing should show them: %s" % marks)
     bad = []
     for a, f, at, op, arg in rows:
@@ -90,6 +94,8 @@ def main(all_, lst, kout, pout):
                 bad.append("$%04X %s: %s is in piece %d" % (a, f, w, h))
             if h >= 0 and h == at and op in STORES and not arg.strip().startswith("["):
                 bad.append("$%04X %s: %s is written, in piece %d" % (a, f, w, h))
+        if at >= 0 and op == "jsr" and re.search(r"\[|[^abd ]\s*,", arg.strip().lower()):
+            bad.append("$%04X %s: JSR %s: a form k2_live (kernal/k2.asm) can't tell" % (a, f, arg.strip()))
         if at >= 0 and op == "rmb":
             bad.append("$%04X %s: RMB in piece %d" % (a, f, at))
     kpart.K = lst

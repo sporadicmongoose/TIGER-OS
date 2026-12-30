@@ -834,8 +834,84 @@ ernd_w          leas    1,s
 ernd_p          adda    #'0
                 sta     ,u+
 ernd_x          rts
+; the deskTop could not be loaded (progs.asm), X = why: no room is not a
+; missing disk
+d_nodesk        leau    dlg_sysdisk,pcr
+                cmpx    #NO_MEMORY
+                bne     dnd_1
+                leau    dlg_nomem,pcr
+dnd_1           stu     <r0
+                lbra    d_DoDlgBox
+dlg_sysdisk     fcb     DEF_DB_POS|1
+                fcb     DBTXTSTR,16,24
+                fdb     s_sysd1
+                fcb     DBTXTSTR,16,38
+                fdb     s_sysd2
+                fcb     OK,16,70
+                fcb     0
+dlg_nomem       fcb     DEF_DB_POS|1
+                fcb     DBTXTSTR,16,24
+                fdb     s_nomem1
+                fcb     DBTXTSTR,16,38
+                fdb     s_nomem2
+                fcb     OK,16,70
+                fcb     0
+s_nomem1        fcb     BOLDON
+                fcc     "Not enough memory"
+                fcb     PLAINTEXT,0
+s_nomem2        fcn     "to load the deskTop."
+s_sysd1         fcb     BOLDON
+                fcc     "Please insert the"
+                fcb     PLAINTEXT,0
+s_sysd2         fcn     "TIGER system disk."
+
 er_dlg          fcb     DEF_DB_POS|1
                 fcb     DBVARSTR,12,30,a2
                 fcb     OK,2,72
                 fcb     0
 s_errn          fcn     "Error "
+
+; InpApply: the Input settings (inpCfg) into effect
+d_InpApply      pshs    d,x,y,u
+                ldb     inpCfg+5        ; the keyboard mouse's speeds
+                ldy     #kmsSpd
+                bsr     ia_set
+                ldb     inpCfg+14       ; the joystick's (Joystick panel)
+                ldy     #m_min
+                bsr     ia_set
+                ldx     #ia_dly         ; delay until repeat
+                ldu     #inpCfg+6       ; (ia_lvl goes on to the next, and to
+                bsr     ia_lvl          ;   the next table)
+                sta     <kb_delay
+                bsr     ia_lvl          ; repeat speed
+                sta     <kb_rate
+                bsr     ia_lvl          ; double-click
+                sta     dblClkTime
+                lda     inpCfg+13       ; (0.618) the joystick's port (0.717:
+                anda    #1              ;   bit 1 the hi-res interface, which
+                sta     joyPort         ;   Start-up sets up)
+                puls    d,x,y,u,pc
+ia_set          cmpb    #4              ; B = a level -> its start, acceleration
+                bls     ias_1           ;   and top speed at Y
+                ldb     #2
+ias_1           lda     #3
+                mul
+                ldx     #ia_ptr
+                abx
+                ldd     ,x
+                std     ,y
+                lda     2,x
+                sta     2,y
+                rts
+ia_lvl          ldb     ,u+             ; X = a table, U = where the level is -> A
+                cmpb    #4
+                bls     ial_x
+                ldb     #2
+ial_x           lda     b,x
+                leax    5,x
+                rts
+ia_ptr          fcb     8,1,48,12,1,64,16,2,96,20,3,128,24,4,160 ; 1/16 px
+ia_dly          fcb     60,45,30,20,12  ; frames before the repeat
+ia_rate         fcb     8,6,4,3,2       ; frames between repeats
+ia_dbl          fcb     50,40,30,22,15  ; frames for a double click
+

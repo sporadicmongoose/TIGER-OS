@@ -11,6 +11,7 @@ Loads the built Kernal image and tests:
   DoInlineReturn, PutDecimal, and REU stubs.
 """
 import os
+import re
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -28,6 +29,13 @@ for line in open(os.path.join(HERE, "geos_jumptable.txt")):
         JT[n] = GEOS_JT + (a - 0xC100)
 
 
+K2 = {}
+for line in open(os.path.join(HERE, "..", "build", "coco2", "k2syms.inc")):
+    m = re.match(r"(\w+)\s+equ\s+\$([0-9A-F]+)", line)
+    if m:
+        K2[m.group(1)] = int(m.group(2), 16)
+
+
 class Bus:
     def __init__(self):
         self.m = bytearray(65536)
@@ -37,6 +45,11 @@ class Bus:
         # SYSFONT ($7D00, include/memmap.inc) from System's "System Font"
         f = open(os.path.join(HERE, "..", "build", "coco2", "tiger8.bin"), "rb").read()
         self.m[0x7D00:0x7D00 + len(f)] = f
+        p = open(os.path.join(HERE, "..", "build", "coco2", "kpart2.bin"), "rb").read()[2048:]
+        for i in range(0, len(p), 2048):        # (the Kernal's pieces, each in 2K of the
+            self.m[0x5000 + i:0x5800 + i] = p[i:i + 2048]   # 64K: docs/kernal-parts.md)
+            self.m[K2["k2_slt"] + 2 + i // 1024] = 0x50 + (i >> 8)
+        self.m[K2["k2_src"]] = 2
 
     def read(self, a):
         return self.m[a]

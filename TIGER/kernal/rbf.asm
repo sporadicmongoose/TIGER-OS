@@ -196,75 +196,9 @@ gpn_x           std     ,x
 ; On TIGER every RBF volume carries GEOS metadata, so returns A = $FF,
 ; isGEOS = $FF, Z clear, X = 0.
 ;----------------------------------------------------------------------
-k_ChkDkGEOS     lda     #$FF
-                sta     isGEOS
-                andcc   #~CC_Z
-                ldx     #0
-                andcc   #~CC_C
-                rts
-
 ;----------------------------------------------------------------------
 ; SetGEOSDisk (1-320): Stamps volume. Returns success.
 ;----------------------------------------------------------------------
-k_SetGEOSDisk   lda     #$FF
-                sta     isGEOS
-                ldx     #0
-                andcc   #~CC_C
-                rts
-
-;----------------------------------------------------------------------
-; The allocation map (LSN 1 on): one bit a sector, bit 7 of the first byte
-; = LSN 0, 1 = in use. A 720K disk's map is 2 sectors (360 bytes), so the
-; calls below go through rbf_mapb, which keeps one map sector in MAPBUF
-; (rbf_msec = which; $FF = none, as each call starts).
-;----------------------------------------------------------------------
-; rbf_mapb: D = an LSN -> U = its byte in MAPBUF, A = its bit (the sector
-; holding it read first unless it is there). Carry set: the read failed.
-rbf_mapb        pshs    d,x
-                lsra                    ; map sector = LSN / 2048
-                lsra
-                lsra
-                cmpa    rbf_msec
-                beq     mb_h
-                sta     rbf_msec
-                inca
-                tfr     a,b
-                clra
-                ldx     #MAPBUF
-                lbsr    rbf_read_lsn
-                bcc     mb_h
-                lda     #$FF
-                sta     rbf_msec
-                orcc    #CC_C
-                puls    d,x,pc
-mb_h            ldd     ,s              ; byte = (LSN / 8) mod 256
-                lsra
-                rorb
-                lsra
-                rorb
-                lsra
-                rorb
-                clra
-                addd    #MAPBUF
-                tfr     d,u
-                ldb     1,s             ; bit = $80 >> (LSN mod 8)
-                andb    #7
-                leax    cbf_bits,pcr
-                lda     b,x
-                sta     ,s
-                andcc   #~CC_C
-                puls    d,x,pc
-
-; rbf_mapw: MAPBUF back to its map sector
-rbf_mapw        lda     rbf_msec
-                inca
-                tfr     a,b
-                clra
-                ldx     #MAPBUF
-                lbra    rbf_write_lsn
-
-cbf_bits        fcb     $80,$40,$20,$10,$08,$04,$02,$01
-
 ;----------------------------------------------------------------------
 ; SetDevice / ChangeDiskDevice (1-301, 1-302): Sets current drive.
 ;----------------------------------------------------------------------

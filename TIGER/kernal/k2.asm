@@ -16,7 +16,8 @@
 ; tools/k2split.py checks all three when the Kernal is built.
 ;
 ; The pieces: 0 dialog boxes and ErrorBox (dlgbox.asm), in the frame at start;
-; 1 folders, the allocation map and record files (dirs.asm). Each begins with a table of
+; 1 folders, the allocation map and record files (dirs.asm); 2 programs, accessories and
+; the deskTop loaded and started (progs.asm). Each begins with a table of
 ; LBRAs in the order of its stubs, and ends with 'K' and its number.
 ;
 ; Where they are is found at start-up (apps/kpart2.asm, "Kernal Part 2"),
@@ -24,9 +25,10 @@
 ;   k2_src  0: not known yet; only the piece in the frame can be called
 ;           1: on the system drive, a HyFS volume, from sector k2_adr on
 ;           2: in extended RAM's block k2_blk (a paging window's value), at
-;           k2_adr; or, with k2_blk 0, in the pool there is only the piece that
-;           isn't in the frame, and they change places (a stock 64K started
-;           from a floppy: made for two pieces)
+;           k2_adr; or, with k2_blk 0, in the 64K there are only the pieces
+;           that aren't in the frame, each in 2K somewhere (k2_slt),
+;           and the one wanted changes places with the one there (a stock 64K
+;           started from a floppy)
 ;----------------------------------------------------------------------
 K2_SIZE         equ     2048            ; whole sectors
 
@@ -39,6 +41,8 @@ db_sysop        bsr     k2_go
 db_sys          bsr     k2_go
 k_ErrorBox      bsr     k2_go
 k_ErrorText     bsr     k2_go
+db_nodesk       bsr     k2_go
+k_InpApply      bsr     k2_go           ; (piece 0: Start-up calls it)
 k2_st1
 k_Get1stDirEntry bsr    k2_go           ; piece 1
 k_GetNxtDirEntry bsr    k2_go
@@ -62,6 +66,33 @@ k_NextRecord    bsr     k2_go
 k_PreviousRecord
                 bsr     k2_go
 k_ReadRecord    bsr     k2_go
+rbf_mapb        bsr     k2_go
+rbf_mapw        bsr     k2_go
+k2_st2
+k_GetFile       bsr     k2_go           ; piece 2
+k_LdFile        bsr     k2_go
+k_LdApplic      bsr     k2_go
+k_StartAppl     bsr     k2_go
+k_LdDeskAcc     bsr     k2_go
+k_RstrAppl      bsr     k2_go
+k2_edt          bsr     k2_go
+k_GraphicsString
+                bsr     k2_go
+k_CRC           bsr     k2_go
+k_InitProcesses bsr     k2_go
+k_RestartProcess
+                bsr     k2_go
+k_EnableProcess bsr     k2_go
+k_BlockProcess  bsr     k2_go
+k_FreezeProcess bsr     k2_go
+k_UnblockProcess
+                bsr     k2_go
+k_UnfreezeProcess
+                bsr     k2_go
+k_ChkDkGEOS     bsr     k2_go
+k_SetGEOSDisk   bsr     k2_go
+k_FollowChain   bsr     k2_go
+k_DSdiv         bsr     k2_go
 
 ; the stack here: the stub's return, the caller's. Every register reaches the
 ; routine, and its caller again, as it was
@@ -74,6 +105,10 @@ k2_go           leas    -3,s
                 blo     k2g_1
                 inca
                 subb    #k2_st1-k2_st
+                cmpb    #k2_st2-k2_st1
+                blo     k2g_1
+                inca
+                subb    #k2_st2-k2_st1
 k2g_1           ldx     #K2_FRAME       ; its LBRA: 3 x the number in the piece
                 abx
                 lsrb
@@ -84,8 +119,8 @@ k2g_1           ldx     #K2_FRAME       ; its LBRA: 3 x the number in the piece
                 puls    cc,d,x
                 leas    3,s
                 rts
-k2g_2           ldb     k2_cur          ; another: the routine, k2_ret, the one
-                stx     5,s             ;   to put back
+k2g_2           lbsr    k2_live         ; another: the routine, k2_ret, the one
+                stx     5,s             ;   to put back ($FF: none)
                 ldx     #k2_ret
                 stx     7,s
                 stb     9,s
@@ -103,10 +138,13 @@ k2g_e1          lda     ,s
                 puls    cc,d,x
                 leas    4,s             ; (on to k2_ret: the frame as it was)
 k2_ret          pshs    cc,a            ; the routine's RTS: the piece that was
-                lda     2,s             ;   there before
+                lda     2,s             ;   there before, if it is still needed
+                inca
+                beq     k2_retx
+                deca
                 bsr     k2_in
                 bcs     k2_dead
-                puls    cc,a
+k2_retx         puls    cc,a
                 leas    1,s
                 rts
 k2_dead         ldb     #10             ; (its code is needed to go on at all)
@@ -133,7 +171,11 @@ k2i_go          pshs    d,x,y,u
                 ldx     k2_adr
                 lda     k2_src
                 lbeq    k2i_no
-                clr     k2_cur          ; (neither, until it is all there)
+                pshs    a
+                lda     k2_cur          ; (which was there: k2i_x)
+                sta     k2_was
+                puls    a
+                clr     k2_cur          ; (none, until it is all there)
                 com     k2_cur
                 deca
                 beq     k2i_dk
@@ -158,12 +200,20 @@ k2i_l           ldd     ,x++
                 stb     win3
                 stb     WIN_TR
                 bra     k2i_ck
-k2i_x           ldy     ,u              ; in the pool: the one in the frame goes
-                ldd     ,x              ;   where the other was
+k2i_x           ldx     #k2_slt         ; in the 64K: the one in the frame goes
+                lda     k2_was          ;   where the other was
+                lsla
+                leay    a,x
+                lda     k2_want
+                lsla
+                ldx     a,x
+                stx     ,y
+k2i_xl          ldy     ,u
+                ldd     ,x
                 sty     ,x++
                 std     ,u++
                 cmpu    #K2_FRAME+K2_SIZE
-                blo     k2i_x
+                blo     k2i_xl
                 bra     k2i_ck
 k2i_dk          abx                     ; on the system's HyFS volume
                 lda     curDrive
@@ -201,11 +251,52 @@ k2i_e           stx     2,s
                 orcc    #CC_C
                 puls    d,x,y,u,pc
 
+; k2_live (2026-12-30): B = the piece in the frame if something in it is still
+; running, else $FF: it needn't come back. A stock 64K reads a piece from the
+; drive, and a program's walk through a folder brought each back every time.
+; Running: a return address into the frame on the stack (what is before it is
+; a BSR or JSR). With tasks about, or a stack of a program's own: yes
+k2_live         ldb     k2_cur          ; (all but B kept)
+                pshs    a,x,y
+                ldx     sc_vec
+                cmpx    #sc_load
+                bne     k2l_x
+                cmps    #STACK_BASE
+                blo     k2l_x
+                leax    5+2+10,s        ; (from the stub's caller on)
+k2l_1           cmpx    #STACK_TOP-1
+                bhs     k2l_no          ; (past it: not the system's stack, or
+                ldy     ,x+             ;   nothing in it)
+                cmpy    #K2_FRAME+2
+                blo     k2l_1
+                cmpy    #K2_FRAME+K2_SIZE
+                bhs     k2l_1
+                leay    -2,y            ; 2 before it a BSR or JSR ,X (<);
+                lda     ,y              ;   3 before it an LBSR or JSR (>):
+                anda    #$CF            ;   tools/k2split.py allows no other
+                cmpa    #$8D            ;   form in a piece
+                beq     k2l_y
+                lda     ,-y
+                cmpa    #$17
+                beq     k2l_y
+                cmpa    #$BD
+                bne     k2l_1
+                bra     k2l_y
+k2l_no          cmps    #STACK_TOP
+                bhs     k2l_y
+                ldb     #$FF
+                bra     k2l_x
+k2l_y           ldb     k2_cur
+k2l_x           puls    a,x,y,pc
+
 k2_cur          fcb     0               ; the piece in the frame
 k2_want         fcb     0
 k2_src          fcb     0
-k2_adr          fdb     0
 k2_blk          fcb     0
+k2_was          fcb     0
+k2_adr          fdb     0               ; (just before k2_slt: k2i_x writes here when
+;   there was no piece in the frame)
+k2_slt          fdb     0,0,0           ; (k2i_x: where each piece is)
 k2_id           fdb     0               ; the pieces' sum (tools/k2split.py)
 
 ; copy B bytes from X to U
@@ -279,6 +370,8 @@ k2_t0           lbra    d_DoDlgBox
                 lbra    d_sys
                 lbra    d_ErrorBox
                 lbra    d_ErrorText
+                lbra    d_nodesk
+                lbra    d_InpApply
                 include "dlgbox.asm"
 k2_end0         equ     *
                 zmb     K2_FRAME+K2_SIZE-2-*

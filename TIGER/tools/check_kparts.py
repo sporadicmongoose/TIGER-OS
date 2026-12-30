@@ -22,8 +22,8 @@ if "--shots" in A:
     i = A.index("--shots")
     SH = A[i + 1]
     del A[i:i + 2]
-subprocess.run(["make", "-s", B + "tigerhy.vhd", B + "thistle.dsk", B + "system.dsk"], check=True, stdout=subprocess.DEVNULL)
-NAMES = "k2_src k2_adr k2_blk k2_cur K2_FRAME K2_SIZE k2_id app_h dt_h db_on".split()
+subprocess.run(["make", "-s", B + "tigerhy.vhd", B + "tigerhd.vhd", B + "thistle.dsk", B + "system.dsk"], check=True, stdout=subprocess.DEVNULL)
+NAMES = "k2_src k2_adr k2_blk k2_slt k2_cur K2_FRAME K2_SIZE k2_id app_h dt_h db_on".split()
 S = {}
 for l in open(B + "kernal720.lst", errors="replace"):
     m = re.match(r"^\s+([0-9A-F]{4})\s.*?\):\d+\s+(\w+)\s+equ\b", l) or re.match(r"^([0-9A-F]{4})\s.*?\):\d+(?: {9}|\s)(\w+)\b", l)
@@ -36,6 +36,7 @@ RUNS = {
     "mooh": (["--mooh"], True, (2, True)),
     "coco3": (["--machine", "coco3"], True, (2, True)),
     "coco3-128": (["--machine", "coco3", "--", "-ram", "128"], True, (1, False)),
+    "stock-rbf": ([], "rbf", (1, False)),
     "stock-floppy": ([], False, (2, False)),
     "coco3-floppy": (["--machine", "coco3"], False, (2, True)),
 }
@@ -46,7 +47,7 @@ def run(n):
     t = tempfile.mkdtemp(prefix="kparts")
     env = dict(os.environ)
     if hd:
-        shutil.copy(B + "tigerhy.vhd", t + "/h.vhd")
+        shutil.copy(B + ("tigerhd.vhd" if hd == "rbf" else "tigerhy.vhd"), t + "/h.vhd")
         shutil.copy(B + "thistle.dsk", t + "/t.dsk")
         env["IDEHD"] = t + "/h.vhd"
         s = ["at 95 type AL"] + ["at %d key enter" % k for k in (99, 125, 150)]
@@ -65,8 +66,13 @@ def run(n):
         bad.append("the pieces: k2_src %d, k2_blk %d, wanted %s" % (src, blk, want))
     f, z = S["K2_FRAME"], S["K2_SIZE"]
     if cur >= len(PART) // z or r[f:f + z] != PART[cur * z:(cur + 1) * z]:
-        d = [i for i in range(z) if r[f + i] != PART[(cur % 2) * z + i]]
+        d = [i for i in range(z) if r[f + i] != PART[(cur % (len(PART) // z)) * z + i]]
         bad.append("the frame isn't piece %d: %d bytes differ, first $%04X" % (cur, len(d), f + d[0] if d else 0))
+    if src == 2 and not blk:                        # in the 64K: each of the others in its place
+        for i in range(len(PART) // z):
+            a = r[S["k2_slt"] + 2 * i] * 256 + r[S["k2_slt"] + 2 * i + 1]
+            if i != cur and r[a:a + z] != PART[i * z:(i + 1) * z]:
+                bad.append("piece %d isn't at $%04X" % (i, a))
     if "DESK TOP".encode()[:-1] not in r:
         bad.append("no deskTop in memory")
     if "--keep" in sys.argv: print(t)
