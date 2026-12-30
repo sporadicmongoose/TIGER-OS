@@ -2,7 +2,7 @@
 
 As of 30 December 2026
 
-TIGER went from 0.720 to 0.8.83 between 12 and 30 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.8.84 between 12 and 30 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -32,6 +32,25 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.8.84 (30 December) [Kernal 0.2.71]
+
+#### Added
+
+- **The task bar is the default** on a MOOH and a Color Computer 3 with 512K that start from a hard drive or an SD card. The emblem opens the start menu, each open folder has a button, and the clock is at the right. **The menus are in the windows** and there is no menu bar at the top. A 64K machine and the floppies have the menu bar, as before.
+- **Ten commands for TigerSHELL:** cut, tr, uniq, cal, od, cmp, diff, find, du and man. `man ls` shows a page about ls.
+- **Settings > Sound has a page for each sound device,** with only the settings it has.
+
+#### Changed
+
+- The manual covers 0.8.82.
+
+#### Fixed
+
+- **TigerSHELL damaged files on HyFS drives** on a MOOH and a Color Computer 3, when a command's output went to a file, and with `cp` to another folder and `touch`. If you used these, run Verify Disk on the drive.
+- TigerSHELL can write files on a 64K machine with a HyFS drive.
+- A script went wrong after a command that had read a file.
+- An accessory with a menu of its own spoiled the menu bar of the program beneath it.
 
 ### 0.8.83 (30 December)
 

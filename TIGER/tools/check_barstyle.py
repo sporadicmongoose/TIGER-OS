@@ -39,6 +39,8 @@ def one(m, c):
     pref, style, rows = CASES[c]
     if style is None:
         style = 1 if m == "stock" else 2
+    if m == "stock" and style == 2:             # (no room for it on the deskTop there yet)
+        style = 1
     t = tempfile.mkdtemp(prefix="bar")
     subprocess.run([sys.executable, "tools/mkhdd.py", "--mb", "8", "--hyfs", "--system", B + "system.dsk", "--apps",
                     B + "tigertest.dsk", "--drives", "1,0,0,0", t + "/h.vhd"], check=True, stdout=subprocess.DEVNULL)

@@ -12,16 +12,17 @@ bar_style       ldb     #BS_MENU
                 lda     uiNoAsk
                 bita    #UB_MENU
                 bne     bst_x
-                ldb     #BS_TASK
+                incb                    ; BS_WIN
+                tst     mmuKind         ; (the deskTop has no room for the bar on
+                beq     bst_x           ;   a stock 64K yet)
+                incb                    ; BS_TASK
                 bita    #UB_TASK
                 bne     bst_x
-                tst     mmuKind         ; no choice made
-                beq     bst_w
                 lda     sysDrv
                 ldx     #driveType
                 lda     a,x
                 anda    #DRV_KIND
                 bne     bst_x
-bst_w           ldb     #BS_WIN
+                decb
 bst_x           stb     barStyle
                 rts
