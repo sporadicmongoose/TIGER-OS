@@ -311,7 +311,7 @@ $(BUILD)/banktest.dsk: $(BUILD)/system.dsk $(BUILD)/vmcore.mod $(BUILD)/vmbank.m
 $(BUILD)/atest.mod: apps/astart.inc $(BUILD)/aksyms.inc
 $(BUILD)/tigertest.dsk: $(BUILD)/tiger.dsk $(BUILD)/prcheck.mod $(BUILD)/hytest.mod $(BUILD)/dmtest.mod $(BUILD)/coltest.mod $(BUILD)/drawspd.mod $(BUILD)/drawtest.mod $(BUILD)/pictest.mod $(BUILD)/startmenu.mod $(BUILD)/wintest.mod $(BUILD)/fulltest.mod $(BUILD)/droptest.mod $(BUILD)/fhtest.mod $(BUILD)/gimetest.mod $(BUILD)/sndtest.mod $(BUILD)/tasktest.mod $(BUILD)/errtest.mod $(BUILD)/atest.aprog $(BUILD)/fntest.mod $(BUILD)/vmtest.mod $(BUILD)/lmtest.mod $(BUILD)/matest.mod $(BUILD)/vlirtest.bin $(BUILD)/extras.thm
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
-		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 64 $(DSKFILES) $(TESTAPPS) $@
+		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 16 $(DSKFILES) $(TESTAPPS) $@
 # the apps from the 2026-11-21 import, an in-house test disk only
 # (not for release): the 720K set and the six programs
 GAPPS := --app TigerBASIC=$(BUILD)/tigerbasic.mod --app Solitaire=$(BUILD)/solitaire.mod \

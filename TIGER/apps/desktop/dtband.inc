@@ -4,33 +4,33 @@
 DT_BAND_H       equ     104             ; its rows
 DT_BAND_S       equ     56              ; the last rows that hold TIGER alone
 DT_BAND_F       equ     82              ;   and all of TIGER OS
-                ldd     #$8F87
-                ldx     #$9F0F
-                ldy     #$BE1F
-                ldu     #$FC3F
+                ldd     #$9F1F
+                ldx     #$8F8F
+                ldy     #$C7C7
+                ldu     #$E3E3
                 lbsr    dbn_4
-                ldd     #$F87D
-                ldx     #$F0F9
-                ldy     #$E1F1
-                ldu     #$C3E1
+                ldd     #$F1F1
+                ldx     #$F8F9
+                ldy     #$FC7D
+                ldu     #$BE3F
                 lbsr    dbn_4
-                ldd     #$87C3
-                ldx     #$8F87
-                ldy     #$9F0F
-                ldu     #$BE1F
+                ldd     #$9F1F
+                ldx     #$8F8F
+                ldy     #$C7C7
+                ldu     #$E3E3
                 lbsr    dbn_4
-                ldd     #$FC3F
-                ldx     #$F87D
-                ldy     #$F0F9
-                ldu     #$E1F1
+                ldd     #$F1F1
+                ldx     #$F8F9
+                ldy     #$FC7D
+                ldu     #$BE3F
                 lbsr    dbn_4
-                ldd     #$C3E1
-                ldx     #$87C3
-                ldy     #$CF87
-                ldu     #$FF0F
+                ldd     #$9F1F
+                ldx     #$8F8F
+                ldy     #$C7C7
+                ldu     #$FBE3
                 lbsr    dbn_4
-                ldd     #$FF1F
-                ldx     #$FFFF
+                ldd     #$FFF1
+                ldx     #$FFF9
                 ldy     #$FFFD
                 ldu     #$FFFF
                 lbsr    dbn_4

@@ -21,6 +21,8 @@ ROWS = 104                       # nine items and what is under the last
 W, BASE, FOOT = 16, 13, ROWS - 4
 
 
+# (2026-12-30, the owner) the stripes are the title bar's own (uilib.asm, uw_sp):
+# 3 dots wide in every 8, down to the right
 def picture():
     cells, u, short = {}, 0, 0
     for ch in "TIGER OS":
@@ -38,7 +40,7 @@ def picture():
         for x in range(W):
             v = BASE - x
             w = math.floor(FOOT - y - max(0, v) * .35)
-            on = (w, v) in cells or (w > u + 3 and 1 <= x <= 14 and (x + y) % 9 < 4)
+            on = (w, v) in cells or (w > u + 3 and 1 <= x <= 14 and (x - y) % 8 < 3)
             r = r * 2 + (not on)
         p.append(r)
     # rows from the foot that hold TIGER alone, and all of it
