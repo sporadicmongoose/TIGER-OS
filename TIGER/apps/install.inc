@@ -853,7 +853,7 @@ s_self          fcn     "Install TIGER"
 s_swf           fcn     ".swap"
 s_swp           fcc     "TIGERSWP"
                 fcb     1
-s_vname         fcs     "HARD DISK"
+s_vname         fcs     "Hard Disk"
 
 in_t1           zmb     40
 in_nm           zmb     8

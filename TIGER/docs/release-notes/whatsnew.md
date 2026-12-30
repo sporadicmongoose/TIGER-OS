@@ -43,6 +43,7 @@ Newest first. The Kernal's number is in brackets where it changed.
 #### Changed
 
 - **The USER folder is now called User,** like the other folders' names. A drive you have already keeps USER, and it works as before: TIGER doesn't distinguish capitals in names.
+- **A new hard drive's name is Hard Disk,** no longer HARD DISK.
 
 #### Fixed
 
