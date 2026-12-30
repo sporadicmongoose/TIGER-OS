@@ -65,6 +65,8 @@ DRL_TEXT        equ     11              ; text from now on: A = the letters'
                                         ;   7: nothing, what is there stays)
 DRL_FILL256     equ     12              ; as FILL, A = the color itself, RRRGGGBB:
                                         ;   only where DSC_COLS says 256
+DRL_THEME       equ     13              ; (2026-12-30) X = the theme's extras (theme.inc XT_),
+                                        ;   0: the driver's own colors again
 
 ; the full part's exports, the same for every class; the class's follow
 DRX_FEATURES    equ     0               ; X = a buffer, D its size, U = the low

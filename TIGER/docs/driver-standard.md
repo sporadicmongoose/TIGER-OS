@@ -69,15 +69,17 @@ The module's type is `MT_DRIVR`, with the class at +13 and the lowest Kernal ver
 | 0 | FIND | is the device there? Carry set if not. Leaves the hardware as it was |
 | 1 | START | take the device, with the settings block in X. Carry set, X = the error: nothing has changed |
 | 2 | STOP | give everything back. May be called twice. Carry set, X = DEVICE_BUSY: something is using it (a program laid out for this screen), nothing has changed |
-| 3 up | the class's | display: 3 HIDE and 4 SHOW (a full-screen program comes and goes; no memory is given back), 5 COLOURS (the monitor or the palette changed), 6 PUT, 7 GET and 8 COPY (a piece of one row, a bit a dot: below), 9 SCREEN (X = its size, colours, bytes a row, bits a dot and blocks now: DSC_ in driver.inc), 10 FILL, 11 TEXT and 12 FILL256 (below) |
+| 3 up | the class's | display: 3 HIDE and 4 SHOW (a full-screen program comes and goes; no memory is given back), 5 COLOURS (the monitor or the palette changed), 6 PUT, 7 GET and 8 COPY (a piece of one row, a bit a dot: below), 9 SCREEN (X = its size, colours, bytes a row, bits a dot and blocks now: DSC_ in driver.inc), 10 FILL, 11 TEXT, 12 FILL256 and 13 THEME (below) |
 
 **PUT, GET, COPY:** A = the row, B = the first group of 8 dots, X = how many groups, Y = the dots (1 = black; COPY: the row to copy from, in its own colours), U = which of the dots to draw (PUT). Always inside the screen; every register kept. The Display Manager draws with these alone and knows no screen of its own. A fill is Rectangle, a scroll is COPY row by row.
 
 **TEXT:** A = the letters' color from now on, B = what is behind them, a color, or bit 7: nothing.
 
-**FILL:** A = one of the 16 colors by its number, the rectangle as for Rectangle; every register kept. Only a screen with 16 colors needs it. The numbers are EGA's: 0 black, 15 white, the opposite of n is 15 - n. A screen with fewer colors gets dots, and the Display Manager makes them (DM_COLOR), once for all drivers.
+**FILL:** A = one of the 16 colors by its number, the rectangle as for Rectangle; every register kept. Only a screen with 16 colors needs it. The numbers are EGA's: 0 black, 15 white, the opposite of n is 15 - n. A screen with fewer colors gets dots, and the Display Manager makes them (DM_COLOR), once for all drivers. On a screen of 4 colors the driver applies the shared table (include/inks4.inc).
 
 **FILL256, and the 256 color slots:** as FILL, but A = the color itself, one byte `RRRGGGBB` (8 reds, 8 greens, 4 blues). It means a color, never a place in a palette, so a program that uses it runs unchanged on better video hardware. **Only a driver whose SCREEN says 256 colors has this call,** and shows the byte as it is. For screens with fewer the Display Manager turns the byte into a mix of the colors there are, by its own tables, once for all drivers; a driver may bring a better table. (The program's call and the tables: not built yet, section 10.)
+
+**THEME (2026-12-30; no driver has it yet):** X = the theme's second record (docs/themes.md, XT_), or 0: the driver's own colors again. The driver copies what fits its screen, XT_PAL16, or XT_PAL4 and XT_MIX4, for the monitor set; an offset of 0 there: it keeps its own. No address is kept, every register is.
 
 What only START and STOP need may be let go in between: the module is loaded again for them, and only what works stays in near memory. 1K is the aim; a screen's drawing takes more (the first is 3.8K, in the old screen's place).
 
