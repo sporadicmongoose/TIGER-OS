@@ -1,6 +1,6 @@
 # TIGER Manual
 
-As of 28 December 2026, TIGER 0.8.44
+As of 30 December 2026, TIGER 0.8.77
 
 This manual covers TIGER, the GEOS-inspired operating system for the Color Computer 2, with the Color Computer 3 and the Dragon 64 versions in development: what it is, how to use it, how to write programs for it, and every call in its API.
 
@@ -94,7 +94,7 @@ Each release has a zip for each way of using TIGER. The disk images in them are:
 | `TIGERHY.VHD` | The same in HyFS, TIGER’s own file system. `THISTLE.DSK` starts it, on IDE or as an emulator’s hard disk |
 | `TIGER2MB.DSK` | A small hard drive image that starts by itself on a CoCo SDC |
 | `MOOHSD.IMG` | A 30MB image for a MOOH's SD card. Write it to a microSD card with a raw-image writer |
-| `LNCHHD.DSK` | A launch disk for an image in the CoCo SDC’s drive 1, which Thistle cannot start yet |
+| `LNCHHD.DSK` | A 720K launch disk for an image in the CoCo SDC’s drive 1, which Thistle cannot start yet |
 | `TIGEROS.DSK` | The 720K recovery disk. It starts the machine when the hard drive cannot, and holds the system and the programs |
 
 THISTLE.DSK and LNCHHD.DSK hold only what is needed to start the machine. Everything else comes from the hard drive.
@@ -113,6 +113,10 @@ ENTER presses the solid button and BREAK the other. UP and DOWN choose, P opens 
 TIGER leaves other systems’ drives alone. On a drive with partitions it touches only its own. A drive with a PC’s partition table, a FAT volume or NitrOS-9’s 512-byte form is not offered. **Releases before 0.8.34 could damage such drives, so use this release’s disk.**
 
 On a CoCo SDC, put the install disk in drive 0 and the hard drive image in drive 1. To start TIGER afterwards, mount the image in drive 0. Install TIGER makes drives in the RBF file system; for a HyFS drive, use `TIGERHY.VHD`.
+
+**Updating.** Restart TIGER after you update it on a hard drive. The Kernal is in two parts, `.KERNAL` and the file “Kernal Part 2” in System, and both must be of the same version. If you update by hand, copy both.
+
+Each zip also has `TESTING.TXT`, which says how to try TIGER on a real Color Computer and what to tell us.
 
 ## Starting TIGER
 
@@ -142,9 +146,9 @@ This short session shows the deskTop. You need TIGER started and the deskTop ope
 
 1. **Look around.** The window shows the files and folders of a disk. The icons down the right are the drives, with the Trash below them. The menu bar runs across the top, with the date and time at the right.
 2. **Open a folder.** Double-click the `USER` folder. The bar under the window's title shows its path, `/USER`.
-3. **Make a folder.** Choose *folder > create*, or press CLEAR+U. Type a name and press ENTER.
+3. **Make a folder.** Choose *folder > create*, or press CLEAR+N. Type a name and press ENTER.
 4. **Copy a file.** Drag a file from the window onto another drive's icon. It goes into that drive's top folder. If a file with that name is there already, TIGER asks before replacing it.
-5. **Throw it away.** Select a file and choose *file > delete*, or press CLEAR+X. It moves to the Trash.
+5. **Throw it away.** Select a file and choose *file > delete*, or press CLEAR+K. It moves to the Trash.
 6. **Get it back.** Click the Trash. Its window can put a file back where it came from, delete files for good, or empty the Trash.
 7. **Go back up.** Choose *folder > up*, or press UP.
 8. **Open the Task Manager.** Press SHIFT+CLEAR+BREAK once. It shows what is running and how much memory is in use. Press BREAK, or close it, to return.
@@ -167,13 +171,17 @@ A window shows the files and folders of a disk. The icons down the right are the
 | --- | --- |
 | TIGER (the logo at the left) | TIGER info, deskTop info, Settings, System Info, and the desk accessories |
 | apps | The applications and accessories on the disk |
-| file | Open, duplicate, rename, delete, info, print |
+| file | Open, duplicate, cut, copy, paste, rename, delete, info, print |
 | folder | Create a folder, go to the disk's top folder, go up a folder |
-| view | Show files by icon, size, type, date or name, or show only the applications or the accessories |
+| view | Show files by icon, size, type, date or name, show only the applications or the accessories, or clean up the desk’s icons |
 | disk | Open, close, eject, and Disk Utilities (rename, copy, verify, format, partitions) |
-| options | deskTop options |
+| options | RESET, which starts TIGER again, and shut down |
 
-The menus show a small square before a shortcut's letter. The square stands for the CLEAR key: CLEAR+Z opens a file.
+The menus show a small square before a shortcut's letter. The square stands for the CLEAR key: CLEAR+O opens a file. On a Color Computer 3 the CTRL key does the same as CLEAR.
+
+**Copying with cut and paste.** Select a file and choose *file > copy* or *file > cut*. Open the folder it should go to and choose *file > paste*. This works with one file at a time.
+
+**Switching off.** Choose *options > shut down* before you switch the computer off. TIGER asks, finishes with the drives and goes to Disk BASIC. Then it is safe to switch off.
 
 ### Windows
 
@@ -189,13 +197,11 @@ Double-click a program and it runs. Double-click a GEOS document and it opens in
 
 | Extension | Program |
 | --- | --- |
-| `.TXT` `.ASC` `.DOC` `.MD` | TigerWRITE |
 | `.SNG` | Music |
-| `.SCR` `.PIC` | TigerPAINT |
-| `.DAF` | DAF Player |
-| `.Z3` `.Z5` | Zork |
 
-The deskTop looks for the program beside the file, then on the system drive. If the program is not there, or the extension is not in the table, the deskTop says the file is not a program or document. Music plays the song it was opened for. TigerWRITE and TigerPAINT are started, but they do not read these files in yet. Zork and the DAF Player are not on the release disks.
+The deskTop looks for the program beside the file, then on the system drive. If the program is not there, or the extension is not in the table, the deskTop says the file is not a program or document. Music plays the song it was opened for.
+
+TigerWRITE, TigerBASIC and TigerPAINT are being made again, and are out until their new versions are ready. Until then, text files and pictures have no default program.
 
 ### Desk accessories
 
@@ -237,26 +243,6 @@ TIGER finds programs, libraries, drivers and fonts along a search path (System, 
 
 Floppies are for starting, installing, recovery and exchanging files, not for running TIGER day to day. The recovery disk is one 720K disk, `TIGEROS.DSK`, with the system, the programs, the fonts and the wallpapers. TIGER still reads, writes and formats 360K disks.
 
-**The TW files.** The System folder also holds files whose names begin with `TW`. They are parts of TigerWRITE, which loads each one when it needs it so that it fits in 64K. Do not delete, rename or move them.
-
-| File | What it does |
-| --- | --- |
-| `TW Code` | Drawing and editing |
-| `TW Ov A` | Starting up, a new document, the About box |
-| `TW Ov B` | Save, and the “save changes?” question |
-| `TW Ov C` | Selecting text |
-| `TW Ov D` | Cut, copy and paste |
-| `TW Ov E` | The row of format boxes |
-| `TW Ov F` | The font menu |
-| `TW Ov G` | Applying a font or style |
-| `TW Ov H`, `TW Ov M` | Splitting text into pages |
-| `TW Ov I` | Save as |
-| `TW Ov J` | Search |
-| `TW Ov K` | Change (find and replace) |
-| `TW Ov L` | Keeping the document’s pages in memory |
-| `TW Ov N`, `TW Ov O` | Printing |
-| `TW Overlays` | All the `Ov` parts in one file, for machines with virtual memory |
-
 ### Copying and moving files
 
 Drag a file or folder onto another drive's icon to copy it. It goes into that drive's top folder. Folders can hold folders.
@@ -268,6 +254,14 @@ Delete moves a file to the Trash. Every disk has its own hidden Trash. The Trash
 ### Ejecting
 
 Choose *disk > eject* to close the disk's window and stop the drive so the disk can come out. TIGER refuses while memory is kept in that disk's swap file.
+
+### Checking and formatting a disk
+
+**Verify Disk** checks a disk and, on a HyFS drive, repairs it. It looks first and writes nothing, says what is wrong, and repairs only when you say Yes. Files that no folder names any more go into a folder called “Lost Files”.
+
+Run Verify Disk once on a HyFS drive that was used with an earlier version. Before 0.8.59, moving a folder could damage what was in it. Before 0.8.64, copying files onto a well-used HyFS drive could lose one.
+
+**Format** erases a disk. It names the drive and asks again before it erases a TIGER system disk. **In versions from 0.721 to 0.8.73, Format could erase another drive than the one it named.** If you still use one of those, take the disks out of the other drives first.
 
 ## The keyboard and pointer
 
@@ -302,25 +296,32 @@ The arrow keys work in a dialog box too. RIGHT, DOWN or TAB move the dotted focu
 
 | CLEAR + | Does |
 | --- | --- |
-| Z, H, M, X, Q, P | file: open, duplicate, rename, delete, info, print |
-| U, /, \\ | folder: create, top, up |
-| G, S, T, Y, N | view: by icon, size, type, date, name |
-| O, J, K, L, V, F | disk: open, close, rename, copy, verify, format |
-| R | Reset |
+| O, D | file: open, duplicate |
+| X, C, V | file: cut, copy, paste |
+| 2 (F2) | file: rename |
+| K, or DELETE (SHIFT+LEFT) | file: delete |
+| I, P | file: info, print |
+| N, /, \\ | folder: create, top, up |
+| W, E | disk: close, eject |
 
 Without CLEAR, the keys A to D choose a drive and 1 to 9 go straight to a page. With a window open, the arrow keys move the selection (LEFT and RIGHT one file, UP and DOWN one row, the view scrolling as needed) and ENTER opens the selected file or folder. With no window open, ENTER opens the selected disk. UP with nothing selected goes up a folder. CLEAR+UP goes to the disk's top folder.
 
 ### In every program
 
+TIGER uses the same keys as other systems do today. Programs take them on as they are updated. Notepad already has cut, copy, paste and select all.
+
 | Keys | Does |
 | --- | --- |
-| CLEAR+Q | Quit to the deskTop |
-| CLEAR+X, CLEAR+C, CLEAR+T | Cut, copy, paste text |
-| CLEAR+U | Undo |
-| SHIFT+CLEAR+S | Save |
-| SHIFT+CLEAR+C | Close the document |
+| CLEAR+X, CLEAR+C, CLEAR+V | Cut, copy, paste |
+| CLEAR+A | Select all |
+| CLEAR+Z | Undo |
+| CLEAR+N, CLEAR+O, CLEAR+S | New, open, save |
+| CLEAR+P, CLEAR+F | Print, find |
+| CLEAR+W, CLEAR+Q | Close the window, quit to the deskTop |
 | F1 (CLEAR+1) | Help |
 | ESC | Leave the current mode, or cancel |
+
+On a Color Computer 3, CTRL works in place of CLEAR for all of these.
 
 ### Menus from the keyboard
 
@@ -364,7 +365,7 @@ TigerSHELL is a command shell in a window, for people who would rather type. It 
 | `cat` `more` `head` `tail` `cp` `mv` `rm` `touch` | Files |
 | `grep` `sort` `wc` | Finding, sorting and counting text |
 | `date` `df` `free` `uname` `mode` `clear` `help` | The system and the window |
-| `echo` `set` `unset` `sh` `true` `false` `exit` | Variables and scripts |
+| `echo` `set` `unset` `sh` `true` `false` `exit` | Variables and scripts. The commands clip and paste use the clipboard |
 
 The names `dir`, `type`, `copy`, `del`, `ren`, `md`, `cls` and `ver` work too. `mode 32`, `mode 40` and `mode 64` set the number of columns.
 
@@ -411,7 +412,7 @@ Settings is one window. The categories are listed at the left: Display, Keyboard
 - **Clock:** the time and date, and how they are shown: 12 or 24 hours, and the order of the date.
 - **Display:** black and white or artifact colour, on a Color Computer 3 the kind of monitor, RGB or composite (start-up asks once, and the answer is kept), a White or a Green look (Green is clearer on a TV), the size of the names under icons, and the desk's background and wallpaper.
 - **Input:** the joystick, the hi-res mouse interfaces (the CoCo Max 3 adapter on the right or left port, and Colorware’s CoCo Max Hi-Res Input Module) and the keyboard mouse: its keys, speed and the double-click time.
-- **Sound:** the sound device, and the voice used for speech.
+- **Sound:** the sound device, and the voice used for speech. Music and speech need one: a Speech/Sound Cartridge, a Games Master Cartridge or an Orchestra-90. The computer’s own sound makes tones and beeps only.
 
 Settings that change what the hardware does take effect when you leave the panel.
 
@@ -436,7 +437,7 @@ TIGER has user accounts. At the first start, Set up TIGER asks for your name and
 
 ### The screen
 
-On a Color Computer 3, *Settings > Display > Screen* chooses how the deskTop is shown. Colour shows it in black, blue, orange and white, as artifact colours look on a Color Computer 2. 640 x 225 and 320 x 225 give sharper desks in the GIME’s own modes, with 128K or more. A new Color Computer 3 system starts in 320 x 225. A Color Computer 3 with a 6309 copies screen rows several times faster.
+On a Color Computer 3, *Settings > Display > Screen* chooses how the deskTop is shown. Colour shows it in black, blue, orange and white, as artifact colours look on a Color Computer 2. 640 x 225 and 320 x 225 give sharper desks in the GIME’s own modes, with 128K or more. A new Color Computer 3 system starts in 320 x 225. With 512K there are two color screens as well, “320, 16 colors” and “640, 4 colors”. They are used from the next start, and so is the change back. A Color Computer 3 with a 6309 copies screen rows several times faster.
 
 ### The Task Manager
 
@@ -855,7 +856,7 @@ CLEAR works as the shortcut key, as the Commodore key does in GEOS. CLEAR plus a
 
 The Kernal gives every dialog box keyboard control without any work from your program: the arrows and TAB move the focus between buttons, and ENTER presses the focused button. In your own windows, follow the same rules. The arrows move the selection or the cursor, ENTER is the default action, and BREAK cancels or leaves. Do not use CLEAR+1: it opens the menu bar.
 
-On the Color Computer 3, the Alt key can act as the shortcut key, and F1 and F2 give the same codes as CLEAR+1 and CLEAR+2, so a program behaves the same on both.
+On the Color Computer 3, CTRL with a key gives the same code as CLEAR with it, and F1 and F2 give the same codes as CLEAR+1 and CLEAR+2, so a program behaves the same on both.
 
 ### Keys every program should honour
 
@@ -863,14 +864,16 @@ So that the same keys always do the same thing, TIGER reserves these:
 
 | Keys | Does |
 | --- | --- |
+| CLEAR+X, CLEAR+C, CLEAR+V | Cut, copy, paste |
+| CLEAR+A | Select all |
+| CLEAR+Z | Undo |
+| CLEAR+N, CLEAR+O, CLEAR+S | New, open, save |
+| CLEAR+P, CLEAR+F | Print, find |
+| CLEAR+W | Close the window |
 | CLEAR+Q | Quit to the deskTop |
-| CLEAR+X, CLEAR+C | Cut, copy |
-| CLEAR+T, CLEAR+W | Paste text, paste picture |
-| CLEAR+U | Undo |
-| SHIFT+CLEAR+S | Save now |
-| SHIFT+CLEAR+C | Close the document |
-| SHIFT+CLEAR+P | Print |
 | F1 (CLEAR+1) | Help |
+| F2 (CLEAR+2) | Rename |
+| SHIFT+LEFT | Delete |
 | F10 (CLEAR+0) | The menu bar from the keyboard |
 | ESC | Leave the current mode or tool, or cancel |
 | BREAK | Stop printing or a long operation |
@@ -1023,11 +1026,23 @@ A game, a paint program or a slide show may take the whole screen in a mode the 
 3. Draw. While a full-screen mode is on, DM\_BLIT, DM\_READ, DM\_SCROLL and DM\_FILL draw in that mode, with buffers in its own packing (1, 2 or 4 bits a dot, as the screen holds them). DM\_FILL and DM\_SCROLL work in whole bytes. `DM_VSYNC` waits for the next frame, so movement does not tear, and `DM_PALETTE` sets the colours on a screen that has a palette.
 4. `DM_GUI` brings back the deskTop, with the screen, the palette, the pointer and the menus as they were.
 
-Whatever a program does, CLEAR+BREAK returns to the deskTop. A program should still call `DM_GUI` before it ends. On the Color Computer 2, the modes are the VDG’s RG2, CG3, RG3 and CG6. On the Color Computer 3, they are the GIME’s: 2 colours at 128 to 640 dots across, 4 colours at up to 640, and 16 colours at up to 320, at 192, 200 or 225 lines. Full-screen modes work on the Color Computer 2, on a MOOH and on the Color Computer 3. A program must still be ready for carry set, if a machine cannot show the mode. Showing one screen while drawing in another (`DM_FLIP`) is planned.
+Whatever a program does, CLEAR+BREAK returns to the deskTop. A program should still call `DM_GUI` before it ends. On the Color Computer 2, the modes are the VDG’s RG2, CG3, RG3 and CG6. On the Color Computer 3, they are the GIME’s: 2 colours at 128 to 640 dots across, 4 colours at up to 640, and 16 colours at up to 320, at 192, 200 or 225 lines. A program must be ready for carry set, if a machine cannot show the mode.
+
+**Two screens.** In a GIME mode a program can draw on one screen while the other shows. Add $80 to B for `DM_FULL`, draw, then call `DM_FLIP`: the finished picture is shown from the next frame. The screen you draw on next holds the picture before the one now shown, so redraw what moved in the last two pictures. Two screens take twice the memory. If `DM_FULL` answers carry set, ask again without the $80 and use `DM_VSYNC` instead.
+
+### Drawing with a record: the Draw Library
+
+The Draw Library follows X11’s idea. One record says how to draw: colors, line width, origin, clip box, font and style. Each call says only what to draw and where. Nothing is drawn outside the clip box or the screen, and the calls work on any of the deskTop’s screens.
+
+1. Reserve `GC_SIZE` bytes for the record, point U at it and call `DR_INIT`. It is set to the whole screen, black on white, lines 1 dot wide.
+2. Change what you need, such as `GC_FG` for the color or `GC_LW` for the line width.
+3. Call `DR_FILL`, `DR_LINES`, `DR_TEXT` and the others, with a list of shapes in X and how many there are in B.
+
+The library also keeps pictures in far memory, up to 1023 by 255 dots, and draws into them as on the screen. A stock 64K machine has none, so a program must be ready for carry set. The SDK’s `draw` example shows the start of all this.
 
 ### The video drivers
 
-Program authors do not call the video driver; the Display manager does. Two drivers share the work. “Video” is loaded on every machine. “GIME Video” is loaded only when a program asks for one of the Color Computer 3’s own screens, so a Color Computer 2 keeps that memory. The Kernal reports each screen row it changes through a hook that a video driver can take over, which is how a driver for a different screen follows what the deskTop draws.
+Program authors do not call the video driver; the Display manager does. It knows no screen of its own: it asks the driver to put, get, copy and fill pieces of rows. A new screen therefore needs a driver and no change to any program. Colors have numbers, 0 to 15 in EGA’s order, and `DM_COLOR` draws with them. A screen with fewer colors shows dots.
 
 ### How the interface is drawn
 
@@ -1109,6 +1124,22 @@ The numbers must not be in `a0` to `a9`, nor in `$2000` to `$3FFF` on a machine 
 
 The Console is a text window for programs that talk in lines of text, such as a shell or a language. TigerSHELL uses it. A program includes `include/conlib.inc` and `apps/conlib.asm`, fills in a record with the window’s place and size, and calls `CN_OPEN`. It then writes with `CN_PUTS`, and passes keys to `CN_KEY`, which edits the input line, keeps a history and says when ENTER was pressed. `CN_MODE` chooses 32, 40 or 64 columns. A program that writes and then waits for something other than a line calls `CN_FLUSH` first.
 
+## Windows of a program’s own
+
+The window manager, new in 0.8.59, gives a program up to eight windows that can be moved and overlap. The program fills a record with the window’s size, title, menu and event routine, and calls `WM_OPEN`. From then on the system calls the event routine: to draw a part, for a key, for a press of the button, before the window closes. Draw the inside with the Draw Library only, using the record that the event brings. A few calls are not built yet, and Part 4 marks them.
+
+## Scrolling
+
+A program whose window shows part of something longer uses a view. It says how long the document is, and draws only the rows it is asked for. The view keeps the place, moves what is on the screen and gives the scroll bar its numbers. A document may have up to 8,388,607 lines, kept wherever the program likes. For now a program includes the code, `apps/scrlib.asm`, from TIGER’s source.
+
+## Files by handles, and the terminal
+
+Beside GEOS’s file calls, TIGER has a set that follows POSIX: open, close, read, write, seek, folders and pipes. A file, a pipe and the terminal are all handles, read and written with the same calls. Handles 0, 1 and 2 are the terminal, which understands VT100/ANSI codes. Names use `/`, and `HD0:/...` names another drive. Bytes are never changed on the way.
+
+## The clipboard
+
+Programs share one clipboard. A copy may be there in several kinds at once, the richest first and plain text last, and the program that pastes takes the best kind it knows. It holds up to 32,512 bytes. It stays when the program ends, but not when the computer is started again. For plain text, `clip_put` and `clip_get` in `clipstub.asm` are enough.
+
 ## Background tasks with the Scheduler
 
 A program can start tasks that run beside it: printing, sound sequencing, or a long job done in small steps. The Scheduler runs them.
@@ -1158,6 +1189,8 @@ The rest of an entry belongs to the Scheduler.
 Work in small steps, such as one sector or one buffer, and call `Yield` between them. A click is then answered within a frame. A task that never yields makes the whole system seem stuck, and SHIFT+CLEAR+BREAK is the only way out.
 
 ## Drivers
+
+**The driver standard.** Since 0.8.51 a driver can come in two parts that find each other by name. The low part talks to the hardware and stays small, about 1K. The full part has the settings, the name and the slow work, runs in far memory and never touches a hardware port. The names are `Class.Name`, such as `Display.GIME`. The display driver uses the standard now, and new drivers should be written to it. It is in `docs/driver-standard.md` in TIGER’s source.
 
 A driver is a module that connects one manager to one piece of hardware. Drivers are loaded when they are needed, so the Kernal core stays small. This chapter describes disk drivers, the kind that exist today.
 
@@ -1248,7 +1281,7 @@ The tests load the Kernal and a module into the simulator and call each entry th
 
 ### The TIGER SDK
 
-You do not need TIGER’s source to write a program for it. Each release has an SDK, `tiger-0.8.44-sdk.zip` for this one, with the headers, the module builder, a tool that puts a program on a TIGER disk, and a guide. You need `lwasm`, Python 3 and `make`.
+You do not need TIGER’s source to write a program for it. Each release has an SDK, `tiger-0.8.77-sdk.zip` for this one, with the headers, the module builder, a tool that puts a program on a TIGER disk, and a guide. You need `lwasm`, Python 3 and `make`.
 
 ```
 cd examples/hello
@@ -1261,6 +1294,7 @@ make run  DISK=~/TIGEROS.DSK      # the same, then the emulator
 | --- | --- |
 | `hello` | The smallest program: a dialog box |
 | `counter` | A full application: menu bar, keyboard, pointer, MainLoop |
+| `draw` | The Draw Library: a drawing record, shapes and text, an origin and a clip box |
 | `bigmem` | Linear memory: more data than the 64K holds, and what to do when there is no room |
 | `today` | A desk accessory |
 | `virtualhd` | A disk driver for the simplest hardware there is |
@@ -1413,11 +1447,73 @@ Made with the `DM` macro (`JSR IOCall` followed by the function byte), from `inc
 | `DM_FULL` | 108 | A = mode (0 to 3: RG2, CG3, RG3, CG6, with B = the colour set; $10 to $24: a GIME mode, with B = lines: 0 for 192, 1 for 200, 2 for 225) | Starts a full-screen mode. X = its record. Carry set if this machine cannot show it (X = the error) |
 | `DM_GUI` | 111 |  | Back to the deskTop |
 | `DM_PALETTE` | 114 | A = 0 to 15 with B = an RGB code (R1 G1 B1 R0 G0 B0); or A = $FF with X = 16 codes | Sets the colours of a full-screen mode. Carry set if it has no palette |
-| `DM_FLIP` | 117 |  | Two screens, one shown while you draw in the other. Not built yet: carry set |
-| `DM_MODES` | 120 |  | X = the list of modes this machine has |
+| `DM_FLIP` | 117 |  | Two screens (DM\_FULL with $80 added to B, a GIME mode only): shows the one drawn on from the next frame, and drawing goes to the other. Waits for the frame. Carry set, X = INV\_PARAM: only one screen |
+| `DM_MODES` | 120 |  | X = a buffer, D = its size (169 is enough): the list of this machine’s modes is copied into it. Carry set, X = the error |
 | `DM_VSYNC` | 123 |  | Waits for the next frame |
+| `DM_COLOR` | 126 | r2L/r2H, r3/r4 = a rectangle, A = a color (0 to 15) or a role (DMC\_), B = 0 an area, 1 a line, 2 the text from now on (X = the color behind it, or $FFFF for none) | Draws in color on the deskTop’s screens. After B = 2, put the text back with A = 0, X = 15. Carry set in a full-screen mode |
 
 DM\_FULL’s record is read with these offsets: `DMR_MODE` 0, `DMR_WIDTH` 1 (2 bytes, dots), `DMR_LINES` 3 (2), `DMR_COLS` 5 (2, 4 or 16), `DMR_BPR` 6 (2, bytes a row) and `DMR_BYTES` 8 (2, the screen’s size). It holds no addresses.
+
+### Draw Library calls
+
+Made with the `DRAW` macro, from `include/draw.inc`. U = the drawing record for every call. Places are signed 16-bit dots from the record’s origin. In a list, X = the shapes one after the other and B = how many. Registers are kept except where one is returned. Carry set: X = the error.
+
+| Call | In | Does |
+| --- | --- | --- |
+| `DR_INIT` |  | Fills the record: the whole screen, black on white, 1 dot |
+| `DR_LINES` | X = points, B | Joined lines |
+| `DR_SEGS` | X = pairs of points, B | Separate lines |
+| `DR_RECTS` | X = boxes, B | Outlines |
+| `DR_FILL` | X = boxes, B | Filled boxes |
+| `DR_POLY` | X = points, B (34 at most) | A filled polygon |
+| `DR_ARCS`, `DR_FARCS` | X = arcs, B | Arcs as a line, or filled |
+| `DR_TEXT` | X = text, B = its length (0: to a 0 byte), Y = a point | Text, its left end on the base line |
+| `DR_WIDTH` | X = text, B = its length | D = its width in dots |
+| `DR_NUMBER` | X = a number, Y = a point, B = PutDecimal’s bits and width | A number |
+| `DR_COPY` | X = a `CP_` record | Copies a part of the screen or of a picture |
+| `DR_IMAGE` | X = an `IM_` record | Draws the program’s own bytes, 1 bit a dot |
+| `DR_CLEAR` | X = boxes, B | Boxes in the background color |
+| `DR_NEWPIC` | X = width, Y = height, B = bits a dot (0: the screen’s) | A = a new picture in far memory, white. Carry set on a stock 64K |
+| `DR_FREEPIC` | A = the picture | Lets it go |
+
+The record’s fields are `GC_FUNC` (`GXF_COPY` or `GXF_INVERT`), `GC_FG`, `GC_BG` ($FF: none), `GC_LW`, `GC_PIC` (0: the screen), `GC_X`, `GC_Y`, `GC_L`, `GC_R`, `GC_T`, `GC_B`, `GC_FONT` and `GC_STYLE`. The calls are not for background tasks or full-screen modes.
+
+### Window manager calls
+
+Made with the `WM` macro, from `include/winlib.inc`. A = the window’s handle, 1 to 8.
+
+| Call | In | Does |
+| --- | --- | --- |
+| `WM_OPEN` | X = a `WN_` record | Opens a window in front. A = its handle |
+| `WM_CLOSE` | A | Closes it without asking. When the last one closes, the program ends |
+| `WM_DIRTY` | A, B = 0 all, 1 the part in r2L, r2H, r3, r4 | Asks for that part to be drawn again |
+| `WM_BEGIN`, `WM_END` | A | Lends a drawing record in X, and takes it back. Carry set, X = `WIN_COVERED`: use `WM_DIRTY` |
+| `WM_GET` | A, X = a `WS_` record | Fills it with the window’s place, size and state |
+| `WM_SET` | A, B = a `WSET_` field, X = the value | Changes the title, menu, size, place or state |
+| `WM_NEXT` | A = 0 the front one, else a window | A = the next one back, 0 for no more |
+| `WM_AREA` |  | r2 to r4 = the room for windows, A = `WC_` bits |
+| `WM_METRICS` | X = a `WT_` record | Fills it with the sizes of title bars and menus |
+| `WM_POPUP` | X = a menu table | Not built yet |
+
+The event routine is called with A = the event, X = its record and Y = the window’s own value. The events built so far are `WE_DRAW`, `WE_RESIZE`, `WE_PRESS`, `WE_RELEASE`, `WE_KEY`, `WE_CLOSE` (carry clear to let it close), `WE_FRONT`, `WE_BACK`, `WE_HIDDEN`, `WE_SHOWN` and `WE_MOVE`.
+
+### Scrolling calls
+
+Made with the `SCRL` macro, from `include/scroll.inc`. U = the view’s record. B:X = a 24-bit line number.
+
+| Call | In | Does |
+| --- | --- | --- |
+| `SCRL_OPEN`, `SCRL_ALL` |  | Starts the view, or draws all of it again |
+| `SCRL_TO`, `SCRL_BY` | B:X = a line, or a signed number of lines | Goes there, or that far |
+| `SCRL_DO` | A = an action, `SCRLA_UP` to `SCRLA_BOTTOM` | Line, page, start or end |
+| `SCRL_SHOW` | B:X = a line | Scrolls only as far as needed to show it |
+| `SCRL_DOCLEN` | B:X = the new length | The document has changed its length |
+| `SCRL_ROLL` | A = rows, X = the first and last row | Moves rows inside the view, as a terminal does |
+| `SCRL_REDRAW` | X = the first and last row | Asks for those rows again |
+| `SCRL_BAR` |  | A = the position, B = the last, for `UI_PAGER` |
+| `SCRL_HIT` | A = `UI_PGHIT`’s answer | Scrolls to where the bar was clicked |
+
+`SCRL_TO`, `SCRL_BY`, `SCRL_DO`, `SCRL_SHOW`, `SCRL_DOCLEN` and `SCRL_HIT` answer A = 1 when the place moved, and the scroll bar must then be drawn again.
 
 ### TigerDraw
 
@@ -1661,6 +1757,58 @@ Call it with the `MA` macro (`JSR MACall`, then the function byte), from `includ
 
 The header also names whole-number, angle and list calls. They are not built yet and return `NOT_AVAILABLE`.
 
+## Files by handles
+
+Made with the `TTY` macro, from `include/tty.inc` and then `include/file.inc`. A = the handle, X = a name or a buffer, Y = a count. Handles 0, 1 and 2 are the terminal. There are 16 handles in all, and they are closed when the program ends. The calls are not for background tasks.
+
+| Call | In | Does |
+| --- | --- | --- |
+| `TTY_OPEN` | X = a name, B = `O_` flags | A = a handle |
+| `TTY_CLOSE` | A | Closes it |
+| `TTY_READ` | A, X = a buffer, Y = at most | Y = how many bytes came, 0 at the end |
+| `TTY_WRITE` | A, X = the bytes, Y = how many | Y = how many were taken |
+| `TTY_DUP2` | A = a handle, B = the other | B becomes the same as A |
+| `FD_DUP` | A | A = another handle for the same thing |
+| `FD_LSEEK` | A, X = 4 bytes (signed), B = `SEEK_SET`, `SEEK_CUR` or `SEEK_END` | Moves the place. The 4 bytes = the new place |
+| `FD_STAT`, `FD_FSTAT` | X = a name, or A = a handle; Y = an `ST_` record | Fills in the kind, size, date and owner |
+| `FD_UNLINK` | X = a name | Deletes a file. Not while it is open |
+| `FD_RENAME` | X = the old name, Y = the new one | On the same drive only |
+| `FD_MKDIR`, `FD_RMDIR` | X = a name | Makes a folder, or removes an empty one |
+| `FD_CHDIR`, `FD_GETCWD` | X = a name, or X = a buffer and Y = its size | Changes or tells the current folder |
+| `FD_OPENDIR`, `FD_READDIR`, `FD_REWINDDIR` | X = a name; A and X = a `DE_` record; A | Reads a folder, one entry at a time. Y = 0 at the end |
+| `FD_FTRUNCATE` | A, X = 4 bytes | Sets the length |
+| `FD_FSYNC` | A | Writes everything to the disk |
+| `FD_PIPE` |  | A = the end to read, B = the end to write. 256 bytes |
+
+The flags are `O_RDONLY`, `O_WRONLY`, `O_RDWR`, `O_NONBLOCK`, `O_CREAT`, `O_TRUNC`, `O_APPEND` and `O_EXCL`. `FD_SPAWN`, `FD_WAIT` and `FD_EXIT` are not built yet, and neither are pseudo-terminals and the serial line.
+
+Three things differ from POSIX. `O_TRUNC` empties the file at once. An open file cannot be unlinked. Writing past the end fills the gap with zeros, which take room on the disk.
+
+| Code | Name | Means |
+| --- | --- | --- |
+| `$74` | `ESPIPE` | A terminal or a pipe has no place to go to |
+| `$75` | `ENOTDIR` | A part of the name is not a folder |
+| `$76` | `EMFILE` | All handles are in use |
+| `$77` | `EPIPE` | Nobody reads this pipe any more |
+| `$78` | `EAGAIN` | Nothing there yet, or no room yet |
+| `$79` | `EBADF` | Not an open handle |
+| `$7A` | `ENOTTY` | Not a terminal |
+| `$7B` | `EBUSY` | The file is open |
+| `$7C` | `EINTR` | Interrupted |
+
+## Clipboard
+
+Made with the `CLIP` macro, from `include/clip.inc`. Lengths and places are 24 bits. Buffers and records are in near memory.
+
+| Call | In | Does |
+| --- | --- | --- |
+| `CB_CLEAR` | B:X = the bytes needed for all kinds, 0 if not known | Begins a new copy. Carry set, X = `INSUFF_SPACE`: no room, and the copy before is still there |
+| `CB_PUT` | X = a `CR_` record | Adds a piece to one kind |
+| `CB_KINDS` | X = a buffer, A = its size | The kinds, a byte each. A = how many, Y = a number that is another after every change |
+| `CB_GET` | X = a `CR_` record | D = how many bytes were read, 0 at the end |
+
+The kinds are `CBK_TEXT` 1, `CBK_TSCRAP` 2, `CBK_PSCRAP` 3 and `CBK_FILES` 4. Kinds from 128 up are a program’s own. For one kind that is in memory whole, `clip_put` (A = the kind, X = the bytes, Y = how many) and `clip_get` (A = the kind, X = a buffer, Y = its size; D = the bytes put there) are enough.
+
 ## Console
 
 Call it with the `CN` macro from `include/conlib.inc`, with U pointing at the console’s record. Every register not returned is kept.
@@ -1683,14 +1831,19 @@ Call it with the `CN` macro from `include/conlib.inc`, with U pointing at the co
 
 ## Sound Manager and Sched
 
-A program never names a sound device. It asks how many voices there are and plays notes by voice and piano key, and the driver makes them. The Sound Library loads the first time it is called and is let go at `EnterDeskTop`. Call it with the `SOUND` macro. An error is carry set with the code in X.
+A program never names a sound device. It asks what the device can do and plays notes by voice and piano key, and the driver makes them. The Sound Library loads the first time it is called and is let go at `EnterDeskTop`. Call it with the `SOUND` macro. An error is carry set with the code in X.
+
+**The computer’s own sound is not a music device,** on any machine. It makes tones and beeps. Music and speech need a Speech/Sound Cartridge, a Games Master Cartridge or an Orchestra-90. After `SN_OPEN`, test B for `SNF_MUSIC` or `SNF_SPEECH`, and say so when it is missing. A call the device cannot do returns carry set, X = `NO_SOUND_DEV` or `DEV_NOT_FOUND`, and ErrorBox has the words for both.
 
 ### Sound calls
 
 | Call | Entry | Does |
 | --- | --- | --- |
-| `SN_OPEN` |  | Finds and opens a sound device. A = its voices. B = what it can do (`SNF_` bits). Carry set, X = `DEV_NOT_FOUND`: none |
+| `SN_OPEN` |  | Finds and opens a sound device. A = its voices. B = what it can do (`SNF_` bits). With no sound device it opens the computer’s own sound: A = 0, B = `SNF_TONE` |
 | `SN_CLOSE` |  | All quiet; the Color Computer's own sound is put back as it was |
+| `SN_CAPS` | X = SC\_SIZE bytes | Fills them with what the device is and can do. Opens it if needed |
+| `SN_TONE` | A = piano key (1 to 88), B = volume (0 to 63), X = 60ths of a second (up to 255) | A tone, on every machine. Returns when it has ended |
+| `SN_BEEP` |  | A short beep, on every machine. Returns at once |
 | `SN_NOTE` | A = voice (0 up), B = piano key (1 = A0, 40 = middle C, 88 = C8, 0 = off) | Sets a voice's note. On a software device it is heard only during `SN_RUN` or `SN_PLAY` |
 | `SN_QUIET` |  | Every voice off |
 | `SN_RUN` | D = 60ths of a second | The notes sound for that long. Carry set if a key or button ended it early |
@@ -1702,9 +1855,9 @@ A program never names a sound device. It asks how many voices there are and play
 | `SN_VOICE` | A = voice (0 to 2, or 3 for the noise), B = the setting, X = its value | Sets a voice's sound, on devices with `SNF_SYNTH` |
 | `SN_REG` | A = an AY-3-8913 register (0 to 13), B = its value | The Speech/Sound Cartridge only |
 | `SN_AMBIENT` | X = up to 8 counts of 60ths, or 0 for off | The single-bit sound clicks as each count runs out, under everything. Stopped at `EnterDeskTop` |
-| `SN_BGPLAY` | As SN\_PLAY | Returns at once and plays the song in the background, until it ends or SN\_QUIET. Keep the song in memory until then. Only on a device with SNF\_BGSONG, a Color Computer 3’s own sound; otherwise carry set, X = DEV\_NOT\_FOUND |
+| `SN_BGPLAY` | As SN\_PLAY | Returns at once and plays the song in the background, until it ends or SN\_QUIET. Keep the song in memory until then. Only on a device with SNF\_BGSONG. No device has it yet, so it returns carry set |
 
-The `SNF_` bits are `SNF_SPEECH`, `SNF_NOISE`, `SNF_BACKGND` (it plays while the program runs), `SNF_SOFT` (made in software) and `SNF_SYNTH`.
+The `SNF_` bits are `SNF_SPEECH`, `SNF_NOISE`, `SNF_BACKGND` (it plays while the program runs), `SNF_SOFT` (made in software), `SNF_SYNTH`, `SNF_BGSONG` (songs in the background), `SNF_MUSIC` (voices and songs) and `SNF_TONE` (tones: every device).
 
 The settings for `SN_VOICE` are `VS_WAVE` (`VW_PULSE`, `VW_SAW` or `VW_TRI`), `VS_WIDTH` (the pulse's width, 1 to 255 of 256), `VS_SWEEP`, `VS_ENV` (an ADSR envelope, a nibble each) and `VS_VOL` (0 to 15). A song with more voices than the device has loses its highest ones.
 
@@ -1772,29 +1925,34 @@ Keys are written modifier first. CLEAR is TIGER's command key.
 
 | Keys | Does |
 | --- | --- |
-| CLEAR+Z, H, M, X, Q, P | Open, duplicate, rename, delete, info, print |
-| CLEAR+U, /, \\ | Create a folder, go to the top, go up |
-| CLEAR+G, S, T, Y, N | View by icon, size, type, date, name |
-| CLEAR+O, J, K, L, V, F | Open, close, rename, copy, verify, format a disk |
-| CLEAR+R | Reset |
+| CLEAR+O, D | Open, duplicate |
+| CLEAR+X, C, V | Cut, copy, paste a file |
+| CLEAR+2 (F2) | Rename |
+| CLEAR+K, or SHIFT+LEFT | Delete |
+| CLEAR+I, P | Info, print |
+| CLEAR+N, /, \\ | Create a folder, go to the top, go up |
+| CLEAR+W, E | Close, eject a disk |
+| CLEAR+1 | Open the menu bar |
 | A to D | Choose that drive |
-| UP, CLEAR+UP | Up a folder, the disk's top folder |
-| LEFT, RIGHT, 1 to 9 | Turn a window's pages |
+| The arrow keys, ENTER | Move the selection, open what is selected |
+| UP, CLEAR+UP | Up a folder (with nothing selected), the disk's top folder |
+| 1 to 9 | Go to a window's page |
 
 ### Every program
 
 | Keys | Does |
 | --- | --- |
-| CLEAR+Q | Quit |
-| CLEAR+X, C, T, W | Cut, copy, paste text, paste picture |
-| CLEAR+U | Undo |
-| SHIFT+CLEAR+S | Save now |
-| SHIFT+CLEAR+C | Close the document |
-| SHIFT+CLEAR+P | Print |
+| CLEAR+X, C, V | Cut, copy, paste |
+| CLEAR+A, Z | Select all, undo |
+| CLEAR+N, O, S | New, open, save |
+| CLEAR+P, F | Print, find |
+| CLEAR+W, Q | Close the window, quit |
 | F1 | Help |
-| ESC | Leave the current mode, or cancel |
+| F2 | Rename |
+| SHIFT+LEFT | Delete |
+| BREAK, ESC | Cancel |
 
-On the Color Computer 3, the Alt key can act as the shortcut key, and F1 and F2 give the same codes as CLEAR+1 and CLEAR+2.
+On the Color Computer 3, CTRL does the same as CLEAR in every shortcut, and F1 and F2 give the same codes as CLEAR+1 and CLEAR+2.
 
 ## Appendix B: Error codes and messages
 
@@ -1858,6 +2016,7 @@ A code is never renumbered or reused. Any other code below `$80` shows "Somethin
 | 96 | `$60` | TOO\_MANY\_TASKS | Too many tasks are running. |
 | 97 | `$61` | NO\_SUCH\_TASK | That task is not running. |
 | 115 | `$73` | DOS\_MISMATCH | The drive's disk format is not one TIGER knows. |
+| 116 to 124 | `$74-$7C` | ESPIPE to EINTR | Files by handles and terminals. The names are in Part 4, “Files by handles”. |
 | 255 | `$FF` | NOT\_AVAILABLE | This is not available in this version of TIGER. |
 
 ### Showing an error from a program
@@ -1905,7 +2064,11 @@ A swap file is named `.swap` in a disk's root folder. It is made in one contiguo
 
 ### Memory on HyFS
 
-A HyFS volume has no swap file. Large blocks of memory live in a hidden temporary file, one for each program, which is deleted when the program is done with it. Anything a crash leaves behind is deleted the first time memory is asked for after the next start-up. A HyFS volume of 1MB or more also has a hidden 64K bootstrap area, reserved when the volume is made for the Memory Manager’s use.
+A HyFS volume has no swap file. The ready-made drive `TIGERHY.VHD` has a memory pool of 640K behind its file system, where no file can reach it. On other HyFS drives large blocks live in a hidden temporary file, one for each program, which is deleted when the program is done with it. Anything a crash leaves behind is deleted the first time memory is asked for after the next start-up.
+
+`TIGERHY.VHD` also keeps 128K behind its file system for the Kernal, in 16 banks of 8K, with the drivers and modules that start TIGER. If the banks are missing, damaged or of another version, TIGER starts from the files in System. Formatting the volume leaves the banks alone.
+
+A HyFS volume of 1MB or more has a hidden 64K bootstrap area, reserved when the volume is made.
 
 ### RAM0
 
@@ -2006,7 +2169,7 @@ The screen is 256 by 192 pixels, 32 bytes a row, in PMODE 4.
 
 ## Appendix E: Version history
 
-TIGER and its Kernal each have a number in the form MAJOR.MINOR.REVISION. Every change to any part of TIGER adds 1 to the last number: 0.8.1, 0.8.2 and so on. The middle number marks the milestones: 0.9.0 when HyFS is the default on hard drives, 0.95.0 with full Color Computer 3 support, and 1.0.0 for TIGER 1.0. Before 0.8.1 every change added 0.001, so 0.798 reads as 0.7.98 and 0.800 as 0.8.0. This manual follows TIGER 0.8.44 (Kernal 0.2.51).
+TIGER and its Kernal each have a number in the form MAJOR.MINOR.REVISION. Every change to any part of TIGER adds 1 to the last number: 0.8.1, 0.8.2 and so on. The middle number marks the milestones: 0.9.0 when HyFS is the default on hard drives, 0.95.0 with full Color Computer 3 support, and 1.0.0 for TIGER 1.0. Before 0.8.1 every change added 0.001, so 0.798 reads as 0.7.98 and 0.800 as 0.8.0. This manual follows TIGER 0.8.77 (Kernal 0.2.68).
 
 | TIGER | What changed |
 | --- | --- |
@@ -2121,6 +2284,36 @@ TIGER and its Kernal each have a number in the form MAJOR.MINOR.REVISION. Every 
 | 0.8.42 | The deskTop runs in banks. HyFS on a 128K Color Computer 3 (Kernal 0.2.50) |
 | 0.8.43 | TIGERHY.VHD, a ready HyFS drive. Faster Color Computer 3 screens |
 | 0.8.44 | Faults in duplicating, moving and renaming files fixed (Kernal 0.2.51) |
+
+| TIGER | What changed |
+| --- | --- |
+| 0.8.45 | Thistle 0.7. TESTING.TXT in every zip |
+| 0.8.46 | TigerWRITE and TigerBASIC off the disks until their new versions are ready (Kernal 0.2.52) |
+| 0.8.47 | Music and speech need a sound device. Tones and beeps on every machine (Kernal 0.2.53) |
+| 0.8.48 | A Color Computer 3 starts in the right screen. Speech/Sound Cartridge fixes (Kernal 0.2.54) |
+| 0.8.49 | Nine programs run from far memory (Kernal 0.2.55) |
+| 0.8.51 | The driver standard: a driver in two parts (Kernal 0.2.56) |
+| 0.8.53 | The Display Manager draws on any screen, through its driver (Kernal 0.2.57) |
+| 0.8.54 | 16 colors by number (`DM_COLOR`). Faster hard drives (Kernal 0.2.58) |
+| 0.8.57 | Scrolling for any program |
+| 0.8.58 | The Kernal in two parts (Kernal 0.2.59) |
+| 0.8.59 | The Draw Library, files by handles, the clipboard and the window manager. HyFS folder faults fixed (Kernal 0.2.63) |
+| 0.8.60 | Pipes. Windows sized and minimized |
+| 0.8.61 | Pictures in far memory |
+| 0.8.63 | Verify Disk checks and repairs a HyFS drive (Kernal 0.2.65) |
+| 0.8.64 | File Copy no longer damages a HyFS drive |
+| 0.8.65 | A terminal for programs (Kernal 0.2.66) |
+| 0.8.66 | File Copy and Disk Copy damaged files over about 7K on a MOOH and a Color Computer 3: fixed |
+| 0.8.67 | The CTRL key on a Color Computer 3 (Kernal 0.2.67) |
+| 0.8.68 | Room for the Kernal behind a HyFS volume |
+| 0.8.69 | A memory pool on the HyFS hard drive |
+| 0.8.70 | Faster pictures in the GIME’s full-screen modes. Boing Ball 3 |
+| 0.8.71 | The demos |
+| 0.8.72 | options > shut down |
+| 0.8.74 | Format erases the drive it names |
+| 0.8.75 | Two color screens for a Color Computer 3 with 512K |
+| 0.8.76 | Two screens for programs (`DM_FLIP`) |
+| 0.8.77 | Cut, copy and paste of files, and new quick keys on the deskTop (Kernal 0.2.68) |
 
 The "What's new in TIGER" page gives the changes release by release.
 
