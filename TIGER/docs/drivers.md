@@ -179,9 +179,17 @@ until the machine starts again, as programs lay themselves out for its size. `ma
 starts on it; nothing offers it yet. Needs 512K for now: without room, the 320 x 225 desk, then black and white.
 
 **The second: GIME Screen 640 (2026-12-30; `drivers/full4.asm`, `drivers/draw4.asm`),** 640 x 225 x 4, Screen 6: the
-same source built for two bits a dot (`FOUR`), with the same calls at the same places. The 16 color numbers become 2 x 2
-dots of black, cyan, white and orange by one table, `include/inks4.inc`; dots read back are colors 0, 3, 15 and 6.
-`make FULL320=2` starts on it. For both:
+same source built with `PAIR`, the same calls. **Two of its dots are one place:** `scrWidth` says 320, so everything has
+the proportions it has at 320 x 225, and only letters use the single dots. A place is a half byte, two inks side by side
+(0 black, 1 cyan, 2 orange, 3 white: the opposite is the other way round, so inverting is one EOR). A color is two such
+half bytes, an even row's and an odd one's, by `include/inks4.inc`. What is read back as a color is one with those dots.
+A row copied to a row of the other parity keeps its own dots.
+- **Its letters** (`drivers/wide640.asm`, `fonts/tiger640p.txt`): 80 columns, each twice as many dots as the system font
+  says places. START puts the font with those widths, `fonts/tiger320s.txt`, in the disk's own one's place until the next
+  start. A font a program loads is drawn two dots to one.
+- It keeps 8 pages of the pool. "GIME Letters" (`drivers/let640.asm`) brings them, by itself, as both modules at once are
+  more than the pool has at a start from a hard drive. Start-up hands its handle to START in B.
+- `make FULL320=2` starts on it. For both:
 
 **Their colors from the theme (2026-12-30; THEME, low call 13):** Start-up hands the theme's extras (docs/themes.md) to
 the screen that is on: GIME Screen takes `XT_PAL16`, GIME Screen 640 `XT_PAL4` (its four inks) and `XT_MIX4` (how each of
@@ -197,7 +205,7 @@ them an ink other than black. Test: `tools/test_draw4.py`.
 - What draws is at $0400, where the 1-bit screen was: **nothing may write at SCREEN while `scrWidth` isn't 256.**
 - The Kernal still shapes each character, a bit a dot, in a strip at $1400; the driver puts it on the screen.
 - What a menu or a box covers is kept in the save-under area's blocks; what doesn't fit is redrawn by its program.
-- One page of the pool stays, to bring $0400 back after a full-screen mode.
+- One page of the pool stays (640: the first of 8), to bring $0400 back after a full-screen mode.
 - It is made to the driver standard (docs/driver-standard.md): its card, and FIND, START, STOP, HIDE, SHOW, COLOURS and SCREEN.
 
 A Kernal routine calls `Rectangle`, never `k_Rectangle`: the same three bytes. `make tests` checks it (tools/drawcheck.py).

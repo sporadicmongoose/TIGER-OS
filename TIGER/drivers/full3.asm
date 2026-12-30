@@ -13,8 +13,8 @@
 ; mode may use that memory, so the page brings it back from a copy past the
 ; end of the picture in the screen's fifth block.
 ;
-; Built twice (2026-12-30): with FOUR (drivers/full4.asm) it is "GIME Screen
-; 640", 640 x 225 x 4: the same calls, as many bytes a row.
+; Built twice (2026-12-30): with PAIR (drivers/full4.asm) it is "GIME Screen
+; 640", 640 x 225 x 4, two of its dots to one place of 320: the same calls.
 ;----------------------------------------------------------------------
                 include "hw.inc"
                 include "geosregs.inc"
@@ -53,7 +53,7 @@ mod_start       fdb     M_SYNC
 f_card          DRIVER_CARD MC_DISPLAY,5,DRM_CC3,0,DRB_BUILTIN
                 fcn     "Display.GIME"
 
-                ifdef   FOUR
+                ifdef   PAIR
 mod_name        fcs     "GIME Screen 640"
                 else
 mod_name        fcs     "GIME Screen"
@@ -122,10 +122,10 @@ fin_2           clra
                 leax    f_irec,pcr
                 andcc   #$FE
                 puls    d,y,pc
-                ifdef   FOUR
-f_irec          fdb     640,225,4,160   ; dots, rows, colours, bytes a row
-                fcb     2,F_NB          ; bits a dot, blocks
-F_GREY          equ     $8888           ; the desk's grey, an odd row's dots
+                ifdef   PAIR
+f_irec          fdb     320,225,4,160   ; (two dots of 640 to one here)
+                fcb     4,F_NB
+F_GREY          equ     $F0F0
                 else
 f_irec          fdb     320,225,16,160
                 fcb     4,F_NB
@@ -148,7 +148,7 @@ f_theme         pshs    cc,d,x,y,u
                 lbsr    f_find
                 lbcs    fte_no
                 stx     f_x,pcr
-                ifdef   FOUR
+                ifdef   PAIR
                 leay    f_pal4,pcr
                 ldd     #XT_PAL4
                 lbsr    f_part
@@ -159,6 +159,9 @@ f_theme         pshs    cc,d,x,y,u
 fte_p           ldd     ,y
                 std     ,u++
                 ldd     2,y
+                ifdef   PAIR
+                exg     a,b             ; (orange before white)
+                endc
                 std     ,u++
                 lda     f_k,pcr
                 cmpa    #5
@@ -178,7 +181,7 @@ fte_p           lda     ,y+
                 decb
                 bne     fte_p
                 endc
-                ifdef   FOUR
+                ifdef   PAIR
                 leay    dr_code+D3_SRC4-D3_BASE,pcr
                 leau    f_mix,pcr
                 ldb     #48
@@ -243,6 +246,10 @@ fte_w1          lda     ,y+
                 sta     >DB_TR
                 tst     DK_ON,x
                 beq     fte_x           ; (away: DK_SHOW brings it from there)
+                ifdef   PAIR
+                jsr     DK_SHOW,x       ; (its tail again, from there)
+                jsr     D3_TABS
+                else
                 leay    f_mix,pcr       ; and where it is used
                 ldu     #D3_INKS
 fte_w2          ldb     #16
@@ -253,6 +260,7 @@ fte_w3          lda     ,y+
                 leau    16,u
                 cmpu    #D3_INKS+3*32
                 blo     fte_w2
+                endc
                 else
                 ldx     f_x,pcr
                 tst     DK_ON,x
@@ -276,7 +284,7 @@ f_part          ldu     f_th,pcr
                 beq     fpa_x
                 leay    d,u
 fpa_x           rts
-                ifdef   FOUR
+                ifdef   PAIR
 ; A = a dot's ink * 4, B = the next one's: B = those two twice
 f_four          pshs    b
                 ora     ,s+
@@ -287,7 +295,8 @@ f_pal4          fcb     $00,$18,$3F,$26,$00,$1D,$30,$15 ; black, cyan, white, or
 f_mix           zmb     48
                 endc
 f_th            fdb     0
-; START, STOP: A lost. Carry set, X = INSUFF_SPACE: no room, and
+; START, STOP: A lost. START with PAIR: B = the handle of GIME Letters' pages
+; (let640.asm), its own from then on. Carry set, X = INSUFF_SPACE: no room, and
 ; nothing has changed
 f_stop          pshs    d,x,y,u
                 clr     ,s
@@ -332,9 +341,13 @@ fd_rw           stb     dr_code+D3_ROWS-D3_BASE,pcr
                 lbsr    f_take          ; five blocks next to each other
                 lbcs    fd_nr
                 sta     f_b0,pcr
+                ifdef   PAIR
+                lda     1,s             ; the pages GIME Letters took
+                else
                 ldb     #1              ; the page that stays
                 jsr     mm_newtop
                 lbcs    fd_nb
+                endc
                 sta     f_h,pcr
                 jsr     mm_lock
                 stx     f_x,pcr
@@ -386,12 +399,47 @@ fd_k            lda     ,y+
                 lda     #$7E
                 sta     g_dirty
                 puls    cc
-                bsr     f_grey
+                lbsr    f_grey
                 jsr     DK_SHOW,x
+                ifdef   PAIR
+; the system font's widths: 80 columns on 320 places, each letter just half as
+; wide as wide640.asm draws it. In the fonts' block, in place of the disk's own
+; (kernal/start.asm: SF_WIN), until the machine starts again
+                tst     sf_inb
+                beq     fd_f2
+                pshs    cc
+                orcc    #CC_I
+                lda     fx_b0
+                adda    moohB0
+                sta     >WIN_TR
+                leax    f_font,pcr
+                ldu     #WIN_ADDR+$1D00
+fd_f1           lda     ,x+
+                sta     ,u+
+                cmpu    #WIN_ADDR+$1D00+f_fsz
+                blo     fd_f1
+                lda     win3
+                sta     >WIN_TR
+                puls    cc
+                jsr     UseSystemFont
+fd_f2           equ     *
+                endc
                 lbra    fd_ok
+                ifdef   PAIR
+f_font          includebin "tiger320s.bin"
+f_fsz           equ     *-f_font
+                ifgt    f_fsz-$0300
+                error   "full3: the font's room"
+                endc
+                endc
 fd_nb           lda     f_b0,pcr
                 lbsr    f_giv1
-fd_nr           ldx     #INSUFF_SPACE
+fd_nr           equ     *
+                ifdef   PAIR
+                lda     1,s             ; (GIME Letters' pages back)
+                jsr     mm_dispose
+                endc
+                ldx     #INSUFF_SPACE
                 stx     2,s
                 puls    d,x,y,u
                 orcc    #$01
@@ -409,11 +457,7 @@ fgr_r           ldu     #F_GREY         ; (rows of 160 bytes, 5 x 32: a block
                 tfr     y,d             ;   ends between two of them)
                 bitb    #1
                 bne     fgr_1
-                ifdef   FOUR
-                ldu     #F_GREY/4
-                else
                 ldu     #F_GREY/16
-                endc
 fgr_1           lda     #5
 fgr_c           ldb     #16
                 pshs    cc,d
@@ -535,8 +579,8 @@ ds_beg          lbra    ds_show
                 zmb     DK_MAG-6
                 fcc     "DSK3"
                 fcb     0               ; DK_HND
-                ifdef   FOUR
-                fcb     5               ; DK_KIND (Display's Screen, less one)
+                ifdef   PAIR
+                fcb     5
                 else
                 fcb     4
                 endc
@@ -573,10 +617,9 @@ dsw_l           lda     ,x+
                 blo     dsw_l
                 puls    cc,d,x,y,u,pc
 ; (2026-12-28: EGA's 16, but orange at 6; n and 15 - n are opposites)
-                ifdef   FOUR
-; (black, cyan, white, orange: include/inks4.inc)
-ds_pal          fcb     $00,$18,$3F,$26,$00,$18,$3F,$26,$00,$18,$3F,$26,$00,$18,$3F,$26
-                fcb     $00,$1D,$30,$15,$00,$1D,$30,$15,$00,$1D,$30,$15,$00,$1D,$30,$15
+                ifdef   PAIR
+ds_pal          fcb     $00,$18,$26,$3F,$00,$18,$26,$3F,$00,$18,$26,$3F,$00,$18,$26,$3F
+                fcb     $00,$1D,$15,$30,$00,$1D,$15,$30,$00,$1D,$15,$30,$00,$1D,$15,$30
                 else
 ds_pal          fcb     $00,$08,$10,$18,$20,$28,$26,$38 ; black, blue, green, cyan,
                                         ;   red, magenta, orange, light grey
@@ -614,11 +657,16 @@ ds_end          equ     *
                 ifne    ds_mark-ds_beg-DK_MARK
                 error   "full3: ds_mark"
                 endc
+                ifdef   PAIR
+                ifne    ds_stab-ds_beg-61
+                error   "full3: D3_STAB (W6_SHAPE)"
+                endc
+                endc
                 ifgt    ds_end-ds_beg-256
                 error   "full3: more than a page stays"
                 endc
 
-                ifdef   FOUR
+                ifdef   PAIR
 dr_code         includebin "draw4.bin"
                 else
 dr_code         includebin "draw3.bin"

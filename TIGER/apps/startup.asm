@@ -129,11 +129,29 @@ su_d            lbsr    as_boot         ; Autostart (a runtime disk: no deskTop)
 fs_on           lda     vidCfg
                 cmpa    #5
                 blo     fso_x
-                lbsr    fs_ld
+                lbsr    fs_up           ; (the hard drive's driver out of its way)
                 bcs     fso_no
-                bsr     fs_up           ; (the hard drive's driver out of its way)
-                bcs     fso_nf
+                lda     vidCfg
+                clr     fs_h,pcr
+                bita    #1              ; 640 wide: its letters first, a module of
+                bne     fso_1           ;   their own (drivers/let640.asm)
+                leax    fs_nml,pcr
+                lbsr    fs_ldx
+                bcs     fso_no
+                ldy     fs_d+4,pcr
+                jsr     ,y
+                sta     fs_h,pcr        ; (their pages: START's)
+                pshs    cc
+                leax    fs_d,pcr
+                jsr     md_free
+                puls    cc
+                bcs     fso_no
+                lda     vidCfg
+fso_1           lbsr    fs_ld
+                bcs     fso_nl
                 ldy     fs_d+6,pcr      ; (START, include/driver.inc)
+                ldb     fs_h,pcr
+                clr     fs_h,pcr
                 ldx     #vidCfg
                 jsr     ,y
                 pshs    cc
@@ -141,12 +159,12 @@ fs_on           lda     vidCfg
                 jsr     md_free
                 puls    cc
                 bcc     fso_x
+fso_nl          lda     fs_h,pcr        ; (no module: the letters' pages back)
+                beq     fso_no
+                jsr     mm_dispose
 fso_no          lda     #4
                 sta     vidCfg
 fso_x           rts
-fso_nf          leax    fs_d,pcr        ; (no room for the driver elsewhere)
-                jsr     md_free
-                bra     fso_no
 ; fs_up (2026-12-30): Drivers puts a hard drive's small driver at DR_LOW ($1D00,
 ; apps/drivers.asm, dr_low), where the color screen's drawing part (drivers/
 ; draw3.asm) keeps its own: started from the launch floppy, the drive's calls
@@ -219,7 +237,7 @@ fs_ld           equ     *
                 bne     fso_5
                 leax    fs_nm6,pcr
 fso_5           equ     *
-                stx     fs_d+2,pcr
+fs_ldx          stx     fs_d+2,pcr      ; (X = its name)
                 leax    fs_d,pcr
                 stx     mdl_d
                 jsr     md_load
@@ -228,6 +246,8 @@ fs_d            fcb     $FF,DRL_THEME+1 ; its descriptor (kernal/modstub.asm)
                 zmb     2+2*(DRL_THEME+1)
 fs_nm           fcn     "GIME Screen"
 fs_nm6          fcn     "GIME Screen 640"
+fs_nml          fcn     "GIME Letters"
+fs_h            fcb     0
 
 ;----------------------------------------------------------------------
 ; as_boot (from kernal/autostart.asm, 0.523): the file "Autostart" in the

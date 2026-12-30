@@ -2,47 +2,63 @@
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """test_draw4.py - the Color Computer 3's 640 x 225 x 4 drawing
-(drivers/draw4.asm: draw3.asm built for two bits a dot) on the 6809
-simulator. Two parts:
+(drivers/draw4.asm, wide640.asm), two of its dots to a place of 320, in the simulator:
   the same random calls on it and on the 320 x 225 x 16 screen, which
-  test_draw3.py checks: in black, cyan, white and orange both must show the
-  same dots and give the same answers (one half without colours, as inverted
-  cyan is another colour there);
-  all 16 colours against a plain model made from the table in
-  include/inks4.inc's comments: areas, lines, tints, grey, rows of colours.
-
-    test_draw4.py [CALLS] [SEED]"""
-import random, re, sys
+  test_draw3.py proves: each place must be the two inks include/inks4.inc has for
+  the other's colour in that row; its colours, tints and inverting against a model
+  written here; its own letters dot by dot against fonts/tiger640p.txt; THEME.
+  test_draw4.py [CALLS [SEED]]"""
+import os, random, re, sys
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import test_draw3 as T
-SYM, B = T.SYM, T.B
-W, H = 640, T.H
-TO16 = (0, 3, 15, 6)
-CELL = {}
-for line in open(B + "/../../include/inks4.inc"):
-    for n, c in re.findall(r"(\d+): (\d{4})", line) if line.startswith(";") else []: CELL[int(n)] = [int(d) for d in c]
-assert len(CELL) == 16
-SOL = [0, 0, 0, 1, 0, 0, 3, None, None, 1, 2, 2, 3, 2, 2, 2]
+B, SYM = T.B, T.SYM
+W, H = 320, T.H
+for line in open(B + "/draw4.lst", errors="replace"):
+    k = re.match(r"^\s*([0-9A-F]{4}) .{16} *\([^)]*\):\d+ +(sf_ix|d_dz|D3_TABS)\s", line)
+    if k: SYM.setdefault(k.group(2), int(k.group(1), 16))
+CELL, IN = {}, {0: 0, 1: 1, 2: 3, 3: 2}                      # (the inks as they are on this screen)
+for line in open(os.path.join(B, "../../include/inks4.inc")):
+    for n, c in re.findall(r"(\d+): (\d{4})", line): CELL[int(n)] = [int(q) for q in c]
+SOL = [c[0] if len(set(c)) == 1 else None if n in (7, 8) else None for n, c in sorted(CELL.items())]
+line = [q for q in open(os.path.join(B, "../../include/inks4.inc")) if "fcb" in q][:2]
+SOL = [int(q, 16) & 3 for l in line for q in re.findall(r"\$(..)", l)]
+SOL[7] = SOL[8] = None                                       # (dots)
 
 
-def mix(n, x, y):                                            # top left, bottom right, top right, bottom left
-    return CELL[n][(0, 2, 3, 1)[(y & 1) * 2 + (x & 1)]]
+def fail(*a): raise SystemExit("test_draw4: " + " ".join(map(str, a)))
 
 
-def fail(*a):
-    print("test_draw4:", *a)
-    sys.exit(1)
+def mix(c, y):                                               # a colour's place in row y
+    q = CELL[c]                                              # (top left, bottom right, top right, bottom left)
+    a, b = (q[3], q[1]) if y & 1 else (q[0], q[2])
+    return IN[a] << 2 | IN[b]
 
 
-def dots4(p):
-    return [p[i >> 2] >> (6 - 2 * (i & 3)) & 3 for i in range(W * H)]
+def places(p): return [c for z in p for c in (z >> 4, z & 15)]
+
+
+class Machine(T.Machine):
+    """the 640 one, with what stays in the pool"""
+    def __init__(self, wide):
+        T.Machine.__init__(self, B + "/draw4.bin")
+        if not wide: self.w("sf_ix", 1)                      # (as another font: two dots to one)
+
+
+STAY = 0x6F00 - 61 + 256
+_init = T.Bus.__init__
+def _bus(self, *a, **k):
+    _init(self, *a, **k)
+    self.m[STAY:STAY + len(WIDE)] = WIDE
+WIDE = open(B + "/wide640.bin", "rb").read()
+T.Bus.__init__ = _bus
 
 
 def same(R, calls, colours):
-    a, b = T.Machine(B + "/draw3.bin"), T.Machine(B + "/draw4.bin")
-    b.bus.ext[T.SB * 8192:(T.SB + 5) * 8192] = b"\xAA" * 160 * H + b"\xFF" * (40960 - 160 * H)
+    a, b = T.Machine(B + "/draw3.bin"), Machine(False)
     for m in (a, b): m.bus.m[0x40B] = 4                      # (four blocks for what is covered, so that none is lost)
-    S = R.choice((0, 8, 160, 248, 320))
-    for m, s in ((a, 0), (b, S)): m.w("rightMargin", 300 + s)
+    S = 0
+    INKS = (0, 3, 6, 15, 1, 2, 4, 5, 9, 10, 11, 12, 13, 14, 8)       # (7: in dots)
+    for m, s in ((a, 0), (b, S)): m.w("rightMargin", 319)
     kinds = ["rect", "rect", "hline", "vline", "frame", "text", "text", "text", "bmp", "clip", "put", "get", "copy", "keep", "prot", "ptr", "icon",
              "test", "iline" if not colours else "rect", "point"] + (["fill", "colour", "cput", "cget"] if colours else ["inv", "inv"])
     held = v0 = t0 = b0 = 0
@@ -57,8 +73,8 @@ def same(R, calls, colours):
         if k == "keep" and held < 3 and v & 1: top.append((t, bt, l, r))
         elif k == "keep" and top: top.pop()
         data = bytes(R.randrange(256) for _ in range(400))
-        if k == "cput": data = bytes(R.choice(TO16) << 4 | R.choice(TO16) for _ in range(400))
-        c0, c1 = R.choice(TO16), R.choice(TO16)
+        if k == "cput": data = bytes(R.randrange(256) for _ in range(400))
+        c0, c1 = R.choice((0, 3, 6, 15)), R.randrange(16)
         ans = []
         for m, s in ((a, 0), (b, S)):
             M, out = m.bus.m, None
@@ -108,7 +124,7 @@ def same(R, calls, colours):
                 out = bytes(M[0x6000:0x6000 + 50])
             elif k == "copy":
                 g = l // 8; c = 1 + v % (40 - g)
-                m.call(0x417, a=t, b=g + s // 8, x=c, y=v2 % H)
+                m.call(0x417, a=t, b=g + s // 8, x=c, y=v2 % (H // 2 - 1) * 2 + (t & 1))   # (from a row of the same mix)
             elif k == "keep":
                 if held < 3 and v & 1: box(); m.call("sv_push", a=0)
                 elif held: m.call("sv_pop")
@@ -136,63 +152,101 @@ def same(R, calls, colours):
         where = "call %d, %s at %s v=%d,%d, %d to the right" % (n, k, (t, bt, l, r), v, v2, S)
 
         def cmp(p, q):
-            d = dots4(q)
+            p, q = places(p), places(q)
             for y in range(H):
-                x16 = [c for z in p[y * 160:y * 160 + 160] for c in (z >> 4, z & 15)]
-                row = [TO16[c] for c in d[y * W:y * W + W]]
-                if row[S:S + 320] != x16 or any(c != 15 for c in row[:S] + row[S + 320:]):
-                    x = next((i for i in range(320) if row[S + i] != x16[i]), None)
-                    fail(where, ": row %d, dot %s: %s, not %s" % (y, x, x is not None and row[S + x], x is not None and x16[x]))
+                x16, row = [mix(c, y) for c in p[y * W:y * W + W]], q[y * W:y * W + W]
+                if row != x16:
+                    x = next(i for i in range(W) if row[i] != x16[i])
+                    fail(where, ": row %d, place %d: %X, not %X" % (y, x, row[x], x16[x]))
+        if k == "cget" and ans and ans[0] is not None:
+            ans = [[mix(z, t) for z in places(q)[:(min(l + v, 319) - l | 1)]] for q in ans]
+        if colours and k in ("get", "test"): ans = []          # (dark or light: by the inks shown there, not the colour)
         if k in ("icon", "ptr") and ans and ans[0] is not None: cmp(*ans)
         elif ans and ans[0] != ans[-1]: fail(where, ": answers", ans)
         cmp(a.pic(), b.pic())
 
 
 def colours(R, calls, m=None):
-    m = m or T.Machine(B + "/draw4.bin")
-    p = [R.randrange(4) for _ in range(W * H)]
-    m.bus.ext[T.SB * 8192:T.SB * 8192 + 160 * H] = bytes(p[i] << 6 | p[i + 1] << 4 | p[i + 2] << 2 | p[i + 3] for i in range(0, W * H, 4))
+    m = m or Machine(True)
+    p = [R.randrange(16) for _ in range(W * H)]
+    m.bus.ext[T.SB * 8192:T.SB * 8192 + 160 * H] = bytes(p[i] << 4 | p[i + 1] for i in range(0, W * H, 2))
     for n in range(calls):
         t = R.randrange(H); b = min(H - 1, t + R.choice((0, 0, 1, 5, 40)))
-        l = R.randrange(W); r = min(W - 1, l + R.choice((0, 0, 1, 2, 3, 5, 6, 7, 9, 13, 30, 100, 255, 400, 639)))
+        l = R.randrange(W); r = min(W - 1, l + R.choice((0, 0, 1, 2, 3, 5, 6, 7, 9, 13, 30, 100, 255, 319)))
         k, c = R.choice(("fill", "fill", "or", "grey", "cput", "cget", "inv", "copy")), R.randrange(16)
         data = bytes(R.randrange(256) for _ in range(200))
         m.bus.m[0x6000:0x6000 + 200] = data
         m.box(t, b, l, r)
-        got = None
         if k == "fill":
             m.call(0x41A, a=c)
-            line = t == b or l == r
             for y in range(t, b + 1):
                 for x in range(l, r + 1):
-                    p[y * W + x] = mix(c, x, y) if not line else SOL[c] if SOL[c] is not None else 2 if (x + y) & 1 else 0
+                    p[y * W + x] = mix(c, y) if not (t == b or l == r) else IN[SOL[c]] * 5 if SOL[c] is not None else 12 if y & 1 else 3
         elif k in ("or", "grey"):
             m.call(0x420 if k == "or" else 0x40E, a=c)
             for y in range(t, b + 1):
-                for x in range(l, r + 1):
-                    if p[y * W + x] == 0:
-                        p[y * W + x] = mix(c, x, y) if k == "or" else 2 if x & 3 == (3 if y & 1 else 1) else 0
+                for x in range(l, r + 1): p[y * W + x] |= mix(c, y) if k == "or" else GREY[y & 1][x & 1]
         elif k == "inv":
             m.call("InvertRectangle")
             for y in range(t, b + 1):
-                for x in range(l, r + 1): p[y * W + x] ^= 2
+                for x in range(l, r + 1): p[y * W + x] ^= 15
         elif k == "copy":
-            u = R.randrange(H); g = l // 8; c = 1 + R.randrange(80 - g)
+            u = R.randrange(H); g = l // 8; c = 1 + R.randrange(40 - g)
             m.call(0x417, a=t, b=g, x=c, y=u)
             p[t * W + g * 8:t * W + (g + c) * 8] = p[u * W + g * 8:u * W + (g + c) * 8]
         else:
             c = min(R.randrange(256), W - 1 - l)
             m.call(0x426 if k == "cput" else 0x423, a=t, b=c, x=l, y=0x6000)
-            now = m.bus.m[0x6000:0x6000 + 200]
-            nib = lambda d, x: d[x // 2] >> (0 if x & 1 else 4) & 15
+            now = places(m.bus.m[0x6000:0x6000 + 200]); old = places(data)
             for x in range(c + 1):
-                if k == "cput": p[t * W + l + x] = mix(nib(data, x), l + x, t)
-                elif nib(now, x) != TO16[p[t * W + l + x]]: fail("colours, call %d: cget row %d, dots %d on: dot %d" % (n, t, l, x))
-            if now[c // 2 + 1:] != data[c // 2 + 1:]: fail("colours, call %d: %s past its buffer" % (n, k))
-        g = dots4(m.pic())
+                if k == "cput": p[t * W + l + x] = mix(old[x], t)
+                else:
+                    v = p[t * W + l + x]
+                    if v in [mix(z, t) for z in range(16)] and mix(now[x], t) != v: fail("colours, call %d: cget row %d, place %d on: %d" % (n, t, l, x))
+            if now[(c // 2 + 1) * 2:] != old[(c // 2 + 1) * 2:]: fail("colours, call %d: %s past its buffer" % (n, k))
+        g = places(m.pic())
         if g != p:
             i = next(i for i in range(W * H) if g[i] != p[i])
-            fail("colours, call %d, %s %d in %s: row %d, dot %d is %d, not %d" % (n, k, c, (t, b, l, r), i // W, i % W, g[i], p[i]))
+            fail("colours, call %d, %s %d in %s: row %d, place %d is %X, not %X" % (n, k, c, (t, b, l, r), i // W, i % W, g[i], p[i]))
+
+
+def letters(R, calls):
+    """the screen's own letters: fonts/tiger640p.txt's dots"""
+    F, L = {}, open(os.path.join(B, "../../fonts/tiger640p.txt")).read().split("\n")
+    h = int(L[0].split()[1]); base = int(L[0].split()[3])
+    for i in range(1, len(L) - h, h + 1): F[int(L[i].split()[1])] = L[i + 1:i + 1 + h]
+    m = Machine(True)
+    M = m.bus.m
+    sf = open(B + "/tiger320s.bin", "rb").read()             # (its widths: START puts them there)
+    M[SYM["SYSFONT"]:SYM["SYSFONT"] + len(sf)] = sf
+    m.call("UseSystemFont")
+    for n in range(calls):
+        m.bus.ext[T.SB * 8192:T.SB * 8192 + 160 * H] = b"\xFF" * (160 * H)
+        c, d, ch, x, y = R.randrange(16), R.randrange(16), R.randrange(33, 127), R.randrange(300), R.randrange(10, H - 10)
+        bare, bold = R.randrange(4) == 0, R.randrange(3) == 0
+        m.call(0x41D, a=c, b=d | bare << 7)
+        m.w("rightMargin", 319); m.w("r11", x); M[SYM["r1H"]] = y; M[SYM["currentMode"]] = 0x40 if bold else 0
+        m.call("PutChar", a=ch)
+        M[SYM["currentMode"]] = 0
+        g = F[ch]; w = len(g[0]) + 2 * bold
+        if M[SYM["r11"]] * 256 + M[SYM["r11"] + 1] != x + w // 2: fail("letters: %r moved on by another width" % chr(ch))
+        q = [z >> s & 3 for z in places(m.pic()) for s in (2, 0)]
+        ink, dz = (IN[SOL[c]], 0) if SOL[c] is not None else (0, c == 7)
+        for r in range(H):
+            row = [3] * 640
+            if y - base <= r < y - base + h:
+                bits = g[r - y + base] + ".."
+                for i in range(w):
+                    X, on = 2 * x + i, bits[i] == "#" or bold and i and bits[i - 1] == "#"
+                    if on and dz and X & 3 == (3 if r & 1 else 1): on = False
+                    if on: row[X] = ink
+                    elif not bare: row[X] = mix(d, r) >> (0 if X & 1 else 2) & 3
+            if q[r * 640:r * 640 + 640] != row:
+                X = next(i for i in range(640) if q[r * 640 + i] != row[i])
+                fail("letters: call %d, %r %s in %d on %s at %d, %d: row %d, dot %d is %d, not %d" % (n, chr(ch), "bold" if bold else "", c, "nothing" if bare else d, x, y, r, X, q[r * 640 + X], row[X]))
+
+
+GREY = [[3, 0], [0, 3]]
 
 
 D3_OFF = 0x403
@@ -210,7 +264,7 @@ def theme(R, name, n):
     MOD, PAGE, EX = 0x2000, 0x5E00, 0x5000
     g = {"CELL0": dict(CELL), "SOL0": list(SOL)}
     for turn in range(n):
-        m = T.Machine(B + "/draw%s.bin" % name)
+        m = Machine(True) if four else T.Machine(B + "/draw3.bin")
         M, pal = m.bus.m, bytearray(16)
         put = m.bus.write
 
@@ -248,7 +302,7 @@ def theme(R, name, n):
             cpu = m.call(MOD + lab["f_theme"], a=1, b=2, x=0 if own else EX, y=3, u=4)
             if (cpu.cc & 1, cpu.a, cpu.b, cpu.x, cpu.y, cpu.u) != (0, 1, 2, 0 if own else EX, 3, 4): fail("THEME: registers")
             dflt = bytes(raw[lab["ds_pal"]:lab["ds_pal"] + 32])
-            want = dflt if own or not havep else b"".join(p * (4 if four else 1) for p in pals)
+            want = dflt if own or not havep else b"".join((p[:2] + p[3:] + p[2:3]) * 4 if four else p for p in pals)
             if bytes(M[PAGE + lab["ds_pal"] - lab["ds_beg"]:][:32]) != want: fail("THEME: the palette kept", name, turn, own, bytes(M[PAGE + lab["ds_pal"] - lab["ds_beg"]:][:32]).hex(), want.hex())
             if on and bytes(pal) != want[16 * comp:16 * comp + 16]: fail("THEME: the palette shown", name, turn, comp, own, pal.hex(), want.hex())
             if not on and any(pal): fail("THEME: a palette while a program has the screen")
@@ -261,13 +315,6 @@ def theme(R, name, n):
             for c in (7, 8):                                  # (black: in dots still)
                 if SOL[c] == 0: SOL[c] = None
             colours(R, 12, m)
-            for c in range(16):                               # letters: the ink, or dots
-                m.bus.ext[T.SB * 8192:T.SB * 8192 + 160 * H] = bytes([CELL[15][0] * 0x55]) * (160 * H)
-                m.call(0x41D, a=c, b=15)
-                m.w("r11", 40); M[SYM["r1H"]] = 50; m.w("rightMargin", 639); m.call("PutChar", a=ord("H"))
-                seen = set(dots4(m.pic())) - {CELL[15][k] for k in range(4)}
-                ink = SOL[c] if SOL[c] is not None else 0
-                if len(set(CELL[15])) == 1 and seen != ({ink} - set(CELL[15])): fail("THEME: text in %d: %s, not %d" % (c, seen, ink))
             if not on: hide()
 
 
@@ -277,9 +324,10 @@ def main():
     colours(R, calls)
     same(R, calls, 1)
     same(R, calls, 0)
+    letters(R, calls)
     theme(R, "3", 10)
     theme(R, "4", 10)
-    print("test_draw4: 3 x %d calls, the same dots; THEME on both screens; %d rows" % (calls, H))
+    print("test_draw4: 3 x %d calls, the same dots; its letters; THEME on both screens; %d rows" % (calls, H))
     T.again()
 
 
