@@ -1311,7 +1311,14 @@ uic_g           lbra    tkg_d
 ; that is free: a desk accessory at the pool's top (below the drivers), the
 ; deskTop at its bottom, so what the accessory loads (the Sound Library, the
 ; File Selector, the UI Library) finds the room between them in one piece.
-mm_newtop       pshs    u,x
+; mm_high (2026-12-30): the same for what stays in memory, but in the pages above the
+; Kernal (apps/kpart2.asm: a stock 64K with a hard drive has some). Carry set: none
+; there; the caller asks the pool then.
+mm_high         lda     #$FE
+                bra     mnt_a
+mm_newtop       lda     mme_2+1         ; the pool's end (a MOOH's: patched)
+mnt_a           sta     mnt_end
+                pshs    u,x
                 stb     mm_want
                 ldx     #HANDLE_TAB
                 clra
@@ -1328,7 +1335,8 @@ mnt_nm          ldd     #mm_newtop      ; no room: idle code goes, then again
                 lbra    fcg_go
 mnt_g           sta     mm_hnd
                 stx     mm_entp
-                lda     mme_2+1         ; the pool's end (a MOOH's: patched)
+                lda     #0              ; (mnt_end)
+mnt_end         equ     *-1
                 suba    mm_want
                 bcs     mnt_nm
                 sta     mm_start
@@ -1365,7 +1373,10 @@ mnt_k           pshs    a,b
                 andcc   #~CC_C
                 rts
 mnt_n           dec     mm_start
-                bra     mnt_t
+                lda     mm_start
+                cmpa    #$EF            ; (mm_high: none up there)
+                bne     mnt_t
+                bra     mnt_no
 
 k_MakeDir       lbsr    ft_rt            ; (0.535) in the File Tools module
                 fcb     0*3                    ;   (2026-11-08)

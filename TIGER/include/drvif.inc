@@ -63,3 +63,6 @@ DRV_HEAD        macro                   ; the table, at the driver's start;
                 lbra    k_NewDisk
                 lbra    k_WriteTrack
                 endm
+; the longest driver that may lie at DRV_AREA (2026-12-30): what is above it is
+; given away on a stock 64K (apps/kpart2.asm). The floppy's is 909 bytes
+DRV_MAX         equ     928

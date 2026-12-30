@@ -76,6 +76,12 @@ copied or 8 sectors read.
 
 Checked by `tools/test_syspiece.py`.
 
+## The pages above the Kernal: `mm_high`
+Since 2026-12-30. On a stock 64K with a hard drive no piece lies between the driver behind the Kernal and `$FE00`: 7 pages. "Kernal
+Part 2" gives them to `mm_high` (`kernal/files.asm`): as `mm_newtop`, but only there;
+carry set: no room, the caller asks the pool. It is for what stays: the device table, the theme and Far Calls are there now, just 7
+pages. Other machines have no such pages. What the Kernal gives up in high memory comes to this by itself.
+
 ## A new piece of the Kernal's
 Put it after the last one in `kernal/kernal.asm` (`org K2_FRAME`), its stubs in a group of their own in `k2.asm` (a range in
 `k2_go`, a word more in `k2_slt`), its mark `fcb 'K,n` at the end. A system started from a floppy pays 2K of its pool for each

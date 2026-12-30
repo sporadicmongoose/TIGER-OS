@@ -195,8 +195,16 @@ drm_sw          lda     swOnly          ; its swap file into the pool now
 drm_ss          jsr     SwapScan
                 ldb     dr_fill,pcr
                 beq     drm_x
-                jsr     mm_alloc
-                stx     dr_fx,pcr
+                bsr     dr_hold
+                bra     drm_x
+; the pool held again, B pages. (2026-12-30) No such run any more: nothing is held.
+; It was not looked at, and what X was then, 55 pages in the Kernal, was "given
+; back" at the end: free in the memory's map
+dr_hold         jsr     mm_alloc
+                bcc     drh_1
+                clr     dr_fill,pcr
+drh_1           stx     dr_fx,pcr
+                rts
 drm_x           lbsr    dr_swin         ; (0.674) Memory stage 2
                 lda     sysDrv          ; the system drive current, opened
                 beq     drm_a
@@ -542,8 +550,7 @@ dsw_p           lda     #$FF            ;   while it is made, then held again,
                 pshs    cc
                 ldb     dr_fill,pcr
                 beq     dsw_q
-                jsr     mm_alloc
-                stx     dr_fx,pcr
+                lbsr    dr_hold
 dsw_q           puls    cc
                 lbcs    dsw_x
                 lbsr    dr_sxr          ; (0.693) its pages free: it goes there

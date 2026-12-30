@@ -33,7 +33,9 @@ for h in range(32):
 free = 0
 last = None
 for p, n, h, f in sorted(use):
-    if last is not None and p > last:
+    if last is not None and last <= 0x80 < p:
+        print("  $%02X       -- the pool's end; above the Kernal (mm_high): --" % last)
+    elif last is not None and p > last:
         print("  $%02X  %3d  -- free --" % (last, p - last))
     b = r[p * 256:(p + n) * 256]
     g = max(((sum(x == y for x, y in zip(b[:400], d[:400])), k) for k, d in mods.items() if len(d) > 60), default=(0, "?"))

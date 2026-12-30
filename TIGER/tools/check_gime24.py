@@ -48,7 +48,7 @@ for tag in ("whole", "divided"):
     shots = ["at %d shot %s.png" % (t, os.path.join(S, "%s-%03d-" % (tag, t))) for t in range(80, 126)]
     sc = os.path.join(T, tag + ".txt")
     with open(sc, "w") as f:
-        f.write("\n".join(["at 64 key enter", "at 76 key enter"] + shots
+        f.write("\n".join(["at 68 key enter", "at 80 key enter"] + shots
                           + ["at 170 shot %s.png" % os.path.join(S, tag + "-end-"), "end 171"]) + "\n")
     subprocess.run([sys.executable, "tools/xrdev.py", dsk, sc, "--machine", "coco3", "--", "-ram", "512",
                     "-tv-input", "rgb"], check=True, **Q)

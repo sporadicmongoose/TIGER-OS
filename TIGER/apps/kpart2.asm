@@ -30,6 +30,7 @@
                 include "module.inc"
                 include "geosvars.inc"
                 include "k2syms.inc"
+                include "drvif.inc"
 
 K2_MINB         equ     8               ; blocks of 8K
 
@@ -47,7 +48,26 @@ mod_name        fcs     "System Pieces"
                 else
 mod_name        fcs     "Kernal Part 2"
                 endc
+                ifdef   SYSP
 kp_exports      fdb     kp_start
+                else
+kp_exports      fdb     kp_all
+
+; (2026-12-30) then, on a stock 64K whose pieces are on its drive, the whole pages
+; between the driver behind the Kernal and $FE00 are given to mm_high. (A driver is
+; at most DRV_MAX bytes: include/drvif.inc, tools/mkkimg.py, tools/test_stem.py)
+KP_HI           equ     (DRV_AREA+DRV_MAX+255)/256
+kp_all          bsr     kp_start
+                tst     mmuKind
+                bne     kph_x
+                lda     k2_src
+                deca
+                bne     kph_x
+                ldx     #KP_HI*256
+                ldb     #$FE-KP_HI
+                jsr     mm_rel
+kph_x           rts
+                endc
 
                 ifdef   SYSP
 kp_start        ldb     k2_src

@@ -354,8 +354,12 @@ thl_put         lda     #1              ; a file: its second sector, if it
 thl_p1          pshs    x
                 ldb     #2              ; (TH_SIZE: two pages)
                 addb    tx_n,pcr
+                pshs    b
+                jsr     mm_high
+                puls    b
+                bcc     thl_hi
                 jsr     mm_newtop
-                puls    x
+thl_hi          puls    x
                 lbcs    thl_x
                 lda     mm_start
                 clrb

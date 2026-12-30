@@ -151,7 +151,7 @@ $(BUILD)/kernal720.bin: kernal/*.asm kernal/*.inc include/*.inc $(BUILD)/font8.i
 # (2026-12-28) the Kernal's second part (kernal/k2.asm): the same pieces for
 # both, as "Kernal Part 2" on the disk (apps/kpart2.asm)
 $(BUILD)/k2syms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
-	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst k2_src k2_adr k2_blk k2_slt k2_n k2_ad2 k2_id k2_cur K2_FRAME bv_fs rrl_1 k_SetDevice mm_newtop mm_start > $@
+	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst k2_src k2_adr k2_blk k2_slt k2_n k2_ad2 k2_id k2_cur K2_FRAME DRV_AREA mm_rel bv_fs rrl_1 k_SetDevice mm_newtop mm_start > $@
 # (2026-12-30) the system's own pieces behind the Kernal's (SysPiece; docs/
 # kernal-parts.md): apps/NAME.asm for each name here; the first is piece 3
 SYSPIECES ?= taskfar
@@ -487,7 +487,7 @@ $(BUILD)/format.mod: $(BUILD)/aksyms.inc
 $(BUILD)/programs.mod: $(BUILD)/aksyms.inc include/progcat.inc
 $(BUILD)/verify.mod: apps/hycheck.inc $(BUILD)/aksyms.inc
 $(BUILD)/parted.mod: $(BUILD)/aksyms.inc
-SUSYMS := mm_dispose th_blk s_dwmod md_load mdl_d wl_release md_free io_desc dv_tab sw_tab SW_ENT SW_DRV SW_SLOTS m_moved mm_newtop mm_start xc_start k_InpApply art_phase as_go as_rt as_name s_desktop_nm rbf_read_lsn k_GetCurDir k_SetCurDir k_FindFile k_SetPattern scrXMax scrYMax k_StartMouseMode k_LdDeskAcc scr_lit k_howstart RBF_FD_SEG
+SUSYMS := mm_high mm_dispose th_blk s_dwmod md_load mdl_d wl_release md_free io_desc dv_tab sw_tab SW_ENT SW_DRV SW_SLOTS m_moved mm_newtop mm_start xc_start k_InpApply art_phase as_go as_rt as_name s_desktop_nm rbf_read_lsn k_GetCurDir k_SetCurDir k_FindFile k_SetPattern scrXMax scrYMax k_StartMouseMode k_LdDeskAcc scr_lit k_howstart RBF_FD_SEG
 $(BUILD)/susyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(SUSYMS) > $@
 # (2026-12-27: Set Up reads th_blk, what Thistle said of the machine)

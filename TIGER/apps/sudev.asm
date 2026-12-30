@@ -15,7 +15,11 @@
 ;----------------------------------------------------------------------
 sd_build        clr     devTab          ; (none until it is made)
                 ldb     #1
+                jsr     mm_high
+                bcc     sdb_h
+                ldb     #1
                 jsr     mm_newtop
+sdb_h           equ     *
                 bcs     sdb_x
                 lda     mm_start
                 clrb

@@ -23,7 +23,7 @@ if "--shots" in A:
     SH = A[i + 1]
     del A[i:i + 2]
 subprocess.run(["make", "-s", B + "tigerhy.vhd", B + "tigerhd.vhd", B + "thistle.dsk", B + "system.dsk"], check=True, stdout=subprocess.DEVNULL)
-NAMES = "k2_src k2_adr k2_blk k2_slt k2_n k2_cur K2_FRAME K2_SIZE k2_id app_h dt_h db_on".split()
+NAMES = "k2_src k2_adr k2_blk k2_slt k2_n k2_cur K2_FRAME K2_SIZE k2_id app_h dt_h db_on fc_desc".split()
 S = {}
 for l in open(B + "kernal720.lst", errors="replace"):
     m = re.match(r"^\s+([0-9A-F]{4})\s.*?\):\d+\s+(\w+)\s+equ\b", l) or re.match(r"^([0-9A-F]{4})\s.*?\):\d+(?: {9}|\s)(\w+)\b", l)
@@ -77,6 +77,14 @@ def run(n):
                 bad.append("piece %d isn't at $%04X" % (i, a))
     if r[S["k2_n"]] != (3 if src == 2 and not blk else len(PART) // z):
         bad.append("k2_n is %d" % r[S["k2_n"]])
+    fc = r[S["fc_desc"]]                            # (2026-12-30) Far Calls above the Kernal (mm_high) on a
+    at = r[0x8520 + 4 * fc] if fc < 32 else 0       #   stock 64K with a hard drive
+    if (at > 0x80) != (n in ("stock", "stock-rbf")):
+        bad.append("Far Calls at page $%02X" % at)
+    # (a hold that failed was given back at the end of dv_start: pages of the Kernal were free)
+    free = [p for p in range(0x80, 0x100) if not r[0x8500 + p // 8] & (0x80 >> (p & 7)) and p < 0xF0]
+    if free:
+        bad.append("pages $%02X to $%02X are marked free" % (free[0], free[-1]))
     if "DESK TOP".encode()[:-1] not in r:
         bad.append("no deskTop in memory")
     if "--keep" in sys.argv: print(t)

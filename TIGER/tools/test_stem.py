@@ -4,6 +4,7 @@
 """test_stem.py - the check of kernal/stem.txt (tools/kpart.py) says yes to the
 Kernal as it is, and no to each thing it is there for. Run after make."""
 import copy
+import glob
 import os
 import re
 import sys
@@ -48,4 +49,9 @@ assert any("no_such_label" in b for b in run(lists=l))
 l = copy.deepcopy(kpart.LISTS)
 l["at-most"]["stem"] = "1000"
 assert any("'stem'" in b for b in run(lists=l))
+
+# a driver behind the Kernal: no longer than what apps/kpart2.asm leaves it
+top = int(re.search(r"^DRV_MAX\s+equ\s+(\d+)", open("include/drvif.inc").read(), re.M)[1])
+long_ = [f for f in glob.glob("build/coco2/*.drv") if os.path.getsize(f) > top]
+assert not long_, long_
 print("stem: ok")

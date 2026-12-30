@@ -506,9 +506,16 @@ landing_pad     equ     *                   ; must = BASIC_RESET (kcheck.py)
 mdl_nw          ldx     mdl_d
                 cmpx    #td_desc
                 beq     mdl_nt
-                cmpx    #dc_desc        ; (2026-12-28: "Display Calls" as well)
+                cmpx    #fc_desc        ; (2026-12-30: "Far Calls", small and there for as
+                bne     mdl_nd          ;   long as a program in banks: above the Kernal,
+                pshs    b               ;   if there is room)
+                lbsr    mm_high
+                puls    b
+                bcc     mdl_nr
+mdl_nd          cmpx    #dc_desc        ; (2026-12-28: "Display Calls" as well)
                 lbne    mm_new
 mdl_nt          lbra    mm_newtop
+mdl_nr          rts
 
 ; vm_gone (2026-12-28): the running program's code in banks is given up, with
 ; the VM Manager (or VM Core) and the far calls: another program starts, or the
