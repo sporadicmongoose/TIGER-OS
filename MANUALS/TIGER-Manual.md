@@ -1,6 +1,6 @@
 # TIGER Manual
 
-As of 30 December 2026, TIGER 0.8.79
+As of 30 December 2026, TIGER 0.8.82
 
 This manual covers TIGER, the GEOS-inspired operating system for the Color Computer 2, with the Color Computer 3 and the Dragon 64 versions in development: what it is, how to use it, how to write programs for it, and every call in its API.
 
@@ -88,7 +88,8 @@ Each release has a zip for each way of using TIGER. The disk images in them are:
 
 | File | For |
 | --- | --- |
-| `INSTALL.DSK` | The 720K install disk. It puts TIGER on your hard drive |
+| `INSTALL1.DSK` | The first 720K install disk. It puts all that TIGER needs on your hard drive |
+| `INSTALL2.DSK` | The second 720K install disk: the games, demos and wallpapers. You can leave it out |
 | `THISTLE.DSK` | The boot disk. It starts TIGER from a hard drive |
 | `TIGERHD.VHD` | A ready 15MB hard drive image, for IDE, DriveWire, the CoCo SDC or an emulator |
 | `TIGERHY.VHD` | The same in HyFS, TIGER’s own file system. `THISTLE.DSK` starts it, on IDE or as an emulator’s hard disk |
@@ -101,7 +102,7 @@ THISTLE.DSK and LNCHHD.DSK hold only what is needed to start the machine. Everyt
 
 ## Installing TIGER on a hard drive
 
-Put `INSTALL.DSK` in an 80-track, double-sided drive and type `DOS`. Install TIGER opens in one window and takes four steps:
+Put `INSTALL1.DSK` in an 80-track, double-sided drive and type `DOS`. Install TIGER opens in one window and takes four steps:
 
 1. **Drive.** Choose from the hard drives that answer: IDE, a CoCo SDC image, the MOOH’s SD card, DriveWire or an emulator’s hard disk.
 2. **Space.** Choose a TIGER partition, or the whole drive if it has no partitions. Partitions... opens the Partitions tool, which can make a table and a partition for you.
@@ -111,6 +112,8 @@ Put `INSTALL.DSK` in an 80-track, double-sided drive and type `DOS`. Install TIG
 ENTER presses the solid button and BREAK the other. UP and DOWN choose, P opens Partitions, and K keeps your files. A stock 64K machine takes about ten minutes to copy.
 
 TIGER leaves other systems’ drives alone. On a drive with partitions it touches only its own. A drive with a PC’s partition table, a FAT volume or NitrOS-9’s 512-byte form is not offered. **Releases before 0.8.34 could damage such drives, so use this release’s disk.**
+
+**The second disk.** After the copy, Install TIGER asks for `INSTALL2.DSK`, with the games, demos and wallpapers. Any floppy drive will do. Press ENTER to copy it, or BREAK to skip it: TIGER is complete without it. To add it later, install again with “Keep my files” ticked. A 64K machine takes about ten minutes for the first disk.
 
 On a CoCo SDC, put the install disk in drive 0 and the hard drive image in drive 1. To start TIGER afterwards, mount the image in drive 0. Install TIGER makes drives in the RBF file system; for a HyFS drive, use `TIGERHY.VHD`.
 
@@ -169,7 +172,7 @@ A window shows the files and folders of a disk. The icons down the right are the
 
 | Menu | What it holds |
 | --- | --- |
-| TIGER (the logo at the left) | TIGER info, deskTop info, Settings, System Info, and the desk accessories |
+| TIGER (the logo at the left) | TIGER info, deskTop info, Computer, Settings, System Info, and the desk accessories |
 | apps | The applications and accessories on the disk |
 | file | Open, duplicate, cut, copy, paste, rename, delete, info, print |
 | folder | Create a folder, go to the disk's top folder, go up a folder |
@@ -190,6 +193,24 @@ Open a folder, or start a program, by double-clicking it. The bar under a window
 Move a window by its title bar. Two folder windows can be open at once, and you can drag files from one to the other.
 
 The drives, the Trash and the Printer can be dragged anywhere on the desk, and they stay where you put them. *view > clean up* puts them back.
+
+### Computer
+
+Choose *Computer* in the TIGER menu to see your machine in one window: the drives with their disks’ full names, and the screen, keyboard, sound, printer and clock. Click an item twice, or choose it with the arrow keys and press ENTER. A drive opens on the deskTop, and a device opens its page in Settings. BREAK closes the window.
+
+On the desk, a disk’s name that is too long for its icon is replaced by the device’s name, such as `HD0:`.
+
+### Programs
+
+*apps > All programs...* lists every program by what it is: Utilities, Games, Office, Graphics, Sound and Music, System, Programming, Demos. A program without a label is listed under the name of its folder, or under Other.
+
+### The task bar and the start menu
+
+When a program opens windows of its own, a task bar shows along the bottom of the screen, with a button for each window. The emblem at its left opens the start menu. The deskTop does not have the bar yet, and no program on the release disks opens such windows so far, so you will see it when later programs do. A 64K machine started from a floppy has no task bar, and neither has a Color Computer 3 with 128K started that way.
+
+### Window or whole screen
+
+CTRL+ENTER on a Color Computer 3, or CLEAR+ENTER on any machine, takes a program from its window to the whole screen. The same key brings the window back. It works in programs that support it, such as TigerSHELL.
 
 ### Opening a file in its default program
 
@@ -359,6 +380,8 @@ Press SHIFT+CLEAR+BREAK once to open it. See "Settings and the Task Manager".
 
 TigerSHELL is a command shell in a window, for people who would rather type. It works as a Unix shell does. It is in Applications, with its commands in the folder `Commands` there. Type `help` for the list.
 
+CTRL+ENTER on a Color Computer 3, CLEAR+ENTER on any machine, or *shell > Full Screen* gives it the whole screen: 24 rows of 64 characters, or 28 rows on a screen of 225 lines. The same key brings the menu bar back. What was on the screen stays, but with fewer rows the oldest ones go.
+
 | Commands | For |
 | --- | --- |
 | `ls` `cd` `pwd` `mkdir` `rmdir` | Folders |
@@ -412,7 +435,7 @@ Settings is one window. The categories are listed at the left: Display, Keyboard
 - **Clock:** the time and date, and how they are shown: 12 or 24 hours, and the order of the date.
 - **Display:** black and white or artifact colour, on a Color Computer 3 the kind of monitor, RGB or composite (start-up asks once, and the answer is kept), a White or a Green look (Green is clearer on a TV), the size of the names under icons, and the desk's background and wallpaper.
 - **Input:** the joystick, the hi-res mouse interfaces (the CoCo Max 3 adapter on the right or left port, and Colorware’s CoCo Max Hi-Res Input Module) and the keyboard mouse: its keys, speed and the double-click time.
-- **Sound:** the sound device, and the voice used for speech. Music and speech need one: a Speech/Sound Cartridge, a Games Master Cartridge or an Orchestra-90. The computer’s own sound makes tones and beeps only.
+- **Sound:** the sound device, and the voice used for speech. Music and speech need one: a Speech/Sound Cartridge, a Games Master Cartridge or an Orchestra-90. The computer’s own sound makes tones and beeps only. The volume and the mute are for everything TIGER plays. Beeps and speech are only on or off.
 
 Settings that change what the hardware does take effect when you leave the panel.
 
@@ -439,7 +462,7 @@ TIGER has user accounts. At the first start, Set up TIGER asks for your name and
 
 On a Color Computer 3, *Settings > Display > Screen* chooses how the deskTop is shown. Color shows it in black, blue, orange and white, as artifact colors look on a Color Computer 2. 640 x 225 and 320 x 225 give sharper desks in the GIME’s own modes, with 128K or more. A new Color Computer 3 system starts in 320 x 225.
 
-With 512K there are two color screens as well: 320 dots across in 16 colors, and 640 dots across in 4 colors. Each can have 225 or 200 lines. They are used from the next start, and so is the change back. For now the desk itself stays black and white on them, and programs that draw in color show their colors. In 0.8.75 to 0.8.77 a hard drive started from the launch floppy did not reach the deskTop with a color screen chosen. Update to 0.8.78 or later if you use one.
+With 512K there are two color screens as well: 320 dots across in 16 colors, and 640 dots across in 4 colors. Each can have 225 or 200 lines. At 640, windows and icons have the same proportions as at 320, with sharper letters. They are used from the next start, and so is the change back. For now the desk itself stays black and white on them, and programs that draw in color show their colors. In 0.8.75 to 0.8.77 a hard drive started from the launch floppy did not reach the deskTop with a color screen chosen. Update to 0.8.78 or later if you use one.
 
 A Color Computer 3 with a 6309 copies screen rows several times faster.
 
@@ -888,6 +911,8 @@ SHIFT+CLEAR plus other letters is free for a program's own commands.
 
 ## Program information
 
+**The category.** An application or desk accessory can say what kind of program it is, and “Programs” lists it there. The label is three bytes at $9D of the information block: the letters “CT” and a number. 1 is Utilities, 2 Games, 3 Office, 4 Graphics, 5 Sound and Music, 6 System, 7 Programming and 8 Demos.
+
 TIGER records what a file is in two places: its file type, kept in the directory entry, and, for a program module, its module header (see Programs and modules).
 
 ### File types
@@ -1134,6 +1159,16 @@ The Console is a text window for programs that talk in lines of text, such as a 
 
 The window manager, new in 0.8.59, gives a program up to eight windows that can be moved and overlap. The program fills a record with the window’s size, title, menu and event routine, and calls `WM_OPEN`. From then on the system calls the event routine: to draw a part, for a key, for a press of the button, before the window closes. Draw the inside with the Draw Library only, using the record that the event brings. A few calls are not built yet, and Part 4 marks them.
 
+**A window’s range.** A longer record (`WN_LEN2`) has a largest size as well as a smallest one, for the pointer and for maximizing. 0 means as large as the screen.
+
+**The whole screen.** A program can let the user switch between its window and the whole screen, with CTRL+ENTER on a Color Computer 3 or CLEAR+ENTER on any machine (`KEY_FULL`, $8D).
+
+1. Set `WEM_FULL` in the window’s events.
+2. On `WE_FULL` with B = 1, call `DM_FULL` with a mode this machine has, and draw with the Display manager’s calls. If no mode will do, return with carry set, and it stays a window.
+3. On `WE_FULL` with B = 0, the deskTop’s screen is back already. Do not call `DM_GUI`. `WE_DRAW` follows for every window.
+
+While it has the whole screen, keys still come by `WE_KEY`, the button comes by `otherPressVec`, and `WM_BEGIN` answers `WIN_COVERED`. A program without windows looks for `KEY_FULL` among its keys and calls `DM_FULL` and `DM_GUI` itself.
+
 ## Scrolling
 
 A program whose window shows part of something longer uses a view. It says how long the document is, and draws only the rows it is asked for. The view keeps the place, moves what is on the screen and gives the scroll bar its numbers. A document may have up to 8,388,607 lines, kept wherever the program likes. For now a program includes the code, `scrlib.asm`, which is in the SDK with a guide, `docs/scrolling.md`.
@@ -1287,7 +1322,7 @@ The tests load the Kernal and a module into the simulator and call each entry th
 
 ### The TIGER SDK
 
-You do not need TIGER’s source to write a program for it. Each release has an SDK, `tiger-0.8.79-sdk.zip` for this one, with the headers, the module builder, a tool that puts a program on a TIGER disk, and a guide. You need `lwasm`, Python 3 and `make`.
+You do not need TIGER’s source to write a program for it. Each release has an SDK, `tiger-0.8.82-sdk.zip` for this one, with the headers, the module builder, a tool that puts a program on a TIGER disk, and a guide. You need `lwasm`, Python 3 and `make`.
 
 ```
 cd examples/hello
@@ -1509,9 +1544,12 @@ Made with the `WM` macro, from `include/winlib.inc`. A = the window’s handle, 
 | `WM_NEXT` | A = 0 the front one, else a window | A = the next one back, 0 for no more |
 | `WM_AREA` |  | r2 to r4 = the room for windows, A = `WC_` bits |
 | `WM_METRICS` | X = a `WT_` record | Fills it with the sizes of title bars and menus |
+| `WM_FULL` | A = a window, B = 1 the whole screen, 0 its window, 2 the other one | Switches, as CTRL+ENTER does. Carry set: the window has no WEM\_FULL, or its program said no |
 | `WM_POPUP` | X = a menu table | Not built yet |
 
 The event routine is called with A = the event, X = its record and Y = the window’s own value. The events built so far are `WE_DRAW`, `WE_RESIZE`, `WE_PRESS`, `WE_RELEASE`, `WE_KEY`, `WE_CLOSE` (carry clear to let it close), `WE_FRONT`, `WE_BACK`, `WE_HIDDEN`, `WE_SHOWN` and `WE_MOVE`.
+
+`WE_FULL` comes to a window with `WEM_FULL`: B = 1, take the whole screen; B = 0, the deskTop’s screen is back (Part 3, “Windows of a program’s own”).
 
 ### Scrolling calls
 
@@ -1860,6 +1898,7 @@ A program never names a sound device. It asks what the device can do and plays n
 | `SN_CAPS` | X = SC\_SIZE bytes | Fills them with what the device is and can do. Opens it if needed |
 | `SN_TONE` | A = piano key (1 to 88), B = volume (0 to 63), X = 60ths of a second (up to 255) | A tone, on every machine. Returns when it has ended |
 | `SN_BEEP` |  | A short beep, on every machine. Returns at once |
+| `SN_VOLUME` | A = 0 to 63, or SNV\_MUTE, SNV\_SOUND (sounding again), SNV\_FLIP or SNV\_ASK (nothing changed) | The master volume, over everything TIGER plays. A = the volume, B = 1 if muted. It belongs to the user: a program that wants to be quiet plays quietly |
 | `SN_NOTE` | A = voice (0 up), B = piano key (1 = A0, 40 = middle C, 88 = C8, 0 = off) | Sets a voice's note. On a software device it is heard only during `SN_RUN` or `SN_PLAY` |
 | `SN_QUIET` |  | Every voice off |
 | `SN_RUN` | D = 60ths of a second | The notes sound for that long. Carry set if a key or button ended it early |
@@ -1965,6 +2004,7 @@ Keys are written modifier first. CLEAR is TIGER's command key.
 | CLEAR+W, Q | Close the window, quit |
 | F1 | Help |
 | F2 | Rename |
+| CTRL+ENTER, CLEAR+ENTER | Window or whole screen, in programs that support it |
 | SHIFT+LEFT | Delete |
 | BREAK, ESC | Cancel |
 
@@ -2186,7 +2226,7 @@ The screen is 256 by 192 pixels, 32 bytes a row, in PMODE 4.
 
 ## Appendix E: Version history
 
-TIGER and its Kernal each have a number in the form MAJOR.MINOR.REVISION. Every change to any part of TIGER adds 1 to the last number: 0.8.1, 0.8.2 and so on. The middle number marks the milestones: 0.9.0 when HyFS is the default on hard drives, 0.95.0 with full Color Computer 3 support, and 1.0.0 for TIGER 1.0. Before 0.8.1 every change added 0.001, so 0.798 reads as 0.7.98 and 0.800 as 0.8.0. This manual follows TIGER 0.8.79 (Kernal 0.2.69).
+TIGER and its Kernal each have a number in the form MAJOR.MINOR.REVISION. Every change to any part of TIGER adds 1 to the last number: 0.8.1, 0.8.2 and so on. The middle number marks the milestones: 0.9.0 when HyFS is the default on hard drives, 0.95.0 with full Color Computer 3 support, and 1.0.0 for TIGER 1.0. Before 0.8.1 every change added 0.001, so 0.798 reads as 0.7.98 and 0.800 as 0.8.0. This manual follows TIGER 0.8.82 (Kernal 0.2.70).
 
 | TIGER | What changed |
 | --- | --- |
@@ -2333,6 +2373,9 @@ TIGER and its Kernal each have a number in the form MAJOR.MINOR.REVISION. Every 
 | 0.8.77 | Cut, copy and paste of files, and new quick keys on the deskTop (Kernal 0.2.68) |
 | 0.8.78 | The color screens start from the launch floppy. The USER folder is called User. shutdown in TigerSHELL |
 | 0.8.79 | 200 lines on the color screens. Red and blue put right in Display. Drop-down lists for programs (Kernal 0.2.69) |
+| 0.8.80 | The task bar and the start menu. Window or whole screen with one key. TigerPAINT off the disks until its new version is ready |
+| 0.8.81 | Programs listed by what they are |
+| 0.8.82 | Computer. Volume and mute. Two install disks. A Color Computer 3 with 128K opens the TIGER menu’s programs again, which failed since 0.8.77 (Kernal 0.2.70) |
 
 The "What's new in TIGER" page gives the changes release by release.
 

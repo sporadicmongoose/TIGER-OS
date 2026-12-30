@@ -6,4 +6,4 @@
 | `TIGER-Manual.odt` | The same manual for LibreOffice and other word processors |
 | `TIGER-Manual.md` | The manual's source; the PDF and ODT are made from it |
 
-The manual follows TIGER 0.8.79 (Kernal 0.2.69). It is updated as TIGER changes; the PDF and ODT are regenerated from the Markdown each time.
+The manual follows TIGER 0.8.82 (Kernal 0.2.70). It is updated as TIGER changes; the PDF and ODT are regenerated from the Markdown each time.
