@@ -36,20 +36,27 @@ M_ITEM          equ     5               ; bytes per item entry
 OFF_ITEMS       equ     7               ; first item after the header
 
 ; X = menu structure -> menuTop/Bottom/Left/Right/OptNumber
-mn_desc         ldd     ,x
-                std     menuTop         ; (and menuBottom)
-                ldd     2,x
-                std     menuLeft
-                ldd     4,x
-                std     menuRight
-                lda     6,x
-                sta     menuOptNumber
+mn_desc         ldu     #menuTop        ; (menuBottom, menuLeft, menuRight,
+                ldb     #7              ;   menuOptNumber)
+                lbsr    db_copy
+                jsr     UseSystemFont
+                lda     menuOptNumber
                 ldb     #4              ; the items' text from the left: past
                 bita    #MENU_SIDE      ;   the bar, if it has one
                 beq     mnd_in
                 ldb     #4+MN_SIDEW
 mnd_in          stb     mn_in
-                rts
+                tsta                    ; (2026-12-30) a pull-down is as high as
+                bpl     mnd_op          ;   its items: a program's table reckons
+                anda    #$1F            ;   with 8 rows a letter, 640 x 225's
+                ldb     <curHeight      ;   have 9
+                addb    #3
+                mul
+                addb    menuTop
+                cmpb    menuBottom
+                bls     mnd_op
+                stb     menuBottom
+mnd_op          rts
 MN_SIDEW        equ     15
 mn_in           fcb     4
 mn_inx          ldb     mn_in           ; -> D = where the items' text starts
@@ -58,14 +65,8 @@ mn_inx          ldb     mn_in           ; -> D = where the items' text starts
                 rts
 
 ; the current menu's box -> r2L/r2H/r3/r4
-mn_box          ldd     menuTop         ; (and menuBottom)
-                sta     <r2L
-                stb     <r2H
-                ldd     menuLeft
-                std     <r3
-                ldd     menuRight
-                std     <r4
-                rts
+mn_box          ldx     #menuTop        ; (as it lies in a menu's structure)
+                lbra    mf_rect
 
 ; DoMenu: r0 = menu structure, A = item the pointer starts on (ignored)
 k_DoMenu        clr     menuNumber
@@ -110,8 +111,7 @@ mnd_bar         ldd     <curPattern
                 jsr     HorizontalLine
                 puls    d
                 std     <curPattern
-mnd_font        jsr     UseSystemFont
-                clr     <currentMode
+mnd_font        clr     <currentMode
                 ldx     mn_cur          ; items
                 leax    OFF_ITEMS,x
                 stx     mn_item
@@ -416,10 +416,10 @@ mc_find         ldd     2,x             ; next limit
                 tst     menuOptNumber
                 bmi     mc_v
                 cmpd    <mouseXPos
-                bhi     mc_found
+                bhi     mc_no
                 bra     mc_more
 mc_v            cmpb    <mouseYPos
-                bhi     mc_found
+                bhi     mc_no
 mc_more         leax    2,x
                 inc     mn_i
                 lda     menuOptNumber
@@ -427,8 +427,6 @@ mc_more         leax    2,x
                 cmpa    mn_i
                 bhi     mc_find
                 orcc    #CC_C
-                rts
-mc_found        andcc   #~CC_C
                 rts
 mc_hit          bsr     mn_invert       ; highlight the item
                 tst     menuNumber      ; a bar item: keep its x range for
