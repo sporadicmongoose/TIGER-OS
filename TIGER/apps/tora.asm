@@ -31,8 +31,8 @@
 
 TICKS           equ     5               ; fields between steps (12 a second)
 STEP            equ     6               ; pixels a step
-XMAX            equ     256-32          ; the cat's corner: x 0-224, y 0-160
-YMAX            equ     192-32
+                                        ; (the cat's corner goes to 32 dots from the screen's
+                                        ;   right and lower edge: 2026-12-30, of any size)
 FR_STOP         equ     0               ; frames (art/tora.py's ORDER)
 FR_JARE         equ     1               ;   washing
 FR_KAKI         equ     2               ;   scratching (2)
@@ -123,9 +123,13 @@ nk_main         ldd     <k_ticks
                 lda     #8              ; left
                 sta     edge,pcr
                 clra
-nm_x0           cmpd    #XMAX
+nm_x0           ldx     scrWidth
+                leax    -32,x
+                pshs    x
+                cmpd    ,s
+                puls    x
                 bls     nm_x1
-                ldd     #XMAX
+                tfr     x,d
                 pshs    a
                 lda     #2              ; right
                 sta     edge,pcr
@@ -137,9 +141,13 @@ nm_x1           std     tx,pcr
                 ldb     #1              ; up
                 stb     edge,pcr
                 clra
-nm_y0           cmpa    #YMAX
+nm_y0           ldb     scrHeight
+                subb    #32
+                pshs    b
+                cmpa    ,s
+                puls    b
                 bls     nm_y1
-                lda     #YMAX
+                tfr     b,a
 nm_y1           sta     ty,pcr
                 ldd     tx,pcr          ; dx, dy
                 subd    cx,pcr

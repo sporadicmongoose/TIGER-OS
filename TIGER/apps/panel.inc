@@ -551,6 +551,9 @@ pi_c2           lda     ,x+
                 lda     #48
                 sta     <r2H
                 jsr     BitmapUp
+                ldd     scrWidth        ; (2026-12-30: only on the 1-bit screen.
+                cmpd    #SCR_WIDTH      ;   Another isn't at SCREEN: a driver's
+                bne     pi_nm           ;   code is there, and has no such colours)
                 lda     #$FF            ; (0.687, the fixes list: the samples
                 jsr     ArtPhase        ;   ignored the colour answer) "Red":
                 tsta                    ;   each row a dot to the right, as

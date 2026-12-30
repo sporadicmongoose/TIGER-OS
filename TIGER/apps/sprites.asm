@@ -19,6 +19,12 @@
 ; Later formats (a CoCo 3's colours, wider sprites) take other numbers in
 ; SP_FMT; format 0 stays as it is, so CoCo 2 programs run unchanged.
 ;
+; (2026-12-30) On a screen that isn't the 1-bit one of 256 dots (a Color
+; Computer 3's GIME Screens: their driver's code is at $0400) the screen is
+; read and written by the Display Manager's calls. What is covered is kept a
+; bit a dot, so a picture in colours is black and white where a sprite has
+; been.
+;
 ; Re-entrant: what must last (where it was, what it covers) is in the
 ; record; a call copies the small part in and back.
 ;----------------------------------------------------------------------
@@ -29,6 +35,7 @@
                 include "geosapi.inc"
                 include "geosvars.inc"
                 include "sprites.inc"
+                include "displib.inc"
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -71,7 +78,9 @@ spm_o           lda     ,y+
 sp_tab          lbra    show            ; SP_DRAW
                 lbra    sp_erase        ; SP_ERASE
 
-sp_erase        pshs    cc
+sp_erase        lbsr    sp_1bit
+                lbne    dme
+                pshs    cc
                 orcc    #$50
                 jsr     TempHideMouse
                 lbsr    erase
@@ -96,6 +105,8 @@ show            jsr     TempHideMouse   ; (the pointer off; back on top after)
                 lsra
                 rorb
                 stb     nc,pcr
+                lbsr    sp_1bit
+                lbne    dms
                 lda     #SCR_BPR        ; columns on the screen: up to 5
                 suba    nc,pcr
                 cmpa    #5
@@ -126,28 +137,7 @@ b1_c            lda     ,x+
                 bne     b1_r
                 tst     iw,pcr          ; ... and where the old cat is, what
                 beq     b1_x            ;   it covered
-                lda     ir0,pcr
-                suba    oy,pcr
-                ldb     #5
-                mul
-                addb    ic0,pcr
-                adca    #0
-                subb    oc,pcr
-                sbca    #0
-                ldx     sp_rb,pcr
-                leax    SP_SAVE,x
-                leax    d,x
-                lda     ir0,pcr
-                suba    sp_cy,pcr
-                ldb     #5
-                mul
-                addb    ic0,pcr
-                adca    #0
-                subb    nc,pcr
-                sbca    #0
-                ldu     sp_rb,pcr
-                leau    SP_NBACK,u
-                leau    d,u
+                lbsr    meet            ; X, U
                 lda     ih,pcr
                 sta     rc,pcr
 b1_ir           ldb     iw,pcr
@@ -164,57 +154,7 @@ b1_ic           lda     ,x+
                 bne     b1_ir
 b1_x
                                         ; 2. the cat over the copy in nbuf
-                ldy     sp_fr,pcr       ; the frame: its rows
-                ldb     ,y+             ; its first row
-                lda     #5
-                mul
-                ldx     sp_rb,pcr
-                leax    SP_NBUF,x
-                leax    d,x
-                lda     ,y+
-                sta     rc,pcr
-sh_row          ldd     ,y++            ; the mask and the lines, shifted
-                std     mb,pcr          ;   into 5 bytes each
-                ldd     ,y++
-                std     mb+2,pcr
-                clr     mb+4,pcr
-                ldd     ,y++
-                std     kb,pcr
-                ldd     ,y++
-                std     kb+2,pcr
-                clr     kb+4,pcr
-                ldb     sh,pcr
-                beq     sh_put
-sh_sh           lsr     mb,pcr
-                ror     mb+1,pcr
-                ror     mb+2,pcr
-                ror     mb+3,pcr
-                ror     mb+4,pcr
-                lsr     kb,pcr
-                ror     kb+1,pcr
-                ror     kb+2,pcr
-                ror     kb+3,pcr
-                ror     kb+4,pcr
-                decb
-                bne     sh_sh
-sh_put          pshs    x,y
-                leay    mb,pcr
-                ldb     ncols,pcr
-sh_col          lda     ,y              ; (S & ~M) | (M & ~K): white in
-                coma                    ;   the body, black on the lines
-                anda    ,x
-                pshs    a
-                lda     5,y             ; K
-                coma
-                anda    ,y+             ; M & ~K
-                ora     ,s+
-                sta     ,x+
-                decb
-                bne     sh_col
-                puls    x,y
-                leax    5,x
-                dec     rc,pcr
-                bne     sh_row
+                lbsr    over
                 pshs    cc              ; 3. the screen: the old place's
                 orcc    #$50            ;   uncovered bytes put back
                 tst     drawn,pcr
@@ -287,7 +227,10 @@ b4_c            lda     ,u+
                 dec     rc,pcr
                 bne     b4_r
                 puls    cc
-                ldx     sp_rb,pcr
+                bra     keep
+
+; keep: what the new place covers is what is kept now, and where it is
+keep                        ldx     sp_rb,pcr
                 leax    SP_NBACK,x
                 ldu     sp_rb,pcr
                 leau    SP_SAVE,u
@@ -307,6 +250,213 @@ b5_c            lda     ,x+
                 lda     #1
                 sta     drawn,pcr
                 rts
+
+; meet: X -> in what the old place covered, U -> in the new background, where
+; the cells meet (from isect)
+meet            lda     ir0,pcr
+                suba    oy,pcr
+                ldb     #5
+                mul
+                addb    ic0,pcr
+                adca    #0
+                subb    oc,pcr
+                sbca    #0
+                ldx     sp_rb,pcr
+                leax    SP_SAVE,x
+                leax    d,x
+                lda     ir0,pcr
+                suba    sp_cy,pcr
+                ldb     #5
+                mul
+                addb    ic0,pcr
+                adca    #0
+                subb    nc,pcr
+                sbca    #0
+                ldu     sp_rb,pcr
+                leau    SP_NBACK,u
+                leau    d,u
+                rts
+
+; over: the sprite over the copy in nbuf
+over            ldy     sp_fr,pcr       ; the frame: its rows
+                ldb     ,y+             ; its first row
+                lda     #5
+                mul
+                ldx     sp_rb,pcr
+                leax    SP_NBUF,x
+                leax    d,x
+                lda     ,y+
+                sta     rc,pcr
+sh_row          ldd     ,y++            ; the mask and the lines, shifted
+                std     mb,pcr          ;   into 5 bytes each
+                ldd     ,y++
+                std     mb+2,pcr
+                clr     mb+4,pcr
+                ldd     ,y++
+                std     kb,pcr
+                ldd     ,y++
+                std     kb+2,pcr
+                clr     kb+4,pcr
+                ldb     sh,pcr
+                beq     sh_put
+sh_sh           lsr     mb,pcr
+                ror     mb+1,pcr
+                ror     mb+2,pcr
+                ror     mb+3,pcr
+                ror     mb+4,pcr
+                lsr     kb,pcr
+                ror     kb+1,pcr
+                ror     kb+2,pcr
+                ror     kb+3,pcr
+                ror     kb+4,pcr
+                decb
+                bne     sh_sh
+sh_put          lbsr    sp_1bit         ; the calls' buffers: a set bit is black,
+                beq     sh_1            ;   on the 1-bit screen it is white
+                com     kb,pcr
+                com     kb+1,pcr
+                com     kb+2,pcr
+                com     kb+3,pcr
+                com     kb+4,pcr
+sh_1            pshs    x,y
+                leay    mb,pcr
+                ldb     ncols,pcr
+sh_col          lda     ,y              ; (S & ~M) | (M & ~K): white in
+                coma                    ;   the body, black on the lines
+                anda    ,x
+                pshs    a
+                lda     5,y             ; K
+                coma
+                anda    ,y+             ; M & ~K
+                ora     ,s+
+                sta     ,x+
+                decb
+                bne     sh_col
+                puls    x,y
+                leax    5,x
+                dec     rc,pcr
+                lbne    sh_row
+                rts
+
+; sp_1bit: equal on the 1-bit screen, at SCREEN; D kept
+sp_1bit         pshs    d
+                ldd     scrWidth
+                cmpd    #SCR_WIDTH
+                puls    d,pc
+
+;----------------------------------------------------------------------
+; the same by the Display Manager's calls. The new sprite where the cells
+; meet goes into what the old place covered: that is put back, then the new
+; cell written, and no dot is ever seen bare.
+;----------------------------------------------------------------------
+dms             lda     #5              ; (what is past the edge is cut there)
+                sta     ncols,pcr
+                lbsr    isect
+                lbsr    dm_in
+                lda     sp_cy,pcr
+                ldb     nc,pcr
+                ldx     sp_rb,pcr
+                leax    SP_NBACK,x
+                lbsr    dm_at
+                DM      DM_READ
+                ldb     #32*5
+dms_c           lda     ,x+
+                sta     32*5-1,x
+                decb
+                bne     dms_c
+                tst     iw,pcr
+                beq     dms_o
+                lbsr    meet
+                lda     ih,pcr
+                sta     rc,pcr
+dms_ir          ldb     iw,pcr
+                pshs    x,u
+dms_ic          lda     ,x+
+                sta     32*5,u
+                sta     ,u+
+                decb
+                bne     dms_ic
+                puls    x,u
+                leax    5,x
+                leau    5,u
+                dec     rc,pcr
+                bne     dms_ir
+dms_o           lbsr    over
+                tst     iw,pcr
+                beq     dms_b
+                lbsr    meet
+                leau    32*5,u
+                lda     ih,pcr
+                sta     rc,pcr
+dms_jr          ldb     iw,pcr
+                pshs    x,u
+dms_jc          lda     ,u+
+                sta     ,x+
+                decb
+                bne     dms_jc
+                puls    x,u
+                leax    5,x
+                leau    5,u
+                dec     rc,pcr
+                bne     dms_jr
+dms_b           lbsr    dm_back
+                lda     sp_cy,pcr
+                ldb     nc,pcr
+                ldx     sp_rb,pcr
+                leax    SP_NBUF,x
+                lbsr    dm_at
+                clrb
+                DM      DM_BLIT
+                lbsr    dm_out
+                lbra    keep
+
+dme             lbsr    dm_in
+                lbsr    dm_back
+                clr     drawn,pcr
+                bra     dm_out
+
+; what was covered put back
+dm_back         tst     drawn,pcr
+                beq     dmb_x
+                lda     oy,pcr
+                ldb     oc,pcr
+                ldx     sp_rb,pcr
+                leax    SP_SAVE,x
+                lbsr    dm_at
+                clrb
+                DM      DM_BLIT
+dmb_x           rts
+; A = the row, B = the byte column: the calls' registers for a cell; B = 0
+dm_at           sta     <r2L
+                lda     #8
+                mul
+                std     <r3
+                ldd     #5*256+32
+                sta     <r1L
+                stb     <r1H
+                ldd     #0
+                std     <r5
+                rts
+; the program's r1, r2, r3, r5 kept
+dm_in           ldd     <r1
+                std     dm_r,pcr
+                ldd     <r2
+                std     dm_r+2,pcr
+                ldd     <r3
+                std     dm_r+4,pcr
+                ldd     <r5
+                std     dm_r+6,pcr
+                rts
+dm_out          ldd     dm_r,pcr
+                std     <r1
+                ldd     dm_r+2,pcr
+                std     <r2
+                ldd     dm_r+4,pcr
+                std     <r3
+                ldd     dm_r+6,pcr
+                std     <r5
+                rts
+dm_r            zmb     8
 
 ; isect: where the old cell (oy, oc, cols) and the new (cy, nc, ncols) meet:
 ; rows ir0..ir1-1 (ih of them), columns ic0..ic1-1 (iw; 0: they do not)
