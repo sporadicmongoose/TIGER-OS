@@ -2,10 +2,11 @@
 SPDX-FileCopyrightText: 2026 The TIGER contributors
 SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 -->
-# Installing TIGER, and starting it from its own drive (0.8.40)
+# Installing TIGER, and starting it from its own drive (0.8.82)
 
-## The install disk
-One 720K disk (80 tracks, two sides), INSTALL.DSK, with all of TIGER on it (three 360K disks until 0.8.39). It starts
+## The install disks
+Two 720K disks (80 tracks, two sides). **INSTALL1.DSK** has all TIGER needs; **INSTALL2.DSK** the games and other
+programs, the demos and the wallpapers ("INSTALL DISK 2", no system on it, any floppy drive). The first starts
 with `DOS` and runs **Install TIGER** in place of the deskTop: a window in the look of "Set up TIGER"
 (apps/instui.inc), with the work in apps/install.inc around File Copy's copy engine.
 
@@ -17,7 +18,9 @@ with `DOS` and runs **Install TIGER** in place of the deskTop: a window in the l
 3. **Copy:** a place that has TIGER is **updated** if "Keep my files" is ticked: the system and the programs are
    replaced; USER's files, TIGER Prefs, the swap file and everything else stay. Otherwise it is **erased**; the page says
    so before Install is pressed.
-4. **Finish.** The Thistle disk starts the drive.
+4. **The second disk:** the installer asks for it. ENTER copies it, BREAK skips it: TIGER is complete without it. To add
+   it later, install again with "Keep my files" ticked.
+5. **Finish.** The Thistle disk starts the drive.
 
 The keys: ENTER is the solid button, BREAK the other, up and down choose, P opens Partitions, K keeps the files.
 

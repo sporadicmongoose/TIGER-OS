@@ -19,7 +19,7 @@ B = "build/coco2/"
 SH = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else None
 M = {"stock": [], "mooh": ["--mooh"], "coco3": ["--machine", "coco3"],
      "coco3-128": ["--machine", "coco3", "--", "-ram", "128"]}
-ITEMS = [("Settings", 39), ("System Info", 50), ("Task Manager", 61, 5), ("Calculator", 72), ("Notepad", 90)]
+ITEMS = [("Settings", 50), ("System Info", 61), ("Task Manager", 72, 5), ("Calculator", 83), ("Notepad", 104)]
 subprocess.run(["make", "-s", B + "tigerhy.vhd", B + "thistle.dsk"], check=True, stdout=subprocess.DEVNULL)
 
 

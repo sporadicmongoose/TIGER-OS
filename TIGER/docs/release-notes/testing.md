@@ -36,7 +36,7 @@ Starting takes one to two minutes on a Color Computer 2.
 - Settings > Display: each screen offered. On which monitor or TV?
 - The reset button while the deskTop shows.
 - Leave it on for an hour. Does the clock keep time?
-- INSTALL.DSK (a 720K floppy) on an empty drive.
+- INSTALL1.DSK and INSTALL2.DSK (720K floppies) on an empty drive.
 - A 6309, 50 Hz, a Multi-Pak with several cartridges: just say that you have it. That alone is useful.
 
 ## What to send

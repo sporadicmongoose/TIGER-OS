@@ -22,7 +22,7 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 - **Large memory on HyFS.** A program can use blocks of up to 16MB, kept in a temporary file on a HyFS hard drive.
 - **TigerSHELL,** a command shell in a window.
 - **TIGER needs a hard drive or an SD card** to operate. Floppies are for starting the machine, installing and recovery.
-- **Installing on a hard drive.** One 720K disk puts TIGER on a hard drive, or updates the one there and keeps your files.
+- **Installing on a hard drive.** A 720K disk puts TIGER on a hard drive, or updates the one there and keeps your files. A second one adds games, demos and wallpapers.
 - **Thistle,** a boot manager on one disk, starts TIGER from the hard drive and hands it your machine's settings.
 - **HyFS drives start by themselves,** on every machine with 64K or more. TIGERHY.VHD is a ready one.
 - **The desk's icons can be moved,** and two folder windows can be open at once.
@@ -38,14 +38,22 @@ Newest first. The Kernal's number is in brackets where it changed.
 #### Added
 
 - **"Computer" in the TIGER menu:** your drives with their disks' full names, and the screen, keyboard, sound, printer and clock. A second click or ENTER opens a drive, or the device's page in Settings.
+- **A volume for all of TIGER's sound, and a mute,** in Settings > Sound. It works on the Games Master, the Speech/Sound Cartridge and the Orchestra-90; TIGER's own beep can be on or off.
+- **TigerSHELL on the whole screen:** CTRL+ENTER on a Color Computer 3, CLEAR+ENTER on every machine, or Full Screen in its menu. The same key brings the window back.
+- **A second install disk,** INSTALL2.DSK, with the games, demos and wallpapers. Install TIGER asks for it at the end; you can skip it.
 
 #### Changed
 
+- **More memory for programs** on a 64K machine with a hard drive: 7 pages (1.75K).
+- INSTALL.DSK is INSTALL1.DSK now, and has room to spare again.
 - **640 color screens:** clearer letters.
 - The stripes in the TIGER menu and the start menu match the title bars.
 
 #### Fixed
 
+- **A Color Computer 3 with 128K** opens the programs in the TIGER menu again. It could not since 0.8.77.
+- Install TIGER asks for all the memory it needs on a 64K machine.
+- TigerSHELL's last lines could be written over other memory on a color screen of 225 lines.
 - **A new folder on a 64K machine takes seconds,** not 40. So does everything else that takes or gives back space on a hard drive there.
 - Menus are exactly as high as their items, whatever the letters' height. At 640 the TIGER menu ran a line past its box.
 - A drive's name too long for its icon was cut to "Hard ...". The device's name stands there now.
