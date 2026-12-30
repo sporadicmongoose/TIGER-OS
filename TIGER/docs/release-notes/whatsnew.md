@@ -46,7 +46,7 @@ Newest first. The Kernal's number is in brackets where it changed.
 - **The 640 color screens have proper proportions:** windows and icons look as they do at 320, with sharp 80-column letters and all 16 colors as mixes.
 - **Settings > Display lists the screens in a drop-down list.**
 - **TigerPAINT is off the disks** until its new version is ready.
-- The manual covers 0.8.77.
+- The manual covers 0.8.79.
 
 ### 0.8.79 (30 December) [Kernal 0.2.69]
 

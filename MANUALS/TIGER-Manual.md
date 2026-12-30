@@ -1,6 +1,6 @@
 # TIGER Manual
 
-As of 30 December 2026, TIGER 0.8.77
+As of 30 December 2026, TIGER 0.8.79
 
 This manual covers TIGER, the GEOS-inspired operating system for the Color Computer 2, with the Color Computer 3 and the Dragon 64 versions in development: what it is, how to use it, how to write programs for it, and every call in its API.
 
@@ -145,7 +145,7 @@ Holding SHIFT while TIGER starts loads only the drivers the core cannot run with
 This short session shows the deskTop. You need TIGER started and the deskTop open.
 
 1. **Look around.** The window shows the files and folders of a disk. The icons down the right are the drives, with the Trash below them. The menu bar runs across the top, with the date and time at the right.
-2. **Open a folder.** Double-click the `USER` folder. The bar under the window's title shows its path, `/USER`.
+2. **Open a folder.** Double-click the `User` folder. The bar under the window's title shows its path, `/User`.
 3. **Make a folder.** Choose *folder > create*, or press CLEAR+N. Type a name and press ENTER.
 4. **Copy a file.** Drag a file from the window onto another drive's icon. It goes into that drive's top folder. If a file with that name is there already, TIGER asks before replacing it.
 5. **Throw it away.** Select a file and choose *file > delete*, or press CLEAR+K. It moves to the Trash.
@@ -181,11 +181,11 @@ The menus show a small square before a shortcut's letter. The square stands for 
 
 **Copying with cut and paste.** Select a file and choose *file > copy* or *file > cut*. Open the folder it should go to and choose *file > paste*. This works with one file at a time.
 
-**Switching off.** Choose *options > shut down* before you switch the computer off. TIGER asks, finishes with the drives and goes to Disk BASIC. Then it is safe to switch off.
+**Switching off.** Choose *options > shut down* before you switch the computer off. TIGER asks, finishes with the drives and goes to Disk BASIC. Then it is safe to switch off. In TigerSHELL, the command shutdown does the same.
 
 ### Windows
 
-Open a folder, or start a program, by double-clicking it. The bar under a window's title shows the path, such as `/USER`. A window with many files has pages. Use the scroll bar, or press a number from 1 to 9 to go straight to a page.
+Open a folder, or start a program, by double-clicking it. The bar under a window's title shows the path, such as `/User`. A window with many files has pages. Use the scroll bar, or press a number from 1 to 9 to go straight to a page. The X on the title bar closes the window.
 
 Move a window by its title bar. Two folder windows can be open at once, and you can drag files from one to the other.
 
@@ -236,7 +236,7 @@ TIGER's disks use OS-9's RBF file system, so an OS-9 system can read them. The s
 | `System/Drivers` | Drivers for drives and devices |
 | `System/Fonts` | Document fonts |
 | `Applications` | Programs |
-| `USER` | Your documents |
+| `User` (`USER` on drives made before 0.8.78) | Your documents |
 | `Storage` | Anything else |
 
 TIGER finds programs, libraries, drivers and fonts along a search path (System, then its Libraries, Drivers and Fonts), so a program can be anywhere along it. Settings are kept in TIGER Prefs on the boot disk.
@@ -378,7 +378,7 @@ The names `dir`, `type`, `copy`, `del`, `ren`, `md`, `cls` and `ver` work too. `
 | `rm old && echo gone` | The second runs only if the first worked. With two bars in place of `&&`, only if it failed |
 | `*.txt`, `a?` | The names that fit |
 | `NAME=value`, `$NAME` | Sets a variable; its value |
-| `cd FD1:/USER` | Another drive. `/` is the drive’s top, `..` one folder up |
+| `cd FD1:/User` | Another drive. `/` is the drive’s top, `..` one folder up |
 | `sh file one two` | Runs a text file as a script. `$1` to `$9` are its arguments |
 
 The Color Computer has no key for some of these characters. CLEAR+/ types the bar, CLEAR+. types `~`, and CLEAR+- types the underline.
@@ -431,13 +431,19 @@ When you choose OK with a printer set, TIGER offers a test page. The None printe
 
 ### Users and signing in
 
-TIGER has user accounts. At the first start, Set up TIGER asks for your name and makes your account: an admin, with a home folder at `USER/your name` holding Documents, Pictures and Downloads. With one account TIGER starts straight to the deskTop. With two or more, a sign-in box lists them.
+TIGER has user accounts. At the first start, Set up TIGER asks for your name and makes your account: an admin, with a home folder at `User/your name` holding Documents, Pictures and Downloads. With one account TIGER starts straight to the deskTop. With two or more, a sign-in box lists them.
 
 *Settings > Users* (the User Manager) adds accounts, makes an account an admin or a standard user, and deletes accounts. At least one admin always stays, and the account you are signed in to cannot be deleted. A deleted account’s home folder is kept. Passwords are planned.
 
 ### The screen
 
-On a Color Computer 3, *Settings > Display > Screen* chooses how the deskTop is shown. Colour shows it in black, blue, orange and white, as artifact colours look on a Color Computer 2. 640 x 225 and 320 x 225 give sharper desks in the GIME’s own modes, with 128K or more. A new Color Computer 3 system starts in 320 x 225. With 512K there are two color screens as well, “320, 16 colors” and “640, 4 colors”. They are used from the next start, and so is the change back. A Color Computer 3 with a 6309 copies screen rows several times faster.
+On a Color Computer 3, *Settings > Display > Screen* chooses how the deskTop is shown. Color shows it in black, blue, orange and white, as artifact colors look on a Color Computer 2. 640 x 225 and 320 x 225 give sharper desks in the GIME’s own modes, with 128K or more. A new Color Computer 3 system starts in 320 x 225.
+
+With 512K there are two color screens as well: 320 dots across in 16 colors, and 640 dots across in 4 colors. Each can have 225 or 200 lines. They are used from the next start, and so is the change back. For now the desk itself stays black and white on them, and programs that draw in color show their colors. In 0.8.75 to 0.8.77 a hard drive started from the launch floppy did not reach the deskTop with a color screen chosen. Update to 0.8.78 or later if you use one.
+
+A Color Computer 3 with a 6309 copies screen rows several times faster.
+
+On a Color Computer 1 or 2 with a color TV, red and blue can come out the wrong way round. *Settings > Display* shows a box and asks whether it is red or blue. Your answer puts the colors right at once. About, in the same place, names the display driver in use, what it can do and who made it.
 
 ### The Task Manager
 
@@ -1130,7 +1136,7 @@ The window manager, new in 0.8.59, gives a program up to eight windows that can 
 
 ## Scrolling
 
-A program whose window shows part of something longer uses a view. It says how long the document is, and draws only the rows it is asked for. The view keeps the place, moves what is on the screen and gives the scroll bar its numbers. A document may have up to 8,388,607 lines, kept wherever the program likes. For now a program includes the code, `apps/scrlib.asm`, from TIGER’s source.
+A program whose window shows part of something longer uses a view. It says how long the document is, and draws only the rows it is asked for. The view keeps the place, moves what is on the screen and gives the scroll bar its numbers. A document may have up to 8,388,607 lines, kept wherever the program likes. For now a program includes the code, `scrlib.asm`, which is in the SDK with a guide, `docs/scrolling.md`.
 
 ## Files by handles, and the terminal
 
@@ -1281,7 +1287,7 @@ The tests load the Kernal and a module into the simulator and call each entry th
 
 ### The TIGER SDK
 
-You do not need TIGER’s source to write a program for it. Each release has an SDK, `tiger-0.8.77-sdk.zip` for this one, with the headers, the module builder, a tool that puts a program on a TIGER disk, and a guide. You need `lwasm`, Python 3 and `make`.
+You do not need TIGER’s source to write a program for it. Each release has an SDK, `tiger-0.8.79-sdk.zip` for this one, with the headers, the module builder, a tool that puts a program on a TIGER disk, and a guide. You need `lwasm`, Python 3 and `make`.
 
 ```
 cd examples/hello
@@ -1433,6 +1439,16 @@ The calls are made with the `UI` macro, which loads the window record into U, ca
 | `UI_CLOCK` | D = the clock's left column | Draws the clock |
 
 The list calls (`UI_LIST`, `UI_LROWS`, `UI_LROW`, `UI_LSEL`, `UI_LHIT`, `UI_LSCROLL`) take a list's record in U, made with the `UIL` macro.
+
+**Drop-down lists.** A closed box shows the chosen entry, and opens a list when it is pressed. The list opens upward if there is no room below, and has a scroll bar only when it needs one. The record is a list’s record and one byte more (`UD_SIZE`, 15 bytes), in U.
+
+| Call | In | Does |
+| --- | --- | --- |
+| `UI_DROP` | U = the record | Draws the closed box, 13 rows high |
+| `UI_DHIT` | U = the record, on a press or a release | A = 0: not the list’s. 1: chosen, B = the entry. 2: the list dealt with it |
+| `UI_DKEY` | U = the record, A = a key | Answers as `UI_DHIT`. UP and DOWN choose, ENTER opens and takes, BREAK closes with the choice as it was |
+
+While a list is open, give it every press, release and key first. Set `recoverVector` to redraw your screen, in case there is no memory to keep what the list covers. A list in a window of the window manager has not been tried yet. The SDK’s `docs/drop-down-lists.md` shows the record.
 
 ### Display manager calls
 
@@ -2015,8 +2031,9 @@ A code is never renumbered or reused. Any other code below `$80` shows "Somethin
 | 81 | `$51` | BAD\_PASSWORD | The password is not right. |
 | 96 | `$60` | TOO\_MANY\_TASKS | Too many tasks are running. |
 | 97 | `$61` | NO\_SUCH\_TASK | That task is not running. |
+| 104 to 106 | `$68-$6A` | WIN\_BAD, WIN\_FULL, WIN\_COVERED | For programs, with no message of their own: no such window, no more windows can be open, the window is covered. |
 | 115 | `$73` | DOS\_MISMATCH | The drive's disk format is not one TIGER knows. |
-| 116 to 124 | `$74-$7C` | ESPIPE to EINTR | Files by handles and terminals. The names are in Part 4, “Files by handles”. |
+| 116 to 124 | `$74-$7C` | ESPIPE to EINTR | For programs, with no message of their own: files by handles and terminals. The names are in Part 4, “Files by handles”. |
 | 255 | `$FF` | NOT\_AVAILABLE | This is not available in this version of TIGER. |
 
 ### Showing an error from a program
@@ -2169,7 +2186,7 @@ The screen is 256 by 192 pixels, 32 bytes a row, in PMODE 4.
 
 ## Appendix E: Version history
 
-TIGER and its Kernal each have a number in the form MAJOR.MINOR.REVISION. Every change to any part of TIGER adds 1 to the last number: 0.8.1, 0.8.2 and so on. The middle number marks the milestones: 0.9.0 when HyFS is the default on hard drives, 0.95.0 with full Color Computer 3 support, and 1.0.0 for TIGER 1.0. Before 0.8.1 every change added 0.001, so 0.798 reads as 0.7.98 and 0.800 as 0.8.0. This manual follows TIGER 0.8.77 (Kernal 0.2.68).
+TIGER and its Kernal each have a number in the form MAJOR.MINOR.REVISION. Every change to any part of TIGER adds 1 to the last number: 0.8.1, 0.8.2 and so on. The middle number marks the milestones: 0.9.0 when HyFS is the default on hard drives, 0.95.0 with full Color Computer 3 support, and 1.0.0 for TIGER 1.0. Before 0.8.1 every change added 0.001, so 0.798 reads as 0.7.98 and 0.800 as 0.8.0. This manual follows TIGER 0.8.79 (Kernal 0.2.69).
 
 | TIGER | What changed |
 | --- | --- |
@@ -2314,6 +2331,8 @@ TIGER and its Kernal each have a number in the form MAJOR.MINOR.REVISION. Every 
 | 0.8.75 | Two color screens for a Color Computer 3 with 512K |
 | 0.8.76 | Two screens for programs (`DM_FLIP`) |
 | 0.8.77 | Cut, copy and paste of files, and new quick keys on the deskTop (Kernal 0.2.68) |
+| 0.8.78 | The color screens start from the launch floppy. The USER folder is called User. shutdown in TigerSHELL |
+| 0.8.79 | 200 lines on the color screens. Red and blue put right in Display. Drop-down lists for programs (Kernal 0.2.69) |
 
 The "What's new in TIGER" page gives the changes release by release.
 
