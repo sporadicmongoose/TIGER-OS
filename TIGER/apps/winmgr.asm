@@ -55,7 +55,9 @@ W_TITLE         equ     36              ; (17)
 W_MINW          equ     53              ; (2) sized with the pointer: not smaller
 W_MINH          equ     55
 W_OWNER         equ     56              ; the window it belongs to
-W_LEN           equ     57
+W_MAXW          equ     57              ; (2) nor larger: 0 as the screen has it
+W_MAXH          equ     59
+W_LEN           equ     60
 GRIP            equ     8               ; the corner to size it by: dots each way
 MINW            equ     48              ; never smaller than this
 MINH            equ     12
@@ -117,6 +119,7 @@ wm_tab          fdb     w_open-wm_tab,w_close-wm_tab,w_dirty-wm_tab
                 fdb     w_begin-wm_tab,w_end-wm_tab,w_get-wm_tab
                 fdb     w_set-wm_tab,w_next-wm_tab,w_area-wm_tab
                 fdb     w_none-wm_tab,w_metrics-wm_tab ; (w_none: WM_POPUP)
+                fdb     w_full-wm_tab
 WM_N            equ     (*-wm_tab)/2
 
 w_none          ldx     #NOT_AVAILABLE
@@ -520,26 +523,48 @@ wo_4            clr     ,y+
                 sta     W_FLAGS,y
                 ldd     WN_USER,x
                 std     W_USER,y
-                ldd     WN_MENU,x
+                lda     WN_SIZE,x
+                cmpa    #WN_LEN2
+                blo     wo_m0
+                ldd     WN_MAXW,x
+                std     W_MAXW,y
+                lda     WN_MAXH,x
+                sta     W_MAXH,y
+wo_m0           ldd     WN_MENU,x
                 std     W_MENU,y
                 ldd     WN_MINW,x
                 cmpd    #MINW
                 bge     wo_m1
                 ldd     #MINW
-wo_m1           std     W_MINW,y
+wo_m1           pshs    d               ; (a range for a wider screen: here it ends
+                ldd     scrWidth        ;   at this one's)
+                subd    #2
+                cmpd    ,s
+                bge     wo_m3
+                std     ,s
+wo_m3           puls    d
+                std     W_MINW,y
                 lda     WN_MINH,x
                 cmpa    #MINH
                 bhs     wo_m2
                 lda     #MINH
-wo_m2           sta     W_MINH,y
+wo_m2           pshs    a
+                ldd     wm_area+R_B,pcr
+                subd    wm_area+R_T,pcr
+                subb    #TITLE          ; (less than 256 rows)
+                cmpb    ,s
+                bhs     wo_m4
+                stb     ,s
+wo_m4           puls    a
+                sta     W_MINH,y
                 lda     WN_OWNER,x
                 sta     W_OWNER,y
                 ldd     WN_EVENT,x
                 addd    appBase
                 std     W_EVENT,y
                 lda     WN_SIZE,x
-                cmpa    #WN_LEN
-                ldd     #$FFFF-WEM_MOVE ; (the carry stays)
+                cmpa    #WN_LEN         ; (WN_EVENTS is there)
+                ldd     #$FFFF-WEM_MOVE-WEM_FULL ; (the carry stays)
                 blo     wo_5
                 ldd     WN_EVENTS,x
 wo_5            std     W_MASK,y
@@ -691,6 +716,12 @@ t_box           lbsr    w_out
 ;----------------------------------------------------------------------
 w_close         lbsr    w_find
                 bcs     wc_x
+                cmpa    f_h,pcr         ; it has the whole screen: the GUI first
+                bne     wc_f
+                pshs    a
+                lbsr    f_back
+                puls    a
+wc_f
                 clrb                    ; those that belong to it first
 wc_o            incb
                 cmpb    #MAXW
@@ -820,6 +851,8 @@ wd_x            rts
 
 w_begin         lbsr    w_find
                 bcs     wb_x
+                tst     f_h,pcr         ; (a program has the whole screen)
+                bne     wb_c
                 bsr     w_covered
                 bcs     wb_c
                 lda     W_STATE,y
@@ -1055,12 +1088,12 @@ w_place         pshs    x
                 beq     wpl_1
                 ldd     W_IN+R_R,y
                 subd    W_IN+R_L,y
-                std     <we_rec+WE_R,pcr
+                std     we_rec+WE_R,pcr
                 ldd     W_IN+R_B,y
                 subd    W_IN+R_T,y
-                stb     <we_rec+WE_BOT,pcr
+                stb     we_rec+WE_BOT,pcr
                 lda     #WE_RESIZE
-                bsr     w_ev
+                lbsr    w_ev
 wpl_1           lbra    w_mark_all
 
 w_tomax         lda     W_STATE,y
@@ -1090,7 +1123,44 @@ w_big           leax    W_IN,y
                 lbsr    r_cpx
                 lbsr    r_edge
                 fcb     1,TITLE,-1,-1
+                ldd     W_MAXW,y        ; not larger than its largest: then where
+                bsr     wbg_1           ;   it was, or as far as it fits
+                leax    2,x
+                clra
+                ldb     W_MAXH,y
+                bsr     wbg_1
+                leax    -2,x
                 rts
+; X = a pair of edges (0 and 4) of all the room, D = the most between them, 0
+; any; the old ones are W_OLD's. X, Y kept
+wbg_1           std     sz_m,pcr
+                beq     wbg_x
+                ldd     4,x             ; the furthest left (or up) it can be
+                subd    sz_m,pcr
+                addd    #1
+                cmpd    ,x
+                ble     wbg_x           ; (all the room is no more than that)
+                pshs    d,x
+                leau    wm_n8,pcr       ; its old edge
+                tfr     x,d
+                pshs    u
+                subd    ,s++
+                leau    W_OLD,y
+                ldd     d,u
+                puls    u               ; (the furthest)
+                pshs    u
+                cmpd    ,s++
+                ble     wbg_2
+                tfr     u,d
+wbg_2           puls    x
+                cmpd    ,x
+                blt     wbg_3
+                std     ,x
+wbg_3           ldd     ,x
+                addd    sz_m,pcr
+                subd    #1
+                std     4,x
+wbg_x           rts
 
 ;----------------------------------------------------------------------
 we_rec          zmb     WE_LEN
@@ -1098,7 +1168,9 @@ we_rec          zmb     WE_LEN
 ; routine's (clear if it wasn't sent). Y kept
 ;----------------------------------------------------------------------
 w_ev            pshs    a,y
-                leax    <ev_bits,pcr
+                cmpa    #WE_MOVE
+                bhi     ev_go
+                leax    ev_bits,pcr
                 asla
                 leax    a,x
                 ldd     ,x
@@ -1109,7 +1181,7 @@ w_ev            pshs    a,y
                 ora     ,s+
                 beq     ev_no
 ev_go           lda     ,s
-                leax    <we_rec,pcr
+                leax    we_rec,pcr
                 sta     WE_KIND,x
                 ldb     W_HND,y
                 stb     WE_WIN,x
@@ -1119,6 +1191,7 @@ ev_go           lda     ,s
                 puls    a,y,pc
 ev_no           andcc   #$FE
                 puls    a,y,pc
+; (the kinds after WE_MOVE: always)
 ev_bits         fdb     0,0,0,WEM_PRESS,WEM_PRESS,WEM_MENU,WEM_KEY,0
                 fdb     WEM_FRONT,WEM_FRONT,WEM_SHOWN,WEM_SHOWN,WEM_MOVE
 ; Y = a window: the pointer in its dots, into the record
@@ -1134,7 +1207,9 @@ ev_mouse        ldd     mouseXPos
 ;----------------------------------------------------------------------
 ; the main loop: what is out of date is drawn, then the program's appMain
 ;----------------------------------------------------------------------
-v_main          lda     dr_h,pcr        ; while a window is dragged: only that
+v_main          tst     f_h,pcr         ; a program has the whole screen: only it
+                bne     vm_1
+                lda     dr_h,pcr        ; while a window is dragged: only that
                 beq     vm_n
                 tst     mouseData       ; (let go, and nobody said so: the
                 bmi     vm_d            ;   release was lost)
@@ -1142,7 +1217,7 @@ v_main          lda     dr_h,pcr        ; while a window is dragged: only that
                 bra     vm_1
 vm_d            lbsr    dr_drop
 vm_n            lbsr    v_move
-                bsr     wm_update
+                lbsr    wm_update
                 clra                    ; the task bar
                 lbsr    tb_bar
                 tst     wm_quit,pcr
@@ -1160,9 +1235,96 @@ vm_x            rts
 v_key           lbsr    z_front
                 bcs     vm_x
                 lda     keyData
-                sta     we_rec+WE_B,pcr
+                cmpa    #KEY_FULL       ; its window or the whole screen: only
+                bne     vk_1            ;   if the program says that it can
+                ldb     W_MASK,y
+                bitb    #WEM_FULL/256
+                bne     vk_f
+vk_1            sta     we_rec+WE_B,pcr
                 lda     #WE_KEY
                 lbra    w_ev
+vk_f            lda     W_HND,y
+                ldb     #2              ; (and on into w_full: no answer here)
+
+;----------------------------------------------------------------------
+; WM_FULL (2026-12-30): A = a window, B = 1 the whole screen, 0 its window, 2
+; the other one. The program does DM_FULL itself, in WE_FULL; the way back
+; is done here, so that it is the same however it came about
+;----------------------------------------------------------------------
+w_full          pshs    b
+                lbsr    w_find
+                puls    b
+                bcs     fu_x
+                cmpb    #2
+                blo     fu_1
+                ldb     #1
+                cmpa    f_h,pcr
+                bne     fu_1
+                clrb
+fu_1            tstb
+                beq     fu_0
+                cmpa    f_h,pcr         ; (it has it)
+                beq     fu_ok
+                ldb     f_h,pcr         ; one at a time, not in the middle of a
+                orb     dr_h,pcr        ;   drag, and only who can
+                bne     fu_no
+                ldb     W_MASK,y
+                bitb    #WEM_FULL/256
+                beq     fu_no
+                pshs    a,y
+                lbsr    w_front
+                puls    a,y
+                ldx     #dw_desc
+                bsr     f_away
+                ldb     #1
+                bsr     f_ev
+                bcs     fu_r
+                lda     W_HND,y
+                sta     f_h,pcr
+                lda     <mouseOn        ; the menus and icons aren't there
+                sta     f_mo,pcr
+                anda    #~(SET_MENUON|SET_ICONSON)&$FF
+                sta     <mouseOn
+fu_ok           andcc   #$FE
+fu_x            rts
+fu_r            pshs    x               ; no such mode, no room: X is its error
+                ldx     #vid_desc
+                bsr     f_away
+                orcc    #1
+                puls    x,pc
+fu_no           lbra    w_none
+fu_0            cmpa    f_h,pcr         ; (it is a window)
+                bne     fu_ok
+; the GUI is back, Y = the window that had the screen. Y kept
+f_back          clr     f_h,pcr
+                pshs    y
+                DM      DM_GUI
+                ldx     #vid_desc
+                bsr     f_away
+                puls    y
+                lda     f_mo,pcr
+                anda    #SET_MENUON|SET_ICONSON
+                ora     <mouseOn
+                sta     <mouseOn
+                leax    wm_area,pcr     ; all is drawn again: there may have been no
+                lbsr    s_mark          ;   room to keep the screen
+                clr     dk_dirty+R_T+1,pcr ; (the menu bar's rows with it)
+                clr     b_vars+V_DRAWN,pcr
+                clrb
+                bsr     f_ev
+                bra     fu_ok
+; without an MMU there isn't room for both: X = the Draw Library goes while the
+; video driver is wanted, and the other way round. Each comes by itself
+f_away          tst     mmuKind
+                bne     fu_ok
+                pshs    y
+                jsr     md_free
+                puls    y,pc
+f_ev            stb     we_rec+WE_B,pcr
+                lda     #WE_FULL
+                lbra    w_ev
+f_h             fcb     0               ; the window with the whole screen, 0
+f_mo            fcb     0               ; mouseOn before
 
 ;----------------------------------------------------------------------
 ; drawing. The desk first, then the windows from the back, so that joined
@@ -1365,6 +1527,7 @@ s_can           lda     W_FLAGS,y
 sc_n            orcc    #1
                 rts
 sz_x            fdb     0
+sz_m            fdb     0               ;   and the most
 sz_y            fdb     0
 sz_l            fdb     0
 ; Y = a window: A = the edges the pointer is at, E_ (0 none). The border and
@@ -1514,7 +1677,9 @@ str_no          rts
 ;----------------------------------------------------------------------
 ; the button (otherPressVec): what the menus and icons didn't take
 ;----------------------------------------------------------------------
-v_press         lda     #1              ; the task bar's?
+v_press         tst     f_h,pcr         ; (the whole screen: the program's)
+                lbne    vp_old
+                lda     #1              ; the task bar's?
                 lbsr    tb_bar
                 lbcs    vd_x
                 tst     mouseData
@@ -1727,13 +1892,16 @@ vd_s            lda     <dr_h,pcr
                 ldd     W_MINW,y        ; across: the width changes by dr_dx, by
                 addd    #1              ;   -dr_dx at the left edge
                 std     sz_x,pcr
+                ldd     W_MAXW,y
+                addd    #1
+                lbsr    vs_most
                 lda     <dr_e,pcr
                 bita    #E_L
                 beq     vs_1
                 ldd     <dr_dx,pcr
-                bsr     vs_neg
+                lbsr    vs_neg
                 bsr     vs_min
-                bsr     vs_neg
+                lbsr    vs_neg
                 std     <dr_dx,pcr
                 addd    ,x
                 std     ,x
@@ -1753,19 +1921,27 @@ vs_3            leax    2,x             ; down
                 clra
                 addd    #TITLE
                 std     sz_x,pcr
-                lda     <dr_e,pcr
+                ldb     W_MAXH,y
+                clra
+                addd    #1
+                bsr     vs_most
+                cmpd    #$7FFF
+                beq     vs_4
+                addd    #TITLE-1
+                std     sz_m,pcr
+vs_4            lda     dr_e,pcr
                 anda    #E_B
                 beq     vs_6            ; (D: 0 in A; B below)
-                ldd     <dr_dy,pcr
+                ldd     dr_dy,pcr
                 bsr     vs_min
                 bra     vs_7
 vs_6            clrb
-vs_7            std     <dr_dy,pcr
+vs_7            std     dr_dy,pcr
                 addd    4,x
                 std     4,x
-                ldd     <dr_dy,pcr
+                ldd     dr_dy,pcr
                 bne     vs_8
-                ldd     <dr_dx,pcr
+                ldd     dr_dx,pcr
                 lbeq    vd_x
 vs_8            bsr     dr_line
                 leax    wm_n8,pcr
@@ -1779,8 +1955,17 @@ vs_min          addd    4,x
                 cmpd    sz_x,pcr
                 bge     vs_m
                 ldd     sz_x,pcr
-vs_m            subd    4,x
+vs_m            cmpd    sz_m,pcr
+                ble     vs_m2
+                ldd     sz_m,pcr
+vs_m2           subd    4,x
                 addd    ,x
+                rts
+; D = the most, 1 more: sz_m, and 1 is any
+vs_most         cmpd    #1
+                bne     vs_mo
+                ldd     #$7FFF
+vs_mo           std     sz_m,pcr
                 rts
 vs_neg          coma
                 negb

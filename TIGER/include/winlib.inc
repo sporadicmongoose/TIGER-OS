@@ -26,6 +26,9 @@ WM_NEXT         equ     21      ; A = 0 the front one, else the next one back
 WM_AREA         equ     24      ; -> r2-r4 the room for windows, A = WC_ bits
 WM_POPUP        equ     27      ; (-) X = a menu table
 WM_METRICS      equ     30      ; X = a WT_ record, filled
+WM_FULL         equ     33      ; A = a window, B = 1 the whole screen, 0 its
+                                ;   window, 2 the other one. Carry set: it
+                                ;   can't (no WEM_FULL), or WE_FULL said no
 
 ; a window's description. Addresses are offsets in the program, as in menu
 ; tables. Read once, at WM_OPEN
@@ -45,6 +48,12 @@ WN_USER         equ     18              ; (2) comes back with every event, in Y
 WN_LABEL        equ     20              ; (2) (-) a short name for the task bar
 WN_EVENTS       equ     22              ; (2) WEM_ bits: what this window wants
 WN_LEN          equ     24              ; (22: a shorter one, all but WE_MOVE)
+; (2026-12-30) a longer one, WN_SIZE = WN_LEN2: its largest size too. With
+; WN_MINW, WN_MINH that is a window's range, for the pointer and for maximizing
+; (WM_SET is the program's own affair). 0: as large as the screen
+WN_MAXW         equ     24              ; (2)
+WN_MAXH         equ     26              ; (and a 0 byte)
+WN_LEN2         equ     28
 WN_AUTO         equ     $8000
 
 WF_MIN          equ     $01             ; it can be minimized
@@ -66,6 +75,7 @@ WEM_SHOWN       equ     $0020           ; WE_HIDDEN, WE_SHOWN
 WEM_DROP        equ     $0040           ; (-) WE_DROP
 WEM_AREA        equ     $0080           ; (-) WE_AREA
 WEM_THEME       equ     $0100           ; (-) WE_THEME
+WEM_FULL        equ     $0200           ; WE_FULL: this window can have the whole screen
 
 ; an event: the routine is called with A = the kind, X = this record, Y =
 ; WN_USER, from the main loop, one at a time
@@ -100,6 +110,15 @@ WE_TRAY         equ     14
 WE_AREA         equ     15
 WE_BUBBLE       equ     16
 WE_THEME        equ     17
+; (2026-12-30) only with WEM_FULL. B = 1: take the whole screen (DM DM_FULL, a
+; mode this machine has) and draw it; carry set: it can't, X = the error, and
+; it stays a window. B = 0: the GUI is back already (don't DM_GUI yourself);
+; WE_DRAW follows. In between: WE_KEY as ever, no WE_DRAW, WM_BEGIN says
+; WIN_COVERED, the menus and icons are off, the button is otherPressVec's
+WE_FULL         equ     18
+KEY_FULL        equ     $8D             ; CTRL+ENTER on a Color Computer 3,
+                                        ;   CLEAR+ENTER on all: the Window Manager
+                                        ;   does it; without windows: yours
 
 ; WM_GET
 WS_SIZE         equ     0               ; in: WS_LEN

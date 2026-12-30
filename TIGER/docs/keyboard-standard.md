@@ -102,3 +102,8 @@ is free for each program's own extras.
 | disk: eject | CLEAR + E | | |
 
 None: the view items, disk open and utilities, RESET. The letters come from tools/mkmenus.py.
+
+## CTRL+ENTER: window or full screen (0.8.80)
+
+CTRL+ENTER on a Color Computer 3, CLEAR+ENTER on every machine, takes a program's window to the whole screen and back, if the program
+supports it (`docs/window-or-full-screen.md`). It is not used for anything else. The start menu comes by CLEAR alone, with the menus.

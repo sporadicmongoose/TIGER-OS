@@ -41,7 +41,7 @@ def one(m, fs):
         keys, end = ["at 130 type AL"] + ["at %d key enter" % n for n in (134, 165, 190)], 420
     else:
         shutil.copy(B + "tigertest.dsk", dsk)
-        for n in ("Chess", "TigerPAINT", "Solitaire", "Music", "Calculator", "Print Check", "Math Test"):
+        for n in ("Chess", "Solitaire", "Music", "Calculator", "Print Check", "Math Test"):
             subprocess.run([sys.executable, "sdk/tools/tigerdisk.py", "delete", dsk, "Applications/" + n], **Q)
         subprocess.run([sys.executable, "sdk/tools/tigerdisk.py", "start", dsk, "Handle Test"], check=True, **Q)
         keys, end = ["at 80 key enter", "at 100 key enter"], 330

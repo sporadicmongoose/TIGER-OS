@@ -85,7 +85,7 @@ for v in ("appMain", "otherPressVec", "keyVector"):
     w16(API[v], 0)
 OWN = 0x7E10                            # the program's own appMain
 w16(API["appMain"], OWN)
-STATE = {"main": 0, "events": [], "refuse": False, "home": 0, "outside": 0}
+STATE = {"main": 0, "events": [], "refuse": False, "home": 0, "outside": 0, "full": 0, "backs": 0}
 
 
 def pat(h, x, y):
@@ -98,6 +98,13 @@ def event(cpu):
     cpu.cc &= ~1
     if kind == API["WE_CLOSE"] and STATE["refuse"]:
         cpu.cc |= 1
+    if kind == API["WE_FULL"]:
+        if m[rec + API["WE_B"]] and STATE.get("nofull"):
+            cpu.cc |= 1
+        elif m[rec + API["WE_B"]]:
+            STATE["full"] = 1
+        elif STATE["full"]:
+            bad.append("told of the window with the GUI not back")
     if kind == API["WE_DRAW"]:
         gc = r16(rec + API["WE_DC"]) & 0xFFFF
         ox, oy, l, r, t, b = (r16(gc + 6 + 2 * i) for i in range(6))
@@ -156,6 +163,9 @@ def run(pc, a=0, b=0, x=0, y=0, u=0):
             m[0x400:0x400 + 13 * 32] = b"\xff" * (13 * 32)
             cpu.pc, cpu.s = r16(cpu.s) & 0xFFFF, cpu.s + 2
             continue
+        if cpu.pc == API["md_free"]:            # without an MMU: the Draw Library, the video driver
+            cpu.pc, cpu.s = r16(cpu.s) & 0xFFFF, cpu.s + 2
+            continue
         if cpu.pc == API["SysPiece"]:           # the task bar's far part: there, or not
             assert cpu.a == 3 and cpu.b < 3, "SysPiece %d %d" % (cpu.a, cpu.b)
             STATE["bar", cpu.b] = STATE.get(("bar", cpu.b), 0) + 1
@@ -176,6 +186,11 @@ def run(pc, a=0, b=0, x=0, y=0, u=0):
                 if 64 <= n < 96:
                     m[TKIX] = n - 64 if n < 80 else n - 80
                     cpu.pc = DLIB + DS["dl_main"] if n < 80 else WLIB + WS["wm_main"]
+                elif n == 111:                  # DM_GUI
+                    STATE["full"] = 0
+                    STATE["backs"] += 1         # (all is drawn again then, the menu bar too)
+                    cpu.s, cpu.pc = cpu.s + 2, r + 1
+                    cpu.cc &= ~1
                 elif n in (96, 99):
                     dm(cpu, n)
                     cpu.s, cpu.pc = cpu.s + 2, r + 1
@@ -238,7 +253,7 @@ def order():
 bad = []
 steps = int(sys.argv[1]) if len(sys.argv) > 1 else 60
 rnd = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 29)
-wins, count, owner = {}, {}, {}
+wins, count, owner, ranges = {}, {}, {}, {}
 BAR = random.Random(str(sys.argv)).choice((0, 13))               # a task bar's rows at the foot (barRows): never drawn on
 m[0x400:0x400 + 6144] = b"\xff" * 6144
 
@@ -252,7 +267,7 @@ def top_rows():
     top, desk = bytes(m[0x400:0x400 + 13 * 32]), bytes(m[0x400 + 13 * 32:0x400 + 15 * 32])
     if MENU and any(b != 0xFF for b in top):
         bad.append("drawn over the program's menu bar")
-    if STATE.get("menus", 0) != MENU >> 6:
+    if not MENU >> 6 <= STATE.get("menus", 0) <= (MENU >> 6) * (1 + STATE["backs"]):
         bad.append("the menu bar was drawn again %d times" % STATE.get("menus", 0))
     if not MENU and (b"\xff" * 4 in top or set(top) != {0x55, 0xAA}):
         bad.append("the rows of the menu bar are not the desk's: %s" % set(top))
@@ -265,7 +280,11 @@ def do_open():
                      API["WF_MODAL"] if rnd.random() < 0.3 else API["WF_SIZE"]))
     own = rnd.choice([0, 0, 0] + list(wins))
     m[REC:REC + 32] = bytes(32)
-    m[REC + API["WN_SIZE"]], m[REC + API["WN_FLAGS"]] = API["WN_LEN"], fl
+    m[REC + API["WN_SIZE"]], m[REC + API["WN_FLAGS"]] = API["WN_LEN2"], fl
+    rng = rnd.choice(((0, 0, 0, 0), (0, 0, 0, 0), (60, 20, 150, 70), (256, 192, 0, 0), (100, 30, 100, 30)))
+    w16(REC + API["WN_MINW"], rng[0])
+    w16(REC + API["WN_MAXW"], rng[2])
+    m[REC + API["WN_MINH"]], m[REC + API["WN_MAXH"]] = rng[1], rng[3]
     w16(REC + API["WN_X"], x)
     m[REC + API["WN_OWNER"]] = own
     m[REC + API["WN_Y"]], m[REC + API["WN_H"]] = y, h
@@ -283,6 +302,8 @@ def do_open():
         bad.append("WM_OPEN: error %02X" % c.x)
         return "?"
     wins[c.a], owner[c.a] = fl, own
+    room = H - BAR - 13 - 13          # menu bar and task bar, a title and the lowest line
+    ranges[c.a] = (max(48, min(rng[0], W - 2)), max(12, min(rng[1], room)), rng[2] or 9999, rng[3] or 9999)
     return "open %d at %d,%d %dx%d flags %02X owner %d" % (c.a, x, y, w, h, fl, own)
 
 
@@ -358,7 +379,7 @@ def size(h, i):
             "left": (l - rnd.randrange(1, 5), t), "below": ((l + r) // 2, b + rnd.randrange(1, 5)),
             "left corner": (l - 1, b + 1), "right corner": (r + 1, b + 1)}[e]
     can = wins[h] & (API["WF_SIZE"] | API["WF_PANEL"]) == API["WF_SIZE"]
-    if not can or not (0 <= x < W and 13 <= y < H) or i["w"] < 24 or i["h"] < 12:
+    if not can or not (0 <= x < W and 13 <= y < H - BAR) or i["w"] < 24 or i["h"] < 12:
         return "size %d by the %s: not possible" % (h, e)
     n = len(STATE["events"])
     button(x, y)
@@ -368,12 +389,13 @@ def size(h, i):
         m[API["mouseYPos"]] = ny
         loop()
     button(nx, ny, up=True)
+    lo = ranges[h]
     if "right" in e or e == "grip":
-        r = max(r + nx - x, l + 47)
+        r = max(l + lo[0] - 1, min(r + nx - x, l + lo[2] - 1))
     if "left" in e:
-        l = min(l + nx - x, r - 47)
+        l = min(r - lo[0] + 1, max(l + nx - x, r - lo[2] + 1))
     if e not in ("right", "left"):
-        b = max(b + ny - y, t + 11)
+        b = max(t + lo[1] - 1, min(b + ny - y, t + lo[3] - 1))
     j = info(h)
     if (j["x"], j["y"], j["w"], j["h"]) != (l, t, r - l + 1, b - t + 1):
         bad.append("sized by the %s: %s, not %s" % (e, j, (l, t, r - l + 1, b - t + 1)))
@@ -381,6 +403,52 @@ def size(h, i):
     if API["WE_PRESS"] in k or API["WE_RELEASE"] in k or k.count(API["WE_RESIZE"]) != ((j["w"], j["h"]) != (i["w"], i["h"])):
         bad.append("sized by the %s: events %s" % (e, k))
     return "size %d by the %s from %d,%d to %d,%d" % (h, e, x, y, nx, ny)
+
+
+def full(h):
+    """the whole screen and back, by the key or by WM_FULL; sometimes refused"""
+    no = rnd.random() < 0.3
+    STATE["nofull"] = no
+    key = rnd.random() < 0.5 and h == order()[0] and not info(h)["st"] & API["WSS_MIN"]
+    old = info(h)
+
+    def flip(b):
+        n = len(STATE["events"])
+        if key:
+            m[API["keyData"]] = API["KEY_FULL"]
+            run(r16(API["keyVector"]) & 0xFFFF)
+            c = None
+        else:
+            c = wm("WM_FULL", a=h, b=rnd.choice((b, 2)))
+        return c, [v[:2] for v in STATE["events"][n:] if v[0] in (API["WE_FULL"], API["WE_KEY"])]
+    before = m[API["mouseOn"]]
+    c, ev = flip(1)
+    if ev != [(API["WE_FULL"], h)] or c and bool(c.cc & 1) != no:
+        bad.append("WM_FULL: events %s, key %s, refused %s" % (ev, key, no))
+    if bool(STATE["full"]) == no:
+        bad.append("the whole screen is on: %s, refused: %s" % (STATE["full"], no))
+    if no:
+        return "the whole screen refused by %d" % h
+    n = len(STATE["events"])
+    loop()
+    if [v for v in STATE["events"][n:] if v[0] == API["WE_DRAW"]] or m[API["mouseOn"]] & 0x60:
+        bad.append("a window drawn, or the menus on, over the whole screen")
+    if not wm("WM_BEGIN", a=h).cc & 1:
+        bad.append("WM_BEGIN over the whole screen")
+    if len(order()) > 1 and not wm("WM_FULL", a=order()[1], b=1).cc & 1:
+        bad.append("two with the whole screen")
+    if rnd.random() < 0.2:
+        wm("WM_CLOSE", a=h)
+        gone(h)
+        ev = [(API["WE_FULL"], h)]
+    else:
+        c, ev = flip(0)
+        j = info(h)
+        if any(j[k] != old[k] for k in "xywh"):
+            bad.append("back in another place")
+    if ev != [(API["WE_FULL"], h)] or STATE["full"] or m[API["mouseOn"]] != before:
+        bad.append("back from the whole screen: events %s, still on: %s, mouseOn %02X" % (ev, STATE["full"], m[API["mouseOn"]]))
+    return "%d had the whole screen%s" % (h, " by the key" if key else "")
 
 
 def one():
@@ -405,7 +473,14 @@ def one():
         st = info(h)["st"]
         if bool(st & API["WSS_MIN"]) != (what == "WSV_MIN") or what == "WSV_MAX" and not st & API["WSS_MAX"]:
             bad.append("%s: state %02X" % (what, st))
+        j = info(h)
+        if what == "WSV_MAX" and not i["st"] & (API["WSS_MAX"] | API["WSS_MIN"]):
+            if j["w"] != min(W - 2, ranges[h][2]) or j["h"] != min(H - BAR - 26, ranges[h][3]) or \
+                    j["x"] < 1 or j["x"] + j["w"] > W - 1 or j["y"] < 25 or j["y"] + j["h"] > H - BAR - 1:
+                bad.append("maximized: %s, range %s" % (j, ranges[h]))
         return "%s of %d" % (what, h)
+    if k < 0.53:
+        return full(h)
     if k < 0.60:
         if rnd.random() < 0.5:
             wm("WM_CLOSE", a=h)
@@ -457,7 +532,7 @@ for n in range(steps):
         break
 print("%d steps, up to %d windows at once, %d events, %d bytes of stack" %
       (n + 1, most, len(STATE["events"]), STATE["stack"]))
-if STATE.get("menus", 0) != MENU >> 6:
+if not MENU >> 6 <= STATE.get("menus", 0) <= (MENU >> 6) * (1 + STATE["backs"]):
     bad.append("the menu bar was drawn again later")
 if bad:
     print("\n".join(list(count.values())[-6:]))
