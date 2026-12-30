@@ -8,6 +8,8 @@
   verify  a stock 64K on a HyFS drive: after Disk Utilities' Verify the UI
           Library must be back, or the folder's window has no frame
   floppy  the same machine: a click on FD0: opens its window, with a frame
+(2026-12-30: the menu by the keyboard: with 128K the pointer, poked while
+a menu is open, does not always arrive; the joystick itself does.)
 From TIGER/, about two minutes.  tools/check_rooms.py [--shots DIR]"""
 import os
 import re
@@ -20,7 +22,7 @@ B = "build/coco2/"
 Q = dict(stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 T = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else tempfile.mkdtemp(prefix="rooms")
 SYM = {}
-APPS = """76 key enter|110 key enter|140 key enter|185 point 28 5|185.3 click|207.45 point 40 82|207.75 click|260 snap 0
+APPS = """76 key enter|110 key enter|140 key enter|186 key clear|192 key right|207.0 key down|207.6 key down|208.2 key down|208.8 key down|209.4 key down|210.0 key down|210.6 key down|212 key enter|260 snap 0
 265 kdown shift|265.1 kdown clear|265.2 kdown break|265.4 kup break|265.5 kup clear|265.6 kup shift|300 snap 1|end 301"""
 VERIFY = """100 type AL|104 key enter|135 key enter|160 key enter|200 point 234 92|200.3 dclick|236 ckey d
 275 point 122 52|275.3 click|335 snap 0|337 key enter|380 snap 1|end 382"""

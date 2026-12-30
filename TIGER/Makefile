@@ -203,7 +203,7 @@ TWAPP := --app TigerWRITE=$(BUILD)/tigerwrite.mod --file "SYSTEM:TW Code=$(BUILD
 # images (copied from this disk) show it there, not only in Disk Utilities
 $(BUILD)/tiger.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $(BUILD)/parted.mod $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
-		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 64 $(DSKFILES) \
+		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 48 $(DSKFILES) \
 		--app "Partitions=$(BUILD)/parted.mod" $@
 
 # (2026-12-27) one 720K disk has the system and the programs: tigeros.dsk,

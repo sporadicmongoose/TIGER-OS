@@ -895,66 +895,29 @@ def wide_tests():
 
 
 def full_tests():
-    print(" stage C part 2's driver side: 640 x 225 x 4 and 320 x 225 x 16 at full resolution (kinds 4, 5):")
-    for cfg, vres, bits, sb in ((5, 0x7D, 2, 80), (6, 0x7E, 4, 40)):
+    # (2026-12-30) 5 and 6 in vidCfg are the color screens, GIME Screen and GIME Screen 640: Start-up puts them on
+    # (drivers/full3.asm; tools/test_draw3.py, test_draw4.py). VidApply leaves what is there until the next start
+    print(" Screen 5 and 6, chosen but not on yet: what is there stays:")
+    for cfg in (5, 6):
         bus = Bus(2, 512)
-        tag = "kind %d" % (cfg - 1)
-        bus.m[VIDCFG] = cfg                     # (Video: vidCfg - 1 is the kind)
+        tag = "Screen %d" % cfg
+        bus.m[VIDCFG] = cfg
         c = bus.call(1, a=0)
-        irq = bus.w16(SV_IRQ + 1)
-        b0, s0 = bus.m[POOL + 8], bus.m[POOL + 58]
-        sb_ = bus.sb_used()
-        ok = check(tag + ": on, nine blocks next to each other (5 GIME, 4 the 1-bit screen)",
-                   not (c.cc & 1) and len(sb_) == 9 and sb_ == list(range(sb_[0], sb_[0] + 9))
-                   and s0 == b0 + 5 and bus.m[POOL + 54] == 5, (c.cc, sb_, b0, s0))
-        ok &= check(tag + ": VRES, 225 rows, its row bytes",
-                    bus.m[0xFF99] == vres and bus.m[POOL + 56] == 224 and bus.m[POOL + 57] == 29
-                    and bus.m[POOL + 59] == sb, (hex(bus.m[0xFF99]), bus.m[POOL + 56], bus.m[POOL + 59]))
-        src = s0 * 8192
-        ok &= check(tag + ": the 1-bit screen white at first",
-                    bus.phys[src] == 0xFF and bus.phys[src + 4 * 8192 - 1] == 0xFF)
-        rnd = random.Random(cfg)
-        for r in range(225):                    # (as the Kernal would draw: rows of 128 bytes)
-            o = src + r * 128
-            bus.phys[o:o + sb] = bytes(rnd.randrange(256) for _ in range(sb))
-        bus.call_at(G_DIRTY, a=0, b=224)
-        n = 0
-        while bus.m[POOL + 14] and n < 30:
-            bus.call_at(irq)
-            n += 1
-
-        def want(r):
-            out, acc, nb = bytearray(), 0, 0
-            for v in bus.phys[src + r * 128:src + r * 128 + sb]:
-                for i in range(8):
-                    acc = (acc << bits) | (1 if v & (0x80 >> i) else 0)
-                    nb += bits
-                    if nb == 8:
-                        out.append(acc)
-                        acc, nb = 0, 0
-            return bytes(out)
-
-        def got(r):
-            o = b0 * 8192 + r * 160
-            return bytes(bus.phys[o:o + 160])
-
-        bad = [r for r in range(225) if got(r) != want(r)]
-        ok &= check(tag + ": all 225 rows turned (%d 60ths), across the blocks' ends" % n, not bad and n in (23, 24), (bad[:8], n))
-        ok &= check(tag + ": the window as it was", bus.m[WIN_TR] == 0x39 and bus.m[WIN3] == 0x39)
-        for _ in range(225):
-            bus.call_at(irq)
-        bus.phys[b0 * 8192 + 200 * 160] ^= 0xFF                 # (the GIME's copy only)
-        bus.phys[src + 210 * 128] ^= 0x0F                       # (a write without g_dirty)
-        for _ in range(225):
-            bus.call_at(irq)
-        ok &= check(tag + ": the sweep: row 210 changed, turned; row 200 the same, left",
-                    got(210) == want(210) and got(200) != want(200), (got(210) == want(210), got(200) != want(200)))
+        ok = check(tag + " chosen at 256 x 192: no block taken, no desk", not (c.cc & 1) and bus.sb_used() == [], (c.cc, bus.sb_used()))
+        bus.m[VIDCFG] = 3                       # 640 x 225 as a desk, then the color screen chosen
+        bus.call(1, a=0)
+        was, vres, pal = bus.sb_used(), bus.m[0xFF99], bytes(bus.m[0xFFB0:0xFFC0])
+        bus.m[VIDCFG] = cfg
+        c = bus.call(1, a=0)
+        ok &= check(tag + " chosen at 640 x 225: that desk stays, with its colours",
+                    not (c.cc & 1) and was and bus.sb_used() == was and bus.m[0xFF99] == vres
+                    and bytes(bus.m[0xFFB0:0xFFC0]) == pal, (c.cc, was, bus.sb_used()))
         bus.m[VIDCFG] = 0
         c = bus.call(1, a=0)
-        ok &= check(tag + ": off: all nine blocks and the pages back",
-                    bus.sb_used() == [] and bus.rels == 1 and bus.m[G_DIRTY] == 0x39, (bus.sb_used(), bus.rels))
+        ok &= check(tag + ": off: its blocks back", bus.sb_used() == [] and bus.m[G_DIRTY] == 0x39, bus.sb_used())
         if ok:
             print("  %s: all right" % tag)
+
 
 def desk_tests():
     print(" the four-colour desk (Screen: Colour):")
