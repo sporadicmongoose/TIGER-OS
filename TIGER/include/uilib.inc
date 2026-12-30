@@ -32,6 +32,16 @@
 ;   UI_LHIT    a press: A = 0 not on an entry, 1 an entry (B = which),
 ;              2 the scroll bar (the list scrolled here)
 ;   UI_LSCROLL A = the first row to show (limited): the rows again
+;   UI_DROP    (2026-12-30; U = a drop-down list's record, UD_SIZE bytes: a
+;              list's, UL_Y its closed box's top, UL_ROWS the most rows it
+;              shows when open, UL_FLG and UL_TOP 0 at first; macro UID) the
+;              closed box, 13 rows, with the chosen entry. While it is open
+;              (UL_FLG bit 6) give it every press, release and key first
+;   UI_DHIT    a press or a release: A = 0 not its own, 1 chosen (B = the
+;              entry, UL_SEL too), 2 its own: opened, scrolled, or closed
+;              with nothing chosen. It opens upward if there is no room below
+;   UI_DKEY    A = a key: as UI_DHIT. Up and down choose (open: move), ENTER
+;              opens and takes, BREAK closes with what was chosen before
 ;   UI_RADIO   A = the top row, X = the x (a multiple of 8), B = 0 off, else
 ;              on: a radio button (7 x 7)
 ;   UI_SPIN    A = the top row, X = the x (a multiple of 8): a spinner's up
@@ -113,6 +123,9 @@ UI_SPIN         equ     69
 UI_LBTN         equ     72
 UI_PATH         equ     75
 UI_CLOCK        equ     78              ; D = the clock's left column (0.580)
+UI_DROP         equ     81              ; (a drop-down list's record)
+UI_DHIT         equ     84
+UI_DKEY         equ     87
 
 ; a list's record (UI_LIST ...: U = it, UL_SIZE bytes, kept by the program)
 UL_X            equ     0               ; the frame's left (screen x)
@@ -129,6 +142,11 @@ UL_FLG          equ     12              ; bit 0: bit 7 of an entry's first
                                         ;   byte marks a folder
 UL_THY          equ     13              ; (the library's: the thumb's row)
 UL_SIZE         equ     14
+; a drop-down list's: a list's, and
+UD_OPEN         equ     $40             ; (UL_FLG bit 6: it is open)
+UD_WAS          equ     14              ; (the library's: what was chosen when
+                                        ;   it was opened)
+UD_SIZE         equ     15
 
 UI              macro
                 leau    ui_rec,pcr
@@ -139,4 +157,9 @@ UIL             macro                   ; (a list's: U = ui_lst)
                 leau    ui_lst,pcr
                 jsr     UICall
                 fcb     \1
+                endm
+UID             macro                   ; (a drop-down list's: U = its record)
+                leau    \1,pcr
+                jsr     UICall
+                fcb     \2
                 endm

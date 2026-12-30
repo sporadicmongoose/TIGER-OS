@@ -47,10 +47,15 @@ ui_main         pshs    u               ; the record
                 lda     tkIx
                 cmpa    #UI_LIST
                 blo     uim_s
+                cmpa    #UI_DROP        ; (2026-12-30: a drop-down list's, one
+                bhs     uim_d           ;   byte more)
                 cmpa    #UI_RADIO       ; (0.541: the parts after the list's
                 bhs     uim_s           ;   take a window's record again)
-                leay    ul_x,pcr
+uim_d           leay    ul_x,pcr
                 ldb     #UL_SIZE
+                cmpa    #UI_DROP
+                blo     uim_s
+                incb
 uim_s           sty     ui_ar,pcr
                 stb     ui_sz,pcr
 uim_i           lda     ,u+
@@ -101,6 +106,9 @@ ui_tab          lbra    uw_win          ; UI_WIN      0
                 lbra    uw_lbtn         ; UI_LBTN    72
                 lbra    uw_path         ; UI_PATH    75
                 lbra    uw_clock        ; UI_CLOCK   78
+                lbra    ud_draw         ; UI_DROP    81 (a drop-down list's)
+                lbra    ud_hit          ; UI_DHIT    84
+                lbra    ud_key          ; UI_DKEY    87
 
 uw_win          pshs    x
                 bsr     uw_frame
@@ -767,9 +775,26 @@ ulr_l           pshs    a
                 blo     ulr_l
                 lbra    ul_thumb
 ; D = the scroll bar's x (from the corner)
-ul_sbx          clra
+ul_sbx          bsr     ud_nobar        ; (a short drop-down list: no bar)
+                bcc     ulx_b
+                clra
+                ldb     ul_w,pcr
+                subb    #3
+                rts
+ulx_b           clra
                 ldb     ul_w,pcr
                 subb    #UL_SBX
+                rts
+; carry set: an open drop-down list that needs no scroll bar
+ud_nobar        ldb     ul_flg,pcr
+                bitb    #UD_OPEN
+                beq     udn_x
+                ldb     ul_rows,pcr
+                cmpb    ul_cnt,pcr
+                blo     udn_x
+                orcc    #1
+                rts
+udn_x           andcc   #~1
                 rts
 
 ; A = top, B = bottom (rows from the corner), X = left, U = right (from
@@ -863,7 +888,16 @@ ul_rowi         tsta
                 puls    x
                 lda     #15
                 sta     ul_gx,pcr
-ulw_n           leau    ul_tmp,pcr      ; the name, ended
+ulw_n           bsr     ul_name
+                lda     ul_ri,pcr       ; selected: inverted
+                cmpa    ul_sel,pcr
+                bne     ulw_x
+                bsr     ul_rowr
+                lbsr    ul_box
+                jmp     InvertRectangle
+ulw_x           rts
+; X = an entry: its name at ul_gx, in the row at ul_ry
+ul_name         leau    ul_tmp,pcr      ; the name, ended
                 ldb     ul_esz,pcr
                 cmpb    #32
                 bls     ulw_c
@@ -896,13 +930,7 @@ ulw_t           leax    ul_tmp,pcr
                 jsr     PutString
                 puls    d
                 std     <rightMargin
-                lda     ul_ri,pcr       ; selected: inverted
-                cmpa    ul_sel,pcr
-                bne     ulw_x
-                bsr     ul_rowr
-                lbsr    ul_box
-                jmp     InvertRectangle
-ulw_x           rts
+                rts
 ; the row at ul_ry: A, B, X, U for ul_box (inside the corners, left of
 ; the scroll bar)
 ul_rowr         lbsr    ul_sbx
@@ -923,7 +951,9 @@ ul_trk          lda     ul_rh,pcr
                 lda     #SB_A+1
                 rts
 ; the scroll bar's track and thumb
-ul_thumb        lda     #SB_A+1         ; (2026-12-22) the theme's bar
+ul_thumb        lbsr    ud_nobar
+                lbcs    ult_x
+                lda     #SB_A+1         ; (2026-12-22) the theme's bar
                 sta     ul_thy,pcr      ;   (TDS_VSCROLL), its thumb 10 rows
                 lda     ul_cnt,pcr      ;   at top * travel / (count - rows)
                 cmpa    ul_rows,pcr
@@ -1151,6 +1181,211 @@ ul_tinv         lbsr    ul_sbx
                 addb    #7
                 lbsr    ul_box
                 jmp     InvertRectangle
+
+;----------------------------------------------------------------------
+; a drop-down list (2026-12-30; the owner: "Dropdown selectors should be an
+; option for programs"): a list that shows only its chosen entry until it is
+; pressed. What it covers is kept by ImprintRectangle; lost for want of room,
+; the program's recoverVector draws it again.
+;----------------------------------------------------------------------
+; UI_DROP: the closed box, 13 rows: the theme's pop-up (TDS_POPUP) and the
+; chosen entry's name
+ud_draw         bsr     ud_box
+                lda     #TDS_POPUP
+                clrb
+                jsr     TigerDraw
+                bcc     udd_1
+                ldb     #TH_PART        ; (no room for TigerDraw: plain)
+                lbsr    uw_rbx
+udd_1           lda     ul_sel,pcr
+                cmpa    ul_cnt,pcr
+                bhs     udd_x           ; ($FF: nothing chosen)
+                ldb     ul_esz,pcr
+                mul
+                addd    ul_tab,pcr
+                tfr     d,x
+                ldd     #5*256
+                sta     ul_gx,pcr
+                stb     ul_ry,pcr
+                lbra    ul_name
+udd_x           rts
+; its box -> r2-r4
+ud_box          ldd     #12
+ud_box2         pshs    d               ; (A, B: rows from UL_Y)
+                clra
+                ldb     ul_w,pcr
+                decb
+                tfr     d,u
+                ldx     #0
+                puls    d
+                lbra    ul_box
+; the open list's place: UL_ROWS and UL_Y changed for it (ud_back: again as
+; they were), r2-r4 its box
+ud_geo          ldd     ul_y,pcr        ; (A = UL_Y)
+                sta     ud_y,pcr
+                ldb     ul_rows,pcr
+                stb     ud_r,pcr
+                cmpb    ul_cnt,pcr
+                bls     udg_1
+                ldb     ul_cnt,pcr
+                stb     ul_rows,pcr
+udg_1           lda     ul_rh,pcr
+                mul                     ; B = its height less 2
+                incb
+                pshs    b
+                lda     ud_y,pcr
+                adda    #13
+                bcs     udg_u
+                adda    ,s
+                bcs     udg_u
+                cmpa    scrHeight
+                bhs     udg_u
+                suba    ,s              ; below the box
+                bra     udg_2
+udg_u           lda     ud_y,pcr        ; no room there: above it
+                suba    ,s
+                deca
+udg_2           sta     ul_y,pcr
+                clra
+                puls    b
+                bra     ud_box2
+ud_back         pshs    a
+                lda     ud_y,pcr
+                sta     ul_y,pcr
+                lda     ud_r,pcr
+                sta     ul_rows,pcr
+                puls    a,pc
+; opened: what was chosen kept, the list scrolled to show it
+ud_open         lda     ul_cnt,pcr
+                beq     ud_0            ; (nothing in it)
+                lda     ul_flg,pcr
+                ora     #UD_OPEN
+                sta     ul_flg,pcr
+                bsr     ud_geo
+                jsr     ImprintRectangle
+                lda     ul_sel,pcr
+                sta     ud_was,pcr
+                bmi     udo_2
+                cmpa    ul_top,pcr
+                blo     udo_1
+                suba    ul_top,pcr
+                cmpa    ul_rows,pcr
+                blo     udo_2
+                lda     ul_sel,pcr
+udo_1           ldb     ul_cnt,pcr      ; (not past the last full page)
+                subb    ul_rows,pcr
+                stb     ul_top,pcr
+                cmpa    ul_top,pcr
+                bhs     udo_2
+                sta     ul_top,pcr
+udo_2           lbsr    ul_list
+ud_2            bsr     ud_back
+                lda     #2
+                rts
+ud_0            clra
+                rts
+; closed: what was under it back, the box again. A = the answer (kept, and B)
+ud_shut         pshs    d
+                lda     ul_flg,pcr
+                anda    #~(UD_OPEN|$80)
+                sta     ul_flg,pcr
+                bsr     ud_back
+                lbsr    ud_geo
+                leax    ui_ar,pcr       ; (the program's own redrawing may
+                ldb     #UD_KEEP        ;   call the library: ours kept)
+uds_1           lda     ,x+
+                pshs    a
+                decb
+                bne     uds_1
+                jsr     RecoverRectangle
+                leax    ui_ar+UD_KEEP,pcr
+                ldb     #UD_KEEP
+uds_2           puls    a
+                sta     ,-x
+                decb
+                bne     uds_2
+                lbsr    ud_back
+                lbsr    ud_draw
+                puls    d,pc
+; UI_DHIT
+ud_hit          lda     ul_flg,pcr
+                bita    #UD_OPEN
+                bne     udh_o
+                tst     <mouseData      ; closed: a press in the box opens it
+                bmi     ud_0
+                lbsr    ud_box
+                lbsr    uw_inrect
+                lbcs    ud_open
+                bra     ud_0
+udh_o           lbsr    ud_geo
+                lbsr    ul_hit
+                tsta
+                beq     udh_n
+                deca
+                bne     ud_2            ; (the scroll bar)
+ud_take         stb     ul_sel,pcr
+                lda     #1
+                bra     ud_shut
+udh_n           tst     <mouseData      ; a release: it stays
+                bmi     ud_2
+udh_c           lda     #2              ; a press beside it: closed
+                bra     ud_shut
+; UI_DKEY
+ud_key          tfr     a,b
+                lda     ul_flg,pcr
+                anda    #UD_OPEN
+                pshs    a
+                cmpb    #KEY_DOWN
+                beq     udk_d
+                cmpb    #KEY_UP
+                beq     udk_u
+                cmpb    #CR
+                beq     udk_r
+                cmpb    #KEY_STOP
+                bne     udk_n
+                tst     ,s+
+                lbeq    ud_0
+                lbsr    ud_geo
+                lda     ud_was,pcr      ; BREAK: as it was
+                sta     ul_sel,pcr
+                bra     udh_c
+udk_n           puls    a               ; another key: its own only while open
+                lsra
+                lsra
+                lsra
+                lsra
+                lsra
+                rts
+udk_r           puls    a
+                tsta
+                lbeq    ud_open
+                lbsr    ud_geo
+                ldb     ul_sel,pcr
+                bmi     udh_c
+                bra     ud_take
+udk_d           lda     ul_sel,pcr
+                inca
+                bra     udk_m
+udk_u           lda     ul_sel,pcr
+                bmi     udk_e
+                deca
+udk_m           cmpa    ul_cnt,pcr
+                bhs     udk_e           ; (past an end)
+                tst     ,s+
+                bne     udk_l
+                sta     ul_sel,pcr      ; closed: chosen at once
+                lbsr    ud_draw
+                ldb     ul_sel,pcr
+                lda     #1
+                rts
+udk_l           pshs    a
+                lbsr    ud_geo
+                puls    a
+                lbsr    ul_lsel
+                lbra    ud_2
+udk_e           leas    1,s
+                lda     #2
+                rts
 
 ; UI_RADIO (0.541): A = the top row, X = the x (a multiple of 8), B = 0 off,
 ; else on: a radio button, 7 x 7 (the panels', the Clock's)
@@ -1629,6 +1864,10 @@ ul_thy          fcb     0               ; UL_THY: the thumb's row
                 ifne    *-ul_x-UL_SIZE
                 error   "the list record and include/uilib.inc differ"
                 endc
+ud_was          fcb     0               ; UD_WAS (a drop-down list's record)
+UD_KEEP         equ     *-ui_ar         ; (kept while the program draws)
+ud_y            fcb     0               ; (its UL_Y and UL_ROWS meanwhile)
+ud_r            fcb     0
 ul_osel         fcb     0               ; (working space)
 ul_ri           fcb     0
 ul_ry           fcb     0
