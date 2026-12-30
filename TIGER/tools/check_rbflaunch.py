@@ -5,7 +5,8 @@
 system on an RBF hard drive, in XRoar (apps/drivers.asm, dr_up). From TIGER/.
   room   the free pool beside the deskTop in no more than two pieces, the drive's
          driver out of it, and the menu bar's clock drawn
-  files  one dropped on a folder, one on the Trash; both read back
+  files  one dropped on a folder, one on the Trash, both read back; a new
+         folder in 15 seconds; the drive's map right
   swap   Free Test (apps/lftest.asm) with the drive's swap file
   tools/check_rbflaunch.py [room] [files] [swap] [--shots DIR]"""
 import os
@@ -70,7 +71,8 @@ def files():
             v.write(v.root, n, data)
         v.save()
     _, hd = go("files", B + "system.dsk", START + ["at 225 key enter"] + drag(258, CC, USER) + drag(310, BB, TRASH) +
-               ["at %d shot @%d.png" % (n, n) for n in (250, 305, 360)], 361, change)
+               ["at %d shot @%d.png" % (n, n) for n in (250, 305, 360, 400)] +
+               ["at 365 ckey n", "at 385 type STUFF", "at 387 key enter"], 402, change)
     d = rbf.Disk(hd)
 
     def names(p):
@@ -81,6 +83,8 @@ def files():
             bad.append("no %s in %s" % (n, p))
         elif d.read(names(p)[n])[0] != two[n]:
             bad.append("%s is changed" % n)
+    if "STUFF" not in names(""):         # (40 seconds and more until 0.8.80)
+        bad.append("no new folder after 15 seconds")
     return bad + sound(d)
 
 

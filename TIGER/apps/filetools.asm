@@ -1049,7 +1049,7 @@ ru_s            sty     vr_rs
 ru_l            cmpy    rbf_total
                 bhs     ru_full
                 tfr     y,d
-                jsr     rbf_mapb
+                bsr     mp_b
                 bcs     ru_x
                 leay    1,y
                 bita    ,u
@@ -1102,12 +1102,43 @@ mp_at           pshs    d
                 bsr     mp_fl
                 bcs     mp_ax
 mp_a1           ldd     ,s
-                jsr     rbf_mapb
+                bsr     mp_b
                 bcs     mp_ax
                 inc     mp_dty,pcr
                 bne     mp_ax
                 inc     mp_dty,pcr      ; (256 changes)
 mp_ax           leas    2,s             ; (the carry and A kept)
+                rts
+; mp_b (2026-12-30): rbf_mapb, but only when the map's sector is not in MAPBUF
+; yet. It is in a far piece of the Kernal: on a stock 64K each call read that
+; piece from the drive, and the one before it back, 16 sectors a byte of the
+; map: a new folder took 40 seconds.
+mp_b            pshs    d
+                lsra
+                lsra
+                lsra
+                cmpa    rbf_msec
+                beq     mp_b1
+                puls    d
+                jmp     rbf_mapb
+mp_b1           ldd     ,s
+                lsra
+                rorb
+                lsra
+                rorb
+                lsra
+                rorb
+                clra
+                ldu     #MAPBUF
+                leau    d,u
+                puls    d
+                andb    #7
+                lda     #$80
+mp_b2           decb
+                bmi     mp_b3
+                lsra
+                bra     mp_b2
+mp_b3           andcc   #~CC_C
                 rts
 mp_fl           tst     mp_dty,pcr
                 beq     mp_fx           ; (tst: the carry as it was)
@@ -1132,8 +1163,8 @@ fr_s            ldd     3,y
 fr_b            ldd     ff_del_lsn,pcr
                 cmpd    rbf_total
                 bhs     fr_n1
-                bsr     mp_at
-                bcs     ru_x
+                lbsr    mp_at
+                lbcs    ru_x
                 coma
                 anda    ,u
                 sta     ,u
