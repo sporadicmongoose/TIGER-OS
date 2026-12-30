@@ -2,7 +2,7 @@
 
 As of 30 December 2026
 
-TIGER went from 0.720 to 0.8.76 between 12 and 30 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.8.77 between 12 and 30 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -32,6 +32,25 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.8.77 (30 December) [Kernal 0.2.68]
+
+#### Added
+
+- **Cut, copy and paste of files** on the deskTop's file menu, on every machine, one file at a time.
+- **A stock 64K can copy files onto a HyFS drive.** The copy gets today's date.
+
+#### Changed
+
+- **New quick keys on the deskTop,** all with CLEAR: O open, D duplicate, X C V cut, copy and paste, F2 rename, K or DELETE delete, I info, P print, N new folder, W close, E eject.
+- **More of the Kernal lives in far memory:** about 1.8K more is free in high memory.
+- **Restart TIGER after an update on a hard drive.** The Kernal and the file "Kernal Part 2" must be of the same version.
+
+#### Fixed
+
+- Two slow clicks no longer open a file, and on a 64K machine a double click is no longer missed now and then.
+- On a stock 64K, windows open without reading parts of the Kernal over and over.
+- A folder deleted alone from the Trash is deleted with what is in it.
 
 ### 0.8.76 (30 December)
 
