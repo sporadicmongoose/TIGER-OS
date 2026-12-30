@@ -148,8 +148,8 @@ def same(R, calls, colours):
         cmp(a.pic(), b.pic())
 
 
-def colours(R, calls):
-    m = T.Machine(B + "/draw4.bin")
+def colours(R, calls, m=None):
+    m = m or T.Machine(B + "/draw4.bin")
     p = [R.randrange(4) for _ in range(W * H)]
     m.bus.ext[T.SB * 8192:T.SB * 8192 + 36000] = bytes(p[i] << 6 | p[i + 1] << 4 | p[i + 2] << 2 | p[i + 3] for i in range(0, W * H, 4))
     for n in range(calls):
@@ -165,7 +165,7 @@ def colours(R, calls):
             line = t == b or l == r
             for y in range(t, b + 1):
                 for x in range(l, r + 1):
-                    p[y * W + x] = mix(c, x, y) if not line else SOL[c] if c not in (7, 8) else 2 if (x + y) & 1 else 0
+                    p[y * W + x] = mix(c, x, y) if not line else SOL[c] if SOL[c] is not None else 2 if (x + y) & 1 else 0
         elif k in ("or", "grey"):
             m.call(0x420 if k == "or" else 0x40E, a=c)
             for y in range(t, b + 1):
@@ -195,13 +195,87 @@ def colours(R, calls):
             fail("colours, call %d, %s %d in %s: row %d, dot %d is %d, not %d" % (n, k, c, (t, b, l, r), i // W, i % W, g[i], p[i]))
 
 
+D3_OFF = 0x403
+
+
+def theme(R, name, n):
+    """THEME (drivers/full3.asm) on both screens: made-up extras, then the driver's own again"""
+    four = name == "4"
+    lab = {}
+    for line in open(B + "/full%s.lst" % name, errors="replace"):
+        k = re.match(r"^\s*([0-9A-F]{4}) (?=[0-9A-F]).{16} *\([^)]*\):\d+ +(f_theme|ds_beg|ds_pal|f_mix)\s", line)
+        if k: lab[k.group(2)] = int(k.group(1), 16)
+    raw = open(B + "/full%s.raw" % name, "rb").read()
+    code = open(B + "/draw%s.bin" % name, "rb").read()
+    MOD, PAGE, EX = 0x2000, 0x5E00, 0x5000
+    g = {"CELL0": dict(CELL), "SOL0": list(SOL)}
+    for turn in range(n):
+        m = T.Machine(B + "/draw%s.bin" % name)
+        M, pal = m.bus.m, bytearray(16)
+        put = m.bus.write
+
+        def write(a, v, put=put, pal=pal):
+            if 0xFFB0 <= a <= 0xFFBF: pal[a - 0xFFB0] = v
+            put(a, v)
+        m.bus.write = write
+        code = bytearray(code); code[9:14] = M[0x409:0x40E]
+        M[MOD:MOD + len(raw)] = raw
+        page = raw[lab["ds_beg"]:lab["ds_beg"] + 0xF0]
+        M[PAGE:PAGE + len(page)] = page
+        M[PAGE + 8] = T.SB
+        on = turn % 3 != 2
+        M[PAGE + 9] = on
+        if not on: m.call(D3_OFF)
+        keep = (T.SB + 4) * 8192 + 0xD00
+        m.bus.ext[keep:keep + len(code)] = code
+        M[SYM["g_dirty"]:SYM["g_dirty"] + 3] = bytes((0x7E, PAGE + 60 >> 8, PAGE + 60 & 255))
+        comp = turn & 1
+        M[SYM["vidCfg"] + 6] = comp
+        for own in (0, 1):
+            pals = [bytes(R.randrange(64) for _ in range(4 if four else 16)) for _ in (0, 1)]
+            cells = [[R.randrange(4) for _ in range(4)] if R.randrange(3) else [R.randrange(4)] * 4 for _ in range(16)]
+            ex = bytearray(1024)
+            havep, havem = turn % 5 != 1, turn % 5 != 3
+            ex[13 if four else 11:15 if four else 13] = (100 if havep else 0).to_bytes(2, "big")
+            ex[100:100 + 2 * len(pals[0])] = pals[0] + pals[1]
+            ex[20:22] = (300 if havem else 0).to_bytes(2, "big")
+            ex[300:316] = bytes(c[0] << 6 | c[1] << 4 | c[2] << 2 | c[3] for c in cells)
+            M[EX:EX + 1024] = ex
+            cpu = m.call(MOD + lab["f_theme"], a=1, b=2, x=0 if own else EX, y=3, u=4)
+            if (cpu.cc & 1, cpu.a, cpu.b, cpu.x, cpu.y, cpu.u) != (0, 1, 2, 0 if own else EX, 3, 4): fail("THEME: registers")
+            dflt = bytes(raw[lab["ds_pal"]:lab["ds_pal"] + 32])
+            want = dflt if own or not havep else b"".join(p * (4 if four else 1) for p in pals)
+            if bytes(M[PAGE + lab["ds_pal"] - lab["ds_beg"]:][:32]) != want: fail("THEME: the palette kept", name, turn, own, bytes(M[PAGE + lab["ds_pal"] - lab["ds_beg"]:][:32]).hex(), want.hex())
+            if on and bytes(pal) != want[16 * comp:16 * comp + 16]: fail("THEME: the palette shown", name, turn, comp, own, pal.hex(), want.hex())
+            if not on and any(pal): fail("THEME: a palette while a program has the screen")
+            if not four: continue
+            if not on:                                        # brought back from the copy
+                M[0x400:0x400 + len(code)] = m.bus.ext[keep:keep + len(code)]
+                m.call(0x400)
+            CELL.clear(); CELL.update(g["CELL0"] if own or not havem else dict(enumerate(cells)))
+            SOL[:] = [(c[0] if len(set(c)) == 1 else d) for c, d in zip([CELL[i] for i in range(16)], g["SOL0"])]
+            for c in (7, 8):                                  # (black: in dots still)
+                if SOL[c] == 0: SOL[c] = None
+            colours(R, 12, m)
+            for c in range(16):                               # letters: the ink, or dots
+                m.bus.ext[T.SB * 8192:T.SB * 8192 + 36000] = bytes([CELL[15][0] * 0x55]) * 36000
+                m.call(0x41D, a=c, b=15)
+                m.w("r11", 40); M[SYM["r1H"]] = 50; m.w("rightMargin", 639); m.call("PutChar", a=ord("H"))
+                seen = set(dots4(m.pic())) - {CELL[15][k] for k in range(4)}
+                ink = SOL[c] if SOL[c] is not None else 0
+                if len(set(CELL[15])) == 1 and seen != ({ink} - set(CELL[15])): fail("THEME: text in %d: %s, not %d" % (c, seen, ink))
+            if not on: m.call(D3_OFF)
+
+
 def main():
     calls = int(sys.argv[1]) if len(sys.argv) > 1 else 200
     R = random.Random(int(sys.argv[2]) if len(sys.argv) > 2 else 1)
     colours(R, calls)
     same(R, calls, 1)
     same(R, calls, 0)
-    print("test_draw4: 3 x %d calls, the same dots" % calls)
+    theme(R, "3", 10)
+    theme(R, "4", 10)
+    print("test_draw4: 3 x %d calls, the same dots; THEME on both screens" % calls)
 
 
 main()

@@ -1290,6 +1290,7 @@ dcf_l           puls    d
                 ldu     #d_sol
                 anda    #15
                 ldb     a,u
+                bne     dcf_s           ; (an ink of its own)
                 cmpa    #7
                 blo     dcf_s
                 cmpa    #8
@@ -2509,6 +2510,20 @@ dr_main         equ     *
 ; characters' strip, which writes over it. The part that stays (full3.asm)
 ; copies it here again before each use
                 zmb     D3_TAIL-*
+                ifdef   FOUR
+; (at D3_TAIL itself: full3.asm's THEME writes the first three there)
+; its tables, 16 bytes each: d_on puts them right of the characters, a row of
+; their strip each (as s_save; past what D3_ON to D3_REGS bring)
+d4_src          equ     *
+                include "inks4.inc"
+; 4 dots, a bit each -> their byte: 0 black, 1 white; and as masks
+                fcb     $00,$02,$08,$0A,$20,$22,$28,$2A,$80,$82,$88,$8A,$A0,$A2,$A8,$AA
+                fcb     $00,$03,$0C,$0F,$30,$33,$3C,$3F,$C0,$C3,$CC,$CF,$F0,$F3,$FC,$FF
+                fcb     $FF,$3F,$0F,$03,$C0,$F0,$FC,$FF ; from a dot on, up to one
+                fcb     $00,$33,$FF,$66 ; the inks as colours
+                fcb     $C0,$30,$0C,$03 ; a dot
+d4_end          equ     *
+                endc
 ; d_on: IRQs held, the pointer off: takes the drawing over
 d_on            ldd     #D_W
                 std     scrWidth
@@ -2623,18 +2638,7 @@ drg_6           ldb     #$7E            ; 225 lines, 160 bytes, 16 colours
 d_rts           rts
 
                 ifdef   FOUR
-; its tables, 16 bytes each: d_on puts them right of the characters, a row of
-; their strip each (as s_save; past what D3_ON to D3_REGS bring)
-d4_src          equ     *
-                include "inks4.inc"
-; 4 dots, a bit each -> their byte: 0 black, 1 white; and as masks
-                fcb     $00,$02,$08,$0A,$20,$22,$28,$2A,$80,$82,$88,$8A,$A0,$A2,$A8,$AA
-                fcb     $00,$03,$0C,$0F,$30,$33,$3C,$3F,$C0,$C3,$CC,$CF,$F0,$F3,$FC,$FF
-                fcb     $FF,$3F,$0F,$03,$C0,$F0,$FC,$FF ; from a dot on, up to one
-                fcb     $00,$33,$FF,$66 ; the inks as colours
-                fcb     $C0,$30,$0C,$03 ; a dot
-d4_end          equ     *
-D4_TAB          equ     SCREEN+(S_ROW+40)*SCR_BPR+16
+D4_TAB          equ     D3_INKS
 d_sol           equ     D4_TAB
 d_mix           equ     D4_TAB+SCR_BPR  ; (an odd row's: SCR_BPR on)
 d_tab           equ     D4_TAB+3*SCR_BPR
@@ -2683,7 +2687,9 @@ dtx_0           anda    #15
                 ldx     #d_sol          ; its nearest ink
                 lda     a,x
                 sta     d_ic
-                puls    b               ; behind it: the colour's own dots, an
+                beq     dtx_4
+                clr     d_dz            ; (a theme with an ink for it: no dots)
+dtx_4           puls    b               ; behind it: the colour's own dots, an
                 andb    #15             ;   even row's 16 bytes, an odd one's
                 ldx     #d_mix
                 abx

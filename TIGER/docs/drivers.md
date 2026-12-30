@@ -183,6 +183,14 @@ same source built for two bits a dot (`FOUR`), with the same calls at the same p
 dots of black, cyan, white and orange by one table, `include/inks4.inc`; dots read back are colors 0, 3, 15 and 6.
 `make FULL320=2` starts on it. For both:
 
+**Their colors from the theme (2026-12-30; THEME, low call 13):** Start-up hands the theme's extras (docs/themes.md) to
+the screen that is on: GIME Screen takes `XT_PAL16`, GIME Screen 640 `XT_PAL4` (its four inks) and `XT_MIX4` (how each of
+the 16 colors is mixed from them), the RGB or the composite half by the monitor set. The colors stay with the driver's
+staying page and the copy of its drawing code, so a full-screen program that comes and goes leaves them. X = 0: the
+driver's own again. On the 640 screen a color made of one ink throughout is drawn in that ink in lines and letters too;
+a mixed one keeps the driver's nearest ink. Light and dark grey (7, 8) are drawn in dots there, unless the theme gives
+them an ink other than black. Test: `tools/test_draw4.py`.
+
 - The picture is in five 8K blocks, mapped at $C000 for each piece of a row, IRQs held. The paging window isn't used.
 - What draws is at $0400, where the 1-bit screen was: **nothing may write at SCREEN while `scrWidth` isn't 256.**
 - The Kernal still shapes each character, a bit a dot, in a strip at $1400; the driver puts it on the screen.

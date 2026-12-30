@@ -25,6 +25,7 @@
                 include "geosvars.inc"
                 include "memmap.inc"
                 include "gimedesk.inc"
+                include "theme.inc"
                 include "draw3.inc"
                 include "d3k.inc"
 
@@ -59,6 +60,7 @@ mod_name        fcs     "GIME Screen"
 ; the low part's calls (docs/driver-standard.md, 5; DRL_)
 f_exports       fdb     f_there,f_start,f_stop,f_hide,f_show,f_show
                 fdb     f_put,f_get,f_copy,f_info,f_fill,f_text
+                fdb     f_none,f_theme
 f_nexp          equ     (*-f_exports)/2
 
 ; FIND: carry set: not a Color Computer 3
@@ -124,12 +126,166 @@ F_GREY          equ     $F0F0
                 endc
 f_ib0           fcb     0               ; the first (0: not on)
                 fcb     0               ; it can't flip
+; FILL256: only a screen of 256 colours has it
+f_none          ldx     #INV_PARAM
+                orcc    #$01
+                rts
+;----------------------------------------------------------------------
+; THEME (2026-12-30; docs/driver-standard.md, 5): X = the theme's extras, or 0:
+; the palette, and with four inks the dots of the 16 colours, are its own from
+; now on, or the driver's again; what is drawn already keeps its dots. Text is
+; black on white again. Every register kept
+;----------------------------------------------------------------------
+f_theme         pshs    cc,d,x,y,u
+                stx     f_th,pcr
+                lbsr    f_find
+                lbcs    fte_no
+                stx     f_x,pcr
+                ifdef   FOUR
+                leay    f_pal4,pcr
+                ldd     #XT_PAL4
+                lbsr    f_part
+                ldu     f_x,pcr
+                leau    ds_pal-ds_beg,u
+                lda     #8              ; (RGB's four inks four times, then
+                sta     f_k,pcr         ;   composite's)
+fte_p           ldd     ,y
+                std     ,u++
+                ldd     2,y
+                std     ,u++
+                lda     f_k,pcr
+                cmpa    #5
+                bne     fte_p1
+                leay    4,y
+fte_p1          dec     f_k,pcr
+                bne     fte_p
+                else
+                leay    ds_pal,pcr
+                ldd     #XT_PAL16
+                bsr     f_part
+                ldu     f_x,pcr
+                leau    ds_pal-ds_beg,u
+                ldb     #32
+fte_p           lda     ,y+
+                sta     ,u+
+                decb
+                bne     fte_p
+                endc
+                ifdef   FOUR
+                leay    dr_code+D3_TAIL-D3_BASE,pcr
+                leau    f_mix,pcr
+                ldb     #48
+fte_m           lda     ,y+
+                sta     ,u+
+                decb
+                bne     fte_m
+                ldy     #0
+                ldd     #XT_MIX4
+                lbsr    f_part
+                cmpy    #0
+                beq     fte_w
+                leau    f_mix,pcr
+                lda     #16
+                sta     f_k,pcr
+fte_c           lda     ,y              ; one ink in all four dots: text's too
+                anda    #3
+                ldb     #$55
+                mul
+                cmpb    ,y
+                bne     fte_c1
+                stb     ,u
+fte_c1          lda     ,y              ; an even row: top left, top right
+                lsra
+                lsra
+                tfr     a,b
+                andb    #3
+                lsra
+                lsra
+                anda    #$0C
+                lbsr    f_four
+                stb     16,u
+                lda     ,y              ; an odd one: bottom left, bottom right
+                tfr     a,b
+                lsrb
+                lsrb
+                lsrb
+                lsrb
+                andb    #3
+                anda    #3
+                lsla
+                lsla
+                bsr     f_four
+                stb     32,u
+                leay    1,y
+                leau    1,u
+                dec     f_k,pcr
+                bne     fte_c
+fte_w           orcc    #CC_I           ; into the copy in the fifth block
+                ldx     f_x,pcr
+                lda     DK_B0,x
+                adda    #F_NB-1
+                sta     >DB_TR
+                leay    f_mix,pcr
+                ldu     #DB_SEG+F_COPY+D3_TAIL-D3_BASE
+                ldb     #48
+fte_w1          lda     ,y+
+                sta     ,u+
+                decb
+                bne     fte_w1
+                lda     #DB_OWN
+                sta     >DB_TR
+                tst     DK_ON,x
+                beq     fte_x           ; (away: DK_SHOW brings it from there)
+                leay    f_mix,pcr       ; and where it is used
+                ldu     #D3_INKS
+fte_w2          ldb     #16
+fte_w3          lda     ,y+
+                sta     ,u+
+                decb
+                bne     fte_w3
+                leau    16,u
+                cmpu    #D3_INKS+3*32
+                blo     fte_w2
+                else
+                ldx     f_x,pcr
+                tst     DK_ON,x
+                beq     fte_x
+                endc
+                ldd     #15             ; (its colours are made again with them)
+                jsr     D3_TEXT
+                ldx     f_x,pcr
+                jsr     DK_SHOW,x
+fte_x           puls    cc,d,x,y,u
+                andcc   #$FE
+                rts
+fte_no          puls    cc,d,x,y,u
+                ldx     #INV_PARAM
+                orcc    #$01
+                rts
+; D = where the extras say where something is: Y = it, if they have it
+f_part          ldu     f_th,pcr
+                beq     fpa_x
+                ldd     d,u
+                beq     fpa_x
+                leay    d,u
+fpa_x           rts
+                ifdef   FOUR
+; A = a dot's ink * 4, B = the next one's: B = those two twice
+f_four          pshs    b
+                ora     ,s+
+                ldb     #$11
+                mul
+                rts
+f_pal4          fcb     $00,$18,$3F,$26,$00,$1D,$30,$15 ; black, cyan, white, orange
+f_mix           zmb     48
+                endc
+f_th            fdb     0
 ; START, STOP: A lost. Carry set, X = INSUFF_SPACE: no room, and
 ; nothing has changed
 f_stop          pshs    d,x,y,u
                 clr     ,s
                 bra     fd_go
-f_start         bsr     f_there
+f_start         lbsr    f_there
                 bcs     fst_x
                 pshs    d,x,y,u
                 lda     #1

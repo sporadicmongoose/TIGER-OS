@@ -69,21 +69,25 @@ class Machine:
         m[0x0400:0x0400 + len(code)] = code
         m[SYM["tickRate"]] = 60
         self.call(0x0400)
+        sf = open(os.path.join(B, "tiger8.bin"), "rb").read()   # (2026-12-30: without it every letter was empty)
+        assert SYM["SYSFONT"] + len(sf) < 0x8000, "the font"
+        m[SYM["SYSFONT"]:SYM["SYSFONT"] + len(sf)] = sf
         self.call("UseSystemFont")
+        assert m[SYM["curHeight"]], "no system font"
         bus.ext[SB * 8192:(SB + 5) * 8192] = b"\xFF" * 40960
         m[SYM["dispBufferOn"]] = 0x80
         self.steps = 0
 
     def call(self, name, a=0, b=0, x=0, y=0, u=0):
         cpu = CPU(self.bus)
-        cpu.dp, cpu.a, cpu.b, cpu.x, cpu.y, cpu.u, cpu.s = 0, a, b, x, y, u, 0x7FFE
-        self.bus.m[0x7FFE], self.bus.m[0x7FFF] = 0xFF, 0x1D
+        cpu.dp, cpu.a, cpu.b, cpu.x, cpu.y, cpu.u, cpu.s = 0, a, b, x, y, u, 0x4FFE
+        self.bus.m[0x4FFE], self.bus.m[0x4FFF] = 0xFF, 0x1D
         cpu.pc = SYM[name] if isinstance(name, str) else name
         for n in range(5000000):
             if cpu.pc == 0xFF1D:
                 self.steps = getattr(self, "steps", 0) + n
                 assert self.bus.tr == [OWN + i for i in range(8)], "a block left at " + str(self.bus.tr)
-                assert cpu.s == 0x8000, "the stack"
+                assert cpu.s == 0x5000, "the stack"
                 return cpu
             cpu.step()
         raise SystemExit("%s did not return" % name)

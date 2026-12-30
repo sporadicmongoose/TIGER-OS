@@ -24,6 +24,7 @@
                 include "clip.inc"
                 include "theme.inc"
                 include "drvif.inc"
+                include "driver.inc"
                 include "devtab.inc"
                 include "thistle.inc"
 
@@ -111,7 +112,8 @@ su_i            jsr     k_InpApply      ; the Input settings into effect
                 sta     art_phase       ;   a power-up or reset (the deskTop
                                         ;   asks in color mode)
                 lbsr    th_load         ; (0.713) the theme
-su_d            bsr     as_boot         ; Autostart (a runtime disk: no deskTop)
+                lbsr    fs_theme        ; (2026-12-30) its colours
+su_d            lbsr    as_boot         ; Autostart (a runtime disk: no deskTop)
                 lbsr    rg_sync         ; (0.703) the registry, a hard drive's
                 lbra    ks_clock        ; a cold start: the Clock panel first
 
@@ -122,15 +124,7 @@ su_d            bsr     as_boot         ; Autostart (a runtime disk: no deskTop)
 fs_on           lda     vidCfg
                 cmpa    #5
                 blo     fso_x
-                leax    fs_nm,pcr       ; (LEAX sets Z itself: compared again)
-                cmpa    #5
-                beq     fso_5
-                leax    fs_nm6,pcr
-fso_5           equ     *
-                stx     fs_d+2,pcr
-                leax    fs_d,pcr
-                stx     mdl_d
-                jsr     md_load
+                bsr     fs_ld
                 bcs     fso_no
                 ldy     fs_d+6,pcr      ; (START, include/driver.inc)
                 ldx     #vidCfg
@@ -143,8 +137,38 @@ fso_5           equ     *
 fso_no          lda     #4
                 sta     vidCfg
 fso_x           rts
-fs_d            fcb     $FF,3           ; its descriptor (kernal/modstub.asm)
-                fdb     0,0,0,0
+; fs_theme (2026-12-30): the theme's colours to the screen that is on, if it has
+; extras (THEME, include/driver.inc)
+fs_theme        lda     vidCfg
+                cmpa    #5
+                blo     fso_x
+                ldx     thmPtr
+                beq     fso_x
+                ldb     TH_VER,x
+                cmpb    #TH_VEREXT
+                blo     fso_x
+                bsr     fs_ld
+                bcs     fso_x
+                ldx     thmPtr
+                leax    TH_SIZE,x
+                ldy     fs_d+4+2*DRL_THEME,pcr
+                jsr     ,y
+                leax    fs_d,pcr
+                jmp     md_free
+; its module, A = the setting: carry set, X = the error
+fs_ld           equ     *
+                leax    fs_nm,pcr       ; (LEAX sets Z itself: compared again)
+                cmpa    #5
+                beq     fso_5
+                leax    fs_nm6,pcr
+fso_5           equ     *
+                stx     fs_d+2,pcr
+                leax    fs_d,pcr
+                stx     mdl_d
+                jsr     md_load
+                rts
+fs_d            fcb     $FF,DRL_THEME+1 ; its descriptor (kernal/modstub.asm)
+                zmb     2+2*(DRL_THEME+1)
 fs_nm           fcn     "GIME Screen"
 fs_nm6          fcn     "GIME Screen 640"
 

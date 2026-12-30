@@ -31,3 +31,7 @@ D3_OR           equ     D3_BASE+32      ; r2-r4 OR colour A: black there made A,
 D3_CGET         equ     D3_BASE+35      ; from the screen (an odd count: the last
                                         ;   byte's low half is anything)
 D3_CPUT         equ     D3_BASE+38      ; to the screen, the dots beside them kept
+; (2026-12-30) for THEME (full3.asm), four inks only: where what inks4.inc
+; says is used, 16 bytes a row of 32: the ink for text, an even row's dots,
+; an odd one's. In the drawing part as loaded they are at D3_TAIL, 48 bytes
+D3_INKS         equ     $1910
