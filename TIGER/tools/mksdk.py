@@ -20,10 +20,10 @@ import mkpub
 HERE = os.path.dirname(os.path.abspath(__file__))
 TOP = os.path.dirname(HERE)
 HEADERS = ["geosregs", "geosconst", "module", "displib", "draw", "tty", "file", "clip", "winlib",
-           "uilib",
+           "uilib", "scroll",
            "iolib", "devtab", "drvif", "mathlib", "fontlib", "soundlib", "sprites"]
 # (2026-12-27) source a program includes: it becomes part of the program
-LIBRARIES = ["linmem.asm", "clipstub.asm"]
+LIBRARIES = ["linmem.asm", "clipstub.asm", "scrlib.asm"]
 LICENCES = ["LGPL-2.1-or-later.txt", "GPL-2.0-or-later.txt", "CC0-1.0.txt", "CC-BY-SA-4.0.txt",
             "LicenseRef-TIGER-program-exception.txt",
             "LicenseRef-TIGER-static-linking-exception.txt"]

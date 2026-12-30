@@ -104,6 +104,25 @@ modules, $50 users, $60 tasks, $6C maths, $70 sound). A code is never renumbered
 
 Any other code below $80 shows "Something went wrong." with its number.
 
+### Codes with no message in ErrorBox yet (2026-12-30)
+
+The window manager's codes and those of files by handles. ErrorBox shows "Something went wrong." with the number for these, so a program says what happened itself.
+
+| Dec | Hex | Name | Meaning |
+|---|---|---|---|
+| 104 | $68 | WIN_BAD | There is no such window. (The program's mistake.) |
+| 105 | $69 | WIN_FULL | No more windows can be open. |
+| 106 | $6A | WIN_COVERED | The window is covered. |
+| 116 | $74 | ESPIPE | A terminal or a pipe has no place to go to. |
+| 117 | $75 | ENOTDIR | A part of the name is not a folder. |
+| 118 | $76 | EMFILE | Too many files are open. |
+| 119 | $77 | EPIPE | Nobody reads this pipe any more. |
+| 120 | $78 | EAGAIN | Nothing now. Try again. |
+| 121 | $79 | EBADF | There is no such handle. |
+| 122 | $7A | ENOTTY | This is not a terminal. |
+| 123 | $7B | EBUSY | The port is in use. |
+| 124 | $7C | EINTR | A signal ended the wait. |
+
 ## Using them in a program
 
     jsr  OpenRecordFile
