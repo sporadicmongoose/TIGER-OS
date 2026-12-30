@@ -61,6 +61,9 @@ DV_VOICE        equ     29              ; (0.679) A = voice, B = VS_, X = value
                                         ;   (SNF_SYNTH drivers only)
 MD_NAME         equ     2               ; (a module's descriptor: its name,
 MD_VEC          equ     4               ;   its export: the table's address)
+DV_VOL          equ     35              ; (2026-12-30) the master volume changed:
+                                        ;   what sounds now follows (a driver's
+                                        ;   notes ask for it by themselves)
 DV_BG           equ     32              ; (2026-12-20) the song set up: played
                                         ;   in the background from now
                                         ;   (SNF_BGSONG drivers only)
@@ -132,6 +135,7 @@ sn_tab          lbra    sm_open         ; 0  SN_OPEN
                 lbra    sm_tone         ; 42 SN_TONE (2026-12-28)
                 lbra    sm_beep         ; 45 SN_BEEP
                 lbra    sm_caps         ; 48 SN_CAPS
+                lbra    sm_volume       ; 51 SN_VOLUME (2026-12-30)
 
 ; the drivers, numbered as Settings > Sound names them (sndCfg): 1 the
 ; Speech/Sound Cartridge, 2 the Orchestra-90, 3 the Games Master Cartridge;
@@ -309,9 +313,11 @@ tn_x            andcc   #$FE
 ; SN_BEEP (2026-12-28): the beep nobody waits for: the frame's interrupt
 ; makes it (kernal/hw_beep.asm), 2 of each 16 milliseconds, a tenth of a
 ; second long. Any device, any machine
-sm_beep         lda     #BP_LEN
+sm_beep         lbsr    mv_step         ; (muted, or volume 0: none)
+                beq     smb_x
+                lda     #BP_LEN
                 sta     bp_n
-                andcc   #$FE
+smb_x           andcc   #$FE
                 rts
 
 ; SN_CAPS (2026-12-28): X = SC_SIZE bytes: what the device in use is and can
@@ -344,15 +350,77 @@ smk_l           lda     ,y+
                 decb
                 bne     smk_l
                 clr     ,-x
-smk_z           andcc   #$FE
+smk_z           ldx     ,s
+                lda     #16
+                ldb     SC_DEV,x
+                cmpb    #1
+                bne     smk_v
+                lda     #11             ; (the pak's chip: steps of 3 dB)
+smk_v           sta     SC_VOL,x
+                andcc   #$FE
                 puls    x,pc
+
+; SN_VOLUME (2026-12-30): the master volume, 0-63, and mute (SNV_)
+sm_volume       cmpa    #SNV_ASK
+                beq     svl_a
+                ldb     sndCfg+2
+                cmpa    #63
+                bhi     svl_m
+                nega                    ; the volume: 63 less it, in bits 2-7
+                adda    #63
+                lsla
+                lsla
+                ldb     sndCfg+3
+                andb    #3
+                pshs    b
+                ora     ,s+
+                sta     sndCfg+3
+                bra     svl_d
+svl_m           suba    #SNV_MUTE
+                bne     svl_1
+                orb     #$80
+                bra     svl_s
+svl_1           deca
+                bne     svl_2
+                andb    #$7F
+                bra     svl_s
+svl_2           deca
+                bne     svl_no
+                eorb    #$80
+svl_s           stb     sndCfg+2
+svl_d           lbsr    mv_step         ; silent: the ambient sound ends too
+                bne     svl_v
+                ldx     #0
+                jsr     am_set
+svl_v           lbsr    sm_drv          ; the device in use, if there is one
+                beq     svl_a
+                lda     sm_dx,pcr
+                cmpa    #BUILTIN
+                beq     svl_a
+                jsr     DV_VOL,u
+svl_a           lda     sndCfg+3
+                coma
+                lsra
+                lsra
+                clrb
+                tst     sndCfg+2
+                bpl     svl_x
+                incb
+svl_x           andcc   #$FE
+                rts
+svl_no          ldx     #INV_PARAM
+                orcc    #1
+                rts
 
 sm_say          lbsr    sm_mus
                 bcs     smy_x
                 lda     DV_FLAGS,u
                 bita    #SNF_SPEECH
                 lbeq    sm_cant
+                lbsr    mv_step         ; (muted: not spoken)
+                beq     smy_q
                 jmp     DV_SAY,u
+smy_q           andcc   #$FE
 smy_x           rts
 
 ; SN_PREP (0.619; 2026-11-14): a device whose speech is TIGER's own
@@ -406,7 +474,10 @@ smst_0          clra
 ; SN_VOICE (0.679): A = voice, B = the setting, X = its value (a device
 ; with SNF_SYNTH: the CoCo's own sound, the Orchestra-90)
 ; SN_AMBIENT (0.701): the Kernal keeps the pattern and plays it (am_set)
-sm_amb          jsr     am_set
+sm_amb          lbsr    mv_step         ; (silent: none begins)
+                bne     sma_1
+                ldx     #0
+sma_1           jsr     am_set
                 andcc   #$FE
                 rts
 sm_voice        pshs    d,x
@@ -1299,6 +1370,7 @@ durw            fdb     288,288,192,168,144,128,96,84
 ; for the drivers
 ;----------------------------------------------------------------------
                 include "../drivers/sndmux.inc"
+                include "../drivers/sndvol.inc"
 snd_tab         equ     *
                 include "snd_tab.inc"
 

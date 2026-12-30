@@ -98,6 +98,10 @@ SV_SZ           equ     48
 ; the cycles a sample, as a step's factor: step + step x K / 256
 K_DAC           equ     218             ; 187 / 101 = 1 + 218/256
 K_O90           equ     241             ; 196 / 101
+K_LOW           equ     25              ; 111 / 101
+S_Q             equ     $30             ; the quieter square loop's four levels,
+                                        ;   64 apart ($30, $70, $B0, $F0: in the
+                                        ;   noise's bytes, made again after)
 
 o90_drv         fcb     3
                 fcb     SNF_MUSIC|SNF_TONE|SNF_SOFT|SNF_SPEECH|SNF_NOISE|SNF_SYNTH
@@ -111,6 +115,8 @@ o90_drv         fcb     3
                 lbra    soft_stat
                 lbra    soft_none
                 lbra    soft_voice
+                lbra    soft_none       ; (DV_BG: none)
+                lbra    soft_ok         ; (DV_VOL: the next run has it)
 
 ; DV_SAY (0.612): r0 = the text, spoken by the Speech Library (apps/
 ; speech.asm, TIGER's own voice: UICall $E0) on the DAC or the Orchestra-90,
@@ -316,9 +322,22 @@ sfp_x           rts
 
 ; rf_tabs: the sawtooth's and the triangle's 16 levels of 32 steps (step i
 ; at level L: wave(i) x L x 17 / 256, 0-61), then the noise's page. Once.
-rf_tabs         tst     tb_ok,pcr
-                bne     rft_x
-                bsr     sf_pg
+; (2026-12-30) They are made at the master volume, so the envelopes keep all
+; their levels: again, as a run starts, if it has changed (about a tenth of a
+; second)
+rf_tabs         lbsr    mv_step
+                cmpa    tb_ok,pcr
+                lbeq    rft_x
+                sta     tb_ok,pcr
+                clrb                    ; (the pulses' factor, looked up once:
+                cmpa    #16             ;   a frame's pause is heard; 0 full,
+                beq     rft_g           ;   1 silent)
+                leax    mv_tab,pcr
+                ldb     a,x
+                bne     rft_g
+                incb
+rft_g           stb     rv_g,pcr
+                lbsr    sf_pg
                 adda    #TB_SAW
                 clrb
                 tfr     d,x
@@ -338,6 +357,7 @@ rft_u           lsla
                 lsla
 rft_m           ldb     sv_tb,pcr
                 mul
+                lbsr    mv_gain
                 sta     ,x+
                 inc     sv_tw,pcr
                 lda     sv_tw,pcr
@@ -346,11 +366,11 @@ rft_m           ldb     sv_tb,pcr
                 lda     sv_tb,pcr
                 adda    #17
                 sta     sv_tb,pcr
-                bcc     rft_l
+                lbcc    rft_l
                 inc     sv_tc,pcr
                 lda     sv_tc,pcr
                 cmpa    #2
-                blo     rft_w
+                lblo    rft_w
                 lbsr    sf_pg           ; the noise: a 16-bit LFSR's low bit,
                 ldb     #S_NV+1         ;   in the direct page past the state
                 tfr     d,x
@@ -367,8 +387,6 @@ rft_b           pshs    b
                 puls    b
                 inc     sv_tw,pcr
                 bne     rft_n
-                lda     #1
-                sta     tb_ok,pcr
 rft_x           rts
 
 ; rf_pat: X = a voice's piece of the synth loop, B = the voice: the code
@@ -482,7 +500,10 @@ rff_lv          lda     SV_ENV,u        ; the level: 0-15
                 mul
                 lda     #63
                 mul
-                sta     rv_l,pcr
+                ldb     rv_g,pcr        ; (at the master volume)
+                beq     rff_g
+                mul
+rff_g           sta     rv_l,pcr
                 ldb     rv_v,pcr        ; the step
                 lslb
                 leax    vc_blk+SV_ST,pcr
@@ -572,18 +593,36 @@ rt_tab          fcb     255,128,64,43,32,21,16,12,8,6,5,4,3,2,1,1
 ; the steps into the direct page; a silent voice's phase to 0
 sf_copy         leax    sf_inc,pcr
                 ldd     ,x
+                bsr     sfc_k
                 std     <S_I0
                 bne     sfc_1
                 std     <S_P0
 sfc_1           ldd     2,x
+                bsr     sfc_k
                 std     <S_I1
                 bne     sfc_2
                 std     <S_P1
 sfc_2           ldd     4,x
+                bsr     sfc_k
                 std     <S_I2
                 bne     sfc_3
                 std     <S_P2
 sfc_3           rts
+; D = a step at 101 cycles a sample: at the quieter loop's 111 (x 1 + 25/256)
+sfc_k           tst     sf_lo,pcr
+                beq     sfc_3
+                pshs    d
+                lda     1,s
+                ldb     #K_LOW
+                mul
+                sta     sv_tb,pcr
+                lda     ,s
+                ldb     #K_LOW
+                mul
+                addb    sv_tb,pcr
+                adca    #0
+                addd    ,s++
+                rts
 
 ; the run's start (the direct page the library's, interrupts off; A = 0
 ; the DAC, 1 the Orchestra-90): the phases 0, the steps in; sf_e: the
@@ -601,8 +640,12 @@ sf_begin        sta     sf_drv,pcr
                 std     sf_cnt,pcr
                 leax    sf_rates,pcr
                 tst     sv_rich,pcr
+                bne     sfb_r
+                tst     sf_lo,pcr
                 beq     sfb_0
-                leax    2,x
+                leax    6,x
+                bra     sfb_0
+sfb_r           leax    2,x
                 tst     sf_drv,pcr
                 beq     sfb_0
                 leax    2,x
@@ -628,7 +671,7 @@ sfb_3           lbsr    sf_copy
 sfb_4           lda     PIA0_DB         ; (an old VSYNC flag cleared)
                 ldx     #0
                 rts
-sf_rates        fcb     148,177,80,96,76,91
+sf_rates        fcb     148,177,80,96,76,91,134,161
 
 ; a VSYNC: counted; the phases moved on by the samples the last pause
 ; cost; sm_tick called (in the Kernal's direct page); the steps in again;
@@ -697,11 +740,22 @@ o90_run         stx     sm_tk,pcr
                 lbsr    sf_pg
                 tfr     a,dp
                 orcc    #CC_I|CC_F
-                lda     #1
+                clr     sf_lo,pcr
+                tst     sv_rich,pcr
+                bne     o9r_t
+                lbsr    mv_step         ; (2026-12-30) the squares at less than
+                cmpa    #16             ;   full: a loop with four levels
+                beq     o9r_b
+                inc     sf_lo,pcr
+                bra     o9r_b
+o9r_t           lbsr    rf_tabs         ; (the tables at the volume now)
+o9r_b           lda     #1
                 lbsr    sf_begin
                 lbsr    snd_on
                 tst     sv_rich,pcr
-                bne     orl_go
+                lbne    orl_go
+                tst     sf_lo,pcr
+                bne     olq_go
 ol              ldd     <S_P0           ; the square loop: 101 cycles a
                 addd    <S_I0           ;   sample, always
                 std     <S_P0
@@ -727,6 +781,52 @@ ol              ldd     <S_P0           ; the square loop: 101 cycles a
                 bpl     ol
                 lbsr    sf_tick
                 bcc     ol
+                bra     orl_end
+; the square loop at less than full volume: a sample's sum is one of 0, $40,
+; $80, $C0: its level looked up. 111 cycles a sample, always
+olq_go          tfr     dp,a
+                ldb     #S_Q+128
+                tfr     d,u
+                ldb     #$FF
+                stb     tb_ok,pcr       ; (the noise's page: to be made again)
+                clra
+olq_t           pshs    a
+                lbsr    mv_gain
+                ldb     ,s
+                sta     b,u
+                puls    a
+                adda    #$40
+                bne     olq_t
+                ldx     #0
+olq             ldd     <S_P0
+                addd    <S_I0
+                std     <S_P0
+                anda    #$80
+                sta     <S_AC
+                ldd     <S_P1
+                addd    <S_I1
+                std     <S_P1
+                anda    #$80
+                sta     <S_AR
+                ldd     <S_P2
+                addd    <S_I2
+                std     <S_P2
+                anda    #$80
+                lsra
+                tfr     a,b
+                adda    <S_AC
+                lda     a,u
+                sta     $FF7A
+                addb    <S_AR
+                ldb     b,u
+                stb     $FF7B
+                leax    1,x
+                lda     PIA0_CB
+                bpl     olq
+                pshs    u               ; (the tick is the library's)
+                lbsr    sf_tick
+                puls    u
+                bcc     olq
 orl_end         clr     $FF7A
                 clr     $FF7B
                 lbra    sf_end
@@ -804,10 +904,13 @@ sv_rnd          fdb     $ACE1           ; the noise offset's LFSR
 sv_tw           fdb     0               ; working
 sv_tb           fcb     0
 sv_tc           fcb     0
-tb_ok           fcb     0               ; the tables made
+tb_ok           fcb     $FF             ; the tables made, at this step of the
+                                        ;   master volume ($FF: not yet)
+sf_lo           fcb     0               ; the square loop at less than full
 rv_st           fdb     0               ; rf_frame's: a voice's step,
 rv_w            fdb     0               ;   table, offset, levels
 rv_o            fcb     0
 rv_l            fcb     0
+rv_g            fcb     0               ; the master volume's factor
 rv_lv           fcb     0
 rv_v            fcb     0               ; the voice

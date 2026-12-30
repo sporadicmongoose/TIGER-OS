@@ -78,5 +78,6 @@ soft_ok         andcc   #$FE
                 rts
 
                 include "../drivers/sndmux.inc"
+                include "../drivers/sndvol.inc"
 hw_t            fdb     0
 sm_tk           fdb     0               ; the library's tick

@@ -138,6 +138,13 @@ OS-9 has it. Voices, songs and speech go through a sound device chosen in Settin
 - **SN_TONE** (a pitch, a volume, a length) returns when the tone has ended; on the computer's own sound interrupts are off meanwhile
   (the frame's cut a hole in it) and the clock is put right after. **SN_BEEP** and the
   Toolkit's Bell return at once: the frame's interrupt gives 2 ms of each of six frames to the single-bit sound.
+- **The master volume** (SN_VOLUME, 2026-12-30): 0-63 and mute, over everything TIGER plays; Settings > Sound sets and keeps it.
+  It lies in the free bits of `sndCfg`'s voice bytes (drivers/sndvol.inc), so TIGER Prefs and the registry have it with no
+  change to the Kernal, and an older system's setting reads as full. 16 steps of 2 dB, the same on every device: the Games
+  Master's own attenuation, the nearest of the Speech/Sound Cartridge's 3 dB steps (11 are left), the Orchestra-90's wave tables
+  made at the volume. Its squares have a second loop for less than full volume, 111 cycles a sample instead of 101. The beep
+  and speech know only on and off. A driver's notes ask `mv_step` or `mv_gain`; DV_VOL ($23 in its table) is called when the
+  volume changes, so notes already sounding follow. SN_CAPS gives the steps in SC_VOL.
 - **A driver's module** (apps/sndssc.asm, sndo90.asm, sndgmc.asm) is its table (DV_, apps/soundlib.asm) and
   drivers/snddrv.inc. The library loads the one in use at SN_OPEN and lets it go at SN_CLOSE. It stays in near memory.
 - **The Speech/Sound Cartridge on a Color Computer 3** runs from the computer's clock. The computer stays at

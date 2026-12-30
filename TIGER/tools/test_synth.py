@@ -15,6 +15,8 @@ the call's offset), every byte it writes to the DAC kept with its cycle.
     shape (the sawtooth rising, the triangle up and down, the pulse a
     quarter of the time on)
   - the noise: many values, all 0 or its level
+  - the master volume and mute (2026-12-30): on every device, its bits beside
+    the voice's, the notes sounding, the squares' quieter loop
   - an envelope: the level rising through the attack, held, then falling
     after the note is let go
   - the phases kept across the 60ths (no click: a voice's period the same
@@ -53,7 +55,7 @@ for line in open(os.path.join(HERE, "..", "include", "soundlib.inc")):
     m = re.match(r"(\w+)\s+equ\s+(\$?)([0-9A-Fa-f]+)", line)
     if m: INC[m.group(1)] = int(m.group(3), 16 if m.group(2) else 10)
 
-OPEN, CLOSE, NOTE, QUIET, RUN, PLAY, VOICE, TONE, BEEP, CAPS = 0, 3, 9, 12, 18, 24, 33, 42, 45, 48
+OPEN, CLOSE, NOTE, QUIET, RUN, PLAY, VOICE, TONE, BEEP, CAPS, VOLUME = 0, 3, 9, 12, 18, 24, 33, 42, 45, 48, 51
 POOL = 0x5000                # a driver's pages
 MODS = {b"Sound SSC": "sndssc", b"Sound O90": "sndo90", b"Sound GMC": "sndgmc"}
 
@@ -256,7 +258,7 @@ def device_checks():
     ok(c.cc & 1 and c.x == 17, "SN_TONE: pitch 0 refused")
     t0 = c.cycles
     L.call(BEEP)
-    ok(L.bus.m[SYM["bp_n"]] == 6 and c.cycles - t0 < 100, "SN_BEEP: set going, back in %d cycles" % (c.cycles - t0))
+    ok(L.bus.m[SYM["bp_n"]] == 6 and c.cycles - t0 < 150, "SN_BEEP: set going, back in %d cycles" % (c.cycles - t0))
     L = Lib(5)
     ok(L.caps()[0] == 4, "Settings' old Ad-hoc: the computer's own")
     L = Lib(0, ssc=True)
@@ -294,8 +296,106 @@ def device_checks():
     ok(Lib(2).caps() == (2, 2, 3, 0xDB, 1, 88, "Orchestra-90"), "the Orchestra-90: %s" % (Lib(2).caps(),))
 
 
+def volume_checks():
+    ask, mute, sound, flip = (INC["SNV_" + q] for q in ("ASK", "MUTE", "SOUND", "FLIP"))
+    cfg = MM["sndCfg"]
+    L = Lib(0)                                      # the setting's bits
+    c, m = L.cpu, L.bus.m
+    m[cfg + 2], m[cfg + 3] = 1, 2                   # an older system's: a female voice, faster
+
+    def vol(a):
+        L.call(VOLUME, a=a)
+        return (c.a, c.b, c.cc & 1)
+    ok(vol(ask) == (63, 0, 0), "SN_VOLUME: an older system's setting is full, not muted")
+    good = all(vol(v) == (v, 0, 0) and m[cfg + 2] == 1 and m[cfg + 3] & 3 == 2 for v in range(64))
+    ok(good, "SN_VOLUME: 0-63 as set, the voice's bits kept")
+    vol(20)
+    r = [vol(q) for q in (mute, ask, 30, sound, flip, flip)]
+    ok(r == [(20, 1, 0), (20, 1, 0), (30, 1, 0), (30, 0, 0), (30, 1, 0), (30, 0, 0)], "SN_VOLUME: muted, the volume kept; sounding again; the other: %s" % r)
+    vol(64)
+    ok(c.cc & 1 and c.x == 17, "SN_VOLUME: 64 refused")
+    for v, a, on in ((40, sound, 1), (40, mute, 0), (0, sound, 0)):
+        vol(v)
+        vol(a)
+        m[SYM["bp_n"]] = 0
+        L.call(BEEP)
+        ok((m[SYM["bp_n"]] != 0) == bool(on), "SN_BEEP at %d%s: %s" % (v, ", muted" if a == mute else "", "heard" if on else "none"))
+    tops = []
+    for v in range(64):                             # the tone: louder with each step, as long
+        vol(v)
+        L.bus.dac = []
+        t0 = c.cycles
+        L.call(TONE, a=49, b=63, x=3)
+        d = [q[2] for q in L.bus.dac if q[1] == 0xFF20]
+        tops.append(max(d))
+        if any(x & 3 for x in d) or not 1.9 < (c.cycles - t0) / VSYNC < 4: tops.append(-1)
+    ok(tops == sorted(tops) and tops[0] == 0 and tops[63] == 252 and tops[1] > 0, "SN_TONE: silent at 0, louder with each step, 252 at 63 (%d levels)" % len(set(tops)))
+
+    for dev, name in ((3, "Games Master"), (1, "Speech/Sound")):
+        L = Lib(dev, ssc=dev == 1)
+        c, m = L.cpu, L.bus.m
+        ok((L.caps(), m[0x0800 + INC["SC_VOL"]])[1] == (16 if dev == 3 else 11), "%s: SN_CAPS says its steps" % name)
+
+        def level(voice):                           # the last volume written for a voice
+            r = None
+            if dev == 3:
+                for a, v in L.bus.psg:
+                    if a == 0xFF41 and v & 0xF0 == 0x90 + 32 * voice: r = 15 - (v & 15)
+            else:
+                b = [v for a, v in L.bus.psg if a == 0xFF7E]
+                for i in range(len(b) - 1):
+                    if b[i] == 8 + voice and b[i + 1] <= 13: r = b[i + 1]
+            return r
+        got = []
+        for v in range(64):
+            L.call(VOLUME, a=v)
+            L.note(1, 0)
+            L.bus.psg = []
+            L.note(1, 49)
+            got.append(level(1) or 0)
+        full = 15 if dev == 3 else 13
+        ok(got == sorted(got) and got[0] == 0 and got[1] > 0 and got[63] == full, "%s: a note silent at 0, louder with each step, %d at 63 (%d levels)" % (name, full, len(set(got))))
+        L.bus.psg = []
+        L.call(VOLUME, a=mute)
+        ok(level(1) == 0 and level(0) in (None, 0) and level(2) in (None, 0), "%s: a note sounding stops at mute" % name)
+        L.bus.psg = []
+        L.call(VOLUME, a=sound)
+        ok(level(1) == full and not level(0) and not level(2), "%s: and sounds again, that one only" % name)
+
+    amp = {}
+    for v in (63, 43, 23, 3, 0):                    # the Orchestra-90, each loop
+        for wave in (None, "VW_SAW", "VW_PULSE"):
+            L = Lib(2)
+            L.call(VOLUME, a=v)
+            if wave: L.voice(0, "VS_WAVE", INC[wave])
+            L.note(0, 49)
+            d, _ = L.run(20)
+            g = gaps(d)
+            top = max(g, key=g.get)
+            want = 196 if wave else 101 if v == 63 else 111
+            amp[wave, v] = max(vals(d))
+            hz = hz_of(d) if v > 3 else 440
+            if top != want or abs(hz / 440 - 1) > 0.012:
+                ok(False, "Orchestra-90 at %d, %s: %d cycles, %.1f Hz" % (v, wave, top, hz))
+    for wave in (None, "VW_SAW", "VW_PULSE"):
+        a = [amp[wave, v] for v in (63, 43, 23, 3, 0)]
+        w = [a[0] * x for x in (1, 10 ** -.5, .1, 0)]
+        ok(a[4] == 0 and all(abs(x - y) <= max(2, y * .1) for x, y in zip(a, w[:3])) and a[2] > a[3], "Orchestra-90, %s: 10 dB for 21 of the 63, in tune: %s" % (wave or "squares", a))
+    L = Lib(2)                                      # three voices at once, half loud: the sums
+    L.call(VOLUME, a=43)
+    for q, k in enumerate((49, 53, 56)): L.note(q, k)
+    d, _ = L.run(30)
+    s = (sorted(set(vals(d, 0xFF7A))), sorted(set(vals(d, 0xFF7B))))
+    ok(s[0] == s[1] and len(s[0]) == 4, "Orchestra-90, squares: a side's four levels %s" % (s[0],))
+    L.call(VOLUME, a=63)                            # full again: the noise's page as it was
+    L.note(3, 60)
+    d, _ = L.run(10)
+    ok(max(vals(d)) > 150, "Orchestra-90: full again")
+
+
 def main():
     device_checks()
+    volume_checks()
     # the square loop, as before
     L = Lib()
     L.note(0, 49)                                   # A4

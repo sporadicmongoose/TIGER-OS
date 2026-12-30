@@ -28,6 +28,9 @@ gmc_drv         fcb     3
                 lbra    soft_none
                 lbra    soft_stat
                 lbra    soft_none
+                lbra    soft_none       ; (DV_VOICE, DV_BG: none)
+                lbra    soft_none
+                lbra    gmc_vol
 
 ; gmc_put: A to the chip (its Multi-Pak slot selected meanwhile)
 gmc_put         pshs    a,b,cc
@@ -161,14 +164,42 @@ gmc_note        cmpa    #3
                 andb    #$3F
                 tfr     b,a
                 lbsr    gmc_put
-                puls    a               ; loud
-                ora     #$10
-                lbsr    gmc_put
+                puls    a               ; its volume
+                bsr     gmc_att
 gmn_x           andcc   #$FE
                 rts
 gmn_off         puls    a
                 ora     #$1F            ; off
                 lbsr    gmc_put
+                andcc   #$FE
+                rts
+
+; A = a voice's latch byte ($80, $A0, $C0): its attenuation as the master
+; volume has it (2 dB a step; 15 off)
+gmc_att         pshs    a
+                lbsr    mv_step
+                nega
+                adda    #16             ; 0 full .. 15, 16 silent
+                cmpa    #15
+                beq     gma_l           ; (the lowest is still heard)
+                blo     gma_1
+                lda     #15
+                bra     gma_1
+gma_l           deca
+gma_1           ora     #$10
+                ora     ,s+
+                lbra    gmc_put
+; DV_VOL: the voices that sound, at the new volume
+gmc_vol         lda     #$80
+                ldb     sm_vm,pcr
+gmv_l           lsrb
+                bcc     gmv_n
+                pshs    d
+                bsr     gmc_att
+                puls    d
+gmv_n           adda    #$20
+                cmpa    #$E0
+                blo     gmv_l
                 andcc   #$FE
                 rts
 

@@ -91,6 +91,20 @@
 ;             is called (or a note given voice 3) the device's synth plays
 ;             (4566 samples a second on a CoCo 2 against the squares'
 ;             8860; twice that on a CoCo 3).
+;   SN_VOLUME (2026-12-30) the master volume, over everything TIGER plays, and
+;             mute. A = 0-63: the volume set (0 silent; a mute stays); or
+;               SNV_MUTE   muted, the volume kept
+;               SNV_SOUND  sounding again
+;               SNV_FLIP   the one or the other
+;               SNV_ASK    nothing changed
+;             -> A = the volume (0-63), B = 1 muted, 0 not. No sound device is
+;             opened for it. Notes sounding on a chip follow at once; on the
+;             Orchestra-90 the next SN_RUN or SN_PLAY does. Songs and tones
+;             keep their time while silent; a beep or speech is left out (they
+;             know only on and off; so does speech at every volume above 0).
+;             SN_REG writes the chip as it is told. It is the user's: a
+;             program that wants to be quiet plays quietly. It holds until
+;             power-off; Settings > Sound keeps it.
 ;   SN_REG    the Speech/Sound Cartridge only: A = an AY-3-8913 register
 ;             (0-13), B = its value (else carry set, X = DEV_NOT_FOUND)
 ;----------------------------------------------------------------------
@@ -115,6 +129,7 @@ SN_BGPLAY       equ     $E7             ; (2026-12-20) a song in the background
 SN_TONE         equ     $EA             ; (2026-12-28) a tone, on any device
 SN_BEEP         equ     $ED             ; (2026-12-28) a beep, no waiting
 SN_CAPS         equ     $F0             ; (2026-12-28) what the device can do
+SN_VOLUME       equ     $F3             ; (2026-12-30) the master volume, mute
 SN_PREP         equ     $DE             ; (0.619) speech made ready ahead (TIGER's
                                         ;   own voice read from disk now, not at
                                         ;   the first SN_SAY); nothing for a
@@ -143,7 +158,14 @@ SC_FLAGS        equ     3               ; what it can do (SNF_)
 SC_LOW          equ     4               ; its lowest piano key (lower ones sound
 SC_HIGH         equ     5               ;   an octave or two up), its highest
 SC_NAME         equ     6               ; its name, 0 at the end (up to 17)
+SC_VOL          equ     23              ; (2026-12-30) the steps SN_VOLUME has on
+                                        ;   it, silence not counted: 16, or
+                                        ;   11 on the Speech/Sound Cartridge
 SC_SIZE         equ     24
+SNV_MUTE        equ     $80             ; SN_VOLUME: muted, the volume kept
+SNV_SOUND       equ     $81             ;   sounding again
+SNV_FLIP        equ     $82             ;   the one or the other
+SNV_ASK         equ     $FF             ;   only asked
 SC_BUILTIN      equ     0               ; the computer's own sound
 SC_CHIP         equ     1               ; a sound chip: it plays by itself
 SC_BOARD        equ     2               ; a DAC: the processor makes the sound

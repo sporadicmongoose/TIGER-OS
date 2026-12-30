@@ -36,6 +36,9 @@ ssc_drv         fcb     3
                 lbra    ssc_sy
                 lbra    ssc_stat
                 lbra    ssc_reg
+                lbra    soft_none       ; (DV_VOICE, DV_BG: none)
+                lbra    soft_none
+                lbra    ssc_vol
 
 ; (2026-12-28; the owner: assume it works at 2 MHz) a Color Computer 3 keeps
 ; its speed. The pak's processor and its sound chip run from the computer's
@@ -167,7 +170,7 @@ ssc_note        cmpa    #3
                 tstb
                 beq     ssn_a
                 lbsr    ssc_pit
-                ldb     #13
+                lbsr    ssc_lev
 ssn_a           lbsr    ssc_amp
                 andcc   #$FE
                 rts
@@ -353,7 +356,7 @@ skt_3           leax    ssc_pn,pcr
                 beq     skt_3n
                 cmpb    #$FF
                 beq     skt_3n
-                ldb     #13
+                bsr     ssc_lev
                 bsr     ssc_amp
 skt_3n          inca
                 cmpa    #3
@@ -375,6 +378,28 @@ skt_p           ldb     a,x
                 cmpb    #$FF
                 bne     ssc_pit
 skp_r           rts
+; B = a note's amplitude at the master volume (3 dB a step on this chip; 13
+; full, as it always was). A kept
+ssc_lev         pshs    a,x
+                lbsr    mv_step
+                leax    ssc_lv,pcr
+                ldb     a,x
+                puls    a,x,pc
+ssc_lv          fcb     0,3,4,4,5,6,6,7,8,8,9,10,10,11,12,12,13
+; DV_VOL: the voices that sound, at the new volume
+ssc_vol         clra
+                ldb     sm_vm,pcr
+scv_l           lsrb
+                bcc     scv_n
+                pshs    b
+                bsr     ssc_lev
+                bsr     ssc_amp
+                puls    b
+scv_n           inca
+                cmpa    #3
+                blo     scv_l
+                andcc   #$FE
+                rts
 ; A = a voice, B = its amplitude (A kept)
 ssc_amp         pshs    a
                 adda    #8

@@ -223,9 +223,14 @@ tkc8            lda     ,x+
 ; sound multiplexer is off, so nothing else is heard), 100 cycles of 1000
 ; Hz with interrupts held. A CoCo 3 runs at twice the speed.
 ;----------------------------------------------------------------------
-tk_bell         lda     #BP_LEN         ; (2026-12-28: the frame's interrupt
+tk_bell         lda     sndCfg+2        ; (2026-12-30: muted, or volume 0:
+                bmi     tkb_x           ;   SN_VOLUME; drivers/sndvol.inc)
+                lda     sndCfg+3
+                cmpa    #$FC
+                bhs     tkb_x
+                lda     #BP_LEN         ; (2026-12-28: the frame's interrupt
                 sta     bp_n            ;   makes it, kernal/hw_beep.asm; nobody
-                rts                     ;   waits)
+tkb_x           rts                     ;   waits)
 
 ;----------------------------------------------------------------------
 ; Screen copies. Rows are 32 bytes (SCR_BPR) from SCREEN (front) and

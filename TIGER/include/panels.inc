@@ -29,7 +29,8 @@ ST_SCALE        equ     3               ; a row of levels on the label's line:
                                         ;   count (value: the level)
 ST_KEYS         equ     4               ; key boxes: count, names (values:
                                         ;   matrix indexes, one byte each)
-ST_CAPTION      equ     7               ; words over the scales: left (as the
+ST_CAPTION      equ     7               ; words over the scales (of 5 levels, and
+                                        ;   the index more): left (as the
                                         ;   label), right
 ST_TILES        equ     6               ; a row of pattern tiles: count,
                                         ;   the GEOS pattern numbers

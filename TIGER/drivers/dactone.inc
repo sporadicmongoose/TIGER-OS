@@ -26,7 +26,10 @@ tn_3            leau    tn_b,pcr
                 andb    #63
                 lslb
                 lslb
-                stb     4,u
+                tfr     b,a             ; (2026-12-30) at the master volume
+                lbsr    mv_gain
+                anda    #$FC            ; (bits 0-1 aren't the DAC's)
+                sta     4,u
                 jsr     MouseOff        ; (the joystick's reads use the DAC)
                 clr     PIA1_DA
                 clra

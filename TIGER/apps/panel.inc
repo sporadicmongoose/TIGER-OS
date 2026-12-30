@@ -228,7 +228,10 @@ pdc_l           tst     ,x+
                 pshs    x
                 lbsr    strw
                 std     pn_w,pcr
-                ldd     #SX+4*16+14
+                ldb     pn_i,pcr        ; (2026-12-30: over a scale of 5 and the
+                lda     #16             ;   caption's index more)
+                mul
+                addd    #SX+4*16+14
                 subd    pn_w,pcr
                 tfr     d,y
                 ldx     ,s
