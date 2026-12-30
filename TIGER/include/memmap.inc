@@ -255,7 +255,8 @@ barStyle        equ     $8ECE           ; $8ECE  (2026-12-30) the menu bar or th
 BS_MENU         equ     0               ;   the menu bar, never a task bar
 BS_WIN          equ     1               ;   the menu bar; the task bar over programs with windows
 BS_TASK         equ     2               ;   the task bar, the deskTop's too
-                                        ; $8ECF free
+glPage          equ     $8ECF           ; $8ECF  (2026-12-30) a graphics card's table: its page
+                                        ;   (include/tigergl.inc), 0 none; cleared by Start-up
 barRows         equ     $8EFD           ; $8EFD  the rows at the screen's foot that are the bar's (0:
                                         ;   none): windows and the deskTop stay above them
 textTo          equ     $8EFE           ; $8EFE-$8EFF  (2026-12-29) where PutChar draws: 0 the

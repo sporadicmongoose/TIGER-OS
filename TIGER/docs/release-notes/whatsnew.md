@@ -38,6 +38,7 @@ Newest first. The Kernal's number is in brackets where it changed.
 #### Added
 
 - **For the system: task bar or menu bar is a setting now,** kept with your other settings, with a default by machine. The page for it in Settings and the deskTop above the task bar come next; until then the deskTop has its menu bar.
+- **For driver writers: a graphics card can take over drawing calls** from programs that were never made for it (`docs/drivers.md`, "A graphics card"). "Card Test" on the test disk shows it with a card that isn't there: Boing Ball 3, unchanged, has a blue ball.
 
 #### Fixed
 

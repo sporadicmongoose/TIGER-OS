@@ -268,7 +268,7 @@ $(BUILD)/applications.dsk: $(BUILD)/boot.bin $(BUILD)/solitaire.mod $(BUILD)/che
 # the test disk: the 720K set and the test programs, VM Test (virtual memory,
 # apps/vmtest.asm) and Font Test (the Font Library, apps/fntest.asm, 0.597)
 TESTAPPS := --app "Print Check=$(BUILD)/prcheck.mod" --app "HyFS Test=$(BUILD)/hytest.mod" --app "DM Test=$(BUILD)/dmtest.mod" --app "Color Test=$(BUILD)/coltest.mod" --app "Draw Speed=$(BUILD)/drawspd.mod" --app "Window Test=$(BUILD)/wintest.mod" --app "Drop Test=$(BUILD)/droptest.mod" --app "Draw Test=$(BUILD)/drawtest.mod" --app "Picture Test=$(BUILD)/pictest.mod" --app "Handle Test=$(BUILD)/fhtest.mod" --app "GIME Test=$(BUILD)/gimetest.mod" --app "Sound Test=$(BUILD)/sndtest.mod" --app "Task Test=$(BUILD)/tasktest.mod" --app "Error Test=$(BUILD)/errtest.mod" --app "A Test=$(BUILD)/atest.aprog" --app "VM Test=$(BUILD)/vmtest.mod" --app "Linear Test=$(BUILD)/lmtest.mod" --app "Math Test=$(BUILD)/matest.mod" --app "Font Test=$(BUILD)/fntest.mod" \
-	--app "Full Test=$(BUILD)/fulltest.mod" --file "USER:VLIR Test=$(BUILD)/vlirtest.bin" --file "SYSTEM:Theme Extras=$(BUILD)/extras.thm"
+	--app "Full Test=$(BUILD)/fulltest.mod" --app "Card Test=$(BUILD)/cardtest.mod" --file "USER:VLIR Test=$(BUILD)/vlirtest.bin" --file "SYSTEM:Theme Extras=$(BUILD)/extras.thm"
 $(BUILD)/vlirtest.bin: tools/mkvlirt.py tools/geosfonts.py
 	$(PYTHON) tools/mkvlirt.py $@
 # (0.708) an A program: its starter and image joined
@@ -317,7 +317,7 @@ $(BUILD)/banktest.dsk: $(BUILD)/system.dsk $(BUILD)/vmcore.mod $(BUILD)/vmbank.m
 		--util "Drivers=$(BUILD)/drivers.mod" --util "Kernal Part 2=$(BUILD)/kpart2.mod" $(SYSUTIL) --util "I/O Manager=$(BUILD)/iomgr.mod" --util "GIME Video=$(BUILD)/video3.mod" \
 		--util "GIME Desk=$(BUILD)/desk3.mod" --util "GIME Save=$(BUILD)/save3.mod" --util "GIME Screen=$(BUILD)/full3.mod" --util "GIME Screen 640=$(BUILD)/full4.mod" --util "GIME Letters=$(BUILD)/let640.mod" $@
 $(BUILD)/atest.mod: apps/astart.inc $(BUILD)/aksyms.inc
-$(BUILD)/tigertest.dsk: $(BUILD)/tiger.dsk $(BUILD)/prcheck.mod $(BUILD)/hytest.mod $(BUILD)/dmtest.mod $(BUILD)/coltest.mod $(BUILD)/drawspd.mod $(BUILD)/drawtest.mod $(BUILD)/pictest.mod $(BUILD)/startmenu.mod $(BUILD)/wintest.mod $(BUILD)/fulltest.mod $(BUILD)/droptest.mod $(BUILD)/fhtest.mod $(BUILD)/gimetest.mod $(BUILD)/sndtest.mod $(BUILD)/tasktest.mod $(BUILD)/errtest.mod $(BUILD)/atest.aprog $(BUILD)/fntest.mod $(BUILD)/vmtest.mod $(BUILD)/lmtest.mod $(BUILD)/matest.mod $(BUILD)/vlirtest.bin $(BUILD)/extras.thm
+$(BUILD)/tigertest.dsk: $(BUILD)/tiger.dsk $(BUILD)/prcheck.mod $(BUILD)/hytest.mod $(BUILD)/dmtest.mod $(BUILD)/coltest.mod $(BUILD)/drawspd.mod $(BUILD)/drawtest.mod $(BUILD)/pictest.mod $(BUILD)/startmenu.mod $(BUILD)/wintest.mod $(BUILD)/fulltest.mod $(BUILD)/cardtest.mod $(BUILD)/droptest.mod $(BUILD)/fhtest.mod $(BUILD)/gimetest.mod $(BUILD)/sndtest.mod $(BUILD)/tasktest.mod $(BUILD)/errtest.mod $(BUILD)/atest.aprog $(BUILD)/fntest.mod $(BUILD)/vmtest.mod $(BUILD)/lmtest.mod $(BUILD)/matest.mod $(BUILD)/vlirtest.bin $(BUILD)/extras.thm
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 16 $(DSKFILES) $(TESTAPPS) $@
 # the apps from the 2026-11-21 import, an in-house test disk only

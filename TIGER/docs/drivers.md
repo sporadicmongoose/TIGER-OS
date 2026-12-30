@@ -335,3 +335,18 @@ the remaining slots in Settings, and changed later; the choice is kept in TIGER 
 that slot instead of "Slot ?".
 (Done in 0.548: Settings > Multi-Pak, TIGER Prefs 40-41, mpiCfg; the panel shown only with a Multi-Pak and its
 file in System. Next: the slot switching itself in a Multi-Pak driver file, the one shared slot routine.)
+
+## A graphics card (TigerGL, first step, 2026-12-30)
+Programs draw with the Display manager's calls (`include/displib.inc`) and never name a device. A driver for a card
+that does some of them better leaves a page of near memory with a table (`include/tigergl.inc`) and puts its number in
+`glPage`. From then on `apps/dispcalls.asm` gives those calls to the card; three 0 bytes in a call's place, or a table
+that ends before it, mean "not mine", and TIGER's software does it. No program changes, or is built again.
+
+- **An entry** gets every register as the program gave it, and keeps what the call keeps.
+- **The card may have the software do a part:** `glPage` 0, the call, `glPage` back.
+- **Cost:** a few instructions for each call without a card, about a dozen more with one.
+- **Example:** `apps/cardtest.asm`, "Card Test" on the test disk, a card that isn't there: it counts DM_BLIT and has its
+  own DM_PALETTE. It starts Boing Ball 3, whose ball is blue then. `tools/check_card.py` compares both.
+
+**Not in it yet:** the Draw Library's calls (DR_), the Kernal's own drawing (the GUI), a CAPS answer, and trying a new
+card's results against the software's at start-up.

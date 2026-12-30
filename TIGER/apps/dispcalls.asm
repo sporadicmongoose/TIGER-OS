@@ -16,6 +16,7 @@
                 include "geosvars.inc"
                 include "aksyms.inc"
                 include "draw3.inc"
+                include "tigergl.inc"
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -33,7 +34,9 @@ dc_entry        pshs    d,x
                 ldb     tkIx
                 subb    #96
                 bmi     dce_x           ; ($FF: only to be loaded)
-                leax    dm_tab,pcr
+                lda     glPage          ; (2026-12-30) a graphics card: does it
+                bne     dce_card        ;   do this one? (include/tigergl.inc)
+dce_sw          leax    dm_tab,pcr
                 abx
                 stx     dm_tgt,pcr
                 tst     vidFull
@@ -44,6 +47,18 @@ dce_1           puls    d,x
 dce_x           puls    d,x
                 andcc   #$FE
                 rts
+dce_card        pshs    b
+                clrb
+                tfr     d,x
+                puls    b
+                cmpb    GL_LEN,x
+                bhs     dce_sw          ; (past its table's end)
+                leax    GL_ENT,x
+                abx
+                tst     ,x
+                beq     dce_sw          ; not mine
+                stx     dm_tgt,pcr
+                bra     dce_1           ; (to its JMP)
 dm_tgt          fdb     0
 dm_tab          lbra    dm_blit         ; 96
                 lbra    dm_read         ; 99

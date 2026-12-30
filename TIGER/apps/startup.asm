@@ -54,6 +54,7 @@ su_main         clr     gimeNat         ; (2026-12-27) the Kernal's mode: the VD
                 std     cbSeq
                 std     textTo
                 sta     barRows         ;   and no task bar
+                sta     glPage          ;   and no graphics card
                 lbsr    sd_build        ; (0.722) the I/O manager's device table
                 jsr     xc_start        ; (a MOOH, a CoCo 3: the disk cache)
                 lda     vidCfg          ; Green (Display): the VDG's other
