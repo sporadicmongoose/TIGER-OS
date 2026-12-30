@@ -405,6 +405,8 @@ dlo_st          fdb     0
 ; room for the UI Library's 15 beside the deskTop (its boxes had no frames,
 ; its menu bar no clock). Each is copied to the highest free pages, as
 ; dr_low copies one down, and its old pages let go.
+; (2026-12-30: or with the system on a hard drive in RBF, started from the
+; launch floppy: its driver was left in the middle, 11 pages on each side.)
 ;----------------------------------------------------------------------
 dr_up           lda     mmuKind
                 beq     dru_64
@@ -415,7 +417,8 @@ dr_up           lda     mmuKind
                 lblo    dlo_x
                 inc     du_lo,pcr       ; (not into the cache)
                 bra     dru_0
-dru_64          tst     dr_hf,pcr
+dru_64          lda     dr_hf,pcr
+                ora     sysDrv
                 lbeq    dlo_x
 dru_0           leau    dr_desc,pcr
                 ldb     #KINDS

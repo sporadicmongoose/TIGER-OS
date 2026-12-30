@@ -2,7 +2,7 @@
 
 As of 30 December 2026
 
-TIGER went from 0.720 to 0.8.80 between 12 and 30 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.8.81 between 12 and 30 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -32,6 +32,23 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.8.81 (30 December)
+
+#### Added
+
+- **"Programs" sorts by what a program is:** Utilities, Games, Office, Graphics, Sound and Music, System, Programming, Demos. The label is in the program itself; without one, its folder counts. For programmers: `docs/program-categories.md`.
+
+#### Changed
+
+- **"Programs" needs less than half the memory** and opens over a program's windows more often.
+- **The 640 color screens leave more room for programs:** their letters are out of the program memory.
+
+#### Fixed
+
+- On a 64K machine, a program chosen in a folder of Applications was not found.
+- On a 64K machine started from the launch floppy with its system on an RBF hard drive, the clock and the windows' frames were missing.
+- Settings > Display closed without a word when there was no memory for it. It says so now.
 
 ### 0.8.80 (30 December)
 
