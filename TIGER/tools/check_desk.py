@@ -31,8 +31,8 @@ STEPS = [       # (when, what is done), then when it is looked at
     (["100 type AL", "104 key enter", "135 key enter", "160 key enter"], 195, "the desk after Set Up"),
     (["200 point 234 92", "200.3 dclick"], 228, "a window"),
     (["232 ckey slash"], 252, "its top folder"),
-    (["254 ckey n"], 274, "by name"),
-    (["276 point 24 50", "276.3 dclick"], 305, "a folder, by a double click"),
+    (["254 point 95 5", "254.3 click", "258.2 point 99 66", "258.7 click"], 278, "by name"),
+    (["280 point 24 50", "280.3 dclick"], 309, "a folder, by a double click"),
     (["326 point 172 84", "326.3 dclick"], 362, "a program, by a double click"),
     (["364 key q"], 392, "back from it"),
 ]

@@ -4,7 +4,8 @@
 ; fname.asm - "File Name": the deskTop's file > rename, file > duplicate
 ; and folder > create (0.6, the deskTop split's second part: they ask for a
 ; name, so they share one accessory kept as a SYSTEM file). The deskTop
-; says what to do in utilCmd (1 rename, 2 duplicate, 3 new folder), the
+; says what to do in utilCmd (1 rename, 2 duplicate, 3 new folder, 4
+; a copy pasted where the file is, 2026-12-29: "copy of ...", not asked), the
 ; file in utilName, the drive in utilDrive and the folder its window shows
 ; in trashLsn (utilDir).
 ;----------------------------------------------------------------------
@@ -18,6 +19,7 @@
 FN_RENAME       equ     1
 FN_DUP          equ     2
 FN_FOLDER       equ     3
+FN_COPYOF       equ     4
 utilDir         equ     trashLsn
 
                 org     0
@@ -45,6 +47,8 @@ da_start        lda     utilDrive       ; the deskTop's drive and folder
                 leax    buf,pcr         ; the name to start from
                 clr     ,x
                 lda     utilCmd
+                cmpa    #FN_COPYOF
+                lbeq    fn_of
                 leay    s_rn,pcr
                 cmpa    #FN_RENAME
                 beq     fn_cp
@@ -117,6 +121,47 @@ fn_end          bcc     fn_x
 fn_err          leay    buf,pcr         ; (2026-12-28: said as it is)
                 jsr     ErrorBox
 fn_x            jmp     RstrAppl
+
+; "copy of <name>", or "copy 2 of" ... "copy 9 of": the name cut to fit
+fn_of           leau    s_of,pcr
+                lbsr    fn_put
+                leau    s_of2,pcr
+                lbsr    fn_put
+                ldu     #utilName
+                lbsr    fn_put
+                ldx     #utilName
+                stx     <r6
+                leax    buf,pcr
+                stx     <r7
+                ldd     #17
+                std     <r2
+                jsr     DupFile
+                bcc     fn_x
+                cmpx    #NAME_EXISTS
+                bne     fn_err
+                inc     s_ofn,pcr       ; the next number
+                lda     s_ofn,pcr
+                cmpa    #'9
+                bhi     fn_err
+                lda     #$20            ; ("copy" goes on with it)
+                sta     s_of+4,pcr
+                leax    buf,pcr
+                bra     fn_of
+; U = a text, 0 its end: to X, up to 16 characters in buf
+fn_put          lda     ,u+
+                beq     fnp_x
+                leay    buf+16,pcr
+                pshs    y
+                cmpx    ,s++
+                bhs     fnp_x
+                sta     ,x+
+                bra     fn_put
+fnp_x           clr     ,x
+                rts
+s_of            fcc     "copy"
+                fcb     0
+s_ofn           fcb     '1,0
+s_of2           fcn     " of "
 
 dlg_name        fcb     DEF_DB_POS|1
                 fcb     DBVARSTR,16,20

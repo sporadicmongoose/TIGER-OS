@@ -15,6 +15,18 @@
 ; new segments (owner, attributes and dates kept) after the map, and an entry
 ; added to the folder. A file of that name
 ; already there is replaced if wanted.
+;
+; Pasted in the deskTop (2026-12-29; apps/fm/clip.asm): utilCmd is 1 to copy or
+; 2 to move, utilDest the drive the file comes from (in its folder, which is
+; that drive's current one) and utilDrive the window's, trashLsn the folder it
+; goes to there, on the same drive or another. A moved file or folder is
+; deleted once its copy is whole.
+;
+; Onto a HyFS drive on a stock 64K (2026-12-29): HyFS Write has no room beside
+; this program and the libraries, and comes in for File Tools' calls only. So the
+; file is made and given its size by them (FdMake, FdSize, as Handles does), the
+; memory for the turns taken after that, a page a sector, and the data written
+; past the view (rv_raww): a data sector is on the drive as it is.
 ;----------------------------------------------------------------------
                 include "geosregs.inc"
                 include "geosconst.inc"
@@ -25,6 +37,7 @@
                 include "memmap.inc"
                 include "aksyms.inc"
                 include "devtab.inc"    ; (0.740) sname.inc
+                include "clip.inc"
                 include "iolib.inc"     ; (0.571) the turns' memory: the I/O
                                         ;   Library's
 
@@ -75,23 +88,66 @@ mod_name        fcs     "File Copy"
         ifdef   INSTALL                 ; (2026-12-26) the installer, around
                 include "install.inc"   ;   this engine
         else
-app_start       lda     utilDest        ; "Copied to FD1:" (0.740: the
+app_start       lda     utilCmd         ; pasted: from utilDest to utilDrive
+                clr     utilCmd
+                cmpa    #FC_MOVE
+                bhi     fc_drag
+                sta     c_pst,pcr
+                beq     fc_drag
+                lda     utilDest
+                ldb     utilDrive
+                sta     utilDrive
+                stb     utilDest
+                ldd     trashLsn
+                std     c_top,pcr
+fc_drag         ldx     #utilName       ; (utilName changes in a folder)
+                leay    c_name,pcr
+fc_nm           lda     ,x+
+                sta     ,y+
+                bne     fc_nm
+                lda     utilDest        ; "Copied to FD1:" (0.740: the
                 leax    s_to,pcr        ;   device's name)
                 leay    s_to0,pcr
                 leau    s_to1,pcr
                 lbsr    sn_msg
-                lbsr    scr_draw
-                ldx     #$FFFF          ; (0.571) the memory for the turns,
+                lda     utilDest        ; a HyFS drive whose writer is not in?
+                lbsr    open
+                bcs     fc_box          ; (said below)
+                ldu     bv_fs
+                beq     fc_box
+                jsr     6,u
+                bne     fc_box
+                ldu     bv_fs
+                tst     23,u
+                bne     fc_box
+                inc     c_hy,pcr
+                inc     c_free,pcr      ; (no turns' memory to give back)
+                lda     dt_h            ; the deskTop, waiting under this, goes,
+                cmpa    #$FF            ;   as IO_GETMEM sends it: File Tools and
+                beq     fc_box          ;   HyFS Write need its room
+                cmpa    app_h
+                beq     fc_box
+                jsr     dt_evict
+fc_box          lbsr    scr_draw
+                lda     utilDest
+                lbsr    open
+                lbcs    e_dst
+                tst     c_hy,pcr
+                bne     fc_go
+fc_mem          ldx     #$FFFF          ; (0.571) the memory for the turns,
                 lda     #NBMAX          ;   the I/O Library's (no drive's
                 ldb     #VPMAX          ;   swap file barred: a floppy's is
                 IO      IO_GETMEM       ;   not counted anyway)
                 lbcs    e_mem
                 std     c_cap,pcr
-                clr     c_dir,pcr       ; (0.557, 2026-11-09) a
+fc_go           clr     c_dir,pcr       ; (0.557, 2026-11-09) a
                 lda     utilDrive       ;   folder: made on the destination,
                 lbsr    open            ;   and the files in it copied into
-                lbcs    e_src           ;   it (its own folders not: one
-                ldx     #utilName       ;   level)
+                lbcs    e_src           ;   it
+                jsr     GetCurDir       ; (the folder it is in)
+                std     c_src,pcr
+                std     c_sdir,pcr
+                ldx     #utilName
                 stx     <r6
                 jsr     FindFile
                 lbcs    e_src
@@ -99,7 +155,7 @@ app_start       lda     utilDest        ; "Copied to FD1:" (0.740: the
                 cmpa    #FOLDER
                 beq     fc_fold
                 lbsr    copy1
-                lbra    quit
+                lbra    fc_done
         endc
 ; (0.687)
 ; a folder: made on the destination and its whole tree copied. A walk by
@@ -113,6 +169,9 @@ fc_fold         lda     dirEntryBuf+OFF_DE_TR_SC ; (its descriptor's LSN)
                 std     c_sfd,pcr
                 jsr     GetCurDir       ; (the source's folder: back after)
                 std     c_sod,pcr
+        ifndef  INSTALL
+                lbsr    fc_self
+        endc
                 lda     utilDest        ; there: made (or already there)
                 lbsr    open
                 lbcs    e_dst
@@ -148,7 +207,14 @@ fw_f            ldu     fc_sp,pcr       ; the folder's descriptor
                 lbhs    fw_up
                 lda     4,u
                 inc     4,u             ; (the next time past it)
+        ifdef   INSTALL
                 lbeq    fw_up           ; (256 entries at most)
+        else
+                bne     fw_f1
+                inc     c_skip,pcr      ; (256 entries at most)
+                lbra    fw_up
+fw_f1
+        endc
                 sta     c_k,pcr
                 lsra
                 lsra
@@ -203,6 +269,10 @@ fw_ce           clr     ,y
                 ldu     fc_sp,pcr       ; a file: into this level's folder
                 ldd     2,u
                 std     c_dir,pcr
+        ifndef  INSTALL
+                ldd     ,u
+                std     c_sdir,pcr
+        endc
                 lda     utilDest
                 lbsr    open
                 ldu     fc_sp,pcr
@@ -214,15 +284,21 @@ fw_dir          ldu     fc_sp,pcr       ; a folder: one level down, if room
                 leax    fc_stk+5*(DEPTH-1),pcr
                 pshs    x
                 cmpu    ,s++
+        ifdef   INSTALL
                 lbhs    fw_l
-                ldd     c_ffd,pcr
+        else
+                blo     fw_d1
+                inc     c_skip,pcr
+                lbra    fw_l
+        endc
+fw_d1           ldd     c_ffd,pcr
                 std     5,u             ; (its source)
                 lda     utilDest
                 lbsr    open
                 ldu     fc_sp,pcr
                 ldd     2,u
                 jsr     SetCurDir
-                bsr     fc_mkd
+                lbsr    fc_mkd
                 lbcs    e_dst
                 ldu     fc_sp,pcr
                 leau    5,u
@@ -242,10 +318,81 @@ fw_d            lda     utilDrive       ; the source back to the folder it
                 lbsr    open            ;   was in
                 ldd     c_sod,pcr
                 jsr     SetCurDir
+        ifdef   INSTALL
                 lbra    quit
+        else
+; done: a file that was cut is deleted now, or the folder with what is in it,
+; unless something in it was left out
+fc_done         tst     c_skip,pcr
+                lbne    e_deep
+                lda     c_pst,pcr
+                cmpa    #FC_MOVE
+                lbne    quit
+                tst     c_free,pcr
+                bne     fdn_0
+                IO      IO_FREEMEM      ; (room for File Tools)
+                inc     c_free,pcr
+fdn_0
+                lda     utilDrive
+                lbsr    open
+                bcs     fdn_e
+                ldd     c_src,pcr
+                jsr     SetCurDir
+                bcs     fdn_e
+                leax    c_name,pcr
+                ldy     #utilName
+fdn_n           lda     ,x+
+                sta     ,y+
+                bne     fdn_n
+                ldd     c_sfd,pcr       ; a folder: empty first
+                beq     fdn_f
+                jsr     SetCurDir
+                bcs     fdn_e
+                lbsr    deltree
+                bcs     fdn_e
+                ldd     c_src,pcr
+                jsr     SetCurDir
+                bcs     fdn_e
+fdn_f           ldx     #utilName
+                stx     <r0
+                jsr     DeleteFile
+                bcs     fdn_e
+                tst     moohN           ; nothing to paste now (no MMU: it is
+                lbeq    quit            ;   not on the clipboard)
+                clrb
+                ldx     #0
+                CLIP    CB_CLEAR
+                lbra    quit
+fdn_e           lbra    e_left
+; a folder pasted into itself, or into one in it: no (it would never end)
+fc_self         lda     utilDrive
+                cmpa    utilDest
+                bne     fcs_x
+                ldd     c_top,pcr       ; from there up to the top
+fcs_l           jsr     SetCurDir
+                lbcs    e_src
+                jsr     GetCurDir       ; (Y = the top's)
+                cmpd    c_sfd,pcr
+                lbeq    e_self
+                pshs    y
+                cmpd    ,s++
+                beq     fcs_t
+                ldd     #$FFFF
+                bra     fcs_l
+fcs_t           ldd     c_sod,pcr
+                jmp     SetCurDir
+fcs_x           rts
+DLT_MAX         equ     8
+DLT_NAMES       equ     mod_end+SFDO    ; (the buffers are done with)
+                include "deltree.inc"
+        endc
 ; fc_mkd: the folder utilName made in the destination's current folder (or
 ; already there) -> D = its descriptor's LSN, carry set if not
-fc_mkd          ldx     #utilName
+fc_mkd
+        ifndef  INSTALL
+                lbsr    hy_room
+        endc
+                ldx     #utilName
                 stx     <r0
                 jsr     MakeSubDir
                 bcc     fmk_f           ; (no room for it: "the other disk is
@@ -254,8 +401,8 @@ fc_mkd          ldx     #utilName
                 cmpx    #NAME_EXISTS
                 bne     fmk_e
 ; (2026-12-29: looked for in this folder only. FindFile goes on along the search
-; path and in the top folder: a folder there of the same name was taken
-; for the copy)
+; path and in the top folder: a folder pasted into another on its own drive was
+; "there already", itself, and its files would have replaced themselves)
 fmk_f           jsr     GetCurDir
                 std     c_root,pcr
                 lbsr    exists
@@ -286,6 +433,11 @@ copy1
                 lda     utilDrive       ; the file: its descriptor, size
                 lbsr    open
                 lbcs    e_src
+        ifndef  INSTALL
+                ldd     c_sdir,pcr      ; (the drive may be the same: its
+                jsr     SetCurDir       ;   folder was the copy's)
+                lbcs    e_src
+        endc
                 ldx     #utilName
                 stx     <r6
                 jsr     FindFile
@@ -316,7 +468,15 @@ sz_x
                 bne     ds_in           ;   folder (a folder's files: into it)
                 lbsr    to_top
                 lbcs    e_dst
-ds_in           jsr     GetCurDir       ; the folder it goes to
+ds_in
+        ifndef  INSTALL
+                ldd     c_dir,pcr       ; (likewise)
+                beq     ds_in1
+                jsr     SetCurDir
+                lbcs    e_dst
+ds_in1
+        endc
+                jsr     GetCurDir       ; the folder it goes to
                 lbcs    e_dst
                 std     c_root,pcr
                 lbsr    exists          ; (0.566) there only: FindFile looks
@@ -334,11 +494,19 @@ ds_in           jsr     GetCurDir       ; the folder it goes to
                 cmpa    #YES
                 lbne    quit
         endc
+        ifndef  INSTALL
+                lbsr    hy_room
+        endc
                 ldx     #utilName
                 stx     <r0
                 jsr     DeleteFile
                 lbcs    e_dst
-ds_new          ldd     #0              ; its LSN 0, its map
+ds_new
+        ifndef  INSTALL
+                tst     c_hy,pcr
+                lbne    hy_new
+        endc
+                ldd     #0              ; its LSN 0, its map
                 leax    mod_end+DIRO,pcr
                 jsr     ReadLSN
                 lbcs    e_dst
@@ -436,7 +604,7 @@ cp_rd           ldd     c_rk,pcr
         ifdef   INSTALL
                 lbsr    in_rds
         else
-                IO      IO_RDSEC
+                lbsr    c_rds
         endc
                 bcc     cp_rn
                 cmpx    #0              ; (VM had no room)
@@ -461,7 +629,7 @@ cp_wl           ldd     c_ri,pcr
         ifdef   INSTALL
                 lbsr    in_wrs
         else
-                IO      IO_WRSEC
+                lbsr    c_wrs
         endc
                 lbcs    e_dst
                 ldd     c_ri,pcr
@@ -471,6 +639,10 @@ cp_wl           ldd     c_ri,pcr
 cp_nx           lbsr    progress
                 lbra    cp_lp
 cp_x
+        ifndef  INSTALL
+                tst     c_hy,pcr
+                lbne    hy_done
+        endc
                 lbsr    mapout          ; the map first (below)
                 lbcs    e_dst
                 ldd     c_fd,pcr        ; the descriptor
@@ -488,8 +660,21 @@ c1_x            rts
 quit            lbra    in_ret
         else
                 rts
-quit            IO      IO_FREEMEM      ; (0.571) the turns' memory back
-                ldd     c_odir,pcr      ; (0.566) the destination's folder
+quit            tst     c_free,pcr
+                bne     q_0
+                IO      IO_FREEMEM      ; (0.571) the turns' memory back
+q_0             lbsr    hy_room         ; (nothing left in the pool's middle: the
+                tst     c_hy,pcr        ;   deskTop's code would go round it, and
+                beq     q_01            ;   the UI Library find no room)
+                jsr     td_evict
+q_01            tst     c_pst,pcr       ; pasted: the window's drive and folder
+                beq     q_00
+                lda     utilDest
+                lbsr    open
+                ldd     c_top,pcr
+                jsr     SetCurDir
+                jmp     EnterDeskTop
+q_00            ldd     c_odir,pcr      ; (0.566) the destination's folder
                 beq     q_1             ;   as it was
                 lda     utilDest
                 lbsr    open
@@ -502,7 +687,21 @@ q_1             lda     utilDrive
 
 e_src           leax    s_esrc,pcr
                 bra     e_any
-e_dst           leax    s_edst,pcr
+e_dst
+        ifndef  INSTALL
+                cmpx    #INSUFF_SPACE
+                beq     e_full
+                cmpx    #DIR_FULL
+                beq     e_dir
+                cmpx    #NO_MEMORY
+                beq     e_mem
+                cmpx    #WR_PR_ON       ; (a HyFS drive with no MMU: no room for
+                bne     e_dst1          ;   its writer)
+                tst     moohN
+                beq     e_mem
+e_dst1
+        endc
+                leax    s_edst,pcr
                 bra     e_any
 e_full          leax    s_efull,pcr
                 bra     e_any
@@ -512,15 +711,155 @@ e_frag          ldd     c_t,pcr         ; (0.700: the sector just taken, in
                 bra     e_any
 e_dir           leax    s_edir,pcr
                 bra     e_any
+        ifndef  INSTALL
+e_deep          leax    s_edeep,pcr
+                bra     e_any
+e_left          leax    s_eleft,pcr
+                bra     e_any
+e_self          leax    s_eself,pcr
+                bra     e_any
+        endc
 e_mem           leax    s_emem,pcr
 e_any           stx     <a2
         ifdef   INSTALL
                 inc     in_bad,pcr
         endc
+        ifndef  INSTALL
+                lbsr    hy_undo
+        endc
                 lbsr    unalloc         ; (0.700) a copy stopped part way: its
                 leax    dlg_err,pcr     ;   sectors given back
                 lbsr    dlg
-                bra     quit
+                lbra    quit
+
+        ifndef  INSTALL
+;----------------------------------------------------------------------
+; a file onto a HyFS drive with no writer in memory (the top): utilName in the
+; current folder, c_root; the source's descriptor in SFDO, c_n sectors
+;----------------------------------------------------------------------
+HY_MAX          equ     48              ; pages for the turns, at most
+hy_new          lbsr    hy_room
+                ldx     #utilName
+                stx     <r0
+                clra
+                lbsr     hy_mk
+                lbcs    e_dst
+                stx     c_fd,pcr
+                inc     c_made,pcr
+                ldd     c_n,pcr         ; its size, and its sectors at least
+                pshs    d
+                ldd     mod_end+SFDO+FD_SIZ+2,pcr
+                pshs    d
+                ldd     mod_end+SFDO+FD_SIZ,pcr
+                pshs    d
+                sts     <r0             ; (not in the program: its pages may be
+                ldd     c_fd,pcr        ;   lent for the call)
+                lbsr     hy_sz
+                leas    6,s             ; (the carry kept)
+                lbcs    e_dst
+                ldd     c_n,pcr
+                lbeq    hy_done
+                std     c_left,pcr
+                ldd     c_fd,pcr        ; where its sectors are
+                leax    mod_end+DFDO,pcr
+                jsr     ReadLSN
+                lbcs    e_dst
+                lbsr    progress        ; (the UI Library in, before the memory)
+                jsr     mm_free_pages
+                subd    #6              ; (some for the system)
+                bhi     hyn_1
+                ldd     #1
+hyn_1           cmpd    #HY_MAX
+                bls     hyn_2
+                ldd     #HY_MAX
+hyn_2           cmpd    c_n,pcr
+                bls     hyn_3
+                ldd     c_n,pcr
+hyn_3           pshs    b
+                jsr     mm_alloc        ; B pages in a row -> X
+                puls    b
+                bcc     hyn_4
+                decb
+                bne     hyn_3
+                lbra    e_mem
+hyn_4           stx     c_buf,pcr
+                clra
+                std     c_cap,pcr
+                lbra    al_x
+hy_done         bsr     hy_free
+                clr     c_made,pcr
+                rts
+; before a call of File Tools that writes there: the UI Library out, and File
+; Tools itself, so that it comes to the pool's bottom and HyFS Write's 18 pages
+; in a row stay free above it
+hy_room         tst     c_hy,pcr
+                beq     hyr_x
+                ldx     #ui_desc
+                jsr     md_free
+                ldx     #ft_desc
+                jsr     md_free
+hyr_x           rts
+hy_free         ldx     c_buf,pcr
+                beq     hyf_x
+                ldb     c_cap+1,pcr
+                jsr     mm_rel
+                ldd     #0
+                std     c_buf,pcr
+hyf_x           rts
+; a copy that stopped: its file goes again
+hy_undo         bsr     hy_free
+                tst     c_made,pcr
+                beq     hyf_x
+                clr     c_made,pcr
+                lda     utilDest
+                lbsr    open
+                bcs     hyf_x
+                ldd     c_root,pcr
+                jsr     SetCurDir
+                bcs     hyf_x
+                bsr     hy_room
+                ldx     #utilName
+                stx     <r0
+                jmp     DeleteFile
+; File Tools' 21 and 22, called as the Kernal's own are
+hy_mk           leas    -2,s
+                pshs    d,x,y,u
+                ldb     #21*3
+                jmp     ftg_ix
+hy_sz           leas    -2,s
+                pshs    d,x,y,u
+                ldb     #22*3
+                jmp     ftg_ix
+
+; c_rds, c_wrs: D = a slot of the turn, Y = a sector: read into it, written
+c_rds           tst     c_hy,pcr
+                bne     cr_hy
+                IO      IO_RDSEC
+                rts
+cr_hy           bsr     c_slot
+                jmp     ReadLSN
+c_wrs           tst     c_hy,pcr
+                bne     cw_hy
+                IO      IO_WRSEC
+                rts
+cw_hy           bsr     c_slot          ; X = its page, D = the sector
+                exg     d,x
+                tfr     d,y
+                ldd     bv_fs
+                addd    #14             ; rv_raww
+                pshs    d
+                ldu     #1
+                lda     utilDest
+                clrb
+                jsr     [,s]
+                leas    2,s             ; (the carry kept)
+                rts
+c_slot          exg     a,b
+                addd    c_buf,pcr
+                tfr     d,x
+                tfr     y,d
+                rts
+        endc
 
 ;----------------------------------------------------------------------
 ; unalloc (0.700; the to-do: "if a copy stops part way, map sectors already
@@ -832,7 +1171,11 @@ de_ok           andcc   #$FE
 to_top          jsr     GetCurDir
                 bcs     tt_x
                 std     c_odir,pcr
+        ifdef   INSTALL
                 ldd     #0
+        else
+                ldd     c_top,pcr       ; (2026-12-29: or the folder pasted to)
+        endc
                 jsr     SetCurDir
 tt_x            rts
 
@@ -916,7 +1259,9 @@ scr_draw        lda     #2
                 ldx     #utilName       ; the box (0.536: the UI Library's
                 leay    s_to,pcr        ;   progress box)
                 UI      UI_PBOX
-                rts
+                bcs     scr_x           ; (no room for the library now: drawn
+                inc     c_box,pcr       ;   with the bar)
+scr_x           rts
         endc
 
 ; the bar: (c_n - c_left) / c_n of 154 pixels
@@ -924,7 +1269,12 @@ progress
         ifdef   INSTALL
                 lbra    in_prog
         else
-                ldd     c_n,pcr         ; (0.536: the UI Library's bar)
+                tst     c_box,pcr
+                bne     prg_1
+                lbsr    scr_draw
+                tst     c_box,pcr       ; (still none: no bar either)
+                beq     scr_x
+prg_1           ldd     c_n,pcr         ; (0.536: the UI Library's bar)
                 subd    c_left,pcr
                 tfr     d,x
                 ldy     c_n,pcr
@@ -960,7 +1310,7 @@ s_to1           fcb     0
         endc
                 include "sname.inc"
         ifndef  INSTALL
-s_repl1         fcn     "That drive already has"
+s_repl1         fcn     "That folder already has"
 s_repl2         fcn     "Replace it?"
         endc
 s_err           fcn     "The copy stopped:"
@@ -969,6 +1319,23 @@ s_edst          fcn     "the file could not be written."
 s_efull         fcn     "the other disk is full."
 s_efrag         fcn     "its free space is too scattered."
 s_edir          fcn     "its directory is full."
+        ifndef  INSTALL
+s_edeep         fcn     "folders in it are too deep."
+s_eleft         fcn     "it is copied, but not deleted."
+s_eself         fcn     "a folder can't be put in itself."
+FC_MOVE         equ     2
+c_pst           fcb     0               ; pasted: 1 copied, 2 moved
+c_src           fdb     0               ;   the folder it is in
+c_sdir          fdb     0               ; the folder a file is copied from
+c_free          fcb     0               ; the turns' memory is back
+c_name          zmb     17
+c_top           fdb     0               ; where a copy goes: 0 the top folder
+c_skip          fcb     0               ; something was left out
+c_box           fcb     0               ; the box is there
+c_hy            fcb     0               ; onto HyFS without its writer: 1
+c_buf           fdb     0               ;   the turn's pages
+c_made          fcb     0               ;   the file is there, not whole yet
+        endc
 s_emem          fcn     "there is not enough memory."
 
 c_n             fdb     0               ; the file's sectors

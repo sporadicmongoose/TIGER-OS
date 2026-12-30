@@ -77,15 +77,24 @@ DT_GEOS_N       equ     3              ; geos's fixed items
                 fdb     act_da
 DT_DA_MAX       equ     6
 
-m_file          fcb     12,78
+m_file          fcb     12,111
                 fdb     41,106
-                fcb     VERTICAL|6
+                fcb     VERTICAL|9
                 fdb     mi_open
                 fcb     MENU_ACTION
                 fdb     act_open
                 fdb     mi_dup
                 fcb     MENU_ACTION
                 fdb     act_dup
+                fdb     mi_cut
+                fcb     MENU_ACTION
+                fdb     act_cut
+                fdb     mi_copy
+                fcb     MENU_ACTION
+                fdb     act_copy
+                fdb     mi_paste
+                fcb     MENU_ACTION
+                fdb     act_paste
                 fdb     mi_rename
                 fcb     MENU_ACTION
                 fdb     act_rename
@@ -113,7 +122,7 @@ m_folder        fcb     12,45
                 fdb     act_fup
 
 m_view          fcb     12,100
-                fdb     87,151
+                fdb     87,134
                 fcb     VERTICAL|8
                 fdb     mi_vicon
                 fcb     MENU_ACTION
@@ -141,7 +150,7 @@ m_view          fcb     12,100
                 fdb     act_clean
 
 m_disk          fcb     12,56
-                fdb     110,168
+                fdb     110,159
                 fcb     VERTICAL|4
                 fdb     mi_dopen
                 fcb     MENU_ACTION
@@ -157,7 +166,7 @@ m_disk          fcb     12,56
                 fdb     act_dutil
 
 m_options       fcb     12,34
-                fdb     132,185
+                fdb     132,183
                 fcb     VERTICAL|2
                 fdb     mi_oreset
                 fcb     MENU_ACTION
@@ -194,25 +203,35 @@ mi_dinfo         fcc     "deskTop info"
 mi_settings      fcc     "Settings..."
                 fcb     0
 mi_open          fcc     "open"
-                fcb     9,128,$5A
+                fcb     9,128,$4F
                 fcb     0
 mi_dup           fcc     "duplicate"
-                fcb     9,128,$48
+                fcb     9,128,$44
                 fcb     0
-mi_rename        fcc     "rename"
-                fcb     9,128,$4D
-                fcb     0
-mi_delete        fcc     "delete"
+mi_cut           fcc     "cut"
                 fcb     9,128,$58
                 fcb     0
+mi_copy          fcc     "copy"
+                fcb     9,128,$43
+                fcb     0
+mi_paste         fcc     "paste"
+                fcb     9,128,$56
+                fcb     0
+mi_rename        fcc     "rename"
+                fcb     9
+                fcc     "F2"
+                fcb     0
+mi_delete        fcc     "delete"
+                fcb     9,128,$4B
+                fcb     0
 mi_info          fcc     "info"
-                fcb     9,128,$51
+                fcb     9,128,$49
                 fcb     0
 mi_print         fcc     "print"
                 fcb     9,128,$50
                 fcb     0
 mi_fcreate       fcc     "create"
-                fcb     9,128,$55
+                fcb     9,128,$4E
                 fcb     0
 mi_fgoto         fcc     "top"
                 fcb     9,128,$2F
@@ -221,19 +240,14 @@ mi_fbrowse       fcc     "up"
                 fcb     9,128,$5C
                 fcb     0
 mi_vicon         fcc     "by icon"
-                fcb     9,128,$47
                 fcb     0
 mi_vsize         fcc     "by size"
-                fcb     9,128,$53
                 fcb     0
 mi_vtype         fcc     "by type"
-                fcb     9,128,$54
                 fcb     0
 mi_vdate         fcc     "by date"
-                fcb     9,128,$59
                 fcb     0
 mi_vname         fcc     "by name"
-                fcb     9,128,$4E
                 fcb     0
 mi_vappls        fcc     "apps"
                 fcb     0
@@ -242,19 +256,16 @@ mi_vdacc         fcc     "desk accs"
 mi_vclean        fcc     "clean up"
                 fcb     0
 mi_dopen         fcc     "open"
-                fcb     9,128,$4F
                 fcb     0
 mi_dclose        fcc     "close"
-                fcb     9,128,$4A
+                fcb     9,128,$57
                 fcb     0
 mi_deject        fcc     "eject"
                 fcb     9,128,$45
                 fcb     0
 mi_dutil         fcc     "utilities"
-                fcb     9,128,$44
                 fcb     0
 mi_oreset        fcc     "RESET"
-                fcb     9,128,$52
                 fcb     0
 mi_oshut         fcc     "shut down"
                 fcb     0
@@ -299,44 +310,32 @@ DT_APPL_MAX     equ     8
 
 ; CLEAR+key shortcuts: the key's code + $80, then its action
 dt_keys
-                fcb     $FA
+                fcb     $EF
                 fdb     act_open
-                fcb     $E8
+                fcb     $E4
                 fdb     act_dup
-                fcb     $ED
-                fdb     act_rename
                 fcb     $F8
+                fdb     act_cut
+                fcb     $E3
+                fdb     act_copy
+                fcb     $F6
+                fdb     act_paste
+                fcb     $EB
                 fdb     act_delete
-                fcb     $F1
+                fcb     $E9
                 fdb     act_info
                 fcb     $F0
                 fdb     act_notyet
-                fcb     $F5
+                fcb     $EE
                 fdb     act_fcreate
                 fcb     $AF
                 fdb     act_froot
                 fcb     $DC
                 fdb     act_fup
-                fcb     $E7
-                fdb     act_vicon
-                fcb     $F3
-                fdb     act_vsize
-                fcb     $F4
-                fdb     act_vtype
-                fcb     $F9
-                fdb     act_vdate
-                fcb     $EE
-                fdb     act_vname
-                fcb     $EF
-                fdb     act_dopen
-                fcb     $EA
+                fcb     $F7
                 fdb     act_dclose
                 fcb     $E5
                 fdb     act_eject
-                fcb     $E4
-                fdb     act_dutil
-                fcb     $F2
-                fdb     act_reset
                 fcb     $E2
                 fdb     act_putback
                 fcb     0

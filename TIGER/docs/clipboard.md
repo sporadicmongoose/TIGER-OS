@@ -46,7 +46,7 @@ allocating: on HyFS its sectors are written past the view, as the registry's are
 | `CBK_TEXT` | characters 32 to 126, 13 a new line |
 | `CBK_TSCRAP` | GEOS's text scrap, without the length word at its start |
 | `CBK_PSCRAP` | GEOS's photo scrap |
-| `CBK_FILES` | files, to be copied or moved where they are pasted (a proposal, nothing uses it yet): a byte, 0 copy or 1 move; for each file its drive (1), its folder's descriptor (3) and its name, 0-ended; a 0 at the end |
+| `CBK_FILES` | files, to be copied or moved where they are pasted: a byte, 0 copy or 1 move; for each file its drive (1), its folder's descriptor (3) and its name, 0-ended; a 0 at the end. The deskTop puts one, and pastes the first |
 | `CBK_CELLS`, `CBK_COLOR` | a sheet's cells, a picture in colors: kept free, not laid out |
 | 128 and up | a program's own |
 
@@ -54,7 +54,11 @@ allocating: on HyFS its sectors are written past the view, as the registry's are
 
 - **Notepad:** drag over text, or CLEAR+M and the arrows, to select. CLEAR+X cuts, CLEAR+C copies, CLEAR+V pastes, CLEAR+A
   selects the page. Typing replaces what is selected.
+- **The deskTop** (`apps/fm/clip.asm`): a file or a folder; file > cut, copy, paste, CLEAR+X, C, V. A cut icon is grey, BREAK
+  takes the cut back. Pasted into the front window's folder; where it came from, it becomes "copy of ...". Within a drive a cut
+  is a move; all else is File Copy's work (`utilCmd` 1 copy, 2 move), which deletes what was cut only once its copy is whole.
+  With no MMU the deskTop keeps the cut itself (the clipboard has no room beside it) until a program is started.
 - **TigerSHELL:** `clip FILE` copies a file's text, `ls | clip` what a command writes; `paste` writes the clipboard:
   `paste > FILE`, `paste | wc`.
 
-Test: `tools/test_clip.py`, against a model: RBF and HyFS drives, the file missing or short, the library read again at any time.
+Files on the deskTop: `tools/check_paste.py`. Test: `tools/test_clip.py`, against a model: RBF and HyFS drives, the file missing or short, the library read again at any time.

@@ -25,7 +25,16 @@ adt_good        lbsr    dt_prep_throw_msg ; (before: the box is fitted to it)
                 lda     <r0L
                 cmpa    #YES
                 bne     adt_done
+                lda     dt_selected,pcr ; a folder, with what is in it: the
+                lbsr    dt_slot_fidx    ;   Trash accessory (2026-12-29)
+                leax    dt_ftype,pcr
+                ldb     a,x
                 lbsr    dt_nmu
+                cmpb    #FOLDER
+                bne     adt_f
+                lda     #TR_DELETE
+                lbra    dt_trash_acc
+adt_f           ldx     #utilName
                 stx     <r0
                 jsr     DeleteFile
                 bcc     adt_ok

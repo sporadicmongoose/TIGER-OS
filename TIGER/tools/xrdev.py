@@ -44,6 +44,7 @@ import sys
 import tempfile
 
 MOUSE = 0xD4            # mouseXPos (word), then mouseYPos: build/coco2/geosvars.inc
+PHASE = 13152 + 500     # the frame interrupt in the frame, and some way into it
 
 
 def main():
@@ -87,7 +88,14 @@ def main():
             f = os.path.join(tmp, "p%d.bin" % n)
             x, y = int(args[0], 0), int(args[1], 0)
             open(f, "wb").write(bytes([x >> 8, x & 255, y]))
-            traps += ["-trap", "seconds=%g" % t, "-trap-load", "%s,format=raw,addr=0x%X" % (f, MOUSE + ramoff)]
+            # (2026-12-30) put there while the frame interrupt runs (k_irq is
+            # entered every 14934 cycles, first at PHASE): the main loop looks at
+            # the pointer with interrupts off, and a poke between two of its
+            # reads closed an open menu
+            # (a Color Computer 3's frame is another; it is fast enough)
+            if not ramoff:
+                t = (-(-(t * 894886.25 - PHASE) // 14934) * 14934 + PHASE) / 894886.25
+            traps += ["-trap", "seconds=%.7f" % t, "-trap-load", "%s,format=raw,addr=0x%X" % (f, MOUSE + ramoff)]
         elif cmd == "poke":             # (0.643) bytes into RAM, as a panel's
             f = os.path.join(tmp, "k%d.bin" % n)   #   OK would set them
             open(f, "wb").write(bytes(int(v, 0) for v in args[1:]))

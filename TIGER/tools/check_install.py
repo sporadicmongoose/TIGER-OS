@@ -88,12 +88,13 @@ def check(kind, mach):
         open(hd, "wb").write(b"\xE5" * (size * 256))
     was = open(hd, "rb").read()
     shot = os.path.join(SH, kind)
-    start = ["at 76 key enter", "at 92 key enter", "at 116 key enter"]
+    # (2026-12-29: later, and more time after Set Up: the window comes when it has read the drives, and an ENTER was lost)
+    start = ["at 106 key enter", "at 118 key enter", "at 156 key enter"]
     if kind == "new":
-        start += ["at 136 key p", "at 166 key n", "at 186 key n", "at 200 key enter", "at 216 key enter",
-                  "at 225 key a", "at 235 key enter", "at 272 key break"]
+        start += ["at 176 key p", "at 206 key n", "at 226 key n", "at 240 key enter", "at 256 key enter",
+                  "at 265 key a", "at 275 key enter", "at 312 key break"]
         base, size = 64, size - 64
-    go = 315 if kind == "new" else 128
+    go = 355 if kind == "new" else 168
     d1 = os.path.join(T, "d1.dsk")
     shutil.copy(DISK, d1)
 

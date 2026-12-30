@@ -12,6 +12,7 @@
 ;----------------------------------------------------------------------
 TR_PUTBACK      equ     1               ; utilCmd for the Trash accessory
 TR_EMPTY        equ     2
+TR_DELETE       equ     3
 
 dt_trash_lsn    fdb     0               ; this disk's /.Trash (FD LSN), 0 none
 dt_in_trash     fcb     0               ; the window shows the Trash
@@ -75,32 +76,96 @@ dtw_1           puls    a
                 cmpa    dt_in_trash,pcr
                 beq     dtw_x
                 sta     dt_in_trash,pcr
-                bra     dt_menu_on
+                lbra    dt_menu_on
 dtw_x           rts
 
 ; dt_trash_k: dt_tk = the sectors the Trash's files take, from their file
-; descriptors (a folder counts its own directory, not what is in it)
+; descriptors; those in its folders too (2026-12-29: it said 0K). A folder's
+; entries by number, straight from its sectors; what is deeper than DTQ_MAX
+; folders is not counted. On the stack for each level: its folder, the entry
+DTQ_MAX         equ     8
 dt_trash_k      ldd     #0
                 std     dt_tk,pcr
-                jsr     Get1stDirEntry
-dtq_l           bcs     dtq_x
-                cmpy    #0
-                bne     dtq_x
-                lda     dirEntryBuf+OFF_DE_TR_SC
-                deca
-                ldb     dirEntryBuf+OFF_DE_TR_SC+1
-                ldx     #fileHeader
-                jsr     ReadLSN
+                leas    -3*DTQ_MAX,s
+                leau    ,s
+                jsr     GetCurDir
+                std     ,u
+                clr     2,u
+dtq_n           ldd     ,u              ; the folder: its descriptor
+                lbsr    dtq_fd
+                lbcs    dtq_up
+                lda     2,u             ; past its last entry?
+                ldb     #32
+                mul
+                cmpd    fileHeader+$0B  ; (FD.SIZ's low half)
+                lbhs    dtq_up
+                lda     2,u
+                inc     2,u
+                lbeq    dtq_up          ; (256 at most)
+                pshs    a
+                lsra
+                lsra
+                lsra
+                tfr     a,b             ; its sector in the folder,
+                clra
+                ldx     #fileHeader+$10 ;   on the disk: the segments
+dtq_s           cmpd    3,x
+                blo     dtq_s1
+                subd    3,x
+                leax    5,x
+                cmpx    #fileHeader+$FB
+                blo     dtq_s
+                puls    a
+                bra     dtq_up
+dtq_s1          addd    1,x
+                ldx     #diskBlkBuf
+                bsr     dtq_rd
+                puls    a
+                bcs     dtq_up
+                anda    #7
+                ldb     #32
+                mul
+                ldx     #diskBlkBuf
+                abx
+                lda     ,x
+                anda    #$7F
+                beq     dtq_n           ; (an empty one)
+                cmpa    #'.
+                beq     dtq_n
+                ldd     30,x
+                pshs    d
+                bsr     dtq_fd
+                puls    x
                 bcs     dtq_n
+                tst     fileHeader
+                bmi     dtq_in
                 ldd     fileHeader+$0A  ; FD.SIZ (9-12): bytes / 256,
                 tst     fileHeader+$0C  ;   rounded up
                 beq     dtq_a
                 addd    #1
 dtq_a           addd    dt_tk,pcr
                 std     dt_tk,pcr
-dtq_n           jsr     GetNxtDirEntry
-                bra     dtq_l
-dtq_x           rts
+                lbra    dtq_n
+dtq_in          leay    3*(DTQ_MAX-1),s ; a folder: into it
+                pshs    y
+                cmpu    ,s++
+                lbhs    dtq_n
+                leau    3,u
+                stx     ,u
+                clr     2,u
+                lbra    dtq_n
+dtq_up          leay    ,s              ; back to the one it is in
+                pshs    y
+                cmpu    ,s++
+                beq     dtq_x
+                leau    -3,u
+                lbra    dtq_n
+dtq_x           leas    3*DTQ_MAX,s
+                rts
+dtq_fd          ldx     #fileHeader
+dtq_rd          pshs    u
+                jsr     ReadLSN
+                puls    u,pc
 dt_tk           fdb     0
 
 ; the menu bar for where the window is: the Trash's or the folders'

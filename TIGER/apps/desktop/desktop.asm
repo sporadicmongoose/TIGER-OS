@@ -2138,7 +2138,7 @@ dt_dg_at        sta     dt_dg_slot,pcr
                 sta     dt_drag,pcr
                 rts
 ; B = a desk object pressed: a drag may start; let go without one, a click
-dt_obj_arm      tst     dblClickCount   ; (2026-12-28) the second press of a
+dt_obj_arm      tst     dt_dbl,pcr      ; (2026-12-28) the second press of a
                 beq     doa_1           ;   double click on what one click opened
                 clr     dblClickCount
                 rts
@@ -2362,7 +2362,8 @@ ddr_dk2         lbsr    dt_ohit         ; on the desk: which icon
                 bhi     ddr_none
                 cmpb    dt_cur_drive,pcr
                 beq     ddr_none        ; its own drive: nothing to do
-ddr_cpy         stb     utilDest        ; another drive: File Copy, told (0.557:
+ddr_cpy         clr     utilCmd         ; (into its top folder)
+                stb     utilDest        ; another drive: File Copy, told (0.557:
                 lbsr    dt_get_selected_name ;   a folder too) ; the file and the drive
                 leax    dt_name_buf,pcr
                 ldy     #utilName
@@ -2570,11 +2571,7 @@ dt_ic_ok        stx     <r0
                 stb     <r2H
                 jsr     BitmapUp
                 clr     dt_bl_rev,pcr
-                lda     dt_clk_slot,pcr
-                cmpa    dt_selected,pcr
-                bne     dt_lbl_go
-                inc     dt_bl_rev,pcr
-                lda     dt_slot_y,pcr   ; invert the icon
+                lda     dt_slot_y,pcr   ; (the icon: r2-r4)
                 sta     <r2L
                 adda    #20
                 sta     <r2H
@@ -2589,7 +2586,14 @@ dt_ic_ok        stx     <r0
                 std     <r3
                 addd    #23
                 std     <r4
+                lda     dt_clk_slot,pcr
+                cmpa    dt_selected,pcr
+                bne     dt_lbl_ct
+                inc     dt_bl_rev,pcr   ; invert the icon
                 jsr     InvertRectangle
+dt_lbl_ct       tst     dt_cb,pcr       ; (nothing cut: its piece of code is not
+                beq     dt_lbl_go       ;   fetched for every name on a stock 64K)
+                lbsr    dt_cut_grey
 dt_lbl_go       ldd     dt_slot_x,pcr   ; the name, centred under the icon,
                 std     dt_bl_cx,pcr    ;   inside the window (x 2..215)
                 ldd     #DT_WL+1
@@ -2628,7 +2632,7 @@ app_start
                 stx     appMain
                 stx     inputVector
                 stx     mouseFaultVec
-                leax    dt_click,pcr
+                leax    dt_press,pcr
                 stx     otherPressVec
                 leax    app_key,pcr
                 stx     keyVector
@@ -2656,7 +2660,14 @@ as_ml           jmp     MainLoop
 DT_HOWSTART     equ     $6B             ; (the Kernal's k_howstart: 0 cold)
 s_dt_clock      fcn     "Clock"
 
-; Mouse click handler
+; Mouse click handler. dt_press stays in memory: whether this is the second
+; press of a double click is noted before a piece of code is fetched (2026-12-30:
+; on a stock 64K its time ran out meanwhile, and the file was only chosen)
+                resident dt_press
+dt_press        lda     dblClickCount
+                sta     dt_dbl,pcr
+                lbra    dt_click
+dt_dbl          fcb     0
 dt_click
                 tst     <mouseData      ; button press? (bit 7 clear)
                 bpl     dt_ck_pr
@@ -2709,7 +2720,7 @@ dcw_grid        lbsr    dt_slot_at      ; the icons (none: the choice undone)
                 ; Check double click
                 cmpa    dt_selected,pcr
                 bne     dt_clk_new
-                tst     dblClickCount
+                tst     dt_dbl,pcr
                 beq     dt_set_dbl
                 ; Double click on selected file!
                 clr     dblClickCount
@@ -2718,16 +2729,18 @@ dt_set_dbl      lda     dblClkTime
                 sta     dblClickCount
                 rts
 
-dt_clk_new      ldb     dt_selected,pcr ; redraw only the two slots involved
+dt_clk_new      pshs    a               ; the double-click time from the press on
+                lda     dblClkTime      ;   (2026-12-30: not from the end of the
+                sta     dblClickCount   ;   redraw. The main loop knows when each
+                puls    a               ;   press was made, and a second click a
+                                        ;   second later opened the file)
+                ldb     dt_selected,pcr ; redraw only the two slots involved
                 sta     dt_selected,pcr ;   (the whole window took ~0.6 s)
                 pshs    a
                 tfr     b,a
                 bsr     dt_upd_slot     ; the old one, now plain
                 puls    a
-                bsr     dt_upd_slot     ; the new one, selected
-                lda     dblClkTime      ; the double-click time starts once
-                sta     dblClickCount   ;   the redraw is done
-                rts
+                bra     dt_upd_slot     ; the new one, selected
 
 ; The close box: a press there closes the window
 dt_close_box    lbra    dt_close_win
@@ -2879,6 +2892,26 @@ dtk_s           tst     stLast          ; (2026-12-19) a panel opened from
                 leax    s_dt_settings,pcr
                 lbra    dt_run_acc
 dtk_0           lbsr    dt_drag_tick
+                ldd     cbSeq           ; (2026-12-29) something was copied:
+                cmpd    dt_cbs,pcr      ;   files to paste?
+                beq     dtk_cb
+                lbsr    dt_cb_read
+dtk_cb          lda     #MENU_ACTION|ITEM_DIM ; cut and copy, dimmed while no
+                ldb     dt_selected,pcr ;   file is chosen,
+                incb
+                beq     dtk_c1
+                lda     #MENU_ACTION
+dtk_c1          sta     m_file+7+5*2+2,pcr
+                sta     m_file+7+5*3+2,pcr
+                lda     #MENU_ACTION|ITEM_DIM ; paste, while there is nothing,
+                tst     dt_cb_nm,pcr    ;   or nowhere to put it
+                beq     dtk_c2
+                tst     dt_win_open,pcr
+                beq     dtk_c2
+                tst     dt_in_trash,pcr
+                bne     dtk_c2
+                lda     #MENU_ACTION
+dtk_c2          sta     m_file+7+5*4+2,pcr
                 clra                    ; the screen mode, the background or
                 ldb     vidCfg          ;   the wallpaper changed (Display):
                 cmpd    dt_vseen,pcr    ;   all drawn again, unless already
@@ -3570,6 +3603,7 @@ dlg_noopen      fcb     DEF_DB_POS|1
                 fcb     0
 s_noopen        fcn     "is not a program or document."
                 include "../fm/delete.asm"
+                include "../fm/clip.asm"
 dlg_file_picker fcb     DEF_DB_POS|1
                 fcb     DBGETFILES,4,4
                 fcb     OPEN,17,8
@@ -3604,8 +3638,8 @@ s_noapp2        fcn     "for this document."
 s_nosel         fcn     "Please select a file first."
 
 open_buf        zmb     18
-nm_buf          zmb     18
-dt_throw_msg    zmb     36
+nm_buf          equ     open_buf        ; (2026-12-29: never both at once)
+dt_throw_msg    equ     dt_msg          ; (as nm_buf; 40)
 
 ; Typing handler. The Phase 1 console is gone, so nothing is echoed to the
 ; screen; k_lastkey ($6A) is what simboot reports as "last key", and the
@@ -3680,7 +3714,13 @@ akm_x           leas    2,s
 ; Apple II GEOS's deskTop keys (2026-11-01): A-D a drive, 1-9 that page,
 ; UP (nothing selected) the folder above; (2026-12-19) the arrows move the
 ; selection and ENTER opens it (they turned the pages before)
-ak_plain        cmpa    #'a
+ak_plain        cmpa    #KEY_STOP       ; BREAK: what was cut is not
+                lbeq    act_uncut
+                cmpa    #KEY_F2         ; F2 (CLEAR+2): rename; DELETE
+                lbeq    act_rename
+                cmpa    #KEY_DELETE     ;   (SHIFT+left): delete
+                lbeq    act_delete
+                cmpa    #'a
                 blo     ak_p1
                 cmpa    #'d
                 bhi     ak_p1
@@ -3689,7 +3729,7 @@ ak_plain        cmpa    #'a
                 bhs     ak_x
                 tfr     a,b
                 lbsr    dt_dhid
-                bcs     ak_x
+                lbcs    ak_x
                 tfr     b,a
                 lbra    dt_select_drive
 ak_p1           tst     dt_win_open,pcr

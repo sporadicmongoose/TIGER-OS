@@ -18,7 +18,7 @@ import hyfs                                             # noqa: E402
 B = "build/coco2/"
 Q = dict(check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 SH = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else None
-STEPS = """100 type AL|104 key enter|135 key enter|160 key enter|200 ckey d
+STEPS = """100 type AL|104 key enter|135 key enter|160 key enter|196 point 118 5|196.3 click|200.2 point 124 54|200.7 click
 235 point 122 52|235.3 click|300 shot found|305 point 79 127|305.3 click
 380 shot repaired|381 key enter"""
 TEXT = b"lost and found" * 100

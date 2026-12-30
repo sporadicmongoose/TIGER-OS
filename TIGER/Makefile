@@ -238,7 +238,7 @@ $(BUILD)/system.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x0F,0,0 --notes 64 $(DSKFILES) $@
 $(BUILD)/tigeros.dsk: $(BUILD)/system.dsk $(BUILD)/applications.dsk
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
-		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x0F,0,0 --swap 32 --notes 64 \
+		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x0F,0,0 --swap 24 --notes 64 \
 		$(DSKFILES) $(APPSET) --app "Partitions=$(BUILD)/parted.mod" $@
 $(BUILD)/applications.dsk: $(BUILD)/boot.bin $(BUILD)/solitaire.mod $(BUILD)/chess.mod $(BUILD)/commander.mod $(BUILD)/tigerpaint.mod $(DEMOMODS) $(wildcard demos/*.vlir) tools/mkdsk.py tools/mkrbf.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
@@ -651,7 +651,7 @@ $(BUILD)/tigerdocs.dsk: $(BUILD)/boot.bin tools/mkdsk.py tools/gwdoc.py
 # sectors that aren't alike; not a disk to start from
 $(BUILD)/test35.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/floppy.drv $(BUILD)/geosjt.inc $(MODS) tools/mkdsk.py tools/mkrbf.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name TEST35 --swap -1 --notes 1 \
-		$(foreach n,1-ripples 2-horizon 3-dusk 4-stripes 5-tora 6-lake,--file "SYSTEM:$(n)=$(BUILD)/paper/wallpaper$(n).scr") \
+		$(foreach n,1-ripples 2-horizon 3-dusk 4-stripes 5-tora,--file "SYSTEM:$(n)=$(BUILD)/paper/wallpaper$(n).scr") \
 		--util "File Tools=$(BUILD)/filetools.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "VM Manager=$(BUILD)/vmmgr.mod" --util "Panels=$(BUILD)/panels.mod" --util "DeskTop Code=$(BUILD)/desktop.mod" --util "I/O Library=$(BUILD)/iolib.mod" --file "SYSTEM:Parrot=$(BUILD)/paper/parrot-bw.scr" --file "SYSTEM:Parrot 2=$(BUILD)/paper/parrot-color.scr" --file USER:BACH.SNG=songs/BACH.SNG $@
 $(BUILD)/tiger4.inc: tools/mkbsw.py fonts/tiger4.txt | $(BUILD)
 	$(PYTHON) tools/mkbsw.py fonts/tiger4.txt $(BUILD)/tiger4.bin $@ tiger4_rec
@@ -1107,7 +1107,7 @@ $(BUILD)/install.mod: apps/filecopy.asm apps/install.inc apps/instui.inc include
 $(BUILD)/install.dsk: $(BUILD)/tigeros.dsk $(BUILD)/install.mod $(BUILD)/boottracks.bin
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "INSTALL TIGER" --drives 3,0x0F,0x93,0 \
-		--swap 24 --notes 32 $(DSKFILES) $(APPSET) --app "Partitions=$(BUILD)/parted.mod" --app "Install TIGER=$(BUILD)/install.mod" \
+		--swap 24 --notes 16 $(DSKFILES) $(APPSET) --app "Partitions=$(BUILD)/parted.mod" --app "Install TIGER=$(BUILD)/install.mod" \
 		--file "SYSTEM:Boot Tracks=$(BUILD)/boottracks.bin" --autostart "Install TIGER" $@
 # (2026-12-27) Thistle, with TIGER on the hard drive its first choice, built
 # from the copy of its source, one tar.gz (thistle/README.md), which goes in

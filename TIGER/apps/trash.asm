@@ -4,7 +4,7 @@
 ; trash.asm - the Trash accessory: Put Back and Empty Trash for the deskTop
 ; (2026-11-07; docs/boot-and-drivers.md section 10). A desk
 ; accessory kept as a SYSTEM file (the deskTop split). The deskTop tells it
-; what to do in utilCmd (1 Put Back, 2 Empty Trash), the file in utilName,
+; what to do in utilCmd (1 Put Back, 2 Empty Trash, 3 a folder), the file in utilName,
 ; and where the disk's /.Trash is in trashLsn.
 ;
 ; Put Back: the folder a file came from is in its Trash entry's spare bytes
@@ -13,6 +13,7 @@
 ; kept, the file goes to USER (the top, if the disk has no USER).
 ; Empty Trash: asked first, then everything in /.Trash deleted for good,
 ; folders and what is in them too.
+; One folder (2026-12-29): deleted with what is in it; the deskTop has asked.
 ;----------------------------------------------------------------------
                 include "geosregs.inc"
                 include "geosconst.inc"
@@ -23,6 +24,7 @@
 
 TR_PUTBACK      equ     1
 TR_EMPTY        equ     2
+TR_DELETE       equ     3
 DIR_ORG         equ     $1B             ; an entry's origin folder (2 bytes)
 DIR_FD          equ     $1D             ; its descriptor (3 bytes)
 FD_ATT          equ     $00
@@ -30,7 +32,8 @@ FD_SEG          equ     $10             ; 3 bytes start, 2 bytes count, ...
 B_FD            equ     0               ; (in the room after the module)
 B_SEC           equ     256
 B_NAMES         equ     512             ; Empty Trash: the folders gone into
-DEPTH_MAX       equ     8
+DLT_MAX         equ     8
+DLT_NAMES       equ     mod_end+B_NAMES
 
                 org     0
 mod_start       fdb     M_SYNC
@@ -40,7 +43,7 @@ mod_start       fdb     M_SYNC
                 fcb     $81
                 fcb     0
                 fdb     da_start
-                fdb     512+DEPTH_MAX*17
+                fdb     512+DLT_MAX*17
 mod_name        fcs     "Trash"
 
 ; (0.549) "TW" with one byte: nothing of the screen kept for it but its
@@ -59,7 +62,37 @@ da_start        lda     utilDrive       ; the deskTop's drive
                 lbeq    put_back
                 cmpa    #TR_EMPTY
                 lbeq    empty
+                cmpa    #TR_DELETE
+                beq     one
 da_x            jmp     RstrAppl
+
+;----------------------------------------------------------------------
+; One folder
+;----------------------------------------------------------------------
+one             ldx     #utilName
+                stx     <r6
+                jsr     FindFile
+                bcs     one_e
+                lda     dirEntryBuf+OFF_GFILE_TYPE
+                cmpa    #FOLDER
+                bne     one_d
+                lda     dirEntryBuf+OFF_DE_TR_SC
+                deca
+                ldb     dirEntryBuf+OFF_DE_TR_SC+1
+                jsr     SetCurDir
+                bcs     one_e
+                lbsr    deltree
+                bcs     one_e
+                ldd     trashLsn
+                jsr     SetCurDir
+                bcs     one_e
+one_d           ldx     #utilName
+                stx     <r0
+                jsr     DeleteFile
+                lbcc    em_x
+one_e           ldy     #utilName
+                jsr     ErrorBox
+                lbra    em_x
 
 ;----------------------------------------------------------------------
 ; Put Back
@@ -188,63 +221,8 @@ empty           leax    dlg_empty,pcr
                 lda     <r0L
                 cmpa    #YES
                 lbne    da_x
-                clr     depth,pcr
-em_l            jsr     Get1stDirEntry  ; the first thing here
-                lbcs    em_err
-                cmpy    #0
-                bne     em_up           ; nothing: this folder is empty
-                ldx     #dirEntryBuf+OFF_FNAME ; its name
-                leay    name,pcr
-                ldb     #16
-em_n            lda     ,x+
-                cmpa    #$A0
-                beq     em_ne
-                sta     ,y+
-                decb
-                bne     em_n
-em_ne           clr     ,y
-                lda     dirEntryBuf+OFF_GFILE_TYPE
-                cmpa    #FOLDER
-                beq     em_in
-em_del          leax    name,pcr        ; a file (or an empty folder): gone
-                stx     <r0
-                jsr     DeleteFile
-                bcs     em_err
-                bra     em_l
-em_in           lda     depth,pcr       ; a folder: into it (its name kept)
-                cmpa    #DEPTH_MAX
-                bhs     em_del          ; (too deep: DeleteFile will say)
-                ldb     #17
-                mul
-                leay    mod_end+B_NAMES,pcr
-                leay    d,y
-                leax    name,pcr
-em_c            lda     ,x+
-                sta     ,y+
-                bne     em_c
-                inc     depth,pcr
-                lda     dirEntryBuf+OFF_DE_TR_SC
-                deca
-                ldb     dirEntryBuf+OFF_DE_TR_SC+1
-                jsr     SetCurDir
-                bcs     em_err
-                bra     em_l
-em_up           tst     depth,pcr       ; the Trash itself empty: done
-                beq     em_x
-                ldd     #$FFFF          ; out of the folder, then it goes
-                jsr     SetCurDir
-                bcs     em_err
-                dec     depth,pcr
-                lda     depth,pcr
-                ldb     #17
-                mul
-                leax    mod_end+B_NAMES,pcr
-                leax    d,x
-                leay    name,pcr
-em_c2           lda     ,x+
-                sta     ,y+
-                bne     em_c2
-                bra     em_del
+                lbsr    deltree
+                bcc     em_x
 em_err          stx     err,pcr
                 leax    s_em1,pcr
                 stx     <a2
@@ -282,8 +260,7 @@ lsn             fdb     0
 cnt             fdb     0
 org             fdb     0
 err             fdb     0
-depth           fcb     0
-name            zmb     17
+                include "deltree.inc"
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py
 mod_end         equ     *

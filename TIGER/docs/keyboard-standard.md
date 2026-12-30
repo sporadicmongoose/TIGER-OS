@@ -39,39 +39,38 @@ count. A box with a text field: ENTER closes it (as before).
 
 Desk accessories: BREAK closes them.
 
-## 3. The deskTop (Apple II GEOS's set)
+## 3. The deskTop
 
-Menu shortcuts (CLEAR +): open Z, duplicate H, rename M, delete X, info Q, print P; folder create U, top /, up \;
-view by icon G, size S, type T, date Y, name N; disk open O, close J, rename K, copy L, verify V, format F;
-RESET R.
+The menus' letters: section 7 (until 2026-12-29 Apple II GEOS's set).
 
 Plain keys (Apple II GEOS): A-D select that drive; LEFT / RIGHT previous / next page; 1-9 go to that page; UP the
-folder above; CLEAR + UP the disk's top folder.
+folder above; CLEAR + UP the disk's top folder. F2 renames and DELETE deletes what is chosen.
 
 ## 4. Programs (the standard)
 
-Reserved in every TIGER program, so the same keys always do the same thing (GEOS's own letters where they
-exist):
+Reserved in every TIGER program, so the same keys always do the same thing (2026-12-29: today's letters in place
+of GEOS's). A program never gives one of them another meaning, even if it lacks the function. On a Color Computer 3
+CTRL is the same as CLEAR:
 
 | Keys | Does | From |
 |---|---|---|
-| CLEAR + Q | quit to the deskTop | geoPaint, geoWrite |
-| CLEAR + X | cut | geoWrite |
-| CLEAR + C | copy | geoWrite |
-| CLEAR + T | paste text | geoWrite |
-| CLEAR + W | paste picture | geoWrite |
-| CLEAR + U | undo | geoPaint |
-| SHIFT + CLEAR + C | close the document | (geoPaint uses CLEAR + C: TIGER gives copy the plain key) |
-| SHIFT + CLEAR + S | save now (update) | TIGER |
-| SHIFT + CLEAR + P | print | TIGER (CLEAR + P is "plain text" in geoWrite) |
+| CLEAR + X, C, V | cut, copy, paste | today's standard |
+| CLEAR + A | select all | today's standard |
+| CLEAR + Z | undo | today's standard |
+| CLEAR + F | find | today's standard |
+| CLEAR + N, O, S | new, open, save | today's standard |
+| CLEAR + P | print | today's standard |
+| CLEAR + W | close the window | today's standard |
+| CLEAR + Q | quit to the deskTop | geoPaint, geoWrite, today's standard |
+| F2 (CLEAR + 2) | rename | today's standard |
+| DELETE (SHIFT + LEFT) | delete | |
 | F1 (CLEAR + 1) | help | TIGER |
 | F10 (CLEAR + 0) | the menu bar from the keyboard | TIGER (section 5) |
 | ESC | leave the current mode / tool; cancel | GEOS 128 |
 | BREAK | stop (printing, a long operation) | |
 
-Everything else follows the program's GEOS original (geoWrite's style keys B, I, O, U, P, its ruler A, E, R, J;
-geoPaint's tool letters), so GEOS users find what they know. SHIFT + CLEAR + letter is free for each program's own
-extras.
+Everything else follows the program's GEOS original, as far as the letters above leave room. SHIFT + CLEAR + letter
+is free for each program's own extras.
 
 ## 5. Menus and the pointer from the keyboard (done 2026-11-02)
 
@@ -90,3 +89,16 @@ extras.
 ## 6. Planned
 - **A SHIFT symbol** in menus for SHIFT + CLEAR shortcuts.
 - **ESC / BREAK in text dialogs** (Cancel while typing).
+
+## 7. The deskTop's menu letters (2026-12-30)
+
+| Item | Key | Item | Key |
+|---|---|---|---|
+| file: open | CLEAR + O | file: delete | CLEAR + K, or DELETE |
+| file: duplicate | CLEAR + D | file: info | CLEAR + I |
+| file: rename | F2 | file: print | CLEAR + P |
+| file: cut, copy, paste | CLEAR + X, C, V | folder: create | CLEAR + N |
+| folder: up, top | CLEAR + \, / | disk: close | CLEAR + W |
+| disk: eject | CLEAR + E | | |
+
+None: the view items, disk open and utilities, RESET. The letters come from tools/mkmenus.py.

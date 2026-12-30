@@ -28,35 +28,40 @@ MENUS = [
                        # (2026-12-19) the Task Manager is a desk accessory in
                        # System now: listed with the accessories below
     ("appls", "apps", None),   # "apps" (2026-11-02; GEOS: appls)        # built at run time from the disk's applications
-    ("file", "file", [("open", "open", "z", "act_open"),
-                      ("dup", "duplicate", "h", "act_dup"),
-                      ("rename", "rename", "m", "act_rename"),
-                      ("delete", "delete", "x", "act_delete"),
-                      ("info", "info", "q", "act_info"),
+    ("file", "file", [("open", "open", "o", "act_open"),
+                      ("dup", "duplicate", "d", "act_dup"),
+                      # (2026-12-30) the letters: today's standard, docs/keyboard-standard.md
+                      # section 7. DELETE deletes too (app_key)
+                      ("cut", "cut", "x", "act_cut"),
+                      ("copy", "copy", "c", "act_copy"),
+                      ("paste", "paste", "v", "act_paste"),
+                      ("rename", "rename", "F2", "act_rename"),
+                      ("delete", "delete", "k", "act_delete"),
+                      ("info", "info", "i", "act_info"),
                       ("print", "print", "p", "act_notyet")]),
-    ("folder", "folder", [("fcreate", "create", "u", "act_fcreate"),
+    ("folder", "folder", [("fcreate", "create", "n", "act_fcreate"),
                           ("fgoto", "top", "/", "act_froot"),
                           ("fbrowse", "up", "\\", "act_fup")]),
-    ("view", "view", [("vicon", "by icon", "g", "act_vicon"),
-                      ("vsize", "by size", "s", "act_vsize"),
-                      ("vtype", "by type", "t", "act_vtype"),
-                      ("vdate", "by date", "y", "act_vdate"),
-                      ("vname", "by name", "n", "act_vname"),
+    ("view", "view", [("vicon", "by icon", None, "act_vicon"),
+                      ("vsize", "by size", None, "act_vsize"),
+                      ("vtype", "by type", None, "act_vtype"),
+                      ("vdate", "by date", None, "act_vdate"),
+                      ("vname", "by name", None, "act_vname"),
                       ("vappls", "apps", None, "act_vappl"),
                       ("vdacc", "desk accs", None, "act_vdacc"),
                       ("vclean", "clean up", None, "act_clean")]),
-    ("disk", "disk", [("dopen", "open", "o", "act_dopen"),
-                      ("dclose", "close", "j", "act_dclose"),
+    ("disk", "disk", [("dopen", "open", None, "act_dopen"),
+                      ("dclose", "close", "w", "act_dclose"),
                       ("deject", "eject", "e", "act_eject"),
                       # (0.575; 2026-11-11) rename, copy, verify and
                       # format: in Disk Utilities, one program
-                      ("dutil", "utilities", "d", "act_dutil")]),
+                      ("dutil", "utilities", None, "act_dutil")]),
     # (0.555: disk > BOOT gone, 2026-11-09: the C64 and C128
     # need it, the CoCo does not; options > RESET restarts TIGER)
     # the deskTop's own options only (2026-11-01): printer, input,
     # clock and the other system choices live in Settings (geos > Settings...)
     # artifact colors moved to Settings > Display (2026-11-02)
-    ("options", "options", [("oreset", "RESET", "r", "act_reset"),
+    ("options", "options", [("oreset", "RESET", None, "act_reset"),
                             # (2026-12-30; it was BASIC, as GEOS 128's)
                             ("oshut", "shut down", None, "act_shut")]),
 ]
@@ -117,7 +122,8 @@ for lab, title, items in MENUS_ALL:
         out += ["                fdb     mi_%s" % il, "                fcb     %s" % typ,
                 "                fdb     %s" % act]
         if s:
-            keys.append((s, act))
+            if len(s) == 1:             # (F2: app_key itself, no CLEAR in its code)
+                keys.append((s, act))
     if lab == "geos":                    # the desk accessories, after these
         out.append("DT_GEOS_N       equ     %d              ; geos's fixed items" % len(items))
         for k in range(DA_MAX):
@@ -134,7 +140,8 @@ for lab, title, items in MENUS_ALL:
     for il, t, s, act in items or []:
         out.append("mi_%s%s fcc     \"%s\"" % (il, " " * max(1, 13 - len(il)), t))
         if s:
-            out.append("                fcb     9,128,$%02X" % ord(s.upper()))
+            out.append("                fcb     9,128,$%02X" % ord(s.upper()) if len(s) == 1 else
+                       "                fcb     9\n                fcc     \"%s\"" % s)
         out.append("                fcb     0")
 APPL_MAX = 8
 out += ["", "; appls: filled in at run time (dt_mk_appls) with the disk's applications",

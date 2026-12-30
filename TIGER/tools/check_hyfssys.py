@@ -35,7 +35,7 @@ at 130 shot %s/clock.png
 at 135 key enter
 at 160 key enter
 at 225 key enter
-at 255 ckey u
+at 255 ckey n
 at 275 type STUFF
 at 280 key enter
 at 310 shot %s/folder.png
