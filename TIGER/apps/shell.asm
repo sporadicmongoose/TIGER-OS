@@ -1049,8 +1049,6 @@ alias           fcn     "dir"
                 fcn     "exit"
                 fcn     "ver"
                 fcn     "uname"
-                fcn     "man"
-                fcn     "help"
                 fcn     "?"
                 fcn     "help"
                 fcn     "."
@@ -1226,6 +1224,7 @@ sc_line         leax    sc_rec,pcr
                 lbsr    cpy
                 lda     #1
                 sta     f_on,pcr
+                clr     f_ok,pcr        ; (the last command may have read a file)
                 leay    xline,pcr
                 clr     w,pcr
 sl_l            lbsr    f_getc
@@ -2275,12 +2274,8 @@ sargs           equ     vars+SH_VARS+2
 ta_n            equ     sargs+SH_SARG
 ta_b            equ     ta_n+1
 s_st            equ     ta_b+TA_MAX+1   ; st_save's
-s_fd            equ     s_st+2
-s_seg           equ     s_fd+2
-s_last          equ     s_seg+2
-s_b             equ     s_last+2
-s_l             equ     s_b+1
-sto_a           equ     s_l+8
+s_b             equ     s_st+2
+sto_a           equ     s_b+1
 sto_b           equ     sto_a+S_SIZE
 ws_clr_end      equ     sto_b+S_SIZE
 line            equ     ws_clr_end

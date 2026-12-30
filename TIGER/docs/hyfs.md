@@ -203,6 +203,8 @@ doesn't use, as what is left in it may point into the program.
   from the program's first page up to File Tools: the far calls', the frames with
   its code, an accessory's. They all wait. While the Sound Library is in, only the
   program's own, as it plays by interrupts.
+- (2026-12-30) FdMake and FdSize, as MakeDir, count only r0. And with File Tools itself in the program's pages, HyFS Write may have
+  any of the others of that program: a whole one (TigerSHELL) could lend only the pages before File Tools, so there were none.
 - Not used where HyFS has a block of its own, nor while the Scheduler is in.
 - `tools/check_files.py` tries it.
 

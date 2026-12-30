@@ -57,8 +57,8 @@ lend            lda     sc_h
                 lda     #$80            ; (2026-12-29: DeleteFile, MakeDir: r0
                 cmpb    #(9-1)*3        ;   alone; an old r9 into the deskTop
                 beq     l_1             ;   left File Tools no place)
-                cmpb    #(0-1)*3&255
-                beq     l_1
+                cmpb    #(21-1)*3       ; (2026-12-30: FdMake, FdSize too)
+                bhs     l_1
                 lda     #$E0
                 subb    #3*3            ; (4-8, the records: r7's r2 bytes)
                 cmpb    #4*3
@@ -98,9 +98,8 @@ l_4             leax    2,x
                 bcc     l_8
 l_no            orcc    #1
                 rts
-l_8             lda     MM_H_PAGE,u
-                sta     l_a
-                ldb     MM_H_COUNT,u
+l_8             ldd     MM_H_PAGE,u     ; (and MM_H_COUNT)
+                std     l_a             ; (and l_e)
                 tst     ft_busy
                 beq     l_9
                 lda     sn_desc         ; (its handle)
@@ -109,13 +108,15 @@ l_8             lda     MM_H_PAGE,u
                 lda     ft_desc
                 jsr     mm_ent
                 bcs     l_9
-                ldb     MM_H_PAGE,u     ; up to File Tools
-                subb    l_a
-                bls     l_no
+                ldb     MM_H_PAGE,u     ; up to File Tools; if that is in the
+                subb    l_a             ;   program's own pages (2026-12-30: a
+                blo     l_8a            ;   whole one, TigerSHELL), any of those
+                cmpb    l_e
+                bhs     l_9
+l_8a            ldb     l_e
 l_9             lda     l_a
                 subb    mdl_pg
-                bcs     l_no
-                incb                    ; places to try
+                bcs     l_no            ; places to try, less one
 ; do pages A.. (mdl_pg of them) touch none of those, and is none free?
 l_try           pshs    d
                 tfr     a,b
@@ -135,19 +136,17 @@ l_u             jsr     mm_pg_test
                 incb
                 cmpb    l_e
                 bne     l_u
-                puls    d
-                bra     l_got
-l_7             puls    d
-                inca
-                decb
-                bne     l_try
-                bra     l_no
-; A = the first page: the next piece in this one's place
-l_got           sta     bw_p
+                puls    d               ; A = the first page: the next piece in
+                sta     bw_p            ;   this one's place
                 leas    2,s             ; (bw_go's call of this one)
                 ldd     bw_lsn
                 addd    #253
                 jmp     bw_nxt
+l_7             puls    d
+                inca
+                subb    #1
+                bcc     l_try
+                rts                     ; (carry set: no)
 l_a             fcb     0
 l_e             fcb     0
 l_m             fcb     0

@@ -170,7 +170,7 @@ $(BUILD)/kpart2.mod: apps/kpart2.asm $(BUILD)/k2syms.inc $(BUILD)/kernal.bin $(B
 	$(PYTHON) tools/mkmod.py $(BUILD)/kpart2.raw $@
 
 # TigerSHELL's commands (their rule: below, at shell.mod)
-SHCMDS := $(patsubst apps/cmds/%.asm,$(BUILD)/cmds/%,$(wildcard apps/cmds/*.asm))
+SHCMDS := $(patsubst apps/cmds/%.asm,$(BUILD)/cmds/%,$(wildcard apps/cmds/*.asm)) $(BUILD)/cmds/manual
 MODS := $(SYSMOD) $(BUILD)/desktop.mod $(BUILD)/startmenu.mod $(BUILD)/computer.mod $(BUILD)/shstart.mod $(BUILD)/cmds/shell.64k $(BUILD)/cmds/shell.banks $(SHCMDS) $(BUILD)/hello.mod $(BUILD)/calc.mod $(BUILD)/mines.mod $(BUILD)/notepad.mod $(BUILD)/drives.mod $(BUILD)/diskcopy.mod \
 	$(BUILD)/rename.mod $(BUILD)/verify.mod $(BUILD)/format.mod $(BUILD)/filecopy.mod $(BUILD)/sysinfo.mod $(BUILD)/taskmgr.mod $(BUILD)/swapset.mod $(BUILD)/vmtest.mod $(BUILD)/finfo.mod $(BUILD)/vmmgr.mod $(BUILD)/vmcore.mod $(BUILD)/vmsw.mod $(BUILD)/vmstream.mod $(BUILD)/vmload.mod $(BUILD)/clipbd.mod $(BUILD)/vmbank.mod $(BUILD)/farcall.mod $(BUILD)/maps.mod $(BUILD)/clock.mod $(BUILD)/setup.mod $(BUILD)/video.mod $(BUILD)/vidvdg.mod $(BUILD)/vidgime.mod $(BUILD)/video3.mod $(BUILD)/desk3.mod $(BUILD)/save3.mod $(BUILD)/full3.mod $(BUILD)/full4.mod $(BUILD)/let640.mod $(BUILD)/display.mod $(BUILD)/fstest.mod $(BUILD)/input.mod $(BUILD)/fsel.mod $(BUILD)/fonts.mod \
 	$(BUILD)/clockinfo.mod $(BUILD)/settings.mod $(BUILD)/diskutil.mod $(BUILD)/tigerinfo.mod $(BUILD)/trash.mod $(BUILD)/thset.mod $(BUILD)/joystick.mod $(BUILD)/mpiset.mod $(BUILD)/fname.mod $(BUILD)/errors.mod $(BUILD)/parted.mod $(BUILD)/tora.da $(BUILD)/toolkit.mod $(BUILD)/textin.mod $(BUILD)/filetools.mod $(BUILD)/uilib.mod $(BUILD)/tdraw.mod $(BUILD)/dispcalls.mod $(BUILD)/iolib.mod $(BUILD)/printer.mod $(BUILD)/fontlib.mod $(BUILD)/soundlib.mod $(BUILD)/sndssc.mod $(BUILD)/sndo90.mod $(BUILD)/sndgmc.mod $(BUILD)/speech.mod $(BUILD)/sndset.mod $(BUILD)/prnset.mod $(BUILD)/prntest.mod $(BUILD)/sayplay.mod $(BUILD)/music.mod $(BUILD)/panels.mod $(BUILD)/sprites.mod $(BUILD)/drivers.mod $(BUILD)/kpart2.mod $(BUILD)/dwdrv.mod $(BUILD)/bkdrv.mod $(BUILD)/idedrv.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/sdcdrv.mod $(BUILD)/moohsd.mod $(BUILD)/xcache.mod $(BUILD)/swapwin.mod $(BUILD)/startup.mod $(BUILD)/theme.bin $(BUILD)/rsdos.mod $(BUILD)/programs.mod $(BUILD)/users.mod $(BUILD)/mathlib.mod $(BUILD)/winmgr.mod $(BUILD)/drawlib.mod $(BUILD)/draw64.mod $(BUILD)/fdlib.mod $(BUILD)/terminal.mod $(BUILD)/fmtflp.mod $(BUILD)/iomgr.mod $(BUILD)/hyfs.mod $(BUILD)/hyfsgate.mod $(BUILD)/hyfswr.mod $(BUILD)/hyfsmem.mod $(BUILD)/hypool.mod $(BUILD)/sched.mod $(BUILD)/sched3.mod
@@ -218,7 +218,7 @@ TWAPP := --app TigerWRITE=$(BUILD)/tigerwrite.mod --file "SYSTEM:TW Code=$(BUILD
 # images (copied from this disk) show it there, not only in Disk Utilities
 $(BUILD)/tiger.dsk: $(SYSMOD) $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $(BUILD)/parted.mod $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
-		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 48 $(DSKFILES) \
+		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 32 $(DSKFILES) \
 		--app "Partitions=$(BUILD)/parted.mod" $@
 
 # (2026-12-27) one 720K disk has the system and the programs: tigeros.dsk,
@@ -319,7 +319,7 @@ $(BUILD)/banktest.dsk: $(BUILD)/system.dsk $(BUILD)/vmcore.mod $(BUILD)/vmbank.m
 $(BUILD)/atest.mod: apps/astart.inc $(BUILD)/aksyms.inc
 $(BUILD)/tigertest.dsk: $(BUILD)/tiger.dsk $(BUILD)/prcheck.mod $(BUILD)/hytest.mod $(BUILD)/dmtest.mod $(BUILD)/coltest.mod $(BUILD)/drawspd.mod $(BUILD)/drawtest.mod $(BUILD)/pictest.mod $(BUILD)/startmenu.mod $(BUILD)/wintest.mod $(BUILD)/fulltest.mod $(BUILD)/cardtest.mod $(BUILD)/droptest.mod $(BUILD)/fhtest.mod $(BUILD)/gimetest.mod $(BUILD)/sndtest.mod $(BUILD)/tasktest.mod $(BUILD)/errtest.mod $(BUILD)/atest.aprog $(BUILD)/fntest.mod $(BUILD)/vmtest.mod $(BUILD)/lmtest.mod $(BUILD)/matest.mod $(BUILD)/vlirtest.bin $(BUILD)/extras.thm
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
-		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 16 $(DSKFILES) $(TESTAPPS) $@
+		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 16 $(DSKCORE) $(TESTAPPS) $@
 # the apps from the 2026-11-21 import, an in-house test disk only
 # (not for release): the 720K set and the six programs
 GAPPS := --app TigerBASIC=$(BUILD)/tigerbasic.mod --app Solitaire=$(BUILD)/solitaire.mod \
@@ -949,6 +949,12 @@ $(BUILD)/shstart.mod: $(BUILD)/aksyms.inc
 $(BUILD)/shell.mod: $(BUILD)/aksyms.inc apps/conlib.asm apps/scrlib.asm include/scroll.inc apps/shio.inc include/shellcmd.inc $(BUILD)/tiger4.inc
 # its commands (2026-12-28; docs/tigershell.md): a small file each, in the
 # folder Commands beside TigerSHELL (mkdsk --cmds)
+# man's pages (2026-12-30): apps/manual.txt, its lines ended as TIGER's are
+$(BUILD)/cmds/manual: apps/manual.txt
+	@mkdir -p $(BUILD)/cmds
+	tr '\n' '\r' < $< > $@
+$(BUILD)/cmds/cmp $(BUILD)/cmds/diff: apps/cmds/twofile.inc
+$(BUILD)/cmds/find $(BUILD)/cmds/du: apps/cmds/walk.inc
 $(BUILD)/cmds/%: apps/cmds/%.asm include/*.inc $(BUILD)/geosapi.inc $(BUILD)/geosvars.inc
 	@mkdir -p $(BUILD)/cmds
 	$(LWASM) $(APPFLAGS) --format=raw -o $@ $<
@@ -1041,10 +1047,10 @@ $(BUILD)/math6309.mod: apps/mathlib.asm apps/tbfloat.asm apps/tbf6309.asm apps/t
 # (0.741) a test that fails, or stops on an error, fails the target (it
 # exited 0 whatever happened); test_registry reads the hard drive image,
 # test_tbmath needs Python's mpmath
-tests: $(BUILD)/test35.dsk $(BUILD)/tiger.dsk $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin $(BUILD)/sched.mod $(BUILD)/sched3.mod $(BUILD)/moohsd512.mod $(BUILD)/ide512.mod $(BUILD)/moohsd.mod $(BUILD)/idedrv.mod $(BUILD)/sound3.mod $(BUILD)/video.mod $(BUILD)/vidvdg.mod $(BUILD)/vidgime.mod $(BUILD)/video3.mod $(BUILD)/desk3.mod $(BUILD)/save3.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/tigerhd.vhd
+tests: $(SHCMDS) $(BUILD)/test35.dsk $(BUILD)/tiger.dsk $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin $(BUILD)/sched.mod $(BUILD)/sched3.mod $(BUILD)/moohsd512.mod $(BUILD)/ide512.mod $(BUILD)/moohsd.mod $(BUILD)/idedrv.mod $(BUILD)/sound3.mod $(BUILD)/video.mod $(BUILD)/vidvdg.mod $(BUILD)/vidgime.mod $(BUILD)/video3.mod $(BUILD)/desk3.mod $(BUILD)/save3.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/tigerhd.vhd
 	@$(PYTHON) tools/drawcheck.py || exit 1   # (2026-12-28: the Kernal draws through the jump table)
 	@$(PYTHON) tools/hwcheck.py --strict || exit 1   # (2026-12-22: no new direct hardware use outside hw.asm and drivers/)
-	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_plat test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_video3 test_vhd test_hddrv test_psg test_part test_mkpart test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr test_linmem test_chess test_hyfs test_bankdrv test_hypool test_hycheck test_hyfsview test_tdraw test_sdk test_sleep test_tbrun test_mathlib test_mkfar test_dispcalls test_scroll test_clip test_draw3 test_draw4 test_drawlib test_winmgr test_fdlib test_ttyld test_ansi test_textto test_terminal test_syspiece test_stem; do \
+	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_plat test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_video3 test_vhd test_hddrv test_psg test_part test_mkpart test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr test_linmem test_chess test_hyfs test_bankdrv test_hypool test_hycheck test_hyfsview test_tdraw test_sdk test_sleep test_tbrun test_mathlib test_mkfar test_dispcalls test_scroll test_clip test_draw3 test_draw4 test_drawlib test_winmgr test_fdlib test_ttyld test_ansi test_textto test_terminal test_syspiece test_stem test_cmds; do \
 		printf "%s: " $$t; $(PYTHON) tools/$$t.py > $(BUILD)/$$t.log 2>&1 || fail=1; tail -1 $(BUILD)/$$t.log; done; \
 		if [ $$fail = 1 ]; then echo "tests: FAILED (build/coco2/<test>.log)"; exit 1; fi
 

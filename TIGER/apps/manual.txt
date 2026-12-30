@@ -1,0 +1,160 @@
+.cal
+cal [[MONTH] YEAR]
+This month, a month, or a whole year.
+  cal    cal 7 1980    cal 2026
+.cat type
+cat [FILE ...]
+The files one after another; no file: what a pipe
+brings.
+  cat one two > both
+.cd
+cd [FOLDER]
+Into a folder: a name, .. (up), / (the top),
+FD1:/ (another drive). Alone: home (~).
+.clear cls
+clear
+The window wiped.
+.clip
+clip [FILE ...]
+A file, or what a pipe brings, to the clipboard.
+  ls | clip
+.cmp
+cmp [-l] [-s] FILE1 FILE2
+Where two files first differ. Nothing said: they
+are the same. For any file, text or not.
+  -l  every place, both bytes in octal
+  -s  only the status: 0 the same, 1 not
+.cp copy
+cp FROM TO
+A file copied. TO: a new name, or a folder.
+To another folder: text files only.
+.cut
+cut -c LIST | -f LIST [-d CHAR] [-s] [FILE ...]
+Parts of each line. LIST: 1,3-5,8-
+  -c  characters
+  -f  fields, a TAB between them
+  -d  another character between the fields
+  -s  lines with no such character left out
+  cut -f 2 -d : names
+.date
+date
+The date and the time.
+.df
+df [DRIVE]
+A drive's size and its room, in K.
+.diff
+diff FILE1 FILE2
+The lines to change to make the first the second.
+  5c5   line 5 changed      <  the first's lines
+  7a8,9 added after line 7  >  the second's
+  3d2   line 3 taken out
+The status: 0 the same, 1 not.
+.du
+du [-s] [FOLDER ...]
+What each folder takes on the disk, in K.
+  -s  only the total
+.echo
+echo [-n] TEXT
+The text written. -n: no new line after it.
+.env set unset
+set [NAME=VALUE]     unset NAME
+A variable; $NAME puts its value into a line.
+set alone: all of them.
+.exit quit
+exit [STATUS]
+TigerSHELL, or a script, ended.
+.false true
+true    false
+Nothing done: the status 0, or 1.
+.find
+find [FOLDER] [-name PATTERN] [-type f|d]
+All that is in a folder and the folders in it.
+  -name  names that fit: * any, ? one character
+  -type  f files, d folders
+  find / -name "*.txt"
+Keep the pattern in quotes.
+.free
+free
+The memory in use and free, in K.
+.grep
+grep [-i] [-v] [-n] [-c] TEXT [FILE ...]
+The lines with a text in them.
+  -i  small and capital letters alike
+  -v  the lines without it
+  -n  each line's number   -c  only how many
+.head tail
+head [-n N] [FILE ...]    tail [-n N] [FILE ...]
+The first, or the last, N lines (10).
+.help
+help
+All commands on one page.
+.ls dir
+ls [-l] [-a] [NAME ...]
+What is in a folder.
+  -l  kind, sectors, date    -a  names from . too
+.man
+man [NAME ...]
+A command's page. Alone: the pages there are.
+  man ls
+.mkdir md rmdir
+mkdir FOLDER    rmdir FOLDER
+A folder made; an empty one removed.
+.mode
+mode [COLUMNS [ROWS]]
+The window's text: 32, 40, 64 columns.
+.more
+more [FILE ...]
+A window at a time: a key goes on, q ends it.
+  man find | more
+.mv ren rename
+mv FROM TO
+A file's new name.
+.od
+od [-b] [-c] [-x] [-v] [FILE ...]
+A file's bytes in numbers, high byte first.
+  alone  words in octal     -b  bytes in octal
+  -x  words in hexadecimal  -c  characters
+  *  lines like the one before; -v writes them
+.paste
+paste
+The clipboard's text.
+  paste > notes
+.pwd
+pwd
+The folder you are in.
+.rm del delete
+rm FILE ...
+Files deleted.
+.sh
+sh FILE [ARGUMENT ...]
+The lines of a text file run as commands. In them
+$1 to $9 are the arguments, $# how many.
+.shutdown
+shutdown [-y]
+TIGER ended, to RS-DOS. -y: not asked first.
+.sort
+sort [-r] [FILE ...]
+The lines in order; -r backwards. About 500
+characters at most.
+.touch
+touch FILE ...
+An empty file made, if there is none.
+.tr
+tr [-d] [-s] SET1 [SET2] < FILE
+Each character of SET1 made the one in the same
+place of SET2. Sets: abc, a-z, \n (new line), \t
+  -d  SET1's characters taken out
+  -s  the same one in a row written once
+  cat note | tr a-z A-Z
+.uname ver
+uname [-a]
+The system's name; -a its version, the machine.
+.uniq
+uniq [-c] [-d] [-u] [FILE]
+Of the same line several times in a row, one.
+  -c  how many times       -d  only those
+  -u  only lines there once
+  sort names | uniq -c
+.wc
+wc [FILE ...]
+How many lines, words and characters.

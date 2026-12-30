@@ -364,11 +364,11 @@ fl_e            leas    2,s
 
 ;----------------------------------------------------------------------
 ; st_save: U = a store, rewound: the file outn, made anew: a plain text
-; file, no GEOS header. TIGER has no call that makes one from parts, and
-; SaveFile can't be used (it puts a Commodore entry in the folder:
-; 2026-12-28). So MakeDir makes the entry, the descriptor and 4 sectors; the
-; store's blocks go into those and as many more as it needs (what is too
-; much is freed), and last the descriptor becomes a file's.
+; file, no GEOS header (SaveFile puts a Commodore entry in the folder).
+; (2026-12-30) By File Tools' FdMake and FdSize, as files by handles (apps/
+; fdlib.asm): right on RBF and on HyFS. Until then MakeDir made a folder whose
+; descriptor was written over with a file's: on a HyFS drive that left a
+; damaged descriptor.
 ;----------------------------------------------------------------------
 st_save         stu     s_st,pcr
                 ldx     outn,pcr
@@ -396,115 +396,74 @@ ss_ok           ldx     g_p,pcr
                 lbsr    chk_err
 ss_new          ldx     g_p,pcr
                 stx     <r0
-                jsr     MakeDir
+                clra                    ; (a file, empty)
+                lbsr    ss_make
                 lbsr    chk_err
-                ldx     g_p,pcr
-                stx     <r6
-                jsr     FindFile
+                leau    f_rec,pcr
+                stx     F_FD,u
+                clr     F_SKIP,u
+                lda     curDrive
+                sta     F_DRV,u
+                ldu     s_st,pcr        ; its size, and room for it
+                ldd     S_LEN,u
+                beq     ss_x
+                ldx     #0
+                pshs    x
+                pshs    d
+                pshs    x
+                sts     <r0
+                ldd     f_rec+F_FD,pcr
+                lbsr    ss_size
+                leas    6,s
                 lbsr    chk_err
-                lda     dirEntryBuf+OFF_DE_TR_SC
-                deca
-                ldb     dirEntryBuf+OFF_DE_TR_SC+1
-                std     s_fd,pcr
-                leax    fbuf,pcr
-                jsr     ReadLSN
-                lbsr    chk_err
-                leax    fbuf+16,pcr     ; its 4 sectors
-                leay    s_l,pcr
-                clr     s_b,pcr
-ss_s            ldd     3,x
-                beq     ss_s1           ; (a run done)
-                subd    #1
-                std     3,x
-                ldd     1,x
-                std     ,y++
-                addd    #1
-                std     1,x
-                inc     s_b,pcr
-                lda     s_b,pcr
-                cmpa    #4
-                blo     ss_s
-                bra     ss_s2
-ss_s1           leax    5,x
-                bra     ss_s
-ss_s2           ldd     s_fd,pcr        ; a file at once, empty, before its
-                leax    fbuf,pcr        ;   sectors are written: if that stops
-                jsr     ReadLSN         ;   half way, a folder full of text
-                lbsr    chk_err         ;   would be read as names
-                lda     #$0B
-                sta     fbuf,pcr
-                clr     fbuf+11,pcr
-                clr     fbuf+12,pcr
-                ldd     s_fd,pcr
-                leax    fbuf,pcr
-                jsr     WriteLSN
-                lbsr    chk_err
-                leax    fbuf+16,pcr
-                stx     s_seg,pcr
-                ldb     #240
-ss_z            clr     ,x+
-                decb
-                bne     ss_z
                 clr     s_b,pcr
 ss_l            ldu     s_st,pcr        ; block s_b, if there is one
                 lda     s_b,pcr
                 clrb
                 cmpd    S_LEN,u
-                bhs     ss_e
-                lda     s_b,pcr
+                bhs     ss_x
                 lbsr    st_rd
+                leau    f_rec,pcr
                 ldb     s_b,pcr
-                cmpb    #4
-                bhs     ss_a
-                lslb
-                leax    s_l,pcr
-                ldd     b,x
-                bra     ss_w
-ss_a            ldd     s_last,pcr      ; one more
-                inca
-                sta     <r3L
-                stb     <r3H
-                jsr     SetNextFree
+                clra
+                lbsr    f_lsn
                 lbsr    chk_err
-                lda     <r3L
-                deca
-                ldb     <r3H
-ss_w            std     s_last,pcr
                 ldu     s_st,pcr
                 leax    S_BUF,u
-                jsr     WriteLSN
+                bsr     ss_wr
                 lbsr    chk_err
-                ldx     s_seg,pcr       ; into the runs
-                ldd     3,x
-                beq     ss_r0
-                addd    1,x
-                cmpd    s_last,pcr      ; (it follows the last one)
-                beq     ss_r1
-                leax    5,x
-                stx     s_seg,pcr
-ss_r0           ldd     s_last,pcr
-                std     1,x
-ss_r1           ldd     3,x
-                addd    #1
-                std     3,x
                 inc     s_b,pcr
                 bra     ss_l
-ss_e            ldb     s_b,pcr         ; MakeDir's that are too many
-                cmpb    #4
-                bhs     ss_f
-                lslb
-                leax    s_l,pcr
-                ldd     b,x
-                inca
-                sta     <r6L
-                stb     <r6H
-                jsr     FreeBlock
-                inc     s_b,pcr
-                bra     ss_e
-ss_f            leax    fbuf,pcr        ; the descriptor: its length, its runs
-                ldu     s_st,pcr
-                ldd     S_LEN,u
-                std     11,x
-                ldd     s_fd,pcr
+ss_x            rts
+; X into sector D, which the file has already; carry set, X = the error. On a
+; HyFS drive whose writer is not in memory (a stock 64K) past the view, as
+; files by handles do it (wr_sec)
+ss_wr           pshs    d,x
                 jsr     WriteLSN
-                lbra    chk_err
+                bcc     ssw_x
+                cmpx    #WR_PR_ON
+                orcc    #1
+                bne     ssw_x
+                ldu     bv_fs
+                orcc    #1
+                beq     ssw_x
+                puls    d,x
+                leau    14,u            ; (the HyFS module's rv_raww)
+                pshs    u
+                tfr     x,y
+                tfr     d,x
+                lda     curDrive
+                clrb
+                ldu     #1
+                rts                     ; (on to it)
+ssw_x           leas    4,s
+                rts
+; File Tools' calls, as the Kernal's own (kernal/files.asm)
+ss_make         leas    -2,s
+                pshs    d,x,y,u
+                ldb     #21*3
+                jmp     ftg_ix
+ss_size         leas    -2,s
+                pshs    d,x,y,u
+                ldb     #22*3
+                jmp     ftg_ix

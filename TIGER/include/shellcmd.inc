@@ -12,6 +12,9 @@
 ;
 ; It returns with RTS (status 0), or leaves with SH_EXIT, SH_ERRX or SH_PERROR.
 ; It writes only through these calls, so > and | work without its knowing.
+; a0-a15 are the command's: 32 bytes of the direct page, not kept from one
+; run to the next. One that never calls SH_GETCHAR also has the SH_SECT bytes
+; before its own: the buffer of the file that call reads.
 ; At most SH_MAX bytes, its variables included; they are as it left them if
 ; it is run again, so it sets them each time.
 ;
@@ -41,6 +44,7 @@
 ;   SH_CHK   carry set: SH_PERROR; else nothing
 ;----------------------------------------------------------------------
 SH_MAX          equ     768
+SH_SECT         equ     256
 SH_PUTCHAR      equ     0
 SH_PUTS         equ     3
 SH_PUTN         equ     6
