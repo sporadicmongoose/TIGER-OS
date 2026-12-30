@@ -30,6 +30,8 @@ s               fcc     "ls [-l]        list      cat FILE       show"
                 fcc     "df  free  date  uname  echo  clear  mode 32|40|64"
                 fcb     13
                 fcc     "sh FILE  set NAME=VALUE  unset  exit  true  false"
+                fcb     13
+                fcc     "shutdown [-y]  TIGER ended, to RS-DOS"
                 fcb     13,13
                 fcc     "A | B  a pipe    > >> <  files    ; && ||  in turn"
                 fcb     13

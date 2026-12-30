@@ -23,11 +23,14 @@ CLEAR+-. TAB (SHIFT+RIGHT) completes a name, UP and DOWN recall lines, BREAK sto
 ## Commands
 In the shell: `cd pwd echo set unset sh exit clear mode true false`.
 
-In files: `ls cat more head tail wc grep sort cp mv rm mkdir rmdir touch date df free uname help`. 0.1's names still work:
+In files: `ls cat more head tail wc grep sort cp mv rm mkdir rmdir touch date df free uname help shutdown`. 0.1's names still work:
 `dir type copy del ren md cls ver`.
 
 The options are Unix's, those that there are: `ls -l -a`, `head -n N`, `tail -n N`, `grep -i -v -n -c`, `sort -r`,
 `echo -n`, `uname -a`. The status is 0, or 1 for a fault (grep: nothing found), or 130 after BREAK.
+
+`shutdown` asks, then goes to RS-DOS, as options > shut down does; `shutdown -y` does not ask. Every other answer than
+"y" leaves TIGER as it is, status 1.
 
 A name that is no command: a program of that name is started; a text file is run as a script.
 
