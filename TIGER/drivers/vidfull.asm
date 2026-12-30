@@ -57,7 +57,14 @@ x_none          ldx     #INV_PARAM      ; (none of its own: the system draws it)
 x_status        pshs    d,x,u
                 leax    v_stat,pcr      ; (its size: by the setting)
                 ifdef   GIME
-                leay    s_256,pcr
+                ldd     scrWidth        ; (2026-12-30) a screen of its own: that
+                cmpd    #640
+                leay    s_640,pcr
+                beq     xst_1
+                cmpd    #320
+                leay    s_320,pcr
+                beq     xst_1
+                leay    s_256,pcr       ; a desk: by the setting
                 ldb     vidCfg
                 cmpb    #3
                 blo     xst_1
@@ -222,18 +229,24 @@ ml_end          equ     *
 
 ST_CHOICE       equ     2
 ST_TILES        equ     6
+ST_CAPTION      equ     7
 ST_PICTURE      equ     8
 v_tab           fdb     vidCfg          ; the settings' block; its place and size
                 fcb     24,8            ;   in TIGER Prefs
                 ifdef   GIME
                 fcb     ST_CHOICE,0
                 fcn     "Screen:"
-                fcb     5
+                fcb     7
                 fcn     "Black and white"
                 fcn     "Green"
                 fcn     "Colour"
                 fcn     "640 x 225"
                 fcn     "320 x 225"
+                fcn     "320, 16 colors*" ; (5, 6: from the next start, 512K)
+                fcn     "640, 4 colors*"
+                fcb     ST_CAPTION,0
+                fcn     "* at next start,"
+                fcn     " 512K"
                 fcb     ST_CHOICE,6
                 fcn     "Monitor:"
                 fcb     2

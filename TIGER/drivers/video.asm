@@ -541,7 +541,13 @@ v_desk          pshs    d,x,y,u
                 lbsr    v_c3
                 bne     vdk_x
                 lda     vidCfg
-                cmpa    #2
+                cmpa    #5              ; (2026-12-30) 5 and 6, the color screens
+                blo     vdk_0           ;   (GIME Screen): put on by Start-up
+                bsr     v_dfind         ;   only, so until the next start what
+                bcs     vdk_x           ;   is there stays: a desk, its colours
+                lda     DK_KIND,x       ;   again
+                bra     vdk_go
+vdk_0           cmpa    #2
                 bhs     vdk_on
                 bsr     v_dfind         ; off: only if it is on
                 bcs     vdk_x
