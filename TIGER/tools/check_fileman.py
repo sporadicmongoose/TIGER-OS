@@ -24,9 +24,9 @@ STEPS = """100 type AL|104 key enter|135 key enter|160 key enter|200 point 234 9
 285 point 24 50|285.3 click|290 ckey d|308 key enter|344 shot dup
 350 point 24 50|350.3 click|354 ckey d|370 key enter|394 shot taken|396 key enter
 425 point 24 50|425.3 click|430 ckey k|455 shot trash
-460 ckey n|476 type NEW|478 key enter|510 shot folder
-511 point 222 168|511.3 dclick|545 point 24 50|545.3 click|549 ckey k
-573 shot sure|573.3 point 80 116|574 click|600 shot deleted"""
+460 ckey n|476 type NEW|478 key enter|540 shot folder
+541 point 222 168|541.3 dclick|580 point 24 50|580.3 click|584 ckey k
+612 shot sure|612.3 point 80 116|613 click|644 shot deleted"""
 
 
 def run(mach):
@@ -36,7 +36,7 @@ def run(mach):
                     "--drives", "1,0,0,0", hd], **Q)
     s = STEPS.replace("\n", "|").replace("shot ", "shot " + os.path.join(SH or t, mach + "_")).split("|")
     with open(os.path.join(t, "s"), "w") as f:
-        f.write("".join("at %s\n" % x for x in s) + "end 602\n")
+        f.write("".join("at %s\n" % x for x in s) + "end 646\n")
     more = {"mooh": ["--mooh"], "coco3": ["--machine", "coco3"]}.get(mach, [])
     before = hyfs.Volume(bytearray(open(hd, "rb").read()))
     first = before.entries(before.walk("/USER"))[0][0]
