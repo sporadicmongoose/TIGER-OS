@@ -64,7 +64,9 @@ ds_2            leau    pn_par,pcr      ; (0.541: the Panels module draws and
                 jsr     UICall          ;   runs it)
                 fcb     PE_RUN
                 bcc     ds_x
-                jmp     RstrAppl        ; (Panels could not be loaded)
+                leay    s_title,pcr     ; Panels could not be loaded: said so
+                jsr     ErrorBox        ;   (2026-12-30; it closed without a word)
+                jmp     RstrAppl
 ds_x            rts
 d_apply         jmp     VidApply
 

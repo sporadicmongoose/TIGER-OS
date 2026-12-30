@@ -32,6 +32,7 @@ import argparse
 import datetime
 import hashlib
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -133,6 +134,30 @@ def header_icon(key):
     return bytes(out)
 
 
+# (2026-12-30) what kind of program each is: the label in its information
+# block, by which "Programs" groups them (include/progcat.inc has the numbers;
+# docs/program-categories.md)
+CATEGORY = {
+    "Calculator": "UTIL", "Notepad": "UTIL", "Partitions": "UTIL", "Fonts": "UTIL", "Commander": "UTIL",
+    "Install TIGER": "UTIL",
+    "Chess": "GAMES", "Solitaire": "GAMES", "Minesweeper": "GAMES", "Zork": "GAMES", "Tora": "GAMES",
+    "TigerWRITE": "OFFICE", "TigerPAINT": "GRAPH",
+    "Music": "SOUND", "Say & Play": "SOUND", "DAF Player": "SOUND",
+    "TigerSHELL": "SYSTEM", "Task Manager": "SYSTEM", "System Info": "SYSTEM",
+    "TigerBASIC": "PROG",
+    "Boing Ball": "DEMOS", "Boing Ball 3": "DEMOS", "Boing XL": "DEMOS", "3D Pipes": "DEMOS", "Shaded 3D": "DEMOS",
+}
+
+
+def category(name):
+    """the label's number for a program, 0 for none"""
+    if name not in CATEGORY:
+        return 0
+    inc = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "include", "progcat.inc")
+    with open(inc) as f:
+        return int(re.search(r"^PCAT_%s\s+equ\s+(\d+)" % CATEGORY[name], f.read(), re.M).group(1))
+
+
 def make_geos_file(name, gtype=6, gstruct=0, start_addr=0x4000,
                    end_addr=0x4100, exec_vec=0x4050, class_name=b"TestApp V1.0",
                    data=b"GEOS File Data", module=None, icon=None):
@@ -168,6 +193,9 @@ def make_geos_file(name, gtype=6, gstruct=0, start_addr=0x4000,
     b1[0x49:0x4B] = bytes([end_addr & 0xFF, (end_addr >> 8) & 0xFF])
     b1[0x4B:0x4D] = bytes([exec_vec & 0xFF, (exec_vec >> 8) & 0xFF])
     b1[0x4D:0x4D + len(class_name)] = class_name
+
+    if gtype in (5, 6) and category(name):  # (an accessory, an application)
+        b1[0x9D:0xA0] = b"CT" + bytes([category(name)])
 
     if module is not None:
         b1[0x47:0x4D] = bytes(6)            # no load, end or start address

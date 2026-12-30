@@ -476,6 +476,7 @@ $(BUILD)/pswsu.inc: $(BUILD)/kernal720.bin tools/mkswsu.py
 	$(PYTHON) tools/mkswsu.py $(BUILD)/kernal720.lst $@
 $(BUILD)/swapwin.mod: $(BUILD)/pswsu.inc
 $(BUILD)/format.mod: $(BUILD)/aksyms.inc
+$(BUILD)/programs.mod: $(BUILD)/aksyms.inc include/progcat.inc
 $(BUILD)/verify.mod: apps/hycheck.inc $(BUILD)/aksyms.inc
 $(BUILD)/parted.mod: $(BUILD)/aksyms.inc
 SUSYMS := mm_dispose th_blk s_dwmod md_load mdl_d wl_release md_free io_desc dv_tab sw_tab SW_ENT SW_DRV SW_SLOTS m_moved mm_newtop mm_start xc_start k_InpApply art_phase as_go as_rt as_name s_desktop_nm rbf_read_lsn k_GetCurDir k_SetCurDir k_FindFile k_SetPattern scrXMax scrYMax k_StartMouseMode k_LdDeskAcc scr_lit k_howstart RBF_FD_SEG

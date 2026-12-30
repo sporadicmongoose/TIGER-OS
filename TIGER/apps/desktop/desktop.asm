@@ -82,6 +82,7 @@ WR_SIZE         equ     *-dt_wrec       ; (its size)
 dt_ndrives      fcb     2               ; drives shown (numDrives)
 dt_dkind        zmb     4               ; their kinds shown (driveType)
 dt_clk_slot     fcb     0
+dt_acd          fdb     0               ; the folder an accessory left behind
 dt_name_buf     zmb     18
 dt_files_buf    zmb     12
 ui_rec          zmb     UR_SIZE         ; the UI Library's record (0.536)
@@ -114,6 +115,7 @@ de_k            lda     DT_WOPEN        ;   (2026-11-15); after a
                 lda     #$FF            ;   longer set up: the system drive
 de_kd           sta     dt_cur_drive,pcr
                 jsr     GetCurDir       ; a program went to another folder:
+                std     dt_acd,pcr      ;   (2026-12-30: where Programs left it)
                 cmpd    DT_PATHC        ;   the names not its (the top)
                 beq     de_k2
                 clr     DT_PATHN
@@ -2881,9 +2883,15 @@ dt_pat_desk     fcb     $CC,$CC,$33,$33,$CC,$CC,$33,$33
 dt_tick         ldb     daReply         ; (0.606) an accessory answered
                 beq     dtk_s           ;   after the deskTop was let go for
                 clr     daReply         ;   it (Settings beside File Tools
-                ldx     #utilName       ;   and the UI Library: no room): the
-                decb                    ;   deskTop read again, the panel it
-                lbra    dt_run_sys      ;   chose run now
+                pshs    b               ;   and the UI Library: no room): the
+                lda     sysDrv          ;   deskTop read again, the panel it
+                jsr     SetDevice       ;   chose run now
+                ldd     dt_acd,pcr      ; (2026-12-30: from the folder it was
+                jsr     SetCurDir       ;   chosen in: a program in a folder of
+                puls    b               ;   Applications was not found)
+                ldx     #utilName
+                decb
+                lbra    dt_run_sys
 dtk_s           tst     stLast          ; (2026-12-19) a panel opened from
                 bpl     dtk_0           ;   Settings has closed: Settings
                 lda     stLast          ;   again, on its category (one
