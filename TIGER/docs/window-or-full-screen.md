@@ -33,4 +33,4 @@ While a window has the whole screen:
 
 **Without an MMU** the Draw Library makes room for the video driver meanwhile, and comes back at the first `DRAW` call. So draw with the Display Manager's calls on the whole screen.
 
-A program without windows has nothing to add to: it looks for `KEY_FULL` among its keys, and calls `DM_FULL` and `DM_GUI`.
+A program without windows has nothing to add to: it looks for `KEY_FULL` among its keys, and calls `DM_FULL` and `DM_GUI`. TigerSHELL keeps its own screen mode and only puts the menu bar away: the same key, no `DM_FULL`.

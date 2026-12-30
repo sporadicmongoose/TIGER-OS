@@ -21,7 +21,7 @@
 ; bytes here, the rest in 24-bit memory (VMAllocW).
 ;
 ; The routines whose addresses the Kernal keeps: sh_key (keyVector),
-; act_about, act_clear, act_quit (the menus); out_vec (the Console's).
+; act_about, act_full, act_clear, act_quit (the menus); out_vec (the Console's).
 ; The variables are in one block at the end (ws_start).
 ;----------------------------------------------------------------------
                 include "geosregs.inc"
@@ -39,6 +39,7 @@
                 include "aksyms.inc"    ; (mm_alloc, mm_rel)
 
 MB_H            equ     13
+KEY_FULL        equ     $8D             ; (as in winlib.inc)
 
 ; a console call, U set first (the Kernal's calls may change U)
 CNS             macro
@@ -54,7 +55,6 @@ SH_XL           equ     96             ; a script's line
 SH_PATH         equ     80
 SH_VARS         equ     192             ; NAME=value, one after another
 TA_MAX          equ     16              ; keys typed while a command runs
-SH_SBUF         equ     5               ; pages: 20 rows of 64
 SH_SARG         equ     64              ; a script's arguments
 
                 org     0
@@ -110,9 +110,13 @@ shs_c           clr     ,x+
                 std     CN_HSIZE,u
                 ldd     #0
                 std     CN_OUTV,u
-                ldb     #SH_SBUF        ; the window's text kept, to draw it
-                pshs    u               ;   again where the Display Manager
-                                        ;   has no room (docs/console.md)
+                clr     CN_TMP,u        ; the window's text kept, to draw it
+                lbsr    cn_rows         ;   again where the Display Manager
+                addb    #3              ;   has no room (docs/console.md):
+                lsrb                    ;   64 to a row, four rows a page (a
+                lsrb                    ;   screen of 225 lines takes 6)
+                stb     sh_sbp,pcr
+                pshs    u
                 jsr     mm_alloc
                 puls    u
                 bcs     shs_ns
@@ -162,9 +166,12 @@ m_tiger         fcb     12,23
                 fdb     mi_about
                 fcb     MENU_ACTION
                 fdb     act_about
-m_shell         fcb     12,34
-                fdb     16,60
-                fcb     VERTICAL|2
+m_shell         fcb     12,45
+                fdb     16,84
+                fcb     VERTICAL|3
+                fdb     mi_full
+                fcb     MENU_ACTION
+                fdb     act_full
                 fdb     mi_clear
                 fcb     MENU_ACTION
                 fdb     act_clear
@@ -174,6 +181,7 @@ m_shell         fcb     12,34
 mt_tiger        fcb     127,0
 mt_shell        fcn     "shell"
 mi_about        fcn     "About TigerSHELL"
+mi_full         fcn     "Full Screen"
 mi_clear        fcn     "Clear"
 mi_quit         fcn     "Quit"
 
@@ -185,6 +193,8 @@ act_about       jsr     GotoFirstMenu
                 leax    dlg_two,pcr
                 stx     <r0
                 jmp     DoDlgBox
+act_full        jsr     GotoFirstMenu
+                lbra    full
 act_clear       jsr     GotoFirstMenu
                 leau    con,pcr
                 CNS     CN_CLOSE
@@ -199,7 +209,7 @@ let_go          leau    con,pcr
                 beq     lg_x
                 ldd     #0
                 std     CN_SBUF,u
-                ldb     #SH_SBUF
+                ldb     sh_sbp,pcr
                 jmp     mm_rel
 lg_x            rts
 ; (2026-12-29) memory is short: first the Display Manager's 16 pages, idle in
@@ -234,6 +244,8 @@ dlg_two         fcb     DEF_DB_POS|1
 ;----------------------------------------------------------------------
 sh_key          leau    con,pcr
                 lda     keyData
+                cmpa    #KEY_FULL
+                beq     full
                 leax    kmap,pcr        ; what the keyboard lacks
 sk_m            ldb     ,x++
                 beq     sk_mx
@@ -278,6 +290,86 @@ sk_ta           lda     1,x
                 sta     keyData
                 lbra    sh_key
 sk_r            rts
+
+; CTRL+ENTER, CLEAR+ENTER, or the menu (2026-12-30): the whole screen, or
+; under the menu bar again; the text and the line being typed stay
+full            leau    con,pcr
+                tst     sh_full,pcr
+                lbne    fw_back
+                lda     scrHeight       ; the rows, 8 dots each, and the pages
+                lsra                    ;   their text takes
+                lsra
+                lsra
+                sta     t_last,pcr
+                ldb     CN_COLS,u
+                mul
+                addd    #255
+                cmpa    sh_sbp,pcr
+                bls     fw_go
+                ldx     CN_SBUF,u
+                beq     fw_go
+                pshs    a,u
+                tfr     a,b
+                jsr     mm_alloc
+                puls    a,u
+                bcs     fw_few
+                pshs    a,x             ; the text into the larger one
+                ldy     CN_SBUF,u
+                lda     sh_sbp,pcr
+                clrb
+                pshs    d
+fw_c            ldd     ,y++
+                std     ,x++
+                ldd     ,s
+                subd    #2
+                std     ,s
+                bne     fw_c
+                leas    2,s
+                lbsr    let_go
+                puls    a,x
+                leau    con,pcr
+                stx     CN_SBUF,u
+                sta     sh_sbp,pcr
+                bra     fw_go
+fw_few          lda     sh_sbp,pcr      ; no room: the rows that it holds
+                clrb
+                pshs    d
+                clr     t_last,pcr
+fw_n            clra
+                ldb     CN_COLS,u
+                pshs    d
+                ldd     2,s
+                subd    ,s++
+                std     ,s
+                blo     fw_nx
+                inc     t_last,pcr
+                bra     fw_n
+fw_nx           leas    2,s
+fw_go           inc     sh_full,pcr
+                lbsr    bar_off
+                clra
+                ldb     t_last,pcr
+                ldx     #8
+                bra     fw_fit
+fw_back         clr     sh_full,pcr
+                ldd     #(MB_H+1)*256
+                ldx     #9
+fw_fit          CNS     CN_FIT
+                pshs    cc
+                tst     sh_full,pcr
+                bne     fw_1
+                lbsr    bar_on
+fw_1            puls    cc
+                bcc     fw_x
+                ldx     CN_LBUF+con,pcr ; no text was kept: a new prompt, and
+                leay    xline,pcr       ;   what had been typed
+fw_t            lda     ,x+
+                sta     ,y+
+                bne     fw_t
+                lbsr    prompt
+                leax    xline,pcr
+                CNS     CN_SETLINE
+fw_x            rts
 
 kmap            fcb     $80+'/','|'     ; CLEAR+/ (! is a pipe too)
                 fcb     $80+'.','~'     ; CLEAR+.
@@ -1205,30 +1297,16 @@ cmo_lh          lda     CN_TOP,u        ; (the old top and row height, if
                 lbsr    cmo_fit
                 bhs     cmo_go
                 clr     CN_TOP,u
-cmo_go          tst     CN_TOP,u        ; the whole screen: menus off, the
-                bne     cmo_m           ;   bar's strip cleared (a narrower
-                lda     <mouseOn        ;   window leaves its ends)
-                anda    #~SET_MENUON
-                sta     <mouseOn
-                tst     sh_full,pcr
+cmo_go          tst     CN_TOP,u        ; the whole screen: no bar
                 bne     cmo_m
-                jsr     TempHideMouse
-                clra
-                jsr     SetPattern
-                clr     <r2L
-                lda     #MB_H
-                sta     <r2H
-                ldd     #0
-                std     <r3
-                ldd     scrWidth
-                subd    #1
-                std     <r4
-                jsr     Rectangle
-                leau    con,pcr
-cmo_m           lda     t_len,pcr       ; more text than the pages borrowed
-                ldb     t_last,pcr      ;   for it hold: without
+                lbsr    bar_off
+cmo_m           lda     t_last,pcr      ; more text than the pages borrowed
+                sta     CN_TMP,u        ;   for it hold: without
+                lbsr    cn_rows
+                lda     t_len,pcr
                 mul
-                cmpd    #SH_SBUF*256
+                addd    #255
+                cmpa    sh_sbp,pcr
                 bls     cmo_m1
                 lbsr    let_go
 cmo_m1          lda     t_len,pcr
@@ -1277,6 +1355,25 @@ cmo_big         leax    s_modebig,pcr
                 rts
 cmo_bad         leax    s_modeuse,pcr
                 CNS     CN_PUTS
+                rts
+
+; the menus off, the bar's strip cleared (a narrower window leaves its ends)
+bar_off         lda     <mouseOn
+                anda    #~SET_MENUON
+                sta     <mouseOn
+                jsr     TempHideMouse
+                clra
+                jsr     SetPattern
+                clr     <r2L
+                lda     #MB_H
+                sta     <r2H
+                ldd     #0
+                std     <r3
+                ldd     scrWidth
+                subd    #1
+                std     <r4
+                jsr     Rectangle
+                leau    con,pcr
                 rts
 
 ; the menu bar: its line, its menus (on)
@@ -2172,7 +2269,8 @@ cbuf            equ     nbuf+32         ; a name being looked for
 pbuf            equ     cbuf+32
 lname           equ     pbuf+SH_PATH    ; the command in trans
 sh_full         equ     lname+18        ; the whole screen (no menu bar)
-vars            equ     sh_full+1
+sh_sbp          equ     sh_full+1       ; the pages of the text kept
+vars            equ     sh_sbp+1
 sargs           equ     vars+SH_VARS+2
 ta_n            equ     sargs+SH_SARG
 ta_b            equ     ta_n+1

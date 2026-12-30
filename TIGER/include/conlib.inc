@@ -50,6 +50,13 @@
 ;              one opened (an open input line is closed; the history
 ;              stays). Carry: too many columns for the screen (nothing
 ;              changed)
+;   CN_FIT     (2026-12-30) the same columns in another place: A = its top,
+;              X = a row's height (8 or more), B = rows (0: as many as
+;              fit). The caller does not change the record itself. The
+;              text kept (CN_SBUF, which must hold that many rows) is drawn
+;              again, an open input line and the cursor with it; with fewer
+;              rows the oldest go. Carry: no text is kept, so the window is
+;              empty and the input line closed
 ;   CN_FLUSH   output still waiting drawn. A row's text is drawn in one go
 ;              (fast): when the row ends, at a control character, at
 ;              CN_GOTO, CN_EDIT, CN_KEY, CN_CURSOR and CN_CLOSE, or here;
@@ -78,7 +85,8 @@ CN_CURSOR       equ     39
 CN_SETLINE      equ     42
 CN_FLUSH        equ     45
 CN_MODE         equ     48
-CN_LAST         equ     48
+CN_FIT          equ     51
+CN_LAST         equ     51
 
 ; CN_KEY's answers
 CNK_TAKEN       equ     0

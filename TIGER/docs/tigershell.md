@@ -20,6 +20,11 @@ Paths: `/` the drive's top, `..` one up, `FD1:/User/x` another drive. Small and 
 **Keys the Color Computer lacks:** `|` is CLEAR+/, and `!` is a pipe too, as on OS-9; `~` is CLEAR+. (full stop); `_` is
 CLEAR+-. TAB (SHIFT+RIGHT) completes a name, UP and DOWN recall lines, BREAK stops a command.
 
+**The whole screen:** CTRL+ENTER on a Color Computer 3, CLEAR+ENTER on every machine, or shell > Full Screen: the menu bar
+goes, 24 rows of 64 (28 on a screen of 225 lines). The same key brings the bar back. What was on the screen and the line
+being typed stay; under the bar there is room for fewer rows, so the oldest go. After `mode 64 24` no text is kept and the
+screen comes back empty, with the line that was being typed.
+
 ## Commands
 In the shell: `cd pwd echo set unset sh exit clear mode true false`.
 

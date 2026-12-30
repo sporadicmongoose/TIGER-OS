@@ -34,6 +34,7 @@ cn_tab          lbra    cn_open
                 lbra    cn_setline
                 lbra    cn_flushc
                 lbra    cn_mode
+                lbra    cn_fit
 
 ;----------------------------------------------------------------------
 ; Opening, the cursor
@@ -62,10 +63,20 @@ cn_cls          pshs    d,x,y
                 lbsr    cn_begin
                 clr     CN_PLEN,u
                 lbsr    cs_cls
-                clra
+                bsr     cn_blank
+                clr     CN_X,u
+                clr     CN_Y,u
+                lda     CN_FLAGS,u
+                anda    #~CNF_WRAP
+                sta     CN_FLAGS,u
+                lbsr    cn_end
+                puls    d,x,y,pc
+
+; the window white, and where it is, for CN_MODE and CN_FIT
+cn_blank        clra
                 jsr     SetPattern
-                lbsr    cn_area         ; the whole window white
-                lda     <r2L            ; (where it is, for CN_MODE)
+                lbsr    cn_area
+                lda     <r2L
                 sta     CN_WT,u
                 lda     <r2H
                 sta     CN_WB,u
@@ -74,13 +85,7 @@ cn_cls          pshs    d,x,y
                 ldd     <r4
                 std     CN_WR,u
                 jsr     Rectangle
-                clr     CN_X,u
-                clr     CN_Y,u
-                lda     CN_FLAGS,u
-                anda    #~CNF_WRAP
-                sta     CN_FLAGS,u
-                lbsr    cn_end
-                puls    d,x,y,pc
+                rts
 
 cn_close        pshs    d,x,y
                 lbsr    cn_begin
@@ -459,7 +464,8 @@ cv_x            sta     SCRL_FLAGS,x
 ; SCRL_DRAW: the rows A.. SCRL_E from the text kept (Y = the console)
 cs_draw         ldb     SCRL_E,u
                 tfr     y,u
-                ldx     CN_SBUF,u
+; the rows A..B of the console U
+cs_rows         ldx     CN_SBUF,u
                 beq     csr_x           ; (none: they stay white)
                 pshs    b               ; the last
                 tfr     a,b
@@ -619,17 +625,7 @@ cmd_8           tsta
                 beq     cmd_set
                 lbsr    cn_begin
                 lbsr    cn_flush0
-                clra
-                jsr     SetPattern
-                lda     CN_WT,u         ; the window where it was drawn
-                sta     <r2L
-                lda     CN_WB,u
-                sta     <r2H
-                ldd     CN_WL,u
-                std     <r3
-                ldd     CN_WR,u
-                std     <r4
-                jsr     Rectangle
+                lbsr    cn_wipe
                 lda     CN_FLAGS,u      ; (an input line closed)
                 anda    #~(CNF_EDIT|CNF_WANT)
                 sta     CN_FLAGS,u
@@ -646,21 +642,8 @@ cmd_set         ldd     ,s
                 std     CN_LEFT,u
                 ldd     #0
                 std     CN_FONT,u
-                ldb     scrHeight       ; the rows that fit below CN_TOP
-                subb    CN_TOP,u
-                clra
-cmd_r           cmpb    CN_LH,u
-                blo     cmd_r2
-                subb    CN_LH,u
-                inca
-                bra     cmd_r
-cmd_r2          ldb     CN_TMP,u        ; fewer if asked
-                beq     cmd_r3
-                pshs    a
-                cmpb    ,s+
-                bls     cmd_r4
-cmd_r3          tfr     a,b
-cmd_r4          stb     CN_ROWS,u
+                bsr     cn_rows
+                stb     CN_ROWS,u
                 lda     CN_FLAGS,u
                 bita    #CNF_OPEN
                 bne     cmd_cls
@@ -674,6 +657,108 @@ cmd_no          puls    d,x,y
                 orcc    #1
                 rts
 cmd_cells       fcb     8,6,4,0
+; the window white where it was drawn last
+cn_wipe         clra
+                jsr     SetPattern
+                lda     CN_WT,u         ; the window where it was drawn
+                sta     <r2L
+                lda     CN_WB,u
+                sta     <r2H
+                ldd     CN_WL,u
+                std     <r3
+                ldd     CN_WR,u
+                std     <r4
+                jsr     Rectangle
+                rts
+; B = the rows that fit below CN_TOP, or CN_TMP if that is fewer and not 0
+cn_rows         ldb     scrHeight
+                subb    CN_TOP,u
+                clra
+cmd_r           cmpb    CN_LH,u
+                blo     cmd_r2
+                subb    CN_LH,u
+                inca
+                bra     cmd_r
+cmd_r2          ldb     CN_TMP,u        ; fewer if asked
+                beq     cmd_r3
+                pshs    a
+                cmpb    ,s+
+                bls     cmd_r4
+cmd_r3          tfr     a,b
+cmd_r4          rts
+
+;----------------------------------------------------------------------
+; CN_FIT (2026-12-30): A = the window's new top, X = a row's height, B = its
+; rows (0: as many as fit), its text and its input line with it. The record
+; changes only once the cursor is off: taken off by the new place it would be
+; drawn below the screen, in somebody's memory
+;----------------------------------------------------------------------
+cn_fit          pshs    d,x,y
+                lbsr    cn_begin
+                lbsr    cn_flush0
+                ldb     1,s
+                stb     CN_TMP,u
+                bsr     cn_wipe
+                lda     ,s
+                sta     CN_TOP,u
+                lda     3,s
+                sta     CN_LH,u
+                bsr     cn_rows
+                ldx     CN_SBUF,u
+                beq     cf_none
+                pshs    b
+                cmpb    CN_ROWS,u
+                bhs     cf_more
+                lda     CN_Y,u          ; fewer: the last row in use must stay
+                ldb     CN_FLAGS,u
+                bitb    #CNF_EDIT
+                beq     cf_1
+                lda     CN_PROW,u
+cf_1            inca
+                suba    ,s
+                bls     cf_set
+                tfr     a,b
+                lbsr    cs_up
+                pshs    b
+                lda     CN_Y,u
+                suba    ,s
+                bcc     cf_2
+                clra
+cf_2            sta     CN_Y,u
+                lda     CN_PROW,u
+                suba    ,s+
+                sta     CN_PROW,u
+                bra     cf_set
+cf_more         ldb     CN_ROWS,u       ; more: empty ones below
+                lda     ,s
+                sta     CN_ROWS,u
+cf_l            cmpb    ,s
+                bhs     cf_set
+                clra
+                lbsr    cs_at
+                pshs    b
+                ldb     CN_COLS,u
+                lbsr    cs_sp
+                puls    b
+                incb
+                bra     cf_l
+cf_set          puls    b
+                stb     CN_ROWS,u
+                lbsr    cn_blank
+                clra
+                ldb     CN_ROWS,u
+                decb
+                lbsr    cs_rows
+                lbsr    cn_end
+                andcc   #~1
+                puls    d,x,y,pc
+cf_none         stb     CN_ROWS,u
+                lda     CN_FLAGS,u
+                anda    #~(CNF_EDIT|CNF_WANT)
+                sta     CN_FLAGS,u
+                lbsr    cn_cls
+                orcc    #1
+                puls    d,x,y,pc
 
 cn_puts         pshs    d,x,y
                 ldy     CN_OUTV,u       ; redirected: a character at a time

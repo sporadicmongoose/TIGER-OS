@@ -59,11 +59,15 @@ A program may give the console `CN_ROWS * CN_COLS` bytes in `CN_SBUF` (0: none).
 shows. It scrolls as a view (`docs/scrolling.md`): moved by the Display Manager, or drawn again from this text where that
 can't be had. Without the text there is nothing to draw again, and such a scroll leaves the window white. On a machine
 without extended memory it is always drawn again: the Display Manager and the I/O Library that loads it take 34 pages,
-which a program of any size does not leave there. A windowed console will redraw from the same text. `CN_MODE` does not
-check the size: the program does.
+which a program of any size does not leave there. A windowed console will redraw from the same text. `CN_MODE` and
+`CN_FIT` do not check the size: the program does.
 
 TigerSHELL gives these pages up when a pipe or a file needs the room (`give_txt`, `apps/shell.asm`): first the idle Display
 Manager goes, then the text. Without it only the Display Manager can scroll; found that no room, scrolled rows would be white.
+
+**The same text in a larger or smaller window** (`CN_FIT`, 2026-12-30): give the new place to the call and do not change
+`CN_TOP` or `CN_LH` yourself while an input line is open. The cursor is taken off by the old ones; with the new ones it
+would be drawn below the screen. TigerSHELL's full screen is the example.
 
 ## Calls
 
@@ -88,6 +92,7 @@ Every register not returned is kept; carry is clear unless said.
 | `CN_SETLINE` | X = a string | the input line replaced by it |
 | `CN_FLUSH` | | output still waiting drawn |
 | `CN_MODE` | A = columns, B = rows (0: as many as fit) | the text mode set, the window opened; carry: too many columns for the screen (nothing changed) |
+| `CN_FIT` | A = the new top line, X = a row's height, B = rows (0: as many as fit) | the same columns in another place, the text kept in `CN_SBUF` drawn again, an open input line and the cursor with it; with fewer rows the oldest go. Carry: no text is kept, so the window is empty and the input line closed |
 
 ## The input line
 
