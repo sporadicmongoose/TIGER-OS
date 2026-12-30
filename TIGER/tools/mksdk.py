@@ -24,6 +24,7 @@ HEADERS = ["geosregs", "geosconst", "module", "displib", "draw", "tty", "file", 
            "iolib", "devtab", "drvif", "mathlib", "fontlib", "soundlib", "sprites"]
 # (2026-12-27) source a program includes: it becomes part of the program
 LIBRARIES = ["linmem.asm", "clipstub.asm", "scrlib.asm"]
+DOCS = ["drop-down-lists.md", "scrolling.md"]
 LICENCES = ["LGPL-2.1-or-later.txt", "GPL-2.0-or-later.txt", "CC0-1.0.txt", "CC-BY-SA-4.0.txt",
             "LicenseRef-TIGER-program-exception.txt",
             "LicenseRef-TIGER-static-linking-exception.txt"]
@@ -84,6 +85,8 @@ def main():
     for h in LIBRARIES:
         files["include/" + h] = open(os.path.join(TOP, "apps", h), "rb").read()
     files["docs/calls.md"] = calls(build).encode()
+    for d in DOCS:
+        files["docs/" + d] = open(os.path.join(TOP, "docs", d), "rb").read()
     files["VERSION"] = (version() + "\n").encode()
     for l in LICENCES:
         files["LICENSES/" + l] = open(os.path.join(TOP, "..", "LICENSES", l), "rb").read()
