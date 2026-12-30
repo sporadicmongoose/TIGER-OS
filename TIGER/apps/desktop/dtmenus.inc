@@ -44,19 +44,22 @@ trash_menu      fcb     0,12
                 fdb     m_trash
 
                 fdb     dt_band         ; (MENU_SIDE: what draws it)
-m_geos          fcb     12,45
+m_geos          fcb     12,56
                 fdb     0,105
-                fcb     VERTICAL|MENU_SIDE|3
+                fcb     VERTICAL|MENU_SIDE|4
                 fdb     mi_tinfo
                 fcb     MENU_ACTION
                 fdb     act_about
                 fdb     mi_dinfo
                 fcb     MENU_ACTION
                 fdb     act_dtinfo
+                fdb     mi_computer
+                fcb     MENU_ACTION
+                fdb     act_computer
                 fdb     mi_settings
                 fcb     MENU_ACTION
                 fdb     act_settings
-DT_GEOS_N       equ     3              ; geos's fixed items
+DT_GEOS_N       equ     4              ; geos's fixed items
                 fdb     mi_anone
                 fcb     MENU_ACTION
                 fdb     act_da
@@ -199,6 +202,8 @@ mt_trash         fcn     "trash"
 mi_tinfo         fcc     "TIGER info"
                 fcb     0
 mi_dinfo         fcc     "deskTop info"
+                fcb     0
+mi_computer      fcc     "Computer"
                 fcb     0
 mi_settings      fcc     "Settings..."
                 fcb     0

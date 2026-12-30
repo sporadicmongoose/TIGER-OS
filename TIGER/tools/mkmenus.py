@@ -24,6 +24,7 @@ ITEM_H = 11                      # the Kernal's vertical item height (8-high fon
 MENUS = [
     ("geos", "\x7f", [("tinfo", "TIGER info", None, "act_about"),
                        ("dinfo", "deskTop info", None, "act_dtinfo"),
+                       ("computer", "Computer", None, "act_computer"),
                        ("settings", "Settings...", None, "act_settings")]),
                        # (2026-12-19) the Task Manager is a desk accessory in
                        # System now: listed with the accessories below

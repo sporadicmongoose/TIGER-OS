@@ -1300,34 +1300,20 @@ dt_oname        lda     dt_on,pcr
                 leax    d,x
                 tst     ,x
                 beq     don_nd
-                leay    dt_name_buf,pcr ; cut to the room (33 pixels)
-don_c           lda     ,x+
-                sta     ,y+
+                leay    dt_name_buf,pcr ; (2026-12-30) too long for its room: the
+don_c           lda     ,x+             ;   device's name, not a cut one ("Hard
+                sta     ,y+             ;   ..."); Computer shows it whole
                 bne     don_c
-                leay    -1,y
                 lbsr    dt_small        ; (measured in the names' font)
-                bsr     don_w
+                leax    dt_name_buf,pcr
+                lbsr    dt_strw
                 cmpd    #33
                 bls     don_ok
-don_cut         clr     ,-y             ; too wide: cut, with "..." (0.527)
-                bsr     don_w
-                addd    #6              ; ("...": 2 pixels each)
-                cmpd    #33
-                bhi     don_cut
-                ldd     #'.*256+'.
-                std     ,y++
-                sta     ,y+
-                clr     ,y
-                bra     don_ok
 don_nd          leax    dt_name_buf,pcr ; no disk known: its device, "FD0:"
                 lda     dt_on,pcr       ;   (0.740: drive letters are GEOS
                 lbsr    dt_sname        ;   legacy only)
 don_ok          leax    dt_name_buf,pcr
 don_x           rts
-don_w           pshs    y
-                leax    dt_name_buf,pcr
-                lbsr    dt_strw
-                puls    y,pc
 
 ; A desk object let go: it stays where it is dropped, unless that is under the
 ; open window or over another icon (it goes back then)
@@ -3213,6 +3199,12 @@ dt_aptx         zmb     (DT_APPL_MAX-1)*20 ; (0.659) "A: name" items' texts
 ; geos > Settings...: the System Settings box (2026-11-02: one
 ; place for the settings panels), an icon for each panel; the one chosen
 ; is run after the box closes (each a desk accessory kept as a SYSTEM file)
+; (2026-12-30) Computer: the drives and devices (apps/computer.asm). It answers
+; 5 for a drive to be opened (dt_run_sys)
+act_computer    jsr     GotoFirstMenu
+                leax    s_dt_comp,pcr
+                lbra    dt_run_acc
+s_dt_comp       fcn     "Computer"
 act_settings    jsr     GotoFirstMenu   ; (Settings: a SYSTEM accessory since
                 leax    s_dt_settings,pcr ; 0.6, the deskTop split; the panel
                 lbra    dt_run_acc      ;   chosen is run after it)
@@ -3226,7 +3218,11 @@ act_dutil       leax    s_dt_du,pcr
 s_dt_du         fcn     "Disk Utilities"
 ; X = a SYSTEM file's name, B = 0: run it as a desk accessory, 1: as an
 ; application (the utilities and control panels: not in the menus' lists)
-dt_run_sys      pshs    b,x
+dt_run_sys      cmpb    #4              ; (5 less 1: Computer: a drive opened)
+                bne     drs_1
+                lda     utilDrive
+                lbra    dt_select_drive
+drs_1           pshs    b,x
                 jsr     GotoFirstMenu
                 lda     dt_cur_drive,pcr ; the utilities come from the system
                 sta     utilDrive       ;   drive (A, or a hard drive: 0.546);
