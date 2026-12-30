@@ -1102,12 +1102,12 @@ $(BUILD)/install.mod: apps/filecopy.asm apps/install.inc apps/instui.inc include
 	$(LWASM) $(ASFLAGS) -DINSTALL -I apps --format=raw --list=$(BUILD)/install.lst -o $(BUILD)/install.raw $<
 	$(PYTHON) tools/mkmod.py $(BUILD)/install.raw $@
 # (2026-12-27) one 720K disk with all of TIGER; three of 360K until 0.8.39
-# (2026-12-30) 24 slots of swap, 32 until 0.8.74: the disk is full. The next
+# (2026-12-30) 16 slots of swap, 32 until 0.8.74: the disk is full. The next
 # thing that is added needs a second disk.
 $(BUILD)/install.dsk: $(BUILD)/tigeros.dsk $(BUILD)/install.mod $(BUILD)/boottracks.bin
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "INSTALL TIGER" --drives 3,0x0F,0x93,0 \
-		--swap 24 --notes 16 $(DSKFILES) $(APPSET) --app "Partitions=$(BUILD)/parted.mod" --app "Install TIGER=$(BUILD)/install.mod" \
+		--swap 16 --notes 16 $(DSKFILES) $(APPSET) --app "Partitions=$(BUILD)/parted.mod" --app "Install TIGER=$(BUILD)/install.mod" \
 		--file "SYSTEM:Boot Tracks=$(BUILD)/boottracks.bin" --autostart "Install TIGER" $@
 # (2026-12-27) Thistle, with TIGER on the hard drive its first choice, built
 # from the copy of its source, one tar.gz (thistle/README.md), which goes in
