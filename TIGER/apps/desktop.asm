@@ -25,6 +25,7 @@
                 include "uilib.inc"
                 include "clip.inc"
                 include "theme.inc"
+                include "taskbar.inc"
                 include "devtab.inc"    ; (0.740) the devices' names
                 include "geosvars.inc"
                 include "aksyms.inc"    ; (0.572) pool pages for the sort

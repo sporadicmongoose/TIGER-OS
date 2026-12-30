@@ -205,7 +205,9 @@ dt_layout       ldd     scrWidth
                 lsra
                 rorb
                 stb     dt_trc,pcr
-                lda     scrHeight
+                lbsr    dt_bar_on       ; (2026-12-30) the task bar's rows at
+                lda     scrHeight       ;   the foot aren't the desk's
+                suba    barRows
                 deca
                 sta     dt_sbt,pcr       ; the bottom row (191)
                 suba    #34
@@ -401,6 +403,8 @@ dda_ob          pshs    b
                 bpl     dda_ob
                 clr     dt_objw,pcr
 
+                lbsr    dt_bar          ; the task bar
+
                 ; 5. The disk window, when open
                 tst     dt_win_open,pcr
                 lbne    dt_draw_wins
@@ -542,7 +546,8 @@ dt_draw_window
                 lbsr    dt_update_title_badge ; for the title and the
                 lbsr    dt_draw_drives  ;   drive's label)
                 lbsr    dt_draw_footer
-                lbra    dt_draw_grid
+                lbsr    dt_draw_grid
+                lbra    dt_bar
 dt_wrule        bsr     dt_wrx
                 pshs    x
                 jsr     Rectangle
@@ -589,6 +594,86 @@ dt_my           lda     <mouseYPos
                 suba    dt_wpy
                 rts
 
+; The task bar (2026-12-30): the emblem, that opens the start menu, and a button
+; for each window. Drawn by its far part (apps/taskfar.asm) when a window
+; opened, closed or came to the front; nothing of it stays in near memory.
+; The windows are in the drives' order, so a button stays where it is
+dt_bar          tst     barRows
+                beq     dbr_x
+                pshs    u
+                leas    -7,s
+                leau    ,s              ; U = the count of them,
+                leax    1,s             ;   X = the next one's record
+                clr     ,u
+                tst     dt_win_open,pcr
+                beq     dbr_go
+                bsr     dbr_ord
+                bcs     dbr_2
+                bsr     dbr_f
+                bsr     dbr_b
+                bra     dbr_go
+dbr_2           bsr     dbr_b
+                bsr     dbr_f
+dbr_go          leax    ,s
+                ldd     #TB_PIECE*256+TF_DESK
+                jsr     SysPiece
+                leas    7,s
+                puls    u
+dbr_x           rts
+; carry set: the window behind comes first
+dbr_ord         tst     w2_on,pcr
+                beq     dbr_no
+                lda     w2_dv,pcr
+                cmpa    dt_cur_drive,pcr
+                rts
+dbr_no          andcc   #~CC_C
+                rts
+dbr_f           lda     dt_cur_drive,pcr ; the front one's record to X
+                ldb     #1
+                bra     dbr_a
+dbr_b           tst     w2_on,pcr       ; the one behind's
+                beq     dbr_x
+                lda     w2_dv,pcr
+                clrb
+dbr_a           stb     ,x+
+                inc     ,u
+                ldb     #17             ; its disk's name
+                mul
+                leay    dt_dnames,pcr
+                leay    d,y
+                sty     ,x++
+                rts
+; a press in it: the emblem, or the button of the one behind
+dt_barclick     ldd     <mouseXPos
+                subd    #FIRST-1
+                bmi     dbk_men
+                subd    #WIDEST
+                bmi     dbk_1
+                subd    #WIDEST
+                bpl     dbr_x
+                bsr     dbr_ord         ; the second button
+                bcs     dbr_x
+                bra     dbk_2
+dbk_1           bsr     dbr_ord
+                bcc     dbr_x
+dbk_2           tst     w2_on,pcr
+                lbne    dt_w2front
+                rts
+dbk_men         leax    s_dt_start,pcr
+                lbra    dt_run_acc
+s_dt_start      fcn     "Start Menu"
+; is it here? If the user or the machine has it so, and its far part is there
+dt_bar_on       clr     barRows
+                lda     barStyle        ; (what the user chose: include/barstyle.inc)
+                cmpa    #BS_TASK
+                bne     dbr_x
+                ldd     #TB_PIECE*256+TF_HERE
+                jsr     SysPiece
+                bcs     dbr_x
+                lda     #ROWS
+                sta     barRows
+                rts
+
 ; Close the window (its close box): the desk shows through; a click on a
 ; drive opens it again
 dt_close_win    tst     w2_on,pcr       ; (2026-12-28) the one behind comes to
@@ -604,9 +689,10 @@ dcw_one         clr     dt_win_open,pcr
                                         ;   the kept list had lost its count)
                 lda     #$FF
                 sta     dt_selected,pcr
+                lbsr    dt_bar
 dt_win_gone     lda     #DT_PAT_DESK    ; the desk where the window is
                 lbsr    dt_setpat
-                bsr     dt_wrect
+                lbsr    dt_wrect
                 fcb     DT_WT,DT_WB+1,DT_WL,DT_WR+1
                 lbsr    dt_drect
                 inc     dt_objw,pcr
@@ -1092,7 +1178,10 @@ dpl_l           cmpb    1,s
                 bcs     dpl_n
                 lda     ,s
                 adda    #DT_DRV_STEP
-                sta     ,s
+                tst     barRows         ; (with the bar a little closer: four
+                beq     dpl_st          ;   drives above the Trash)
+                suba    #2
+dpl_st          sta     ,s
 dpl_n           incb
                 bra     dpl_l
 dpl_e           puls    b
@@ -2670,7 +2759,9 @@ dt_ck_pr
                 cmpd    dt_clk_l,pcr
                 blo     dt_ck_no
                 lbra    dt_clock_info
-dt_ck_no
+dt_ck_no        lda     <mouseYPos      ; the task bar
+                cmpa    dt_sbt,pcr
+                lbhi    dt_barclick
 
                 lbsr    dt_inwin        ; the window, else the desk's icons
                 bcs     dcw_w           ;   (2026-12-28: anywhere on it)

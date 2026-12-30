@@ -379,6 +379,8 @@ lda_mo
                 sta     da_sv_nt
                 ldd     appBase
                 std     da_sv_base
+                ldd     menuStack       ; (2026-12-30) its menu: the accessory may
+                std     da_sv_menu      ;   have one of its own (DoMenu)
                 ldx     #v0             ; its stream and window registers
                 ldu     #da_sv_vreg     ;   (TIGER's, beside r0-r15)
                 ldb     #12
@@ -493,7 +495,12 @@ ra_1
                 lbsr    sv_pop
                 lda     da_sv_mon       ; menus and icons back on
                 sta     <mouseOn
-                bita    #SET_MENUON     ; a menu bar is drawn on the front
+                ldx     da_sv_menu      ; (the accessory's own menu forgotten)
+                cmpx    menuStack
+                beq     ra_mn
+                stx     menuStack
+                clr     menuNumber
+ra_mn           bita    #SET_MENUON     ; a menu bar is drawn on the front
                 beq     ra_nm           ;   screen only: draw it again
                 lbsr    k_ReDoMenu
 ra_nm           lds     da_sp           ; return from LdDeskAcc

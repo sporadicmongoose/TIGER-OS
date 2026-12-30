@@ -977,6 +977,8 @@ da_evdt         fcb     0               ; the deskTop was evicted for it
 da_base         fdb     0
 da_entry        fdb     0
 da_sv_mon       fcb     0
+da_sv_menu      fdb     0               ; (2026-12-30) the program's menu, beside an
+                                        ;   accessory's own
 da_sv_itab      fdb     0
 da_sv_dbo       fcb     0
 da_sv_pat       fdb     0

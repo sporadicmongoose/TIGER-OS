@@ -23,4 +23,8 @@ V_SIZE          equ     26
 TF_DRAW         equ     0
 TF_CLICK        equ     1
 TF_HERE         equ     2               ; only says that it is there
+TF_DESK         equ     3               ; the deskTop's bar. X = its windows: how
+                                        ;   many (2 at most), then for each 1 for
+                                        ;   the front one and (2) its title
+BTN             equ     WIDEST-3        ; a button's last dot, from its first
 TB_PIECE        equ     3               ; the far part: the first of SYSPIECES

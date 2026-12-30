@@ -116,6 +116,8 @@ p_x             rts
 ; A = the item: its name -> utilName. No room for it beside the program that
 ; runs (Panels, and on a stock 64K the UI Library): to the deskTop instead
 m_acc           pshs    a
+                tst     wm_desc         ; (from the deskTop: it goes if need be)
+                bmi     ma_y
                 ldb     #27             ; Settings: Panels' pages
                 cmpa    #2
                 beq     ma_n
@@ -150,7 +152,7 @@ ma_3            ldb     ,x+
                 stb     ,u+
                 bne     ma_3
                 inc     daReply
-                bra     done
+                lbra    done
 names           fcn     "Programs"      ; (in the items' order)
                 fcb     0               ; (deskTop)
                 fcn     "Settings"
@@ -166,7 +168,14 @@ m_desk          leax    s_desk,pcr
 md_1            lda     #4
 ; X = what is about to happen, A = the answer for daReply if it may: asked, as it
 ; ends the program here (not asked: the deskTop is the one here)
-ask             pshs    a
+ask             tst     wm_desc         ; (from the deskTop: nothing to be closed.
+                bpl     ask_1           ;   No Window Manager there)
+                clr     daReply
+                cmpa    #4              ; (it is the deskTop)
+                lbeq    as_x
+                sta     daReply
+                lbra    as_x
+ask_1           pshs    a
                 ldu     #utilName       ; "Start " and the program's name
                 cmpa    #4
                 bne     as_1

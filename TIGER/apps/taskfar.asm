@@ -23,6 +23,7 @@
                 lbra    tf_click
                 andcc   #$FE            ; TF_HERE: it is there
                 rts
+                lbra    tf_desk
 
 ; a press in the bar's rows
 tf_click        ldd     <mouseXPos
@@ -302,3 +303,142 @@ tf_tab          fdb     2,9             ; F_AT
                 fdb     0,3,0,10
                 fdb     1,2,0,10        ; F_FULL
                 fdb     0,3,0,8
+
+;----------------------------------------------------------------------
+; the bar on the deskTop (2026-12-30), whose windows are its own and not the
+; Window Manager's: with the Kernal's calls, so that no library is loaded for it.
+; The same looks, dot for dot
+;----------------------------------------------------------------------
+K_TOP           equ     0               ; on the stack: the bar's first row,
+K_N             equ     1               ;   buttons still to draw,
+K_X             equ     2               ;   (2) this one's left
+K_END           equ     4               ;   (2) where its title must end,
+K_T             equ     6               ;   (2) the title,
+K_R             equ     8               ;   (2) the next window's record
+tf_desk         ldb     ,x+
+                pshs    x
+                leas    -K_R,s
+                stb     K_N,s
+                clra                    ; white, and its line
+                jsr     SetPattern
+                lda     scrHeight
+                deca
+                sta     <r2H
+                suba    #ROWS-1
+                sta     <r2L
+                sta     K_TOP,s
+                ldd     #0
+                std     <r3
+                ldd     scrWidth
+                subd    #1
+                std     <r4
+                jsr     Rectangle
+                lda     K_TOP,s
+                sta     <r11L
+                lda     #$FF
+                jsr     HorizontalLine
+                ldd     #2              ; the emblem
+                std     <r11
+                lda     K_TOP,s
+                adda    #9
+                sta     <r1H
+                clr     <currentMode
+                lda     #127
+                jsr     PutChar
+                ldd     #FIRST
+                std     K_X,s
+tk_1            dec     K_N,s
+                lbmi    tk_x
+                ldy     K_R,s           ; its record
+                lda     ,y+
+                ldx     ,y++
+                sty     K_R,s
+                stx     K_T,s
+                tsta
+                beq     tk_text
+                lda     #1              ; the front one: black, white letters
+                jsr     SetPattern
+                ldd     #$020B
+                bsr     tk_rows
+                ldd     #1
+                lbsr    tk_cols
+                jsr     Rectangle
+                ldd     #$030A
+                bsr     tk_rows
+                ldd     #0
+                bsr     tk_cols
+                jsr     Rectangle
+                lda     #SET_REVERSE
+                sta     <currentMode
+tk_text         ldd     K_X,s           ; its title, as much as fits
+                addd    #4
+                std     <r11
+                addd    #BTN-6
+                std     K_END,s
+                lda     K_TOP,s
+                adda    #9
+                sta     <r1H
+                ldy     K_T,s
+tk_c            lda     ,y+
+                beq     tk_n
+                pshs    a,y
+                jsr     GetCharWidth
+                tfr     a,b
+                clra
+                addd    <r11
+                cmpd    K_END+3,s
+                puls    a,y
+                bhi     tk_n
+                pshs    y
+                jsr     PutChar
+                puls    y
+                bra     tk_c
+tk_n            clr     <currentMode
+                ldy     K_R,s
+                tst     -3,y            ; the front one?
+                bne     tk_next
+                ldd     #1              ; the other: an outline without corners, after
+                                        ;   the letters (they clear what is behind)
+                bsr     tk_cols
+                lda     #2
+                bsr     tk_line
+                lda     #11
+                bsr     tk_line
+                ldd     K_X,s
+                bsr     tk_side
+                ldd     K_X,s
+                addd    #BTN
+                bsr     tk_side
+tk_next         ldd     K_X,s
+                addd    #WIDEST
+                std     K_X,s
+                lbra    tk_1
+tk_x            leas    K_R+2,s
+                andcc   #$FE
+                rts
+; (the stack is 2 lower in these: the return)
+tk_rows         adda    K_TOP+2,s       ; A, B = rows of the bar -> r2L, r2H
+                addb    K_TOP+2,s
+                sta     <r2L
+                stb     <r2H
+                rts
+tk_cols         pshs    d               ; D = dots in from both sides -> r3, r4
+                addd    K_X+4,s
+                std     <r3
+                ldd     K_X+4,s
+                addd    #BTN
+                subd    ,s++
+                std     <r4
+                rts
+tk_line         adda    K_TOP+2,s       ; A = a row: a line r3 to r4
+                sta     <r11L
+                lda     #$FF
+                jmp     HorizontalLine
+tk_side         std     <r4             ; D = x: a line down the button's side
+                lda     K_TOP+2,s
+                adda    #3
+                sta     <r3L
+                adda    #7
+                sta     <r3H
+                lda     #$FF
+                jmp     VerticalLine
