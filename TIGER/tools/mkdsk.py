@@ -561,7 +561,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
         for i in range(nf):             #   a folder past 64 files, named
             n = nf - i                  #   backwards, sizes mixed)
             user.append(("Item %03d" % n, bytes([n & 255]) * (256 * (1 + (n * 7) % 5))))
-        img.add_dir("USER", user)
+        img.add_dir("User", user)
         img.add_dir(".Trash", [])
         if autostart:                   # the program started instead of the
             img.add_file("Autostart", autostart.encode() + b"\r")   # deskTop

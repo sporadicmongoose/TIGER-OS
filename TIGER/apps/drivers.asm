@@ -922,7 +922,7 @@ dr_abi          fdb     DA_MAGIC,DA_MAGIC2
                 fdb     dv_alsn,dk_wr,xc_wdk,dk_live
 s_desk          fcn     "DESK TOP"
 s_inst          fcn     "Install TIGER"
-s_user          fcn     "USER"
+s_user          fcn     "User"
 dr_names        fcn     "DriveWire"
                 fcn     "Becker"
                 fcn     "IDE"

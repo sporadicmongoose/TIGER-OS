@@ -12,10 +12,10 @@ commands are in the folder Commands there.
 | `rm old && echo gone`, `cd x \|\| echo none` | the second only if the first went well, or only if it did not |
 | `*.txt`, `a?` | the names that fit; none: the text as it is |
 | `"two words"`, `'$ as it is'` | one word; in `'...'` nothing is put in |
-| `NAME=value`, `$NAME`, `$?`, `~` | a variable, its value, the last status, `$HOME` (/USER) |
+| `NAME=value`, `$NAME`, `$?`, `~` | a variable, its value, the last status, `$HOME` (/User) |
 | `# text` | a remark |
 
-Paths: `/` the drive's top, `..` one up, `FD1:/USER/x` another drive. Small and capital letters are the same in names.
+Paths: `/` the drive's top, `..` one up, `FD1:/User/x` another drive. Small and capital letters are the same in names.
 
 **Keys the Color Computer lacks:** `|` is CLEAR+/, and `!` is a pipe too, as on OS-9; `~` is CLEAR+. (full stop); `_` is
 CLEAR+-. TAB (SHIFT+RIGHT) completes a name, UP and DOWN recall lines, BREAK stops a command.

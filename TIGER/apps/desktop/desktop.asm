@@ -715,7 +715,7 @@ dut_dr          lbsr    dt_wrect        ; the folder line (0.542: the UI
                 UI      UI_PATH
                 rts
 
-s_dt_user       fcn     "USER"
+s_dt_user       fcn     "User"
 
 ; Y = a string: onto X, X left at its zero
 dt_cat          lda     ,y+

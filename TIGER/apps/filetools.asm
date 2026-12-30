@@ -848,7 +848,7 @@ s_lib           fcn     "Libraries"     ; (System's: in ffs_tab's order)
                 fcn     "Drivers"
                 fcn     "Fonts"
                 fcb     0
-s_usr           fcn     "USER"
+s_usr           fcn     "User"
 s_app           fcn     "Applications"
 s_prof          fcn     ".profile"
 sp_fd           fdb     0

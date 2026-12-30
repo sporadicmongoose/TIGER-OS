@@ -187,7 +187,7 @@ nu_b            pshs    cc
                 jsr     SetCurDir
                 puls    cc
 nu_x            rts
-s_usr           fcn     "USER"
+s_usr           fcn     "User"
 n_ocd           fdb     0
 
 ; the page n_page into memory (blank without the file); it ends in a zero

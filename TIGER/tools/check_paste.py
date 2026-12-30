@@ -75,7 +75,7 @@ def tree(v, p="/"):
     out = {}
     for e in v.entries(v.walk(p) if p != "/" else v.root):
         q = p.rstrip("/") + "/" + e[0].decode()
-        if q in ("/System", "/Applications", "/USER", "/F"):
+        if q in ("/System", "/Applications", "/User", "/F"):
             continue
         if e[2] == hyfs.K_FOLDER:
             out[q] = None

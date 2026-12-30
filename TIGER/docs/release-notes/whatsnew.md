@@ -40,6 +40,10 @@ Newest first. The Kernal's number is in brackets where it changed.
 - **`shutdown` in TigerSHELL.** It asks first; `shutdown -y` does not.
 - **A theme can set the colors of both color screens,** 320 and 640. They show in programs that draw in color; the desk itself is still black and white.
 
+#### Changed
+
+- **The USER folder is now called User,** like the other folders' names. A drive you have already keeps USER, and it works as before: TIGER doesn't distinguish capitals in names.
+
 #### Fixed
 
 - **A hard drive started from the launch floppy, with a color screen chosen, did not reach the deskTop:** it asked for the TIGER system disk again and again (0.8.75 to 0.8.77). Started by Thistle it worked.

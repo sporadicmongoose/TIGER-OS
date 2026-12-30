@@ -51,7 +51,7 @@ The pointer is taken off first (TempHideMouse). Speed on a CoCo 2, 100 rows of t
 
 | Call | Pass | What it does |
 |---|---|---|
-| GetPathname | r2 → buffer, r0L = its size | Gives the current folder's path: "/" at the top, "/USER/Letters" below it. Each name is found in the folder above it, by its descriptor (hidden folders included). BFR_OVERFLOW if the path does not fit. On an RS-DOS disk, the path is "/". |
+| GetPathname | r2 → buffer, r0L = its size | Gives the current folder's path: "/" at the top, "/User/Letters" below it. Each name is found in the folder above it, by its descriptor (hidden folders included). BFR_OVERFLOW if the path does not fit. On an RS-DOS disk, the path is "/". |
 | DownDirectory | r9 → a folder's directory entry (as FindFile or GetNxtDirEntry left it) | Goes into that folder. STRUCT_MISMAT if the entry is not a folder. |
 | UpDirectory | — | Goes to the folder holding this one. INCOMPATIBLE at the top (Apple's error there is $0E too). |
 | GoDirectory | r0 = a folder's FD LSN (0: the top) | Goes there (SetCurDir). |
@@ -79,7 +79,7 @@ RenameFile refuses a name another file in the folder has; MoveFile refuses a fol
 tools/test_toolkit.py (also run by `make tests`) loads the Kernal and the Toolkit into the 6809 simulator and calls each one through the jump table:
 
 - **The screen copies:** checked against a model of CopyLine, with 60 random cases, overlapping blocks in both directions, and both screens.
-- **The folder calls:** run on the real 720K disk image, with sectors served by the test. They go down to /USER/TK DIR and back, delete, and check the errors.
+- **The folder calls:** run on the real 720K disk image, with sectors served by the test. They go down to /User/TK DIR and back, delete, and check the errors.
 - **What it found:** the test caught a Kernal bug, now fixed. When FindFile failed after its search path, it returned the name's address in X instead of FILE_NOT_FOUND.
 
 ## Not added

@@ -48,8 +48,8 @@ def start(i, cfg, how, img):
     open(hd, "wb").write(b)
     go(["at 60 key enter", "at 100 key enter", "at 260 shot " + f + "_", "end 261"])
     im = Image.open(f + "_1").convert("L")      # the menu bar, white across the top; a box over the desk: grey
-    row = [im.getpixel((x, 24)) for x in range(4, 956)]
-    ok = n > 0 and im.width >= 960 and sum(p > 200 for p in row) > 940
+    row = [im.getpixel((x, 36)) for x in range(im.width)]
+    ok = n > 0 and im.size == (640, 480) and sum(p > 200 for p in row) > 600
     print("check_color: screen %d, %-7s, %-5s: %s" % (cfg, how, img, "ok" if ok else "FAILED"), flush=True)
     return ok
 

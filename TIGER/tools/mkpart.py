@@ -114,7 +114,7 @@ def build(specs, seed=None):
             spt = 18
             vol = mkrbf.RBFImage(size // spt, spt, name, rnd.randint(1, 0xFFFF),
                                  when=datetime.datetime(2026, 1, 1), dir_sectors=8)
-            vol.add_dir("USER", [])
+            vol.add_dir("User", [])
             image = vol.finish()
         elif image is None and kind == "swap":
             image = swap_header(size)

@@ -2077,7 +2077,7 @@ s_banner        fcc     "TigerSHELL 0.2. Type help for the commands."
                 fcb     CR,0
 s_gt            fcn     "$ "
 s_drv0          fcn     "A"
-s_home          fcn     "HOME=/USER"
+s_home          fcn     "HOME=/User"
 s_nhome         fcn     "HOME"
 s_apps          fcn     "Applications"
 s_system        fcn     "System"

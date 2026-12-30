@@ -249,7 +249,7 @@ dlg_err         fcb     DEF_DB_POS|1
                 fcb     OK,16,72
                 fcb     0
 
-s_user          fcn     "USER"
+s_user          fcn     "User"
 s_e1            fcn     "Empty the Trash on this disk?"
 s_e2            fcn     "Its files are deleted for good."
 s_e3            fcn     "(no room there, or a disk error)"

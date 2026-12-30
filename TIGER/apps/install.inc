@@ -197,7 +197,7 @@ idk_z           andcc   #$FE            ; (every folder done)
 idk_x           rts
 in_fold         fcn     "System"
                 fcn     "Applications"
-                fcn     "USER"
+                fcn     "User"
                 fcn     "Storage"
                 fcb     0
 

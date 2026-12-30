@@ -204,7 +204,7 @@ def build(mb=15, swap_k=1024, name="HARD DISK", system=None, drives=None,
             a = rbf.Disk(apps)          #   too (TigerWRITE, the games...): the
             for items, folder in ((sys_items, "System"),    # hard drive had
                                   (apps_items, "Applications"),  # the system
-                                  (samples, "USER")):       #   disk's alone
+                                  (samples, "User")):       #   disk's alone
                 have = {nm for nm, _ in items}
                 items += [it for it in tree(a, a.lookup(folder))
                           if it[0] not in have]
@@ -222,7 +222,7 @@ def build(mb=15, swap_k=1024, name="HARD DISK", system=None, drives=None,
                  if it[0] != "Notepad Notes"]               #   disk's samples too
     else:
         img.add_dir("Applications", [])
-    img.add_dir("USER", user)
+    img.add_dir("User", user)
     img.add_dir(".Trash", [])
     img.add_file(mkdsk.SWAP_NAME, mkdsk.swap_file(swap_k))
     return img.finish(), tracks * SPT
