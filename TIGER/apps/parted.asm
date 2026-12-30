@@ -19,7 +19,9 @@
 ; each new swap partition its header. A partition a drive is using cannot
 ; be deleted or retyped. (2026-12-27) New on a disk without a table makes an
 ; empty one, in memory like the rest: Apply writes it. Not on another
-; system's disk. Next: Resize and Move.
+; system's disk. (2026-12-30: nor on the device TIGER runs from, all of which
+; is its volume then; one with another volume is asked about: Apply writes over
+; its first sector.) Next: Resize and Move.
 ;
 ; Started by Install TIGER (utilCmd PT_RET), Close goes back to it.
 ;
@@ -1070,6 +1072,8 @@ pcn_r           tst     p_tab,pcr       ; the rest: a table and a row
                 bne     pcn_n
                 tst     p_frn,pcr
                 bne     pcn_n
+                bsr     p_issys         ; (nor TIGER's own)
+                beq     pcn_n
                 bra     pcn_y
 pcn_t
                 tst     p_nr,pcr
@@ -1094,6 +1098,25 @@ pcn_p           tst     ,y              ; the others: a partition
                 bra     pcn_y
 pcn_n           orcc    #1
                 rts
+
+; p_issys: Z set: the device shown is the one TIGER runs from (all IDE drives
+; and all of the MOOH's are partitions of one device, as p_drvof has it)
+p_issys         lda     sysDrv
+                cmpa    p_drv,pcr
+                beq     pis_x
+                ldx     #driveType
+                ldb     p_drv,pcr
+                ldb     b,x
+                andb    #DRV_KIND
+                cmpb    #DRK_IDE
+                beq     pis_k
+                cmpb    #DRK_MSD
+                bne     pis_x
+pis_k           pshs    b
+                lda     a,x
+                anda    #DRV_KIND
+                cmpa    ,s+
+pis_x           rts
 
 ; p_sely: Y -> the selected row (p_rowy keeps p_i)
 p_sely          lda     p_i,pcr
@@ -1262,6 +1285,15 @@ pn_x2           lbra    p_draw
 ; bits, through the drive's partition start), the largest that answers
 p_mktab         lda     p_drv,pcr
                 jsr     SetDevice
+                jsr     OpenDisk        ; (2026-12-30) a volume on it: asked
+                bcs     pmt_go
+                leax    dlg_vol,pcr
+                stx     <r0
+                jsr     DoDlgBox
+                lda     <r0L
+                cmpa    #YES
+                lbne    p_draw
+pmt_go
                 lbsr    pp_zero
                 leax    p_tmp,pcr
                 clr     ,x
@@ -1913,6 +1945,17 @@ dlg_err         fcb     DEF_DB_POS|1
                 fdb     s_er2
                 fcb     OK,16,72
                 fcb     0
+
+dlg_vol         fcb     DEF_DB_POS|1
+                fcb     DBTXTSTR,12,20
+                fdb     s_vo1
+                fcb     DBTXTSTR,12,32
+                fdb     s_vo2
+                fcb     YES,2,72
+                fcb     NO,16,72
+                fcb     0
+s_vo1           fcn     "There is a disk volume on this"
+s_vo2           fcn     "drive. Lose everything on it?"
 
 dlg_shr         fcb     DEF_DB_POS|1
                 fcb     DBTXTSTR,12,20

@@ -14,7 +14,7 @@
 ; the allocation map, the root directory (descriptor and 4 sectors holding
 ; . and ..).
 ;
-; A disk holding a KERNAL (a TIGER system disk) is asked about twice. With
+; A disk holding a .KERNAL (a TIGER system disk) is asked about twice. With
 ; the work done in drive A, the system disk must be back in drive A before
 ; the deskTop is read again.
 ;----------------------------------------------------------------------
@@ -68,7 +68,8 @@ app_start       lda     utilDrive       ; the drive, its letter in the texts
                 anda    #3
                 sta     f_drv,pcr
                 lbsr    wt_load         ; (0.721) its driver's WriteTrack
-                jsr     SetDevice
+                lda     f_drv,pcr       ; (wt_load changes A: another drive was
+                jsr     SetDevice       ;   formatted than the box named)
                 lda     f_drv,pcr
                 leax    s_fdrv,pcr      ; (0.740) the drive by its device's
                 leay    s_fdrv0,pcr     ;   name: "Formatting FD0:"
@@ -676,7 +677,7 @@ s_eread         fcn     "The disk could not be read."
 s_ewrite        fcn     "The disk could not be written."
 s_back1         fcn     "Put the TIGER system disk"
 s_back2         fcn     "back in FD0:"
-s_kernal        fcn     "KERNAL"
+s_kernal        fcn     ".KERNAL"        ; (its name since 0.718; the box never came)
 s_desk          fcn     "DESK TOP"
 ntrk            fcb     0,35,40,80
 

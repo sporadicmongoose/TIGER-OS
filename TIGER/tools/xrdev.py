@@ -199,6 +199,8 @@ def main():
             hd = os.path.join(tmp, "sd.img")
             shutil.copy(os.environ["MOOHSD"], hd)
         cmd += ["-load-sd", hd]
+    if os.environ.get("FD1"):           # (2026-12-30) a floppy in drive 1, used
+        cmd += ["-load-fd1", os.environ["FD1"]]     # as it is: give it a copy
     if os.environ.get("XRCART"):        # (0.668) a cartridge by XRoar's name
         cmd[1:1] = ["-cart", os.environ["XRCART"]] + (["-cart-rom", os.environ["XRCARTROM"]] if os.environ.get("XRCARTROM") else [])  # (dragondos, ddos10)
     if os.environ.get("DISKROM"):       # (0.668) another Disk BASIC ROM
