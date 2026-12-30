@@ -102,13 +102,7 @@ ml_m00          andcc   #~CC_I
                 beq     ml_m1
                 lda     #$80+KEY_STOP
                 lbsr    mn_key
-ml_m1           lda     menuNumber      ; (2026-12-29) the task bar's, if there is
-                ora     db_on           ;   one (barVec): the button first, but not
-                bne     ml_m2           ;   an open menu's or a dialog box's. Carry
-                inca                    ;   set: it was the bar's
-                bsr     ml_bar
-                bcs     ml_key
-ml_m2           ldx     mouseVector
+ml_m1           ldx     mouseVector
                 lbsr    ml_call
 ml_key          lbsr    mn_fault        ; pointer left a submenu?
                 lbsr    kb_get          ; a key?
@@ -126,17 +120,9 @@ ml_proc         lbsr    k_ExecuteProcesses
                 beq     ml_am           ;   Task Manager, now the main loop
                 clr     tmReq           ;   is free (kbd.asm)
                 lbsr    tm_open
-ml_am           clra                    ; the task bar, once a pass
-                bsr     ml_bar
-                ldx     appMain
+ml_am           ldx     appMain
                 lbsr    ml_call
                 lbra    ml_loop
-; the bar's routine with A (0 a pass, 1 the button); none: carry clear
-ml_bar          ldx     barVec
-                beq     ml_br
-                jmp     ,x
-ml_br           andcc   #~CC_C
-                rts
 
 ; default mouseVector (GEOS CheckClickPos): a press goes to the menus
 ; first (icons later); everything else to otherPressVec

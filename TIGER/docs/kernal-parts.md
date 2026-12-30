@@ -28,6 +28,17 @@ dialog boxes work, and a call in another piece returns carry set, X = FILE_NOT_F
 cycles more than before). If not, it is brought in, and the piece that was there is put back when the call returns. So a piece that
 called something always finds itself again, and calls between pieces can nest. All registers and flags pass through.
 
+## The stem: `kernal/stem.txt`
+Since 2026-12-30. The Kernal as a mushroom: the stem is what has to be in the 64K, everything else belongs to the cap. The list says
+which is which, with a reason for each name:
+- **[stem]**: what an interrupt runs, or what brings the cap in. Everything it calls comes with it.
+- **[often]**: too often used to be waited for (the main loop, the pointer, menus, basic drawing and text).
+- **[waiting]**: for each file, the bytes still in the 64K that are neither. They only get fewer.
+
+**The build stops** if a file has more than 24 bytes over its number, or if the first two grow past [at-most]. Then the new code
+goes into a piece; or, with a good reason, the list is changed. When code has moved out, lower the file's number: the build says
+which ones can be. `tools/kpart.py waiting` shows what still waits, routine by routine. Checked by `tools/test_stem.py`.
+
 ## Rules for a piece (the build stops if one is broken)
 - **No variables of its own.** They are in `k2.asm`. A piece is read again; what it wrote into itself is lost.
 - **Nothing outside names a label in it.** A vector or an icon's routine gets a stub's address (`db_key`, `db_sys`).

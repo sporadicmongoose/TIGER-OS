@@ -266,7 +266,7 @@ mk_sd           tst     menuNumber      ; to the bar's neighbour, if the
                 bmi     mk_back
                 tst     menuNumber
                 bne     mk_back
-                bsr     mk_step         ; the neighbour, unhighlighted
+                lbsr    mk_step         ; the neighbour, unhighlighted
                 jsr     mk_type
                 tsta
                 bmi     mk_open
@@ -289,6 +289,15 @@ mk_enter        jsr     mk_type         ; (0.713) a dimmed item: nothing
                 bita    #ITEM_DIM
                 lbne    mk_yes
                 bsr     mk_inv          ; mc_hit inverts it again
+                jsr     mk_type         ; (2026-12-30) an action: run as if the menu
+                bita    #DYN_SUB_MENU|$80 ; code had called it, not from in here: what
+                bne     mk_open         ;   it starts may let this module's pages go
+                ldb     menuNumber
+                ldx     #menuOptionTab
+                lda     b,x
+                sta     mn_i
+                clr     mn_kbd
+                jmp     mc_hit          ; (it comes back with the carry set)
 mk_open         lda     menuNumber
                 pshs    a
                 ldb     menuNumber

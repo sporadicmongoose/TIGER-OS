@@ -1,0 +1,107 @@
+# SPDX-FileCopyrightText: 2026 The TIGER contributors
+# SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
+#
+# The Kernal as a mushroom (2026-12-30): what may be in the 64K, the stem, and
+# what has to go outside it, the cap (docs/kernal-parts.md). tools/kpart.py
+# reads this, and the build (tools/k2split.py) stops when something is near
+# that belongs neither to [stem] nor to [often] and isn't counted in [waiting].
+#
+# A name, then the reason. Everything it calls, and what that calls, comes with
+# it. A jump through a vector is not seen: name where it goes.
+
+[stem]                  # an interrupt runs it, or it brings the cap in
+k_irq           the 60 Hz interrupt
+kb_mscan        the keyboard, through kbDrvV
+fc_swi3         far calls
+k_EnterTurbo    the drive's motor and speed, before a sector
+rbf_read_lsn    a sector read
+rbf_write_lsn   a sector written
+rrl_1           ... of the drive that is there
+rwl_1
+dk_rw           the drive's driver
+dk_stx
+dv_flags        what the drive can do
+geos_to_phys    a GEOS block's sector
+k_SetDevice     another drive
+rbf_mount       its first sector, for a drive changed
+k_VMMap         a page of virtual memory brought in
+k_VMUnmap
+mm_alloc        a page of the pool for it
+mm_rel
+mm_free_pages
+mooh_xfer       a block of extended RAM copied
+xc_wdk          the disk cache
+
+[not-followed]          # called from the stem, but not while an interrupt or a sector runs
+vid_exit        a program left for the deskTop, after the interrupt's end
+k_warm          the reset button
+md_load         a module that is resident by then
+md_unload_all
+k_ErrorBox      a box after a failure
+DoDlgBox
+EnterDeskTop
+k_EnterDeskTop
+k_Panic
+
+[often]                 # too often used to be waited for
+k_MainLoop      the main loop
+ml_loop
+spr_draw        the pointer
+k_DoMenu        menus
+k_DoIcons       icons
+k_PutString     text
+k_PutChar
+k_GetString
+k_Rectangle     drawing
+k_FrameRectangle
+k_HorizontalLine
+k_VerticalLine
+k_InvertRectangle
+k_BitmapUp
+k_DrawLine
+
+[called]                # called from [often], but seldom: a stub is enough
+k_LdDeskAcc
+k_FindFile
+k_ReadFile
+k_GetFile
+k_LdApplic
+k_RstrAppl
+
+[at-most]               # bytes; raise one only with a reason
+stem            3400
+often           7100
+
+[waiting]               # bytes of each file that still have to go into the cap: they only get fewer
+files.asm       2604
+kernal.asm      1112
+util.asm        832
+modstub.asm     699
+k2.asm          669
+fontx.asm       615
+disk.asm        415
+font.asm        349
+mouse.asm       327
+memory.asm      320
+rbf.asm         315
+start.asm       288
+hw.asm          221
+graph.asm       220
+graph2.asm      163
+module.asm      152
+xcstub.asm      127
+hw_cc3.asm      123
+getstr.asm      117
+dbicons.inc     102
+kbd.asm         92
+saveunder.asm   70
+toolstub.asm    68
+hw_tick.asm     55
+hw_amset.asm    52
+autostart.asm   51
+uidraw.asm      44
+hw_blank.asm    35
+menu.asm        15
+hw_vsync.asm    12
+hw_page.asm     7
+hw_basic.asm    3

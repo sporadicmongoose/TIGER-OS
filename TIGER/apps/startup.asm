@@ -53,8 +53,7 @@ su_main         clr     gimeNat         ; (2026-12-27) the Kernal's mode: the VD
                 ldd     #0              ; (2026-12-29) nothing on the clipboard
                 std     cbSeq
                 std     textTo
-                std     barVec          ;   and no task bar
-                sta     barRows
+                sta     barRows         ;   and no task bar
                 lbsr    sd_build        ; (0.722) the I/O manager's device table
                 jsr     xc_start        ; (a MOOH, a CoCo 3: the disk cache)
                 lda     vidCfg          ; Green (Display): the VDG's other

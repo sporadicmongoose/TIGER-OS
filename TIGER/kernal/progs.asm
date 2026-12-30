@@ -102,6 +102,7 @@ p_LdApplic      lbsr    k_GetFHdrInfo   ; r1 = first data block
                 ldd     la_hdr+M_ID
                 cmpd    #M_SYNC
                 lbne    la_geos
+                lbsr    lda_tb
                 lda     dt_h            ; (2026-12-27) no deskTop in memory:
                 inca                    ;   nothing left at the pool's bottom,
                 bne     la_sz           ;   which split it under the one read
@@ -273,10 +274,20 @@ stk_c           clr     ,x+
 ; LdDeskAcc (as GEOS: the caller carries on after the call). A GEOS-style
 ; file (not a module) loads at its header's address and is called.
 ; File Tools' pages and the UI Library's back
-lda_fu          ldx     #ft_desc
+lda_fu          bsr     lda_tb
+                ldx     #ft_desc
                 lbsr    md_free
                 ldx     #ui_desc
                 lbra    md_free
+; (2026-12-30) the Text Box's too: a menu worked by the keyboard left its 4 pages
+; in the pool's middle, and "Programs" or Panels found no run beside them. Not
+; while a line is typed: keyVector is its key routine then
+lda_tb          ldx     #gs_desc
+                ldd     keyVector
+                subd    MD_VEC,x
+                cmpd    #$0400
+                lbhs    md_free
+                rts
 p_LdDeskAcc     sts     da_sp           ; RstrAppl returns from here
                 lbsr    k_GetFHdrInfo   ; r9: its directory entry
                 lbcs    lda_err

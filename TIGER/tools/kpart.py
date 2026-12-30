@@ -6,12 +6,14 @@ page-in, an interrupt or the main loop can reach, by the build's listing.
 What is reached must stay in the 64K; the rest may go to 24-bit memory.
 From TIGER/, after make:
 
-  tools/kpart.py [-v] [ROOT ...]        (no ROOT: the two sets below)
+  tools/kpart.py [-v] [ROOT ...]        (no ROOT: the lists of kernal/stem.txt)
+  tools/kpart.py waiting                what waits for the cap, routine by routine
 
 It follows every label a line names (calls, branches, addresses taken), so
 it errs on the side of staying. A jump through a register or a vector is not
 seen: name its target as a root."""
 import collections
+import os
 import re
 import sys
 
@@ -74,22 +76,72 @@ def reach(pieces, where, roots, stops=()):
     return seen
 
 
-# What a page-in or an interrupt runs: none of it may be in part 2.
-MUST = """k_irq kb_mscan rbf_read_lsn rbf_write_lsn rrl_1 rwl_1 dk_rw dk_stx geos_to_phys k_SetDevice rbf_mount
-          k_VMMap k_VMUnmap fc_swi3 mm_alloc mm_rel mm_free_pages mooh_xfer
-          k_EnterTurbo dv_flags xc_wdk""".split()
-# Ways out of it that are not taken during it: a program left for the
-# deskTop after the interrupt's end, a module loaded that is resident (the
-# VM Manager on a HyFS system drive), a box after a failure.
-STOP = "vid_exit k_warm md_load md_unload_all k_ErrorBox DoDlgBox EnterDeskTop k_EnterDeskTop k_Panic".split()
-# (kb_mscan: through kbDrvV.)
-# The main loop and drawing only call these: a stub into part 2 will do.
-CALLED = "k_LdDeskAcc k_FindFile k_ReadFile k_GetFile k_LdApplic k_RstrAppl".split()
-# What is too often used to wait for: the pointer, menus, basic drawing.
-WANT = """k_MainLoop ml_loop spr_draw k_DoMenu k_DoIcons k_PutString k_PutChar k_Rectangle k_FrameRectangle k_HorizontalLine
-          k_VerticalLine k_InvertRectangle k_BitmapUp k_DrawLine k_GetString""".split()
+# The lists are in kernal/stem.txt (2026-12-30), with a reason for each.
+def stem(path=os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "kernal", "stem.txt")):
+    """{section: {name: number or reason}} of kernal/stem.txt"""
+    out, sec = {}, None
+    for i, l in enumerate(open(path)):
+        l = l.split("#")[0].split()
+        if not l:
+            continue
+        if l[0][0] == "[":
+            sec = out.setdefault(l[0].strip("[]"), {})
+        elif sec is None or l[0] in sec:
+            sys.exit("%s, line %d: no section, or %s twice" % (path, i + 1, l[0]))
+        else:
+            sec[l[0]] = " ".join(l[1:])
+    return out
+
+
+LISTS = stem()
+MUST, STOP, CALLED, WANT = (list(LISTS[k]) for k in ("stem", "not-followed", "called", "often"))
+LEEWAY = 24             # bytes a file may grow by before the list has to be changed
+
+
+def parts(cap=("dlgbox.asm", "dirs.asm", "progs.asm")):
+    """Each routine near and of which kind: {kind: {file: [(bytes, name)]}}"""
+    P, W = load()
+    s = reach(P, W, MUST, STOP)
+    o = reach(P, W, MUST + WANT, STOP + CALLED)
+    out = {k: collections.defaultdict(list) for k in ("tables", "stem", "often", "waiting", "cap")}
+    for i, p in enumerate(P):
+        f = os.path.basename(p["f"])
+        k = "tables" if f.endswith("jt.inc") else "cap" if f in cap else "stem" if i in s else "often" if i in o else "waiting"
+        out[k][f].append((p["n"], p["labs"][0]))
+    return out, W
+
+
+def check(lists=None, quiet=False):
+    """What is near and has no business there: a list of complaints (make
+    stops on them). Called for each Kernal by tools/k2split.py."""
+    lists = lists or LISTS
+    now, W = parts()
+    bad = ["kernal/stem.txt names %s: there is no such label" % r
+           for k in ("stem", "often", "called") for r in lists[k] if r not in W]
+    sums = {k: sum(n for l in v.values() for n, _ in l) for k, v in now.items()}
+    for k in ("stem", "often"):
+        most = int(lists["at-most"][k])
+        if sums[k] > most:
+            bad.append("the part '%s' is %d bytes, at most %d: something new is reached from it" % (k, sums[k], most))
+    for f, l in now["waiting"].items():
+        n, most = sum(a for a, _ in l), int(lists["waiting"].get(f, 0))
+        if n > most + LEEWAY:
+            bad.append("kernal/%s: %d bytes in the 64K that are neither the stem's nor used all the time, %d are allowed. "
+                       "New code goes into a piece of the cap (docs/kernal-parts.md)" % (f, n, most))
+    if not quiet:
+        print("Kernal: jump tables %(tables)d, stem %(stem)d, used all the time %(often)d, still waiting for the cap %(waiting)d, "
+              "in the cap %(cap)d bytes" % sums)
+        low = [f for f, m in lists["waiting"].items() if sum(a for a, _ in now["waiting"].get(f, [])) < int(m) - 2 * LEEWAY]
+        if low:
+            print("kernal/stem.txt can be lowered: %s" % ", ".join(low))
+    return bad
+
 
 if __name__ == "__main__":
+    if sys.argv[1:] == ["waiting"]:
+        for f, l in sorted(parts()[0]["waiting"].items(), key=lambda x: -sum(n for n, _ in x[1])):
+            print("%-14s %5d  %s" % (f, sum(n for n, _ in l), " ".join("%s:%d" % (b, a) for a, b in l)))
+        sys.exit()
     P, W = load()
     tot = sum(p["n"] for p in P)
     a = [x for x in sys.argv[1:] if x != "-v"]

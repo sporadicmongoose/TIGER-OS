@@ -143,6 +143,9 @@ fce_m           ldu     ,--x
 ; the callee's RTS: its home given up if it was this call's, the caller back
 ; (its segment at 10, the home at 11, the return at 12)
 fc_ret          pshs    u,y,x,dp,b,a,cc
+                ifne    fc_ret-fc_call-FC_RETO
+                error   "FC_RETO (vmcommon.inc) is not fc_ret's distance from fc_call"
+                endc
                 tst     11,s
                 beq     fcr_1
                 ldb     fc_cur

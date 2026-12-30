@@ -64,6 +64,9 @@ BK_R            equ     3               ; (first sector 2, sectors 2)
 BK_BS           equ     BK_R+BK_RUNS*4  ;   the program's first page in memory
 BK_UN           equ     BK_BS+1         ;   a unit's sectors: 8 (2K) or 32
 BK_ENT          equ     BK_UN+1
+; the far calls' return (farcall.asm fc_ret), from the vector's address on: by it
+; the manager finds who waits (vmmgr.asm ci_wait; farcall.asm checks it)
+FC_RETO         equ     126
 
 SS_H            equ     0               ; a stream's state: the handle,
 SS_P            equ     1               ;   the page mapped ($FF none),

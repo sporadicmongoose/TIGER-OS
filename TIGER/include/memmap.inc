@@ -249,13 +249,7 @@ da_sv_font      equ     $8EB0           ;   of the program's vectors, font and
 da_sv_vreg      equ     $8EC0           ;   registers while they run
 dc_desc         equ     $8EDA           ; $8EDA-$8EDF  (2026-12-28) "Display Calls", loaded by the
                                         ;   Display Manager (apps/tdraw.asm): its descriptor
-barVec          equ     $8ECE           ; $8ECE-$8ECF  (2026-12-29) the task bar's routine, 0 none
-                                        ;   (kernal/mainloop.asm): A = 0 once a pass, before
-                                        ;   appMain; A = 1 the button went down or up (<mouseData),
-                                        ;   carry set: it was the bar's. Not called with 1 while a
-                                        ;   menu or a dialog box is open. Any register may change;
-                                        ;   near memory that is always mapped. Kept when a program
-                                        ;   is loaded; Start-up clears it
+                                        ; $8ECE-$8ECF free (2026-12-30: was barVec)
 barRows         equ     $8EFD           ; $8EFD  the rows at the screen's foot that are the bar's (0:
                                         ;   none): windows and the deskTop stay above them
 textTo          equ     $8EFE           ; $8EFE-$8EFF  (2026-12-29) where PutChar draws: 0 the

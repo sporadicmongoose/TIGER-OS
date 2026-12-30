@@ -15,7 +15,9 @@ The build stops here if
 - a piece has a JSR with an offset or by a pointer (k2_live looks for a BSR,
   LBSR, JSR ,X or JSR label before a return address);
 - what an interrupt or reading a sector runs has got into a piece
-  (tools/kpart.py's list)."""
+  (kernal/stem.txt);
+- there is more in the 64K than kernal/stem.txt allows: neither the stem's nor
+  used all the time, so it belongs in a piece."""
 import os
 import re
 import sys
@@ -105,6 +107,7 @@ def main(all_, lst, kout, pout):
         for w in P[i]["labs"]:
             if home.get(w, -1) >= 0 or w in stubs:
                 bad.append("%s is in part 2, and an interrupt or a sector's reading may run it (from %s)" % (w, seen[i]))
+    bad += kpart.check()
     if bad:
         sys.exit("k2split: " + "\nk2split: ".join(bad))
     s, i = sum(sum(p) for p in pieces) & 0xFFFF, idat - BASE

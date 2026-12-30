@@ -137,13 +137,13 @@ $(BUILD)/geosvars.inc: tools/mkvars.py kernal/kvars.inc | $(BUILD)
 $(BUILD)/geosjt.inc: tools/mkjt.py tools/geos_jumptable.txt tools/tiger_jumptable.txt kernal/*.asm | $(BUILD)
 	$(PYTHON) tools/mkjt.py tools/geos_jumptable.txt kernal/*.asm $@
 
-$(BUILD)/kernal.bin: kernal/*.asm kernal/*.inc include/*.inc $(BUILD)/font8.inc $(BUILD)/geosjt.inc $(BUILD)/tiger8.inc tools/k2split.py tools/kpart.py
+$(BUILD)/kernal.bin: kernal/*.asm kernal/*.inc include/*.inc $(BUILD)/font8.inc $(BUILD)/geosjt.inc $(BUILD)/tiger8.inc tools/k2split.py tools/kpart.py kernal/stem.txt
 	$(LWASM) $(ASFLAGS) -I kernal --format=raw --list=$(BUILD)/kernal.lst -o $(BUILD)/kernal.all kernal/kernal.asm
 	$(PYTHON) tools/k2split.py $(BUILD)/kernal.all $(BUILD)/kernal.lst $@ $(BUILD)/kpart2a.bin
 	@$(PYTHON) tools/kcheck.py $(BUILD)/kernal.lst $(BUILD)/kernal.bin || (rm -f $@; exit 1)
 
 # drive A's kind (driveType bits) for each boot disk: 80 DS 3.5" ($0F), 40 DS 5.25" ($06)
-$(BUILD)/kernal720.bin: kernal/*.asm kernal/*.inc include/*.inc $(BUILD)/font8.inc $(BUILD)/geosjt.inc $(BUILD)/tiger8.inc tools/k2split.py tools/kpart.py
+$(BUILD)/kernal720.bin: kernal/*.asm kernal/*.inc include/*.inc $(BUILD)/font8.inc $(BUILD)/geosjt.inc $(BUILD)/tiger8.inc tools/k2split.py tools/kpart.py kernal/stem.txt
 	$(LWASM) $(ASFLAGS) -DDRVA=15 -I kernal --format=raw --list=$(BUILD)/kernal720.lst -o $(BUILD)/kernal720.all kernal/kernal.asm
 	$(PYTHON) tools/k2split.py $(BUILD)/kernal720.all $(BUILD)/kernal720.lst $@ $(BUILD)/kpart2.bin
 	@$(PYTHON) tools/kcheck.py $(BUILD)/kernal720.lst $(BUILD)/kernal720.bin || (rm -f $@; exit 1)
@@ -705,7 +705,7 @@ $(BUILD)/desktop.mod: apps/desktop.asm apps/desktop/desktop.prof apps/desktop/*.
 	@$(PYTHON) -c "import sys; d=open('$@','rb').read(); p=((d[2]<<8|d[3])+(d[11]<<8|d[12])+255)//256; print('deskTop: %d of 22 pages' % p); sys.exit(p > 22)"
 
 # the Kernal's own labels for the manager modules outside it
-KSYMS := fh_desc scrXMax scrYMax g_dirty td_desc da_h da_evdt f_cur_fd xc_wdk dk_live dv_part dv_alsn dk_wr bv_rd bv_dci mm_dispose mm_newtop mm_start xc_start sp_drv dv_tab md_load md_free vm_desc vx_desc md_go rbf_dir mdl_d cf_load k_InpApply mm_alloc mm_rel mm_free_pages dt_evict td_evict ft_desc ft_busy dt_h app_h k_VMInfo k_SetDevice rbf_mount rbf_read_lsn rbf_write_lsn mooh_xfer vr_ent ftg_ix bv_fs vr_map vr_rel vr_len f_vlir_open svp_1 svp_2 sv_pool sv_nbk \
+KSYMS := m_bhold fh_desc scrXMax scrYMax g_dirty td_desc da_h da_evdt f_cur_fd xc_wdk dk_live dv_part dv_alsn dk_wr bv_rd bv_dci mm_dispose mm_newtop mm_start xc_start sp_drv dv_tab md_load md_free vm_desc vx_desc md_go rbf_dir mdl_d cf_load k_InpApply mm_alloc mm_rel mm_free_pages dt_evict td_evict ft_desc ft_busy dt_h app_h k_VMInfo k_SetDevice rbf_mount rbf_read_lsn rbf_write_lsn mooh_xfer vr_ent ftg_ix bv_fs vr_map vr_rel vr_len f_vlir_open svp_1 svp_2 sv_pool sv_nbk \
 	sw_tab curDrive ld_res ld_h mdl_base hw_desc rb_desc RBF_DD_DSK SW_ENT SW_DRV SW_DSK SW_LSN SW_SLOTS SW_FD RBF_FD_SEG
 # and the Toolkit's (it has the GEOS variables too, so not curDrive)
 TKSYMS := rbf_up bw_put t_fblk g_dirty db_fi db_cmds t_rel mn_kbd mk_type mc_hit mn_invert mn_i menuOptionTab menuOptNumber rbf_mount sp_get GEO_MAGIC_0 GEO_MAGIC_1 GEO_MAGIC_2 vr_ent vr_map vr_ep vr_tl vr_rel vr_len vr_lsn vr_l0 vr_n vr_ob vr_nb vr_rs rbf_scratch rbf_mapb rbf_mapw rbf_msec rbf_total rbf_write_lsn f_vlir_fd f_lsn_to_geos GEO_HDR_OFF rbf_mount rbf_read_lsn rbf_dir rbf_root_fd rs_fs ff_dir RBF_FD_SEG RBF_DIR_FD RBF_DIR_ENT \
@@ -1044,7 +1044,7 @@ $(BUILD)/math6309.mod: apps/mathlib.asm apps/tbfloat.asm apps/tbf6309.asm apps/t
 tests: $(BUILD)/test35.dsk $(BUILD)/tiger.dsk $(BUILD)/tigeros.dsk $(BUILD)/applications.dsk $(BUILD)/kernal720.img $(BUILD)/kernal.img $(BUILD)/speech.mod $(BUILD)/test_fdc.bin $(BUILD)/sched.mod $(BUILD)/sched3.mod $(BUILD)/moohsd512.mod $(BUILD)/ide512.mod $(BUILD)/moohsd.mod $(BUILD)/idedrv.mod $(BUILD)/sound3.mod $(BUILD)/video.mod $(BUILD)/vidvdg.mod $(BUILD)/vidgime.mod $(BUILD)/video3.mod $(BUILD)/desk3.mod $(BUILD)/save3.mod $(BUILD)/vhddrv.mod $(BUILD)/psgdrv.mod $(BUILD)/tigerhd.vhd
 	@$(PYTHON) tools/drawcheck.py || exit 1   # (2026-12-28: the Kernal draws through the jump table)
 	@$(PYTHON) tools/hwcheck.py --strict || exit 1   # (2026-12-22: no new direct hardware use outside hw.asm and drivers/)
-	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_plat test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_video3 test_vhd test_hddrv test_psg test_part test_mkpart test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr test_linmem test_chess test_hyfs test_bankdrv test_hypool test_hycheck test_hyfsview test_tdraw test_sdk test_sleep test_tbrun test_mathlib test_mkfar test_dispcalls test_scroll test_clip test_draw3 test_draw4 test_drawlib test_winmgr test_fdlib test_ttyld test_ansi test_textto test_terminal test_syspiece; do \
+	@fail=0; for t in test_disk test_files test_fdc test_util test_math test_module test_memory test_sim6809 test_toolkit test_mooh test_plat test_speech test_synth test_snap test_bigbox test_kbd test_sndclose test_ambient test_registry test_devtab test_sched test_sched3 test_video3 test_vhd test_hddrv test_psg test_part test_mkpart test_tbfloat test_tbmath test_tbvar test_tbtok test_tbexpr test_linmem test_chess test_hyfs test_bankdrv test_hypool test_hycheck test_hyfsview test_tdraw test_sdk test_sleep test_tbrun test_mathlib test_mkfar test_dispcalls test_scroll test_clip test_draw3 test_draw4 test_drawlib test_winmgr test_fdlib test_ttyld test_ansi test_textto test_terminal test_syspiece test_stem; do \
 		printf "%s: " $$t; $(PYTHON) tools/$$t.py > $(BUILD)/$$t.log 2>&1 || fail=1; tail -1 $(BUILD)/$$t.log; done; \
 		if [ $$fail = 1 ]; then echo "tests: FAILED (build/coco2/<test>.log)"; exit 1; fi
 

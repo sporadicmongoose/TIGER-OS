@@ -1644,7 +1644,7 @@ vbk_f           lda     ,x
                 lbsr    vm_sfree
                 bra     vbk_no
 vbk_s           anda    #VP_HI          ; its slot: one of the blocks?
-                bne     vbk_no          ;   (backed: no)
+                bne     vbk_cd          ;   (backed: a program's code only)
                 ldb     1,x
                 cmpb    moohN
                 bhs     vbk_no
@@ -1655,6 +1655,239 @@ vbk_ok          tfr     b,a
 vbk_no          ldx     #INSUFF_SPACE
                 orcc    #CC_C
 vbk_x           puls    u,pc
+vbk_cd          bsr     ci_in
+                bcc     vbk_ok
+                bra     vbk_no
+
+; ci_in (2026-12-30): X = the entry of vm_vp, a page still in its file: if it is a
+; program's code (vmbank.asm) it is read into a block now, B = the block; carry
+; set: it stays there. With no block free, one with code that nobody waits in is
+; taken, for that can be read again. (A 128K Color Computer 3: the deskTop's code
+; took all three blocks, and no accessory in banks could start.)
+ci_in           stx     ci_x,pcr
+                ldb     vm_vp
+                lbsr    ci_code
+                bcs     ci_r
+                stu     ci_e,pcr
+                lbsr    vm_salloc       ; Y = a free slot: a block?
+                bcs     ci_st
+                tfr     y,d
+                tsta
+                bne     ci_sf
+                cmpb    moohN
+                blo     ci_go
+ci_sf           lbsr    vm_sfree        ; (the swap file's: slower than this)
+ci_st           ldb     ci_ck,pcr       ; the next one round that may go
+                lda     #VM_PAGES
+                sta     ci_n,pcr
+ci_l            incb
+                andb    #VM_PAGES-1
+                ldx     #VM_PT
+                abx
+                abx
+                lda     ,x
+                anda    #VP_USED|VP_RAM|VP_SWAP|VP_HI
+                cmpa    #VP_USED|VP_SWAP
+                bne     ci_nx
+                lda     1,x
+                cmpa    moohN
+                bhs     ci_nx
+                bsr     ci_code
+                bcs     ci_nx
+                bsr     ci_wait
+                bne     ci_tk
+ci_nx           dec     ci_n,pcr
+                bne     ci_l
+ci_no           orcc    #CC_C
+ci_r            rts
+ci_tk           stb     ci_ck,pcr
+                lda     1,x             ; its block; it is in its file again
+                pshs    a
+                lda     #VP_USED|VP_SWAP|(BK_SLOT/256)
+                addb    #BK_SLOT&255
+                std     ,x
+                puls    b
+ci_go           stb     ci_b,pcr
+                com     m_bhold         ; (as farcall.asm's: the button as it was)
+                ldb     #1              ; a page of the pool to read through
+                jsr     mm_alloc
+                stx     ci_bf,pcr
+                bcs     ci_nb
+                lbsr    ci_read
+                pshs    cc
+                ldx     ci_bf,pcr
+                ldb     #1
+                jsr     mm_rel
+                puls    cc
+ci_nb           lda     #3              ; (the carry kept)
+                sta     m_bhold
+                ldb     ci_b,pcr
+                bcs     ci_bad
+                lda     #VP_USED|VP_SWAP
+                std     [ci_x,pcr]
+                rts                     ; (the carry clear)
+ci_bad          clra
+                tfr     d,y
+                lbsr    vm_sfree
+                bra     ci_no
+
+; B = a page: a program's code? Carry clear, U = its handle's entry. B, X kept
+ci_code         lbsr    bk_find
+                bcs     ci_cx
+                tst     BK_DRV,u
+                bmi     ci_cx           ; (the carry clear)
+                orcc    #CC_C
+ci_cx           rts
+
+; B = a page: Z set if it runs, or a far call on the stack goes back to it (a
+; library's call in between may have noted its block). The stack: fc_ret's
+; address, the segment (farcall.asm; fc_ret is found from the vector). B, X kept
+ci_wait         stb     ci_v,pcr
+                cmpb    fc_cur
+                beq     ci_wx
+                cmpb    vm_vp
+                beq     ci_wx
+                pshs    x
+                ldx     SV_SWI3+1
+                leax    FC_RETO,x
+                stx     ci_fr,pcr
+                leax    ,s
+                cmpx    #STACK_BASE     ; (a task's own stack: not looked into)
+                blo     ci_wy
+ci_wl           cmpx    #STACK_TOP-3
+                bhs     ci_wn
+                ldd     ,x+
+                cmpd    ci_fr,pcr
+                bne     ci_wl
+                lda     1,x
+                cmpa    ci_v,pcr
+                bne     ci_wl
+ci_wy           clra
+                fcb     $8C             ; (cmpx: over the lda)
+ci_wn           lda     #1
+                puls    x
+                ldb     ci_v,pcr
+                tsta
+ci_wx           rts
+
+; the page's 32 sectors into the block, then its addresses put right in it (as
+; cd_fix does in a frame)
+ci_read         clr     pv_sz,pcr
+                clr     bg_tag,pcr      ; (pv_bmc is used)
+                clr     ci_p,pcr
+ci_rl           ldd     #1              ; (vm_wr 0, one sector)
+                sta     vm_wr
+                stb     pv_np
+                lda     ci_p,pcr
+                sta     pv_pc
+                clra
+                ldb     vm_vp
+                addd    #BK_SLOT
+                tfr     d,y
+                ldx     ci_bf,pcr
+                lbsr    vm_sio
+                lbcs    ci_rx
+                lda     ci_p,pcr
+                ldb     #1
+                lbsr    ci_io
+                inc     ci_p,pcr
+                lda     ci_p,pcr
+                cmpa    #32
+                blo     ci_rl
+                clr     ci_p,pcr        ; the unit's first sector in the page
+                lda     #$FF
+                sta     ci_lt,pcr
+                sta     ci_dp,pcr
+ci_u            ldu     ci_e,pcr
+                lda     ci_p,pcr
+                adda    BK_UN,u
+                deca
+                lbsr    ci_lst
+                ldd     254,x
+                beq     ci_un
+                std     ci_lp,pcr
+                ldd     #$FFFF
+                std     ci_ad,pcr
+ci_f            lda     ci_lp,pcr       ; the list's next byte
+                adda    ci_p,pcr
+                lbsr    ci_lst
+                ldb     ci_lp+1,pcr
+                abx
+                ldb     ,x
+                beq     ci_un
+                ldx     ci_lp,pcr
+                leax    1,x
+                stx     ci_lp,pcr
+                pshs    b
+                clra
+                addd    ci_ad,pcr
+                std     ci_ad,pcr
+                puls    b
+                incb
+                beq     ci_f
+                lda     ci_ad,pcr       ; that sector into the buffer, the one
+                adda    ci_p,pcr        ;   back first
+                cmpa    ci_dp,pcr
+                beq     ci_fs
+                pshs    a
+                bsr     ci_put
+                puls    a
+                sta     ci_dp,pcr
+                clrb
+                bsr     ci_io
+ci_fs           ldx     ci_bf,pcr
+                ldb     ci_ad+1,pcr
+                abx
+                ldu     ci_e,pcr
+                lda     ,x
+                adda    BK_BS,u
+                sta     ,x
+                bra     ci_f
+ci_un           ldu     ci_e,pcr
+                lda     ci_p,pcr
+                adda    BK_UN,u
+                sta     ci_p,pcr
+                cmpa    #32
+                lblo    ci_u
+                bsr     ci_put
+                andcc   #~CC_C
+ci_rx           rts
+; the buffer's sector back into the block, if it holds one
+ci_put          lda     ci_dp,pcr
+                bmi     ci_rx
+                ldb     #1
+; A = a sector of the page: between the buffer and the block, B = 1 into it
+ci_io           ldx     ci_bf,pcr
+ci_ix           sta     pv_pc
+                stb     vm_wr
+                stx     vm_mem
+                clra
+                ldb     ci_b,pcr
+                tfr     d,y
+                lbra    vm_piece_mx
+; A = a sector of the page: X = pv_bmc, holding it
+ci_lst          leax    pv_bmc,pcr
+                cmpa    ci_lt,pcr
+                beq     ci_rx
+                sta     ci_lt,pcr
+                clrb
+                pshs    x
+                bsr     ci_ix
+                puls    x,pc
+
+ci_x            fdb     0               ; the page's entry,
+ci_e            fdb     0               ;   its handle's in bk_tab,
+ci_b            fcb     0               ;   its block
+ci_ck           fcb     0               ; the page that gave a block last
+ci_n            fcb     0
+ci_v            fcb     0
+ci_fr           fdb     0
+ci_p            fcb     0
+ci_lt           fcb     0               ; the sector in pv_bmc,
+ci_dp           fcb     0               ;   in the buffer,
+ci_bf           fdb     0               ;   its page
+ci_lp           fdb     0               ; the list: its next byte,
+ci_ad           fdb     0               ;   the last address
 
                 endc
 vm_reset        clra                    ; no frame kept for code

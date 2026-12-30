@@ -457,6 +457,11 @@ a Color Computer 3.
   (`cd_fix`). It is never written. When the pool has no room for something else, frames with code that neither runs nor
   waits are given up (`fc_give`, apps/farcall.asm).
 - **With a MOOH or a Color Computer 3** the blocks are filled once, at that call (`vb_fill`); no frame is used.
+- **More code than blocks** (2026-12-30; a Color Computer 3 with 128K has three): what found no block stays in its file. When
+  a far call needs it, VMBlock reads it into a block (`ci_in` in vmmgr.asm), in place of code that nobody waits in: not the
+  segment that runs, nor one a far call on the system's stack goes back to, as a library called from there may have noted its
+  block. That one is read again when it is next called. It needs one page of the pool while it reads. If every block's code
+  waits, a frame in the pool is asked for as before.
 - **"VM Bank"** (apps/vmbank.asm, 1.0K) does the call, read in for it as "VM Load" is.
 - **"VM Core"** (apps/vmmgr.asm with `VMCORE`, 1.9K) is loaded in place of the VM Manager (7.1K) on a machine with no MMU
   when bit 1 is set: code only, no data (VMAlloc answers INSUFF_SPACE), no swap. It takes a second frame only when the

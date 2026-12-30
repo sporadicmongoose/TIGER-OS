@@ -116,8 +116,6 @@ p_x             rts
 ; A = the item: its name -> utilName. No room for it beside the program that
 ; runs (Panels, and on a stock 64K the UI Library): to the deskTop instead
 m_acc           pshs    a
-                ldx     #gs_desc        ; (2026-12-30: Text Box, 4 pages, left in the
-                jsr     md_free         ;   middle by a menu worked from the keyboard)
                 ldb     #27             ; Settings: Panels' pages
                 cmpa    #2
                 beq     ma_n
@@ -128,6 +126,13 @@ m_acc           pshs    a
                 bne     ma_n            ;   block of its own
                 addb    #18
 ma_n            pshs    b
+                ldx     #gs_desc        ; the Text Box goes, as when it is started:
+                ldd     da_sv_vec+keyVector-appMain ; a menu worked by the keyboard
+                subd    4,x             ;   (MD_VEC) has it in the middle. Not while the
+                cmpd    #$0400          ;   program here has a line typed (its key
+                blo     ma_a            ;   routine is in there then)
+                jsr     md_free
+ma_a            ldb     ,s
                 jsr     mm_alloc
                 puls    b
                 bcs     m_noro
