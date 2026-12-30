@@ -127,6 +127,19 @@ for m in MODES:
     VIEWS["%dX%dX%d" % m] = (CC3, "rgb", None, lambda m=m: any3(*m))
 
 
+def swatches(css, what="chart"):
+    """the 256 on two colors (art/look_rg6_256.py)"""
+    with tempfile.NamedTemporaryFile() as f:
+        subprocess.run([sys.executable, os.path.join(os.path.dirname(HERE), "look_rg6_256.py"), what, f.name], check=True)
+        q = open(f.name, "rb").read()
+    return build2([[q[y * 32 + x // 8] >> 7 - x % 8 & 1 for x in range(256)] for y in range(192)], css)
+
+
+VIEWS["SW256BW"] = (CC2, "cmp", None, lambda: swatches(8))
+VIEWS["SW256GREEN"] = (CC2, "cmp", "s", lambda: swatches(0))
+VIEWS["SW256TV"] = (CC2, "cmp-br", "s", lambda: swatches(8, "tvchart"))
+
+
 def rg6(css):
     """a Color Computer 2, by the same rules"""
     return build2(TV.desktop(False), css)
