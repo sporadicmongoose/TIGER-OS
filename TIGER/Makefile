@@ -418,9 +418,10 @@ $(BUILD)/tigerhdlaunch720.dsk: $(BUILD)/boot.bin $(BUILD)/kernal720.img $(BUILD)
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" $(HDUTILS) $@
 
 # (0.738) an emulator's virtual hard disk (VCC, MAME): drive C the .vhd
+# (no System Pieces: this 35-track disk is full, and the hard drive has them)
 $(BUILD)/tigervhdlaunch.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/drivers.mod $(BUILD)/kpart2.mod $(SYSMOD) $(BUILD)/iomgr.mod $(BUILD)/hyfs.mod $(BUILD)/hyfsgate.mod $(BUILD)/hyfswr.mod $(BUILD)/hyfsmem.mod $(BUILD)/hypool.mod $(BUILD)/sched.mod $(BUILD)/sched3.mod $(BUILD)/vhddrv.mod tools/mkdsk.py tools/mkrbf.py $(BUILD)/bootl.bin $(BUILD)/bootdgn.bin $(BUILD)/kernaldg.img
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py $(THREEWAY) --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" \
-		--runtime --drives 3,0x01,0x73,0 --util "Drivers=$(BUILD)/drivers.mod" --util "Kernal Part 2=$(BUILD)/kpart2.mod" $(SYSUTIL) --util "I/O Manager=$(BUILD)/iomgr.mod" --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Gate=$(BUILD)/hyfsgate.mod" --util "HyFS Write=$(BUILD)/hyfswr.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" $@
+		--runtime --drives 3,0x01,0x73,0 --util "Drivers=$(BUILD)/drivers.mod" --util "Kernal Part 2=$(BUILD)/kpart2.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Gate=$(BUILD)/hyfsgate.mod" --util "HyFS Write=$(BUILD)/hyfswr.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" $@
 
 # (2026-12-15) the TTGO VGA32 board (an ESP32 Color Computer on VGA): the
 # same disks with TIGER Prefs' pointer the "Right mouse" (its PS/2 mouse
@@ -434,7 +435,7 @@ $(BUILD)/ttgohd.vhd: $(BUILD)/tigerhd.vhd
 	$(PYTHON) tools/mkhdd.py --system $(BUILD)/tiger.dsk --apps $(BUILD)/applications.dsk --drives 1,0,0,0 --mouse $(ANYBOOT) $@
 $(BUILD)/ttgovhdlaunch.dsk: $(BUILD)/tigervhdlaunch.dsk
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py $(THREEWAY) --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" \
-		--runtime --drives 3,0x01,0x73,0 --mouse --util "Drivers=$(BUILD)/drivers.mod" --util "Kernal Part 2=$(BUILD)/kpart2.mod" $(SYSUTIL) --util "I/O Manager=$(BUILD)/iomgr.mod" --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Gate=$(BUILD)/hyfsgate.mod" --util "HyFS Write=$(BUILD)/hyfswr.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" $@
+		--runtime --drives 3,0x01,0x73,0 --mouse --util "Drivers=$(BUILD)/drivers.mod" --util "Kernal Part 2=$(BUILD)/kpart2.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "HyFS=$(BUILD)/hyfs.mod" --util "HyFS Gate=$(BUILD)/hyfsgate.mod" --util "HyFS Write=$(BUILD)/hyfswr.mod" --util "Virtual HD=$(BUILD)/vhddrv.mod" $@
 
 # (0.616) the CoCo SDC (2026-11-14): a launch disk for the SD
 # card's drive 0 (booted and read as a floppy, the SDC's own side), drive C
