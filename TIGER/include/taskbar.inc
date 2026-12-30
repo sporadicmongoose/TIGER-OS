@@ -26,5 +26,7 @@ TF_HERE         equ     2               ; only says that it is there
 TF_DESK         equ     3               ; the deskTop's bar. X = its windows: how
                                         ;   many (2 at most), then for each 1 for
                                         ;   the front one and (2) its title
+TF_CLOCK        equ     4               ; the clock alone, on the deskTop's
+CLKW            equ     48              ; its room at the right
 BTN             equ     WIDEST-3        ; a button's last dot, from its first
 TB_PIECE        equ     3               ; the far part: the first of SYSPIECES

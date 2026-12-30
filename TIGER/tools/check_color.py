@@ -48,8 +48,9 @@ def start(i, cfg, how, img):
             b[at + 24], n = cfg, n + 1
     open(hd, "wb").write(b)
     go(["at 60 key enter", "at 100 key enter", "at 260 shot " + f + "_", "end 261"])
-    im = Image.open(f + "_1").convert("L")      # the menu bar, white across the top; a box over the desk: grey
-    row = [im.getpixel((x, 36 if cfg < 7 else 62)) for x in range(im.width)]
+    im = Image.open(f + "_1").convert("L")      # the task bar (2026-12-30), white across the foot; a box over the
+    row = max(([im.getpixel((x, y)) for x in range(im.width)] for y in range(400, 470)),    # desk: grey
+              key=lambda r: sum(p > 200 for p in r))
     ok = n > 0 and im.size == (640, 480) and sum(p > 200 for p in row) > 600
     print("check_color: screen %d, %-7s, %-5s: %s" % (cfg, how, img, "ok" if ok else "FAILED"), flush=True)
     return ok

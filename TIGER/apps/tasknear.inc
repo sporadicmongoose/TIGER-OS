@@ -106,6 +106,7 @@ bs_2            tfr     x,d
                 bne     bs_1
                 leas    1,s
                 tfr     x,d
+                eorb    minutes         ; (its clock)
                 rts
 
 b_vars          zmb     V_SIZE

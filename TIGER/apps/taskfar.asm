@@ -24,6 +24,7 @@
                 andcc   #$FE            ; TF_HERE: it is there
                 rts
                 lbra    tf_desk
+                lbra    tf_clock
 
 ; a press in the bar's rows
 tf_click        ldd     <mouseXPos
@@ -202,13 +203,23 @@ td_1            lda     ,x+
                 leay    F_AT,u
                 clrb
                 DRAW    DR_TEXT
+                ldd     scrWidth        ; the clock
+                subd    #CLKW-2
+                std     F_AT,u
+                leas    -10,s
+                leax    ,s
+                lbsr    tf_time
+                leay    F_AT,u
+                clrb
+                DRAW    DR_TEXT
+                leas    10,s
                 ldd     #4              ; (the titles': where from here on)
                 std     F_AT,u
                 ldy     F_V,u
                 tst     V_N,y
                 beq     td_x
                 ldd     scrWidth        ; how wide: as many as there are, or
-                subd    #FIRST+2        ;   the widest
+                subd    #FIRST+2+CLKW        ;   the widest
                 pshs    d
                 ldb     V_N,y
                 clra
@@ -345,6 +356,7 @@ tf_desk         ldb     ,x+
                 clr     <currentMode
                 lda     #127
                 jsr     PutChar
+                lbsr    tf_clock
                 ldd     #FIRST
                 std     K_X,s
 tk_1            dec     K_N,s
@@ -442,3 +454,76 @@ tk_side         std     <r4             ; D = x: a line down the button's side
                 sta     <r3H
                 lda     #$FF
                 jmp     VerticalLine
+
+; the clock at the bar's right, on the deskTop (a program's: tf_draw)
+tf_clock        leas    -10,s
+                clra
+                jsr     SetPattern
+                lda     scrHeight
+                deca
+                sta     <r2H
+                suba    #ROWS-2
+                sta     <r2L
+                adda    #8
+                pshs    a
+                ldd     scrWidth
+                subd    #1
+                std     <r4
+                subd    #CLKW-1
+                std     <r3
+                pshs    d
+                jsr     Rectangle
+                puls    d
+                addd    #2
+                std     <r11
+                puls    a
+                sta     <r1H
+                leax    ,s
+                bsr     tf_time
+                stx     <r0
+                jsr     UseSystemFont
+                clr     <currentMode
+                jsr     PutString
+                leas    10,s
+                andcc   #$FE
+                rts
+; X = 10 bytes: the time in them, "12:01 PM" or "18:01"; X kept
+tf_time         pshs    x
+                lda     hour
+                ldb     clkFmt
+                bitb    #CLK_24H
+                bne     tt_24
+                tsta
+                bne     tt_1
+                lda     #12
+tt_1            cmpa    #12
+                bls     tt_24
+                suba    #12
+tt_24           bsr     tt_2d
+                lda     #':
+                sta     ,x+
+                lda     minutes
+                bsr     tt_2d
+                ldb     clkFmt
+                bitb    #CLK_24H
+                bne     tt_e
+                lda     #$20
+                sta     ,x+
+                ldd     #'A*256+'M
+                pshs    a
+                lda     hour
+                cmpa    #12
+                puls    a
+                blo     tt_am
+                lda     #'P
+tt_am           std     ,x++
+tt_e            clr     ,x
+                puls    x,pc
+tt_2d           ldb     #'0-1           ; A = 0 to 99: two figures
+tt_3            incb
+                suba    #10
+                bhs     tt_3
+                adda    #10+'0
+                exg     a,b
+                std     ,x++
+                rts

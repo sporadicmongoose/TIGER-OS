@@ -169,13 +169,91 @@ dtq_rd          pshs    u
 dt_tk           fdb     0
 
 ; the menu bar for where the window is: the Trash's or the folders'
-dt_menu_on      leax    app_menu,pcr
+dt_menu_on      tst     barRows
+                beq     dmo_0
+                tst     dt_win_open,pcr ; the menus are the window's: none open,
+                bne     dmo_w           ;   none there
+                lda     <mouseOn
+                anda    #~SET_MENUON
+                sta     <mouseOn
+                rts
+dmo_w           bsr     dt_menu_at
+dmo_0           leax    app_menu,pcr
                 tst     dt_in_trash,pcr
                 beq     dmo_1
                 leax    trash_menu,pcr
 dmo_1           stx     <r0
                 clra
                 jmp     DoMenu
+
+; (2026-12-30) with the task bar: TIGER's and the apps menu are the start
+; menu's, so both bars begin at "file". Once: the tables are this program's own
+dt_menu_cut     lda     app_menu+6,pcr
+                cmpa    #7
+                bne     dmc_x
+                leax    app_menu+7,pcr
+                ldd     #5*256+5*5
+                bsr     dmc_1
+                leax    trash_menu+7,pcr
+                ldd     #2*256+2*5
+                bsr     dmc_1
+                ldd     m_file+2,pcr    ; where it begins now
+                std     app_menu+2,pcr
+                std     trash_menu+2,pcr
+dmc_x           rts
+dmc_1           sta     -1,x            ; A titles, B bytes, two titles further on
+dmc_2           lda     10,x
+                sta     ,x+
+                decb
+                bne     dmc_2
+                rts
+; both bars and what hangs from them to the front window's menu line, from
+; where they were last
+dt_menu_at      pshs    u
+                ldd     dt_wpx
+                addd    #DT_WL+1
+                subd    app_menu+2,pcr
+                pshs    d
+                lda     dt_wpy
+                adda    #DT_WT-DT_MR+11
+                suba    app_menu,pcr
+                pshs    a
+                leau    ,s              ; U = down, (2) right
+                leax    app_menu,pcr
+                bsr     dma_1
+                leax    trash_menu,pcr
+                bsr     dma_1
+                leax    m_file,pcr
+                bsr     dma_1
+                leax    m_folder,pcr
+                bsr     dma_1
+                leax    m_view,pcr
+                bsr     dma_1
+                leax    m_disk,pcr
+                bsr     dma_1
+                leax    m_options,pcr
+                bsr     dma_1
+                leax    m_trash,pcr
+                bsr     dma_1
+                leas    3,s
+                puls    u
+                ldd     dt_wpx          ; the bars to the window's right side
+                addd    #DT_WR-1
+                std     app_menu+4,pcr
+                std     trash_menu+4,pcr
+                rts
+dma_1           lda     ,x              ; X = a menu
+                ldb     1,x
+                adda    ,u
+                addb    ,u
+                std     ,x
+                ldd     2,x
+                addd    1,u
+                std     2,x
+                ldd     4,x
+                addd    1,u
+                std     4,x
+                rts
 
                 include "../fm/trash.asm"
 ; the Trash accessory run (empty, put back), the window read again after it

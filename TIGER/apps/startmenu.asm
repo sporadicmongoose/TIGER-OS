@@ -51,7 +51,13 @@ da_start        lda     daReply
                 leax    s_start,pcr     ; an application was chosen
                 lda     #3
                 lbra    ask
-ds_menu         lda     scrHeight       ; more than 192 rows: that much lower, and
+ds_menu         tst     wm_desc         ; from the deskTop: Computer, where a program
+                bpl     ds_0            ;   has "deskTop"
+                ldd     #i_c
+                std     menu+7+5,pcr
+                ldd     #m_acc
+                std     menu+7+5+3,pcr
+ds_0            lda     scrHeight       ; more than 192 rows: that much lower, and
                 suba    #192            ;   the rows that TIGER doesn't keep for
                 beq     ds_1            ;   an accessory (see above) kept here
                 sta     yo,pcr
@@ -154,7 +160,7 @@ ma_3            ldb     ,x+
                 inc     daReply
                 lbra    done
 names           fcn     "Programs"      ; (in the items' order)
-                fcb     0               ; (deskTop)
+                fcn     "Computer"      ; (from the deskTop, in its place)
                 fcn     "Settings"
                 fcn     "Disk Utilities"
                 fcn     "System Info"
@@ -260,6 +266,7 @@ menu            fcb     MT,MB
                 fdb     m_shut
 i_1             fcn     "Programs..."
 i_2             fcn     "deskTop"
+i_c             fcn     "Computer..."
 i_3             fcn     "Settings..."
 i_4             fcn     "Disk Utilities..."
 i_5             fcn     "System Info"

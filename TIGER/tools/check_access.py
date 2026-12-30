@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
-"""check_access.py - the TIGER menu's accessories opened from the deskTop and
+"""check_access.py - the TIGER menu's accessories (the start menu's, with the task bar) opened from the deskTop and
 closed again, in XRoar, started from a HyFS hard drive through Thistle
 (2026-12-28; Settings froze a Color Computer 3 from 0.8.42 to 0.8.45, and no
 check opened it). Each must change the screen, and BREAK (or the close box) bring the deskTop
@@ -20,6 +20,8 @@ SH = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else None
 M = {"stock": [], "mooh": ["--mooh"], "coco3": ["--machine", "coco3"],
      "coco3-128": ["--machine", "coco3", "--", "-ram", "128"]}
 ITEMS = [("Settings", 50), ("System Info", 61), ("Task Manager", 72, 5), ("Calculator", 83), ("Notepad", 104)]
+# (2026-12-30) with extended RAM there is the task bar: the start menu's items
+BAR = [("Settings", 114), ("System Info", 136), ("Task Manager", 147, 5), ("Programs", 92, 29, 198), ("Computer", 103, 28, 234)]
 subprocess.run(["make", "-s", B + "tigerhy.vhd", B + "thistle.dsk"], check=True, stdout=subprocess.DEVNULL)
 
 
@@ -32,7 +34,12 @@ def dots(a, b):
     return d.histogram()[255]
 
 
+def items(mach):
+    return ITEMS if mach.startswith("stock") else BAR
+
+
 def run(mach, late=0):
+    ITEMS, head = items(mach), "8 5" if mach.startswith("stock") else "8 186"
     t = tempfile.mkdtemp(prefix="access")
     hd, dsk = t + "/h.vhd", t + "/t.dsk"
     rbf = mach.endswith("-rbf")          # (2026-12-28) from the RBF drive too
@@ -42,8 +49,8 @@ def run(mach, late=0):
     n = 225 + late      # (a poked pointer's click is missed now and then: tried again later)
     g = 9 + late        # (2026-12-28) the item's click after the menu's: later too, a poke at one moment closes the menu
     for i, (_, y, *x) in enumerate(ITEMS):
-        shut = ["at %d point 245 %d" % (n + 37, x[0]), "at %.1f click" % (n + 37.3)] if x else ["at %d key break" % (n + 37)]
-        s += ["at %d point 8 5" % n, "at %.2f point 8 5" % (n + .25), "at %.2f point 8 5" % (n + .29), "at %.1f click" % (n + .3), "at %d point 10 %d" % (n + g + 0, y), "at %.2f point 10 %d" % (n + g + .25, y), "at %.2f point 10 %d" % (n + g + .29, y), "at %.1f click" % (n + g + .3),
+        shut = ["at %d point %d %d" % (n + 37, (x + [245])[1], x[0]), "at %.1f click" % (n + 37.3)] if x else ["at %d key break" % (n + 37)]
+        s += ["at %d point %s" % (n, head), "at %.2f point %s" % (n + .25, head), "at %.2f point %s" % (n + .29, head), "at %.1f click" % (n + .3), "at %d point 40 %d" % (n + g + 0, y), "at %.2f point 40 %d" % (n + g + .25, y), "at %.2f point 40 %d" % (n + g + .29, y), "at %.1f click" % (n + g + .3),
               "at %d shot %s/open%d" % (n + 36, t, i)] + shut + ["at %d point 128 150" % (n + 55),
               "at %d shot %s/back%d" % (n + 74, t, i)]
         n += 78

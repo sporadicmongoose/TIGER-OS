@@ -180,7 +180,10 @@ de_dr           inc     dt_nodesk,pcr   ; (0.657; 2026-11-17: at
 ; deskTop's recoverVector (0.525): what the save-under area could not
 ; keep, the deskTop draws again
 dt_redraw_all   lbsr    dt_draw_all
+                tst     barRows         ; (the task bar: the window drew it)
+                bne     dtra_x
                 jmp     ReDoMenu
+dtra_x          rts
 
 ; Lay out what depends on the system font's widths (2026-11-01:
 ; the 2-pixel font is about a quarter wider): the menu bar is as wide as its
@@ -212,7 +215,12 @@ dt_layout       ldd     scrWidth
                 sta     dt_sbt,pcr       ; the bottom row (191)
                 suba    #34
                 sta     dt_iy,pcr       ; the lowest icons' top (157)
-                jsr     UseSystemFont
+                tst     barRows         ; (2026-12-30: the task bar has the clock,
+                beq     dly_t           ;   and each window its menus, as CUA has
+                ldd     scrWidth        ;   it: no line at the top)
+                std     dt_clk_l,pcr
+                lbra    dt_menu_cut
+dly_t           jsr     UseSystemFont
                 ldd     #0
                 std     dt_lw,pcr
                 leax    app_menu,pcr
@@ -372,7 +380,9 @@ dda_d           lda     #DT_PAT_DESK
                 std     <r4
                 lbsr    dt_drect
 
-dda_t           ; 2. The top line (TIGER's UI, 0.527): white across the
+dda_t           tst     barRows
+                bne     dda_nt
+                ; 2. The top line (TIGER's UI, 0.527): white across the
                 ; screen with one line under it; the menu bar (the Kernal's)
                 ; and the clock (no box) share it
                 clra
@@ -391,6 +401,7 @@ dda_t           ; 2. The top line (TIGER's UI, 0.527): white across the
                 jsr     HorizontalLine
 
                 lbsr    dt_clock_draw   ; the time (dt_clock_draw)
+dda_nt
 
                 ; 4. The desk's icons (2026-12-28: each where it was put): under
                 ; the window, so all of them, covered or not
@@ -482,7 +493,10 @@ dt_w2new        sta     w2_dv,pcr
                 sta     w2_vw,pcr
                 lda     dt_wpy
                 adda    #24
-                cmpa    #66
+                ldb     dt_sbt,pcr      ; (its foot above the desk's: 66)
+                subb    #DT_WB+1
+                pshs    b
+                cmpa    ,s+
                 bls     dwn_y
                 clra
 dwn_y           sta     w2_y,pcr
@@ -511,8 +525,14 @@ dt_inw2         tst     w2_on,pcr
                 bhs     diw_no
                 lda     <mouseYPos
                 suba    w2_y,pcr
+; A = a row, less the window's place: carry set: in it
+dt_yin          tst     barRows         ; (its title is higher, dt_up)
+                bne     dyi_b
                 suba    #DT_WT
                 cmpa    #DT_WB+2-DT_WT
+                rts
+dyi_b           suba    #DT_WT-DT_MR
+                cmpa    #DT_WB+2-DT_WT+DT_MR
                 rts
 diw_no          andcc   #~CC_C
                 rts
@@ -525,13 +545,18 @@ diw_no          andcc   #~CC_C
 ;               within the disk ("/USER/Letters"), cut from the left
 ;   y 38..111   the icons, two rows of four, names on one line
 ;   y 114..123  the status line: "n files  nnnK free", the pages "< 1/2 >"
+; With the task bar (2026-12-30) the title is DT_MR rows higher, where the menu
+; bar's line was, and the window's own menus have the rows between it and the
+; folder line; from there down it is the same
+DT_MR           equ     13
 DT_WL           equ     3
 DT_WT           equ     15
 DT_WR           equ     214
 DT_WB           equ     124
 dt_draw_window
-                bsr     dt_wrect
+                lbsr    dt_wrect
                 fcb     DT_WT,DT_WB,DT_WL,DT_WR
+                lbsr    dt_up
                 UI      UI_FRAME        ; (0.536: the UI Library)
                 ldd     #(DT_WT+22)*256+2 ; (0.551) the scroll bar: from the
                 adda    dt_wpy
@@ -547,8 +572,12 @@ dt_draw_window
                 lbsr    dt_draw_drives  ;   drive's label)
                 lbsr    dt_draw_footer
                 lbsr    dt_draw_grid
+                tst     barRows
+                beq     dt_wrl_x
+                lbsr    dt_menu_on      ; its menus, on its own line
                 lbra    dt_bar
-dt_wrule        bsr     dt_wrx
+dt_wrl_x        rts
+dt_wrule        lbsr    dt_wrx
                 pshs    x
                 jsr     Rectangle
                 puls    x,pc
@@ -586,6 +615,13 @@ dt_wrx          ldd     ,x++
                 addd    dt_wpx
                 std     <r4
                 rts
+; the box in r2L up to the title, where that is higher
+dt_up           tst     barRows
+                beq     dup_x
+                lda     <r2L
+                suba    #DT_MR
+                sta     <r2L
+dup_x           rts
 ; the pointer in the window's own dots: D = x, A = y
 dt_mx           ldd     <mouseXPos
                 subd    dt_wpx
@@ -644,7 +680,11 @@ dbr_a           stb     ,x+
                 sty     ,x++
                 rts
 ; a press in it: the emblem, or the button of the one behind
-dt_barclick     ldd     <mouseXPos
+dt_barclick     ldd     scrWidth        ; the clock
+                subd    #CLKW
+                cmpd    <mouseXPos
+                lbls    dt_clock_info
+                ldd     <mouseXPos
                 subd    #FIRST-1
                 bmi     dbk_men
                 subd    #WIDEST
@@ -666,13 +706,13 @@ s_dt_start      fcn     "Start Menu"
 dt_bar_on       clr     barRows
                 lda     barStyle        ; (what the user chose: include/barstyle.inc)
                 cmpa    #BS_TASK
-                bne     dbr_x
+                bne     dbo_x
                 ldd     #TB_PIECE*256+TF_HERE
                 jsr     SysPiece
-                bcs     dbr_x
+                bcs     dbo_x
                 lda     #ROWS
                 sta     barRows
-                rts
+dbo_x           rts
 
 ; Close the window (its close box): the desk shows through; a click on a
 ; drive opens it again
@@ -689,11 +729,15 @@ dcw_one         clr     dt_win_open,pcr
                                         ;   the kept list had lost its count)
                 lda     #$FF
                 sta     dt_selected,pcr
+                tst     barRows
+                beq     dt_win_gone
+                lbsr    dt_menu_on      ; (no window, no menus)
                 lbsr    dt_bar
 dt_win_gone     lda     #DT_PAT_DESK    ; the desk where the window is
                 lbsr    dt_setpat
                 lbsr    dt_wrect
                 fcb     DT_WT,DT_WB+1,DT_WL,DT_WR+1
+                lbsr    dt_up
                 lbsr    dt_drect
                 inc     dt_objw,pcr
                 ldb     #DO_LAST        ; (2026-12-28) the icons it covered
@@ -1155,8 +1199,11 @@ dpl_s           ldx     #DT_POS
                 abx
                 abx
                 ldd     ,x
+                tst     barRows         ; (no line at the top to keep off)
+                bne     dpl_b
                 cmpb    #DT_DRV_Y0-2
                 blo     dpl_d
+dpl_b
                 cmpb    dt_iy,pcr
                 bhi     dpl_d
                 cmpa    dt_trc,pcr
@@ -1170,6 +1217,10 @@ dpl_d           ldb     ,s              ; its own place
                 ldb     dt_iy,pcr
                 bra     dpl_c
 dpl_v           lda     #DT_DRV_Y0      ; a drive: under those shown before it
+                tst     barRows
+                beq     dpl_v1
+                suba    #DT_MR
+dpl_v1
                 pshs    a
                 clrb
 dpl_l           cmpb    1,s
@@ -1178,10 +1229,7 @@ dpl_l           cmpb    1,s
                 bcs     dpl_n
                 lda     ,s
                 adda    #DT_DRV_STEP
-                tst     barRows         ; (with the bar a little closer: four
-                beq     dpl_st          ;   drives above the Trash)
-                suba    #2
-dpl_st          sta     ,s
+                sta     ,s
 dpl_n           incb
                 bra     dpl_l
 dpl_e           puls    b
@@ -1239,7 +1287,12 @@ dwr_1           pshs    d
                 bhs     dwr_no
                 subb    ,x
                 addb    #32-DT_WT
+                tst     barRows
+                bne     dwr_b
                 cmpb    #DT_WB+1-DT_WT+34 ; (carry: under it)
+                puls    d,pc
+dwr_b           addb    #DT_MR
+                cmpb    #DT_WB+1-DT_WT+34+DT_MR
                 puls    d,pc
 dwr_no          andcc   #~CC_C
                 puls    d,pc
@@ -1252,9 +1305,7 @@ dt_inwin        tst     dt_win_open,pcr
                 cmpd    #DT_WR+2-DT_WL
                 bhs     ddh_ok
                 lbsr    dt_my
-                suba    #DT_WT
-                cmpa    #DT_WB+2-DT_WT
-                rts
+                lbra    dt_yin
 
 ; the pointer -> B = the object under it; carry set: none
 dt_ohit         ldb     #DO_LAST
@@ -2250,7 +2301,16 @@ dt_wline        ldd     dt_wpx           ; (dt_wrect's, for there)
                 sta     dt_wpy
                 leax    dt_wlt,pcr
 dwl_l           lbsr    dt_wrx
-                pshs    x
+                lda     -4,x            ; (all but the lower edge: from the title)
+                cmpa    #DT_WB
+                beq     dwl_i
+                lbsr    dt_up
+                lda     -3,x
+                cmpa    #DT_WT
+                bne     dwl_i
+                lda     <r2L            ; the upper edge: one row
+                sta     <r2H
+dwl_i           pshs    x
                 jsr     InvertRectangle
                 puls    x
                 tst     ,x
@@ -2774,10 +2834,20 @@ dt_ck_no        lda     <mouseYPos      ; the task bar
 dcw_w           tst     dt_win_open,pcr ; a closed window: nothing there
                 lbeq    dt_clk_done
                 lbsr    dt_my      ; the title bar: the close box
+                tst     barRows
+                beq     dcw_t
+                adda    #DT_MR
                 cmpa    #DT_WT+10
+                bls     dcw_t1
+                suba    #DT_MR
+                cmpa    #DT_WT+11       ; (its menus: the Kernal's)
                 bhi     dcw_fl
+                rts
+dcw_t           cmpa    #DT_WT+10
+                bhi     dcw_fl
+dcw_t1
                 UI      UI_INCLOSE      ; (0.536: the UI Library)
-                bcs     dt_close_box
+                lbcs    dt_close_box
                 lbra    dt_win_arm      ; else the window may be dragged
 dcw_fl          cmpa    #DT_WT+20       ; the folder line: the up button
                 bhi     dcw_body
@@ -3040,7 +3110,11 @@ dtk_x           rts
 
 dt_clock_draw   lda     minutes         ; (0.580; 2026-11-11: the
                 sta     dt_last_min,pcr ;   clock's drawing in the UI Library,
-                ldd     dt_clk_l,pcr    ;   for every program's menu bar)
+                tst     barRows
+                beq     dcd_1
+                ldd     #TB_PIECE*256+TF_CLOCK
+                jmp     SysPiece
+dcd_1           ldd     dt_clk_l,pcr    ;   for every program's menu bar)
                 UI      UI_CLOCK
                 rts
 
@@ -3809,7 +3883,11 @@ akm_x           leas    2,s
 ; Apple II GEOS's deskTop keys (2026-11-01): A-D a drive, 1-9 that page,
 ; UP (nothing selected) the folder above; (2026-12-19) the arrows move the
 ; selection and ENTER opens it (they turned the pages before)
-ak_plain        cmpa    #KEY_STOP       ; BREAK: what was cut is not
+ak_plain        cmpa    #KEY_CLEAR      ; (2026-12-30) CLEAR with no window, so no
+                bne     ak_p0           ;   menus of one (the Kernal would have
+                tst     barRows         ;   taken it): the start menu
+                lbne    dbk_men
+ak_p0           cmpa    #KEY_STOP       ; BREAK: what was cut is not
                 lbeq    act_uncut
                 cmpa    #KEY_F2         ; F2 (CLEAR+2): rename; DELETE
                 lbeq    act_rename
@@ -3821,7 +3899,7 @@ ak_plain        cmpa    #KEY_STOP       ; BREAK: what was cut is not
                 bhi     ak_p1
                 suba    #'a
                 cmpa    dt_ndrives,pcr
-                bhs     ak_x
+                lbhs    ak_x
                 tfr     a,b
                 lbsr    dt_dhid
                 lbcs    ak_x

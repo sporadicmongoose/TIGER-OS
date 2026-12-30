@@ -77,7 +77,7 @@ def run(m, t, steps, first, late=0):
         return ["at %.2f point %d %d" % (n + d, x, y) for d in (0, .25, .29)] + ["at %.2f click" % (n + .3)]
     for q in steps:
         if q == "settings":
-            s += click(8, 5, n) + click(10, 50, n + 9) + click(*SOUND, n + 38)
+            s += (click(8, 5, n) + click(10, 50, n + 9) if m == "stock" else click(8, 186, n) + click(40, 114, n + 9)) + click(*SOUND, n + 38)
             n += 70
         elif isinstance(q, tuple):
             s += click(*q, n)
