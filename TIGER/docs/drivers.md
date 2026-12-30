@@ -138,6 +138,11 @@ OS-9 has it. Voices, songs and speech go through a sound device chosen in Settin
 - **SN_TONE** (a pitch, a volume, a length) returns when the tone has ended; on the computer's own sound interrupts are off meanwhile
   (the frame's cut a hole in it) and the clock is put right after. **SN_BEEP** and the
   Toolkit's Bell return at once: the frame's interrupt gives 2 ms of each of six frames to the single-bit sound.
+- **Settings > Sound is the device's own page** (2026-12-30; docs/driver-standard.md). "Play on:" is the page's (apps/sndset.asm);
+  what is under it, the name, picture, status and About come from the device's full part: Sound.SSC, Sound.O90, Sound.GMC or
+  Sound.Computer (drivers/sndfull.asm, one source). A new device needs a number in sndCfg, its part there, and a card and a line in
+  "Play on:" in sndset.asm. When another device is chosen the page tells the engine to ask again (`include/panels.inc`, the byte
+  before the panel's asking routine): any page whose driver can change may use it.
 - **The master volume** (SN_VOLUME, 2026-12-30): 0-63 and mute, over everything TIGER plays; Settings > Sound sets and keeps it.
   It lies in the free bits of `sndCfg`'s voice bytes (drivers/sndvol.inc), so TIGER Prefs and the registry have it with no
   change to the Kernal, and an older system's setting reads as full. 16 steps of 2 dB, the same on every device: the Games

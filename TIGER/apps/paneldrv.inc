@@ -25,18 +25,22 @@ pd_ask          pshs    x,u
                 ldd     -4,u
                 leay    d,u
                 sty     pd_fn,pcr
-                leay    mod_end+PD_INF,pcr
+                bsr     pd_ag
+pda_x           puls    x,u,pc
+; pd_ag: asked, or (2026-12-30) asked again: another one now
+pd_ag           leay    mod_end+PD_INF,pcr
                 ldd     #DRX_INFO*256
                 bsr     pd_get
-                bcs     pda_x
-                inc     pn_dr,pcr
+                bcs     pdg_r
+                lda     #1
+                sta     pn_dr,pcr
                 clr     mod_end+PD_STA,pcr ; (no answer: no lines)
                 leay    mod_end+PD_STA,pcr
                 ldd     #DRX_STATUS*256+PD_SMAX-2
                 bsr     pd_get
                 clr     mod_end+PD_STA+PD_SMAX-2,pcr ; (ended, whatever came)
                 clr     mod_end+PD_STA+PD_SMAX-1,pcr
-pda_x           puls    x,u,pc
+pdg_r           rts
 ; A = the call, B = the bytes kept (0: 256), Y = where
 pd_get          pshs    b,y
                 ldx     #diskBlkBuf
@@ -106,6 +110,9 @@ pdw_s           leax    s_inuse,pcr     ; (Display's is always the one in use)
                 lbsr    text
                 leay    s_slot,pcr      ; its slot, if it has one
                 bsr     pd_find
+                beq     pdw_x
+                lda     ,x
+                cmpa    #'?             ; (not known: About says so)
                 beq     pdw_x
                 pshs    x
                 leax    s_inslot,pcr

@@ -20,7 +20,10 @@
 ; the word before them is the offset of a routine that asks the driver: A =
 ; DRX_INFO or DRX_STATUS, X = a buffer of 256 bytes, its answer there; carry
 ; set: none. The page then says who the driver is (icon, name, status) over the
-; settings, and has a last page, About (docs/driver-standard.md, 6).
+; settings, and has a last page, About (docs/driver-standard.md, 6). The byte
+; before that routine is the panel's word to the engine: nonzero after a
+; setting was put into effect, the driver is another now (or its status):
+; asked again and all drawn again. The engine clears it.
 PE_RUN          equ     $80
 ST_ONOFF        equ     1
 ST_CHOICE       equ     2
@@ -48,6 +51,14 @@ ST_DROP         equ     10              ; (2026-12-30) ST_CHOICE's table, shown 
 ST_NEXT         equ     $40             ; + kind: used from the next start
 ST_IF           equ     $80             ; + kind: shown only if setting
                                         ;   (fcb index) = (fcb value)
+
+; (2026-12-30) Settings > Sound's copy of sndCfg, for the sound devices' full parts
+; (drivers/sndfull.asm; the page is apps/sndset.asm): each setting a byte
+SNP_DEV         equ     0               ; the device chosen (0: found by TIGER)
+SNP_SLOT        equ     1               ; the Games Master's slot (0: none)
+SNP_VOICE       equ     4               ; TIGER's voice, its speed
+SNP_SPEED       equ     5
+SNP_LEVEL       equ     6               ; the volume's button (0: off)
 
 ; (2026-12-26) a panel is a page of Settings' window (apps/setframe.inc: the
 ; engine draws it), the settings from WX0+8 to WX1, WY0+18 to its foot

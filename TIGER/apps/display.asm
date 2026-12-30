@@ -71,6 +71,7 @@ d_apply         jmp     VidApply
 ; of 256 bytes; carry set, X = the error. The full part goes into the pool for
 ; the call and out again: as a window library (drvlow.inc) each opening of
 ; this page would take its room there anew.
+                fcb     0               ; (it is always the same one: panels.inc)
 d_ask           leau    d_vdg,pcr
                 ldb     mmuKind
                 cmpb    #2

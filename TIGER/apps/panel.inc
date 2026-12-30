@@ -1162,6 +1162,15 @@ pch_c           lda     2,x
                 sta     ,x
 pch_ap          lda     pn_i,pcr
                 jsr     [pn_apply,pcr]
+                tst     pn_dr,pcr       ; (2026-12-30) a driver's page, and the
+                beq     pch_a1          ;   panel says it is another now
+                ldx     pd_fn,pcr       ;   (include/panels.inc)
+                tst     ,-x
+                beq     pch_a1
+                clr     ,x
+                lbsr    pd_ag
+                lbra    p_draw
+pch_a1          equ     *
                 lda     pn_i,pcr        ; others shown for its values: all
                 lbsr    p_dep           ;   again; else only its own
                 lbcs    p_draw
