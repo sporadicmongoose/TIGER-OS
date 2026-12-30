@@ -120,10 +120,10 @@ def pic(name):
     return Image.open(os.path.join(S, name + "1.png")).convert("RGB")
 
 
-def clean(ram):                                 # the deskTop's VM handle alone, no accessory
+def clean(ram):                                 # the deskTop's VM handle alone (24K: 3 of 8K, 12 of 2K), no accessory
     d = open(ram, "rb").read()
     d = d[0x70000:] if len(d) > 65536 else d
-    return sum(d[0x91B9:0x91D8:2]) in (1, 2, 8) and d[0x8ED8] and d[0x8ED9] == 0
+    return sum(d[0x91B9:0x91D8:2]) in (3, 12) and d[0x8ED8] and d[0x8ED9] == 0
 
 
 for where, more in (("stock", []), ("mooh", ["--mooh"]), ("cc3", ["--machine", "coco3"])):
