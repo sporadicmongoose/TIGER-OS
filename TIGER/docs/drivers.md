@@ -199,7 +199,7 @@ driver's own again. On the 640 screen a color made of one ink throughout is draw
 a mixed one keeps the driver's nearest ink. Light and dark grey (7, 8) are drawn in dots there, unless the theme gives
 them an ink other than black. Test: `tools/test_draw4.py`.
 
-- Its variables are at $1D00-$1FFF. There a hard drive's driver is moved otherwise (apps/drivers.asm, `dr_low`): with Screen 5 or more it stays in the pool, 3 pages less for programs, and START refuses if one is there (2026-12-30).
+- Its variables are at $1D00-$1FFF. There a hard drive's driver is moved otherwise (apps/drivers.asm, `dr_low`): with Screen 5 or more it stays in the pool, at the top (`dr_up`), 3 pages less for programs, and START refuses if one is there (2026-12-30).
 - **200 rows (2026-12-30), the user's choice:** Screens 7 (320 x 200 x 16) and 8 (640 x 200 x 4) are 5 and 6 with the GIME's 200 lines. START takes the rows from the setting (X = the settings) and hands them to the drawing part at D3_ROWS; what draws goes by `scrYMax` and `scrHeight`, SCREEN tells the rows. As many blocks as with 225. `tools/test_draw3.py` and `test_draw4.py` run with both.
 - The picture is in five 8K blocks, mapped at $C000 for each piece of a row, IRQs held. The paging window isn't used.
 - What draws is at $0400, where the 1-bit screen was: **nothing may write at SCREEN while `scrWidth` isn't 256.**

@@ -316,8 +316,14 @@ dbw_c           includebin "hyborrow.bin"
 ;----------------------------------------------------------------------
 DR_LOW          equ     $1D00
 DR_LOWSZ        equ     $0300
-dr_low          tst     mmuKind
+dr_low          lda     mmuKind
                 lbeq    dlo_x
+                cmpa    #2              ; (2026-12-30) not under the Color
+                bne     dlo_0           ;   Computer 3's own color screens (GIME
+                lda     vidCfg          ;   Screen): what draws there has its
+                cmpa    #5              ;   variables at $1D00. dr_up takes the
+                lbhs    dlo_x           ;   driver to the top of the pool
+dlo_0           equ     *
                 lda     sv_nbk
                 cmpa    #4
                 lblo    dlo_x
@@ -400,11 +406,18 @@ dlo_st          fdb     0
 ; its menu bar no clock). Each is copied to the highest free pages, as
 ; dr_low copies one down, and its old pages let go.
 ;----------------------------------------------------------------------
-dr_up           tst     dr_hf,pcr
+dr_up           lda     mmuKind
+                beq     dru_64
+                cmpa    #2              ; (2026-12-30) and under the Color
+                lbne    dlo_x           ;   Computer 3's own color screens, where
+                lda     vidCfg          ;   dr_low leaves it: in the middle it
+                cmpa    #5              ;   split the pool in 26 pages and 14
+                lblo    dlo_x
+                inc     du_lo,pcr       ; (not into the cache)
+                bra     dru_0
+dru_64          tst     dr_hf,pcr
                 lbeq    dlo_x
-                tst     mmuKind
-                lbne    dlo_x
-                leau    dr_desc,pcr
+dru_0           leau    dr_desc,pcr
                 ldb     #KINDS
 dru_l           pshs    b,u
                 lda     MD_H,u          ; loaded, in the pool?
