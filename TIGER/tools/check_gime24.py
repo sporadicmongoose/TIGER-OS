@@ -41,6 +41,8 @@ for tag in ("whole", "divided"):
                         "apps/dmtest.asm", mod], check=True, **Q)
     dsk = os.path.join(T, tag + ".dsk")
     shutil.copy(B + "tigertest.dsk", dsk)
+    for n in ("Print Check", "HyFS Test", "Color Test", "Draw Speed"): # (the disk is full: one long piece for the divided one)
+        disk("delete", dsk, "Applications/" + n)
     disk("put", dsk, mod, "DM Test")
     disk("start", dsk, "DM Test")
     shots = ["at %d shot %s.png" % (t, os.path.join(S, "%s-%03d-" % (tag, t))) for t in range(80, 126)]
