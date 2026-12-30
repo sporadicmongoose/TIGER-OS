@@ -131,7 +131,7 @@ for where, more in (("stock", []), ("mooh", ["--mooh"]), ("cc3", ["--machine", "
     r = os.path.join(T, where + ".ram")
     for late in (0, 0.13, 0.27, 0.41):          # (a click can miss: the pointer is put there while
         go(ACC, ["at 100 key enter", "at 140 key enter", "at 248 shot " + f[0]] + press(250 + late, "6 6")  # TIGER moves it)
-           + press(258 + late, "30 61") + ["at 300 key 7", "at 304 key 8", "at 320 shot " + f[1]]
+           + press(258 + late, "30 72") + ["at 300 key 7", "at 304 key 8", "at 320 shot " + f[1]]
            + press(321 + late, "184 37", 2) + ["at 380 shot " + f[2], "at 381 ram " + r + "0", "at 382 ram " + r, "end 383"], *more)
         im = [pic("calc%s%s" % (where, k)).crop((64, 262, 480, 430)) for k in "abc"]  # (below the pointer)
         if ImageChops.difference(im[0], im[1]).getbbox() is not None:
