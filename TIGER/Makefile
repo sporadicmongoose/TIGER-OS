@@ -238,7 +238,7 @@ $(BUILD)/system.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x0F,0,0 --notes 64 $(DSKFILES) $@
 $(BUILD)/tigeros.dsk: $(BUILD)/system.dsk $(BUILD)/applications.dsk
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
-		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x0F,0,0 --swap 24 --notes 64 \
+		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x0F,0,0 --swap 24 --notes 32 \
 		$(DSKFILES) $(APPSET) --app "Partitions=$(BUILD)/parted.mod" $@
 $(BUILD)/applications.dsk: $(BUILD)/boot.bin $(BUILD)/solitaire.mod $(BUILD)/chess.mod $(BUILD)/commander.mod $(BUILD)/tigerpaint.mod $(DEMOMODS) $(wildcard demos/*.vlir) tools/mkdsk.py tools/mkrbf.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
