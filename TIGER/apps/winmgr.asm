@@ -453,7 +453,7 @@ w_setarea       ldd     #TOPROW         ; (the left edge stays 0)
 ; WM_OPEN
 ;----------------------------------------------------------------------
 w_open          tst     wm_on,pcr
-                bne     wo_1
+                lbne    wo_1
                 pshs    x               ; all that draws is brought in now: no
                 leau    dc_sys,pcr      ;   room is an error here, not windows
                 DRAW    DR_INIT         ;   that can't be seen
@@ -474,8 +474,10 @@ wo_c            clr     ,u+             ; (512 bytes)
                 clr     ,u+
                 decb
                 bne     wo_c
-                pshs    x,y,u           ; (2026-12-30) the task bar, if its far
-                ldd     #TB_PIECE*256+TF_HERE ; part is to be had
+                pshs    x,y,u           ; (2026-12-30) the task bar, if it is
+                lda     barStyle        ;   wanted and its far part is to be had
+                beq     wo_b            ; (BS_MENU: no rows)
+                ldd     #TB_PIECE*256+TF_HERE
                 jsr     SysPiece
                 lda     #ROWS
                 bcc     wo_b

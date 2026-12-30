@@ -249,7 +249,13 @@ da_sv_font      equ     $8EB0           ;   of the program's vectors, font and
 da_sv_vreg      equ     $8EC0           ;   registers while they run
 dc_desc         equ     $8EDA           ; $8EDA-$8EDF  (2026-12-28) "Display Calls", loaded by the
                                         ;   Display Manager (apps/tdraw.asm): its descriptor
-                                        ; $8ECE-$8ECF free (2026-12-30: was barVec)
+barStyle        equ     $8ECE           ; $8ECE  (2026-12-30) the menu bar or the task bar, as it is to
+                                        ;   be now (include/barstyle.inc makes it at start-up; the
+                                        ;   registry's Taskbar/Style):
+BS_MENU         equ     0               ;   the menu bar, never a task bar
+BS_WIN          equ     1               ;   the menu bar; the task bar over programs with windows
+BS_TASK         equ     2               ;   the task bar, the deskTop's too
+                                        ; $8ECF free
 barRows         equ     $8EFD           ; $8EFD  the rows at the screen's foot that are the bar's (0:
                                         ;   none): windows and the deskTop stay above them
 textTo          equ     $8EFE           ; $8EFE-$8EFF  (2026-12-29) where PutChar draws: 0 the
@@ -317,6 +323,9 @@ uiNoAsk         equ     $91FF           ; $91FF  (0.631) questions not to ask ag
                                         ;   bit 2 (2026-12-27, reserved) colour
                                         ;   fills on (RG6's artifact colours): the
                                         ;   red or blue question asked
+                                        ;   bits 6-7 (2026-12-30) the user's choice of
+UB_MENU         equ     $40             ;   the menu bar
+UB_TASK         equ     $80             ;   or the task bar; neither: by the machine
 DC_DATA         equ     $9200           ; $9200-$94FF  disk cache: 3 sectors (
                                         ;              2026-11-02; the I/O manager's)
 MM_BASE         equ     $9500           ; $9500-$97FF  the memory manager (out of the

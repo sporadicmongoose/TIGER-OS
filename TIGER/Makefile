@@ -492,7 +492,7 @@ $(BUILD)/susyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 	$(PYTHON) tools/ksyms.py $(BUILD)/kernal720.lst $(SUSYMS) > $@
 # (2026-12-27: Set Up reads th_blk, what Thistle said of the machine)
 $(BUILD)/setup.mod: $(BUILD)/susyms.inc
-$(BUILD)/startup.mod: include/clip.inc drivers/joyin.inc apps/sudev.asm include/devtab.inc $(BUILD)/susyms.inc $(BUILD)/theme.bin
+$(BUILD)/startup.mod: include/barstyle.inc include/clip.inc drivers/joyin.inc apps/sudev.asm include/devtab.inc $(BUILD)/susyms.inc $(BUILD)/theme.bin
 # (2026-12-30) the theme's second record: on the test disk until the interface draws with it
 $(BUILD)/extras.thm: tools/mkextras.py tools/mkguiassets.py tools/mkroundbox.py art/gui_assets.py
 	$(PYTHON) tools/mkextras.py $@

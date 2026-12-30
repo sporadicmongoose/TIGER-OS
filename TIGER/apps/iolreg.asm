@@ -419,6 +419,9 @@ rg_keys         fdb     numDrives       ; numDrives, driveType x 4
                 fdb     uiNoAsk
                 fcb     1
                 fcn     "UI/NoAsk"
+                fdb     barStyle        ; (2026-12-30; memmap.inc BS_*)
+                fcb     1
+                fcn     "Taskbar/Style"
                 fdb     0
 
 ;----------------------------------------------------------------------

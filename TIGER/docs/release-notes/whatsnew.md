@@ -2,7 +2,7 @@
 
 As of 30 December 2026
 
-TIGER went from 0.720 to 0.8.82 between 12 and 30 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
+TIGER went from 0.720 to 0.8.83 between 12 and 30 December 2026. The biggest changes are a Task Manager you can open from anywhere with SHIFT+CLEAR+BREAK, background tasks, devices shown by name instead of drive letters, errors explained in plain words, disk partitions, keyboard control of menus, dialog boxes and windows, printing, one Settings control panel, a launch disk for any hard drive, the Color Computer 3's own video modes, the Display manager for programs' graphics, TIGER's own file system (HyFS), blocks of memory of up to 16MB kept on a HyFS hard drive, a Math Library, a command shell, an SDK for writing programs on a PC, and an open-source licence that lets anyone choose the licence for their own programs.
 
 Each version below is split into **Added** (new things), **Changed** (things that work differently) and **Fixed** (things that were broken). Each release folder in the repository has the same notes for the versions it covers: `WHATSNEW.md` (added and changed) and `FIXES.md` (fixed).
 
@@ -32,6 +32,16 @@ Each version below is split into **Added** (new things), **Changed** (things tha
 ## Version by version
 
 Newest first. The Kernal's number is in brackets where it changed.
+
+### 0.8.83 (30 December)
+
+#### Added
+
+- **For the system: task bar or menu bar is a setting now,** kept with your other settings, with a default by machine. The page for it in Settings and the deskTop above the task bar come next; until then the deskTop has its menu bar.
+
+#### Fixed
+
+- The notes of 0.8.80 promised more than there is: only the two window tests on the test disk show the task bar so far.
 
 ### 0.8.82 (30 December) [Kernal 0.2.70]
 
@@ -79,7 +89,7 @@ Newest first. The Kernal's number is in brackets where it changed.
 
 #### Added
 
-- **The task bar and the start menu** show wherever a program has windows. The emblem opens the start menu; each window has a button. A machine started from a floppy with only 64K, or a Color Computer 3 with 128K, has none.
+- **The task bar and the start menu** show wherever a program has windows of the new kind (so far Window Test and Full Test, on the test disk). The emblem opens the start menu; each window has a button. A machine started from a floppy with only 64K, or a Color Computer 3 with 128K, has none.
 - **Window or full screen with one key:** CTRL+ENTER on a Color Computer 3, CLEAR+ENTER on every machine, in programs that support it. For programmers: `docs/window-or-full-screen.md`.
 - **Windows can have a largest size** as well as a smallest one, chosen by the program.
 

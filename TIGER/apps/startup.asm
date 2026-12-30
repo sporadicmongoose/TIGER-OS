@@ -117,8 +117,11 @@ su_ph           equ     *
                 lbsr    th_load         ; (0.713) the theme
                 lbsr    fs_theme        ; (2026-12-30) its colours
 su_d            lbsr    as_boot         ; Autostart (a runtime disk: no deskTop)
+                lbsr    bar_style       ; (2026-12-30) task bar or menu bar
                 lbsr    rg_sync         ; (0.703) the registry, a hard drive's
                 lbra    ks_clock        ; a cold start: the Clock panel first
+
+                include "barstyle.inc"
 
 ;----------------------------------------------------------------------
 ; fs_on: Screen 5: GIME Screen (drivers/full3.asm) loaded, put on, and let
