@@ -13,7 +13,7 @@ OTHER.bin is another build of draw3.asm (the one before a change): both
 must leave the same picture, the same kept areas and the same answers.
 Without it the areas, lines and inverted areas are checked against a plain
 model written here. OTHER.bin must be built for the same Kernal."""
-import os, random, re, sys
+import os, random, re, subprocess, sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 from sim6809 import CPU                                      # noqa: E402
@@ -27,7 +27,7 @@ for line in open(B + "/kernal720.lst", errors="replace"):
     m = re.match(r"^([0-9A-F]{4}) [0-9A-F]*\s+\([^)]*\):\d+\s+(\w+)\s", line)
     if m: SYM.setdefault(m.group(2), int(m.group(1), 16))
 OWN, SB, SU = 0x38, 0x20, 0x10
-W, H = 320, 225
+W, H = 320, int(os.environ.get("ROWS", "225"))                # (200: the same with 200 rows; main does both)
 UK = 0x1D00 + 18 * 3 + 44                                    # d_uk: a kept row lies under the box
 
 
@@ -66,6 +66,8 @@ class Machine:
         code = bytearray(open(path, "rb").read())
         code[9], code[10], code[11] = SB, m[SYM["moohB0"]] + m[SYM["sv_blk"]], m[SYM["sv_nbk"]]
         code[12], code[13] = 0x6F, 0x00                      # the table of kept areas
+        assert code[0x1000] == 225, "D3_ROWS"
+        code[0x1000] = H
         m[0x0400:0x0400 + len(code)] = code
         m[SYM["tickRate"]] = 60
         self.call(0x0400)
@@ -100,7 +102,9 @@ class Machine:
         self.w("r3", l); self.w("r4", r)
 
     def pic(self):
-        return bytes(self.bus.ext[SB * 8192:SB * 8192 + 36000])
+        e = self.bus.ext
+        assert H == 225 or e[SB * 8192 + 160 * H:SB * 8192 + 36000] == b"\xFF" * (36000 - 160 * H), "drawn past the last row"
+        return bytes(e[SB * 8192:SB * 8192 + 160 * H])
 
     def kept(self):
         return bytes(self.bus.ext[SU * 8192:SB * 8192])
@@ -119,6 +123,12 @@ class Model:                                                 # a byte a dot
     def pack(self):
         p = self.p
         return bytes(p[i] << 4 | p[i + 1] for i in range(0, W * H, 2))
+
+
+def again():
+    """the same test with 200 rows"""
+    if "ROWS" not in os.environ:
+        sys.exit(subprocess.run([sys.executable] + sys.argv, env=dict(os.environ, ROWS="200")).returncode)
 
 
 def main():
@@ -200,7 +210,7 @@ def main():
                 m.bus.m[SYM["ov_lm"]] = (0xFF << (8 - l % 8) & 0xFF) if l % 8 else 0
                 m.bus.m[SYM["ov_rm"]] = 0
             elif k == "ptr":
-                m.w("mouseXPos", l); m.bus.m[SYM["mouseYPos"]] = min(t, 224)
+                m.w("mouseXPos", l); m.bus.m[SYM["mouseYPos"]] = min(t, H - 1)
                 m.call("m_draw"); m.bus.m[SYM["m_drawn"]] = 1
             elif k in ("test", "point"):
                 m.w("r3", l); m.bus.m[SYM["r11L"]] = t
@@ -218,7 +228,7 @@ def main():
         if old:
             if ans[0] != ans[1] or new.pic() != old.pic() or new.kept() != old.kept():
                 p, q = new.pic(), old.pic()
-                d = [i for i in range(36000) if p[i] != q[i]]
+                d = [i for i in range(160 * H) if p[i] != q[i]]
                 print("call %d, %s %s v=%d,%d: answers %s; %d bytes of the picture differ%s; kept areas %s" % (
                     n, k, bx, v, v2, ans, len(d), (", rows %d-%d, bytes %d-%d" % (d[0] // 160, d[-1] // 160, min(i % 160 for i in d), max(i % 160 for i in d))) if d else "",
                     "the same" if new.kept() == old.kept() else "differ"))
@@ -251,7 +261,7 @@ def main():
                     for y in range(t, b + 1): dot(x, y, v >> (7 - y & 7) & 1)
             q = mod.pack(); g = new.pic()
             if g != q:
-                d = [i for i in range(36000) if g[i] != q[i]]
+                d = [i for i in range(160 * H) if g[i] != q[i]]
                 print("call %d, %s %s v=%d: %d bytes differ, the first in row %d, byte %d ($%02X, not $%02X)" % (n, k, bx, v, len(d), d[0] // 160, d[0] % 160, g[d[0]], q[d[0]]))
                 sys.exit(1)
     if not old:                                              # rows put and got back where a box covers a part
@@ -277,6 +287,8 @@ def main():
             if row(t) != want or hid:
                 print("under a box, row %d, dots %d-%d: %s" % (t, l, l + c, "drawn over the box" if hid else "not what was put")); sys.exit(1)
     print("test_draw3: %d calls, the same dots%s" % (calls, " (%d and %d instructions)" % (new.steps, old.steps) if old else ""))
+
+    again()
 
 
 if __name__ == "__main__":

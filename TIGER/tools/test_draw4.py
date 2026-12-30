@@ -15,7 +15,7 @@ simulator. Two parts:
 import random, re, sys
 import test_draw3 as T
 SYM, B = T.SYM, T.B
-W, H = 640, 225
+W, H = 640, T.H
 TO16 = (0, 3, 15, 6)
 CELL = {}
 for line in open(B + "/../../include/inks4.inc"):
@@ -39,7 +39,7 @@ def dots4(p):
 
 def same(R, calls, colours):
     a, b = T.Machine(B + "/draw3.bin"), T.Machine(B + "/draw4.bin")
-    b.bus.ext[T.SB * 8192:(T.SB + 5) * 8192] = b"\xAA" * 40960
+    b.bus.ext[T.SB * 8192:(T.SB + 5) * 8192] = b"\xAA" * 160 * H + b"\xFF" * (40960 - 160 * H)
     for m in (a, b): m.bus.m[0x40B] = 4                      # (four blocks for what is covered, so that none is lost)
     S = R.choice((0, 8, 160, 248, 320))
     for m, s in ((a, 0), (b, S)): m.w("rightMargin", 300 + s)
@@ -120,7 +120,7 @@ def same(R, calls, colours):
                 M[SYM["ov_rm"]] = 0
             elif k == "ptr":
                 if not 8 < l < 300: continue
-                m.w("mouseXPos", l + s); M[SYM["mouseYPos"]] = min(t, 224)
+                m.w("mouseXPos", l + s); M[SYM["mouseYPos"]] = min(t, H - 1)
                 m.call("m_draw"); M[SYM["m_drawn"]] = 1; out = m.pic()
             elif k in ("test", "point"):
                 m.w("r3", l + s); M[SYM["r11L"]] = t; m.w("g_x0", l + s); m.w("g_y0", t); M[SYM["g_col"]] = v & 1
@@ -151,7 +151,7 @@ def same(R, calls, colours):
 def colours(R, calls, m=None):
     m = m or T.Machine(B + "/draw4.bin")
     p = [R.randrange(4) for _ in range(W * H)]
-    m.bus.ext[T.SB * 8192:T.SB * 8192 + 36000] = bytes(p[i] << 6 | p[i + 1] << 4 | p[i + 2] << 2 | p[i + 3] for i in range(0, W * H, 4))
+    m.bus.ext[T.SB * 8192:T.SB * 8192 + 160 * H] = bytes(p[i] << 6 | p[i + 1] << 4 | p[i + 2] << 2 | p[i + 3] for i in range(0, W * H, 4))
     for n in range(calls):
         t = R.randrange(H); b = min(H - 1, t + R.choice((0, 0, 1, 5, 40)))
         l = R.randrange(W); r = min(W - 1, l + R.choice((0, 0, 1, 2, 3, 5, 6, 7, 9, 13, 30, 100, 255, 400, 639)))
@@ -218,16 +218,20 @@ def theme(R, name, n):
             if 0xFFB0 <= a <= 0xFFBF: pal[a - 0xFFB0] = v
             put(a, v)
         m.bus.write = write
-        code = bytearray(code); code[9:14] = M[0x409:0x40E]
+        code = bytearray(code); code[9:14] = M[0x409:0x40E]; code[0x1000] = H
         M[MOD:MOD + len(raw)] = raw
         page = raw[lab["ds_beg"]:lab["ds_beg"] + 0xF0]
         M[PAGE:PAGE + len(page)] = page
         M[PAGE + 8] = T.SB
         on = turn % 3 != 2
-        M[PAGE + 9] = on
-        if not on: m.call(D3_OFF)
         keep = (T.SB + 4) * 8192 + 0xD00
         m.bus.ext[keep:keep + len(code)] = code
+
+        def hide(m=m, M=M, keep=keep, n=len(code)):            # (as ds_hide: the tail from the copy, first)
+            M[0x1400:0x400 + n] = m.bus.ext[keep + 0x1000:keep + n]
+            m.call(D3_OFF)
+        M[PAGE + 9] = on
+        if not on: hide()
         M[SYM["g_dirty"]:SYM["g_dirty"] + 3] = bytes((0x7E, PAGE + 60 >> 8, PAGE + 60 & 255))
         comp = turn & 1
         M[SYM["vidCfg"] + 6] = comp
@@ -258,13 +262,13 @@ def theme(R, name, n):
                 if SOL[c] == 0: SOL[c] = None
             colours(R, 12, m)
             for c in range(16):                               # letters: the ink, or dots
-                m.bus.ext[T.SB * 8192:T.SB * 8192 + 36000] = bytes([CELL[15][0] * 0x55]) * 36000
+                m.bus.ext[T.SB * 8192:T.SB * 8192 + 160 * H] = bytes([CELL[15][0] * 0x55]) * (160 * H)
                 m.call(0x41D, a=c, b=15)
                 m.w("r11", 40); M[SYM["r1H"]] = 50; m.w("rightMargin", 639); m.call("PutChar", a=ord("H"))
                 seen = set(dots4(m.pic())) - {CELL[15][k] for k in range(4)}
                 ink = SOL[c] if SOL[c] is not None else 0
                 if len(set(CELL[15])) == 1 and seen != ({ink} - set(CELL[15])): fail("THEME: text in %d: %s, not %d" % (c, seen, ink))
-            if not on: m.call(D3_OFF)
+            if not on: hide()
 
 
 def main():
@@ -275,7 +279,8 @@ def main():
     same(R, calls, 0)
     theme(R, "3", 10)
     theme(R, "4", 10)
-    print("test_draw4: 3 x %d calls, the same dots; THEME on both screens" % calls)
+    print("test_draw4: 3 x %d calls, the same dots; THEME on both screens; %d rows" % (calls, H))
+    T.again()
 
 
 main()

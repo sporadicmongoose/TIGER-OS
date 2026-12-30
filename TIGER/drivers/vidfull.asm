@@ -55,7 +55,7 @@ xf_1            puls    d
                 ldd     #tab_end-v_tab
                 std     dr_n,pcr
                 puls    d
-                bsr     drv_answer
+                lbsr    drv_answer
                 bcs     xf_x
                 leay    v_pages-v_tab,x
 xf_x            rts
@@ -69,11 +69,9 @@ x_status        pshs    d,x,u
                 ifdef   GIME
                 ldd     scrWidth        ; (2026-12-30) a screen of its own: that
                 cmpd    #640
-                leay    s_640,pcr
-                beq     xst_1
+                beq     xst_6
                 cmpd    #320
-                leay    s_320,pcr
-                beq     xst_1
+                beq     xst_3
                 leay    s_256,pcr       ; a desk: by the setting
                 ldb     vidCfg
                 cmpb    #3
@@ -82,6 +80,14 @@ x_status        pshs    d,x,u
                 cmpb    #3
                 beq     xst_1
                 leay    s_320,pcr
+                bra     xst_1
+xst_6           leay    s_640,pcr
+                bra     xst_4
+xst_3           leay    s_320,pcr
+xst_4           ldb     scrHeight       ; (225 rows or 200)
+                cmpb    #200
+                bne     xst_1
+                leay    s_62-s_640,y    ; (s_322 as far behind s_320)
 xst_1           ldb     #10
                 leax    v_stsz-v_stat,x
 xst_2           lda     ,y+
@@ -113,6 +119,8 @@ st_end          equ     *
 s_256           fcn     "256 x 192"
 s_320           fcn     "320 x 225"
 s_640           fcn     "640 x 225"
+s_322           fcn     "320 x 200"
+s_62            fcn     "640 x 200"
                 endc
 
 ; who it is, for the control panel (DRI_)
@@ -247,7 +255,7 @@ v_tab           fdb     vidCfg          ; the settings' block; its place and siz
                 ifdef   GIME
                 fcb     ST_CHOICE,0
                 fcn     "Screen:"
-                fcb     7
+                fcb     9
                 fcn     "Black and white"
                 fcn     "Green"
                 fcn     "Colour"
@@ -255,6 +263,8 @@ v_tab           fdb     vidCfg          ; the settings' block; its place and siz
                 fcn     "320 x 225"
                 fcn     "320, 16 colors*" ; (5, 6: from the next start, 512K)
                 fcn     "640, 4 colors*"
+                fcn     "320 x 200, 16*" ; (7, 8: the same with 200 rows)
+                fcn     "640 x 200, 4*"
                 fcb     ST_CAPTION,0
                 fcn     "* at next start,"
                 fcn     " 512K"

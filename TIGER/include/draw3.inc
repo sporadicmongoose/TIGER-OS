@@ -3,6 +3,8 @@
 ; draw3.inc - drivers/draw3.asm's layout, for "GIME Screen" (drivers/full3.asm)
 D3_BASE         equ     $0400           ; where it runs
 D3_TAIL         equ     $1400           ; what only D3_ON, D3_OFF, D3_REGS need
+D3_ROWS         equ     D3_TAIL         ; (1) rows on the screen, 225 or 200: set by START
+D3_SRC4         equ     D3_TAIL+1       ; with four inks: its tables, as loaded
 D3_ON           equ     D3_BASE
 D3_OFF          equ     D3_BASE+3
 D3_REGS         equ     D3_BASE+6
@@ -33,5 +35,5 @@ D3_CGET         equ     D3_BASE+35      ; from the screen (an odd count: the las
 D3_CPUT         equ     D3_BASE+38      ; to the screen, the dots beside them kept
 ; (2026-12-30) for THEME (full3.asm), four inks only: where what inks4.inc
 ; says is used, 16 bytes a row of 32: the ink for text, an even row's dots,
-; an odd one's. In the drawing part as loaded they are at D3_TAIL, 48 bytes
+; an odd one's. In the drawing part as loaded they are at D3_SRC4, 48 bytes
 D3_INKS         equ     $1910

@@ -1218,9 +1218,9 @@ dbx_no          orcc    #$01
                 rts
 ; A = the last row, B = the first; carry set: none on the screen
 d_rows          stb     d_y
-                cmpa    #D_H-1
+                cmpa    <scrYMax        ; (2026-12-30: 225 rows or 200)
                 bls     dbx_1
-                lda     #D_H-1
+                lda     <scrYMax
 dbx_1           sta     d_y1
                 cmpa    d_y
                 rts
@@ -1351,8 +1351,8 @@ d_iline         bsr     d_line1
 d_line1         lda     <r11L
                 sta     d_y
                 sta     d_y1
-                cmpa    #D_H
-                lblo     d_cols
+                cmpa    <scrYMax
+                lbls     d_cols
                 lbra     dbx_no
 
 ; VerticalLine: A = the pattern, r3L-r3H the rows, r4 the column
@@ -1415,8 +1415,8 @@ d_plot          pshs    u
                 std     d_l
                 std     d_r
                 lda     <g_y0+1
-                cmpa    #D_H
-                bhs     dpl_x
+                cmpa    <scrYMax
+                bhi     dpl_x
                 sta     d_y
                 sta     d_y1
                 ldd     #D_PAPER*256+D_PAPER
@@ -1437,8 +1437,8 @@ d_test          ldd     <r3
                 std     d_l
                 std     d_r
                 lda     <r11L
-                cmpa    #D_H
-                bhs     dte_w
+                cmpa    <scrYMax
+                bhi     dte_w
                 sta     d_y
                 sta     d_y1
                 bsr     dte_1
@@ -1528,9 +1528,9 @@ dpc_5           lda     <r1H
                 cmpa    <windowBottom
                 bls     dpc_6
                 lda     <windowBottom
-dpc_6           cmpa    #D_H-1
+dpc_6           cmpa    <scrYMax
                 bls     dpc_7
-                lda     #D_H-1
+                lda     <scrYMax
 dpc_7           sta     d_y1
                 lda     #S_ROW          ; the strip's row for d_y
                 sta     d_sy
@@ -1694,8 +1694,8 @@ dbm_n           dec     <bm_w
                 lda     <r11H
                 jsr     bm_skip_a
 dbm_2           lda     d_by            ; the row
-                cmpa    #D_H
-                bhs     dbm_e
+                cmpa    <scrYMax
+                bhi     dbm_e
                 sta     d_y
                 sta     d_y1
                 lda     <r1L
@@ -2160,7 +2160,7 @@ pdr_0           pshs    b
                 decb
 pdr_1           stb     <m_top
                 negb                    ; rows: 10, or to the screen's end
-                addb    #D_H
+                addb    scrHeight
                 cmpb    #10
                 bls     pdr_2
                 ldb     #10
@@ -2357,7 +2357,7 @@ s_draw          clr     s_rows
                 bls     sdr_1
                 ldd     #D_W-1
 sdr_1           std     s_xr
-                lda     #D_H
+                lda     scrHeight
                 suba    spr_pos+5
                 lbls    sdr_x
                 cmpa    #21
@@ -2510,8 +2510,9 @@ dr_main         equ     *
 ; characters' strip, which writes over it. The part that stays (full3.asm)
 ; copies it here again before each use
                 zmb     D3_TAIL-*
+                fcb     D_H             ; D3_ROWS
                 ifdef   FOUR
-; (at D3_TAIL itself: full3.asm's THEME writes the first three there)
+; (at D3_SRC4:  full3.asm's THEME writes the first three there)
 ; its tables, 16 bytes each: d_on puts them right of the characters, a row of
 ; their strip each (as s_save; past what D3_ON to D3_REGS bring)
 d4_src          equ     *
@@ -2530,7 +2531,7 @@ d_on            ldd     #D_W
                 subd    #1
                 std     <scrXMax
                 std     <rightMargin
-                ldb     #D_H
+                ldb     D3_ROWS
                 stb     scrHeight
                 decb
                 stb     <scrYMax
@@ -2622,11 +2623,17 @@ d_regs          lda     gimeNat
                 bhs     drg_6
                 ora     #$08
                 ifdef   FOUR
-drg_6           ldb     #$7D            ; 225 lines, 160 bytes, 4 colours
+drg_6           ldb     #$3D            ; 200 lines, 160 bytes, 4 colours
                 else
-drg_6           ldb     #$7E            ; 225 lines, 160 bytes, 16 colours
+drg_6           ldb     #$3E            ; 200 lines, 160 bytes, 16 colours
                 endc
-                std     $FF98
+                pshs    a
+                lda     D3_ROWS
+                cmpa    #200
+                puls    a
+                beq     drg_7
+                orb     #$40            ; 225 lines
+drg_7           std     $FF98
                 clr     $FF9A
                 clr     $FF9C
                 clr     $FF9F

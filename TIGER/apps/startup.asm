@@ -61,7 +61,7 @@ su_main         clr     gimeNat         ; (2026-12-27) the Kernal's mode: the VD
                 beq     su_g            ;   colour set (1; older TIGER Prefs
                 cmpa    #2              ;   said 1 colour, 2 green: both now
                 blo     su_1            ;   green; 2026-12-22: on a Color
-                cmpa    #6              ;   Computer 3, 2 is Colour, the
+                cmpa    #8              ;   Computer 3, 2 is Colour, the
                 bhi     su_1            ;   four-colour desk, 3 and 4 the
                 lda     mmuKind         ;   GIME's 640 and 320 x 225; the
                 cmpa    #2              ;   four-colour desk: Video's, at
@@ -123,7 +123,8 @@ su_d            lbsr    as_boot         ; Autostart (a runtime disk: no deskTop)
 
 ;----------------------------------------------------------------------
 ; fs_on: Screen 5: GIME Screen (drivers/full3.asm) loaded, put on, and let
-; go: what draws stays. Screen 6 (2026-12-30): GIME Screen 640 (full4.asm). No room, or not on the disk: 320 x 225 as a desk (4)
+; go: what draws stays. Screen 6 (2026-12-30): GIME Screen 640 (full4.asm);
+; 7 and 8: the same two with 200 rows, not 225. No room, or not on the disk: 320 x 225 as a desk (4)
 ;----------------------------------------------------------------------
 fs_on           lda     vidCfg
                 cmpa    #5
@@ -213,9 +214,9 @@ fs_theme        lda     vidCfg
                 jmp     md_free
 ; its module, A = the setting: carry set, X = the error
 fs_ld           equ     *
-                leax    fs_nm,pcr       ; (LEAX sets Z itself: compared again)
-                cmpa    #5
-                beq     fso_5
+                leax    fs_nm,pcr
+                bita    #1              ; (5, 7: 320; 6, 8: 640)
+                bne     fso_5
                 leax    fs_nm6,pcr
 fso_5           equ     *
                 stx     fs_d+2,pcr

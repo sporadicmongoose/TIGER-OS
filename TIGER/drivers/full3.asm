@@ -35,6 +35,7 @@ DB_OWN          equ     GIME_OWN+6
 F_NB            equ     5               ; its blocks
 F_COPY          equ     $0D00           ; the copy's place in the fifth (the
                                         ;   picture ends at $0CA0)
+F_ROWS          equ     DK_NB+1         ; in the page that stays: its rows
 F_KEEP          equ     2               ; free blocks left for the deskTop's code
 
                 org     0
@@ -112,6 +113,12 @@ f_info          pshs    d,y
                 bcs     fin_1
                 lda     DK_B0,x
 fin_1           sta     f_ib0,pcr
+                ldb     #225            ; its rows: 200 if it is on with them
+                tsta
+                beq     fin_2
+                ldb     F_ROWS,x
+fin_2           clra
+                std     f_irec+2,pcr
                 leax    f_irec,pcr
                 andcc   #$FE
                 puls    d,y,pc
@@ -172,7 +179,7 @@ fte_p           lda     ,y+
                 bne     fte_p
                 endc
                 ifdef   FOUR
-                leay    dr_code+D3_TAIL-D3_BASE,pcr
+                leay    dr_code+D3_SRC4-D3_BASE,pcr
                 leau    f_mix,pcr
                 ldb     #48
 fte_m           lda     ,y+
@@ -226,7 +233,7 @@ fte_w           orcc    #CC_I           ; into the copy in the fifth block
                 adda    #F_NB-1
                 sta     >DB_TR
                 leay    f_mix,pcr
-                ldu     #DB_SEG+F_COPY+D3_TAIL-D3_BASE
+                ldu     #DB_SEG+F_COPY+D3_SRC4-D3_BASE
                 ldb     #48
 fte_w1          lda     ,y+
                 sta     ,u+
@@ -315,6 +322,13 @@ fd_dv           lda     ,y++            ;   drawing part's own variables are: it
                 lblo    fd_nr
                 decb
                 bne     fd_dv
+                ldb     #225            ; rows: 200 for Screens 7 and 8 (X = the
+                lda     [2,s]           ;   settings; include/driver.inc)
+                cmpa    #7
+                blo     fd_rw
+                ldb     #200
+fd_rw           stb     dr_code+D3_ROWS-D3_BASE,pcr
+                stb     ds_beg+F_ROWS,pcr
                 lbsr    f_take          ; five blocks next to each other
                 lbcs    fd_nr
                 sta     f_b0,pcr
@@ -387,7 +401,9 @@ fd_nr           ldx     #INSUFF_SPACE
 ; (coming back from a full-screen mode, it is as it was). X kept
 f_grey          pshs    x
                 clr     f_gb,pcr
-                ldy     #225
+                ldb     F_ROWS,x        ; (A's place: 0)
+                clra
+                tfr     d,y
                 ldx     #DB_SEG
 fgr_r           ldu     #F_GREY         ; (rows of 160 bytes, 5 x 32: a block
                 tfr     y,d             ;   ends between two of them)
