@@ -378,8 +378,13 @@ sp_l            sta     ,x+
                 lda     pn_y,pcr
                 tfr     a,b
                 addb    #9
-                ldx     #WX1-62         ; (0.551: clear of the scroll bar)
-                ldy     #WX1-23
+                pshs    d               ; (2026-12-30) right after the label's
+                ldd     <r11            ;   words, where the text ended
+                addd    #6
+                tfr     d,x
+                addd    #39
+                tfr     d,y
+                puls    d
                 lbsr    rect
                 lda     #$FF
                 jmp     FrameRectangle

@@ -95,6 +95,9 @@ da_start        lda     utilCmd
                 sta     fills,pcr
                 lda     #$FF            ; (the phase as it is)
                 jsr     ArtPhase
+                inca                    ; ($FF, not known: Red, not Blue;
+                beq     *+3             ;   2026-12-30)
+                deca
                 anda    #1
                 sta     phase,pcr
                 clr     first,pcr

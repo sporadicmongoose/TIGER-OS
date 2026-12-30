@@ -111,6 +111,10 @@ su_i            jsr     k_InpApply      ; the Input settings into effect
                 lda     #$FF            ; the artifact phase: not known after
                 sta     art_phase       ;   a power-up or reset (the deskTop
                                         ;   asks in color mode)
+                lda     vidCfg+1        ; (2026-12-30) Display's "Swapped", kept
+                beq     su_ph           ;   from before (0: not known, as above)
+                jsr     ArtPhase
+su_ph           equ     *
                 lbsr    th_load         ; (0.713) the theme
                 lbsr    fs_theme        ; (2026-12-30) its colours
 su_d            lbsr    as_boot         ; Autostart (a runtime disk: no deskTop)

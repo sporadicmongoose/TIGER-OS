@@ -40,7 +40,17 @@ x_exports       fdb     x_features,x_apply,x_info,x_panel,x_status,x_none,x_mode
 
 x_apply         jmp     VidApply        ; (the low part does it all)
 
-x_features      leay    v_tab,pcr
+x_features      equ     *
+                ifndef  GIME
+                pshs    d               ; (2026-12-30) red and blue as they are
+                lda     #$FF            ;   now: start-up's question may have
+                jsr     ArtPhase        ;   been answered since
+                tsta
+                bmi     xf_1            ; (not known: as saved)
+                sta     vidCfg+1
+xf_1            puls    d
+                endc
+                leay    v_tab,pcr
                 pshs    d
                 ldd     #tab_end-v_tab
                 std     dr_n,pcr
@@ -231,6 +241,7 @@ ST_CHOICE       equ     2
 ST_TILES        equ     6
 ST_CAPTION      equ     7
 ST_PICTURE      equ     8
+ST_SWATCH       equ     5
 v_tab           fdb     vidCfg          ; the settings' block; its place and size
                 fcb     24,8            ;   in TIGER Prefs
                 ifdef   GIME
@@ -258,6 +269,11 @@ v_tab           fdb     vidCfg          ; the settings' block; its place and siz
                 fcb     2               ;   the VDG's CSS differs)
                 fcn     "White"
                 fcn     "Green (clearer on a TV)"
+                fcb     ST_SWATCH,1     ; (2026-12-30) the artifact colors' phase: it
+                fcn     "This box is:"  ;   differs from one power-on to the next.
+                fcb     $AA,2           ;   The box's dots stay, the user says what
+                fcn     "Red"           ;   it looks like, as at start-up: Blue swaps
+                fcn     "Blue"          ;   the two
                 endc
                 fcb     ST_CHOICE,3     ; the names under icons: the system font,
                 fcn     "Icon names:"   ;   or TIGER 5 (the deskTop)

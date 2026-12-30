@@ -274,7 +274,11 @@ v_apply         tsta
                 bsr     v_css
                 lbsr    v_gset          ; (a Color Computer 3: the GIME's own)
                 clra
-va_1            cmpa    #2
+va_1            cmpa    #1              ; (2026-12-30) red and blue swapped: the
+                bne     va_1b           ;   artifact patterns by the new phase
+                lda     vidCfg+1
+                lbra    v_phase
+va_1b           cmpa    #2
                 bne     va_2
                 ldb     vidCfg+2
                 cmpb    #8
