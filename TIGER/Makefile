@@ -215,6 +215,21 @@ $(BUILD)/tiger.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $(
 # disk comes set for two 720K drives, A and B). The
 # system build makes both (it is in charge of the application disks
 # too). Zork (the Z-machine) waits for a story file; the DAF Player is a test.
+# (2026-12-29) the demos (demos/README.md)
+DEMOMODS := $(BUILD)/pipes3d.mod $(BUILD)/shaded3d.mod $(BUILD)/boing64.mod $(BUILD)/boingxl.mod $(BUILD)/boing3.mod
+DEMOS := --app "3D Pipes=$(BUILD)/pipes3d.mod" --app "Shaded 3D=$(BUILD)/shaded3d.mod" --app "Boing Ball=$(BUILD)/boing64.mod" \
+	--app "Boing XL=$(BUILD)/boingxl.mod" --app "Boing Ball 3=$(BUILD)/boing3.mod" \
+	--file "USER:Boing 64K Data=demos/boing-64k-data.vlir" --file "USER:Boing NTSC=demos/boing-ntsc.vlir" --file "USER:Boing PAL=demos/boing-pal.vlir"
+$(BUILD)/pipes3d.mod: demos/pipes-3d.bin tools/mkdemo.py
+	$(PYTHON) tools/mkdemo.py $< $@
+$(BUILD)/shaded3d.mod: demos/shaded-3d.bin tools/mkdemo.py
+	$(PYTHON) tools/mkdemo.py $< $@
+$(BUILD)/boing64.mod: demos/boing-ball.asm tools/mkdemo.py
+	$(LWASM) --6809 --format=raw --pragma=noindex0tonone -o $(BUILD)/boing64.raw $<
+	$(PYTHON) tools/mkdemo.py $(BUILD)/boing64.raw $@
+$(BUILD)/boingxl.mod: demos/boing-xl.asm tools/mkdemo.py
+	$(LWASM) --6809 --format=raw --pragma=noindex0tonone -o $(BUILD)/boingxl.raw $<
+	$(PYTHON) tools/mkdemo.py $(BUILD)/boingxl.raw $@
 APPSET := --app Solitaire=$(BUILD)/solitaire.mod \
 	--app Chess=$(BUILD)/chess.mod --app Commander=$(BUILD)/commander.mod --app TigerPAINT=$(BUILD)/tigerpaint.mod
 $(BUILD)/system.dsk: $(WALLP) $(BUILD)/boot.bin $(BUILD)/kernal720.img $(MODS) $(BUILD)/geosjt.inc tools/mkdsk.py tools/mkrbf.py tools/geosfonts.py $(wildcard fonts/doc/*.txt)
@@ -224,9 +239,9 @@ $(BUILD)/tigeros.dsk: $(BUILD)/system.dsk $(BUILD)/applications.dsk
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name "TIGER OS" --drives 2,0x0F,0,0 --swap 32 --notes 64 \
 		$(DSKFILES) $(APPSET) --app "Partitions=$(BUILD)/parted.mod" $@
-$(BUILD)/applications.dsk: $(BUILD)/boot.bin $(BUILD)/solitaire.mod $(BUILD)/chess.mod $(BUILD)/commander.mod $(BUILD)/tigerpaint.mod tools/mkdsk.py tools/mkrbf.py
+$(BUILD)/applications.dsk: $(BUILD)/boot.bin $(BUILD)/solitaire.mod $(BUILD)/chess.mod $(BUILD)/commander.mod $(BUILD)/tigerpaint.mod $(DEMOMODS) $(wildcard demos/*.vlir) tools/mkdsk.py tools/mkrbf.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
-		--name Applications --runtime --swap -1 $(APPSET) $@
+		--name Applications --runtime --swap -1 $(APPSET) $(DEMOS) $@
 
 # (0.614; 2026-11-14)
 # the test disk: the 720K set and the test programs, VM Test (virtual memory,
