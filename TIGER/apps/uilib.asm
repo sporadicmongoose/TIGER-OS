@@ -175,12 +175,9 @@ uwt_l           lda     <r2L
                 dec     ,s
                 bne     uwt_l
                 leas    1,s
-uwt_x           lbsr    uw_cbox         ; the close box: white, square (rounded, its
-                clra                    ;   corners ate the X where TigerDraw is
-                jsr     SetPattern      ;   loaded)
-                jsr     Rectangle
-                lda     #1              ; its X
-                jsr     SetPattern
+uwt_x           clra                    ; the close box: a white X on the bar, no
+                jsr     SetPattern      ;   box round it (2026-12-30; a press
+                                        ;   anywhere in its 9 x 9 counts)
                 leax    uw_xm,pcr
 uwx_l           ldd     ,x++
                 cmpa    #$FF
@@ -201,8 +198,8 @@ uwx_l           ldd     ,x++
                 bra     uwx_l
 uwx_x           rts
 ; the X's points: row (from the window's top), column (from the box's left)
-uw_xm           fcb     3,2,4,3,5,4,6,5,7,6
-                fcb     3,6,4,5,6,3,7,2
+uw_xm           fcb     2,1,3,2,4,3,5,4,6,5,7,6,8,7
+                fcb     2,7,3,6,4,5,6,3,7,2,8,1
                 fcb     $FF,0
 
 uw_sp           fcb     $1F,$8F,$C7,$E3,$F1,$F8,$7C,$3E ; a stripe 3 wide in 8

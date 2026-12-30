@@ -1424,20 +1424,12 @@ w_frame         leax    wm_p,pcr
                 sta     GC_FG,u
                 clr     GC_BG,u
                 bsr     stripes
-                leax    bx_x,pcr        ; the close box and its X
-                ldb     #1
-                DRAW    DR_FILL
-                clr     GC_FG,u
-                bsr     t_x
-                lda     #15             ; white letters on black
-                sta     GC_FG,u
-                bra     wfm_d
+                lda     #15             ; the close box's X and the letters: white
+                sta     GC_FG,u         ;   on black (2026-12-30: no box round it)
+                bra     wfm_c
 wfm_b           DRAW    DR_CLEAR
                 bsr     t_org
-                leax    bx_x,pcr
-                ldb     #1
-                DRAW    DR_RECTS
-                bsr     t_x
+wfm_c           bsr     t_x
 wfm_d           ldd     W_IN+R_R,y      ; the title ends before the close box
                 subd    #18
                 cmpd    GC_R,u
@@ -1829,8 +1821,7 @@ vv_3            lbsr    ev_mouse
 gr_box          fdb     1-GRIP,1-GRIP,GRIP,GRIP
 gr_seg          fdb     -6,0,0,-6,-4,0,0,-4,-2,0,0,-2
 bx_all          fdb     0,0,1023,255
-bx_x            fdb     -14,-10,9,8     ; the close box and its X
-x_seg           fdb     -12,-8,-8,-4,-8,-8,-12,-4
+x_seg           fdb     -13,-9,-7,-3,-7,-9,-13,-3 ; the close box's X
 st_pol          fdb     -34,1-TITLE,-37,1-TITLE,-28,-2,-25,-2
 pt_t            fdb     8,-4            ; the title's base line
 
