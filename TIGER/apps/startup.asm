@@ -60,7 +60,7 @@ su_main         clr     gimeNat         ; (2026-12-27) the Kernal's mode: the VD
                 beq     su_g            ;   colour set (1; older TIGER Prefs
                 cmpa    #2              ;   said 1 colour, 2 green: both now
                 blo     su_1            ;   green; 2026-12-22: on a Color
-                cmpa    #5              ;   Computer 3, 2 is Colour, the
+                cmpa    #6              ;   Computer 3, 2 is Colour, the
                 bhi     su_1            ;   four-colour desk, 3 and 4 the
                 lda     mmuKind         ;   GIME's 640 and 320 x 225; the
                 cmpa    #2              ;   four-colour desk: Video's, at
@@ -89,7 +89,7 @@ su_dw           clrb                    ; (2026-12-19) the machine, for the
                 tst     vidCfg          ;   RGB, composite and a TV; 640 x 225
                 bne     su_c3           ;   is the user's to choose (Display).
                 ifdef   FULL320
-                lda     #5              ; (make FULL320=1: a test disk whose GUI
+                lda     #4+FULL320      ; (make FULL320=1: a test disk whose GUI
                 else                    ;   is on GIME Screen; 2026-12-28)
                 lda     #4              ;   No room for it: VidApply goes back
                 endc
@@ -117,12 +117,16 @@ su_d            bsr     as_boot         ; Autostart (a runtime disk: no deskTop)
 
 ;----------------------------------------------------------------------
 ; fs_on: Screen 5: GIME Screen (drivers/full3.asm) loaded, put on, and let
-; go: what draws stays. No room, or not on the disk: 320 x 225 as a desk (4)
+; go: what draws stays. Screen 6 (2026-12-30): GIME Screen 640 (full4.asm). No room, or not on the disk: 320 x 225 as a desk (4)
 ;----------------------------------------------------------------------
 fs_on           lda     vidCfg
                 cmpa    #5
-                bne     fso_x
-                leax    fs_nm,pcr
+                blo     fso_x
+                leax    fs_nm,pcr       ; (LEAX sets Z itself: compared again)
+                cmpa    #5
+                beq     fso_5
+                leax    fs_nm6,pcr
+fso_5           equ     *
                 stx     fs_d+2,pcr
                 leax    fs_d,pcr
                 stx     mdl_d
@@ -142,6 +146,7 @@ fso_x           rts
 fs_d            fcb     $FF,3           ; its descriptor (kernal/modstub.asm)
                 fdb     0,0,0,0
 fs_nm           fcn     "GIME Screen"
+fs_nm6          fcn     "GIME Screen 640"
 
 ;----------------------------------------------------------------------
 ; as_boot (from kernal/autostart.asm, 0.523): the file "Autostart" in the

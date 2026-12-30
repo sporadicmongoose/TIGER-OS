@@ -1798,18 +1798,19 @@ cpy_c           lda     cp_sy+1,pcr     ; a row in its colours
 cpy_c1          leay    mod_end+DL_BAND,pcr
                 pshs    a
                 ldd     cp_w,pcr        ; (256 dots at most in a call)
+cpy_c2          pshs    d
                 subd    #256
-                ble     cpy_c2
-                pshs    b
-                lda     1,s
+                ble     cpy_c3
+                lda     2,s
                 ldb     #255
                 jsr     ,u
                 leax    256,x
                 leay    128,y
-                puls    b
-                bra     cpy_c3
-cpy_c2          ldb     cp_w+1,pcr
-cpy_c3          decb
+                puls    d
+                subd    #256
+                bra     cpy_c2
+cpy_c3          puls    d
+                decb
                 puls    a
                 jmp     ,u
 cr_get          jmp     D3_CGET

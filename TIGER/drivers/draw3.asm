@@ -37,10 +37,39 @@ DB_SEG          equ     $C000           ; where a block is seen
 DB_TR           equ     MOOH_TR0+6
 DB_OWN          equ     GIME_OWN+6
 D_BPR           equ     160             ; bytes a row
-D_W             equ     320
 D_H             equ     225
-D_INK           equ     $00             ; black, white: a byte of two dots
+D_INK           equ     $00             ; black, white: a byte of them
+; FOUR (2026-12-30; drivers/draw4.asm): 640 x 225 x 4, two bits a dot. As many
+; bytes a row, so only what works inside a byte is another. Its inks: 0 black, 1 cyan,
+; 2 white, 3 orange; a colour 0-15 is 2 x 2 dots of them (d_mix), counted
+; from the screen's corner
+                ifdef   FOUR
+D_W             equ     640
+D_PAPER         equ     $AA
+S_BYTES         equ     7               ; the dragged icon's, with a byte's rest
+S_LOW           equ     3               ; the dots a byte has, less one
+                else
+D_W             equ     320
 D_PAPER         equ     $FF
+S_BYTES         equ     13
+S_LOW           equ     1
+                endc
+; A = groups of 8 dots -> A = their bytes
+GRPBY           macro
+                lsla
+                ifndef  FOUR
+                lsla
+                endc
+                endm
+; D = a dot -> D = its byte in the row
+DOTBY           macro
+                lsra
+                rorb
+                ifdef   FOUR
+                lsra
+                rorb
+                endc
+                endm
 S_ROW           equ     128             ; the characters' rows in the old screen
 S_ROWS          equ     64
 
@@ -73,6 +102,8 @@ d_bw            ldx     #d_tab
 dbw_1           stx     d_tp
                 std     d_iw
                 rts
+                ifdef   FOUR
+                else
 d_text          clr     d_tr
                 tstb
                 bpl     dtx_1
@@ -101,6 +132,7 @@ dtx_2           ldb     ,x              ; (its 1 dots the paper, 0 the ink)
                 blo     dtx_2
                 rts
 
+                endc
 ;----------------------------------------------------------------------
 ; Before and after a routine draws on rows d_y..d_y1, dots d_l..d_r: the
 ; pointer held still, and off the screen if it is in there; the protected
@@ -193,12 +225,10 @@ d_ent           lda     sv_fk
                 lda     sv_ft
                 sta     d_ut
                 lda     sv_fw
-                lsla
-                lsla
+                GRPBY
                 sta     d_uw
                 lda     sv_fc
-                lsla
-                lsla
+                GRPBY
                 sta     d_uc
                 clra
 den_x           rts
@@ -294,8 +324,7 @@ d_scr           lda     d_b0
                 mul
                 std     d_t
                 ldd     sg_l
-                lsra
-                rorb
+                DOTBY
                 addd    d_t
                 bra     d_put
 ; d_und: the same dots of row d_y in the entry d_ent found
@@ -309,8 +338,7 @@ d_und           clr     d_ny
                 addd    d_ub
                 std     d_t
                 ldd     sg_l
-                lsra
-                rorb
+                DOTBY
                 subb    d_uc
                 clra
                 addd    d_t
@@ -330,12 +358,10 @@ d_put           pshs    a
                 anda    #$1F
                 tfr     d,x             ; its place in the block
                 ldd     sg_l
-                lsra
-                rorb
+                DOTBY
                 stb     d_t
                 ldd     sg_r
-                lsra
-                rorb
+                DOTBY
                 subb    d_t             ; the bytes, less one
                 stb     d_rl
                 stx     d_rp
@@ -368,6 +394,10 @@ dpu_2           clr     d_ny
                 clra                    ; (the byte across: 0-159)
                 lslb
                 rola                    ; the first dot past it
+                ifdef   FOUR
+                lslb
+                rola
+                endc
                 pshs    d
                 subd    #1
                 std     sg_r
@@ -432,6 +462,162 @@ drs_x           rts
 ; first byte's mask in A if it is half ($0F), else 0
 ; op_fill: d_pt, 4 bytes for dots 0-7 of each 8 (twice); d_fp set: from
 ; Rectangle's pattern for the row. op_fl2: the rows after the first
+                ifdef   FOUR
+; (four inks: d_pt two bytes; d_fp bit 7: a colour, its two rows in d_cr)
+; op_e: d_lm, d_rm: the first and the last byte's dots, B = how many bytes the
+; last is after the first (0: d_lm is both). X kept
+op_e            ldu     #d_lms
+                ldb     sg_r+1
+                andb    #3
+                addb    #4
+                lda     b,u
+                sta     d_rm
+                ldb     sg_l+1
+                andb    #3
+                lda     b,u
+                sta     d_lm
+                lbsr     sg_lb
+                stb     d_t
+                lbsr     sg_rb
+                subb    d_t
+                bne     ope_x
+                lda     d_lm
+                anda    d_rm
+                sta     d_lm
+                tstb
+ope_x           rts
+op_fill         bsr     op_e
+                stb     d_fn
+                ldb     sg_l+1
+                lsrb
+                lsrb
+                andb    #1
+                stb     d_fl            ; (the second byte of the pattern first)
+                ldd     #op_fl2
+                std     d_op2
+op_fl2          lbsr     op_rowp
+                ldd     d_pt
+                tst     d_fl
+                beq     opf_1
+                exg     a,b
+opf_1           stb     d_q
+                eora    ,x
+                anda    d_lm
+                eora    ,x
+                sta     ,x+
+                tst     d_fn
+                beq     opf_x
+                ldb     d_fn            ; the bytes between: B after A, A
+                decb                    ;   after B
+                lda     d_pt
+                eora    d_pt+1
+                eora    d_q             ; (the other one)
+                lsrb
+                stb     d_t
+                ldb     d_q
+                exg     a,b
+                bcc     opf_2
+                sta     ,x+
+                exg     a,b
+opf_2           pshs    d
+                ldb     d_t
+                beq     opf_4
+                clra
+                lslb
+                rola
+                leau    d,x
+                stu     d_ue
+                ldd     ,s
+                tfr     d,x
+                lsr     d_t
+                bcc     opf_2a
+                pshu    d
+opf_2a          lsr     d_t
+                bcc     opf_2b
+                pshu    d,x
+opf_2b          tst     d_t
+                beq     opf_3
+                tfr     d,y             ; 8 at a time, S one of the registers:
+                sts     d_sp            ;   no interrupt may come (d_go puts CC
+                orcc    #$50            ;   back)
+                tfr     d,s
+opf_2c          pshu    d,x,y,s
+                dec     d_t
+                bne     opf_2c
+                lds     d_sp
+opf_3           ldx     d_ue
+opf_4           puls    d
+                eora    ,x              ; the last
+                anda    d_rm
+                eora    ,x
+                sta     ,x
+opf_x           rts
+; the row's pattern
+op_rowp         lda     d_fp
+                beq     opf_x
+                bmi     opw_1
+                ldb     d_y
+                andb    #7
+                ldy     #d_pp
+                lda     b,y
+                coma
+                stx     d_ue
+                jsr     d_pat
+                ldx     d_ue
+                rts
+opw_1           ldb     d_y
+                andb    #1
+                ldy     #d_cr
+                lda     b,y
+                tfr     a,b
+                std     d_pt
+                rts
+; op_inv: black and white, cyan and orange change places
+op_inv          lbsr     op_e
+                lda     d_lm
+                bsr     opi_3
+opi_1           tstb
+                beq     opf_x
+                lda     #$FF
+                decb
+                bne     opi_3a
+                lda     d_rm
+opi_3a          bsr     opi_3
+                bra     opi_1
+opi_3           anda    #$AA
+                eora    ,x
+                sta     ,x+
+                rts
+; op_or: black made the colour in d_cr, the rest left
+op_or           lbsr    op_e
+                pshs    b
+                bsr     op_rowp
+                puls    b
+                lda     d_lm
+                bsr     opr_3
+opr_1           tstb
+                beq     opf_x
+                lda     #$FF
+                decb
+                bne     opr_2
+                lda     d_rm
+opr_2           bsr     opr_3
+                bra     opr_1
+opr_3           sta     d_t
+                lda     ,x              ; which dots aren't black
+                lsra
+                ora     ,x
+                anda    #$55
+                sta     d_t2
+                lsla
+                ora     d_t2
+                coma
+                anda    d_t
+                anda    d_pt
+                ora     ,x
+                sta     ,x+
+                rts
+                else
 op_fill         lbsr    op_n
                 stb     d_fn
                 ldb     #0
@@ -569,7 +755,7 @@ opi_4           tst     d_t3
                 rts
 
 ; op_or: black made the colour in d_pt, white left (0 OR 7, 15 OR 7)
-op_or           lbsr    op_n
+op_or           bsr     op_n
                 bcc     opr_1
                 lda     #$0F
                 bsr     opr_3
@@ -587,12 +773,12 @@ opr_3           anda    d_pt
                 sta     ,x+
 opr_x           rts
 
+                endc
 ; sg_lb, sg_rb: D = the byte of that dot
 sg_rb           ldd     sg_r
                 bra     sgb_1
 sg_lb           ldd     sg_l
-sgb_1           lsra
-                rorb
+sgb_1           DOTBY
                 rts
 ; op_out: the dots' bytes to d_line; op_in: from there, half bytes kept
 op_ly           bsr     sg_lb
@@ -633,6 +819,30 @@ op_out          bsr     op_ly
                 addb    ,s+
                 incb
                 bra     cp_n
+                ifdef   FOUR
+op_in           bsr     op_ly
+                lbsr    op_e
+                pshs    b
+                lda     d_lm
+                bsr     opn_1
+                puls    b
+                tstb
+                beq     cpn_x
+                decb
+                tfr     y,u
+                tfr     x,y
+                bsr     cp_n
+                exg     u,y             ; (U on the screen now)
+                tfr     u,x
+                lda     d_rm
+opn_1           ldb     ,y+             ; one byte, the dots A has
+                eorb    ,x
+                pshs    a
+                andb    ,s+
+                eorb    ,x
+                stb     ,x+
+                rts
+                else
 op_in           bsr     op_ly
 op_in2          equ     *
                 lbsr    op_n
@@ -658,9 +868,151 @@ opn_1           tfr     y,u
                 sta     ,y
                 rts
 
+                endc
 ; op_blit: a bit a dot from d_src + (dot / 8), 1 = paper, to colours; with
 ; d_ink set only the ink. The first row works out what the ones under it use
 ; as it is (op_bl2)
+                ifdef   FOUR
+; (four inks: 4 dots of the source are a byte here)
+op_blit         lbsr    op_e
+                stb     d_gc
+                ldd     sg_l
+                lsra
+                rorb
+                lsra
+                rorb
+                lsrb                    ; (carry: a right half of its byte)
+                std     d_so
+                sbca    #0
+                sta     d_bh
+                ldd     #op_bl2
+                std     d_op2
+op_bl2          ldd     d_src
+                addd    d_so
+                tfr     d,y
+                ldu     d_tp
+                cmpu    #d_ct           ; (text: an odd row's second half)
+                bne     opb_0
+                lda     d_y
+                lsra
+                bcc     opb_0
+                leau    16,u
+opb_0           clr     d_bz            ; text in dots: one in four let go
+                tst     d_dz
+                beq     opb_1
+                lda     #$44
+                ldb     d_y
+                lsrb
+                bcc     opb_2
+                lda     #$11
+opb_2           cmpu    #d_ct
+                blo     opb_1
+                sta     d_bz
+opb_1           lda     d_bh
+                sta     d_hf
+                lda     d_lm
+                bsr     bl_nm
+                ldb     d_gc
+                beq     bl_x
+                decb
+                beq     bl_l
+                stb     d_t
+                tst     d_ink
+                beq     bl_f
+bl_k            lda     #$FF
+                bsr     bl_nm
+                dec     d_t
+                bne     bl_k
+bl_l            lda     d_rm
+; bl_nm: the next four, the dots A has set
+bl_nm           sta     d_m
+                bsr     bl_n
+                lda     b,u
+                tst     d_ink
+                beq     bl_m
+                pshs    u               ; (its paper out of the mask)
+                ldu     #d_msk
+                lda     b,u
+                puls    u
+                coma
+                anda    d_m
+                sta     d_m
+                lda     d_iw
+bl_m            eora    ,x
+                anda    d_m
+                eora    ,x
+                sta     ,x+
+bl_x            rts
+; bl_n: B = the next half byte of the source
+bl_n            com     d_hf
+                bpl     bl_n1
+                ldb     ,y
+                orb     d_bz
+                lsrb
+                lsrb
+                lsrb
+                lsrb
+                rts
+bl_n1           ldb     ,y+
+                orb     d_bz
+                andb    #15
+                rts
+; the bytes between, whole
+bl_f            tst     d_hf
+                beq     bl_p
+bl_s            bsr     bl_n            ; one, to a byte's start or at the end
+                lda     b,u
+                sta     ,x+
+                dec     d_t
+                beq     bl_l
+bl_p            lsr     d_t
+                pshs    cc
+                beq     bl_p2
+bl_p1           ldb     ,y
+                orb     d_bz
+                lsrb
+                lsrb
+                lsrb
+                lsrb
+                lda     b,u
+                ldb     ,y+
+                orb     d_bz
+                andb    #15
+                ldb     b,u
+                std     ,x++
+                dec     d_t
+                bne     bl_p1
+bl_p2           puls    cc
+                bcc     bl_l
+                inc     d_t
+                bra     bl_s
+
+; op_test: d_v's low bit = the dot sg_l is a dark one (not white)
+op_test         lda     ,x
+                ldb     sg_l+1
+                andb    #3
+                beq     opt_2
+opt_1           lsla
+                lsla
+                decb
+                bne     opt_1
+opt_2           ldb     #1
+                bra     ogt_4
+; A = 4 dots, B of them from the left: a bit each into d_v's low end, 1: dark
+ogt_n           ldb     #4
+ogt_4           eora    #$AA
+                sta     d_t
+                lsra                    ; (either bit set: not white)
+                ora     d_t
+                lsla
+                anda    #$AA
+ogn_1           lsla
+                rol     d_v
+                lsla
+                decb
+                bne     ogn_1
+                rts
+                else
 op_blit         ldb     sg_l+1          ; X = the byte of the first dot: its
                 andb    #2              ;   group of 4 starts there or one less
                 lsrb
@@ -806,10 +1158,25 @@ op_test         lda     ,x
                 lsra
                 lsra
                 lbra    ogt_n
+                endc
 
 ;----------------------------------------------------------------------
 ; d_pat: A = 8 dots, 1 = paper -> d_pt (their 4 bytes, twice)
 d_pat           pshs    a
+                ifdef   FOUR
+                ldx     #d_tab
+                tfr     a,b
+                lsrb
+                lsrb
+                lsrb
+                lsrb
+                lda     b,x
+                puls    b
+                andb    #15
+                ldb     b,x
+                std     d_pt
+                rts
+                else
                 ldx     #d_tab
                 tfr     a,b
                 lsrb
@@ -828,6 +1195,7 @@ d_pat           pshs    a
                 std     d_pt+6
                 rts
 
+                endc
 ; d_box: r2-r4 -> d_y, d_y1, d_l, d_r, cut to the screen; carry set: nothing
 d_box           ldd     <r2H
                 bsr     d_rows
@@ -877,7 +1245,7 @@ dre_o           lbsr    d_out
 dre_x           rts
 
 ; InvertRectangle
-d_irect         lbsr     d_box
+d_irect         bsr     d_box
                 bcs     dre_x
                 pshs    u
                 lbsr    d_in
@@ -893,6 +1261,52 @@ dir_l           lbsr    d_row
 
 ; D3_GREY: r2-r4: what is black there made light grey, white left (an
 ; unavailable item: TigerDraw's TD_GREY, in dots on a screen without greys)
+                ifdef   FOUR
+d_grey          pshs    u               ; (dots: one in four let go)
+                ldd     #$2002
+                ldx     #op_or
+                bra     dcf_1
+d_or4           ldx     #op_or
+                bra     dcf_0
+d_cfil          ldx     #op_fill
+                pshs    d
+                ldd     <r2H            ; (r2H, r2L) one row, or one dot across:
+                pshs    b               ;   a line: an ink, or every other dot
+                cmpa    ,s+
+                beq     dcf_l
+                ldd     <r3
+                cmpd    <r4
+                beq     dcf_l
+                puls    d
+dcf_0           pshs    u
+                ldu     #d_mix
+                anda    #15
+                leau    a,u
+                lda     ,u
+                ldb     SCR_BPR,u
+                bra     dcf_1
+dcf_l           puls    d
+                pshs    u
+                ldu     #d_sol
+                anda    #15
+                ldb     a,u
+                cmpa    #7
+                blo     dcf_s
+                cmpa    #8
+                bhi     dcf_s
+                ldd     #$2288
+                bra     dcf_1
+dcf_s           tfr     b,a
+dcf_1           std     d_cr
+                stx     d_op
+                lbsr    d_box
+                bcs     dcf_x
+                lbsr    d_in
+                lda     #$80
+                sta     d_fp
+                bra     dir_l
+dcf_x           puls    u,pc
+                else
 d_grey          lda     #7
 d_or4           ldx     #op_or          ; (0 OR 7, 15 OR 7)
                 bra     dcf_1
@@ -914,21 +1328,22 @@ dcf_2           std     ,x++
                 lbsr    d_in
                 bra     dir_l
 
+                endc
 ; HorizontalLine: A = the pattern; InvertLine: r3, r4, row r11L
 d_hline         coma
                 pshs    a
                 bsr     d_line1
                 puls    a
-                bcs     dre_x
+                lbcs    dre_x
                 pshs    u
                 lbsr     d_pat
                 ldx     #op_fill
 dhl_1           stx     d_op
                 lbsr    d_in
                 lbsr    d_row
-                bra     dre_o
+                lbra    dre_o
 d_iline         bsr     d_line1
-                bcs     dre_x
+                lbcs    dre_x
                 pshs    u
                 ldx     #op_inv
                 bra     dhl_1
@@ -1365,8 +1780,10 @@ xpu_2           ldb     #2              ; (lost)
                 bhi     xpu_l
                 lslb
                 rola
+                ifndef  FOUR
                 lslb
                 rola
+                endc
                 addd    ,x
                 bcs     xpu_l
                 pshs    d
@@ -1414,12 +1831,10 @@ x_save          lda     <r2L
                 lda     <r2H
                 sta     d_y1
                 lda     sv_nw
-                lsla
-                lsla
+                GRPBY
                 sta     d_uw
                 lda     sv_nc
-                lsla
-                lsla
+                GRPBY
                 sta     d_uc
                 lda     sv_nc
                 ldb     #8
@@ -1555,6 +1970,9 @@ op_grp          ldb     sg_l+1
                 lda     b,u
                 sta     d_m
                 lsrb
+                ifdef   FOUR
+                lsrb
+                endc
                 negb
                 leax    b,x
                 ldd     sg_l
@@ -1567,7 +1985,12 @@ op_grp          ldb     sg_l+1
                 rts
 ogr_8           lsra
                 rorb
+                ifdef   FOUR
+                lsra
+                rorb
+                else
                 lsrb
+                endc
                 lsrb
                 rts
 d_edge          fcb     $FF,$7F,$3F,$1F,$0F,$07,$03,$01
@@ -1588,6 +2011,43 @@ op_msk          lda     d_m
 oms_x           ldb     d_g
                 rts
 ; op_mput: the dots d_mk has set, from d_src
+                ifdef   FOUR
+op_mput         bsr     op_grp
+omp_l           bsr     op_msk
+                ldu     d_mk
+                anda    b,u
+                ldu     d_src
+                ldb     b,u
+                comb
+                pshs    d
+                lsra
+                lsra
+                lsra
+                lsra
+                lsrb
+                lsrb
+                lsrb
+                lsrb
+                bsr     omp_n
+                puls    d
+                anda    #15
+                andb    #15
+                bsr     omp_n
+                inc     d_g
+                dec     d_gn
+                bpl     omp_l
+                rts
+omp_n           ldu     #d_msk          ; 4 dots: A which, B what
+                lda     a,u
+                sta     d_v
+                ldu     #d_tab
+                lda     b,u
+                eora    ,x
+                anda    d_v
+                eora    ,x
+                sta     ,x+
+                rts
+                else
 op_mput         bsr     op_grp
 omp_l           bsr     op_msk
                 ldu     d_mk
@@ -1641,8 +2101,15 @@ ogt_n           anda    #$0F
                 cmpa    #9
 ogn_1           rol     d_v
                 rts
+                endc
 ; op_get: the piece's dots to d_src, a bit each (1: a dark one)
 op_get          lbsr    op_grp
+                ifdef   FOUR
+ogt_l           lda     ,x+
+                lbsr     ogt_n
+                lda     ,x+
+                lbsr     ogt_n
+                else
 ogt_l           ldb     #4
 ogt_b           lda     ,x
                 lsra
@@ -1654,6 +2121,7 @@ ogt_b           lda     ,x
                 bsr     ogt_n
                 decb
                 bne     ogt_b
+                endc
                 lbsr    op_msk
                 ldu     d_src
                 leau    b,u
@@ -1699,7 +2167,7 @@ pdr_2           stb     <m_rows
                 ldu     #p_save
                 ldy     p_img
                 ldd     p_x
-                bsr     p_half
+                lbsr    p_half
                 clr     p_two
                 ldd     p_x
                 addd    #8
@@ -1712,8 +2180,7 @@ pdr_2           stb     <m_rows
                 bsr     p_half
 pdr_x           rts
 ; p_at: D = the first dot -> X = its byte on row m_top, block p_b mapped
-p_at            lsra
-                rorb
+p_at            DOTBY
                 std     p_t
                 lda     <m_top
                 ldb     #D_BPR
@@ -1742,11 +2209,55 @@ p_down          leax    D_BPR,x
                 lda     p_b
                 sta     >DB_TR
 pdn_x           rts
+                ifdef   FOUR
+; four dots: B the halo's, A the arrow's, U = d_tab
+p_four          sta     p_t
+                lda     b,u             ; (10 for each)
+                sta     p_t+1
+                lsra
+                ora     p_t+1
+                coma
+                anda    ,x
+                ora     p_t+1
+                ldb     p_t
+                ldu     #d_msk
+                pshs    a
+                lda     b,u
+                coma
+                anda    ,s+
+                sta     ,x+
+                ldu     #d_tab
+                rts
+                endc
 p_half          pshs    cc
                 orcc    #CC_I
                 bsr     p_at
                 lda     <m_rows
                 sta     p_n
+                ifdef   FOUR
+pha_l           ldd     ,x              ; kept
+                std     ,u++
+                pshs    u
+                ldu     #d_tab
+                ldb     ,y              ; the halo white, the arrow black
+                lsrb
+                lsrb
+                lsrb
+                lsrb
+                lda     2,y
+                lsra
+                lsra
+                lsra
+                lsra
+                bsr     p_four
+                ldb     ,y
+                andb    #15
+                lda     2,y
+                anda    #15
+                bsr     p_four
+                leax    -2,x
+                puls    u
+                else
 pha_l           ldd     ,x              ; kept
                 std     ,u
                 ldd     2,x
@@ -1793,6 +2304,7 @@ pha_l           ldd     ,x              ; kept
                 andb    p_t+1
                 std     2,x
                 puls    u
+                endc
                 leay    4,y
                 bsr     p_down
                 dec     p_n
@@ -1814,9 +2326,14 @@ p_back          pshs    cc
                 lbsr     p_at
                 lda     <m_rows
                 sta     p_n
+                ifdef   FOUR
+pba_l           pulu    d
+                std     ,x
+                else
 pba_l           pulu    d,y
                 std     ,x
                 sty     2,x
+                endc
                 lbsr     p_down
                 dec     p_n
                 bne     pba_l
@@ -1857,12 +2374,12 @@ sdr_l           ldd     #op_out         ; kept
                 lbsr    dro_w
                 puls    y,u
                 lbsr    s_line
-                ldb     #13
+                ldb     #S_BYTES
 sdr_k           lda     ,x+
                 sta     ,u+
                 decb
                 bne     sdr_k
-                leau    SCR_BPR-13,u
+                leau    SCR_BPR-S_BYTES,u
                 ldd     ,y++            ; its dots, shifted to dot AND 7, a
                 std     s_m             ;   clear one for each black
                 lda     ,y+
@@ -1885,7 +2402,12 @@ sdr_4           com     s_m
                 std     d_l
                 lsra
                 rorb
+                ifdef   FOUR
+                lsra
+                rorb
+                else
                 lsrb
+                endc
                 lsrb
                 pshs    b
                 ldd     #s_m
@@ -1906,6 +2428,80 @@ sdr_4           com     s_m
                 lbne    sdr_l
 sdr_x           rts
 
+                ifdef   FOUR
+; (four inks: they are read as 0, 3, 15 and 6, which go back as they were; any
+; other colour is put in its dots)
+d_cg            pshs    d,x,y,u
+                bsr     dcr_set
+                pshs    x
+                ldx     #op_out
+                bsr     dcr_row
+                puls    u
+                ldy     4,s
+                clr     d_t3
+dcg_n           lda     ,u+             ; the dots of a byte from d_g on
+                ldb     d_g
+                beq     dcg_2
+dcg_3           lsla
+                lsla
+                decb
+                bne     dcg_3
+dcg_2           sta     d_t
+dcg_4           clrb
+                lsl     d_t
+                rolb
+                lsl     d_t
+                rolb
+                ldx     #d_inks
+                lda     b,x
+                com     d_t3
+                bpl     dcg_5
+                sta     ,y
+                bra     dcg_6
+dcg_5           anda    #15
+                pshs    a
+                lda     ,y
+                anda    #$F0
+                ora     ,s+
+                sta     ,y+
+dcg_6           dec     d_gn
+                beq     dcr_x
+                inc     d_g
+                lda     d_g
+                cmpa    #4
+                blo     dcg_4
+                clr     d_g
+                bra     dcg_n
+dcr_x           puls    d,x,y,u,pc
+; the row and the dots from the registers saved; X = the first one's byte in
+; d_line, d_g its place there, d_gn how many (0: 256)
+dcr_set         sta     d_y
+                sta     d_y1
+                incb
+                stb     d_gn
+                decb
+                stx     d_l
+                abx
+                stx     d_r
+                ldd     d_l
+                andb    #3
+                stb     d_g
+                ldd     d_l
+                DOTBY
+                ldx     #d_line
+                abx
+                rts
+dcr_row         stx     d_op
+                pshs    d
+                ldd     d_g             ; (op_ and d_in use d_g on)
+                std     d_yy
+                puls    d
+                jsr     d_in
+                jsr     d_row
+                ldd     d_yy
+                std     d_g
+                jmp     d_out
+                endc
 ;----------------------------------------------------------------------
 dr_main         equ     *
 ;----------------------------------------------------------------------
@@ -1943,6 +2539,18 @@ dho_m           ldd     ,x++
                 std     ,u++
                 cmpu    #dx_end
                 blo     dho_m
+                ifdef   FOUR
+                ldx     #d4_src         ; its tables, 16 bytes a row
+                ldu     #D4_TAB
+dho_n           ldb     #8
+dho_t           ldy     ,x++
+                sty     ,u++
+                decb
+                bne     dho_t
+                leau    16,u
+                cmpx    #d4_end
+                blo     dho_n
+                endc
                 ldd     #15             ; text black on white
                 jsr     d_text
                 jsr     d_bw
@@ -1998,7 +2606,11 @@ d_regs          lda     gimeNat
                 cmpb    #55
                 bhs     drg_6
                 ora     #$08
+                ifdef   FOUR
+drg_6           ldb     #$7D            ; 225 lines, 160 bytes, 4 colours
+                else
 drg_6           ldb     #$7E            ; 225 lines, 160 bytes, 16 colours
+                endc
                 std     $FF98
                 clr     $FF9A
                 clr     $FF9C
@@ -2010,6 +2622,27 @@ drg_6           ldb     #$7E            ; 225 lines, 160 bytes, 16 colours
                 std     $FF9D
 d_rts           rts
 
+                ifdef   FOUR
+; its tables, 16 bytes each: d_on puts them right of the characters, a row of
+; their strip each (as s_save; past what D3_ON to D3_REGS bring)
+d4_src          equ     *
+                include "inks4.inc"
+; 4 dots, a bit each -> their byte: 0 black, 1 white; and as masks
+                fcb     $00,$02,$08,$0A,$20,$22,$28,$2A,$80,$82,$88,$8A,$A0,$A2,$A8,$AA
+                fcb     $00,$03,$0C,$0F,$30,$33,$3C,$3F,$C0,$C3,$CC,$CF,$F0,$F3,$FC,$FF
+                fcb     $FF,$3F,$0F,$03,$C0,$F0,$FC,$FF ; from a dot on, up to one
+                fcb     $00,$33,$FF,$66 ; the inks as colours
+                fcb     $C0,$30,$0C,$03 ; a dot
+d4_end          equ     *
+D4_TAB          equ     SCREEN+(S_ROW+40)*SCR_BPR+16
+d_sol           equ     D4_TAB
+d_mix           equ     D4_TAB+SCR_BPR  ; (an odd row's: SCR_BPR on)
+d_tab           equ     D4_TAB+3*SCR_BPR
+d_msk           equ     D4_TAB+4*SCR_BPR
+d_lms           equ     D4_TAB+5*SCR_BPR
+d_inks          equ     d_lms+8
+d_dot           equ     d_lms+12
+                endc
 d_hooks         fdb     PutChar,d_putc  ; (first: d_putc goes on to it, d_old)
                 fdb     Rectangle,d_rect
                 fdb     InvertRectangle,d_irect
@@ -2036,6 +2669,91 @@ dx_src          equ     *
                 org     DX_BASE
 ; D3_CGET, D3_CPUT (include/draw3.inc): dots of row A in their colours, half
 ; a byte each, the first in a high half whatever its place on the screen
+                ifdef   FOUR
+d_text          clr     d_tr
+                clr     d_dz
+                tstb
+                bpl     dtx_1
+                inc     d_tr
+dtx_1           pshs    b
+                cmpa    #7              ; light grey: unavailable, in dots
+                bne     dtx_0
+                inc     d_dz
+dtx_0           anda    #15
+                ldx     #d_sol          ; its nearest ink
+                lda     a,x
+                sta     d_ic
+                puls    b               ; behind it: the colour's own dots, an
+                andb    #15             ;   even row's 16 bytes, an odd one's
+                ldx     #d_mix
+                abx
+                ldy     #d_ct
+dtx_2           ldu     #d_tab
+                lda     #16
+                sta     d_t
+dtx_3           lda     ,u              ; (its 1 dots the paper, 0 the ink)
+                lsra
+                ora     ,u+             ; (10 to 11)
+                tfr     a,b
+                coma
+                anda    d_ic
+                andb    ,x
+                pshs    b
+                ora     ,s+
+                sta     ,y+
+                dec     d_t
+                bne     dtx_3
+                leax    SCR_BPR,x
+                cmpy    #d_ct+32
+                blo     dtx_2
+                rts
+d_cp            pshs    d,x,y,u
+                jsr     dcr_set
+                ldy     4,s
+                ldu     #d_mix          ; the row's table
+                lda     ,s
+                lsra
+                bcc     dcp_0
+                leau    SCR_BPR,u
+dcp_0           equ     *
+                clr     d_t3
+dcp_n           ldb     d_g             ; the dot's place in its byte
+                pshs    x
+                ldx     #d_dot
+                lda     b,x
+                puls    x
+                sta     d_m
+                ldb     ,y
+                com     d_t3
+                bmi     dcp_1
+                leay    1,y
+                lslb
+                lslb
+                lslb
+                lslb
+dcp_1           lsrb
+                lsrb
+                lsrb
+                lsrb
+                lda     b,u
+                eora    ,x
+                anda    d_m
+                eora    ,x
+                sta     ,x
+                dec     d_gn
+                beq     dcp_2
+                inc     d_g
+                ldb     d_g
+                cmpb    #4
+                blo     dcp_n
+                clr     d_g
+                leax    1,x
+                bra     dcp_n
+dcp_2           ldx     #op_in
+                jsr     dcr_row
+                jmp     dcr_x
+                endc
+                ifndef  FOUR
 d_cg            pshs    d,x,y,u
                 bsr     dcr_set
                 pshs    x
@@ -2104,17 +2822,18 @@ dcm_1           pshs    b
 op_cg           lbsr    op_ly
                 exg     x,y
                 lbra    op_in2
+                endc
 s_rest          tst     s_rows
                 beq     srs_x
                 bsr     s_set
 srs_l           bsr     s_wide
                 bsr     s_line
-                ldb     #13
+                ldb     #S_BYTES
 srs_k           lda     ,u+
                 sta     ,x+
                 decb
                 bne     srs_k
-                leau    SCR_BPR-13,u
+                leau    SCR_BPR-S_BYTES,u
                 ldd     #op_in
                 std     d_op
                 pshs    u
@@ -2132,15 +2851,14 @@ s_set           lda     s_rows
                 rts
 ; whole bytes round it; X = the first in d_line
 s_wide          ldd     s_x
-                andb    #$FE
+                andb    #~S_LOW
                 std     d_l
                 ldd     s_xr
-                orb     #1
+                orb     #S_LOW
                 std     d_r
                 rts
 s_line          ldd     s_x
-                lsra
-                rorb
+                DOTBY
                 ldx     #d_line
                 abx
                 rts
@@ -2225,6 +2943,13 @@ d_yy            equ     $1FFB           ; (2)
 d_st            equ     $1FFD           ; (2) d_rest
 d_rn            equ     $1FFF
 d_mk            equ     d_gm+13
+                ifdef   FOUR
+d_lm            equ     d_ma            ; the first byte's dots, the last's
+d_rm            equ     d_ma+1
+d_cr            equ     d_mz            ; (2) a colour's dots: an even row's, an odd's
+d_dz            equ     d_bx            ; the text in dots; now, in this row
+d_bz            equ     d_yy
+                endc
 d_ny            equ     d_gm+22         ; NOT the row d_row can step on to, or 0
 d_rp            equ     d_gm+23         ; (2) the last row's place, its block,
 d_rb            equ     d_gm+25         ;   its bytes less one

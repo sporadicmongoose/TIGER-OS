@@ -275,4 +275,5 @@ def main():
     print("test_draw3: %d calls, the same dots%s" % (calls, " (%d and %d instructions)" % (new.steps, old.steps) if old else ""))
 
 
-main()
+if __name__ == "__main__":
+    main()

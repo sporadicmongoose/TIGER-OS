@@ -12,6 +12,9 @@
 ; (drivers/draw3.asm) at $0400, where the 1-bit screen was. A full-screen
 ; mode may use that memory, so the page brings it back from a copy past the
 ; end of the picture in the screen's fifth block.
+;
+; Built twice (2026-12-30): with FOUR (drivers/full4.asm) it is "GIME Screen
+; 640", 640 x 225 x 4: the same calls, as many bytes a row.
 ;----------------------------------------------------------------------
                 include "hw.inc"
                 include "geosregs.inc"
@@ -48,7 +51,11 @@ mod_start       fdb     M_SYNC
 f_card          DRIVER_CARD MC_DISPLAY,5,DRM_CC3,0,DRB_BUILTIN
                 fcn     "Display.GIME"
 
+                ifdef   FOUR
+mod_name        fcs     "GIME Screen 640"
+                else
 mod_name        fcs     "GIME Screen"
+                endc
 ; the low part's calls (docs/driver-standard.md, 5; DRL_)
 f_exports       fdb     f_there,f_start,f_stop,f_hide,f_show,f_show
                 fdb     f_put,f_get,f_copy,f_info,f_fill,f_text
@@ -106,8 +113,15 @@ fin_1           sta     f_ib0,pcr
                 leax    f_irec,pcr
                 andcc   #$FE
                 puls    d,y,pc
-f_irec          fdb     320,225,16,160  ; dots, rows, colours, bytes a row
-                fcb     4,F_NB          ; bits a dot, blocks
+                ifdef   FOUR
+f_irec          fdb     640,225,4,160   ; dots, rows, colours, bytes a row
+                fcb     2,F_NB          ; bits a dot, blocks
+F_GREY          equ     $8888           ; the desk's grey, an odd row's dots
+                else
+f_irec          fdb     320,225,16,160
+                fcb     4,F_NB
+F_GREY          equ     $F0F0
+                endc
 f_ib0           fcb     0               ; the first (0: not on)
                 fcb     0               ; it can't flip
 ; START, STOP: A lost. Carry set, X = INSUFF_SPACE: no room, and
@@ -211,11 +225,15 @@ f_grey          pshs    x
                 clr     f_gb,pcr
                 ldy     #225
                 ldx     #DB_SEG
-fgr_r           ldu     #$F0F0          ; (rows of 160 bytes, 5 x 32: a block
+fgr_r           ldu     #F_GREY         ; (rows of 160 bytes, 5 x 32: a block
                 tfr     y,d             ;   ends between two of them)
                 bitb    #1
                 bne     fgr_1
-                ldu     #$0F0F
+                ifdef   FOUR
+                ldu     #F_GREY/4
+                else
+                ldu     #F_GREY/16
+                endc
 fgr_1           lda     #5
 fgr_c           ldb     #16
                 pshs    cc,d
@@ -337,7 +355,11 @@ ds_beg          lbra    ds_show
                 zmb     DK_MAG-6
                 fcc     "DSK3"
                 fcb     0               ; DK_HND
-                fcb     4               ; DK_KIND (Display's Screen, less one)
+                ifdef   FOUR
+                fcb     5               ; DK_KIND (Display's Screen, less one)
+                else
+                fcb     4
+                endc
                 fcb     F_NB            ; DK_NB
                 zmb     DK_MARK-DK_NB-1
 ds_mark         rts                     ; (g_dirty: nothing to convert)
@@ -371,6 +393,11 @@ dsw_l           lda     ,x+
                 blo     dsw_l
                 puls    cc,d,x,y,u,pc
 ; (2026-12-28: EGA's 16, but orange at 6; n and 15 - n are opposites)
+                ifdef   FOUR
+; (black, cyan, white, orange: include/inks4.inc)
+ds_pal          fcb     $00,$18,$3F,$26,$00,$18,$3F,$26,$00,$18,$3F,$26,$00,$18,$3F,$26
+                fcb     $00,$1D,$30,$15,$00,$1D,$30,$15,$00,$1D,$30,$15,$00,$1D,$30,$15
+                else
 ds_pal          fcb     $00,$08,$10,$18,$20,$28,$26,$38 ; black, blue, green, cyan,
                                         ;   red, magenta, orange, light grey
                 fcb     $07,$0F,$17,$1F,$27,$2F,$37,$3F ; dark grey, light blue, light green,
@@ -378,6 +405,7 @@ ds_pal          fcb     $00,$08,$10,$18,$20,$28,$26,$38 ; black, blue, green, cy
 ; the same in a composite monitor's codes (near video3cmp.inc's; green and yellow by eye)
                 fcb     $00,$0B,$1F,$1D,$06,$08,$15,$20
                 fcb     $10,$1B,$2F,$2C,$16,$28,$33,$30
+                endc
 ; DK_HIDE: the drawing back to the Kernal, the GIME to its Color Computer 2
 ; mode
 ds_hide         pshs    cc,d,x,y,u
@@ -410,7 +438,11 @@ ds_end          equ     *
                 error   "full3: more than a page stays"
                 endc
 
+                ifdef   FOUR
+dr_code         includebin "draw4.bin"
+                else
 dr_code         includebin "draw3.bin"
+                endc
 dr_len          equ     *-dr_code
 f_b0            fcb     0
 f_h             fcb     0

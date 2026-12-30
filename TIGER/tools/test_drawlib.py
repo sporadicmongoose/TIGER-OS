@@ -177,7 +177,7 @@ def run(pc, a=0, b=0, x=0, y=0, u=0):
         if cpu.pc == 0xFF1D:
             return cpu
         if cpu.pc in (0x423, 0x426):                # D3_CGET, D3_CPUT: include/draw3.inc
-            assert cpu.a < 225 and cpu.x + cpu.b < 320, "past the screen"
+            assert cpu.a < 225 and cpu.x + cpu.b < len(BIG[0]), "past the screen"
             for i in range(cpu.b + 1):
                 q, sh = cpu.y + (i >> 1), 0 if i & 1 else 4
                 if cpu.pc == 0x423:
@@ -509,22 +509,23 @@ for n, want in ((40, 255),):
     cpu = lib(n, b=1, x=ARG)
     if not cpu.cc & 1 or cpu.x != want:
         bad.append("call %d: no error" % n)
-w16(MM["scrWidth"], 320)
 bus.m[MM["scrHeight"]] = 225
-for n in range(60):
+for n in range(80):
+    WB = (320, 640)[n & 1]                              # (more than 512 dots: three calls a row)
+    w16(MM["scrWidth"], WB)
     for q in BIG:
-        q[:] = bytes(R.randrange(16) for _ in range(320))
+        q[:] = bytes(R.randrange(16) for _ in range(WB))
     old = [bytes(q) for q in BIG]
-    sx, sy, w, h = R.randrange(-30, 300), R.randrange(-30, 220), R.choice((R.randrange(0, 330), R.randrange(9))), R.randrange(0, 60)
+    sx, sy, w, h = R.randrange(-30, WB - 20), R.randrange(-30, 220), R.choice((R.randrange(0, WB + 10), R.randrange(9))), R.randrange(0, 60)
     dx, dy = sx + R.randrange(-40, 40), sy + R.randrange(-9, 9)
-    g = dict(l=R.choice((0, 33)), r=R.choice((319, 270)), t=R.choice((0, 21)), b=R.choice((224, 180)), ox=5, oy=-3)
+    g = dict(l=R.choice((0, 33)), r=R.choice((WB - 1, WB - 50)), t=R.choice((0, 21)), b=R.choice((224, 180)), ox=5, oy=-3)
     gc(**g)
     m[ARG] = 0
     put((sx, sy, w, h, dx - 5, dy + 3), ARG + 1)
     want = [bytearray(q) for q in old]
     for y in range(h):
         for x in range(w):
-            if 0 <= sx + x < 320 and 0 <= sy + y < 225 and g["l"] <= dx + x <= g["r"] and g["t"] <= dy + y <= g["b"]:
+            if 0 <= sx + x < WB and 0 <= sy + y < 225 and g["l"] <= dx + x <= g["r"] and g["t"] <= dy + y <= g["b"]:
                 want[dy + y][dx + x] = old[sy + y][sx + x]
     if lib(COPY, x=ARG, y=PT).cc & 1 or want != BIG:
         bad.append("DR_COPY with colours %s" % ((sx, sy, w, h, dx, dy, g),))
@@ -607,12 +608,12 @@ def new(w, h, bits):
 
 
 def screen():
-    if W2 == 320:
+    if W2 > 256:
         return [bytearray(q) for q in BIG]
     return [bytearray(0 if ~m[0x400 + y * 32 + (x >> 3)] >> (7 - (x & 7)) & 1 else 15 for x in range(256)) for y in range(192)]
 
 
-for W2, H2 in () if SMALL else ((256, 192), (320, 225)):
+for W2, H2 in () if SMALL else ((256, 192), (320, 225), (640, 225)):
     w16(MM["scrWidth"], W2)
     bus.m[MM["scrHeight"]] = H2
     gc()
@@ -625,9 +626,9 @@ for W2, H2 in () if SMALL else ((256, 192), (320, 225)):
     VMFULL[0] = 0
     pics = [new(*v) for v in ((100, 60, 0), (320, 225, 4), (77, 255, 1), (600, 40, 1), (333, 33, 4), (8, 8, 1))]
     for n in range(calls // 2):
-        if W2 == 320:
+        if W2 > 256:
             for q in BIG:
-                q[:] = bytes(R.randrange(16) for _ in range(320))
+                q[:] = bytes(R.randrange(16) for _ in range(W2))
         else:
             m[0x400:0x1C00] = bytes(R.randrange(256) for _ in range(6144))
         k = R.choice((LINES, RECTS, FILL, CLEAR, POLY, FARCS, IMAGE, COPY, COPY, COPY, COPY))

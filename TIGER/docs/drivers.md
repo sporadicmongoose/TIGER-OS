@@ -178,6 +178,11 @@ over by writing its addresses into these entries, and puts the old ones back whe
 until the machine starts again, as programs lay themselves out for its size. `make FULL320=1` makes a test disk that
 starts on it; nothing offers it yet. Needs 512K for now: without room, the 320 x 225 desk, then black and white.
 
+**The second: GIME Screen 640 (2026-12-30; `drivers/full4.asm`, `drivers/draw4.asm`),** 640 x 225 x 4, Screen 6: the
+same source built for two bits a dot (`FOUR`), with the same calls at the same places. The 16 color numbers become 2 x 2
+dots of black, cyan, white and orange by one table, `include/inks4.inc`; dots read back are colors 0, 3, 15 and 6.
+`make FULL320=2` starts on it. For both:
+
 - The picture is in five 8K blocks, mapped at $C000 for each piece of a row, IRQs held. The paging window isn't used.
 - What draws is at $0400, where the 1-bit screen was: **nothing may write at SCREEN while `scrWidth` isn't 256.**
 - The Kernal still shapes each character, a bit a dot, in a strip at $1400; the driver puts it on the screen.
