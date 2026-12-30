@@ -12,6 +12,14 @@
 ;   - else into the 64K, 2K for each but the one in the frame: beside the
 ;     drive's driver, and in the pool. A system started from a floppy, for
 ;     recovery.
+;
+; Built a second time with SYSP defined it is "System Pieces" (2026-12-30): the
+; system's own pieces, for SysPiece (the task bar), numbered on from the
+; Kernal's. Run right after the first, it puts them behind those, wherever they
+; are: but in the 64K, where there is no room for them. A file of its own, as
+; "Kernal Part 2" has to fit one of the Kernal's banks, 8K; this one isn't in
+; the banks, but in the System folder: the drives are known by then.
+;
 ; Pieces that aren't this Kernal's (their sum) are left alone: then only the
 ; dialog boxes, which are in the frame from the start, can be called.
 ;----------------------------------------------------------------------
@@ -34,10 +42,61 @@ mod_start       fdb     M_SYNC
                 fcb     0
                 fdb     kp_exports
                 fdb     0
+                ifdef   SYSP
+mod_name        fcs     "System Pieces"
+                else
 mod_name        fcs     "Kernal Part 2"
+                endc
 kp_exports      fdb     kp_start
 
+                ifdef   SYSP
+kp_start        ldb     k2_src
+                beq     kp_x            ; (the Kernal's aren't there either)
+                decb
+                lbeq    kp_disk
+                lda     k2_blk
+                beq     kp_x            ; (in the 64K)
+                leax    kp_data,pcr
+                cmpx    #WIN_ADDR+$2000 ; (not from under the window itself)
+                blo     kp_x
+                ldb     win3
+                pshs    b
+                ldu     #WIN_ADDR+(KP_FIRST%4)*KP_PIECE ; behind the Kernal's in their
+                ldb     #KP_FIRST+KP_N  ;   block,
+                cmpb    #4
+                bls     kp_b1
+                lbsr    kp_bk
+                ldy     #(4-KP_FIRST%4)*KP_PIECE/2
+                lbsr    kp_c
+                lda     moohN           ;   and the rest in the block before it
+                cmpa    #K2_MINB
+                blo     kp_b0
+                deca
+                adda    moohB0
+                inca
+                cmpa    k2_blk
+                bne     kp_b0
+                dec     moohN
+                deca
+                ldu     #WIN_ADDR
+                ldy     #$2000/2        ; (past the last piece: any)
+                bra     kp_b2
+kp_b0           lda     #4              ; (no block: what went into the first)
+                bra     kp_b3
+kp_b1           ldy     #KP_SIZE/2
+kp_b2           lbsr    kp_bk
+                lbsr    kp_c
+                lda     #KP_FIRST+KP_N
+kp_b3           sta     k2_n
+                ldd     k2_adr
+                std     k2_ad2
+                puls    a
+                lbra    kp_bk
+kp_x            rts
+                else
 kp_start        clr     k2_src
+                lda     #KP_FIRST+KP_N
+                sta     k2_n
                 leax    kp_data,pcr     ; this Kernal's?
                 ldy     #KP_SIZE
                 ldd     #0
@@ -65,15 +124,15 @@ kp_1            leax    kp_data,pcr     ; piece 0 in the frame (it may be anothe
                 sta     k2_blk
                 ldb     win3
                 pshs    b
-                sta     win3
-                sta     WIN_TR
+                lbsr    kp_bk
                 ldu     #WIN_ADDR
-                lbsr    kp_copy
-                puls    b
-                stb     win3
-                stb     WIN_TR
+                ldy     #KP_SIZE/2
+                lbsr    kp_c
+                puls    a
+                lbsr    kp_bk
                 ldd     #WIN_ADDR
                 lbra    kp_mem
+                endc
 
 kp_disk         ldu     bv_fs
                 lbeq    kp_rbf
@@ -82,7 +141,7 @@ kp_disk         ldu     bv_fs
                 bcs     kp_nohy         ;   how many. Carry set: not HyFS
                 tstb
                 bne     kp_nohy         ; (the Kernal's sectors are 16 bits)
-                leax    1,x
+                leax    1+KP_FIRST*KP_PIECE/256,x
                 stx     kp_lsn,pcr
                 stx     kp_at,pcr
                 leay    kp_data,pcr
@@ -112,14 +171,9 @@ kp_n            ldx     kp_at,pcr
                 leay    256,y
                 deca
                 bne     kp_d
-                ldd     kp_lsn,pcr
-                std     k2_adr
-                lda     #1
-                sta     k2_src
-                rts
+                bra     kp_dok
 kp_e            leas    3,s             ; (a drive that can't be written)
 kp_nohy         leax    kp_data,pcr
-
                 bra     kp_pool
 
 ; an RBF hard drive: the pieces lie one after the other in this file, each at
@@ -162,10 +216,18 @@ kp_rc           lda     ,x+
                 deca
                 bne     kp_r
                 bsr     kp_rdr
-                ldd     kp_lsn,pcr
+; read from the drive, from sector kp_lsn on
+kp_dok          ldd     kp_lsn,pcr
+                ifdef   SYSP
+                subd    #KP_FIRST*KP_PIECE/256
+                std     k2_ad2          ; (as if piece 0 were there)
+                lda     #KP_FIRST+KP_N
+                sta     k2_n
+                else
                 std     k2_adr
                 lda     #1
                 sta     k2_src
+                endc
                 rts
 kp_rno          leas    1,s
                 bsr     kp_rdr
@@ -176,6 +238,9 @@ kp_rdr          puls    y               ; the drive as it was
                 pshs    y
                 jmp     k_SetDevice
 
+                ifdef   SYSP
+kp_pool         rts
+                else
 kp_pool         clr     k2_blk          ; each piece but 0, which is in the frame,
                 leau    KP_PIECE,x      ;   its own 2K: one between the drive's
                 ldx     #$FEEE-KP_PIECE ;   driver and $FEEE if there is room (the
@@ -228,9 +293,14 @@ kp_mem          std     k2_adr
                 rts
 kp_pno          puls    a,pc            ; (no room: k2_src 0, piece 0 alone)
 kp_gap          fdb     0
+                endc
 
-; the pieces from X to U
-kp_copy         ldy     #KP_SIZE/2
+; the window shows block A
+kp_bk           sta     win3
+                sta     WIN_TR
+                rts
+
+; Y words from X to U
 kp_c            ldd     ,x++
                 std     ,u++
                 leay    -1,y
@@ -251,11 +321,18 @@ kp_at           fdb     0
 kp_v2           fdb     0
 
                 align   256             ; (kp_rbf: at the start of a sector)
+                ifdef   SYSP
+kp_data         includebin "syspcs.bin" ; (tools/syspiece.py: SYSPIECES in the Makefile)
+KP_FIRST        equ     3               ; (how many the Kernal has)
+                else
 kp_data         includebin "kpart2.bin"
+KP_FIRST        equ     0
+                endc
 KP_SIZE         equ     *-kp_data
 KP_PIECE        equ     2048
-                ifgt    KP_SIZE-4*KP_PIECE
-                error   "kpart2: more than one 8K block of pieces"
+KP_N            equ     KP_SIZE/KP_PIECE
+                ifgt    KP_N-3
+                error   "kpart2: more than three pieces: the module has to fit in 8K"
                 endc
 
                 fcb     0,0,0           ; CRC: tools/mkmod.py

@@ -25,7 +25,7 @@
 ;   k2_src  0: not known yet; only the piece in the frame can be called
 ;           1: on the system drive, a HyFS volume, from sector k2_adr on
 ;           2: in extended RAM's block k2_blk (a paging window's value), at
-;           k2_adr; or, with k2_blk 0, in the 64K there are only the pieces
+;           k2_adr, from the fifth piece on in the block before it; or, with k2_blk 0, in the 64K there are only the pieces
 ;           that aren't in the frame, each in 2K somewhere (k2_slt),
 ;           and the one wanted changes places with the one there (a stock 64K
 ;           started from a floppy)
@@ -93,6 +93,21 @@ k_ChkDkGEOS     bsr     k2_go
 k_SetGEOSDisk   bsr     k2_go
 k_FollowChain   bsr     k2_go
 k_DSdiv         bsr     k2_go
+
+; SysPiece (TIGER's own call, 2026-12-30): A = a piece, B = the routine in its
+; table: system code of 2K or less that belongs to no program (the task bar),
+; kept and fetched as the Kernal's own pieces are (docs/kernal-parts.md). X, Y,
+; U reach it, and what it gives back its caller. Carry set, X = FILE_NOT_FOUND:
+; no such piece here (a system started from a floppy has none but the Kernal's)
+k_SysPiece      cmpa    k2_n
+                bhs     k2c_no
+                leas    -5,s
+                pshs    cc,d,x
+                lslb
+                bra     k2g_1
+k2c_no          ldx     #FILE_NOT_FOUND
+                orcc    #CC_C
+                rts
 
 ; the stack here: the stub's return, the caller's. Every register reaches the
 ; routine, and its caller again, as it was
@@ -166,28 +181,38 @@ k2_in           cmpa    k2_cur
                 rts
 k2i_go          pshs    d,x,y,u
                 sta     k2_want
-                ldb     #K2_SIZE/256
-                mul                     ; its first page
                 ldx     k2_adr
-                lda     k2_src
+                cmpa    #2
+                bls     k2i_a
+                ldx     k2_ad2          ; (the system's own: "System Pieces")
+k2i_a           lda     k2_src
                 lbeq    k2i_no
                 pshs    a
                 lda     k2_cur          ; (which was there: k2i_x)
                 sta     k2_was
                 puls    a
+                ldb     k2_want         ; its first page
+                lslb
+                lslb
+                lslb
                 clr     k2_cur          ; (none, until it is all there)
                 com     k2_cur
                 deca
                 beq     k2i_dk
                 ldu     #K2_FRAME       ; in memory
                 tfr     b,a
+                anda    #$1F            ; (four pieces to a block)
                 clrb
                 tst     k2_blk
                 beq     k2i_x
                 leax    d,x
                 ldb     win3
                 pshs    b
-                lda     k2_blk
+                lda     k2_want         ; (the next four in the block before)
+                lsra
+                lsra
+                nega
+                adda    k2_blk
                 sta     win3
                 sta     WIN_TR
 k2i_l           ldd     ,x++
@@ -292,7 +317,9 @@ k2l_x           puls    a,x,y,pc
 k2_cur          fcb     0               ; the piece in the frame
 k2_want         fcb     0
 k2_src          fcb     0
+k2_n            fcb     3               ; how many pieces there are, the system's own
 k2_blk          fcb     0
+k2_ad2          fdb     0               ; as k2_adr, for the pieces from the fourth on,
 k2_was          fcb     0
 k2_adr          fdb     0               ; (just before k2_slt: k2i_x writes here when
 ;   there was no piece in the frame)

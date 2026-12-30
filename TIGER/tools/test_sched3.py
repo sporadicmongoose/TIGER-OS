@@ -326,7 +326,7 @@ def calls():
             bus.pass_()
         check("%s: stopped at its return, past its byte" % name, set(bus.outs) == {0x3014} and bus.m[0x3102] >= 2,
               ([hex(p) for p in bus.outs], bus.m[0x3102]))
-    check("the table's end is the one the Scheduler knows", max(ent.values()) == 0x9B00, hex(max(ent.values())))
+    check("the table's end is the one the Scheduler knows", max(ent.values()) == 0x9B03, hex(max(ent.values())))
 
     bus, _ = fresh()
     # a call that calls the task's own routine back ($3040, 1.5 frames in the task's code)

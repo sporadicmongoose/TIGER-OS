@@ -208,10 +208,8 @@ spg_k           puls    d,x,y,u
                 puls    u
                 clr     sp_busy
 spg_x           rts
-sp_bld          leas    -2,s            ; (as if from a jump-table entry)
-                pshs    d,x,y,u
-                ldb     #3*3
-                lbra    ftg_ix
+sp_bld          lbsr    ft_rt            ; (as if from a jump-table entry)
+                fcb     3*3
 sp_busy         fcb     0
 sp_drv          fcb     $FF
 sp_id           fdb     0
@@ -519,10 +517,8 @@ k_FindFTypes    pshs    x               ; (the search path found first, here:
                 bcs     kft_e           ;   not from inside File Tools)
                 lbsr    sp_get
                 puls    x
-                leas    -2,s
-                pshs    d,x,y,u
-                ldb     #11*3
-                lbra    ftg_ix
+                lbsr    ft_rt
+                fcb     11*3
 kft_e           leas    2,s
                 rts
 
@@ -800,23 +796,17 @@ k_SaveFile      ldx     <r9
                 lda     #1
                 fcb     $21             ; (brn: over the clra)
 k_SetGDirEntry  clra
-                leas    -2,s
-                pshs    d,x,y,u
-                ldb     #13*3
-                lbra    ftg_ix
+                lbsr    ft_rt
+                fcb     13*3
 
 ;----------------------------------------------------------------------
 ; k_BldGDirEntry (1-332), k_GetFreeDirBlk (1-333): File Tools' routines 14
 ; and 15 since 0.600 (room in the Kernal for the window libraries).
 ;----------------------------------------------------------------------
-k_BldGDirEntry  leas    -2,s
-                pshs    d,x,y,u
-                ldb     #14*3
-                lbra    ftg_ix
-k_GetFreeDirBlk leas    -2,s
-                pshs    d,x,y,u
-                ldb     #15*3
-                lbra    ftg_ix
+k_BldGDirEntry  lbsr    ft_rt
+                fcb     14*3
+k_GetFreeDirBlk lbsr    ft_rt
+                fcb     15*3
 
 ;----------------------------------------------------------------------
 ; k_DeleteFile / k_FastDelFile (1-334, 1-335), k_FreeFile (1-336): File
@@ -824,22 +814,16 @@ k_GetFreeDirBlk leas    -2,s
 ; extended RAM, kernal/fontx.asm): apps/filetools.asm.
 ;----------------------------------------------------------------------
 k_DeleteFile
-k_FastDelFile   leas    -2,s
-                pshs    d,x,y,u
-                ldb     #9*3
-                lbra    ftg_ix
-k_FreeFile      leas    -2,s
-                pshs    d,x,y,u
-                ldb     #10*3
-                lbra    ftg_ix
+k_FastDelFile   lbsr    ft_rt
+                fcb     9*3
+k_FreeFile      lbsr    ft_rt
+                fcb     10*3
 
 ;----------------------------------------------------------------------
 ; k_RenameFile (1-337): Renames file r6 to new name at r0.
 ;----------------------------------------------------------------------
-k_RenameFile    leas    -2,s            ; (0.544) File Tools' routine 2, to
-                pshs    d,x,y,u         ;   make room for the per-drive
-                ldb     #2*3            ;   drivers
-                lbra    ftg_ix
+k_RenameFile    lbsr    ft_rt            ; (0.544) File Tools' routine 2, to
+                fcb     2*3            ;   drivers
 
 ;----------------------------------------------------------------------
 ; VLIR File Operations
@@ -911,10 +895,8 @@ vr_ep           ldb     curRecord       ; X = the record's entry in diskBlkBuf
                 rts
 
 ; k_WriteRecord (1-345): File Tools' routine 7 (0.579: written for RBF)
-k_WriteRecord   leas    -2,s
-                pshs    d,x,y,u
-                ldb     #7*3
-                lbra    ftg_ix
+k_WriteRecord   lbsr    ft_rt
+                fcb     7*3
 vr_tl           fdb     0               ; the record's table sector
 vr_rel          fdb     0               ; its block in the file
 vr_len          fdb     0               ; its length
@@ -927,18 +909,12 @@ vr_rs           fdb     0
 
 ; DeleteRecord, InsertRecord, AppendRecord (1-346..348): File Tools'
 ; routines 4-6 since 0.554 (room for the search path)
-k_DeleteRecord  leas    -2,s
-                pshs    d,x,y,u
-                ldb     #4*3
-                lbra    ftg_ix
-k_InsertRecord  leas    -2,s
-                pshs    d,x,y,u
-                ldb     #5*3
-                lbra    ftg_ix
-k_AppendRecord  leas    -2,s
-                pshs    d,x,y,u
-                ldb     #6*3
-                lbra    ftg_ix
+k_DeleteRecord  lbsr    ft_rt
+                fcb     4*3
+k_InsertRecord  lbsr    ft_rt
+                fcb     5*3
+k_AppendRecord  lbsr    ft_rt
+                fcb     6*3
 
 ;----------------------------------------------------------------------
 ; Application Loaders & Exec: progs.asm, part 2's piece 2 (2026-12-30). What
@@ -1172,6 +1148,10 @@ kd_end
 s_ftmod         fcn     "File Tools"
 tk_cur          fdb     0               ; the module being called, then its
                                         ;   routine
+; a stub's (2026-12-30: LBSR ft_rt, FCB 3 x the routine): on to it as from a
+; jump-table entry, the LBSR's return address in the place of the entry's
+ft_rt           pshs    d,x,y,u
+                ldb     [8,s]
 ftg_ix          ldx     #ft_desc
                 lbra    tkg_d
 ; (2026-12-15) File Tools' routines running (counted by its ft_main):
@@ -1387,10 +1367,8 @@ mnt_k           pshs    a,b
 mnt_n           dec     mm_start
                 bra     mnt_t
 
-k_MakeDir       leas    -2,s            ; (0.535) in the File Tools module
-                pshs    d,x,y,u         ;   now, to make room for the UI
-                clrb                    ;   (2026-11-08)
-                lbra    ftg_ix
+k_MakeDir       lbsr    ft_rt            ; (0.535) in the File Tools module
+                fcb     0*3                    ;   (2026-11-08)
 
 ; X = 256 bytes: cleared
 md_clr          clrb
@@ -1458,10 +1436,8 @@ mv_org          fdb     0               ; MoveFile's origin, for f_put_ent
 ; folder moved gets its ".." pointed at its new place; a folder cannot go
 ; into itself. Carry set, X = the error (NAME_EXISTS, DIR_FULL, ...).
 ;----------------------------------------------------------------------
-k_MoveFile      leas    -2,s            ; (0.535) File Tools' routine 1
-                pshs    d,x,y,u
-                ldb     #1*3
-                lbra    ftg_ix
+k_MoveFile      lbsr    ft_rt            ; (0.535) File Tools' routine 1
+                fcb     1*3
 mv_to           fdb     0
 mv_from         fdb     0
 mv_sec          fdb     0

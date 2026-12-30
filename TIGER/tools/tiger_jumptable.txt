@@ -112,3 +112,7 @@ VMUnmapW
 # (2026-12-29) JSR TTYCall / FCB n: Handles' routine n: files, terminals and
 # pipes by handles (include/tty.inc, include/file.inc)
 TTYCall
+# (2026-12-30) A = a piece of the system's, B = its routine; X, Y, U through:
+# system code outside the 64K that belongs to no program (kernal/k2.asm,
+# docs/kernal-parts.md). Carry set: it isn't there
+SysPiece

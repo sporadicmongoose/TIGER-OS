@@ -304,10 +304,8 @@ SW_SLOTS        equ     5
 SW_FD           equ     6               ; its descriptor (for the resizer)
 
 
-k_SwapScan      leas    -2,s            ; (0.743) File Tools' routine 16 (moved
-                pshs    d,x,y,u         ;   there for the Kernal's room: about 220
-                ldb     #16*3           ;   bytes of the low part)
-                lbra    ftg_ix
+k_SwapScan      lbsr    ft_rt            ; (0.743) File Tools' routine 16 (moved
+                fcb     16*3           ;   bytes of the low part)
 
 ; mm_noft (md_load, no room: kernal/modstub.asm): File Tools goes too, then
 ; as mm_new. It loads no module, so it is never under md_load's call

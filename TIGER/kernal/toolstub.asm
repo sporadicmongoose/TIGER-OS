@@ -63,10 +63,8 @@ io_idle         ldx     io_desc+MD_VEC
 ioi_x           rts
 
 ; DupFile (TIGER's own call): File Tools' routine 12 since 2026-12-28
-k_DupFile       leas    -2,s            ; (as if from a Toolkit entry)
-                pshs    d,x,y,u
-                ldb     #12*3
-                lbra    ftg_ix
+k_DupFile       lbsr    ft_rt            ; (as if from a Toolkit entry)
+                fcb     12*3
 
 ; GetString (GEOS): the Toolkit's routine 19 from 0.522 to 0.655
 k_GetString     clrb                    ; (0.656: the Text Box module's,

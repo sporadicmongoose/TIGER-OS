@@ -78,6 +78,8 @@ dvs_s                                   ; (0.736: the Scheduler, when first
                 ldx     #kp_desc        ; (2026-12-28) and, the drives known and
                                         ;   that one's pages free again, the
                                         ;   place of part 2's pieces (k2.asm)
+                bsr     dvs_r
+                ldx     #sy_desc        ; (2026-12-30) and the system's own
 ; X = a descriptor: its module loaded, run and let go
 dvs_r           stx     mdl_d
                 pshs    x
@@ -132,6 +134,10 @@ kp_desc         fcb     $FF,1
                 fdb     s_kpmod
                 fdb     0
 s_kpmod         fcn     "Kernal Part 2"
+sy_desc         fcb     $FF,1
+                fdb     s_symod
+                fdb     0
+s_symod         fcn     "System Pieces"
 im_desc         fcb     $FF,1
                 fdb     s_immod
                 fdb     0

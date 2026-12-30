@@ -40,7 +40,33 @@ The frame is left out of the watchdog's map (`tools/mkwdmap.py`).
 
 Checked by `tools/test_files.py` and, on the machines, `tools/check_kparts.py`.
 
-## A new piece
+## The system's own pieces: SysPiece
+Since 2026-12-30. System code that belongs to no program and has to be there on every machine, a stock 64K too, can be a piece
+beside the Kernal's: the task bar's far part, the start menu. It needs no VM Manager and outlives EnterDeskTop.
+
+**The call:** `JSR SysPiece` (the jump table, `$9B03`), A = the piece, B = the routine in its table. D, X, Y and U reach the
+routine, and what it leaves in them and in the flags reaches the caller. **Carry set and X = FILE_NOT_FOUND: there is no such
+piece** (a stock 64K started from a floppy has only the Kernal's, or the file "System Pieces" is missing). A routine that uses the
+carry itself for something else can't be told from that.
+
+**Adding one:**
+- `apps/NAME.asm`, `org 0`, position-independent: first a table of LBRAs, routine 0 first, then the code; 2,046 bytes at most.
+- NAME into `SYSPIECES` in the Makefile. The first there is piece 3, then 4, 5. **Three at most** (one file of 8K).
+- The build fills it up to 2K, puts the mark at its end (`tools/syspiece.py`) and stops if a rule is broken. All of them become
+  "System Pieces" in the System folder, built from `apps/kpart2.asm` too.
+
+**The rules** are those of the Kernal's pieces: no variables of its own (they are the caller's, in memory that stays), no
+address in it kept by anybody, nothing an interrupt runs, no JSR with an offset or by a pointer. Pieces may call the Kernal,
+each other through SysPiece, and wait; what they call brings them back.
+
+**Where they are:** behind the Kernal's: the fourth in the same 8K block, the others in the block before; or sectors 25 to 48 of
+the bootstrap area; or in their file on an RBF hard drive. A call costs about 120 cycles if the piece is in the frame, else 2K
+copied or 8 sectors read.
+
+Checked by `tools/test_syspiece.py`.
+
+## A new piece of the Kernal's
 Put it after the last one in `kernal/kernal.asm` (`org K2_FRAME`), its stubs in a group of their own in `k2.asm` (a range in
-`k2_go`, a word more in `k2_slt`), its mark `fcb 'K,n` at the end. `kpart2.asm` counts the pieces by their size; one 8K block holds
-four. A system started from a floppy pays 2K of its pool for each piece from the fourth on.
+`k2_go`, a word more in `k2_slt`), its mark `fcb 'K,n` at the end. A system started from a floppy pays 2K of its pool for each
+piece from the fourth on. **"Kernal Part 2" holds three pieces and has to fit in 8K** (a bank of the Kernal's): a fourth needs
+a second file as "System Pieces" is, and those pieces' numbers go up (`KP_FIRST` in `kpart2.asm`, `k2i_go`, the Makefile).

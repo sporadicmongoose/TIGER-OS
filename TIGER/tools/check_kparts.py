@@ -23,13 +23,15 @@ if "--shots" in A:
     SH = A[i + 1]
     del A[i:i + 2]
 subprocess.run(["make", "-s", B + "tigerhy.vhd", B + "tigerhd.vhd", B + "thistle.dsk", B + "system.dsk"], check=True, stdout=subprocess.DEVNULL)
-NAMES = "k2_src k2_adr k2_blk k2_slt k2_cur K2_FRAME K2_SIZE k2_id app_h dt_h db_on".split()
+NAMES = "k2_src k2_adr k2_blk k2_slt k2_n k2_cur K2_FRAME K2_SIZE k2_id app_h dt_h db_on".split()
 S = {}
 for l in open(B + "kernal720.lst", errors="replace"):
     m = re.match(r"^\s+([0-9A-F]{4})\s.*?\):\d+\s+(\w+)\s+equ\b", l) or re.match(r"^([0-9A-F]{4})\s.*?\):\d+(?: {9}|\s)(\w+)\b", l)
     if m and m[2] in NAMES:
         S.setdefault(m[2], int(m[1], 16))
-PART = open(B + "kpart2.bin", "rb").read()
+PART = open(B + "kpart2.bin", "rb").read()              # (the Kernal's, then the system's own: SYSPIECES)
+if re.search(r"^SYSPIECES *[:?]?= *\w", open("Makefile").read(), re.M):
+    PART += open(B + "syspcs.bin", "rb").read()
 # the machine, from the hard drive or the floppy, and k2_src and (a block) wanted
 RUNS = {
     "stock": ([], True, (1, False)),
@@ -69,10 +71,12 @@ def run(n):
         d = [i for i in range(z) if r[f + i] != PART[(cur % (len(PART) // z)) * z + i]]
         bad.append("the frame isn't piece %d: %d bytes differ, first $%04X" % (cur, len(d), f + d[0] if d else 0))
     if src == 2 and not blk:                        # in the 64K: each of the others in its place
-        for i in range(len(PART) // z):
+        for i in range(r[S["k2_n"]]):
             a = r[S["k2_slt"] + 2 * i] * 256 + r[S["k2_slt"] + 2 * i + 1]
             if i != cur and r[a:a + z] != PART[i * z:(i + 1) * z]:
                 bad.append("piece %d isn't at $%04X" % (i, a))
+    if r[S["k2_n"]] != (3 if src == 2 and not blk else len(PART) // z):
+        bad.append("k2_n is %d" % r[S["k2_n"]])
     if "DESK TOP".encode()[:-1] not in r:
         bad.append("no deskTop in memory")
     if "--keep" in sys.argv: print(t)
