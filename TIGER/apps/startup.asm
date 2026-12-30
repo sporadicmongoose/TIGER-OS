@@ -124,8 +124,10 @@ su_d            lbsr    as_boot         ; Autostart (a runtime disk: no deskTop)
 fs_on           lda     vidCfg
                 cmpa    #5
                 blo     fso_x
-                bsr     fs_ld
+                lbsr    fs_ld
                 bcs     fso_no
+                bsr     fs_up           ; (the hard drive's driver out of its way)
+                bcs     fso_nf
                 ldy     fs_d+6,pcr      ; (START, include/driver.inc)
                 ldx     #vidCfg
                 jsr     ,y
@@ -137,6 +139,56 @@ fs_on           lda     vidCfg
 fso_no          lda     #4
                 sta     vidCfg
 fso_x           rts
+fso_nf          leax    fs_d,pcr        ; (no room for the driver elsewhere)
+                jsr     md_free
+                bra     fso_no
+; fs_up (2026-12-30): Drivers puts a hard drive's small driver at DR_LOW ($1D00,
+; apps/drivers.asm, dr_low), where the color screen's drawing part (drivers/
+; draw3.asm) keeps its own: started from the launch floppy, the drive's calls
+; then went astray and no deskTop was found. The driver into the pool again;
+; what drives it serves, dv_tab says. Carry set: no room
+DR_LOW          equ     $1D00
+DR_LOWSZ        equ     $0300
+fs_up           ldd     DR_LOW          ; is one there?
+                cmpd    #M_SYNC
+                bne     fup_y
+                ldx     #dv_tab         ; and in use (not what is left of one)?
+                ldb     #4
+fup_1           lda     ,x++
+                suba    #DR_LOW/256
+                cmpa    #DR_LOWSZ/256
+                blo     fup_2
+                decb
+                bne     fup_1
+fup_y           andcc   #$FE
+                rts
+fup_2           ldb     #DR_LOWSZ/256
+                jsr     mm_newtop
+                bcs     fup_x
+                pshs    cc              ; (no interrupt while it moves)
+                orcc    #$50
+                lda     mm_start
+                clrb
+                tfr     d,y
+                ldx     #DR_LOW
+fup_c           ldd     ,x++
+                std     ,y++
+                cmpx    #DR_LOW+DR_LOWSZ
+                blo     fup_c
+                ldx     #dv_tab
+                ldb     #4
+fup_t           lda     ,x
+                suba    #DR_LOW/256
+                cmpa    #DR_LOWSZ/256
+                bhs     fup_n
+                adda    mm_start
+                sta     ,x
+fup_n           leax    2,x
+                decb
+                bne     fup_t
+                puls    cc
+                andcc   #$FE
+fup_x           rts
 ; fs_theme (2026-12-30): the theme's colours to the screen that is on, if it has
 ; extras (THEME, include/driver.inc)
 fs_theme        lda     vidCfg

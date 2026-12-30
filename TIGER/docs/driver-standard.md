@@ -79,7 +79,7 @@ The module's type is `MT_DRIVR`, with the class at +13 and the lowest Kernal ver
 
 **FILL256, and the 256 color slots:** as FILL, but A = the color itself, one byte `RRRGGGBB` (8 reds, 8 greens, 4 blues). It means a color, never a place in a palette, so a program that uses it runs unchanged on better video hardware. **Only a driver whose SCREEN says 256 colors has this call,** and shows the byte as it is. For screens with fewer the Display Manager turns the byte into a mix of the colors there are, by its own tables, once for all drivers; a driver may bring a better table. (The program's call and the tables: not built yet, section 10.)
 
-**THEME (2026-12-30; no driver has it yet):** X = the theme's second record (docs/themes.md, XT_), or 0: the driver's own colors again. The driver copies what fits its screen, XT_PAL16, or XT_PAL4 and XT_MIX4, for the monitor set; an offset of 0 there: it keeps its own. No address is kept, every register is.
+**THEME (2026-12-30; both color screens have it since 0.8.78):** X = the theme's second record (docs/themes.md, XT_), or 0: the driver's own colors again. The driver copies what fits its screen, XT_PAL16, or XT_PAL4 and XT_MIX4, for the monitor set; an offset of 0 there: it keeps its own. No address is kept, every register is.
 
 What only START and STOP need may be let go in between: the module is loaded again for them, and only what works stays in near memory. 1K is the aim; a screen's drawing takes more (the first is 3.8K, in the old screen's place).
 
