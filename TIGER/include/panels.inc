@@ -40,6 +40,10 @@ ST_PICTURE      equ     8               ; (0.653) a picture and its name, < > to
 ST_BUTTON       equ     9               ; (2026-12-28; the control panel's, not
                                         ;   the engine's yet) a button: the
                                         ;   index is DRX_ACTION's number
+ST_DROP         equ     10              ; (2026-12-30) ST_CHOICE's table, shown as
+                                        ;   a drop-down list on the label's line:
+                                        ;   names of 23 at most, 12 of them. One
+                                        ;   a page
 ST_NEXT         equ     $40             ; + kind: used from the next start
 ST_IF           equ     $80             ; + kind: shown only if setting
                                         ;   (fcb index) = (fcb value)

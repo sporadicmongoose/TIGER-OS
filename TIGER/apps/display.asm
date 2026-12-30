@@ -18,8 +18,7 @@
                 include "driver.inc"
                 include "aksyms.inc"    ; (md_go, md_free)
 
-D_TABSZ         equ     360             ; (2 pages with the module: a page more
-                                        ;   and GIME Desk has no room beside)
+D_TABSZ         equ     480             ; (3 pages with the module)
 
                 org     0
 mod_start       fdb     M_SYNC

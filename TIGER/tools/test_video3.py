@@ -462,8 +462,8 @@ def every_mode(ram, monitor):
           and [n for (n, _, _, _, _) in lst[6:27]] == list(range(0x10, 0x25))
           and all(ln == 225 and f == 0x10 for (_, _, ln, _, f) in lst[6:27]), lst[6:8])
     check("the full part: Display.GIME, opened by name, let go after", bus.opened == "Display.GIME" and bus.ffrees == 1)
-    c = bus.call(0, a=1, b=0x68, x=SRC)
-    tab = bytes(bus.m[c.x:c.x + 400])
+    c = bus.call(0, a=1, b=0xE0, x=SRC)           # (Display's D_TABSZ)
+    tab = bytes(bus.m[c.x:c.x + 480])
     check("VidSettings: the GIME's features, the pages' names after them", not (c.cc & 1) and c.x == SRC
           and b"Composite" in tab and b"640 x 225" in tab and bytes(bus.m[c.y:c.y + 7]) == b"Screen\0")
     check("VidSettings: too small a buffer", bus.call(0, b=20, x=SRC).cc & 1)
@@ -697,7 +697,7 @@ def specials():
         lst = modes_list(bus)
         check(name + ": VidModes lists the GUI and the VDG modes 0-4", len(lst) == 6 and lst[5][4] == 0, lst)
         c = bus.call(0, a=1, b=0x68, x=SRC)
-        tab = bytes(bus.m[c.x:c.x + 400])
+        tab = bytes(bus.m[c.x:c.x + 480])
         check(name + ": Display.VDG's settings, none of the GIME's", not (c.cc & 1) and bus.opened == "Display.VDG"
               and b"Green" in tab and b"Composite" not in tab and b"640" not in tab)
         check(name + ": a GIME mode refused", bus.call(3, a=0x12).cc & 1 and bus.m[VIDFULL] == 0)

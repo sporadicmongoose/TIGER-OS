@@ -246,6 +246,7 @@ v_mlist         equ     *
 ml_end          equ     *
 
 ST_CHOICE       equ     2
+ST_DROP         equ     10
 ST_TILES        equ     6
 ST_CAPTION      equ     7
 ST_PICTURE      equ     8
@@ -253,18 +254,18 @@ ST_SWATCH       equ     5
 v_tab           fdb     vidCfg          ; the settings' block; its place and size
                 fcb     24,8            ;   in TIGER Prefs
                 ifdef   GIME
-                fcb     ST_CHOICE,0
+                fcb     ST_DROP,0       ; (2026-12-30: a drop-down list)
                 fcn     "Screen:"
                 fcb     9
-                fcn     "Black and white"
-                fcn     "Green"
-                fcn     "Color"
-                fcn     "640 x 225"
-                fcn     "320 x 225"
-                fcn     "320, 16 colors*" ; (5, 6: from the next start, 512K)
-                fcn     "640, 4 colors*"
-                fcn     "320 x 200, 16*" ; (7, 8: the same with 200 rows)
-                fcn     "640 x 200, 4*"
+                fcn     "256 x 192, 2 colors"
+                fcn     "256 x 192, green"
+                fcn     "256 x 192, 4 colors"
+                fcn     "640 x 225, 2 colors"
+                fcn     "320 x 225, 2 colors"
+                fcn     "320 x 225, 16 colors*" ; (5, 6: from the next start, 512K)
+                fcn     "640 x 225, 4 colors*"
+                fcn     "320 x 200, 16 colors*" ; (7, 8: the same with 200 rows)
+                fcn     "640 x 200, 4 colors*"
                 fcb     ST_CAPTION,0
                 fcn     "* at next start,"
                 fcn     " 512K"
@@ -309,9 +310,6 @@ v_tab           fdb     vidCfg          ; the settings' block; its place and siz
                 fcn     "Parrot B&W"
                 fcb     0
 v_pages         fcn     "Screen"
-                ifdef   GIME
-                fcn     "Monitor"
-                endc
                 fcn     "Desk"
                 fcn     "More"
 tab_end         equ     *

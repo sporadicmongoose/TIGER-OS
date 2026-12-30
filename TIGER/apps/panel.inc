@@ -156,7 +156,11 @@ pd_pi           cmpa    #ST_PICTURE     ; (0.653) a picture: < it >, its name
                 bne     pd_ch1
                 lbsr    picture
                 lbra    pd_s
-pd_ch1          cmpa    #ST_CHOICE
+pd_ch1          cmpa    #ST_DROP        ; (2026-12-30) a drop-down list
+                bne     pd_ch3
+                lbsr    drop
+                lbra    pd_n
+pd_ch3          cmpa    #ST_CHOICE
                 lbne    pd_n
 pd_ch2          lda     ,x+             ; its choices
                 sta     pn_cn,pcr
@@ -346,6 +350,8 @@ eb_cw           tst     ,x+             ; (its right word)
                 bne     eb_cw
                 rts
 eb_k2           cmpa    #ST_KEYS
+                beq     eb_n
+                cmpa    #ST_DROP
                 beq     eb_n
                 cmpa    #ST_PICTURE     ; (its file prefix, then as a choice)
                 bne     eb_sw
@@ -827,7 +833,9 @@ hr_k            cmpa    #ST_PICTURE     ; (0.653) the picture and name again,
                 bne     hr_n
                 lbsr    pi_draw
                 bra     hr_n
-hr_k2           cmpa    #ST_KEYS
+hr_k2           cmpa    #ST_DROP        ; (the library has drawn it)
+                beq     hr_n
+                cmpa    #ST_KEYS
                 bne     hr_b
                 lbsr    ky_box
                 bra     hr_n
@@ -975,7 +983,13 @@ p_val           ldx     pn_tab,pcr
 ;----------------------------------------------------------------------
 ; input
 ;----------------------------------------------------------------------
-p_key           tst     pn_kw,pcr       ; a key box waiting: this key is
+p_key           lda     pn_dl+UL_FLG,pcr ; an open list has every key
+                bita    #UD_OPEN
+                beq     pk_kw
+                lda     keyData
+                UID     pn_dl,UI_DKEY
+                lbra    dr_ans
+pk_kw           tst     pn_kw,pcr       ; a key box waiting: this key is
                 beq     pk_n            ;   its (BREAK: as it was)
                 clr     pn_kw,pcr
                 clra
@@ -1013,7 +1027,10 @@ pk_go           tfr     b,a
                 lbne    p_goto
 pk_nx           rts
 
-p_click         tst     <mouseData      ; presses
+p_click         lda     pn_dl+UL_FLG,pcr ; an open list has every press and
+                bita    #UD_OPEN        ;   release
+                lbne    dr_hit
+                tst     <mouseData      ; presses
                 lbmi    pc_x
                 ldd     <mouseXPos
                 std     p_mx,pcr
@@ -1103,7 +1120,10 @@ pch_y           lda     2,x             ; a key box: wait for its key
 pch_v
                 lda     1,x             ; this one: the value set, put into
                 sta     pn_i,pcr        ;   effect, the buttons redrawn
-                ldb     5,x             ; (0.653) a picture's < or >: the
+                ldb     5,x
+                cmpb    #ST_DROP
+                lbeq    dr_open
+                                        ; (0.653) a picture's < or >: the
                 cmpb    #ST_PICTURE     ;   one before or after, round
                 bne     pch_c
                 ldb     2,x
@@ -1124,7 +1144,7 @@ pch_up          inca
                 blo     pch_s
                 clra
 pch_s           pshs    a
-                bsr     pi_has
+                lbsr    pi_has
                 puls    a
                 bcc     pch_ok
                 dec     pn_try,pcr
@@ -1137,8 +1157,7 @@ pch_c           lda     2,x
                 lbsr    p_val
                 puls    a
                 sta     ,x
-pch_ap
-                lda     pn_i,pcr
+pch_ap          lda     pn_i,pcr
                 jsr     [pn_apply,pcr]
                 lda     pn_i,pcr        ; others shown for its values: all
                 lbsr    p_dep           ;   again; else only its own
@@ -1147,6 +1166,86 @@ pch_ap
                 lbra    h_redo
 pch_n           inc     pn_j,pcr
                 lbra    pch_l
+
+; (2026-12-30; the owner: the screens as a "drop down selector") ST_DROP: X
+; past its label (r11: where that ends): the closed list from there to the
+; page's right. Its names, copied to entries of one size past the module
+; (UI_DROP wants them so). X past the setting
+DR_ESZ          equ     24
+DR_MAX          equ     12
+DR_ROWS         equ     6               ; (open: 74 rows, room for them below)
+drop            ldd     <r11
+                addd    #4+7
+                andb    #$F8
+                std     pn_dl+UL_X,pcr
+                pshs    b
+                ldb     #WX1-3
+                subb    ,s+
+                stb     pn_dl+UL_W,pcr
+                lda     pn_y,pcr
+                deca
+                sta     pn_dl+UL_Y,pcr
+                ldd     #DR_ROWS*256+12
+                std     pn_dl+UL_ROWS,pcr ; (and UL_RH)
+                lda     #DR_ESZ
+                sta     pn_dl+UL_ESZ,pcr
+                clr     pn_dl+UL_TOP,pcr
+                clr     pn_dl+UL_FLG,pcr
+                leay    mod_end+PD_DRP,pcr
+                sty     pn_dl+UL_TAB,pcr
+                lda     ,x+
+                sta     pn_dl+UL_CNT,pcr
+                sta     pn_cn,pcr
+drp_n           ldb     #DR_ESZ-1       ; a name
+drp_c           lda     ,x+
+                beq     drp_z
+                tstb
+                beq     drp_c           ; (too long: cut)
+                sta     ,y+
+                decb
+                bra     drp_c
+drp_z           clr     ,y+             ;   and zeros
+                decb
+                bpl     drp_z
+                dec     pn_cn,pcr
+                bne     drp_n
+                pshs    x
+                lda     pn_i,pcr
+                sta     pn_di,pcr
+                lbsr    p_val
+                sta     pn_dl+UL_SEL,pcr
+                clr     pn_c,pcr
+                lda     pn_dl+UL_X+1,pcr
+                ldb     pn_dl+UL_W,pcr
+                lbsr    p_note
+                UID     pn_dl,UI_DROP
+                puls    x,pc
+; a press on the closed one, on an open one, a key: chosen, the value is set
+; and put into effect as a radio button's. While it is open the page can draw
+; itself again, for a list that finds no room to keep what it covers
+dr_open         ldd     recoverVector
+                std     pn_rv,pcr
+                leax    p_draw,pcr
+                stx     recoverVector
+dr_hit          UID     pn_dl,UI_DHIT
+dr_ans          pshs    a
+                lda     pn_dl+UL_FLG,pcr
+                bita    #UD_OPEN
+                bne     dra_o
+                ldx     pn_rv,pcr
+                stx     recoverVector
+dra_o           puls    a
+                deca
+                bne     dra_x
+                lda     pn_di,pcr
+                sta     pn_i,pcr
+                lbsr    p_val
+                stb     ,x
+                lbra    pch_ap
+dra_x           rts
+pn_dl           zmb     UD_SIZE         ; its record
+pn_di           fcb     0               ; its setting
+pn_rv           fdb     0               ; recoverVector, while it is open
 
 ; pi_has: A = a picture's value -> carry clear if there is one (0, none,
 ; always), carry set if "prefix n" is not on the disk

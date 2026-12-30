@@ -38,7 +38,8 @@ PD_STA          equ     PD_INF+256      ;   DRX_STATUS's
 PD_SMAX         equ     96
 PD_NAM          equ     PD_STA+PD_SMAX  ; the tabs' names, About the last
 PD_NMAX         equ     64
-PD_END          equ     PD_NAM+PD_NMAX
+PD_DRP          equ     PD_NAM+PD_NMAX  ; a drop-down list's names
+PD_END          equ     PD_DRP+DR_MAX*DR_ESZ
 mod_name        fcs     "Panels"
 pe_exports      fdb     pe_main
 
@@ -85,6 +86,7 @@ pm_y0           sta     sf_ty,pcr
                 clr     done,pcr        ; (afresh: the last panel's state)
                 clr     pn_pg,pcr
                 clr     pn_kw,pcr
+                clr     pn_dl+UL_FLG,pcr
                 clr     pn_nh,pcr
                 clr     th_bit,pcr
                 lda     #1

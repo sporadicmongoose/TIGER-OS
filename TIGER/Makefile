@@ -663,7 +663,7 @@ $(BUILD)/tigerdocs.dsk: $(BUILD)/boot.bin tools/mkdsk.py tools/gwdoc.py
 # sectors that aren't alike; not a disk to start from
 $(BUILD)/test35.dsk: $(BUILD)/boot.bin $(BUILD)/kernal.img $(BUILD)/floppy.drv $(BUILD)/geosjt.inc $(MODS) tools/mkdsk.py tools/mkrbf.py
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --boot $(BUILD)/boot.bin --kernal $(BUILD)/kernal.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --name TEST35 --swap -1 --notes 1 \
-		$(foreach n,1-ripples 2-horizon 3-dusk 4-stripes 5-tora,--file "SYSTEM:$(n)=$(BUILD)/paper/wallpaper$(n).scr") \
+		$(foreach n,1-ripples 2-horizon 3-dusk 4-stripes,--file "SYSTEM:$(n)=$(BUILD)/paper/wallpaper$(n).scr") \
 		--util "File Tools=$(BUILD)/filetools.mod" --util "UI Library=$(BUILD)/uilib.mod" --util "VM Manager=$(BUILD)/vmmgr.mod" --util "Panels=$(BUILD)/panels.mod" --util "DeskTop Code=$(BUILD)/desktop.mod" --util "I/O Library=$(BUILD)/iolib.mod" --file "SYSTEM:Parrot=$(BUILD)/paper/parrot-bw.scr" --file "SYSTEM:Parrot 2=$(BUILD)/paper/parrot-color.scr" --file USER:BACH.SNG=songs/BACH.SNG $@
 $(BUILD)/tiger4.inc: tools/mkbsw.py fonts/tiger4.txt | $(BUILD)
 	$(PYTHON) tools/mkbsw.py fonts/tiger4.txt $(BUILD)/tiger4.bin $@ tiger4_rec
