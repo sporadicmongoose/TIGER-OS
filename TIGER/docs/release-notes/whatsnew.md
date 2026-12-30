@@ -47,7 +47,7 @@ Newest first. The Kernal's number is in brackets where it changed.
 
 #### Added
 
-- **Boing Ball 3,** on the test disk: the bouncing ball on a Color Computer 3, 320 x 225 in 16 colors, drawn only through the Display Manager's calls. The palette turns the ball. M: the sound, SPACE: hold, Q: the deskTop.
+- **Boing Ball 3:** the bouncing ball on a Color Computer 3, 320 x 225 in 16 colors, drawn only through the Display Manager's calls. The palette turns the ball. M: the sound, SPACE: hold, Q: the deskTop.
 
 #### Changed
 
