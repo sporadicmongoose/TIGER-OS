@@ -8,8 +8,9 @@
 ; the 16 colours), and the palette turns it. Colours 0-3 are the wall, its
 ; lines, and both in the shadow. A box round the ball is made in memory
 ; (only what isn't ball: tools/mkboing3.py's runs) and put on the screen
-; with one DM_BLIT, so nothing flickers. Keys: M the sound, SPACE holds,
-; Q the deskTop.
+; with one DM_BLIT. (2026-12-30) On two screens, where there is memory for
+; them: drawn on the hidden one, then DM_FLIP, so no picture is ever seen
+; half drawn. Keys: M the sound, SPACE holds, Q the deskTop.
 ;----------------------------------------------------------------------
                 include "config.inc"
                 include "hw.inc"
@@ -26,8 +27,8 @@ k_ticks         equ     $40
 WALL_T          equ     8               ; the wall's first and last lines
 WALL_B          equ     184
 PLAIN           equ     8               ; the wall put back so many lines at once
-X_MIN           equ     7*256           ; the box's left side, in bytes (8.8)
-X_MAX           equ     111*256
+X_MIN           equ     4*256           ; the box's left side, in bytes (8.8)
+X_MAX           equ     106*256         ; (106 + BX_W = the screen's 160)
 Y_MAX           equ     WALL_B-BA_H     ; the ball's top on the floor
 GRAV            equ     11              ; lines / 256 a 60th, a 60th
 BOUNCE          equ     -800            ; the speed it leaves the floor with
@@ -54,14 +55,26 @@ app_start       leau    mod_end,pcr     ; (M_MEM: the memory after the module)
                 stu     v_data,pcr
                 lda     mmuKind
                 cmpa    #2
-                bne     no_full
+                lbne    no_full
                 lda     #$24            ; 320 x 225 x 16
+                ldb     #$82            ; two screens; or one
+                sta     v_two,pcr
+                DM      DM_FULL
+                bcc     as_1
+                clr     v_two,pcr
+                lda     #$24
                 ldb     #2
                 DM      DM_FULL
-                bcs     no_full
-                lbsr    palette
+                lbcs    no_full
+as_1            lbsr    palette
                 lbsr    rows
                 lbsr    wall
+                tst     v_two,pcr
+                beq     as_2
+                DM      DM_FLIP
+                lbsr    rows            ; (d_line is the floor's now)
+                lbsr    wall
+as_2
                 ldd     <k_ticks
                 std     v_last,pcr
 main            jsr     GetNextChar
@@ -77,28 +90,42 @@ main            jsr     GetNextChar
 m_1             tsta                    ; SPACE
                 bne     m_go
                 com     v_hold,pcr
-m_go            DM      DM_VSYNC
+m_go            tst     v_two,pcr       ; (DM_FLIP waits for the frame)
+                bne     m_go1
+                DM      DM_VSYNC
+m_go1
                 ldd     <k_ticks        ; the 60ths since the last picture
                 tfr     d,x
                 subd    v_last,pcr
                 stx     v_last,pcr
                 tsta
                 bne     m_most
-                cmpb    #5              ; (more would leave the box)
+                cmpb    #6              ; (more would leave the box)
                 bls     m_n
-m_most          ldb     #5
+m_most          ldb     #6
 m_n             tst     v_hold,pcr
-                bne     main
+                lbne    main
                 stb     v_n,pcr
+                lda     v_oldy1,pcr     ; where it is on the screen drawn on:
+                tst     v_two,pcr       ;   the picture before the last, or the
+                bne     m_two           ;   last
                 lda     v_y,pcr
-                sta     v_oldy,pcr
+m_two           sta     v_oldy,pcr
+                lda     v_y,pcr
+                sta     v_oldy1,pcr
 m_step          bsr     move
                 dec     v_n,pcr
                 bne     m_step
                 lbsr    compose
+                tst     v_two,pcr
+                bne     m_flip
                 lbsr    palette
                 lbsr    show
-                bra     main
+                bra     m_end
+m_flip          lbsr    show
+                DM      DM_FLIP
+                lbsr    palette
+m_end           lbra    main
 quit            DM      DM_GUI
                 jmp     EnterDeskTop
 no_full         leax    dlg,pcr
@@ -462,8 +489,8 @@ dlg             fcb     DEF_DB_POS|1
                 fdb     s_no2
                 fcb     OK,2,72
                 fcb     0
-s_no            fcn     "Boing Ball 3 needs a"
-s_no2           fcn     "Color Computer 3."
+s_no            fcn     "Boing Ball 3 needs a Color"
+s_no2           fcn     "Computer 3 with 512K."
 
 v_data          fdb     0
 v_x             fdb     20*256          ; the box's left side, bytes (8.8)
@@ -471,6 +498,8 @@ v_vx            fdb     110
 v_y             fdb     16*256          ; the ball's top, lines (8.8)
 v_vy            fdb     0
 v_oldy          fcb     16
+v_oldy1         fcb     16
+v_two           fcb     0
 v_spin          fcb     1
 v_turn          fcb     0
 v_half          fcb     0

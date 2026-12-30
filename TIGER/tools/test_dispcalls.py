@@ -114,6 +114,11 @@ def vidmap(cpu):
         cpu.a, cpu.b, cpu.x, cpu.y, cpu.cc = d >> 8, d & 255, x, y, cpu.cc & ~1
         cpu.pc, cpu.s = bus.m[s + 8] << 8 | bus.m[s + 9], s + 10
         return
+    if cpu.b == 24:                         # DvFlip
+        vidmap.flips += 1
+        cpu.a, cpu.b, cpu.x, cpu.y, cpu.cc = d >> 8, d & 255, x, y, cpu.cc & ~1
+        cpu.pc, cpu.s = bus.m[s + 8] << 8 | bus.m[s + 9], s + 10
+        return
     if cpu.b != 14:
         T.FAIL.append("the driver's export %d" % (cpu.b // 2))
     if y == 0:
@@ -370,6 +375,20 @@ for b in (3, 4, 9, 255):                                     # (until they are b
         T.FAIL.append("DM_COLOR with B = %d: carry %d, X = %d" % (b, err.cc & 1, err.x))
 check("whole-byte copies in a GIME mode: straight to the driver (%d)" % vidmap.quick, vidmap.quick > 5)
 check("any other B: carry set, INV_PARAM, nothing drawn", not T.FAIL)
+# DM_FLIP (2026-12-30): the driver's DvFlip in a GIME mode; else refused, X = INV_PARAM. Two screens in a VDG
+# mode (DM_FULL, B + $80): refused before anything is touched
+s = S(320, 225, 4, 0, True)
+show(s)
+vidmap.flips = 0
+enter(117)
+check("DM_FLIP in a GIME mode: the driver's", vidmap.flips == 1 and not T.LAST.cc & 1)
+show(S(256, 192, 1, 1))
+for call, a, b in ((117, 0, 0), (108, 0, 0x80), (108, 3, 0x81)):
+    before = len(T.FAIL)
+    enter(call, a, b)
+    del T.FAIL[before:]
+    check("call %d, A = %d, B = $%02X: carry set, INV_PARAM" % (call, a, b),
+          T.LAST.cc & 1 and T.LAST.x == 17 and bus.m[MM["vidFull"]] == 0)
 if T.FAIL:
     print("\n".join(T.FAIL[:12]))
     print("test_dispcalls: %d failed" % len(T.FAIL)); sys.exit(1)

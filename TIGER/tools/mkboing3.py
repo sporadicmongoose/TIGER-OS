@@ -3,11 +3,12 @@
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
 """mkboing3.py OUT - the pictures of apps/boing3.asm, computed: the ball (4 bits a dot, colours 4-15: the place
 round the ball, so the palette turns it) and what to put round it in each row.
-The box is BW bytes a row: the ball BL bytes in, its shadow SH bytes further right."""
+The box is BW bytes a row: the ball BL bytes in, its shadow SH bytes further right. The rest, 6 bytes a side, is how far it may go in two pictures: with two screens, the
+one drawn on holds the picture before the last."""
 import math
 import sys
 
-W, H, BW, BL, SH = 72, 62, 48, 3, 6
+W, H, BW, BL, SH = 72, 62, 54, 6, 6
 TILT = math.radians(17)
 R = 0.998
 

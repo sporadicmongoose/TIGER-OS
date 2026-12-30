@@ -790,8 +790,11 @@ DMR_COLS        equ     5               ; 2, 4 or 16
 DMR_BPR         equ     6               ; (2) bytes a row
 DMR_BYTES       equ     8               ; (2)
 dm_full         pshs    cc,d,x,y,u
-                tstb                    ; (two screens: not yet)
-                lbmi    dm_bad
+                tstb                    ; two screens: only in a GIME mode
+                bpl     dmu_1           ;   (2026-12-30)
+                cmpa    #$10
+                lblo    dm_bad
+dmu_1
                                         ; (2026-12-22: on a MOOH or Color
                                         ;   Computer 3 too, now that this is
                                         ;   the Display Manager's, in the
@@ -950,10 +953,20 @@ dm_vmap         pshs    d,x,y,u
                 jmp     md_go
 
 ;----------------------------------------------------------------------
-; DM_FLIP: two screens (not yet: carry set)
+; DM_FLIP (2026-12-30): two screens (DM_FULL with B + $80): the one drawn on
+; is shown from the next frame, and drawing goes to the other. Carry set, X =
+; INV_PARAM: not on, or one screen only
 ;----------------------------------------------------------------------
-dm_flip         orcc    #1
-                rts
+dm_flip         pshs    d,x,y,u
+                tst     dm_gime,pcr
+                beq     dfl_no
+                ldb     #12*2           ; the driver's DvFlip
+                ldx     #vid_desc
+                jmp     md_go
+dfl_no          ldx     #INV_PARAM
+                stx     2,s
+                orcc    #1
+                puls    d,x,y,u,pc
 
 ;----------------------------------------------------------------------
 ; DM_MODES: X = a buffer, D = its size -> the mode list in it (VidModes)

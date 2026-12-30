@@ -37,14 +37,20 @@
 ;   DM_FULL    A = the mode (0-3: the VDG's RG2, CG3, RG3, CG6; B = the colour set; $10-$24 a GIME
 ;              mode, B = the lines: 0 192, 1 200, 2 225) -> X = its record
 ;              (DMR_*, no addresses). Carry set: not on this machine (X =
-;              the error). (+$80 in B, two screens to flip: not yet.)
+;              the error). + $80 in B (2026-12-30), a GIME mode only: two screens,
+;              drawn on one while the other shows, both cleared: DM_FLIP.
+;              It takes twice the memory: carry set, X = the error, if there
+;              isn't that much; ask again without it then.
 ;              (2026-12-22: on a stock Color Computer 2, a MOOH and a Color
 ;              Computer 3 since 0.798, the Display Manager module at the
 ;              pool's top.)
 ;   DM_GUI     back to the GUI.
 ;   DM_PALETTE A = 0-15, B = an RGB code (R1 G1 B1 R0 G0 B0); A = $FF, X =
 ;              16 codes: a GIME mode's colours. Carry set: no palette.
-;   DM_FLIP    (two screens: not yet; carry set)
+;   DM_FLIP    two screens: the one drawn on is shown from the next frame, and
+;              drawing goes to the other, which holds the picture before the
+;              one now shown. It waits for the frame, so no DM_VSYNC beside it.
+;              Carry set, X = INV_PARAM: only one screen (or the GUI).
 ;   DM_MODES   X = a buffer, D = its size (169 is enough): the video
 ;              driver's mode list in it. Carry set, X = the error.
 ;   DM_VSYNC   waits for the next frame: draw then, for movement without
