@@ -968,7 +968,7 @@ $(BUILD)/desk3.mod: drivers/desk3.asm drivers/video3cmp.inc $(BUILD)/v3k.inc $(B
 
 # (2026-12-28) the GUI on the Color Computer 3's own screen: "GIME Screen", and
 # the part of it that draws, at $0400
-D3SYMS := g_plot m_draw m_restore sv_push sv_rest sv_lost sv_peek sv_drop1 sv_size sv_nbk spr_draw spr_restore spr_pos spr_data \
+D3SYMS := dv_tab g_plot m_draw m_restore sv_push sv_rest sv_lost sv_peek sv_drop1 sv_size sv_nbk spr_draw spr_restore spr_pos spr_data \
 	bm_next bm_skip_a g_dirty mm_newtop mm_lock mm_dispose m_on m_hold m_drawn m_top m_rows ov_on ov_top ov_bot ov_c0 \
 	ov_c1 ov_lm ov_rm g_x0 g_y0 g_col g_pat scrXMax scrYMax bm_ptr bm_left bm_reps bm_w bm_h bm_other
 $(BUILD)/d3k.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile

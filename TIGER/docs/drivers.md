@@ -191,6 +191,7 @@ driver's own again. On the 640 screen a color made of one ink throughout is draw
 a mixed one keeps the driver's nearest ink. Light and dark grey (7, 8) are drawn in dots there, unless the theme gives
 them an ink other than black. Test: `tools/test_draw4.py`.
 
+- Its variables are at $1D00-$1FFF. There a hard drive's driver is moved otherwise (apps/drivers.asm, `dr_low`): with Screen 5 or more it stays in the pool, 3 pages less for programs, and START refuses if one is there (2026-12-30).
 - The picture is in five 8K blocks, mapped at $C000 for each piece of a row, IRQs held. The paging window isn't used.
 - What draws is at $0400, where the 1-bit screen was: **nothing may write at SCREEN while `scrWidth` isn't 256.**
 - The Kernal still shapes each character, a bit a dot, in a strip at $1400; the driver puts it on the screen.

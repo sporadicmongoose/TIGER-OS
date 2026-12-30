@@ -316,8 +316,14 @@ dbw_c           includebin "hyborrow.bin"
 ;----------------------------------------------------------------------
 DR_LOW          equ     $1D00
 DR_LOWSZ        equ     $0300
-dr_low          tst     mmuKind
+dr_low          lda     mmuKind
                 lbeq    dlo_x
+                cmpa    #2              ; (2026-12-30) not under the Color
+                bne     dlo_0           ;   Computer 3's own color screens
+                lda     vidCfg          ;   (GIME Screen, Screens 5 up): what
+                cmpa    #5              ;   draws there has its variables at
+                lbhs    dlo_x           ;   $1D00, over the driver: no file was
+dlo_0           equ     *               ;   found on a hard drive any more
                 lda     sv_nbk
                 cmpa    #4
                 lblo    dlo_x

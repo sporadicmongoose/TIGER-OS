@@ -307,6 +307,14 @@ fd_ok           puls    d,x,y,u
 fst_x           rts
 fd_new          lda     ,s
                 beq     fd_ok
+                ldy     #dv_tab         ; (2026-12-30) a drive's driver at $1D00
+                ldb     #4              ;   (apps/drivers.asm, dr_low), where the
+fd_dv           lda     ,y++            ;   drawing part's own variables are: it
+                suba    #$1D            ;   can't be put on, or no drive reads
+                cmpa    #3              ;   any more
+                lblo    fd_nr
+                decb
+                bne     fd_dv
                 lbsr    f_take          ; five blocks next to each other
                 lbcs    fd_nr
                 sta     f_b0,pcr
