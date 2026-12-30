@@ -32,7 +32,7 @@ UTIL = "%d point 118 5|%d.3 click|%d point 124 54|%d.7 click|"
 FORMAT = START + "196 point 234 26|196.3 click|" + UTIL % (245, 245, 249, 249) + \
     "285 point 160 53|285.3 click|335 shot ask|336 key enter|385 shot system|387 point 178 116|387.5 click|430 shot after"
 YES = FORMAT.replace("387 point 178", "387 point 80").replace("430 shot", "640 shot")
-PARTS = START + "228 shot desk|" + UTIL % (230, 230, 235, 235) + \
+PARTS = START + "228 shot desk|" + UTIL % (232, 232, 238, 238) + \
     "275 point 44 90|275.3 click|330 shot parts|331 point 25 178|331.3 click|342 shot new|" \
     "343 point 196 178|343.3 click|360 shot apply|361 point 80 120|361.3 click|395 shot after"
 
