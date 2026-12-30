@@ -247,7 +247,7 @@ $(BUILD)/applications.dsk: $(BUILD)/boot.bin $(BUILD)/solitaire.mod $(BUILD)/che
 # the test disk: the 720K set and the test programs, VM Test (virtual memory,
 # apps/vmtest.asm) and Font Test (the Font Library, apps/fntest.asm, 0.597)
 TESTAPPS := --app "Print Check=$(BUILD)/prcheck.mod" --app "HyFS Test=$(BUILD)/hytest.mod" --app "DM Test=$(BUILD)/dmtest.mod" --app "Color Test=$(BUILD)/coltest.mod" --app "Draw Speed=$(BUILD)/drawspd.mod" --app "Window Test=$(BUILD)/wintest.mod" --app "Draw Test=$(BUILD)/drawtest.mod" --app "Picture Test=$(BUILD)/pictest.mod" --app "Handle Test=$(BUILD)/fhtest.mod" --app "GIME Test=$(BUILD)/gimetest.mod" --app "Sound Test=$(BUILD)/sndtest.mod" --app "Task Test=$(BUILD)/tasktest.mod" --app "Error Test=$(BUILD)/errtest.mod" --app "A Test=$(BUILD)/atest.aprog" --app "VM Test=$(BUILD)/vmtest.mod" --app "Linear Test=$(BUILD)/lmtest.mod" --app "Math Test=$(BUILD)/matest.mod" --app "Font Test=$(BUILD)/fntest.mod" \
-	--file "USER:VLIR Test=$(BUILD)/vlirtest.bin" --app "Task Bar=$(BUILD)/taskbar.mod"
+	--file "USER:VLIR Test=$(BUILD)/vlirtest.bin" --file "SYSTEM:Theme Extras=$(BUILD)/extras.thm" --app "Task Bar=$(BUILD)/taskbar.mod"
 $(BUILD)/vlirtest.bin: tools/mkvlirt.py tools/geosfonts.py
 	$(PYTHON) tools/mkvlirt.py $@
 # (0.708) an A program: its starter and image joined
@@ -296,7 +296,7 @@ $(BUILD)/banktest.dsk: $(BUILD)/system.dsk $(BUILD)/vmcore.mod $(BUILD)/vmbank.m
 		--util "Drivers=$(BUILD)/drivers.mod" --util "Kernal Part 2=$(BUILD)/kpart2.mod" --util "I/O Manager=$(BUILD)/iomgr.mod" --util "GIME Video=$(BUILD)/video3.mod" \
 		--util "GIME Desk=$(BUILD)/desk3.mod" --util "GIME Save=$(BUILD)/save3.mod" --util "GIME Screen=$(BUILD)/full3.mod" $@
 $(BUILD)/atest.mod: apps/astart.inc $(BUILD)/aksyms.inc
-$(BUILD)/tigertest.dsk: $(BUILD)/tiger.dsk $(BUILD)/prcheck.mod $(BUILD)/hytest.mod $(BUILD)/dmtest.mod $(BUILD)/coltest.mod $(BUILD)/drawspd.mod $(BUILD)/drawtest.mod $(BUILD)/pictest.mod $(BUILD)/taskbar.mod $(BUILD)/wintest.mod $(BUILD)/fhtest.mod $(BUILD)/gimetest.mod $(BUILD)/sndtest.mod $(BUILD)/tasktest.mod $(BUILD)/errtest.mod $(BUILD)/atest.aprog $(BUILD)/fntest.mod $(BUILD)/vmtest.mod $(BUILD)/lmtest.mod $(BUILD)/matest.mod $(BUILD)/vlirtest.bin
+$(BUILD)/tigertest.dsk: $(BUILD)/tiger.dsk $(BUILD)/prcheck.mod $(BUILD)/hytest.mod $(BUILD)/dmtest.mod $(BUILD)/coltest.mod $(BUILD)/drawspd.mod $(BUILD)/drawtest.mod $(BUILD)/pictest.mod $(BUILD)/taskbar.mod $(BUILD)/wintest.mod $(BUILD)/fhtest.mod $(BUILD)/gimetest.mod $(BUILD)/sndtest.mod $(BUILD)/tasktest.mod $(BUILD)/errtest.mod $(BUILD)/atest.aprog $(BUILD)/fntest.mod $(BUILD)/vmtest.mod $(BUILD)/lmtest.mod $(BUILD)/matest.mod $(BUILD)/vlirtest.bin $(BUILD)/extras.thm
 	LWASM=$(LWASM) TIGER_INC=$(BUILD) $(PYTHON) tools/mkdsk.py --tracks 80 --sides 2 --boot $(BUILD)/boot.bin \
 		--kernal $(BUILD)/kernal720.bin --bootdrv "Floppy=$(BUILD)/floppy.drv" --notes 64 $(DSKFILES) $(TESTAPPS) $@
 # the apps from the 2026-11-21 import, an in-house test disk only
@@ -470,6 +470,9 @@ $(BUILD)/susyms.inc: $(BUILD)/kernal720.bin tools/ksyms.py Makefile
 # (2026-12-27: Set Up reads th_blk, what Thistle said of the machine)
 $(BUILD)/setup.mod: $(BUILD)/susyms.inc
 $(BUILD)/startup.mod: include/clip.inc drivers/joyin.inc apps/sudev.asm include/devtab.inc $(BUILD)/susyms.inc $(BUILD)/theme.bin
+# (2026-12-30) the theme's second record: on the test disk until the interface draws with it
+$(BUILD)/extras.thm: tools/mkextras.py tools/mkguiassets.py tools/mkroundbox.py art/gui_assets.py
+	$(PYTHON) tools/mkextras.py $@
 $(BUILD)/theme.bin: tools/mktheme.py tools/mkroundbox.py
 	$(PYTHON) tools/mktheme.py $@
 # (2026-12-13) the Look Book theme, not on any disk yet: put it on one as

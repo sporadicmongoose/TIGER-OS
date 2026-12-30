@@ -8,6 +8,7 @@ from a string, as TD_TEXT measures it)."""
 import os, re, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
+sys.path.insert(0, os.path.join(HERE, "..", "art"))
 import types                                                  # noqa: E402
 _src = open(os.path.join(HERE, "test_snap.py")).read()
 _src = _src[:_src.index("rnd = random.Random(682)")]          # its helpers only
@@ -57,7 +58,7 @@ bus.m[BASE:BASE + len(mod)] = mod
 def run(script, p=(0, 0, 0, 0), box=(50, 80, 100, 199)):
     """script 0 of a theme at THEME; returns the CPU"""
     bus.m[THEME:THEME + 256] = bytes(256)
-    bus.m[THEME + CONST["TH_SCR"]] = 32
+    bus.m[THEME], bus.m[THEME + CONST["TH_SCR"] + 1] = 4, 32
     bus.m[THEME + 32:THEME + 32 + len(script)] = bytes(script)
     t = MM.get("thmPtr", 0x84B0)
     bus.m[t], bus.m[t + 1] = THEME >> 8, THEME & 255
@@ -179,6 +180,55 @@ bus.m[T.SCREEN + 12 * 32 + 9] = 0x55
 cpu = enter(0xFF, pc=CALLS + DC)
 check("tkIx $FF (loading it): nothing drawn, carry clear",
       (cpu.cc & 1) == 0 and bus.m[T.SCREEN + 12 * 32 + 9] == 0x55)
+
+print("the theme's extras (2026-12-30)")
+bus.m[MM["scrWidth"]:MM["scrWidth"] + 2], bus.m[MM["scrHeight"]] = b"\1\0", 192   # (as the Kernal's start-up)
+import mkextras, mktheme                                       # noqa: E402
+from gui_assets import ASSETS                                  # noqa: E402
+base, ext = mktheme.record(mktheme.THEMES["TIGER"]), mkextras.record()
+
+
+def theme(ver, more=b""):
+    bus.m[THEME:THEME + 1536] = (base.ljust(512, b"\0") + (more or ext)).ljust(1536, b"\xAA")
+    bus.m[THEME] = ver
+    white()
+
+
+def dots(y, x, h, w):
+    return ["".join(".#"[not bus.m[T.SCREEN + (y + j) * 32 + (x + i) // 8] >> (7 - (x + i) % 8) & 1]
+                    for i in range(w)) for j in range(h)]
+
+
+def draw(n, flags=0, box=(50, 57, 100, 107)):
+    T.rect(bus, *box)
+    enter(0xFF, a=n, b=flags)
+    return sum(r.count("#") for r in dots(0, 0, 192, 256))
+
+
+theme(5)
+draw(19)
+check("the start button: the emblem of art/gui_assets.py", dots(50, 100, 8, 8) == list(ASSETS["emblem"][0]))
+theme(5)
+check("a script that calls another of the extras (13: 12)", draw(13, box=(50, 62, 0, 255)) == 256)
+theme(5)
+check("one the theme leaves out (22), past the last (31, 32)", draw(22) + draw(31) + draw(32) == 0)
+theme(4)
+check("no extras: nothing drawn, script 0 as ever", draw(19) + draw(28, 1) == 0 and draw(0) > 0)
+theme(5)
+check("with extras: scripts 0 to 11 from the first record", draw(0) > 0 and draw(5, 1) > 0)
+for k, (name, (rows, _)) in enumerate(ASSETS.items()):         # each picture, at an odd place, black and then white over it
+    prog = bytes([29, k, 0, 0, 0xFF, 29, k, 0, 0, 0, 29, k, 0, 0, 0xFF, 29, 99, 0, 0, 0xFF, 0])
+    x2 = bytearray(ext) + prog
+    at = CONST["XT_SCR"] + 2 * (28 - 12)
+    x2[at], x2[at + 1] = len(ext) >> 8, len(ext) & 255
+    theme(5, bytes(x2))
+    draw(28, box=(33, 60, 77, 120))
+    if dots(33, 77, len(rows), len(rows[0])) != list(rows):
+        T.FAIL.append("picture %d %s" % (k, name))
+    theme(5, bytes(x2[:len(ext)]) + prog[:10] + b"\0")
+    if draw(28, box=(33, 60, 77, 120)):
+        T.FAIL.append("picture %d %s in white" % (k, name))
+check("TD_ASSET: %d pictures, black and white, an unknown one skipped" % len(ASSETS), not T.FAIL)
 
 if T.FAIL:
     print("%d failed" % len(T.FAIL)); sys.exit(1)

@@ -111,7 +111,7 @@ td_table        fdb     td_rects-td_table,td_frame-td_table,td_grey-td_table
                 fdb     td_line-td_table,td_pset-td_table,td_poly-td_table
                 fdb     td_circ-td_table,td_tri-td_table,td_text-td_table
                 fdb     td_meas-td_table,td_parm-td_table,td_padd-td_table
-                fdb     td_ifp-td_table
+                fdb     td_ifp-td_table,td_asset-td_table
 
 ;----------------------------------------------------------------------
 ; TigerDraw (TIGER, 0.713): A = a script (TDS_*), B = its flags (what its
@@ -166,40 +166,43 @@ tdf_s           orb     td_fl,pcr
                 rts                     ;   to a plain box only when not loaded)
 
 ; A = a script: run it (as GraphicsString; r0 after it)
-td_run          ldx     thmPtr          ; the theme's, if it has that one
+; (2026-12-30: 12 and up from the theme's extras, TH_SIZE behind it; a record
+; older than version 4 isn't used)
+td_run          pshs    a
+                ldx     thmPtr
                 beq     tdr_k
-                ldb     TH_VER,x        ; (2026-12-22) version 4: 16 words;
-                cmpb    #4              ;   3: 8 bytes
-                blo     tdr_3
-                cmpa    #TD_NS-1
-                bhi     tdr_k
-                pshs    a
+                ldb     TH_VER,x
+                cmpb    #4
+                blo     tdr_k
+                cmpa    #TD_XT
+                blo     tdr_4
+                cmpa    #TD_NSX
+                bhs     tdr_k
+                bsr     td_ext
+                bcs     tdr_k
+                adda    #XT_SCR/2-TD_XT-TH_SCR/2
+tdr_4           adda    #TH_SCR/2
                 lsla
-                leax    TH_SCR,x
                 ldd     a,x             ; its offset in the record
-                beq     tdr_kp
-                ldx     thmPtr
-                leax    d,x
-                puls    a
-                stx     <r0
-                lbra    gs_run
-tdr_kp          puls    a
-                bra     tdr_k
-tdr_3           cmpa    #7
-                bhi     tdr_k
-                leax    TH_SCR,x
-                ldb     a,x
                 beq     tdr_k
-                ldx     thmPtr
+                leax    d,x
+                leas    1,s
                 bra     tdr_go
-tdr_k           cmpa    #TDS_FOCUS      ; else the Kernal's (none past these)
+tdr_k           puls    a               ; else the Kernal's (none past these)
+                cmpa    #TDS_FOCUS
                 bls     tdr_k1
                 lda     #TDS_FOCUS+1
 tdr_k1          leax    td_kt,pcr
                 ldb     a,x
-tdr_go          abx
-                stx     <r0
+                abx
+tdr_go          stx     <r0
                 lbra    gs_run
+
+; X = the theme (its TH_VER) -> X = its extras; carry set: it has none. A kept
+td_ext          ldb     TH_VER,x
+                cmpb    #TH_VEREXT
+                leax    TH_SIZE,x
+                rts
 
 ; TD_CALL n: script n, then on
 td_call         ldx     <r0
@@ -298,7 +301,9 @@ tdi_n           rts
 ; TD_BITMAP x, y, w, h, w x h bytes (0.714): a 1-bit picture, its top left
 ; at x, y (from the box's edges), w bytes wide, h rows; a 1 bit is drawn
 ; black, a 0 bit left as it is
-td_bitmap       ldx     <r0
+td_bitmap       lda     #$FF            ; (black)
+                sta     td_bi,pcr
+                ldx     <r0
                 ldb     ,x+
                 lbsr    rb_cx
                 std     td_bx,pcr
@@ -324,8 +329,9 @@ tdb_bit         lsla
                 lda     <r11L
                 cmpa    scrHeight
                 bhs     tdb_n
+                lda     td_bi,pcr      ; (carry: black)
+                lsla
                 andcc   #~CC_N
-                orcc    #CC_C
                 jsr     DrawPoint
 tdb_n           ldd     <r3
                 addd    #1
@@ -339,6 +345,45 @@ tdb_n           ldd     <r3
                 inc     <r11L
                 dec     td_bh,pcr
                 bne     tdb_row
+                rts
+
+; TD_ASSET n, x, y, ink (2026-12-30): the theme's picture n, from the extras
+td_asset        ldx     <r0
+                lda     ,x
+                leay    4,x             ; (r0 after it)
+                pshs    a,x,y
+                ldx     thmPtr          ; (a script runs: there is one)
+                lbsr    td_ext
+                bcs     tda_x
+                lda     ,s
+                cmpa    XT_NAST,x
+                bhs     tda_x
+                ldy     1,s
+                ldb     3,y             ; the ink
+                stb     td_bi,pcr
+                ldb     1,y
+                lbsr    rb_cx
+                std     td_bx,pcr
+                ldb     2,y
+                lbsr    rb_cy
+                stb     <r11L
+                ldd     XT_ASSETS,x
+                leay    d,x
+                ldb     ,s
+                clra
+                lslb
+                ldd     d,y
+                leax    d,x
+                ldd     ,x++            ; its dots across, its rows
+                stb     td_bh,pcr
+                adda    #7
+                lsra
+                lsra
+                lsra
+                sta     td_bw,pcr
+                lbsr    tdb_row
+tda_x           puls    a,x,y
+                sty     <r0
                 rts
 
 ; TD_BOX a rectangle, radius, fill, frame (0.714; the UI side's note
@@ -937,6 +982,7 @@ tx_in           fcb     0
 tx_e            fcb     0
 tx_v            fcb     0
 td_bx           fdb     0               ; (0.714) TD_BITMAP's
+td_bi           fcb     0
 td_bw           fcb     0
 td_bh           fcb     0
 td_bc           fcb     0

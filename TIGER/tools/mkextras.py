@@ -1,28 +1,12 @@
 #!/usr/bin/env python3
 # SPDX-FileCopyrightText: 2026 The TIGER contributors
 # SPDX-License-Identifier: GPL-2.0-or-later WITH LicenseRef-TIGER-program-exception
-"""mkextras.py - the theme's extras record (proposal, 2026-12-27): TigerDraw
-scripts 12-31 (menus, context menus, the task bar, the tray, bubbles, markers,
-outlines), the fonts and the Color Computer 3's palette and role map. The base
-theme record (tools/mktheme.py, 512 bytes) keeps scripts 0-11; k_TigerDraw
-loads this record on first use of a script past 11 and may let it go under
-pressure. The 64K recovery configuration never loads it.
-
-The scripts use only the commands TigerDraw has today (docs/tigerdraw.md);
-where a shared picture of art/gui_assets.py is drawn as a TD_BITMAP or lines,
-TD_ASSET will replace it once it's in.
-
-Layout (all words big-endian, offsets from the record's start):
-  0      XT_VER      1
-  1-2    XT_SIZE     the record's size in bytes
-  3-10   XT_FONTS    4 x (font, point size): title, menu, button, icon label
-  11-12  XT_PAL16    the 16-colour palette's offset (0: none)
-  13-14  XT_PAL4     the 4-colour palette's offset (0: none)
-  15-16  XT_ROLES    the role map's offset (0: none): 7 slots for 16 colours,
-                     then 7 for 4 colours, in role order
-  17-23  reserved (0)
-  24-63  XT_SCR      20 words: scripts 12-31 (0: none)
-  64-    the palettes, the role map, then the scripts
+"""mkextras.py - the theme's second record, the extras (include/theme.inc,
+docs/themes.md): TigerDraw's scripts 12-31 (menus, the task bar, the tray,
+bubbles, markers, outlines), the fonts by use, the colors and the shared
+pictures. Start-up reads it from "Theme Extras" in System, behind the theme
+in use (tools/mktheme.py's record keeps scripts 0-11), on machines with
+extended RAM; the layout is theme.inc's XT_*.
 
 State bits (TDF_CALLER, $1F), the same for every script:
   $01, $02, $04  the element's own (chosen, default, grouped, a mark's kind...)
@@ -39,9 +23,12 @@ sys.path.insert(0, HERE)
 sys.path.insert(0, os.path.join(HERE, "..", "art"))
 from mkroundbox import (c, L, T, R, B, PILL, TD_BOX, TD_IF, TD_CALL, TD_INVERT,   # noqa: E402
                         TD_BITMAP, TD_LINE, TD_POLY, TD_CIRCLE, TD_TRI, TD_FRAME)
-from gui_assets import EMBLEM                                                    # noqa: E402
+from mkguiassets import pack                                                     # noqa: E402
+from gui_assets import ASSETS, EMBLEM                                                    # noqa: E402
 
 XT_VER, XT_SIZE, XT_FONTS, XT_PAL16, XT_PAL4, XT_ROLES, XT_SCR, XT_DATA = 0, 1, 3, 11, 13, 15, 24, 64
+XT_NAST, XT_ASSETS, XT_MIX4 = 17, 18, 20
+TD_ASSET = 29
 XT_LIMIT = 1024
 
 # the proposed numbering of scripts 12-31
@@ -59,11 +46,14 @@ NAMES = {TDS_MENUBAR: "menu bar (GEOS style)", TDS_MENULINE: "a window's menu li
          TDS_CELL: "a calendar day or list cell (1 today/chosen)"}
 
 ROLES = ("desk", "title", "accent", "selection", "paper", "text", "shadow")
-# the Look Book's Color Computer 3 palettes (art/look_coco3.py's order and codes)
-PAL16 = [0, 63, 38, 36, 54, 18, 24, 9, 45, 7, 56, 1, 34, 2, 40, 29]
-PAL4 = [0, 63, 56, 38]                                   # black, buff, light grey, orange
-ROLES16 = [6, 0, 2, 2, 1, 0, 9]                           # teal desk, black title, orange...
-ROLES4 = [2, 0, 3, 3, 1, 0, 0]
+# the colors by number, EGA's 16 with orange as 6: for RGB, then for composite
+PAL16 = [0x00, 0x08, 0x10, 0x18, 0x20, 0x28, 0x26, 0x38, 0x07, 0x0F, 0x17, 0x1F, 0x27, 0x2F, 0x37, 0x3F,
+         0x00, 0x0B, 0x1F, 0x1D, 0x06, 0x08, 0x15, 0x20, 0x10, 0x1B, 0x2F, 0x2C, 0x16, 0x28, 0x33, 0x30]
+PAL4 = [0x00, 0x18, 0x3F, 0x26, 0x00, 0x1D, 0x30, 0x15]  # the inks: black, cyan, white, orange
+# a color on a 4-color screen: ink digits, 2 bits each: top left, bottom right, top right, bottom left
+MIX4 = "0000 0001 0011 1111 0003 1133 3333 1123 0013 1113 1112 1222 1333 2233 1122 2222"
+ROLES16 = [3, 0, 6, 6, 15, 0, 8]                          # colors by number
+ROLES4 = ROLES16
 FONTS = [(0, 9), (0, 9), (0, 9), (1, 6)]                  # 0: the system font, 1: the small font
 
 
@@ -123,7 +113,7 @@ def start():
     for j, r in enumerate(EMBLEM[1:-1], 1):
         a, b_ = r.index("#") + 1, r.rindex("#") - 1
         inv += bytes([TD_INVERT, c(L, a), c(T, j), c(L, b_), c(T, j)])
-    return bitmap(c(L, 0), c(T, 0), EMBLEM) + iff(8, inv) + b"\0"
+    return bytes([TD_ASSET, list(ASSETS).index("emblem"), c(L, 0), c(T, 0), 0xFF]) + iff(8, inv) + b"\0"
 
 
 def taskbtn():
@@ -209,6 +199,12 @@ def record():
     put(XT_PAL16, len(out)); out += bytes(PAL16)
     put(XT_PAL4, len(out)); out += bytes(PAL4)
     put(XT_ROLES, len(out)); out += bytes(ROLES16 + ROLES4)
+    put(XT_MIX4, len(out)); out += bytes(int(m, 4) for m in MIX4.split())
+    out[XT_NAST] = len(ASSETS)
+    tab = len(out)
+    put(XT_ASSETS, tab); out += bytes(2 * len(ASSETS))
+    for k, (rows, _) in enumerate(ASSETS.values()):
+        put(tab + 2 * k, len(out)); out += bytes([len(rows[0]), len(rows)] + [b for r in rows for b in pack(r)])
     for k, s in enumerate(scripts()):
         if s:
             put(XT_SCR + 2 * k, len(out)); out += s

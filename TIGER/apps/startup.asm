@@ -202,7 +202,26 @@ as_file         fcn     "Autostart"
 ; or a bad one: thmPtr stays 0 (the Kernal's shape and the defaults). Every
 ; start (the Kernal clears thmPtr, as the pool is built anew).
 ;----------------------------------------------------------------------
-th_load         leax    th_file,pcr
+; (2026-12-30) "Theme Extras", the theme's second record (theme.inc XT_*), on
+; machines with extended RAM: in pages behind the first, whose TH_VER then
+; says so. Without the file nothing changes.
+th_load         clr     tx_n,pcr
+                tst     mmuKind
+                beq     thl_0
+                lbsr    tx_find
+                bcs     thl_0
+                lda     dirEntryBuf+OFF_DE_TR_SC ; its size, from its descriptor
+                deca
+                ldb     dirEntryBuf+OFF_DE_TR_SC+1
+                ldx     #diskBlkBuf
+                jsr     rbf_read_lsn
+                bcs     thl_0
+                ldd     diskBlkBuf+TH_FDSIZ+2
+                cmpd    #XT_MAX
+                bhi     thl_0
+                addd    #255
+                sta     tx_n,pcr
+thl_0           leax    th_file,pcr
                 stx     <r6
                 jsr     k_FindFile
                 bcs     thl_own         ; (none: TIGER's own, below)
@@ -218,8 +237,8 @@ th_load         leax    th_file,pcr
                 bcs     thl_own
                 ldx     #diskBlkBuf
                 lda     TH_VER,x
-                cmpa    #3              ; (2026-12-22: 3 (256 bytes) or 4 (512)
-                blo     thl_own         ;   taken; older not used; newer kept
+                cmpa    #4              ; (2026-12-30: 4 up, a word a script;
+                blo     thl_own         ;   older not used; newer kept
                 cmpa    #TH_VERSION+8   ;   if it only adds fields)
                 blo     thl_put
 thl_own         leax    th_own,pcr      ; (0.713) TIGER's own, built in, so a
@@ -229,9 +248,10 @@ thl_put         lda     #1              ; a file: its second sector, if it
                 sta     thl_2,pcr       ;   has one, read below
 thl_p1          pshs    x
                 ldb     #2              ; (TH_SIZE: two pages)
+                addb    tx_n,pcr
                 jsr     mm_newtop
                 puls    x
-                bcs     thl_x
+                lbcs    thl_x
                 lda     mm_start
                 clrb
                 tfr     d,y
@@ -268,7 +288,33 @@ thl_rd          ldx     ,s
                 jsr     rbf_read_lsn
 thl_ok          puls    d
                 std     thmPtr
+                tst     tx_n,pcr        ; the extras behind it
+                beq     thl_x
+                bsr     tx_find
+                bcs     thl_x
+                ldx     thmPtr
+                leax    TH_SIZE,x
+                stx     <r7
+                ldd     #XT_MAX
+                std     <r2
+                lda     dirEntryBuf+OFF_DE_TR_SC
+                sta     <r1L
+                ldb     dirEntryBuf+OFF_DE_TR_SC+1
+                stb     <r1H
+                jsr     ReadFile
+                bcs     thl_x
+                ldx     thmPtr
+                lda     TH_SIZE+XT_VER,x
+                deca                    ; (version 1)
+                bne     thl_x
+                lda     #TH_VEREXT
+                sta     TH_VER,x
 thl_x           rts
+tx_find         leax    tx_file,pcr
+                stx     <r6
+                jmp     k_FindFile
+tx_file         fcn     "Theme Extras"
+tx_n            fcb     0               ; its pages
 thl_2           fcb     0
 TH_FDSIZ        equ     $09             ; (RBF's FD.SIZ: 4 bytes)
 th_file         fcn     "TIGER Theme"

@@ -108,6 +108,7 @@ ESC_PUTSTRING, FRAME_RECTO, the pen deltas), in screen coordinates. TIGER's:
 | 26 | TD_PARAM | n, value | (0.779) Pn = value: a default inside a script |
 | 27 | TD_PADD | n, m | (0.779) Pn = Pn + Pm, at most 255: a scroll bar's thumb, top + length |
 | 28 | TD_IFP | n, skip | (0.779) skips the next `skip` bytes unless Pn is not 0: a check that is on, a pressed button, a chosen row |
+| 29 | TD_ASSET | n, x, y, ink | (2026-12-30) the theme's picture n (docs/themes.md, the extras), its top left at x, y; ink $FF black, 0 white. No extras or no such picture: nothing |
 | 0 | | | the script's end |
 
 ## Parameters (0.779)
