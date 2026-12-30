@@ -57,9 +57,8 @@ MENUS = [
     # clock and the other system choices live in Settings (geos > Settings...)
     # artifact colors moved to Settings > Display (2026-11-02)
     ("options", "options", [("oreset", "RESET", "r", "act_reset"),
-                            # GEOS 128's options: RESET, then BASIC (
-                            # 2026-11-02): a cold start of Color BASIC
-                            ("obasic", "BASIC", None, "act_todos")]),
+                            # (2026-12-30; it was BASIC, as GEOS 128's)
+                            ("oshut", "shut down", None, "act_shut")]),
 ]
 # the Trash window's bar (2026-11-07: docs/boot-and-drivers.md
 # section 11): geos apps file trash; the first three shared with app_menu

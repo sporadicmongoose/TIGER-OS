@@ -3466,30 +3466,32 @@ anp_no          rts
 act_reset       jsr     GotoFirstMenu
                 jmp     JT_WARM         ; the Kernal's fixed warm-start entry ($9803)
 
-; options > BASIC (2026-11-02: as GEOS 128's, after RESET):
-; asked first; then nothing left running on the disks (TIGER's cache only
-; ever holds what is already on the disk), drive motors off, and a cold
-; start of Color BASIC / RS-DOS from the ROMs
-act_todos       jsr     GotoFirstMenu
-                leax    dlg_todos,pcr
+; options > shut down (2026-12-30; BASIC until then): asked first, then out to
+; RS-DOS by a cold start of the ROMs, when the machine can be switched off.
+; Nothing waits to be written by then: sectors go to the drive at once (the
+; Disk Cache writes through), and the tasks ended when the deskTop came
+; (EnterDeskTop). What a later version keeps back is to be written here.
+act_shut        jsr     GotoFirstMenu
+                leax    dlg_shut,pcr
                 stx     <r0
                 jsr     DoDlgBox
                 lda     <r0L
                 cmpa    #YES
-                bne     atd_x
-                jsr     ToBasic         ; (2026-12-23: the Kernal's way out,
-                                        ;   which turns a MOOH's MMU off)
-atd_x           rts
-dlg_todos       fcb     DEF_DB_POS|1
+                bne     ash_x
+                jsr     DoneWithIO      ; (the drive in use: finished with)
+                jsr     ToBasic         ; (the Kernal's way out: motors off, a
+                                        ;   MOOH's MMU off, BASIC's own start)
+ash_x           rts
+dlg_shut        fcb     DEF_DB_POS|1
                 fcb     DBTXTSTR,8,22
-                fdb     s_todos1
+                fdb     s_shut1
                 fcb     DBTXTSTR,8,36
-                fdb     s_todos2
+                fdb     s_shut2
                 fcb     YES,4,52
                 fcb     NO,16,52
                 fcb     0
-s_todos1        fcn     "Leave TIGER for RS-DOS (BASIC)?"
-s_todos2        fcn     "Save your work first."
+s_shut1         fcn     "Shut down TIGER, to RS-DOS?"
+s_shut2         fcn     "Save your work first."
 
 ; Helper: Get null-terminated name of selected file into dt_name_buf
 dt_get_selected_name

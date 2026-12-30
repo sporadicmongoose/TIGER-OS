@@ -162,9 +162,9 @@ m_options       fcb     12,34
                 fdb     mi_oreset
                 fcb     MENU_ACTION
                 fdb     act_reset
-                fdb     mi_obasic
+                fdb     mi_oshut
                 fcb     MENU_ACTION
-                fdb     act_todos
+                fdb     act_shut
 
 m_trash         fcb     12,45
                 fdb     59,125
@@ -256,7 +256,7 @@ mi_dutil         fcc     "utilities"
 mi_oreset        fcc     "RESET"
                 fcb     9,128,$52
                 fcb     0
-mi_obasic        fcc     "BASIC"
+mi_oshut         fcc     "shut down"
                 fcb     0
 mi_tputback      fcc     "put back"
                 fcb     9,128,$42
