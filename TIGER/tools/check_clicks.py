@@ -13,6 +13,10 @@ import subprocess
 import sys
 import tempfile
 
+os.environ.setdefault("XRLATE", "161:30")            # (the first start: the account's folders are made)
+sys.path.insert(0, "tools")
+import hyfs                                             # noqa: E402
+
 B = "build/coco2/"
 Q = dict(check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 SH = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else None
@@ -28,6 +32,9 @@ def run(mach):
     hd = os.path.join(t, mach + ".vhd")
     subprocess.run([sys.executable, "tools/mkhdd.py", "--mb", "8", "--hyfs", "--system", B + "system.dsk",
                     "--drives", "1,0,0,0", hd], **Q)
+    v = hyfs.Volume(bytearray(open(hd, "rb").read()))       # (the song in the folder that opens)
+    v.put("/User/BACH.SNG", open("songs/BACH.SNG", "rb").read())
+    open(hd, "wb").write(v.img)
     with open(os.path.join(t, "s"), "w") as f:
         for x in STEPS.replace("\n", "|").split("|"):
             if " snap " in x:

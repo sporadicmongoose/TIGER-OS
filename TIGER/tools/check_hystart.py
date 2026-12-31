@@ -4,7 +4,8 @@
 """check_hystart.py - TIGER started from a HyFS hard drive by itself (Thistle's
 disk in drive 0, build/coco2/tigerhy.vhd), in XRoar, to the deskTop: the HyFS
 module has taken over from the starter's reader (drivers/hystart.asm), whose
-pages are free again, and the volume is sound. From TIGER/.
+pages are free again, the volume is sound, and the first account has its folders
+with the samples of System/Examples in them (apps/accounts.inc). From TIGER/.
   tools/check_hystart.py [stock] [mooh] [coco3] [--shots DIR]"""
 import os
 import re
@@ -36,7 +37,15 @@ def run(mach):
                    env=dict(os.environ, IDEHD=hd), stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     r = open(os.path.join(t, "ram"), "rb").read()
     r = r[0x70000:] if len(r) > 300000 else r[-65536:]
-    bad = list(hyfs.Volume(bytearray(open(hd, "rb").read())).check())
+    v = hyfs.Volume(bytearray(open(hd, "rb").read()))
+    bad = list(v.check())
+    try:
+        for f in ("Documents", "Pictures", "Downloads"):
+            v.walk("/User/AL/" + f)
+        if v.read_record(v.walk("/User/AL/Music/BACH.SNG")) != open("songs/BACH.SNG", "rb").read():
+            bad.append("the sample song differs")
+    except hyfs.HyFSError as e:
+        bad.append("AL's home: %s" % e)
     fs = r[BV_FS] * 256 + r[BV_FS + 1]
     if not 0x6000 <= fs < 0x8000:                       # (the starter's: the pool's bottom)
         bad.append("HyFS's table at $%04X: the module isn't in" % fs)

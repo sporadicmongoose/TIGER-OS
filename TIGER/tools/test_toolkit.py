@@ -565,7 +565,7 @@ def data(path):
     open(dup_f, "wb").write(bus.disk)
     d = Disk(dup_f)
     return d.read(d.lookup(path))
-for n in ("Wallpaper 7", "Wallpaper 8"):    # (2026-12-30) room for two copies in
+for n in ("Wallpaper 6", "Wallpaper 7", "Wallpaper 8"):    # (2026-12-30) room for two copies in
     bus.w(r[0], fname(0x6300, n))           # pieces, however full the disk is
     check("room: DeleteFile " + n, err(call(bus, "DeleteFile")), 0)
 whole, tot = bytes(rbf_map()), (bus.disk[H + 1] << 8) | bus.disk[H + 2]

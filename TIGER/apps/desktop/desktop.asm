@@ -168,7 +168,14 @@ de_pl
                 beq     de_ns
                 lbsr    dt_load_files
                 bra     de_dr
-de_ns           lbsr    dt_sysapps      ; (0.659) no window: the menus anyway
+de_ns           ldb     dt_cur_drive,pcr ; (2026-12-31) a hard drive's name is on
+                ldx     #driveType      ;   its icon from the start, not only once
+                ldb     b,x             ;   it was opened
+                bitb    #DRV_KIND
+                beq     de_nn
+                jsr     OpenDisk
+                lbsr    dt_keep_name
+de_nn           lbsr    dt_sysapps      ; (0.659) no window: the menus anyway
 de_dr           inc     dt_nodesk,pcr   ; (0.657; 2026-11-17: at
                 lbsr    dt_draw_all     ;   start-up the desk, a wallpaper read
                                         ;   from the disk, was drawn twice)
@@ -1177,6 +1184,7 @@ DO_LAST         equ     5
 DT_DRV_Y0       equ     17              ; first drive icon's top row
 DT_DRV_STEP     equ     34
 DT_OW           equ     36              ; an icon's room
+DT_NW           equ     45              ; its name's (2026-12-31: "TIGER OS")
 dt_objw         fcb     0               ; not 0: drawn under the window too
 dt_on           fcb     0               ; the one being drawn or dropped,
 dt_oc           fcb     0               ;   its column
@@ -1394,8 +1402,10 @@ ddo_go          ldb     dt_on,pcr
                 mul                     ;   Apple II GEOS), kept over its room
                 addd    #12
                 std     dt_bl_cx,pcr
-                subd    #15
-                std     dt_bl_min,pcr
+                subd    #27             ; (not off the screen at the left)
+                bgt     ddo_mn
+                ldd     #1
+ddo_mn          std     dt_bl_min,pcr
                 bsr     dt_oname
                 clra
                 ldb     dt_on,pcr
@@ -1421,9 +1431,11 @@ dt_obj_clr      lda     #DT_PAT_DESK
                 lda     dt_oc,pcr
                 ldb     #8
                 mul
-                subd    #4
-                std     <r3
-                addd    #DT_OW-1
+                subd    #16             ; (a name reaches further left than its
+                bcc     doc_1           ;   icon, as the screen's edge is near)
+                ldd     #0
+doc_1           std     <r3
+                addd    #DT_NW+3-1
                 std     <r4
                 lbra    dt_drect
 
@@ -1447,7 +1459,7 @@ don_c           lda     ,x+             ;   device's name, not a cut one ("Hard
                 lbsr    dt_small        ; (measured in the names' font)
                 leax    dt_name_buf,pcr
                 lbsr    dt_strw
-                cmpd    #33
+                cmpd    #DT_NW
                 bls     don_ok
 don_nd          leax    dt_name_buf,pcr ; no disk known: its device, "FD0:"
                 lda     dt_on,pcr       ;   (0.740: drive letters are GEOS
@@ -1489,9 +1501,9 @@ dod_l           pshs    b
                 andb    #$7F
                 lbsr    dt_place
                 bcs     dod_n
-                suba    1,s             ; within 5 columns and 34 rows: over it
-                adda    #4
-                cmpa    #9
+                suba    1,s             ; within 6 columns and 34 rows: over it
+                adda    #5
+                cmpa    #11
                 bhs     dod_n
                 subb    2,s
                 bcc     dod_a
@@ -3081,6 +3093,11 @@ dtk_vr          lbsr    dt_redraw_all
 dtk_v
                 tst     diskChanged     ; a utility changed the disk: read
                 beq     dtk_dc0         ;   it again (disk > open)
+                tst     mmuKind         ; (2026-12-31) a stock machine: from its start
+                lbeq    dtk_new         ;   (dt_entry knows of the disk, and keeps the
+                                        ;   window). What the utility used lies about
+                                        ;   the pool, and the UI Library found no room:
+                                        ;   a bare window after Rename
                 clr     diskChanged
                 inc     dt_ap_dirty,pcr ; (the menus and the Trash again)
                 lbra    ado_go
@@ -3107,6 +3124,9 @@ dtk_d
                 beq     dtk_x
                 bra     dt_clock_draw
 dtk_x           rts
+dtk_new         lda     dt_win_open,pcr
+                sta     DT_WOPEN
+                jmp     EnterDeskTop
 
 dt_clock_draw   lda     minutes         ; (0.580; 2026-11-11: the
                 sta     dt_last_min,pcr ;   clock's drawing in the UI Library,

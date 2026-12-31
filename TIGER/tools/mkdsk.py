@@ -513,7 +513,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
             system.append(("Font Licences", lic))
         mod_icons = {"DESK TOP": "desk", "Calculator": "calc", "Notepad": "notepad", "Drives": "drives", "Disk Copy": "diskcopy",
                      "Rename Disk": "rename", "Verify Disk": "verify", "Format": "format", "File Copy": "filecopy", "System Info": "sysinfo", "Swap Files": "swapset", "Clock": "clockset", "Display": "display", "Video": "display", "Keyboard Mouse": "kbdmouse",
-                     "Clock Info": "clockset", "TIGER Info": "sysinfo", "Task Manager": "taskmgr", "User Manager": "sysinfo", "Settings": "system", "Joystick": "joystick", "Thistle": "system", "File Name": "rename", "Tora": "tora",
+                     "Clock Info": "clockset", "TIGER Info": "sysinfo", "Task Manager": "taskmgr", "User Manager": "sysinfo", "New Home": "sysinfo", "Settings": "system", "Joystick": "joystick", "Thistle": "system", "File Name": "rename", "Tora": "tora",
                      "Music": "music", "Say & Play": "sayplay", "Fonts": "font",   # (2026-12-27)
                      "TigerWRITE": "write", "TigerPAINT": "paint", "TigerSHELL": "term",
                      "TigerBASIC": "basic", "Solitaire": "solitaire", "Chess": "chess", "Commander": "commander",
@@ -536,7 +536,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
         # (the shared code modules), Drivers; System keeps the deskTop, TIGER
         # Prefs and the panels. The Kernal's FindFile looks in each (kernal/
         # files.asm sp_get), so nothing that finds a file by name changes.
-        libs = ("UI Library", "Panels", "Toolkit", "Text Box", "File Selector", "Sprites")  # (File Tools in System: it finds the path)
+        libs = ("UI Library", "UI Drop-down", "Panels", "Toolkit", "Text Box", "File Selector", "Sprites")  # (File Tools in System: it finds the path)
         img.side0_names = {"System", "Drivers"} | {bd[0] for bd in (bootdrv, dbootdrv) if bd}
         for bd in (bootdrv, dbootdrv):      # (0.718) the boot drivers, files of
             if bd and all(nm != bd[0] for nm, f in system):   # their own

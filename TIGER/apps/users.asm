@@ -20,7 +20,7 @@
 ;   - two or more: the sign-in box, the accounts in a list (click twice,
 ;     or ENTER, on yours).
 ; Run from Settings (any other utilCmd): the User Manager. The accounts in
-; a list; Add (a standard user, home made), Admin (an admin made standard
+; a list; Add (a standard user), Admin (an admin made standard
 ; or a standard user made admin; at least one admin stays), Delete (not
 ; the signed-in account, not the last admin; the home is kept).
 ;
@@ -101,7 +101,14 @@ ds_um           leax    dlg_um,pcr      ; the User Manager (its buttons close
                 blo     ds_x
                 cmpa    #UA_ADD+2
                 bhi     ds_x
-                ldb     u_sel,pcr       ; (the chosen one, kept)
+                pshs    a
+                lbsr    am_adm          ; (2026-12-31) a standard user only looks
+                puls    a
+                bcc     ds_a0
+                leax    dlg_adm,pcr
+                lbsr    msg
+                bra     ds_um
+ds_a0           ldb     u_sel,pcr       ; (the chosen one, kept)
                 cmpa    #UA_ADD
                 bne     ds_a1
                 lbsr    do_add
@@ -129,6 +136,23 @@ dsb_2           leax    dlg_um,pcr      ; two or more: the sign-in box
 ds_x            lda     u_drv,pcr
                 jsr     SetDevice
                 jmp     RstrAppl
+
+; am_adm: carry set if who is signed in is no administrator
+am_adm          lbsr    cur
+                leay    u_id,pcr
+                leax    u_fl,pcr
+                ldb     nu,pcr
+am_l            decb
+                bmi     am_no
+                cmpa    b,y
+                bne     am_l
+                lda     b,x
+                bita    #UF_ADMIN
+                beq     am_no
+                andcc   #~1
+                rts
+am_no           orcc    #1
+                rts
 
 ; msg: X = a box (OK only) shown
 msg             stx     <r0
@@ -212,7 +236,7 @@ cur             leax    k_sess,pcr
                 clra
 cu_x            rts
 
-                include "accounts.inc"  ; store, signin, mkhome
+                include "accounts.inc"  ; store, signin
 
 ;----------------------------------------------------------------------
 ; the box: the User Manager, or (u_boot) the sign-in box
@@ -383,7 +407,8 @@ um_end          lda     #CANCEL
                 sta     sysDBData
                 jmp     RstrFrmDialogue
 
-; do_add: a new account: its name asked, a standard user, its home made
+; do_add: a new account: its name asked, a standard user (its home: at its first sign-in,
+; apps/newhome.asm)
 do_add          lda     nu,pcr
                 cmpa    #NU
                 bhs     da_full
@@ -414,7 +439,6 @@ da_free         clr     u_name,pcr
                 clrb                    ; a standard user
                 lbsr    store
                 bcs     da_err
-                lbsr    mkhome
                 lbsr    load            ; the list again
 da_x            rts
 da_full         leax    dlg_full,pcr
@@ -583,6 +607,13 @@ dlg_noreg       fcb     DEF_DB_POS|1
                 fdb     s_nr3
                 fcb     OK,17,72
                 fcb     0
+dlg_adm         fcb     DEF_DB_POS|1
+                fcb     DBTXTSTR,16,28
+                fdb     s_adm1
+                fcb     DBTXTSTR,16,42
+                fdb     s_adm2
+                fcb     OK,17,72
+                fcb     0
 dlg_full        fcb     DEF_DB_POS|1
                 fcb     DBTXTSTR,16,24
                 fdb     s_full
@@ -622,6 +653,8 @@ s_del2          fcn     "Its home folder is kept."
 s_nr1           fcn     "User accounts require a"
 s_nr2           fcn     "hard drive, SD card or"
 s_nr3           fcn     "DriveWire system drive."
+s_adm1          fcn     "Only an administrator"
+s_adm2          fcn     "can change accounts."
 s_full          fcn     "The limit is 9 accounts."
 s_dup           fcn     "That name is in use."
 s_last1         fcn     "At least one administrator"
@@ -630,10 +663,6 @@ s_me1           fcn     "The account in use"
 s_me2           fcn     "cannot be deleted."
 s_err           fcn     "Account not saved."
 s_adm           fcn     " (admin)"
-s_user          fcn     "User"
-s_doc           fcn     "Documents"
-s_pic           fcn     "Pictures"
-s_dl            fcn     "Downloads"
 s_b0            fcn     "Add"
 s_b1            fcn     "Admin"
 s_b2            fcn     "Delete"
@@ -643,7 +672,6 @@ k_sess          fcn     "Session/User"
 
 u_boot          fcb     0
 u_drv           fcb     0
-u_cd            fdb     0
 u_bi            fcb     0
 u_bj            fcb     0
 u_sel           fcb     0

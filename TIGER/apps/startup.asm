@@ -596,6 +596,14 @@ kc_ask          lda     #1              ; (offered at start-up)
                 leax    kc_name,pcr
                 bra     kc_run
 kc_ru           leax    kc_setup,pcr
+                bsr     kc_run
+                lda     sysDrv          ; (2026-12-31) an account's first time:
+                ldx     #driveType      ;   its folder is made
+                ldb     a,x
+                andb    #DRV_KIND
+                beq     kc_x
+                clra
+                leax    kc_home,pcr
 ; kc_run: X = a panel's name (a SYSTEM file), A = utilCmd: run as a desk
 ; accessory, as the deskTop runs it (not there: nothing to do)
 kc_run          sta     utilCmd
@@ -680,6 +688,7 @@ kc_cbnm         fcn     "Clipboard"
 kc_pats         fcb     2,7,5,3,15,17,19,0  ; (the deskTop's dt_bg_bw)
 kc_name         fcn     "Clock"
 kc_setup        fcn     "Set Up"
+kc_home         fcn     "New Home"
 ku_name         fcn     "User Manager"
 
                 include "sudev.asm"     ; (0.722)

@@ -1177,7 +1177,6 @@ ma_c            lda     ,x+
                 ldb     #UF_ADMIN
                 lbsr    store
                 bcs     ma_x
-                lbsr    mkhome
                 lda     #1
                 lbra    signin
 ma_x            rts
@@ -2105,10 +2104,6 @@ s_bad           fcn     "Check date"
                 fcn     "Check time"
 s_file          fcn     "TIGER Prefs"
 s_dflt          fcn     "User"
-s_user          fcn     "User"
-s_doc           fcn     "Documents"
-s_pic           fcn     "Pictures"
-s_dl            fcn     "Downloads"
 k_user          fcc     "Users/"
 k_num           fcb     '1,0
 k_sess          fcn     "Session/User"
@@ -2134,7 +2129,6 @@ sr              zmb     6
 v               zmb     5               ; month, day, year, hour, minutes
 w               zmb     3
 d_wt            zmb     4
-u_cd            fdb     0
 thc             fcb     0               ; Thistle's settings: some to keep
 thd             fcb     0               ;   the drives among them
 thp             fcb     0               ;   the printer's

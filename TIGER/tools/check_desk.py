@@ -9,6 +9,7 @@
 import os, re, subprocess, sys, tempfile
 sys.path.insert(0, "tools")
 import hyfs
+os.environ.setdefault("XRLATE", "161:30")            # (the first start: the account's folders are made)
 B = "build/coco2/"
 t = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else tempfile.mkdtemp()
 subprocess.run(["make", "-s", B + "system.dsk", B + "tigerhdlaunch720.dsk", B + "solitaire.mod"], check=True,
@@ -31,7 +32,7 @@ STEPS = [       # (when, what is done), then when it is looked at
     (["100 type AL", "104 key enter", "135 key enter", "160 key enter"], 195, "the desk after Set Up"),
     (["200 point 234 92", "200.3 dclick"], 228, "a window"),
     (["232 ckey slash"], 252, "its top folder"),
-    (["254 point 95 5", "254.3 click", "258.2 point 99 66", "258.7 click"], 278, "by name"),
+    (["254 point 60 18", "254.3 click", "258.2 point 64 79", "258.7 click"], 278, "by name"),
     (["280 point 24 50", "280.3 dclick"], 309, "a folder, by a double click"),
     (["326 point 172 84", "326.3 dclick"], 362, "a program, by a double click"),
     (["364 key q"], 392, "back from it"),

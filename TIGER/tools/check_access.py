@@ -35,11 +35,11 @@ def dots(a, b):
 
 
 def items(mach):
-    return ITEMS if mach.startswith("stock") else BAR
+    return BAR
 
 
 def run(mach, late=0):
-    ITEMS, head = items(mach), "8 5" if mach.startswith("stock") else "8 186"
+    ITEMS, head = items(mach), "8 186"
     t = tempfile.mkdtemp(prefix="access")
     hd, dsk = t + "/h.vhd", t + "/t.dsk"
     rbf = mach.endswith("-rbf")          # (2026-12-28) from the RBF drive too

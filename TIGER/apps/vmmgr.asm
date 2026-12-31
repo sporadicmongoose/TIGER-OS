@@ -627,6 +627,11 @@ vfw_z           leax    FR_ENT,x
                 decb
                 bne     vfw_c
                 sta     vm_best         ; how many
+                bne     vfw_e1
+                pshs    x               ; (2026-12-31) the first: the Display Manager,
+                jsr     td_evict        ;   idle, goes out from under it, or the
+                puls    x               ;   frames stay in the pool's middle and the
+vfw_e1                                  ;   UI Library finds no 15 pages in a row
                 ldb     pv_fs,pcr
                 jsr     mm_alloc
                 bcs     vfw_no

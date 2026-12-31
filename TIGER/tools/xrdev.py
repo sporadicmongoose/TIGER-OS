@@ -43,6 +43,9 @@ import subprocess
 import sys
 import tempfile
 
+# (2026-12-31) XRLATE=T:S: whatever the script has after T seconds comes S later (the checks written before an
+# account's folders were made at its first start, 26 s on a stock 64K)
+LATE = [float(v) for v in os.environ["XRLATE"].split(":")] if os.environ.get("XRLATE") else None
 MOUSE = 0xD4            # mouseXPos (word), then mouseYPos: build/coco2/geosvars.inc
 PHASE = 13152 + 500     # the frame interrupt in the frame, and some way into it
 
@@ -77,9 +80,11 @@ def main():
         if not w:
             continue
         if w[0] == "end":
-            end = float(w[1])
+            end = float(w[1]) + (LATE[1] if LATE else 0)
             continue
         t, cmd, args = float(w[1]), w[2], w[3:]
+        if LATE and t > LATE[0]:
+            t += LATE[1]
         if cmd == "shot":
             traps += ["-trap", "seconds=%g" % t, "-trap-screenshot", args[0]]
         elif cmd == "ram":              # (2026-12-19) the RAM to a file

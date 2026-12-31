@@ -60,6 +60,7 @@ k_VerticalLine
 k_InvertRectangle
 k_BitmapUp
 k_DrawLine
+k_UICall        a window's parts, at every press in one (2026-12-31: the choice of its two files)
 
 [called]                # called from [often], but seldom: a stub is enough
 k_LdDeskAcc
@@ -71,19 +72,19 @@ k_RstrAppl
 
 [at-most]               # bytes; raise one only with a reason
 stem            3630    # (2026-12-30: mm_high, 250 of [waiting] with it)
-often           7100
+often           7380    # (2026-12-31: UICall and what it calls, 328 of [waiting] with it)
 
 [waiting]               # bytes of each file that still have to go into the cap: they only get fewer
-files.asm       2481
+files.asm       2389
 kernal.asm      1112
 util.asm        832
-modstub.asm     699
+modstub.asm     553
 k2.asm          669
 fontx.asm       615
 disk.asm        415
 font.asm        349
 mouse.asm       327
-memory.asm      249
+memory.asm      189
 rbf.asm         315
 start.asm       288
 hw.asm          221

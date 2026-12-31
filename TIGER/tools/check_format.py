@@ -24,6 +24,7 @@ import tempfile
 sys.path.insert(0, "tools")
 import hyfs                                             # noqa: E402
 
+os.environ.setdefault("XRLATE", "161:30")            # (the first start: the account's folders are made)
 B = "build/coco2/"
 Q = dict(check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 SH = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else None
@@ -90,7 +91,7 @@ def run(mach, what, steps):
 rc = 0
 for m in [x for x in sys.argv[1:] if x in ("stock", "mooh", "coco3")] or ["stock", "mooh", "coco3"]:
     for w, st in (("format", FORMAT), ("yes", YES), ("partitions", PARTS)):
-        b = run(m, w, st if m == "stock" else with_bar(st))
+        b = run(m, w, with_bar(st))
         print("check_format: %s, %s: %s" % (m, w, "ok" if not b else "; ".join(b)))
         rc |= bool(b)
 sys.exit(rc)

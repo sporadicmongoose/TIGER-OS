@@ -36,7 +36,7 @@ double-sided image, as XRoar's SDC lays any large .dsk out), both reserved;
 --bootdrives N,B,C,D the copied TIGER Prefs' drives then (TIGER started from
 the hard drive; launched from a floppy, the launch disk's drives are kept).
 
-Usage: mkhdd.py [--mb 15] [--swap 1024] [--name "Hard Disk"]
+Usage: mkhdd.py [--mb 15] [--swap 1024] [--name "TIGER OS"]
                 [--system DISK.dsk --drives N,B,C,D]
                 [--boot BOOT.BIN --kernal KERNAL.IMG] OUT.vhd
 """
@@ -143,7 +143,7 @@ class HyImage:
         return bytes(self.img)
 
 
-def build(mb=15, swap_k=1024, name="Hard Disk", system=None, drives=None,
+def build(mb=15, swap_k=1024, name="TIGER OS", system=None, drives=None,
           boot=None, kernal=None, bootdrv=None, mouse=False, apps=None, hy=False,
           anytrack=None, hystart=None, banks=b"", pool=0):
     total = min(mb * 4096, 65536)                       # 256-byte sectors
@@ -241,7 +241,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--mb", type=int, default=15)
     ap.add_argument("--swap", type=int, default=1024, help="the swap file, K")
-    ap.add_argument("--name", default="Hard Disk")
+    ap.add_argument("--name", default="TIGER OS")
     ap.add_argument("--system", help="a TIGER disk whose System and Applications to copy")
     ap.add_argument("--apps", help="with --system: a TIGER Applications disk whose "
                     "programs to copy too")

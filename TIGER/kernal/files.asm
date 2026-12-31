@@ -1165,6 +1165,7 @@ ft_busy         fcb     0
 ; the UI Library's routine n (apps/uilib.asm, include/uilib.inc), loaded
 ; the first time as the Toolkit is; every register as the caller left it
 s_uimod         fcn     "UI Library"
+s_uidrp         fcn     "UI Drop-down"
 ; (0.541) a number with bit 7 set: the Panels module's routine (apps/
 ; panels.asm: settings panels drawn from a table)
 s_pemod         fcn     "Panels"
@@ -1290,6 +1291,7 @@ s_fnmod         fcn     "Font Library"
 s_snmod         fcn     "Sound Library"
 fn_buf          fdb     0               ; its fonts: pool pages (0: none),
 fn_pg           fcb     0               ;   how many
+UI_DROP         equ     81              ; (include/uilib.inc's: the first of them)
 k_UICall        leas    -2,s            ; (as if from a Toolkit entry)
                 pshs    d,x,y,u
                 ldx     10,s            ; the routine's number, inline
@@ -1297,7 +1299,25 @@ k_UICall        leas    -2,s            ; (as if from a Toolkit entry)
                 stx     10,s
                 ldx     #ui_desc
                 tstb
-                bpl     uic_g
+                bmi     uic_e
+                ldy     #s_uimod        ; (2026-12-31) which of its two files: the
+                lda     mmuKind         ;   one without the drop-down lists on a
+                bne     uic_d           ;   stock machine,
+                cmpb    #UI_DROP
+                bhs     uic_d
+                lda     MD_H,x          ;   unless the other is in already
+                inca
+                beq     uic_n
+                bra     uic_g
+uic_d           ldy     #s_uidrp
+                cmpy    MD_NAME,x
+                beq     uic_g
+                pshs    b,x
+                lbsr    md_free
+                puls    b,x
+uic_n           sty     MD_NAME,x
+                bra     uic_g
+uic_e
                 ldx     #pe_desc
                 bitb    #$40            ; ($C0 and up: Sprites'; 0.612: $E0
                 beq     uic_p           ;   up the Speech Library's)

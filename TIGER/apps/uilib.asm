@@ -16,6 +16,12 @@
 ; call copies the caller's record into ui_w, runs, and copies it back, so
 ; the deskTop, a desk accessory and a dialog can each have windows. The
 ; routines and their arguments are those of uiwin.inc (include/uilib.inc).
+;
+; Two files (2026-12-31): this whole one is "UI Drop-down"; "UI Library" is
+; assembled with NODROP, without the drop-down lists, 3 pages less, for a stock
+; 64K: with them the library found no room beside the deskTop's code (a window
+; came back bare) nor the File Selector's list beside it. The Kernal's UICall
+; takes the whole one with extended RAM, or once a drop-down list is called for.
 ;----------------------------------------------------------------------
                 include "geosregs.inc"
                 include "geosconst.inc"
@@ -35,7 +41,11 @@ mod_start       fdb     M_SYNC
                 fcb     0
                 fdb     ui_exports      ; (the "entry": the export table)
                 fdb     0
+        ifdef   NODROP
 mod_name        fcs     "UI Library"
+        else
+mod_name        fcs     "UI Drop-down"
+        endc
 ui_exports      fdb     ui_main
 
 ; ui_main: the record in, the routine (tkIx = 3 x its number), the record
@@ -47,15 +57,19 @@ ui_main         pshs    u               ; the record
                 lda     tkIx
                 cmpa    #UI_LIST
                 blo     uim_s
+        ifndef  NODROP
                 cmpa    #UI_DROP        ; (2026-12-30: a drop-down list's, one
                 bhs     uim_d           ;   byte more)
+        endc
                 cmpa    #UI_RADIO       ; (0.541: the parts after the list's
                 bhs     uim_s           ;   take a window's record again)
 uim_d           leay    ul_x,pcr
                 ldb     #UL_SIZE
+        ifndef  NODROP
                 cmpa    #UI_DROP
                 blo     uim_s
                 incb
+        endc
 uim_s           sty     ui_ar,pcr
                 stb     ui_sz,pcr
 uim_i           lda     ,u+
@@ -106,9 +120,11 @@ ui_tab          lbra    uw_win          ; UI_WIN      0
                 lbra    uw_lbtn         ; UI_LBTN    72
                 lbra    uw_path         ; UI_PATH    75
                 lbra    uw_clock        ; UI_CLOCK   78
+        ifndef  NODROP
                 lbra    ud_draw         ; UI_DROP    81 (a drop-down list's)
                 lbra    ud_hit          ; UI_DHIT    84
                 lbra    ud_key          ; UI_DKEY    87
+        endc
 
 uw_win          pshs    x
                 bsr     uw_frame
@@ -772,16 +788,20 @@ ulr_l           pshs    a
                 blo     ulr_l
                 lbra    ul_thumb
 ; D = the scroll bar's x (from the corner)
-ul_sbx          bsr     ud_nobar        ; (a short drop-down list: no bar)
+ul_sbx
+        ifndef  NODROP
+                bsr     ud_nobar        ; (a short drop-down list: no bar)
                 bcc     ulx_b
                 clra
                 ldb     ul_w,pcr
                 subb    #3
                 rts
+        endc
 ulx_b           clra
                 ldb     ul_w,pcr
                 subb    #UL_SBX
                 rts
+        ifndef  NODROP
 ; carry set: an open drop-down list that needs no scroll bar
 ud_nobar        ldb     ul_flg,pcr
                 bitb    #UD_OPEN
@@ -793,6 +813,7 @@ ud_nobar        ldb     ul_flg,pcr
                 rts
 udn_x           andcc   #~1
                 rts
+        endc
 
 ; A = top, B = bottom (rows from the corner), X = left, U = right (from
 ; the corner) -> r2L, r2H, r3, r4
@@ -948,8 +969,11 @@ ul_trk          lda     ul_rh,pcr
                 lda     #SB_A+1
                 rts
 ; the scroll bar's track and thumb
-ul_thumb        lbsr    ud_nobar
+ul_thumb
+        ifndef  NODROP
+                lbsr    ud_nobar
                 lbcs    ult_x
+        endc
                 lda     #SB_A+1         ; (2026-12-22) the theme's bar
                 sta     ul_thy,pcr      ;   (TDS_VSCROLL), its thumb 10 rows
                 lda     ul_cnt,pcr      ;   at top * travel / (count - rows)
@@ -1179,6 +1203,7 @@ ul_tinv         lbsr    ul_sbx
                 lbsr    ul_box
                 jmp     InvertRectangle
 
+        ifndef  NODROP
 ;----------------------------------------------------------------------
 ; a drop-down list (2026-12-30; the owner: "Dropdown selectors should be an
 ; option for programs"): a list that shows only its chosen entry until it is
@@ -1383,6 +1408,7 @@ udk_l           pshs    a
 udk_e           leas    1,s
                 lda     #2
                 rts
+        endc
 
 ; UI_RADIO (0.541): A = the top row, X = the x (a multiple of 8), B = 0 off,
 ; else on: a radio button, 7 x 7 (the panels', the Clock's)

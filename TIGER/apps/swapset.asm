@@ -224,8 +224,8 @@ w_draw          lda     #WY0            ; the window (the UI Library), then
 pg_draw         lda     #WY0+10         ; the tabs under the title bar
                 sta     ui_rec+UR_PGT,pcr
                 lda     m_tab,pcr
-                ldb     #3
-                leax    s_tabs,pcr
+                ldb     #2              ; (2026-12-31: where the screen behind windows
+                leax    s_tabs,pcr      ;   is kept is not asked any more: TIGER's own)
                 lbsr    p_tabs
                 clra                    ; the page cleared
                 jsr     SetPattern
@@ -607,7 +607,7 @@ p_click         tst     <mouseData      ; presses only
                 bmi     pc_x
                 UI      UI_INCLOSE      ; the close box: Cancel
                 lbcs    p_cancel
-                ldb     #3              ; a tab
+                ldb     #2              ; a tab
                 leax    s_tabs,pcr
                 lbsr    p_tabhit
                 tsta
@@ -764,15 +764,9 @@ pok_x2          lda     p_drv0,pcr
                 jmp     RstrAppl
 
 ; Details: the numbers, in a box
-p_det           leax    d_l1,pcr        ; what a window covers
+p_det           leax    d_l1,pcr
+                clr     ,x
                 stx     <a2
-                leay    s_d1,pcr
-                lbsr    cat
-                leay    s_d1m,pcr
-                tst     m_cfg,pcr
-                beq     pd_1
-                leay    s_d1h,pcr
-pd_1            lbsr    cat
                 leax    d_l2,pcr        ; the disk cache
                 stx     <a3
                 leay    s_d2,pcr
@@ -1466,7 +1460,6 @@ dw_tab          fdb     10000,1000,100,10,1
 s_title         fcn     "Memory"
 s_tabs          fcn     "This computer"
                 fcn     "Swap files"
-                fcn     "Windows"
 s_ok            fcn     "OK"
 s_det           fcn     "Details..."
 s_lmain         fcn     "Main memory:"
@@ -1488,9 +1481,6 @@ s_o3            fcn     "On the hard drive: more for programs"
                 fcn     "Recommended. Programs get more room."
 s_nohd          fcn     "With a swap file on a hard drive: two more."
 s_next          fcn     "Takes effect the next time TIGER starts."
-s_d1            fcn     "Behind windows: "
-s_d1m           fcn     "3K of memory"
-s_d1h           fcn     "1K + hard drive"
 s_d2            fcn     "Disk speed-up: "
 s_d2c           fcn     "11 sectors (2.75K)"
 s_d3            fcn     "Program room: "
