@@ -4,7 +4,7 @@
 
 ### Added
 
-- **The task bar and the start menu** show wherever a program has windows. The emblem opens the start menu; each window has a button. A machine started from a floppy with only 64K, or a Color Computer 3 with 128K, has none.
+- **The task bar and the start menu** show wherever a program has windows of the new kind (so far Window Test and Full Test, on the test disk). The emblem opens the start menu; each window has a button. A machine started from a floppy with only 64K, or a Color Computer 3 with 128K, has none.
 - **Window or full screen with one key:** CTRL+ENTER on a Color Computer 3, CLEAR+ENTER on every machine, in programs that support it. For programmers: `docs/window-or-full-screen.md`.
 - **Windows can have a largest size** as well as a smallest one, chosen by the program.
 
