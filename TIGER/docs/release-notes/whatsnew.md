@@ -43,6 +43,7 @@ Newest first. The Kernal's number is in brackets where it changed.
 
 #### Changed
 
+- **The User folder is for accounts alone:** samples are in System/Examples now, and the Boing Balls' data in System/Libraries. A drive that is updated keeps the old copies in User; you can delete them.
 - The manual covers 0.8.82.
 
 #### Fixed

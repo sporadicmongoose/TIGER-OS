@@ -64,6 +64,17 @@ def tree(disk, lsn):
     return items
 
 
+def merge(items, more):
+    """more's files and folders into items, but for those it has; a folder
+    both have (2026-12-31: System/Examples, System/Libraries) is gone into"""
+    have = {nm: it for nm, it in items}
+    for nm, it in more:
+        if nm not in have:
+            items.append((nm, it))
+        elif isinstance(it, list) and isinstance(have[nm], list):
+            merge(have[nm], it)
+
+
 BOOT_TRACKS = (34, 68)          # (0.694) LSN 612 (the SDC), 1224 (XRoar)
 ANY_TRACK = 70                  # (2026-12-27) LSN 1260: every other drive's,
                                 #   where DD.BT points (Thistle reads it there)
@@ -205,9 +216,7 @@ def build(mb=15, swap_k=1024, name="Hard Disk", system=None, drives=None,
             for items, folder in ((sys_items, "System"),    # hard drive had
                                   (apps_items, "Applications"),  # the system
                                   (samples, "User")):       #   disk's alone
-                have = {nm for nm, _ in items}
-                items += [it for it in tree(a, a.lookup(folder))
-                          if it[0] not in have]
+                merge(items, tree(a, a.lookup(folder)))
         if hy and not any(nm == "TIGER Registry" for nm, _ in sys_items):
             # (2026-12-28) an empty registry (apps/iolreg.asm): a stock 64K
             # started from HyFS has no room for the writer that makes one

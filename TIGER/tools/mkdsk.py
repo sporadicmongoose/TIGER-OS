@@ -401,7 +401,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
         # The folders (2026-11-03): System (the deskTop, modules,
         # drivers, panels, utilities, TIGER Prefs, fonts), Storage (drivers
         # kept dormant, turned on from Settings), Applications (programs and
-        # accessories; optional), USER (the home: documents).
+        # accessories; optional), USER (the accounts; samples: System/Examples).
         # The Trash is /.Trash, one per disk, hidden (2026-11-07: a
         # universal Trash; no Trash folder in USER). The Kernal's FindFile
         # looks in System and USER after the current folder; FindFTypes in System and Applications too. The
@@ -467,9 +467,15 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
                 user.append(("Mixed Page", _gw.geos_file("Mixed Page", _gw.mixed)))
         # (0.601) plain files as they are (--file USER:NAME=PATH): a DeskMate
         # song for Music, say
+        lib_files, examples = [], {}
         for f_nm, f_data in files:          # (TigerWRITE 0.032: SYSTEM:NAME
             if f_nm.startswith("\x00SYS:"):   #   puts it in System: "TW Code")
                 system.append((f_nm[5:], f_data))
+            elif f_nm.startswith("\x00LIB:"):   # (2026-12-31) a program's own data: System/Libraries
+                lib_files.append((f_nm[5:], f_data))
+            elif f_nm.startswith("\x00EXA:"):   # samples: System/Examples/<folder>; User is for the
+                fo, f_nm = f_nm[5:].split("/", 1)   #   accounts alone (the owner, 2026-12-30)
+                examples.setdefault(fo, []).append((f_nm, f_data))
             else:
                 user.append((f_nm, f_data))
         # a test hook, not for disks handed out (the GEOS disks are their
@@ -543,7 +549,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
         # without the path only System is searched: Start-up was skipped
         # (no theme, no pointer reader, no registry)
         # it reads at start-up: its drivers and modules, 2026-11-21)
-        sub = {"Fonts": [], "Libraries": [], "Drivers": []}
+        sub = {"Fonts": [], "Libraries": list(lib_files), "Drivers": []}
         rest = []
         for nm, f in system:
             if nm in libs:
@@ -556,7 +562,10 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
                 sub["Fonts"].append((nm, f))
             else:
                 rest.append((nm, f))
-        if any(nm == "File Tools" for nm, f in system):   # (it finds the path: a
+        if examples:
+            rest.append(("Examples", [(k, v) for k, v in examples.items()]))
+            system = system + rest[-1:]
+        if runtime or any(nm == "File Tools" for nm, f in system):   # (it finds the path: a
             system = rest + [(k, v) for k, v in sub.items() if v]  # disk without it, as
         # the launch disk, keeps everything in System, which the Kernal looks in then)
         img.add_dir("System", system)
@@ -635,7 +644,7 @@ def main():
     ap.add_argument("--fonts", help="only these fonts, by name, commas between (default: all)")
     ap.add_argument("--cmds", help="a folder of TigerSHELL's commands: Commands in Applications")
     ap.add_argument("--file", action="append", default=[],
-                    help="USER:NAME=PATH (or SYSTEM:NAME=PATH): a plain file put there as it is")
+                    help="USER:NAME=PATH, SYSTEM:NAME=PATH, LIBRARY:NAME=PATH (System/Libraries) or EXAMPLES:FOLDER/NAME=PATH (System/Examples): a plain file put there as it is")
     ap.add_argument("--gwdoc", action="store_true",
                     help="a sample geoWrite document in USER (tools/gwdoc.py)")
     ap.add_argument("--runtime", action="store_true",
@@ -681,7 +690,8 @@ def main():
                 drives=[int(v, 0) for v in a.drives.split(",")] if a.drives else None,
                 mouse=a.mouse,
                 notes=a.notes, gwdoc=a.gwdoc, fonts=a.fonts.split(',') if a.fonts else None,
-                files=[(("\x00SYS:" if sp.split(":", 1)[0].upper() == "SYSTEM" else "")
+                files=[({"SYSTEM": "\x00SYS:", "LIBRARY": "\x00LIB:", "EXAMPLES": "\x00EXA:"}
+                        .get(sp.split(":", 1)[0].upper(), "")
                         + sp.split(":", 1)[1].split("=", 1)[0], open(sp.split("=", 1)[1], "rb").read())
                        for sp in a.file],
                 threeway=([open(f, "rb").read() for f in a.threeway]
