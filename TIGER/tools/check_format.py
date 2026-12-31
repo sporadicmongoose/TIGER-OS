@@ -37,6 +37,14 @@ PARTS = START + "228 shot desk|" + UTIL % (232, 232, 238, 238) + \
     "343 point 196 178|343.3 click|360 shot apply|361 point 80 120|361.3 click|395 shot after"
 
 
+def with_bar(st):
+    """(2026-12-31) the task bar's deskTop: Disk Utilities is in the start menu, the drives 13 rows higher"""
+    for n in (245, 232):
+        m = n + (4 if n == 245 else 6)
+        st = st.replace(UTIL % (n, n, m, m), "%d point 8 186|%d.3 click|%d point 40 125|%d.7 click|" % (n, n, m + 3, m + 3))
+    return st.replace("point 234 26", "point 234 13")
+
+
 def run(mach, what, steps):
     t = tempfile.mkdtemp(prefix="format")
     hd, fd = os.path.join(t, "h.vhd"), os.path.join(t, "f.dsk")
@@ -82,7 +90,7 @@ def run(mach, what, steps):
 rc = 0
 for m in [x for x in sys.argv[1:] if x in ("stock", "mooh", "coco3")] or ["stock", "mooh", "coco3"]:
     for w, st in (("format", FORMAT), ("yes", YES), ("partitions", PARTS)):
-        b = run(m, w, st)
+        b = run(m, w, st if m == "stock" else with_bar(st))
         print("check_format: %s, %s: %s" % (m, w, "ok" if not b else "; ".join(b)))
         rc |= bool(b)
 sys.exit(rc)

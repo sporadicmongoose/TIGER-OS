@@ -565,9 +565,11 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
         if examples:
             rest.append(("Examples", [(k, v) for k, v in examples.items()]))
             system = system + rest[-1:]
-        if runtime or any(nm == "File Tools" for nm, f in system):   # (it finds the path: a
+        if any(nm == "File Tools" for nm, f in system):   # (it finds the path: a
             system = rest + [(k, v) for k, v in sub.items() if v]  # disk without it, as
         # the launch disk, keeps everything in System, which the Kernal looks in then)
+        elif lib_files:                 # (a disk of programs: their data, for the installer)
+            system = system + [("Libraries", lib_files)]
         img.add_dir("System", system)
         if not runtime:                 # (a runtime disk: its program's own
             img.add_dir("Storage", [])  #   files only; 2026-11-08)
