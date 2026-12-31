@@ -1,0 +1,238 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1560 1290" width="1560" height="1290">
+<rect width="100%" height="100%" fill="#fff"/>
+<text x="780" y="52" font-family="Georgia, 'Times New Roman', serif" font-size="40" text-anchor="middle" font-weight="bold">System Organization</text>
+<polyline points="60,72 1500,72" fill="none" stroke="#000" stroke-width="1.8"/>
+<text x="60" y="104" font-family="Georgia, 'Times New Roman', serif" font-size="17" text-anchor="start">TIGER 0.8.84. Most boxes are files in the System folder, loaded when they are needed.</text>
+<rect x="220" y="130" width="200" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="320" y="160.6" font-family="Helvetica, Arial, sans-serif" font-size="16" text-anchor="middle">deskTop</text>
+<rect x="450" y="130" width="200" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="550" y="160.6" font-family="Helvetica, Arial, sans-serif" font-size="16" text-anchor="middle">Settings</text>
+<rect x="680" y="130" width="200" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="780" y="160.6" font-family="Helvetica, Arial, sans-serif" font-size="16" text-anchor="middle">Programs</text>
+<rect x="910" y="130" width="200" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1010" y="160.6" font-family="Helvetica, Arial, sans-serif" font-size="16" text-anchor="middle">Accessories</text>
+<rect x="1140" y="130" width="200" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1240" y="150.6" font-family="Helvetica, Arial, sans-serif" font-size="16" text-anchor="middle">TigerSHELL</text>
+<text x="1240" y="170.6" font-family="Helvetica, Arial, sans-serif" font-size="16" text-anchor="middle">and commands</text>
+<polyline points="320,180 320,196 1240,196 1240,180" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="550,180 550,196" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="780,180 780,196" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="1010,180 1010,196" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="780,196 780,222" fill="none" stroke="#000" stroke-width="1.8"/>
+<rect x="60" y="222" width="1440" height="112" fill="#fff" stroke="#000" stroke-width="2.4"/>
+<text x="780" y="244" font-family="Helvetica, Arial, sans-serif" font-size="16" text-anchor="middle" font-weight="bold">Libraries for programs</text>
+<rect x="105" y="258" width="126" height="58" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="168" y="283.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Window Manager</text>
+<text x="168" y="300.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">and task bar</text>
+<rect x="241" y="258" width="126" height="58" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="304" y="291.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">UI Library</text>
+<rect x="377" y="258" width="126" height="58" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="440" y="291.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Toolkit</text>
+<rect x="513" y="258" width="126" height="58" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="576" y="291.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">File Selector</text>
+<rect x="649" y="258" width="126" height="58" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="712" y="291.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Text Box</text>
+<rect x="785" y="258" width="126" height="58" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="848" y="283.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Handles</text>
+<text x="848" y="300.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">(POSIX files)</text>
+<rect x="921" y="258" width="126" height="58" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="984" y="291.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Terminal</text>
+<rect x="1057" y="258" width="126" height="58" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1120" y="291.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Clip Library</text>
+<rect x="1193" y="258" width="126" height="58" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1256" y="291.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Print Library</text>
+<rect x="1329" y="258" width="126" height="58" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1392" y="291.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Math Library</text>
+<polyline points="780,334 780,362" fill="none" stroke="#000" stroke-width="1.8"/>
+<rect x="570" y="362" width="420" height="104" fill="#fff" stroke="#000" stroke-width="2.4"/>
+<text x="780" y="391.125" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold">TIGER KERNAL</text>
+<text x="780" y="409.875" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle">Part 1: always in memory. Part 2: in turns</text>
+<text x="780" y="428.625" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle">menus, dialog boxes, text and drawing,</text>
+<text x="780" y="447.375" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle">keyboard, mouse, joystick, clock, files</text>
+<rect x="90" y="386" width="220" height="56" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="200" y="410.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Start-up, Set Up</text>
+<text x="200" y="427.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">(from Thistle or a launch disk)</text>
+<rect x="1250" y="386" width="220" height="56" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1360" y="410.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Scheduler; Scheduler 3</text>
+<text x="1360" y="427.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">on a Color Computer 3</text>
+<polyline points="310,414 570,414" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="990,414 1250,414" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="780,466 780,492" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="245,492 1390,492" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="245,492 245,516" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="628,492 628,516" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="1022,492 1022,516" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="1390,492 1390,516" fill="none" stroke="#000" stroke-width="1.8"/>
+<rect x="120" y="516" width="250" height="60" fill="#fff" stroke="#000" stroke-width="2.4"/>
+<text x="245" y="541.875" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold">DISPLAY MANAGER</text>
+<text x="245" y="560.625" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle">the screen and all drawing</text>
+<rect x="503" y="516" width="250" height="60" fill="#fff" stroke="#000" stroke-width="2.4"/>
+<text x="628" y="541.875" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold">VM MANAGER</text>
+<text x="628" y="560.625" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle">memory, near and far</text>
+<rect x="897" y="516" width="250" height="60" fill="#fff" stroke="#000" stroke-width="2.4"/>
+<text x="1022" y="541.875" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold">I/O MANAGER</text>
+<text x="1022" y="560.625" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle">drives and files</text>
+<rect x="1265" y="516" width="250" height="60" fill="#fff" stroke="#000" stroke-width="2.4"/>
+<text x="1390" y="541.875" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle" font-weight="bold">SOUND LIBRARY</text>
+<text x="1390" y="560.625" font-family="Helvetica, Arial, sans-serif" font-size="15" text-anchor="middle">music, speech, volume</text>
+<rect x="67" y="616" width="112" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="123" y="645.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Display Calls</text>
+<rect x="189" y="616" width="112" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="245" y="645.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Draw Library</text>
+<rect x="311" y="616" width="112" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="367" y="645.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Font Library</text>
+<polyline points="245,576 245,596" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="123,596 367,596" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="123,596 123,616" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="245,596 245,616" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="367,596 367,616" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="245,666 245,690" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="123,690 367,690" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="123,690 123,714" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="245,690 245,714" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="367,690 367,714" fill="none" stroke="#000" stroke-width="1.8" stroke-dasharray="6 5"/>
+<rect x="67" y="714" width="112" height="60" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="123" y="740.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Video</text>
+<text x="123" y="757.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">(VDG)</text>
+<rect x="189" y="714" width="112" height="60" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="245" y="740.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">GIME Video</text>
+<text x="245" y="757.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">and screens</text>
+<rect x="311" y="714" width="112" height="60" fill="#fff" stroke="#000" stroke-width="1.6" stroke-dasharray="6 5"/>
+<text x="367" y="740.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">A graphics</text>
+<text x="367" y="757.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">card</text>
+<polyline points="123,774 123,800" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="245,774 245,800" fill="none" stroke="#000" stroke-width="1.8"/>
+<rect x="67" y="800" width="112" height="40" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="123" y="824.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Display.VDG</text>
+<rect x="189" y="800" width="112" height="40" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="245" y="824.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Display.GIME</text>
+<rect x="462" y="616" width="104" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="514" y="645.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">VM Core</text>
+<rect x="576" y="616" width="104" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="628" y="645.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Far Calls</text>
+<rect x="690" y="616" width="104" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="742" y="637.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">VM Streams,</text>
+<text x="742" y="654.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">VM Load</text>
+<polyline points="628,576 628,596" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="514,596 742,596" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="514,596 514,616" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="628,596 628,616" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="742,596 742,616" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="628,666 628,690" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="514,690 742,690" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="514,690 514,714" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="628,690 628,714" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="742,690 742,714" fill="none" stroke="#000" stroke-width="1.8"/>
+<rect x="462" y="714" width="104" height="60" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="514" y="740.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">VM Bank</text>
+<text x="514" y="757.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">MOOH, GIME</text>
+<rect x="576" y="714" width="104" height="60" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="628" y="740.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Memory Pool</text>
+<text x="628" y="757.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">on HyFS</text>
+<rect x="690" y="714" width="104" height="60" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="742" y="740.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Swap file</text>
+<text x="742" y="757.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">on RBF</text>
+<rect x="838" y="616" width="116" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="896" y="637.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">HyFS,</text>
+<text x="896" y="654.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">HyFS Write</text>
+<rect x="964" y="616" width="116" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1022" y="637.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">RBF</text>
+<text x="1022" y="654.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">(in the Kernal)</text>
+<rect x="1090" y="616" width="116" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1148" y="637.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">RS-DOS Disk</text>
+<text x="1148" y="654.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">(copies files)</text>
+<polyline points="1022,576 1022,596" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="896,596 1148,596" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="896,596 896,616" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="1022,596 1022,616" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="1148,596 1148,616" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="1022,666 1022,690" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="896,666 896,678 1022,678" fill="none" stroke="#000" stroke-width="1.8"/>
+<rect x="912" y="690" width="220" height="40" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1022" y="714.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Disk Cache</text>
+<polyline points="1022,730 1022,866" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="746,866 1298,866" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="746,866 746,890" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="838,866 838,890" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="930,866 930,890" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="1022,866 1022,890" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="1114,866 1114,890" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="1206,866 1206,890" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="1298,866 1298,890" fill="none" stroke="#000" stroke-width="1.8"/>
+<rect x="704" y="890" width="84" height="54" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="746" y="921.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Floppy</text>
+<polyline points="746,944 746,966" fill="none" stroke="#000" stroke-width="1.8"/>
+<rect x="705" y="966" width="40" height="32" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="725" y="986.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">FD0</text>
+<rect x="747" y="966" width="40" height="32" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="767" y="986.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">FD1</text>
+<rect x="796" y="890" width="84" height="54" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="838" y="921.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">IDE</text>
+<polyline points="838,944 838,966" fill="none" stroke="#000" stroke-width="1.8"/>
+<rect x="813" y="966" width="50" height="32" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="838" y="986.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">HD0</text>
+<rect x="888" y="890" width="84" height="54" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="930" y="921.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">SDC</text>
+<polyline points="930,944 930,966" fill="none" stroke="#000" stroke-width="1.8"/>
+<rect x="905" y="966" width="50" height="32" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="930" y="986.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">SD0</text>
+<rect x="980" y="890" width="84" height="54" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1022" y="921.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">MOOH SD</text>
+<polyline points="1022,944 1022,966" fill="none" stroke="#000" stroke-width="1.8"/>
+<rect x="997" y="966" width="50" height="32" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1022" y="986.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">SD0</text>
+<rect x="1072" y="890" width="84" height="54" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1114" y="913.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">DriveWire,</text>
+<text x="1114" y="930.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Becker</text>
+<polyline points="1114,944 1114,966" fill="none" stroke="#000" stroke-width="1.8"/>
+<rect x="1089" y="966" width="50" height="32" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1114" y="986.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">DW0</text>
+<rect x="1164" y="890" width="84" height="54" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1206" y="921.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Virtual HD</text>
+<polyline points="1206,944 1206,966" fill="none" stroke="#000" stroke-width="1.8"/>
+<rect x="1181" y="966" width="50" height="32" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1206" y="986.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">HD0</text>
+<rect x="1256" y="890" width="84" height="54" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1298" y="921.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">RAM disk</text>
+<polyline points="1298,944 1298,966" fill="none" stroke="#000" stroke-width="1.8"/>
+<rect x="1273" y="966" width="50" height="32" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1298" y="986.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">RAM</text>
+<text x="1022" y="1024" font-family="Georgia, 'Times New Roman', serif" font-size="15" text-anchor="middle" font-style="italic">Drives as Computer shows them</text>
+<polyline points="1390,576 1390,596" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="1294,596 1486,596" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="1294,596 1294,616" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="1390,596 1390,616" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="1486,596 1486,616" fill="none" stroke="#000" stroke-width="1.8"/>
+<rect x="1250" y="616" width="88" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1294" y="637.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Sound</text>
+<text x="1294" y="654.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">SSC</text>
+<rect x="1346" y="616" width="88" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1390" y="637.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Sound</text>
+<text x="1390" y="654.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">O90</text>
+<rect x="1442" y="616" width="88" height="50" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1486" y="637.15" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Sound</text>
+<text x="1486" y="654.65" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">GMC</text>
+<polyline points="1294,666 1294,690" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="1390,666 1390,690" fill="none" stroke="#000" stroke-width="1.8"/>
+<polyline points="1486,666 1486,690" fill="none" stroke="#000" stroke-width="1.8"/>
+<rect x="1250" y="690" width="88" height="40" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1294" y="714.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Sound.SSC</text>
+<rect x="1346" y="690" width="88" height="40" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1390" y="714.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Sound.O90</text>
+<rect x="1442" y="690" width="88" height="40" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1486" y="714.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Sound.GMC</text>
+<rect x="1250" y="754" width="184" height="44" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1342" y="780.9" font-family="Helvetica, Arial, sans-serif" font-size="14" text-anchor="middle">Speech</text>
+<rect x="1442" y="754" width="88" height="44" fill="#fff" stroke="#000" stroke-width="1.6"/>
+<text x="1486" y="772.425" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle">Sound.</text>
+<text x="1486" y="788.675" font-family="Helvetica, Arial, sans-serif" font-size="13" text-anchor="middle">Computer</text>
+<text x="1390" y="822" font-family="Georgia, 'Times New Roman', serif" font-size="14" text-anchor="middle" font-style="italic">Speech/Sound Cartridge, Orchestra-90,</text>
+<text x="1390" y="840" font-family="Georgia, 'Times New Roman', serif" font-size="14" text-anchor="middle" font-style="italic">Games Master, the computer's own beep</text>
+<polyline points="60,1068 1500,1068" fill="none" stroke="#000" stroke-width="1.8"/>
+<text x="60" y="1100" font-family="Georgia, 'Times New Roman', serif" font-size="17"><tspan font-weight="bold">Drivers come in two halves.</tspan> The small one works the hardware and stays near; the other, named with a dot</text>
+<text x="60" y="1125" font-family="Georgia, 'Times New Roman', serif" font-size="17">(Display.GIME, Sound.O90), has the settings and is read in when Settings asks for it.</text>
+<text x="60" y="1150" font-family="Georgia, 'Times New Roman', serif" font-size="17"><tspan font-weight="bold">Near and far:</tspan> on a MOOH and a Color Computer 3 most of these parts lie in extended memory. On a 64K machine</text>
+<text x="60" y="1175" font-family="Georgia, 'Times New Roman', serif" font-size="17">they take turns, from the hard drive.</text>
+<text x="60" y="1200" font-family="Georgia, 'Times New Roman', serif" font-size="17"><tspan font-weight="bold">Dashed: begun.</tspan> The way for a graphics card to take over drawing calls is there (TigerGL); a card's driver is not.</text>
+<text x="780" y="1260" font-family="Helvetica, Arial, sans-serif" font-size="22" text-anchor="middle" font-weight="bold">TIGER COMPONENT ORGANIZATION</text>
+</svg>
