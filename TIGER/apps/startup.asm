@@ -550,6 +550,7 @@ kc_p            leax    kc_pats,pcr
                 tst     mmuKind         ; no extended RAM: the boot disk's
                 bne     kc_c            ;   swap file made as big as its
                 lbsr    kc_clip         ; (2026-12-29) the clipboard's file
+                lbsr    kc_ui
                 lda     #2              ;   kind allows (Swap Files, without
                 leax    kc_swap,pcr     ;   showing itself;
                 bsr     kc_run          ;   2026-11-08)
@@ -635,6 +636,24 @@ kc_clip         lda     sysDrv
                 ldd     #0              ; (nothing was copied)
                 std     cbSeq
                 rts
+; kc_ui (2026-12-31): a stock 64K with a hard drive takes the small UI Library
+; (apps/uilib.asm), if the drive has it (not one from an older version)
+kc_ui           lda     sysDrv
+                ldx     #driveType
+                ldb     a,x
+                andb    #DRV_KIND
+                beq     kcu_x
+                leax    kc_uinm,pcr
+                stx     <r6
+                jsr     k_FindFile
+                bcs     kcu_x
+                lda     #'2
+                sta     s_uimod+10
+                sta     s_uimod+12
+                ldx     #ui_desc
+                jmp     md_free
+kcu_x           rts
+kc_uinm         fcn     "UI Library2"
 ; ku_users (2026-12-22): with a registry (the system drive not a floppy),
 ; the User Manager at start-up: the first account made, or one signed in
 ku_users        lda     sysDrv
@@ -644,7 +663,7 @@ ku_users        lda     sysDrv
                 beq     kc_x
                 lda     #$55            ; (users.asm's UC_START)
                 leax    ku_name,pcr
-                bra     kc_run
+                lbra    kc_run
 ; kc_paper (0.687, the fixes list: "show the wallpaper before the start-up
 ; clock"): Display's wallpaper (vidCfg+5: n, "Wallpaper n" in System, the
 ; raw 6144-byte screen in its first 24 sectors) read straight onto the

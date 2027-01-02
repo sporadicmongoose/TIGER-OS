@@ -507,6 +507,14 @@ ra_nm           lds     da_sp           ; return from LdDeskAcc
                 ldx     #0
                 andcc   #~CC_C
                 rts
+; (2026-12-31) the small UI Library again, if a program had the whole one
+ui_small        lda     s_uimod+12
+                cmpa    s_uimod+10
+                beq     uis_x
+                sta     s_uimod+10
+                ldx     #ui_desc
+                lbra    md_free
+uis_x           rts
 ; r2-r4: the whole screen
 sv_full         clr     <r2L
                 lda     <scrYMax
@@ -527,6 +535,7 @@ ra_none         lbsr    k_UseSystemFont
 ; drive, or a single-drive user who swapped disks), ask for the system
 ; disk and try again, as GEOS does.
 p_EnterDeskTop  lds     #STACK_TOP
+                bsr     ui_small
                 lbsr    sc_off          ; its tasks, while their code is there
                 lda     app_h           ; the app is finished: give its pages
                 cmpa    #$FF            ;   back (not the deskTop's), and the

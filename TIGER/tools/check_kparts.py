@@ -79,7 +79,7 @@ def run(n):
         bad.append("k2_n is %d" % r[S["k2_n"]])
     fc = r[S["fc_desc"]]                            # (2026-12-30) Far Calls above the Kernal (mm_high) on a
     at = r[0x8520 + 4 * fc] if fc < 32 else 0       #   stock 64K with a hard drive
-    if (at > 0x80) != (n == "stock"):         # (stock-rbf, 2026-12-31: the floppy driver fills the page)
+    if (at > 0x80) != (n in ("stock", "stock-rbf")):
         bad.append("Far Calls at page $%02X" % at)
     # (a hold that failed was given back at the end of dv_start: pages of the Kernal were free)
     free = [p for p in range(0x80, 0x100) if not r[0x8500 + p // 8] & (0x80 >> (p & 7)) and p < 0xF0]

@@ -17,11 +17,11 @@
 ; the deskTop, a desk accessory and a dialog can each have windows. The
 ; routines and their arguments are those of uiwin.inc (include/uilib.inc).
 ;
-; Two files (2026-12-31): this whole one is "UI Drop-down"; "UI Library" is
+; Two files (2026-12-31): this whole one is "UI Library"; "UI Library2" is
 ; assembled with NODROP, without the drop-down lists, 3 pages less, for a stock
 ; 64K: with them the library found no room beside the deskTop's code (a window
-; came back bare) nor the File Selector's list beside it. The Kernal's UICall
-; takes the whole one with extended RAM, or once a drop-down list is called for.
+; came back bare) nor the File Selector's list beside it. Start-up
+; chooses it there; UICall takes the whole one once a drop-down list is called for.
 ;----------------------------------------------------------------------
                 include "geosregs.inc"
                 include "geosconst.inc"
@@ -42,9 +42,9 @@ mod_start       fdb     M_SYNC
                 fdb     ui_exports      ; (the "entry": the export table)
                 fdb     0
         ifdef   NODROP
-mod_name        fcs     "UI Library"
+mod_name        fcs     "UI Library2"
         else
-mod_name        fcs     "UI Drop-down"
+mod_name        fcs     "UI Library"
         endc
 ui_exports      fdb     ui_main
 

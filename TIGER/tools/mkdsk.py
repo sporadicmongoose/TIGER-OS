@@ -536,7 +536,7 @@ def build(boot, tracks, kernal=None, load=0x9800, entry=None, name="TIGER",
         # (the shared code modules), Drivers; System keeps the deskTop, TIGER
         # Prefs and the panels. The Kernal's FindFile looks in each (kernal/
         # files.asm sp_get), so nothing that finds a file by name changes.
-        libs = ("UI Library", "UI Drop-down", "Panels", "Toolkit", "Text Box", "File Selector", "Sprites")  # (File Tools in System: it finds the path)
+        libs = ("UI Library", "UI Library2", "Panels", "Toolkit", "Text Box", "File Selector", "Sprites")  # (File Tools in System: it finds the path)
         img.side0_names = {"System", "Drivers"} | {bd[0] for bd in (bootdrv, dbootdrv) if bd}
         for bd in (bootdrv, dbootdrv):      # (0.718) the boot drivers, files of
             if bd and all(nm != bd[0] for nm, f in system):   # their own

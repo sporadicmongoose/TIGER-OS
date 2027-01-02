@@ -24,10 +24,10 @@ T = sys.argv[sys.argv.index("--shots") + 1] if "--shots" in sys.argv else tempfi
 SYM = {}
 APPS = """76 key enter|110 key enter|140 key enter|186 key a|205 kdown clear|205.1 kdown slash|205.3 kup slash|205.4 kup clear|224 key right|225 key right|226 key right|228 key enter|254 key right|255 key right|256 key right|257 key right|258 key right|259 key right|260 key right|262 key enter|310 snap 0
 315 kdown shift|315.1 kdown clear|315.2 kdown break|315.4 kup break|315.5 kup clear|315.6 kup shift|350 snap 1|end 351"""
-VERIFY = """100 type AL|104 key enter|135 key enter|160 key enter|200 point 234 92|200.3 dclick|232 point 118 5|232.3 click|236 point 124 54|236.7 click
+VERIFY = """100 type AL|104 key enter|135 key enter|160 key enter|200 point 234 92|200.3 dclick|232 point 8 186|232.3 click|239 point 40 125|239.7 click
 275 point 122 52|275.3 click|335 snap 0|337 key enter|380 snap 1|end 382"""
 
-FLOPPY = """100 type AL|104 key enter|135 key enter|160 key enter|195 point 234 26|195.3 click|255 snap 1|end 257"""
+FLOPPY = """100 type AL|104 key enter|135 key enter|160 key enter|195 point 234 13|195.3 click|255 snap 1|end 257"""
 
 
 def start(name, disk, steps, args, env):
@@ -39,6 +39,8 @@ def start(name, disk, steps, args, env):
                 o.write("at %s shot %s_%s\nat %s ram %s.%s\n" % (at, f, n, at, f, n))
             else:
                 o.write(x + "\n" if x.startswith("end") else "at %s\n" % x)
+    if "IDEHD" in env:                                  # (the first start: the account's folders are made)
+        env = dict(env, XRLATE="161:30")
     return subprocess.Popen([sys.executable, "tools/xrdev.py", disk, f + ".s"] + args, env=dict(os.environ, **env), **Q)
 
 

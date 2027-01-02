@@ -34,6 +34,8 @@ for tag, tm in (("whole", "taskmgr.mod"), ("divided", "banks/taskmgr.mod")):
                     t + "/sol.mod"], **Q)
     hd, sy, p = t + "/h.vhd", t + "/s.dsk", SH + "/" + tag if SH else t + "/p"
     subprocess.run(["cp", B + "system.dsk", sy], **Q)
+    for k in "5678":                                    # (room on the disk)
+        subprocess.run([sys.executable, "sdk/tools/tigerdisk.py", "delete", sy, "System/Wallpaper " + k], **Q)
     subprocess.run([sys.executable, "sdk/tools/tigerdisk.py", "put", sy, t + "/sol.mod", "Solitaire"], **Q)
     subprocess.run([sys.executable, "sdk/tools/tigerdisk.py", "delete", sy, "System/Task Manager"], **Q)
     subprocess.run([sys.executable, "sdk/tools/tigerdisk.py", "put", sy, B + tm, "Task Manager", "--kind", "accessory",

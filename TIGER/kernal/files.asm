@@ -1164,8 +1164,8 @@ ft_busy         fcb     0
 ; UICall (TIGER, 0.536): JSR UICall / FCB n, U = the program's UI record:
 ; the UI Library's routine n (apps/uilib.asm, include/uilib.inc), loaded
 ; the first time as the Toolkit is; every register as the caller left it
-s_uimod         fcn     "UI Library"
-s_uidrp         fcn     "UI Drop-down"
+s_uimod         fcn     "UI Library"    ; (+10: '2 the small one, "UI Library2"; +12:
+                fcb     0,0             ;   '2 if there is one)
 ; (0.541) a number with bit 7 set: the Panels module's routine (apps/
 ; panels.asm: settings panels drawn from a table)
 s_pemod         fcn     "Panels"
@@ -1300,22 +1300,12 @@ k_UICall        leas    -2,s            ; (as if from a Toolkit entry)
                 ldx     #ui_desc
                 tstb
                 bmi     uic_e
-                ldy     #s_uimod        ; (2026-12-31) which of its two files: the
-                lda     mmuKind         ;   one without the drop-down lists on a
-                bne     uic_d           ;   stock machine,
-                cmpb    #UI_DROP
-                bhs     uic_d
-                lda     MD_H,x          ;   unless the other is in already
-                inca
-                beq     uic_n
-                bra     uic_g
-uic_d           ldy     #s_uidrp
-                cmpy    MD_NAME,x
-                beq     uic_g
-                pshs    b,x
-                lbsr    md_free
-                puls    b,x
-uic_n           sty     MD_NAME,x
+                cmpb    #UI_DROP        ; (2026-12-31) a drop-down list, and the small
+                blo     uic_g           ;   library's name is set (Start-up, on a stock
+                tst     s_uimod+10      ;   64K): the whole one in its place, until the
+                beq     uic_g           ;   program ends (progs.asm)
+                clr     s_uimod+10
+                lbsr    md_free         ;   (B and X kept)
                 bra     uic_g
 uic_e
                 ldx     #pe_desc

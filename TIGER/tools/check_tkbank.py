@@ -153,6 +153,8 @@ def run(mach):
     t = tempfile.mkdtemp(prefix="tkbank")
     hd = os.path.join(t, "h.vhd")
     subprocess.run(["cp", B + "system.dsk", t + "/s.dsk"], check=True)
+    for k in "5678":                                    # (room on the disk)
+        subprocess.run([sys.executable, "sdk/tools/tigerdisk.py", "delete", t + "/s.dsk", "System/Wallpaper " + k], **Q)
     subprocess.run([sys.executable, "sdk/tools/tigerdisk.py", "put", t + "/s.dsk", B + "tkbank.mod", "Task Banks"], **Q)
     subprocess.run([sys.executable, "tools/mkhdd.py", "--mb", "8", "--hyfs", "--system", t + "/s.dsk", "--drives", "1,0,0,0", hd], **Q)
     v = hyfs.Volume(bytearray(open(hd, "rb").read()))
